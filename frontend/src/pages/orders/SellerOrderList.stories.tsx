@@ -8,6 +8,7 @@ import { asAdminTeam, orderExportScenario, orderStatScenario } from "../../../.s
 import { closeShopForStory } from "../../../.storybook/shopStub";
 import { teamClient, userClient } from "../../api/clients";
 import { toastSays } from "../../components/feedback/toastStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrdersPage } from "./index";
@@ -320,13 +321,13 @@ export const SearchingByCustomerNarrowsTheTable: Story = {
     const wanted = OWN[0]!;
     const other = OWN[1]!;
 
-    // Typed at a human speed on purpose: the box is debounced, and at machine speed a controlled
-    // input drops characters.
-    await userEvent.type(canvas.getByTestId("orders-search"), wanted.customerName, { delay: 40 });
+    // The list first: both rows on screen, so the narrowing below is the search's and not a list still loading.
+    await canvas.findByTestId(`order-row-${other.id}`);
+    // In one input event (`fillIn`, #482) — one event drops no character either. Typed key by key at a person's speed,
+    // every key drew the list again and held this story near its 15 s on a busy run.
+    await fillIn(canvas.getByTestId("orders-search"), wanted.customerName);
 
-    await waitFor(() => expect(canvas.queryByTestId(`order-row-${other.id}`)).toBeNull(), {
-      timeout: 3000,
-    });
+    await waitFor(() => expect(canvas.queryByTestId(`order-row-${other.id}`)).toBeNull());
     await expect(canvas.getByTestId(`order-row-${wanted.id}`)).toBeInTheDocument();
   },
 };
@@ -348,7 +349,7 @@ export const TheSummaryFollowsTheFilterBar: Story = {
       ),
     );
 
-    await userEvent.type(canvas.getByTestId("orders-search"), placed[0]!.customerName, { delay: 40 });
+    await fillIn(canvas.getByTestId("orders-search"), placed[0]!.customerName);
 
     // One buyer searched for, so one order left to confirm.
     await waitFor(
@@ -550,10 +551,16 @@ export const AnEmptySearchSaysNothingMatchedRatherThanNoOrders: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("orders-search"), "Pak Zulkarnain", { delay: 40 });
+    // The words in one input event (`fillIn`, #482): 14 keys, each drawing the list again, held this story at its 15 s.
+    await fillIn(canvas.getByTestId("orders-search"), "Pak Zulkarnain");
 
-    const empty = await canvas.findByTestId("orders-empty", {}, { timeout: 3000 });
-    await expect(empty).toHaveTextContent(/match these filters/i);
+    // The search's answer, waited for with a check that costs nothing while it fails (#482). A `findBy…` builds a dump of
+    // the whole page each time it misses — on every change the list makes and every 50 ms — and on a busy run that dump
+    // held back the very read and redraw it waited for: red after its 5 s in 3 runs of 3, where this wait ends the story
+    // in 5.6 s. Typed key by key, a prefix's read ("Pak Z…") had usually drawn the empty list before the last key, so the
+    // find never missed.
+    await waitFor(() => expect(canvas.queryByTestId("orders-empty")).not.toBeNull());
+    await expect(canvas.getByTestId("orders-empty")).toHaveTextContent(/match these filters/i);
   },
 };
 

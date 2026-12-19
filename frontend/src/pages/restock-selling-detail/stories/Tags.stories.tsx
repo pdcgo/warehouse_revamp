@@ -40,7 +40,7 @@ async function box(canvasElement: HTMLElement) {
 async function typeTag(canvas: Canvas, text: string) {
   const input = canvas.getByTestId("restock-tag-add-input");
   await userEvent.click(input);
-  await userEvent.type(input, text, { delay: 40 });
+  await userEvent.type(input, text, { delay: null });
   const list = await screen.findByTestId("restock-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(list).toBeVisible());
   return input;
@@ -160,7 +160,7 @@ export const ASameNamePicksTheExistingTag: Story = {
     ]);
 
     // Already on it: said, greyed, and still no create.
-    await userEvent.type(input, "PRIORITAS", { delay: 40 });
+    await userEvent.type(input, "PRIORITAS", { delay: null });
     const on = await screen.findByTestId(`restock-tag-add-on-${TAG.prioritas}`);
     await expect(on).toHaveTextContent("Already on this restock");
     await expect(on).toHaveAttribute("data-disabled");
@@ -286,12 +286,12 @@ export const TheAdminRenamesATag: Story = {
     await userEvent.click(dialog.getByTestId(`restock-tag-manage-rename-${TAG.prioritas}`));
     const input = dialog.getByTestId("restock-tag-manage-name-input");
     await userEvent.clear(input);
-    await userEvent.type(input, "lebaran 2026", { delay: 30 });
+    await userEvent.type(input, "lebaran 2026", { delay: null });
     await userEvent.click(dialog.getByTestId("restock-tag-manage-save"));
     await expect(dialog.getByTestId("restock-tag-manage-taken")).toHaveTextContent("Another tag already has this name.");
 
     await userEvent.clear(input);
-    await userEvent.type(input, "Mendesak", { delay: 30 });
+    await userEvent.type(input, "Mendesak", { delay: null });
     await userEvent.click(dialog.getByTestId("restock-tag-manage-save"));
     await waitFor(() => expect(dialog.queryByTestId("restock-tag-manage-name-input")).toBeNull());
     await expect(section.getByTestId(`restock-tag-${TAG.prioritas}`)).toHaveTextContent("Mendesak");

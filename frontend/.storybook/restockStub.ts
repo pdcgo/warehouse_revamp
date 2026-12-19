@@ -36,7 +36,8 @@
 //                                                           receivedCountScenario.ts plays the server's rules; the
 //                                                           detail serves corrected_from, missing_by_correction, the
 //                                                           money for the selling team only, the form's facts for the
-//                                                           receiving warehouse only, and count_corrections.
+//                                                           receiving warehouse only, and count_corrections; a list
+//                                                           row (accepted) its missing_by_correction alone (#479).
 //   a-restocks-notes-are-a-timeline-added-to-never-edited   NoteList: the restock's notes (restock_notes, 00068), newest
 //                                                           first, paged, read by either side (Detail's scope). NoteAdd:
 //                                                           one note, its SIDE from the team the call is scoped to,
@@ -537,7 +538,14 @@ function toWire(r: RestockFixture, withLogs: boolean, reader?: bigint) {
           ? listProblemCounts(l)
           : [],
       placements: withLogs ? l.placements : [],
-      ...(withLogs ? correctionFieldsOf("restock", r.id, l.id, withMoney, withFacts) : {}),
+      ...(withLogs
+        ? correctionFieldsOf("restock", r.id, l.id, withMoney, withFacts)
+        : // A LIST ROW carries a correction's net units alone, on an accepted restock (restock_request_list.go
+          // withRestockCorrectionCounts, backlog #479): no money, no corrected_from, no facts — the detail's.
+          {
+            missingByCorrection:
+              r.status === S.ACCEPTED ? correctionFieldsOf("restock", r.id, l.id, false, false).missingByCorrection : 0n,
+          }),
     };
   });
   const subtotal = r.items.reduce((s, l) => s + l.total, 0);
@@ -1289,9 +1297,13 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
       const raisedOrComing = r.requestingTeamId === req.teamId || r.warehouseId === req.teamId;
       if (types.includes(RestockRequestByIdsDataType.RESTOCK_REQUEST) && raisedOrComing) {
-        // As restock_request_by_ids.go builds it: the lines alone — no door rows at all (the labels read none).
+        // As restock_request_by_ids.go builds it: the lines alone — no door rows and no correction units (the labels read
+        // neither).
         const row = toWire(r, false, req.teamId);
-        add(id, { case: "restockRequest", value: { ...row, items: row.items.map((l) => ({ ...l, problems: [] })) } });
+        add(id, {
+          case: "restockRequest",
+          value: { ...row, items: row.items.map((l) => ({ ...l, problems: [], missingByCorrection: 0n })) },
+        });
       }
       if (types.includes(RestockRequestByIdsDataType.LABELS) && r.warehouseId === req.teamId && r.status === S.ACCEPTED) {
         add(id, { case: "labels", value: labelSetOf(r) });

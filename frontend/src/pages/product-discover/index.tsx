@@ -5,7 +5,6 @@ import { Box, Button, Flex, Grid, Heading, Link, SimpleGrid, Spacer, Stack, Text
 import { Package, SearchX } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { FilterBar, FilterSearch } from "../../components/chrome/FilterBar";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { FilterPanel } from "../../components/chrome/FilterPanel";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -16,10 +15,10 @@ import { useDiscoverProducts } from "../../features/products/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import { usePriorityTeamIds, useTeamsByIds } from "../../features/teams/queries";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { type DiscoverFilters, DiscoverFilterGroups, LOCK_FILTERS } from "./components/DiscoverFilterGroups";
 import { DiscoverCard } from "./components/DiscoverCard";
+import { DiscoverSearch, DiscoverSearchBar } from "./components/DiscoverSearch";
 import { DISCOVER_SORTS, DiscoverSortSelect } from "./components/DiscoverSortSelect";
 import { DIVISION, DIVISIONS, type Division } from "../../features/products/division";
 import { CUSTOM, NO_RANGE, PRICE_BANDS, PRICE_MAX, type RangePick, STOCK_BANDS, STOCK_MAX, bandCodec, rangeAsk, rangeOn } from "./ranges";
@@ -114,8 +113,10 @@ export function DiscoverProductsPage() {
   // Whether the grid's division is settled: picked, or the default's read has answered.
   const divisionSettled = divisionPick !== NO_PICK || !priorityTeams.isPending;
 
-  // Typed, then settled — a word is one request, not one per key.
-  const term = useDebounced(q.trim());
+  // THE SETTLED WORD — the search box holds what is typed and hands the page a word only once typing pauses (250 ms,
+  // DiscoverSearch, #483), so `q` is already settled: a word is one request, not one per key, and a key draws the box
+  // alone, never this page.
+  const term = q.trim();
   const teamId = current?.teamId;
 
   // What the two ranges ask the server — both ends included, the top band open-ended (ranges.ts `rangeAsk`).
@@ -250,14 +251,8 @@ export function DiscoverProductsPage() {
     );
   }
 
-  const search = (
-    <FilterSearch
-      value={q}
-      onChange={(value) => refilter(() => setQ(value))}
-      placeholder={t("discover.searchPlaceholder")}
-      testId="discover-search"
-    />
-  );
+  // A new word from the box — settled already (DiscoverSearch): a new question, so page one.
+  const newSearch = (word: string) => refilter(() => setQ(word));
 
   const sortSelect = <DiscoverSortSelect value={sort} onChange={(next) => refilter(() => setSort(next))} />;
 
@@ -345,22 +340,15 @@ export function DiscoverProductsPage() {
       {panel ? (
         // THE SEARCH OVER THE GRID — with how many there are and how they are ordered, on the same line.
         <Flex align="center" gap="card" wrap="wrap">
-          {search}
+          <DiscoverSearch word={q} onSearch={newSearch} />
           <Spacer />
           {count}
           <Box w="12rem">{sortSelect}</Box>
         </Flex>
       ) : (
-        <FilterBar
-          testId="discover-filter"
-          sheetBelow="lg"
-          active={filtering}
-          count={inSheet}
-          onClear={clearFilters}
-        >
-          {search}
+        <DiscoverSearchBar word={q} onSearch={newSearch} active={filtering} count={inSheet} onClear={clearFilters}>
           <DiscoverFilterGroups value={filters} onChange={changeFilters} sort={sortSelect} />
-        </FilterBar>
+        </DiscoverSearchBar>
       )}
 
       {/* THE DIVISION — (Semua) (★ Prioritas) (⚗ Riset) (🏷 Umum) over the grid, every chip real: the pick narrows

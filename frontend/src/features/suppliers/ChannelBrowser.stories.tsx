@@ -110,20 +110,20 @@ export const SearchesNameLinkAndDescription: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("channels-search"), "tokopedia.com", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "tokopedia.com", { delay: null });
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
     await expect(canvas.getByTestId(`channel-row-${TOKOPEDIA_STORE.id}`)).toBeVisible();
 
     // "Cigondewah" is only in the website's description. The rows on screen are kept while the next answer
     // loads (HARD RULE 10), so wait for the answer itself, not for a count the previous one already had.
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: null });
     await canvas.findByTestId(`channel-row-${WEBSITE.id}`);
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
 
     // Nothing matching says so, rather than reading as "no channels".
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: null });
     await canvas.findByTestId("channels-none-match");
   },
 };

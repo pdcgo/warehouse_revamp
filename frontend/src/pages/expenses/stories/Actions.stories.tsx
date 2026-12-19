@@ -8,6 +8,7 @@ import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM, FIRST_NEW_EXPENSE_ID } fr
 import { escapeFrom, pickOption } from "../../../components/chrome/layerStory";
 import { openRowSheet } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort } from "../../../lib/datetime";
@@ -125,11 +126,13 @@ export const RecordAnExpense: Story = {
     // A select's list takes a click only once its layer armed — before, it inherits the dialog's `pointer-events: none` —
     // and the next field is typed into once the picked list has handed the focus back to its trigger (pickOption).
     await pickOption(type, await screen.findByTestId("expense-type-select-electricity"));
-    await userEvent.type(screen.getByTestId("expense-amount"), "300000", { delay: 40 });
+    // The amount and the note in one input event each (`fillIn`, #482): typed key by key in the dialog, they held this
+    // story near its 15 s on a busy run.
+    await fillIn(screen.getByTestId("expense-amount"), "300000");
     const paidFrom = screen.getByTestId("expense-paid-from");
     await userEvent.click(paidFrom);
     await pickOption(paidFrom, await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`));
-    await userEvent.type(screen.getByTestId("expense-note"), "Water bill", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-note"), "Water bill");
     await userEvent.click(screen.getByTestId("submit-cost"));
 
     await toastSays("Expense recorded");
@@ -153,9 +156,9 @@ export const AdjustAnExpense: Story = {
     await userEvent.click(screen.getByTestId("expense-adjust-503"));
     const dialog = within(await screen.findByTestId("adjust-expense-dialog"));
     await expect(dialog.getByTestId("adjust-expense-now")).toHaveTextContent("counts for Rp 850.000 now");
-    await userEvent.type(dialog.getByTestId("adjust-amount"), "50000", { delay: 40 });
+    await userEvent.type(dialog.getByTestId("adjust-amount"), "50000", { delay: null });
     await expect(dialog.getByTestId("adjust-after")).toHaveTextContent("Rp 800.000");
-    await userEvent.type(dialog.getByTestId("adjust-note"), "Double-counted the fee", { delay: 20 });
+    await userEvent.type(dialog.getByTestId("adjust-note"), "Double-counted the fee", { delay: null });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
     await toastSays("Adjustment recorded");

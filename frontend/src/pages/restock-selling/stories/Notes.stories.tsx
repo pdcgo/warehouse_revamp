@@ -148,7 +148,7 @@ export const AnAcceptedRestockTakesANote: Story = {
     await within(dialog).findByTestId("restock-note-list");
 
     await expect(notePart(drawnNotes(dialog)[0]!, "by")).toHaveTextContent("writer not recorded");
-    await userEvent.type(within(dialog).getByTestId("restock-note-add-input"), "Dicek ulang di gudang", { delay: 10 });
+    await userEvent.type(within(dialog).getByTestId("restock-note-add-input"), "Dicek ulang di gudang", { delay: null });
     await userEvent.click(within(dialog).getByTestId("restock-note-add-submit"));
 
     await waitFor(() => expect(noteTexts(dialog)).toEqual(["Dicek ulang di gudang", "Stok bulanan"]));

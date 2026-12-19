@@ -113,8 +113,8 @@ export const SignForBoxKeepsTheSlip: Story = {
     // The charge is typed once the dialog has the focus (its focus trap takes it a frame after it opens, #422, #442).
     await layerHasTheFocus(confirm);
     await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
-    await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: 20 });
-    await userEvent.type(screen.getByTestId("sign-courier-note"), "COD handling fee", { delay: 20 });
+    await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: null });
+    await userEvent.type(screen.getByTestId("sign-courier-note"), "COD handling fee", { delay: null });
     await waitFor(() => expect(confirm).toBeEnabled());
 
     // On its way: the photo shows, the sign waits.

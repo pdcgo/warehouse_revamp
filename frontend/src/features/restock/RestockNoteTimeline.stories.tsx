@@ -480,7 +480,7 @@ export const OnAPhoneThePageAddsInASheet: Story = {
     const save = within(sheet).getByTestId("restock-note-add-submit").getBoundingClientRect();
     await expect(Math.abs(cancel.width - save.width)).toBeLessThan(2);
 
-    await userEvent.type(input, "Dibuang", { delay: 10 });
+    await userEvent.type(input, "Dibuang", { delay: null });
     await userEvent.click(within(sheet).getByTestId("restock-note-add-cancel"));
     await waitFor(() => expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull());
     await userEvent.click(canvas.getByTestId("restock-note-add-open"));
@@ -488,7 +488,7 @@ export const OnAPhoneThePageAddsInASheet: Story = {
     await waitFor(() => expect(again).toBeVisible());
     await expect(within(again).getByTestId("restock-note-add-input")).toHaveValue("");
 
-    await userEvent.type(within(again).getByTestId("restock-note-add-input"), "Dikirim ulang besok", { delay: 10 });
+    await userEvent.type(within(again).getByTestId("restock-note-add-input"), "Dikirim ulang besok", { delay: null });
     await userEvent.click(within(again).getByTestId("restock-note-add-submit"));
     await waitFor(() => expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull());
     await waitFor(() => expect(noteTexts(canvasElement)).toEqual(["Dikirim ulang besok", "Untuk promo 10.10"]));

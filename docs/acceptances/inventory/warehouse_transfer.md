@@ -123,3 +123,18 @@ Each transfer is its own process and ship call, as in [send](#send).
 <tr><td>same label scanned twice taken once</td><td>✅ ok</td></tr>
 <tr><td>transfer's own number scanned puts it up next</td><td>✅ ok</td></tr>
 </table>
+
+## corrected count on the list
+
+Warehouse B corrects a received count on the transfer's page, as in [receive](#receive) — the transfer list keeps the
+correction itself off its rows
+([the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted)) —
+and the transfer's row on B's list then counts the units the correction took out with the door's missing, under the
+transfer's existing *Kurang* word
+([a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction)),
+as the restock list does ([restock.md given 86](restock.md#correct-from-the-list)).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td>39</td><td><code>e2e</code></td><td><code>warehouse:owner</code><br>wants to correct a received count<ul><li><code>Warehouse 2</code></li><li>status: accepted</li><li>all arrived: 10 of 10</li><li>received count too high: 8</li><li><code>Product 1</code></li><li>reason</li></ul></td><td>correct received count transfer</td><td>missing items shown on its row</td><td>✅ ok</td></tr>
+</table>

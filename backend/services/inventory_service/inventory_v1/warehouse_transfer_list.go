@@ -100,6 +100,15 @@ func (s *Service) WarehouseTransferList(
 		out = append(out, tr)
 	}
 
+	// WHAT A KOREKSI JUMLAH TERIMA TOOK OUT SINCE, AS UNITS (a-wrong-stock-in-is-a-received-count-correction: *the
+	// transfer's existing Kurang word, marked (koreksi)*; warehouse_transfer.md given 39, *missing items shown on its
+	// row*) — the lists add it to the door's missing (features/warehouseTransfer/summary.ts missingOf); the page's, in
+	// ONE grouped statement.
+	err = transferListCorrectionCounts(s.db.WithContext(ctx), rows, out)
+	if err != nil {
+		return nil, transferErr(err)
+	}
+
 	items, ids := warehouseTransferListItems(out, req.Msg.GetDataRequest())
 
 	return connect.NewResponse(&inventoryv1.WarehouseTransferListResponse{
@@ -145,6 +154,74 @@ func transferCreatedOverrides(db *gorm.DB, rows []models.WarehouseTransfer) (map
 	}
 
 	return out, nil
+}
+
+// transferListCorrectionCounts is withTransferCorrectionCounts — a var so the perf probe times the list with and without
+// it on one seed (export_test.go WithoutTransferListCorrectionCounts).
+var transferListCorrectionCounts = withTransferCorrectionCounts
+
+// withTransferCorrectionCounts fills each line's `missing_by_correction` on a page of list rows — the net units the
+// Koreksi Jumlah Terima corrections took out of the line since the accept (negative when more went back in), which the
+// lists add to the door's missing units (features/warehouseTransfer/summary.ts missingOf: the warehouse's *N missing*
+// badge, the selling team's *N units broken or missing*; a-wrong-stock-in-is-a-received-count-correction: *the
+// transfer's existing Kurang word, marked (koreksi)*). Units only, for every reader, as the detail serves them to A, B
+// and the owning team alike: no `missing_by_correction_total` (a list row is read by every side, and
+// a-warehouse-sees-no-seller-money), no `corrected_from`, no history rows, no form facts — those are the detail's
+// (transferCountCorrections).
+//
+// ONE grouped statement over the page's ACCEPTED transfers — a correction is refused on any other status, so a page with
+// none accepted asks nothing — served by `warehouse_transfer_count_corrections_transfer_idx` (transfer_id, id). A
+// correction of a line writes one row per batch it moved, so the SUM per line is the line's net. Keyed by the line's id,
+// which no other transfer's line shares.
+func withTransferCorrectionCounts(db *gorm.DB, rows []models.WarehouseTransfer, wire []*inventoryv1.WarehouseTransfer) error {
+	ids := make([]uint64, 0, len(rows))
+	for i := range rows {
+		if rows[i].Status == models.TransferAccepted {
+			ids = append(ids, rows[i].ID)
+		}
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	var nets []struct {
+		TransferItemID uint64
+		UnitsOut       int64
+	}
+
+	err := db.
+		Model(&models.WarehouseTransferCountCorrection{}).
+		Select("transfer_item_id, SUM(units_out) AS units_out").
+		Where("transfer_id IN ?", ids).
+		Group("transfer_item_id").
+		Scan(&nets).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if len(nets) == 0 {
+		return nil
+	}
+
+	byItem := make(map[uint64]*inventoryv1.WarehouseTransferItem)
+	for _, t := range wire {
+		for _, item := range t.GetItems() {
+			byItem[item.GetId()] = item
+		}
+	}
+
+	for _, n := range nets {
+		item := byItem[n.TransferItemID]
+		if item == nil {
+			continue
+		}
+
+		item.MissingByCorrection = n.UnitsOut
+	}
+
+	return nil
 }
 
 // applyTransferSearch narrows by free text over its number (a whole id only, with or without its #), the tracking

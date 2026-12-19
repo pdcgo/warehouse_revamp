@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { raiseTwinRestockForStory, restockWire } from "../../../../.storybook/restockStub";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { ACCEPTED, ARRIVED, EditArrived, EditOngoing, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit";
 
@@ -18,12 +19,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** Clear a field and type into it, at a speed a controlled input keeps up with. */
-async function retype(el: HTMLElement, text: string) {
-  await userEvent.clear(el);
-  await userEvent.type(el, text, { delay: 20 });
-}
 
 // NOTHING IS LEFT UNBUILT on the form: every field is stored (00024, restock stage 1–3), the Order ID check is whole
 // (the server refuses a repeat too, inventory 00048), and the resi's last gap — another team's restock holding it — is a
@@ -56,7 +51,7 @@ export const AResiInUseIsDangerAndStopsSave: Story = {
 
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
-    await retype(receipt, ARRIVED.receipt.toLowerCase());
+    await fillIn(receipt, ARRIVED.receipt.toLowerCase());
     const taken = await canvas.findByTestId("restock-receipt-check-taken", {}, { timeout: 4000 });
     await expect(taken).toHaveTextContent(`#${ARRIVED.id}`);
     await expect(within(taken).getByTestId(`restock-status-${RestockRequestStatus.ARRIVED}`)).toBeVisible();
@@ -64,7 +59,7 @@ export const AResiInUseIsDangerAndStopsSave: Story = {
     await expect(canvas.getByTestId("restock-form-missing-receiptTaken")).toBeVisible();
     await expect(button).toBeDisabled();
 
-    await retype(receipt, "JNE7000000001");
+    await fillIn(receipt, "JNE7000000001");
     await waitFor(() => expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull(), { timeout: 4000 });
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
   },
@@ -81,7 +76,7 @@ export const AnOrderIdInUseIsDangerToo: Story = {
 
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
-    await retype(canvas.getByTestId("restock-invoice-ref"), ACCEPTED.invoiceRefId);
+    await fillIn(canvas.getByTestId("restock-invoice-ref"), ACCEPTED.invoiceRefId);
     const taken = await canvas.findByTestId("restock-invoice-ref-check-taken", {}, { timeout: 4000 });
     await expect(taken).toHaveTextContent(`#${ACCEPTED.id}`);
     await expect(within(taken).getByTestId(`restock-status-${RestockRequestStatus.ACCEPTED}`)).toBeVisible();
@@ -103,7 +98,7 @@ export const ACancelledRestockHoldsNothing: Story = {
     await expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull();
     await expect(canvas.queryByTestId("restock-invoice-ref-check-taken")).toBeNull();
 
-    await retype(canvas.getByTestId("restock-invoice-ref"), restockFixture(505n).invoiceRefId);
+    await fillIn(canvas.getByTestId("restock-invoice-ref"), restockFixture(505n).invoiceRefId);
     await canvas.findByTestId("restock-form-missing-invoiceRefChecking");
     await expect(canvas.getByTestId("submit-restock")).toBeDisabled();
 
@@ -128,8 +123,8 @@ export const TheServersRefusalIsDangerToo: Story = {
     const receipt = canvas.getByTestId("restock-receipt");
     const orderId = canvas.getByTestId("restock-invoice-ref");
 
-    await retype(receipt, "JNE7000000099");
-    await retype(orderId, "INV/2026/11/7777");
+    await fillIn(receipt, "JNE7000000099");
+    await fillIn(orderId, "INV/2026/11/7777");
     await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.queryByTestId("restock-receipt-check-taken")).toBeNull();
 
@@ -151,7 +146,7 @@ export const TheServersRefusalIsDangerToo: Story = {
     await expect(canvas.queryByTestId("restock-create-error")).toBeNull();
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
 
-    await retype(orderId, "INV/2026/11/7778");
+    await fillIn(orderId, "INV/2026/11/7778");
     await waitFor(() => expect(canvas.queryByTestId("restock-invoice-ref-check-taken")).toBeNull(), { timeout: 4000 });
     await expect(canvas.getByTestId("restock-receipt-check-taken")).toHaveTextContent(`#${twin}`);
     // Once the new Order ID is checked free, the resi is the first thing missing.
@@ -176,7 +171,7 @@ export const AnotherTeamsResiWarnsAndSaves: Story = {
 
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
-    await retype(receipt, theirs.receipt.toLowerCase());
+    await fillIn(receipt, theirs.receipt.toLowerCase());
     const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
     await expect(warning).toHaveTextContent("This resi is already used by another team");
     // Neither the team nor its restock is named.
@@ -207,10 +202,10 @@ export const NoWarningWhileNoOtherTeamHoldsIt: Story = {
     await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.queryByTestId("restock-receipt-other-team")).toBeNull();
 
-    await retype(receipt, restockFixture(506n).receipt);
+    await fillIn(receipt, restockFixture(506n).receipt);
     await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
 
-    await retype(receipt, "JNE7000000123");
+    await fillIn(receipt, "JNE7000000123");
     await waitFor(() => expect(canvas.queryByTestId("restock-receipt-other-team")).toBeNull(), { timeout: 4000 });
     await waitFor(() => expect(canvas.getByTestId("restock-form-ready")).toBeVisible(), { timeout: 4000 });
   },
@@ -230,7 +225,7 @@ export const ThisTeamsDangerAndAnotherTeamsWarning: Story = {
     raiseTwinRestockForStory(13n, { receipt: ARRIVED.receipt });
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
-    await retype(receipt, ARRIVED.receipt);
+    await fillIn(receipt, ARRIVED.receipt);
     const taken = await canvas.findByTestId("restock-receipt-check-taken", {}, { timeout: 4000 });
     await expect(taken).toHaveTextContent(`#${ARRIVED.id}`);
     const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
@@ -250,7 +245,7 @@ export const AnotherTeamsResiWarnsInIndonesian: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-edit-page");
 
-    await retype(canvas.getByTestId("restock-receipt"), restockFixture(506n).receipt);
+    await fillIn(canvas.getByTestId("restock-receipt"), restockFixture(506n).receipt);
     const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
     await expect(warning).toHaveTextContent("Resi ini sudah dipakai tim lain");
     await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 4000 });
@@ -267,7 +262,7 @@ export const AnotherTeamsResiOnAPhone: Story = {
     const canvas = await loaded(canvasElement, "restock-edit-page");
     const receipt = canvas.getByTestId("restock-receipt");
 
-    await retype(receipt, restockFixture(506n).receipt);
+    await fillIn(receipt, restockFixture(506n).receipt);
     const warning = await canvas.findByTestId("restock-receipt-other-team", {}, { timeout: 4000 });
     await waitFor(() => expect(warning).toBeVisible());
     await expect(warning.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);

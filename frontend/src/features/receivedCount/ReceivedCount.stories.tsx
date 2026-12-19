@@ -608,7 +608,7 @@ export const RootIsStamped: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon");
+    await userEvent.type(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon", { delay: null });
     await saveAndConfirm();
     await saved();
 
@@ -841,7 +841,7 @@ export const OnAPhone: Story = {
       await expect(icon.bottom).toBeLessThanOrEqual(value.bottom + 2);
     }
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang", { delay: null });
 
     const cancel = screen.getByTestId("rc-cancel").getBoundingClientRect();
     const save = screen.getByTestId("rc-save").getBoundingClientRect();

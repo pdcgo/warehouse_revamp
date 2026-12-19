@@ -27,8 +27,8 @@ export const NewShopLandsOnTheList: Story = {
     await waitFor(() => expect(name).toBeVisible());
     await expect(screen.getByTestId("submit-shop")).toBeDisabled();
 
-    await userEvent.type(name, "Melati Blibli", { delay: 20 });
-    await userEvent.type(screen.getByTestId("shop-code"), "MEL-BLI", { delay: 20 });
+    await userEvent.type(name, "Melati Blibli", { delay: null });
+    await userEvent.type(screen.getByTestId("shop-code"), "MEL-BLI", { delay: null });
     await userEvent.click(screen.getByTestId("marketplace-select"));
     const option = await screen.findByRole("option", { name: "Blibli" });
     await waitFor(() => expect(option).toBeVisible());

@@ -105,8 +105,8 @@ export const ATypedWindowIsWib: Story = {
     await userEvent.click(canvas.getByTestId("dtrange"));
     const from = await screen.findByTestId("dtrange-from");
     await waitFor(() => expect(from).toBeVisible());
-    await userEvent.type(from, "2026-11-20T15:00");
-    await userEvent.type(await screen.findByTestId("dtrange-to"), "2026-11-20T18:00");
+    await userEvent.type(from, "2026-11-20T15:00", { delay: null });
+    await userEvent.type(await screen.findByTestId("dtrange-to"), "2026-11-20T18:00", { delay: null });
     await userEvent.click(await screen.findByTestId("dtrange-apply"));
 
     // SHOWN: the typed clocks, read back in WIB. SENT: those two WIB seconds.

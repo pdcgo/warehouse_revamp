@@ -32,11 +32,11 @@ export const AddChannel: Story = {
     // The dialog's own picker — the Channels tab's type filter is a second one on the page.
     await userEvent.click(within(screen.getByRole("dialog")).getByTestId("marketplace-select"));
     await userEvent.click(await screen.findByRole("option", { name: "Lazada" }));
-    await userEvent.type(name, "Sumber Makmur Lazada", { delay: 40 });
+    await userEvent.type(name, "Sumber Makmur Lazada", { delay: null });
     await userEvent.type(screen.getByTestId("channel-uri"), "https://www.lazada.co.id/shop/sumbermakmur", {
-      delay: 10,
+      delay: null,
     });
-    await userEvent.type(screen.getByTestId("channel-description"), "Gratis ongkir di atas 5 rol", { delay: 10 });
+    await userEvent.type(screen.getByTestId("channel-description"), "Gratis ongkir di atas 5 rol", { delay: null });
 
     await expect(screen.getByTestId("submit-channel")).toBeEnabled();
     await userEvent.click(screen.getByTestId("submit-channel"));

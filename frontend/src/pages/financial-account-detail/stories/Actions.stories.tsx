@@ -222,7 +222,7 @@ export const MatchOpensOnJakartasDay: Story = {
           const actual = await screen.findByTestId("reconcile-actual");
           await waitFor(() => expect(actual).toBeVisible());
           await expect(screen.getByTestId("reconcile-as-of")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
-          await userEvent.type(actual, "600000", { delay: 20 });
+          await userEvent.type(actual, "600000", { delay: null });
           await userEvent.click(screen.getByTestId("reconcile-save"));
 
           await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
@@ -277,8 +277,8 @@ export const ASetorModalShowsOnBiaya: Story = {
     const before = expenseCountForStory(EXPENSE_TEAM);
 
     await openCapital(canvas, BCA_OPS.id);
-    await userEvent.type(screen.getByTestId("capital-amount"), "1000000", { delay: 20 });
-    await userEvent.type(screen.getByTestId("capital-note"), "Top up for stock", { delay: 10 });
+    await userEvent.type(screen.getByTestId("capital-amount"), "1000000", { delay: null });
+    await userEvent.type(screen.getByTestId("capital-note"), "Top up for stock", { delay: null });
     await userEvent.click(screen.getByTestId("capital-save"));
 
     // The account: one by-hand capital row, the balance moved at once.

@@ -183,6 +183,8 @@ It names what changed — the count the door received — and is never confused 
 
 ✅ Built 2026-11-13 (backend) — the ledger rows are an `adjustment` transaction whose batch and rack rows carry the change types `restock_correction` / `transfer_correction`; `StockHistory`, `RackHistory` and `OwnerStockHistory` read them as ADJUST with `received_count_correction` (from → to, the reason, the restock or transfer) for the *Jumlah terima dikoreksi · 12 → 10* row; the details carry `missing_by_correction` for *Kurang (koreksi)*.
 
+✅ Built 2026-12-19 (backlog #480) — the transfer LIST rows carry it too: each line of an accepted transfer on `WarehouseTransferList` carries its net `missing_by_correction` (units only, for every side; no money, no history), so the warehouse list's *N missing* badge and the selling list's *N units broken or missing* count what a correction took out, as the transfer's page does ([warehouse_transfer.md given 39](../../acceptances/inventory/warehouse_transfer.md#corrected-count-on-the-list), *missing items shown on its row*; the restock list's twin is backlog #479). Pinned by `TestWarehouseTransferList_ACorrectedRowCountsTheUnitsUnderMissing` and the story *Pages/Warehouse/Inventories/Transfers/List/Rows › Incoming — a received count corrected down counts on the row's missing*; [rpc.md](../../services/inventory_service/rpc.md#warehousetransferlist--a-corrected-lines-units-under-the-rows-missing-built-2026-12-19-backlog-480).
+
 ---
 
 ## the-received-count-prototype-is-accepted

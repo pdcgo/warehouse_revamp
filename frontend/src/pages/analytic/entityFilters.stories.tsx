@@ -189,7 +189,7 @@ export const AWarehousesSupplierOptionsNameTheirTeam: Story = {
     const input = within(canvas.getByTestId("analytic-filter-supplier")).getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "sumber", { delay: 30 });
+    await userEvent.type(input, "sumber", { delay: null });
     const option = await screen.findByTestId("supplier-search-select-option-31", {}, { timeout: 4000 });
     await waitFor(() => expect(option).toHaveTextContent("PT Sumber Makmur"));
     await expect(option).toHaveTextContent("Toko Melati");

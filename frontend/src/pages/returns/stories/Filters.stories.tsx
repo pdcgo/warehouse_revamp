@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import {
   ACCEPTED_HERE,
@@ -117,7 +118,7 @@ export const TheFiltersNarrowRowsAndCounts: Story = {
     // A resi from a parcel's label finds its one return.
     await userEvent.click(canvas.getByTestId("return-list-filters-clear"));
     await rowOf(canvasElement, 101n);
-    await userEvent.type(canvas.getByTestId("return-list-search"), orderById(102n).receiptCode, { delay: 20 });
+    await fillIn(canvas.getByTestId("return-list-search"), orderById(102n).receiptCode);
     await noRowOf(canvasElement, 101n);
     await rowOf(canvasElement, 102n);
     await counts(canvasElement, 1, 0);

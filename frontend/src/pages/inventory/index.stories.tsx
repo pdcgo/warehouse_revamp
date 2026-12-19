@@ -5,6 +5,7 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { warehouseStockNothingHeld, warehouseStockScenario } from "../../../.storybook/warehouseStockListStub";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { WarehouseStockListDataType } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
@@ -83,10 +84,10 @@ async function loaded(canvasElement: HTMLElement, first = "stock-row-SKU-BERAS-5
 const listed = (canvas: ReturnType<typeof within>) =>
   canvas.getAllByTestId(/^stock-row-/).map((el: HTMLElement) => el.dataset.testid!.replace("stock-row-", ""));
 
+// The word in one input event (`fillIn`, #482): typed key by key on a busy run, the 250 ms debounce fired between keys
+// and a prefix's answer ("tepu") passed for the word's while the URL still read `q=tepun`.
 async function search(canvas: ReturnType<typeof within>, text: string) {
-  const box = canvas.getByTestId("inventory-search");
-  await userEvent.clear(box);
-  if (text !== "") await userEvent.type(box, text, { delay: 40 });
+  await fillIn(canvas.getByTestId("inventory-search"), text);
 }
 
 // Every product held here, by name — other teams' goods, each with its owner and its units on hand. Never the

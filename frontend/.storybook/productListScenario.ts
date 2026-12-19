@@ -20,6 +20,8 @@ export const productListCalls: ProductListCall[] = [];
 // DISCOVER'S REQUESTS — the grid's ProductDiscover (its Kunci is the server's filter, discover-filters-by-lock) and the
 // cards' DiscoverStockByIds (one call per page, every id on it). Reset with the list's.
 export interface ProductDiscoverCall {
+  /** The search word as sent (`filter.q`) — "" for none: a story counts the reads one typed word asked (#483). */
+  q: string;
   lock: ProductLockFilter;
   includeLocked: boolean;
   limit: number;

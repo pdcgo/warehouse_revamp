@@ -381,9 +381,9 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
     const REAL = 8;
     const code = sku(r.key, "list");
     const why = reason(r.key, "list");
-    // Two restocks of the one product, each accepted 10 of 10 onto the one rack: `ok` for the thens that pass, `row` for
-    // the ❌ then's own check (a `test.fail` flips a whole test, so it never shares a test with passing thens).
-    const restocks = {} as Record<"ok" | "row", Raised>;
+    // One restock of the one product, accepted 10 of 10 onto the one rack. (Until #479 the row's then was a `test.fail`
+    // on a second restock of its own — RestockRequestList did not fill missing_by_correction; it does now.)
+    const restocks = {} as Record<"ok", Raised>;
 
     test.beforeAll(async ({ browser }) => {
       const page = await browser.newPage();
@@ -399,7 +399,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         ).product.id,
       );
       ground.products[code] = productId;
-      for (const k of ["ok", "row"] as const) {
+      for (const k of ["ok"] as const) {
         const raised = (await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
           teamId: ground.team,
           warehouseId: ground.warehouse,
@@ -471,6 +471,17 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         await expect.soft(page.getByTestId("restock-detail-page")).toHaveCount(0);
       });
 
+      await test.step("then: missing items shown on its row", async () => {
+        // The row's status cell: *2 missing* — the door's none + the line's missing_by_correction, which
+        // RestockRequestList fills since #479. Read after the save (the list re-reads), and again on a fresh load, so
+        // it is the server's list read that carries the units, not a cache of the form's answer.
+        await expect.soft(row.getByTestId(`restock-missing-${id}`)).toHaveText(`${ACCEPTED - REAL} missing`, { timeout: 10_000 });
+        await page.reload();
+        await expect(list).toBeVisible();
+        await expect(row).toBeVisible();
+        await expect.soft(row.getByTestId(`restock-missing-${id}`)).toHaveText(`${ACCEPTED - REAL} missing`, { timeout: 10_000 });
+      });
+
       await test.step("then: restock shows corrected received count", async () => {
         await row.getByTestId(`restock-open-${id}`).click();
         await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}(\\?.*)?$`));
@@ -485,22 +496,6 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         await expect.soft(entry).toContainText(`E2E ${code} · ${ACCEPTED - REAL} Missing (correction)`);
         await expect.soft(entry).toContainText(why);
         await expect.soft(entry).toContainText(displayName(r.given));
-      });
-    });
-
-    // ❌ error (restock.md #a-corrected-restock-shows-no-missing-on-the-list-row): the row's *N missing* is shortfall()
-    // over missingQuantity() — the door's MISSING problems + the line's missing_by_correction
-    // (features/restock/summary.ts) — but RestockRequestList fills only the door's problems (withRestockProblemCounts);
-    // missing_by_correction is filled by RestockRequestDetail alone. `test.fail` is called only once the GIVEN and the
-    // WHEN are proven, so the expected failure can only be the then's step.
-    test(`${r.given} correct received count restock (${C86}) — missing on its row`, async ({ page }) => {
-      const { id, row } = await correctFromList(page, restocks.row);
-      test.fail(
-        true,
-        "❌ error — RestockRequestList never fills missing_by_correction, so a corrected row shows no missing on the list (e2e_report/tester/20261219-072732-478-acceptance-hfrada-screens.md)",
-      );
-      await test.step("then: missing items shown on its row", async () => {
-        await expect(row.getByTestId(`restock-missing-${id}`)).toHaveText(`${ACCEPTED - REAL} missing`, { timeout: 10_000 });
       });
     });
   });

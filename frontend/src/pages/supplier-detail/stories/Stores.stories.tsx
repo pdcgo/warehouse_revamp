@@ -111,18 +111,18 @@ export const ChannelsSearch: Story = {
     const canvas = await loaded(canvasElement);
     await canvas.findByTestId(`channel-row-${SHOPEE_STORE.id}`);
 
-    await userEvent.type(canvas.getByTestId("channels-search"), "official", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "official", { delay: null });
     await waitFor(() => expect(canvas.queryByTestId(`channel-row-${TOKOPEDIA_STORE.id}`)).toBeNull());
     await expect(canvas.getByTestId(`channel-row-${SHOPEE_STORE.id}`)).toBeVisible();
 
     // The description is searchable too — "Cigondewah" is only in the website's.
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: null });
     await waitFor(() => expect(canvas.queryByTestId(`channel-row-${SHOPEE_STORE.id}`)).toBeNull());
     await expect(canvas.getByTestId(`channel-row-${SUMBER_WEBSITE.id}`)).toBeVisible();
 
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: null });
     await canvas.findByTestId("channels-none-match");
   },
 };

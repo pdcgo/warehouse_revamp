@@ -129,9 +129,9 @@ export const ACorrectionUpdatesTheList: Story = {
     const dialog = await opened();
 
     await userEvent.click(dialog.getByTestId("adjust-direction-add"));
-    await userEvent.type(dialog.getByTestId("adjust-amount"), "100000", { delay: 40 });
+    await userEvent.type(dialog.getByTestId("adjust-amount"), "100000", { delay: null });
     await expect(dialog.getByTestId("adjust-after")).toHaveTextContent("Rp 950.000");
-    await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: 20 });
+    await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: null });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
     await toastSays("Adjustment recorded");

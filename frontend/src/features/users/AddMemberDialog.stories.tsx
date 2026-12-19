@@ -204,9 +204,9 @@ export const WhatIsNotAPhoneIsRefused: Story = {
     const dialog = await search(canvasElement, "hendra");
     await userEvent.click(await within(dialog).findByTestId("add-member-create", {}, { timeout: 4000 }));
 
-    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "hendra123", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "Hendra", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0811", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "hendra123", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "Hendra", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0811", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
 
     await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("8 to 15 digits"));
@@ -316,9 +316,9 @@ export const ASellingOwnerIsOfferedFindThatPerson: Story = {
     const dialog = await search(canvasElement, "user3");
     await userEvent.click(await within(dialog).findByTestId("add-member-create", {}, { timeout: 4000 }));
 
-    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "user3pass", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "User 3", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0812 9876 1234", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "user3pass", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "User 3", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0812 9876 1234", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
 
     await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("already another account's"));

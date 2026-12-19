@@ -6,6 +6,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { emptyBatchForStory } from "../../../.storybook/batchPriceStub";
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { cameFrom } from "../../lib/cameFrom";
 import { SellingBatchesPage } from "./index";
@@ -157,7 +158,8 @@ export const TheHeldFiltersAreMarked: Story = {
     await expect(canvas.getByTestId("selling-batches-stat-expiring")).toHaveTextContent("0");
     await expect(within(expiring).getByTestId("not-implemented-expiringCount")).toHaveTextContent("4");
 
-    await userEvent.type(canvas.getByTestId("selling-batches-search"), "Kacang", { delay: 40 });
+    // The word in one input event (`fillIn`, #482): every typed key drew the page again, near the 15 s on a busy run.
+    await fillIn(canvas.getByTestId("selling-batches-search"), "Kacang");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Kacang"));
     // Held and marked — the list is the same 82.
     await expect(canvas.getByTestId("selling-batches-stat-count")).toHaveTextContent("82");

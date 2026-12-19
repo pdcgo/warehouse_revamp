@@ -83,7 +83,11 @@ export const GoingBackAsksForAReason: Story = {
     // Back goes to the queue — pending, Perlu konfirmasi (the-status-move-is-the-only-journey).
     await expect(within(await screen.findByTestId("step-back-dialog")).getByText("Back to To Confirm")).toBeInTheDocument();
     await expect(confirm).toBeDisabled();
-    await userEvent.type(screen.getByTestId("step-back-reason"), "Not on the shelf", { delay: 20 });
+    // The reason in one go (`delay: null`, #481): a timer per key waits behind the run's other story files on the test
+    // browser's one thread — 16 of them were half this story's time and took it past vitest's 15 s under a full run.
+    await userEvent.type(screen.getByTestId("step-back-reason"), "Not on the shelf", { delay: null });
+    // Every key kept — the field is plain React state, which takes keys at machine speed.
+    await expect(screen.getByTestId("step-back-reason")).toHaveValue("Not on the shelf");
     await expect(confirm).toBeEnabled();
   },
 };

@@ -5,6 +5,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { categoryService } from "../../../../.storybook/categoryStub";
 import { liveProducts } from "../../../../.storybook/productStub";
 import { layerHears, pickOption } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture, retype } from "./kit";
 
 // PRODUCT FORM — Save: what it waits for, what it holds back, what it sends and where a create lands, the code the
@@ -50,8 +51,8 @@ export const SaveWaitsForTheRequired: Story = {
     await expect(canvas.getByTestId("product-edit-missing")).toHaveTextContent("Not filled in: product code");
     await expect(canvas.getByTestId("product-edit-missing-more")).toHaveTextContent("+2 more");
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-045", { delay: 30 });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken", { delay: 30 });
+    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-045", { delay: null });
+    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken", { delay: null });
     await expect(save).toBeDisabled();
     await expect(canvas.getByTestId("product-edit-missing-category")).toHaveTextContent("category");
     await expect(canvas.queryByTestId("product-edit-missing-more")).toBeNull();
@@ -95,8 +96,10 @@ export const CreatingLandsOnTheList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-045", { delay: 30 });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken", { delay: 30 });
+    // The code and the name in one input event each (`fillIn`, #482): the form is drawn again on every key, and 39 keys
+    // of them held this story at its 15 s on a busy run. The markup and the minimum stay typed.
+    await fillIn(canvas.getByTestId("product-edit-sku"), "ANG-045");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken");
     await pickDapur(canvas);
     await userEvent.type(canvas.getByTestId("product-edit-cross-markup"), "7.5", { delay: 30 });
     // A minimum of 3, then Always — which keeps the 3 (one-lock-three-ways).
@@ -243,8 +246,8 @@ export const WhatIsSentIsTrimmed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "  ANG-046 ", { delay: 30 });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), " Gula Aren Cair 500ml ", { delay: 30 });
+    await userEvent.type(canvas.getByTestId("product-edit-sku"), "  ANG-046 ", { delay: null });
+    await userEvent.type(canvas.getByTestId("product-edit-name"), " Gula Aren Cair 500ml ", { delay: null });
     await pickDapur(canvas);
     await userEvent.click(canvas.getByTestId("product-edit-save"));
     await waitFor(() => expect(canvas.getByTestId("at-products")).toBeInTheDocument());

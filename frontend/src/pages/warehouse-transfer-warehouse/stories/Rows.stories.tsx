@@ -2,9 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
+import { asTeam } from "../../../../.storybook/pageStory";
 import { userNamedForStory } from "../../../../.storybook/userStub";
+import { transferCorrectedForStory } from "../../../../.storybook/warehouseTransferStub";
 import { warehouseTransferClient } from "../../../api/clients";
-import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
+import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import {
   buttonDialogGivesTheFocusBack,
   openRowMenu,
@@ -126,6 +129,27 @@ export const NoValues: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    await expect(canvas.queryByText(/Rp\s/)).toBeNull();
+  },
+};
+
+// A RECEIVED COUNT CORRECTED DOWN COUNTS ON THE ROW'S MISSING (backlog #480; warehouse_transfer.md given 39, *missing
+// items shown on its row*; a-wrong-stock-in-is-a-received-count-correction: the transfer's *Kurang* word, marked
+// (koreksi)). Gudang Cabang, B of 605, corrected its Teh 10 → 8: the row on its Masuk tab reads the door's 1 missing Beras
+// AND the 2 taken out — *3 missing*; the broken stays 1. The list serves the units for every reader, no money.
+export const ACorrectedCountCountsOnTheRowsMissing: Story = {
+  name: "Incoming — a received count corrected down counts on the row's missing",
+  render: () => <AtIncoming />,
+  beforeEach: () => {
+    transferCorrectedForStory(605n, [{ itemId: 6052n, to: 8n, rackId: 44n }], "Dihitung ulang — isi kotak 8, terketik 10");
+    asTeam(14n)();
+    asRole(Role.WAREHOUSE_OWNER)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "transfer-row-605");
+
+    await waitFor(() => expect(canvas.getByTestId("transfer-missing-605")).toHaveTextContent("3 missing"));
+    await expect(canvas.getByTestId("transfer-broken-605")).toHaveTextContent("1 broken");
     await expect(canvas.queryByText(/Rp\s/)).toBeNull();
   },
 };

@@ -193,7 +193,7 @@ export const TheFormSaysWhatChanges: Story = {
     // The reason is required — Save waits for it.
     await expect(form.getByTestId("correct-price-save")).toBeDisabled();
 
-    await userEvent.type(form.getByTestId("correct-price-reason"), "Di nota Rp 44.500 — salah ketik Rp 45.700 saat diterima");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "Di nota Rp 44.500 — salah ketik Rp 45.700 saat diterima", { delay: null });
     await expect(form.getByTestId("correct-price-save")).toBeEnabled();
     await expect(form.getByTestId("correct-price-reason-count")).toHaveTextContent(/\/200$/);
   },
@@ -207,7 +207,7 @@ export const TheSamePriceIsRefused: Story = {
     const form = await openForm(section, 7001n);
 
     await typePrice(form, "45700");
-    await userEvent.type(form.getByTestId("correct-price-reason"), "cek");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "cek", { delay: null });
     await expect(form.getByTestId("correct-price-new-error")).toHaveTextContent("That is the current price — nothing to correct.");
     await expect(form.getByTestId("correct-price-effect-delta")).toHaveTextContent("—");
     await expect(form.getByTestId("correct-price-save")).toBeDisabled();
@@ -236,12 +236,12 @@ export const AReasonIsRequired: Story = {
     const form = await openForm(section, 7001n);
 
     await typePrice(form, "44500");
-    await userEvent.type(form.getByTestId("correct-price-reason"), "   ");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "   ", { delay: null });
     await userEvent.tab();
     await expect(form.getByTestId("correct-price-reason-error")).toHaveTextContent("Say why — it is shown in the batch's history.");
     await expect(form.getByTestId("correct-price-save")).toBeDisabled();
 
-    await userEvent.type(form.getByTestId("correct-price-reason"), "harga promo pemasok");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "harga promo pemasok", { delay: null });
     await expect(form.queryByTestId("correct-price-reason-error")).toBeNull();
     await expect(form.getByTestId("correct-price-save")).toBeEnabled();
   },
@@ -326,7 +326,7 @@ export const BackKeepsTheForm: Story = {
     const form = await openForm(section, 7001n);
 
     await typePrice(form, "44500");
-    await userEvent.type(form.getByTestId("correct-price-reason"), "harga promo");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "harga promo", { delay: null });
     await userEvent.click(screen.getByTestId("correct-price-save"));
     const confirm = within(await screen.findByRole("alertdialog"));
     await userEvent.click(confirm.getByRole("button", { name: "Back" }));
@@ -443,7 +443,7 @@ export const RootCorrectsFromOutside: Story = {
     const form = within(await screen.findByTestId("correct-price-dialog"));
     await expect(form.getByTestId("correct-price-current")).toHaveTextContent("Rp 45.700");
     await typePrice(form, "42000");
-    await userEvent.type(form.getByTestId("correct-price-reason"), "Diminta pemilik — harga turun karena kemasan penyok");
+    await userEvent.type(form.getByTestId("correct-price-reason"), "Diminta pemilik — harga turun karena kemasan penyok", { delay: null });
     await userEvent.click(screen.getByTestId("correct-price-save"));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByTestId("confirm-action"));
 

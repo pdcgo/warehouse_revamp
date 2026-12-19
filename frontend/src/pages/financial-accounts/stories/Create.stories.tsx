@@ -28,7 +28,7 @@ export const ANewAccountOpensWithItsBalance: Story = {
     await userEvent.click(canvas.getByTestId("open-create-account"));
     const name = await screen.findByTestId("account-name");
     await waitFor(() => expect(name).toBeVisible());
-    await userEvent.type(name, "Kas Toko", { delay: 20 });
+    await userEvent.type(name, "Kas Toko", { delay: null });
     await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.CASH}`));
     // A cash box's provider is Kas by itself (the-type-decides-the-provider) — no provider field at all.
     await waitFor(() => expect(screen.queryByTestId("account-provider")).toBeNull());
@@ -36,7 +36,7 @@ export const ANewAccountOpensWithItsBalance: Story = {
     await expect(screen.queryByTestId("account-number")).toBeNull();
     const opening = screen.getByTestId("account-opening");
     await userEvent.clear(opening);
-    await userEvent.type(opening, "250000", { delay: 20 });
+    await userEvent.type(opening, "250000", { delay: null });
     await userEvent.click(screen.getByTestId("account-form-save"));
 
     const row = await canvas.findByText("Kas Toko");

@@ -4,7 +4,40 @@ import (
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
+
+// WithoutRestockListCorrectionCounts runs fn with RestockRequestList leaving each line's `missing_by_correction` 0 — the
+// list as it read before backlog #479 — then puts the fill back: the perf probe times the list both ways on one seed
+// (restock_request_list_perf_test.go). The package's tests run one at a time (no t.Parallel).
+func WithoutRestockListCorrectionCounts(fn func()) {
+	before := restockListCorrectionCounts
+	restockListCorrectionCounts = func(*gorm.DB, []inventory_service_models.Restock, []*inventoryv1.RestockRequest) error {
+		return nil
+	}
+
+	defer func() {
+		restockListCorrectionCounts = before
+	}()
+
+	fn()
+}
+
+// WithoutTransferListCorrectionCounts runs fn with WarehouseTransferList leaving each line's `missing_by_correction` 0 —
+// the list as it read before backlog #480 — then puts the fill back: the perf probe times the list both ways on one seed
+// (warehouse_transfer_list_corrections_perf_test.go). The package's tests run one at a time (no t.Parallel).
+func WithoutTransferListCorrectionCounts(fn func()) {
+	before := transferListCorrectionCounts
+	transferListCorrectionCounts = func(*gorm.DB, []inventory_service_models.WarehouseTransfer, []*inventoryv1.WarehouseTransfer) error {
+		return nil
+	}
+
+	defer func() {
+		transferListCorrectionCounts = before
+	}()
+
+	fn()
+}
 
 // SoonCutoff is soonCutoff, for the batch list's tests of the Jakarta-day edge.
 var SoonCutoff = soonCutoff

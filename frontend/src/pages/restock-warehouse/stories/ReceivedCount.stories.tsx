@@ -127,11 +127,14 @@ export const TheLinesFollowTheForm: Story = {
   },
 };
 
-// CORRECTED WITHOUT LEAVING THE LIST — Teh 20 → 18, its rack already picked, a reason, the confirm.
+// CORRECTED WITHOUT LEAVING THE LIST — Teh 20 → 18, its rack already picked, a reason, the confirm. The row's *N missing*
+// then counts the 2 the correction took out beside the door's 1 on Beras (restock.md given 86, *missing items shown on
+// its row*; a-wrong-stock-in-is-a-received-count-correction — backlog #479: the list row now carries the units).
 export const CorrectedFromTheList: Story = {
   name: "Corrected from the list",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("restock-missing-503")).toHaveTextContent("1 missing");
     const form = await openFromTheRow(canvas);
     const count = await form.findByTestId("rc-line-5032-real");
     await layerHears(count);
@@ -151,6 +154,8 @@ export const CorrectedFromTheList: Story = {
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
     await expect(canvas.getByTestId("restock-row-503")).toBeVisible();
     await waitFor(() => expect(getComputedStyle(document.body).pointerEvents).not.toBe("none"));
+    // The list re-read: Beras's 1 at the door + Teh's 2 by the correction.
+    await waitFor(() => expect(canvas.getByTestId("restock-missing-503")).toHaveTextContent("3 missing"));
   },
 };
 

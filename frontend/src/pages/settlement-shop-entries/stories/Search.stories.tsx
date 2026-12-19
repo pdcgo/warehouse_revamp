@@ -166,7 +166,10 @@ export const TypingAsksOncePerPause: Story = {
     const canvas = await loaded(canvasElement);
     const before = shopEntriesCalls.length;
 
-    await userEvent.type(canvas.getByTestId("shop-entries-search"), "dupe", { delay: 40 });
+    // KEY BY KEY, IN ONE BURST (#482): with a pause after each key, a busy run drew the page so slowly that the 250 ms
+    // debounce ran out between two keys — a read per prefix that no person's pause made. The burst keeps every key
+    // inside the pause, so the story asks exactly what it names.
+    await userEvent.type(canvas.getByTestId("shop-entries-search"), "dupe", { delay: null });
     await waitFor(() => expect(canvas.getByTestId("shop-entries-count")).toHaveTextContent("1"));
 
     const asked = shopEntriesCalls.slice(before).map((req) => req.filter?.q);
@@ -208,7 +211,8 @@ export const TypingAfterAClearIsStillDebounced: Story = {
     const before = shopEntriesCalls.length;
 
     await userEvent.click(canvas.getByTestId("shop-entries-filters-clear"));
-    await userEvent.type(canvas.getByTestId("shop-entries-search"), "wxyz", { delay: 40 });
+    // In one burst, as Typing is debounced types (#482).
+    await userEvent.type(canvas.getByTestId("shop-entries-search"), "wxyz", { delay: null });
     await waitFor(() => expect(listed(canvas)).toEqual(["shop-entry-7107"]));
     await expect(canvas.getByTestId("shop-entries-count")).toHaveTextContent("1");
 

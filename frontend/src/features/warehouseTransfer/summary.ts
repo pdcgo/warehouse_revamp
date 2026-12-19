@@ -17,8 +17,9 @@ function problemCount(item: WarehouseTransferItem, type: WarehouseTransferProble
 }
 
 export const brokenOf = (item: WarehouseTransferItem) => problemCount(item, WarehouseTransferProblemType.BROKEN);
-// Missing is the door's rows AND what a Koreksi Jumlah Terima took out since, net — `missing_by_correction` on the detail
-// (a-wrong-stock-in-is-a-received-count-correction); a list row leaves it 0.
+// Missing is the door's rows AND what a Koreksi Jumlah Terima took out since, net — `missing_by_correction`, which the
+// server serves on the detail AND on a list row (warehouse_transfer_list.go withTransferCorrectionCounts, backlog #480)
+// (a-wrong-stock-in-is-a-received-count-correction), so a row's *N missing* / *N units broken or missing* reads it too.
 export const missingOf = (item: WarehouseTransferItem) =>
   problemCount(item, WarehouseTransferProblemType.MISSING) + item.missingByCorrection;
 

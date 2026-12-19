@@ -131,8 +131,8 @@ export const TheSignDialogKeepsItsCourierCharge: Story = {
     await layerHears(charge);
 
     await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
-    await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: 20 });
-    await userEvent.type(screen.getByTestId("sign-courier-note"), "Biaya COD", { delay: 20 });
+    await userEvent.type(await screen.findByTestId("sign-courier-charge"), "15000", { delay: null });
+    await userEvent.type(screen.getByTestId("sign-courier-note"), "Biaya COD", { delay: null });
     const confirm = screen.getByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);

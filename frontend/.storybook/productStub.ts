@@ -517,6 +517,7 @@ export const productService = {
     const categoryId = req.categoryId ?? 0n;
     const division = req.division ?? ProductDivision.UNSPECIFIED;
     productDiscoverCalls.push({
+      q: req.filter?.q ?? "",
       lock,
       includeLocked: req.includeLocked,
       limit: Number(req.page?.limit ?? 0),

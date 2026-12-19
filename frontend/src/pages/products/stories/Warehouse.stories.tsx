@@ -9,6 +9,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { PRODUCTS_META } from "./kit";
 import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 
 // PRODUCTS — a WAREHOUSE's Products: what it holds (a-warehouses-products-is-what-it-holds), a different screen on the
 // same path — other teams' goods with their owner and units on hand, none of the seller's columns, a row opening the
@@ -134,7 +135,9 @@ export const AWarehouseSearchNarrows: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await heldLoaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("inventory-search"), "tepung", { delay: 40 });
+    // The word in one input event (`fillIn`, #482): typed key by key on a busy run, the 250 ms debounce fired between
+    // keys and a prefix's answer passed for the word's while the URL still read the prefix.
+    await fillIn(canvas.getByTestId("inventory-search"), "tepung");
     await waitFor(() => expect(held(canvas)).toEqual(["SL-03-ANG-004", "SL-03-ANG-003"]));
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung");
   },

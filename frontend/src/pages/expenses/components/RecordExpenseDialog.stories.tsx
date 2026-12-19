@@ -10,6 +10,7 @@ import { archiveAccountForStory, noAccountForStory } from "../../../../.storyboo
 import { shops } from "../../../../.storybook/fixtures";
 import { pickOption } from "../../../components/chrome/layerStory";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { todayWibDateInput } from "../../../lib/datetime";
@@ -210,7 +211,7 @@ export const RecordingUpdatesTheList: Story = {
     const melatiStore = shops[1]!;
     await pickShop(melatiStore.id);
     await pickAccount(BCA_OPERASIONAL);
-    await userEvent.type(screen.getByTestId("expense-note"), "Tokopedia ads — week 2", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-note"), "Tokopedia ads — week 2");
     await userEvent.click(screen.getByTestId("submit-cost"));
 
     await toastSays("Expense recorded");

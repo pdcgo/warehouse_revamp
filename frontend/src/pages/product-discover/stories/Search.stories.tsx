@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { liveProducts } from "../../../../.storybook/productStub";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { DiscoverProductsPage } from "../index";
 import { DISCOVER_PRODUCTS_META, GULA, KOPI, TEH, cards, loaded } from "./kit";
 
@@ -24,12 +25,12 @@ export const SearchesProductCodeAndName: Story = {
     const canvas = await loaded(canvasElement);
     const search = canvas.getByTestId("discover-search");
 
-    await userEvent.type(search, "gula");
+    // Each word in one input event (`fillIn`, #482): where the search lands is the point, not the keys.
+    await fillIn(search, "gula");
     await waitFor(() => expect(canvas.queryByTestId(`discover-card-${KOPI.productCode}`)).toBeNull());
     await expect(canvas.getByTestId(`discover-card-${GULA.productCode}`)).toBeVisible();
 
-    await userEvent.clear(search);
-    await userEvent.type(search, TEH.productCode);
+    await fillIn(search, TEH.productCode);
     await waitFor(() => expect(canvas.queryByTestId(`discover-card-${GULA.productCode}`)).toBeNull());
     await expect(canvas.getByTestId(`discover-card-${TEH.productCode}`)).toBeVisible();
   },
@@ -73,7 +74,8 @@ export const FiltersLiveInTheUrl: Story = {
 
     await userEvent.clear(search);
     await userEvent.type(search, "kopi", { delay: 40 });
-    await waitFor(() => expect(location).toHaveTextContent("q=kopi"));
+    // The address takes the word once typing pauses (the box holds it until then — DiscoverSearch, #483).
+    await waitFor(() => expect(location).toHaveTextContent("q=kopi"), { timeout: 4000 });
     // Kopi is the warehouse's, not team 13's — the team in the URL still narrows, so nothing matches.
     await canvas.findByTestId("discover-none-match", {}, { timeout: 4000 });
   },
@@ -85,12 +87,18 @@ export const NothingMatches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("discover-search"), "zzz", { delay: 40 });
+    // In one input event (`fillIn`, #482), as the searches above — and its answer waited for with a check that costs
+    // nothing while it fails: a `findBy…` dumps the whole grid on every miss, and on a busy run that held back the read
+    // and redraw it waited for (SellerOrderList's *An Empty Search*, the same).
+    await fillIn(canvas.getByTestId("discover-search"), "zzz");
 
-    const hint = await canvas.findByTestId("discover-none-match", {}, { timeout: 4000 });
+    await waitFor(() => expect(canvas.queryByTestId("discover-none-match")).not.toBeNull());
+    const hint = canvas.getByTestId("discover-none-match");
     await expect(cards(canvas)).toHaveLength(0);
 
     await userEvent.click(within(hint).getByRole("button"));
     await canvas.findByTestId(`discover-card-${KOPI.productCode}`, {}, { timeout: 4000 });
+    // …and the box emptied with it: the box holds its own typed word (#483), and a word the page sets is shown in it.
+    await expect(canvas.getByTestId("discover-search")).toHaveValue("");
   },
 };

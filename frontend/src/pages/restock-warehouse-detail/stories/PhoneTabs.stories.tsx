@@ -115,14 +115,14 @@ export const TheSheetMakesATag: Story = {
     const height = sheet.offsetHeight;
     const search = within(sheet).getByTestId("restock-tag-add-search");
 
-    await userEvent.type(search, "audit gudang", { delay: 40 });
+    await userEvent.type(search, "audit gudang", { delay: null });
     const audit = await within(sheet).findByTestId(`restock-tag-add-option-${TAG.audit}`);
     await expect(audit).toBeDisabled();
     await expect(audit).toHaveTextContent("Admin only");
     await expect(within(sheet).queryByTestId("restock-tag-add-create-custom")).toBeNull();
 
     await userEvent.clear(search);
-    await userEvent.type(search, "Rak Penuh", { delay: 40 });
+    await userEvent.type(search, "Rak Penuh", { delay: null });
     const create = await within(sheet).findByTestId("restock-tag-add-create-custom");
     await expect(sheet.offsetHeight).toBe(height);
     await userEvent.click(create);
