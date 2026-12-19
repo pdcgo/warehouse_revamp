@@ -16,21 +16,21 @@ export interface QuantityInputProps {
   width?: string;
   size?: "xs" | "sm" | "md";
   /**
-   * Shown while the box is empty — never its value. Defaults to the MINIMUM, `0` or `1` (owner, on Terima: *"input number
-   * default 0"*, a-quantity-field-shows-its-minimum-until-typed), as a money field shows its 0.
+   * Shown while the box is empty — never its value. Defaults to the MINIMUM, `0` or `1` (owner, on Terima,
+   * a-quantity-field-shows-its-minimum-until-typed), as a money field shows its 0.
    */
   placeholder?: string;
   "aria-label"?: string;
   /**
-   * ACROSS THE FORM — one box the width of its field, the − the figure and the + together in its middle, the figure a size
-   * up (owner, on Terima, with a picture: *"form diterima / rusak jadi seperti digambar"*,
-   * a-count-at-the-door-is-a-box-across-the-form). `width` is not read; `size` only as `"sm"` — the box a size down (36px).
+   * ACROSS THE FORM — one box the width of its field, the − the figure and the + together in its middle, the figure a
+   * size up (owner, on Terima, with a picture, a-count-at-the-door-is-a-box-across-the-form). `width` is not read;
+   * `size` only as `"sm"` — the box a size down (36px).
    */
   fill?: boolean;
   /**
    * ONE BOX, AS WIDE AS WHAT IT HOLDS — `fill`'s look without the stretch, for a quantity in a ROW (owner, on Terima's
-   * put-away row: *"di penempatan -+ juga sama seperti itu"*, a-count-at-the-door-is-a-box-across-the-form). `width` is
-   * not read; `size` only as `"sm"` — the box a size down (36px).
+   * put-away row, a-count-at-the-door-is-a-box-across-the-form). `width` is not read; `size` only as `"sm"` — the box a
+   * size down (36px).
    */
   boxed?: boolean;
   testId?: string;
@@ -78,8 +78,8 @@ export function QuantityInput({
   const { t } = useTranslation();
 
   if (fill || boxed) {
-    // A SIZE DOWN WHEN ASKED (owner, on Koreksi Jumlah Terima, 2026-12-16: *"koreksi diterima dan input +- sm"*) — the box a
-    // field's height at `sm` (36px), its circles 32px, the glyph 12px and the figure 14px; `md` (40px) otherwise.
+    // A SIZE DOWN WHEN ASKED (owner, on Koreksi Jumlah Terima, 2026-12-16) — the box a field's height at `sm` (36px),
+    // its circles 32px, the glyph 12px and the figure 14px; `md` (40px) otherwise.
     const sm = sizeProp === "sm";
 
     //   Diterima *                                     a put-away row
@@ -113,11 +113,9 @@ export function QuantityInput({
           data-qty-box=""
           align="center"
           justify="center"
-          // A LITTLE OFF THE FIGURE (owner, 2026-12-16: *"+- di form terlalu jauh"*, *"masih terlalu jauh dari angkanya"*,
-          // *"isinya -+ itu cuma gap sedikit dari nilainya, artinya box n + - nanti bisa relative lebarnya sesuai n"*, then
-          // *"gapnya tambah sedikit"*) — the figure's box exactly as wide as its digits (below), the md button's own padding
-          // and a 4px gap either side of it, so the three together grow with n. `fill` keeps the field's width (the owner's
-          // pick over a box sized to n); `boxed` is the three alone.
+          // A LITTLE OFF THE FIGURE (owner, 2026-12-16) — the figure's box exactly as wide as its digits (below), the
+          // md button's own padding and a 4px gap either side of it, so the three together grow with n. `fill` keeps
+          // the field's width (the owner's pick over a box sized to n); `boxed` is the three alone.
           gap="1"
           w={fill ? "full" : "auto"}
           h={sm ? "9" : "10"}
@@ -130,13 +128,11 @@ export function QuantityInput({
           _focusWithin={{ borderColor: "brand.focusRing" }}
         >
           <NumberInput.DecrementTrigger asChild>
-            {/* md (owner: *"-+ input diterima dan rusak kurang kalau bisa secara ukuran md saja"*) — the button the box's
-                inside height as a circle, its glyph the put-away row's 14px (*"icon - dan + nya kelihatan kebesaran, ukuran idealnya
-                seperti yang di penempatan"*). */}
+            {/* md (owner) — the button the box's inside height as a circle, its glyph the put-away row's 14px. */}
             <IconButton
               type="button"
               size={sm ? "sm" : "md"}
-              // A ROUND HOVER (owner, 2026-12-16: *"- + juga ada hover effect bg lingkaran"*): a 36px circle inside the 40px box.
+              // A ROUND HOVER (owner, 2026-12-16): a 36px circle inside the 40px box.
               boxSize={sm ? "8" : "9"}
               minW={sm ? "8" : "9"}
               rounded="full"
@@ -156,6 +152,10 @@ export function QuantityInput({
             // Exactly as wide as what it shows, and a hair for the caret — a fixed width left a wide blank either side of a 0.
             style={{ width: `calc(${Math.max((value || placeholder || String(min)).length, 1)}ch + 2px)` }}
             minW="0"
+            // ON A PHONE THE − AND + OF A FULL-WIDTH BOX SIT AT ITS TWO ENDS: the figure takes the room between them, in the
+            // middle — so the buttons stay under the thumb in one place however long the number grows, and a tap anywhere
+            // between them types. From `md` they hug the figure again.
+            flex={fill ? { base: "1", md: "0 1 auto" } : undefined}
             h={sm ? "7" : "8"}
             px="0"
             textAlign="center"
@@ -172,7 +172,7 @@ export function QuantityInput({
             <IconButton
               type="button"
               size={sm ? "sm" : "md"}
-              // A ROUND HOVER (owner, 2026-12-16: *"- + juga ada hover effect bg lingkaran"*): a 36px circle inside the 40px box.
+              // A ROUND HOVER (owner, 2026-12-16): a 36px circle inside the 40px box.
               boxSize={sm ? "8" : "9"}
               minW={sm ? "8" : "9"}
               rounded="full"

@@ -120,3 +120,33 @@ export const BrokenAndMissingGetNoLabel: Story = {
     await expect(canvas.getByTestId("labels-excluded")).toHaveTextContent("3 units arrived broken or missing");
   },
 };
+
+/**
+ * ON A PHONE THE LABELS ARE NOT CARDS IN THE CARD (a-phones-card-holds-no-cards) — one under another, each without a
+ * frame, a line across the whole card between two of them and between two restocks; none before the first.
+ */
+export const PhoneLabelsPartedByLines: Story = {
+  name: "Phone · parted by lines",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <At503And502 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await sheet(canvasElement);
+    await canvas.findByTestId("labels-group-502", {}, { timeout: 4000 });
+    const card = canvas.getByTestId("labels-to-print");
+    const edge = card.getBoundingClientRect();
+
+    const items = within(card).getAllByTestId(/^labels-item-\d+$/);
+    await expect(items).toHaveLength(5);
+    for (const item of items) await expect(getComputedStyle(item).borderTopWidth).toBe("0px");
+
+    // Two lines in 503 (three labels), one between the two restocks, one in 502 (two labels).
+    const lines = within(card).getAllByRole("separator");
+    await expect(lines).toHaveLength(4);
+    for (const line of lines) {
+      const box = line.getBoundingClientRect();
+      await expect(Math.abs(box.left - edge.left - 1)).toBeLessThan(1);
+      await expect(Math.abs(edge.right - 1 - box.right)).toBeLessThan(1);
+    }
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  },
+};

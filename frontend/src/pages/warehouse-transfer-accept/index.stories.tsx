@@ -1,157 +1,108 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
-import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
-import { asRole } from "../../../.storybook/sessionScenario";
-import { transferWire } from "../../../.storybook/warehouseTransferStub";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { boxCardsCarryIconsAndBoldFigures } from "../../features/inventory/boxStatStory";
 import {
-  WarehouseTransferProblemType,
-  WarehouseTransferStatus,
-} from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
-import { WarehouseTransferAcceptPage } from "./index";
+  ACCEPT_META,
+  BERAS,
+  TEH,
+  acceptControl,
+  expectAccept,
+  lineOf,
+  loaded,
+  partsAreSections,
+  steppersAtTheEnds,
+} from "./stories/kit";
 
-// ⚠ PROTOTYPE for implementation_analysis — the warehouse transfer decisions
-// (docs/business/inventory/warehouse_transfer_decision.md).
+// A TRANSFER COUNTED IN BY THE WAREHOUSE IT CAME TO — on the restock's own accept page
+// (terima-transfer-is-the-restocks-accept-page). Default and Mobile sit first; the same title holds the folders below, one
+// file each in ./stories (stories-are-grouped-by-the-part-of-the-screen):
 //
-// Gudang Pusat (11) counts in 608 — 3 Beras and 5 Teh shipped to it from Gudang Cabang — onto its racks A-01-1, A-01-2
-// and B-02-1.
-
-function routedAt(id: bigint) {
-  return routedPage(
-    [
-      { path: "/inventories/transfer/:transferId/accept", element: <WarehouseTransferAcceptPage /> },
-      marker("/inventories/transfer/:transferId", "at-transfer-detail"),
-    ],
-    `/inventories/transfer/${id}/accept`,
-  );
-}
-
-const At608 = routedAt(608n);
-const At601 = routedAt(601n);
+//   Accept    Terima — what it sends, and where it returns
+//   Charge    the courier's charge
+//   Count     what differs from a restock's line: against what was sent, no worth, no expiry, a photo only shown
+//   PutAway   a rack for every good unit
+//   States    a transfer there is nothing to accept of
+//
+// What the two pages share — the counts, the notes, the put-away — is checked on the restock's stories.
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Transfers/Accept",
-  component: At608,
-  parameters: { signedIn: true, dataRouter: true, layout: "padded" },
-  beforeEach: () => {
-    asTeam(11n)();
-    asRole(Role.WAREHOUSE_STAFF)();
-  },
+  ...ACCEPT_META,
 } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// QuantityInput puts its test id on the input itself.
-const spin = (canvas: ReturnType<typeof within>, testId: string) => canvas.getByTestId(testId);
-
-async function type(el: HTMLElement, value: string) {
-  await userEvent.clear(el);
-  await userEvent.type(el, value, { delay: 40 });
-}
-
-async function pickRack(canvas: ReturnType<typeof within>, line: string, rackId: bigint) {
-  const field = within(canvas.getByTestId(`accept-line-${line}-placements`));
-  await userEvent.click(field.getByTestId("rack-select"));
-  const option = await field.findByTestId(`rack-select-option-${rackId}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
-}
-
-// Nothing is counted yet, so nothing can be accepted on defaults. The browser tab reads the page's heading, then the
-// transfer's number (the-browser-tab-names-the-page-and-its-record).
-export const Uncounted: Story = {
+/**
+ * 608 at the door — nothing is counted yet, so Terima is off and the line by it names the first thing to do. The box first,
+ * its five figures over it; then the info: the charge, the transfer (whose goods, which warehouse sent them, who opened it)
+ * and the parcel. The browser tab reads the page's heading, then the transfer's number
+ * (the-browser-tab-names-the-page-and-its-record).
+ */
+export const Default: Story = {
+  name: "Default",
   decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expect(await canvas.findByTestId("accept-line-6081")).toBeInTheDocument();
+    const canvas = await loaded(canvasElement);
+    const line = await lineOf(canvasElement, BERAS.productId);
     await tabTitleIs("Accept Transfer #608 · PDC Warehouse");
-    await expect(canvas.getByTestId("accept-summary-uncounted")).toHaveTextContent("2");
-    await expect(canvas.getByTestId("accept-submit")).toBeDisabled();
+
+    await expect(acceptControl(canvasElement)).toHaveAccessibleName(/Accept Transfer/);
+    await expectAccept(canvasElement, false);
+    await expect(canvas.getByTestId("accept-back")).toHaveAccessibleName("Back to Transfer");
+    await expect(canvas.getByTestId("accept-transfer-count")).toHaveAttribute("data-tone", "info");
+    await expect(canvas.getByTestId("accept-transfer-count-pcs")).toHaveTextContent("0 of 8 pcs");
+    await expect(canvas.getByTestId(`accept-ready-line-missing-line-${BERAS.productId}`)).toHaveTextContent(
+      "received · Beras Pandan Wangi 5kg",
+    );
+
+    // THE FIVE FIGURES, against what was SENT.
+    await expect(canvas.getByTestId("accept-stat-products-value")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("accept-stat-products")).toHaveTextContent("8 pcs sent");
+    await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("—");
+    await boxCardsCarryIconsAndBoldFigures(canvasElement, "accept");
+    await expect(line.getByTestId(`accept-ordered-${BERAS.productId}`)).toHaveTextContent("Sent");
+    await expect(line.getByTestId(`accept-ordered-${BERAS.productId}-pcs`)).toHaveTextContent("3 pcs");
+    await expect(canvas.getByTestId(`accept-line-${TEH.productId}`)).toBeInTheDocument();
+
+    // THE BOX, THEN THE INFO.
+    const info = canvas.getByTestId("accept-info");
+    await expect(
+      canvas.getByTestId("accept-lines").compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await expect(within(canvas.getByTestId("accept-transfer")).getByRole("heading", { name: "Transfer #608" })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("accept-team")).toHaveTextContent("Toko Melati"));
+    await waitFor(() => expect(canvas.getByTestId("accept-from-warehouse")).toHaveTextContent("Gudang Cabang"));
+    await waitFor(() => expect(canvas.getByTestId("accept-created-by")).toHaveTextContent("Ani Rahayu"));
+    await expect(canvas.getByTestId("accept-receipt")).toHaveTextContent("SCP9988776655");
+    // Not set arrived yet, and no note: neither is drawn empty.
+    await expect(canvas.queryByTestId("accept-signed-for")).toBeNull();
+    await expect(canvas.queryByTestId("accept-notes")).toBeNull();
   },
 };
 
-// The whole count: Beras 3 sent, 2 arrived, 1 of them broken; Teh all 5 fine. The broken and the missing rows are
-// written, and every good unit is on a rack.
-export const CountsTheBoxIn: Story = {
+/**
+ * A PHONE COUNTS THE SAME BOX (every-page-has-a-mobile-story) — Terima its icon on the back arrow's row; each product one card
+ * whose parts are sections of it, not cards in it (a-phones-card-holds-no-cards); the − and + at the two ends of
+ * their box (the-steppers-sit-at-the-ends-on-a-phone); nothing runs past the edge.
+ */
+export const Mobile: Story = {
+  name: "Mobile",
+  globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByTestId("accept-line-6081");
+    const canvas = await loaded(canvasElement);
+    await lineOf(canvasElement, BERAS.productId);
 
-    await type(spin(canvas, "accept-line-6081-arrived"), "2");
-    await type(spin(canvas, "accept-line-6081-broken"), "1");
-    await pickRack(canvas, "6081", 41n);
-    await type(spin(canvas, "accept-line-6081-placement-0-qty"), "1");
+    const middle = (el: HTMLElement) => {
+      const box = el.getBoundingClientRect();
+      return (box.top + box.bottom) / 2;
+    };
+    await expect(Math.abs(middle(acceptControl(canvasElement)) - middle(canvas.getByTestId("accept-back")))).toBeLessThan(4);
 
-    await type(spin(canvas, "accept-line-6082-arrived"), "5");
-    await pickRack(canvas, "6082", 43n);
-    await type(spin(canvas, "accept-line-6082-placement-0-qty"), "5");
-
-    await waitFor(() => expect(canvas.getByTestId("accept-submit")).toBeEnabled());
-    await userEvent.click(canvas.getByTestId("accept-submit"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-
-    await canvas.findByTestId("at-transfer-detail");
-    const done = transferWire(608n);
-    await expect(done.status).toBe(WarehouseTransferStatus.ACCEPTED);
-    const beras = done.items.find((i) => i.productId === 74n)!;
-    await expect(beras.problems.map((p) => p.type)).toEqual([
-      WarehouseTransferProblemType.BROKEN,
-      WarehouseTransferProblemType.MISSING,
-    ]);
-  },
-};
-
-// A good unit with no rack holds the accept — there is no unplaced pile.
-export const EveryGoodUnitNeedsARack: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByTestId("accept-line-6081");
-
-    await type(spin(canvas, "accept-line-6081-arrived"), "3");
-    await type(spin(canvas, "accept-line-6082-arrived"), "5");
-
-    await expect(canvas.getByTestId("accept-line-6081-placed")).toHaveTextContent("0");
-    await expect(canvas.getByTestId("accept-submit")).toBeDisabled();
-  },
-};
-
-// A courier's charge needs no note (the-couriers-charge-note-is-optional — inverted from "a charge needs its note"): the
-// whole count with an amount alone is accepted, and the transfer keeps the amount with an empty note.
-export const AChargeNeedsNoNote: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByTestId("accept-line-6081");
-
-    await type(spin(canvas, "accept-line-6081-arrived"), "3");
-    await pickRack(canvas, "6081", 41n);
-    await type(spin(canvas, "accept-line-6081-placement-0-qty"), "3");
-    await type(spin(canvas, "accept-line-6082-arrived"), "5");
-    await pickRack(canvas, "6082", 43n);
-    await type(spin(canvas, "accept-line-6082-placement-0-qty"), "5");
-
-    await userEvent.type(canvas.getByTestId("accept-charge-amount"), "5000", { delay: 20 });
-    await expect(canvas.getByTestId("accept-charge-note")).not.toBeRequired();
-    await waitFor(() => expect(canvas.getByTestId("accept-submit")).toBeEnabled());
-    // The team's debt to B is posted to the team balance (built) — the card carries no pending mark.
-    await expect(canvas.queryByTestId("not-implemented-courierDebt")).toBeNull();
-
-    await userEvent.click(canvas.getByTestId("accept-submit"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-    await canvas.findByTestId("at-transfer-detail");
-    const done = transferWire(608n);
-    await expect(done.status).toBe(WarehouseTransferStatus.ACCEPTED);
-    await expect(done.warehouseAdditionalCost).toBe(5000);
-    await expect(done.warehouseAdditionalCostNote).toBe("");
-  },
-};
-
-// 601 is still created and is leaving this warehouse — there is nothing here to accept.
-export const NotAcceptableHere: Story = {
-  render: () => <At601 />,
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByTestId("accept-not-acceptable")).toBeInTheDocument();
+    await partsAreSections(canvasElement, BERAS.productId);
+    await steppersAtTheEnds(canvasElement, `accept-received-${BERAS.productId}`);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };

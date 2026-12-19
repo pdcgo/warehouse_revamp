@@ -6,7 +6,7 @@ import { ReturnLineCard as PlainReturnLineCard } from "./ReturnLineCard";
 import { ReturnSummary as PlainReturnSummary } from "./ReturnSummary";
 
 // TERIMA RETUR'S PARTS, EACH RE-RENDERING ONLY WHEN WHAT IT SHOWS CHANGES (#431, as Terima's — #421,
-// pages/restock-accept/components/memoCards.ts — and Order Create's cards — #135) — the line cards, the summary on top,
+// features/receiving/memoCards.ts — and Order Create's cards — #135) — the line cards, the summary on top,
 // the order's info and the courier's ask, as their `React.memo`, under the names the page always used, so the page
 // reads exactly as it did.
 //

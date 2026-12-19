@@ -1,9 +1,9 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { HelperLink } from "../../../components/feedback/HelperLink";
-import { RackSelect } from "../../../components/pickers/RackSelect";
-import { useRacks } from "../../../features/racks/queries";
+import { HelperLink } from "../../components/feedback/HelperLink";
+import { RackSelect } from "../../components/pickers/RackSelect";
+import { useRacks } from "../racks/queries";
 
 const RACKS_PAGE = "/inventories/racks";
 
@@ -14,7 +14,7 @@ const RACKS_PAGE = "/inventories/racks";
 //
 // A WAREHOUSE WITH NO RACK POINTS TO THE RACKS PAGE (the-accept-page-points-to-the-racks-page) — the good units have
 // nowhere to go and Terima cannot finish, so under the picker: *no rack yet* and a link to Racks, for EVERY warehouse
-// role (owner *"C"*: staff too — they are refused the create there, as today). In a NEW TAB, and the racks are read
+// role (staff too — they are refused the create there, as today). In a NEW TAB, and the racks are read
 // again on the way back, every count typed still there (a-helper-link-opens-a-new-tab). The racks are this picker's own
 // read, handed to RackSelect — the same cache entry every row shares, so nothing more is asked.
 export function PlacementSelect({

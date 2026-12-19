@@ -569,7 +569,7 @@ const preview: Preview = {
                 "Restock",
                 ["List", "Detail", "Accept", "Labels", "*"],
                 "Transfers",
-                ["List", "Detail", "Accept", "*"],
+                ["List", "Detail", "Accept", "Pick List", "Labels", "*"],
                 "Custom Shipments",
                 ["List", "Pick", "*"],
                 "Returns",

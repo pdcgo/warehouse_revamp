@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,6 +12,7 @@ import {
   Icon,
   IconButton,
   Portal,
+  Separator,
   Spacer,
   Stack,
   Text,
@@ -483,74 +484,84 @@ export function LabelsView({
 
                   {/* EVERY LABEL ONCE, WITH ITS COUNT — the sticker on a grey tile, the product and its placement, and how
                       many to print, typed over. Several of them: one group each, under its number and status, in the
-                      order they print (labels-print-several-restocks). */}
+                      order they print (labels-print-several-restocks). On a phone the labels are not cards in the card:
+                      a line edge to edge between two labels, and between two groups. */}
                   <Stack gap="section" className="labels-sheet" data-testid="labels-sheet">
-                    {readySets.map((set) => {
+                    {readySets.map((set, at) => {
                       const id = set.id.toString();
                       const items = entries.filter((e) => e.set.id === set.id);
 
                       return (
-                        // Where a row of the card lands (labels-a-restock-jumps-to-its-labels) — clear of the
-                        // window's top, blinking once.
-                        <Stack
-                          key={id}
-                          gap="card"
-                          data-jump={`${kind}-${id}`}
-                          scrollMarginTop="page"
-                          borderRadius="md"
-                          css={FLASH_ON_LANDING}
-                          data-testid={`labels-group-${id}`}
-                        >
-                          {!one && (
-                            <Flex align="center" gap="2" wrap="wrap">
-                              <Text fontWeight="bold">#{id}</Text>
-                              {sourceOf(set.id).status}
-                              <Text fontSize="xs" color="fg.muted">
-                                {t("restock.labels.restocks.labelCount", { count: printedOf(set.id) })}
+                        <Fragment key={id}>
+                          {mobile && at > 0 && <EdgeLine />}
+
+                          {/* Where a row of the card lands (labels-a-restock-jumps-to-its-labels) — clear of the
+                              window's top, blinking once. */}
+                          <Stack
+                            gap="card"
+                            data-jump={`${kind}-${id}`}
+                            scrollMarginTop="page"
+                            borderRadius="md"
+                            css={FLASH_ON_LANDING}
+                            data-testid={`labels-group-${id}`}
+                          >
+                            {!one && (
+                              <Flex align="center" gap="2" wrap="wrap">
+                                <Text fontWeight="bold">#{id}</Text>
+                                {sourceOf(set.id).status}
+                                <Text fontSize="xs" color="fg.muted">
+                                  {t("restock.labels.restocks.labelCount", { count: printedOf(set.id) })}
+                                </Text>
+                              </Flex>
+                            )}
+
+                            {/* ARRIVED, NOT COUNTED (labels-print-from-arrived) — said once each: no placement on its labels
+                                yet, and where the counts come from. */}
+                            {set.arrived && (
+                              <Flex align="flex-start" gap="2" color="fg.muted" fontSize="sm" data-testid="labels-arrived-note">
+                                <Icon as={Info} boxSize="4" color="info.fg" flexShrink={0} mt="0.5" />
+                                <Text>{words.arrivedNote}</Text>
+                              </Flex>
+                            )}
+
+                            {/* The honest hard case: broken and missing units never entered stock, so they got no label. */}
+                            {set.excludedCount > 0n && (
+                              <Flex align="center" gap="2" color="fg.muted" fontSize="sm" data-testid="labels-excluded">
+                                <Icon as={TriangleAlert} boxSize="4" color="warning.fg" flexShrink={0} />
+                                <Text>{t("restock.labels.excluded", { count: Number(set.excludedCount) })}</Text>
+                              </Flex>
+                            )}
+
+                            {items.length === 0 ? (
+                              <Text fontSize="sm" color="fg.muted">
+                                {t("restock.labels.none")}
                               </Text>
-                            </Flex>
-                          )}
-
-                          {/* ARRIVED, NOT COUNTED (labels-print-from-arrived) — said once each: no placement on its labels
-                              yet, and where the counts come from. */}
-                          {set.arrived && (
-                            <Flex align="flex-start" gap="2" color="fg.muted" fontSize="sm" data-testid="labels-arrived-note">
-                              <Icon as={Info} boxSize="4" color="info.fg" flexShrink={0} mt="0.5" />
-                              <Text>{words.arrivedNote}</Text>
-                            </Flex>
-                          )}
-
-                          {/* The honest hard case: broken and missing units never entered stock, so they got no label. */}
-                          {set.excludedCount > 0n && (
-                            <Flex align="center" gap="2" color="fg.muted" fontSize="sm" data-testid="labels-excluded">
-                              <Icon as={TriangleAlert} boxSize="4" color="warning.fg" flexShrink={0} />
-                              <Text>{t("restock.labels.excluded", { count: Number(set.excludedCount) })}</Text>
-                            </Flex>
-                          )}
-
-                          {items.length === 0 ? (
-                            <Text fontSize="sm" color="fg.muted">
-                              {t("restock.labels.none")}
-                            </Text>
-                          ) : (
-                            <Grid templateColumns="repeat(auto-fill, minmax(min(15rem, 100%), 1fr))" gap="card">
-                              {items.map((entry) => (
-                                <LabelItem
-                                  key={entry.key}
-                                  entry={entry}
-                                  index={entries.indexOf(entry)}
-                                  count={countOf(entry)}
-                                  value={counts[entry.key] ?? String(defaultCount(entry.label))}
-                                  onChange={(value) => setCounts((prev) => ({ ...prev, [entry.key]: value }))}
-                                  settings={settings}
-                                  today={today}
-                                  stickerScale={stickerScale}
-                                  expected={words.expected}
-                                />
-                              ))}
-                            </Grid>
-                          )}
-                        </Stack>
+                            ) : (
+                              <Grid
+                                templateColumns={mobile ? "minmax(0, 1fr)" : "repeat(auto-fill, minmax(min(15rem, 100%), 1fr))"}
+                                gap="card"
+                              >
+                                {items.map((entry, i) => (
+                                  <Fragment key={entry.key}>
+                                    {mobile && i > 0 && <EdgeLine />}
+                                    <LabelItem
+                                      entry={entry}
+                                      index={entries.indexOf(entry)}
+                                      count={countOf(entry)}
+                                      value={counts[entry.key] ?? String(defaultCount(entry.label))}
+                                      onChange={(value) => setCounts((prev) => ({ ...prev, [entry.key]: value }))}
+                                      settings={settings}
+                                      today={today}
+                                      stickerScale={stickerScale}
+                                      expected={words.expected}
+                                      bare={mobile}
+                                    />
+                                  </Fragment>
+                                ))}
+                              </Grid>
+                            )}
+                          </Stack>
+                        </Fragment>
                       );
                     })}
                   </Stack>
@@ -574,9 +585,14 @@ export function LabelsView({
   );
 }
 
+// A LINE FROM ONE EDGE OF THE CARD TO THE OTHER — what parts two labels, and two groups, on a phone.
+function EdgeLine() {
+  return <Separator mx="calc(var(--card-padding) * -1)" />;
+}
+
 // ONE LABEL IN YANG DICETAK — its sticker on a grey tile, the product's name, where it is and how many there, and how
 // many of it to print, typed over (the-print-list-is-each-label-and-its-count). `index` is its place in the whole run,
-// across every one, so the test ids read down the page.
+// across every one, so the test ids read down the page. `bare` (a phone) draws it without a card of its own.
 function LabelItem({
   entry,
   index,
@@ -587,6 +603,7 @@ function LabelItem({
   today,
   stickerScale,
   expected,
+  bare,
 }: {
   entry: Entry;
   index: number;
@@ -597,6 +614,7 @@ function LabelItem({
   today: string;
   stickerScale: number;
   expected: (count: number) => string;
+  bare: boolean;
 }) {
   const { t } = useTranslation();
   const { label } = entry;
@@ -604,10 +622,7 @@ function LabelItem({
   return (
     <Stack
       gap="2"
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="md"
-      p="3"
+      {...(bare ? {} : { borderWidth: "1px", borderColor: "border", borderRadius: "md", p: "3" })}
       opacity={count === 0 ? 0.55 : 1}
       data-testid={`labels-item-${index}`}
     >

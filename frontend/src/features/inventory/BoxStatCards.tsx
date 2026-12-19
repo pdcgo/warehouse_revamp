@@ -36,6 +36,8 @@ export function BoxStatCards({
   good,
   broken,
   missing,
+  orderedLine,
+  ofOrderedLine,
   goodLine,
   brokenLine,
   notCountedLine,
@@ -52,6 +54,9 @@ export function BoxStatCards({
   good: bigint;
   broken: bigint;
   missing: bigint;
+  /** Produk's line and, once counted, Datang's, where the box was SENT and not ordered — a stock transfer's. */
+  orderedLine?: string;
+  ofOrderedLine?: string;
   /** Once counted, what Baik's line says in place of "into stock" — a return names the racks its units go onto. */
   goodLine?: ReactNode;
   /** Once counted, a line under Rusak — a return's broken units are always thrown away. */
@@ -100,7 +105,7 @@ export function BoxStatCards({
         wide={isMobile}
         label={t("restock.detail.stat.products")}
         value={products.toString()}
-        line={t("restock.detail.stat.ordered", { count: Number(ordered) })}
+        line={orderedLine ?? t("restock.detail.stat.ordered", { count: Number(ordered) })}
         testId={`${prefix}-stat-products`}
       />
       <SummaryCard
@@ -109,7 +114,7 @@ export function BoxStatCards({
         icon={PackageOpen}
         label={t("restock.detail.received")}
         value={counts(received)}
-        line={shareOr(received, counted ? t("restock.detail.stat.ofOrdered", { count: Number(ordered) }) : notYet)}
+        line={shareOr(received, counted ? (ofOrderedLine ?? t("restock.detail.stat.ofOrdered", { count: Number(ordered) })) : notYet)}
         testId={`${prefix}-stat-received`}
       />
       <SummaryCard

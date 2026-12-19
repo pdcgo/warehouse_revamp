@@ -18,9 +18,8 @@ const MAX_CHARGE_NOTE = 200;
 // so it lives here, in the domain, and both the sign dialog and the accept page draw it. Both KEEP it: Tiba's on the
 // restock, which Terima opens with and replaces (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
 //
-// ASKED FIRST, THEN FILLED (owner: *"default formnya ongkir dsb itu disabled, baru enabled saat interaksi tertentu"*,
-// the-charge-is-asked-for-before-it-is-filled) — a RADIO PILL, the owner's pick over a tick (*"desain kurir meminta ongkir
-// di tandai tiba aku belum suka"*), as every choice in a dialog is (a-dialog-choice-is-a-radio-pill):
+// ASKED FIRST, THEN FILLED (owner, the-charge-is-asked-for-before-it-is-filled) — a RADIO PILL, the owner's pick over a
+// tick, as every choice in a dialog is (a-dialog-choice-is-a-radio-pill):
 //
 //   Ongkir COD dari kurir
 //   (• Tidak ada) (  Ada  )                ← the default: nothing to fill, nothing checked, nothing sent
@@ -29,15 +28,14 @@ const MAX_CHARGE_NOTE = 200;
 //
 // The fields are HIDDEN until Ada, not disabled: the dialog is narrow, and a disabled field still reads as something to
 // fill. On Ada, the amount is REQUIRED — the person has said there was a charge; the note and the photo are optional
-// (the-couriers-charge-note-is-optional: *"note "what it was for" is optional too"*), so an amount alone saves.
-// The note is a textarea (owner: *"catatannya textarea"*): what the charge was for is a sentence, not a word.
+// (the-couriers-charge-note-is-optional), so an amount alone saves. The note is a textarea (owner): what the charge was
+// for is a sentence, not a word.
 //
 // It is NOT part of the restock's total (the-couriers-charge-stays-out-of-total): the summary shows it on its own line,
 // owed by the selling team. It IS in the unit price, so every HPP on the accept page moves as it is typed.
 //
-// A PHOTO OF THE COURIER'S SLIP, optional (owner: *"kurasa masuk akal kalau opsional"*,
-// the-courier-slip-has-an-optional-photo) — under the amount and the note, at both acts, and kept at both: uploaded as it
-// is picked (`photoUploadTo`, PhotoPick), under the warehouse.
+// A PHOTO OF THE COURIER'S SLIP, optional (owner, the-courier-slip-has-an-optional-photo) — under the amount and the
+// note, at both acts, and kept at both: uploaded as it is picked (`photoUploadTo`, PhotoPick), under the warehouse.
 export function CourierCharge({
   asked,
   onAsked,
@@ -122,10 +120,9 @@ export function CourierCharge({
  * (the-tandai-tiba-dialog-asks-the-cod-first), and Terima's dialog alone (the-accept-cod-is-its-info-and-a-button). Same
  * test ids as CourierCharge's: `<testId>-charge`, `-note`, …
  *
- * DRAWN AFTER THE OWNER'S MOCK, ITS WORDS KEPT OURS (2026-12-16: *"untuk ongkir cod formnya buat seperti gambar 2, secara
- * desain sesuaikan saja, cuma dimiripkan tidak perlu diganti semua dan teksnya"*, the-cod-form-is-drawn-after-the-mock):
- * one field a row, full width — the amount (its figure left, after the *Rp*: *"jumlah di form tidak rata kanan"*); the note
- * with its count under it; the slip as a box across the form, the whole box the button.
+ * DRAWN AFTER THE OWNER'S MOCK, ITS WORDS KEPT OURS (2026-12-16, the-cod-form-is-drawn-after-the-mock): one field a
+ * row, full width — the amount (its figure left, after the *Rp*); the note with its count under it; the slip as a box
+ * across the form, the whole box the button.
  */
 export function CourierChargeFields({
   amount,
@@ -135,6 +132,7 @@ export function CourierChargeFields({
   photo = null,
   onPhoto,
   photoUploadTo,
+  photoMark,
   testId,
 }: {
   amount: string;
@@ -144,6 +142,8 @@ export function CourierChargeFields({
   photo?: DoorPhoto | null;
   onPhoto?: (photo: DoorPhoto | null) => void;
   photoUploadTo?: bigint;
+  /** A pending mark beside the slip, where nothing keeps it yet. */
+  photoMark?: ReactNode;
   testId: string;
 }) {
   const { t } = useTranslation();
@@ -188,6 +188,7 @@ export function CourierChargeFields({
             <Text as="span" color="fg.subtle" fontWeight="normal">
               {t("restock.accept.courier.optional")}
             </Text>
+            {photoMark}
           </Field.Label>
           <PhotoPick
             value={photo}

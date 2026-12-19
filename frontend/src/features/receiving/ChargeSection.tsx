@@ -4,15 +4,14 @@ import { Button, CloseButton, Dialog, Flex, Heading, HStack, Icon, Portal, Space
 import { useTranslation } from "react-i18next";
 import { Pencil, Plus, ReceiptText, StickyNote, Trash2, Truck } from "lucide-react";
 
-import { toRupiah } from "../../../features/restock/counting";
-import { CourierChargeFields } from "../../../features/restock/CourierCharge";
-import type { DoorPhoto } from "../../../features/restock/doorPhoto";
-import { photoUploading } from "../../../features/restock/doorPhoto";
-import { formatRupiahNumber } from "../../../lib/money";
+import { toRupiah } from "../restock/counting";
+import { CourierChargeFields } from "../restock/CourierCharge";
+import type { DoorPhoto } from "../restock/doorPhoto";
+import { photoUploading } from "../restock/doorPhoto";
+import { formatRupiahNumber } from "../../lib/money";
 import { INFO_ACTION } from "./infoAction";
 
-// THE COURIER'S COD CHARGE ON TERIMA — WHAT WAS PAID, AS TEXT, AND ONE BUTTON (owner, 2026-12-16: *"ongkir cod bukan ubah
-// dan ada atau tidak ada, tapi info ongkirnya, lalu button ubah/tambah (jika belum ada), modal isinya cuma form saja"*,
+// THE COURIER'S COD CHARGE ON TERIMA — WHAT WAS PAID, AS TEXT, AND ONE BUTTON (owner, 2026-12-16,
 // the-accept-cod-is-its-info-and-a-button):
 //
 //   🚚 Ongkir COD ⚠3                                               ✎ Ubah
@@ -26,13 +25,10 @@ import { INFO_ACTION } from "./infoAction";
 //   ─────────────────────────────────────────────────────────────────────
 //   Tidak ada ongkir COD yang dibayar gudang.             ← 12px, as the facts under it
 //
-// DRAWN AS THE OWNER'S MOCK (2026-12-16: *"ganti mirip seperti ini"*, *"diganti oleh tim -> akan ditagih ke tim"*, then
-// *"iconnya normal saja, tanpa bg dan warna"*, *"catatannya kasih icon dan hidden kalau tidak ada"*, *"akan di tagih ke tim
-// taruh di bawah catatan"*, *"Total pembayaran kepada kurir -> tidak perlu"*, then *"Bayar di Tempat (COD) -> Ongkir COD"*,
-// *"yang di gambar 1 itu kasih card bg abu-abu"*, *"Akan ditagih ke ada iconnya"*, *"Dibayar di gudang … hapus saja"*,
-// the-accept-cod-reads-as-the-owners-mock): the icon as the cards under it draw theirs, the title, the button at the far
-// edge as a link in the primary tone, a rule under them; then, on a grey ground, the figure large, its note on a line of
-// its own, who it is billed to. A ground and no border — not a card inside the card.
+// DRAWN AS THE OWNER'S MOCK (2026-12-16, the-accept-cod-reads-as-the-owners-mock): the icon as the cards under it draw
+// theirs, the title, the button at the far edge as a link in the primary tone, a rule under them; then, on a grey
+// ground, the figure large, its note on a line of its own, who it is billed to. A ground and no border — not a card
+// inside the card.
 //
 // The button opens a DIALOG holding the form alone — the amount (required), what it was for and the slip's photo
 // (CourierChargeFields): no Ada / Tidak ada pills, no hint. It edits a copy; Simpan writes it to the page (a charge set at
@@ -50,8 +46,8 @@ export function ChargeSection({
   photo,
   onPhoto,
   photoUploadTo,
+  photoMark,
   team,
-  mark,
 }: {
   asked: boolean;
   onAsked: (asked: boolean) => void;
@@ -65,11 +61,12 @@ export function ChargeSection({
   /** The courier's slip (the-courier-slip-has-an-optional-photo) — kept with the charge, uploaded as it is picked. */
   photo: DoorPhoto | null;
   onPhoto: (photo: DoorPhoto | null) => void;
-  /** The team the slip is kept under — the warehouse counting the box in. */
-  photoUploadTo: bigint;
+  /** The team the slip is kept under — the warehouse counting the box in. Absent, it is only shown. */
+  photoUploadTo?: bigint;
+  /** A pending mark beside the slip, where nothing keeps it yet. */
+  photoMark?: ReactNode;
   /** The selling team that owes it back. */
   team: string;
-  mark?: ReactNode;
 }) {
   const { t } = useTranslation();
   const paid = asked && charge > 0;
@@ -103,16 +100,15 @@ export function ChargeSection({
   };
   // The amount is required; the note and the photo are not (the-couriers-charge-note-is-optional). A slip still uploading
   // holds Simpan: the dialog that hears the upload finish is gone once it closes, and the page would wait for it forever.
-  const ready = toRupiah(draftAmount) > 0 && !photoUploading(draftPhoto);
+  const ready = toRupiah(draftAmount) > 0 && !(photoUploadTo !== undefined && photoUploading(draftPhoto));
 
   return (
     <Stack gap="card" data-testid="accept-courier">
-      {/* No hint here (owner: *"teksnya kepanjangan"*): the text under the title already says who paid and who owes it. */}
+      {/* No hint here (owner): the text under the title already says who paid and who owes it. */}
       {/* The icon as the Restok and Paket cards draw theirs — the shared Section's: plain, muted, no square. */}
       <Flex align="center" gap="2" pb="card" borderBottomWidth="1px" borderColor="border" data-testid="accept-courier-head">
         <Icon as={Truck} boxSize="4" color="fg.muted" data-testid="accept-courier-icon" />
         <Heading size="sm">{t("restock.accept.courier.cardTitle")}</Heading>
-        {mark}
         <Spacer />
         {/* An action carries its icon (an-action-button-carries-its-icon) — drawn as the mock's link, in the primary tone. */}
         {paid ? (
@@ -180,7 +176,7 @@ export function ChargeSection({
                 <CloseButton size="sm" />
               </Dialog.CloseTrigger>
 
-              {/* THE FORM ALONE (owner: *"modal isinya cuma form saja"*). */}
+              {/* THE FORM ALONE (owner). */}
               <Dialog.Body ref={body}>
                 <Stack gap="field">
                   <CourierChargeFields
@@ -191,6 +187,7 @@ export function ChargeSection({
                     photo={draftPhoto}
                     onPhoto={setDraftPhoto}
                     photoUploadTo={photoUploadTo}
+                    photoMark={photoMark}
                     testId="accept-courier"
                   />
                 </Stack>

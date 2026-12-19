@@ -1,9 +1,3 @@
-import type { MessageInitShape } from "@bufbuild/protobuf";
-
-import type {
-  RestockRequestItem,
-  RestockRequestReceivedLineSchema,
-} from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import {
   goodUnits,
   isBrokenOverReceived,
@@ -11,15 +5,16 @@ import {
   isOverCount,
   toBroken,
   toCount,
-} from "../../features/restock/counting";
-import { keptPhoto } from "../../features/restock/doorPhoto";
-import type { DoorPhoto } from "../../features/restock/doorPhoto";
+} from "../restock/counting";
+import { keptPhoto } from "../restock/doorPhoto";
+import type { DoorPhoto } from "../restock/doorPhoto";
 
 // WHAT THE PERSON AT THE DOOR HAS TYPED for one line, and everything the screen works out from it — in one pure place,
 // so the line card, the header's progress, the Accept button and the payload cannot disagree about what "ready" means.
 //
-// The rules mirror the accept handler (restock_request_accept.go) one for one, because a screen that lets somebody
-// press Accept on a count the server refuses is the worst moment to be told:
+// The rules mirror both accept handlers (restock_request_accept.go, warehouse_transfer_accept.go) one for one, because a
+// screen that lets somebody press Accept on a count the server refuses is the worst moment to be told. *Ordered* is, on a
+// transfer, what the other warehouse SENT:
 //
 //   received   typed, required — what is IN THE BOX, broken included (any-warehouse-member-counts-what-arrived)
 //   broken     typed, optional — blank is none; never above received. Recorded as broken only: its count, note and
@@ -32,6 +27,18 @@ import type { DoorPhoto } from "../../features/restock/doorPhoto";
 //              when the line has good units, since a line with none mints no batch for it to land on
 //   photo      picked, optional — the broken units' (a-broken-product-carries-a-photo), uploaded as it is picked; sent
 //              only when the line has broken units, since only their row keeps it
+
+/** A LINE OF THE BOX — what its record says is inside: a restock's line, or a transfer's. */
+export interface BoxItem {
+  id: bigint;
+  productId: bigint;
+  productCode: string;
+  name: string;
+  /** What the count is checked against — ordered on a restock, sent on a transfer. */
+  count: bigint;
+  /** The selling team's word on this line; a transfer's lines carry none. */
+  note?: string;
+}
 
 /** One placement row: where some of the good units go. `place` is a placement id string, "" = not chosen yet. */
 export interface PlacementDraft {
@@ -104,9 +111,12 @@ export interface LineState {
   brokenOver: boolean;
   good: bigint;
   missing: bigint;
-  /** What the broken / missing units were worth — the line's share, never typed (the-problem-price-is-filled-by-the-system). */
-  brokenValue: number;
-  missingValue: number;
+  /**
+   * What the broken / missing units were worth — the line's share, never typed (the-problem-price-is-filled-by-the-system).
+   * Nothing on a transfer: a warehouse is given no price for another team's goods (a-warehouse-sees-no-seller-money).
+   */
+  brokenValue?: number;
+  missingValue?: number;
   rows: PlacementRow[];
   placed: bigint;
   /** good − placed: above 0 still to place, below 0 too many. */
@@ -118,14 +128,16 @@ export interface LineState {
 
 // What n broken or missing units are worth: the line's LANDED unit price × n, the same price a good unit carries
 // (all-qty-is-every-unit-ordered), filled by the system (the-problem-price-is-filled-by-the-system).
-export function worthOf(landed: number, n: bigint): number {
+export function worthOf(landed: number | undefined, n: bigint): number | undefined {
+  if (landed === undefined) return undefined;
   if (n <= 0n) return 0;
 
   return landed * Number(n);
 }
 
-// `landed` is the line's landed unit price (unitHpp), worked out by the page from the whole restock's costs.
-export function lineState(item: RestockRequestItem, draft: LineDraft, landed: number): LineState {
+// `landed` is the line's landed unit price (unitHpp), worked out by the page from the whole restock's costs — none on a
+// transfer.
+export function lineState(item: BoxItem, draft: LineDraft, landed: number | undefined): LineState {
   const counted = isCounted(draft.received);
   const received = toCount(draft.received);
   const broken = toBroken(draft.broken);
@@ -189,17 +201,27 @@ export function lineState(item: RestockRequestItem, draft: LineDraft, landed: nu
   };
 }
 
-// The line as RestockRequestReceivedLine — only called once every line is ready, so every number here is one the
-// handler accepts. A note — and the broken units' photo — is sent only beside a row it can belong to.
-export function receivedLine(
-  item: RestockRequestItem,
-  draft: LineDraft,
-  st: LineState,
-): MessageInitShape<typeof RestockRequestReceivedLineSchema> {
+/** A LINE AS IT WAS COUNTED — what each page turns into its own request. */
+export interface CountedLine {
+  itemId: bigint;
+  received: bigint;
+  broken: bigint;
+  brokenNote: string;
+  missingNote: string;
+  placements: { placementId: bigint; quantity: bigint }[];
+  /** `yyyy-mm-dd`, "" = none. */
+  expiresOn: string;
+  /** The broken units' photo's document, "" = none. */
+  brokenPhotoFile: string;
+}
+
+// Only called once every line is ready, so every number here is one the handler accepts. A note — and the broken units'
+// photo — is sent only beside a row it can belong to.
+export function countedLine(item: BoxItem, draft: LineDraft, st: LineState): CountedLine {
   return {
     itemId: item.id,
-    receivedCount: st.received,
-    brokenCount: st.broken,
+    received: st.received,
+    broken: st.broken,
     brokenNote: st.broken > 0n ? draft.brokenNote.trim() : "",
     missingNote: st.missing > 0n ? draft.missingNote.trim() : "",
     placements:

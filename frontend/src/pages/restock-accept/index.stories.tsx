@@ -3,7 +3,16 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { boxCardsCarryIconsAndBoldFigures, boxFiguresSayTheirTone } from "../../features/inventory/boxStatStory";
-import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stories/kit";
+import {
+  ACCEPT_META,
+  COFFEE,
+  RICE,
+  acceptControl,
+  lineOf,
+  loaded,
+  partsAreSections,
+  steppersAtTheEnds,
+} from "./stories/kit";
 
 // RESTOCK ACCEPT — the screen as it opens: Default and Mobile sit FIRST, straight under RestockAccept (owner: *"default
 // dan mobile taruh di depan saja"*). The same title also holds the folders below. Its rules are grouped by the part of
@@ -139,7 +148,9 @@ export const Default: Story = {
 // A PHONE (every-page-has-a-mobile-story) — the header is ONE row: back, the title, the status, and Terima as its icon,
 // not a ⋯ holding one item (the-phone-header-is-one-row, a-phone-header-action-is-an-icon); what Terima waits for comes
 // down under it; nothing runs past the screen's edge (nothing-runs-past-a-phones-edge); a card pads 16px
-// (a-phone-card-is-padded-less).
+// (a-phone-card-is-padded-less), and its parts are sections of it, not cards in it
+// (a-phones-card-holds-no-cards), the − and + at the two ends of their box
+// (the-steppers-sit-at-the-ends-on-a-phone).
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
@@ -163,5 +174,7 @@ export const Mobile: Story = {
     // A phone's card pads 16px, not Chakra's 24px (a-phone-card-is-padded-less).
     const body = canvas.getByTestId(`accept-line-${COFFEE.productId}`).querySelector<HTMLElement>(".chakra-card__body")!;
     await expect(getComputedStyle(body).paddingLeft).toBe("16px");
+    await partsAreSections(canvasElement, COFFEE.productId);
+    await steppersAtTheEnds(canvasElement, `accept-received-${COFFEE.productId}`);
   },
 };

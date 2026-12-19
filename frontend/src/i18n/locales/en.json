@@ -5785,35 +5785,24 @@
       "statIntoStock": "into stock"
     },
     "accept": {
-      "back": "Back to Transfer",
-      "title": "Accept Transfer #{{id}}",
       "heading": "Accept Transfer",
-      "notAcceptable": "This transfer is not waiting to be counted at this warehouse.",
-      "sent": "{{count}} sent",
-      "lineOk": "Counted",
-      "arrived": "Arrived",
-      "arrivedHint": "What is in the box, broken units included.",
-      "overSent": "More than was sent.",
-      "broken": "Broken",
-      "brokenOverArrived": "More broken than arrived.",
-      "brokenNote": "Broken note",
-      "missingNote": "Missing note ({{count}} missing)",
-      "putAway": "Put {{count}} good units away",
-      "placed": "{{placed}} of {{good}} placed",
-      "rackPlaceholder": "Select a rack",
-      "removeRack": "Remove rack",
-      "addRack": "Add Rack",
-      "charge": "Courier's Charge at the Door",
-      "chargeHint": "If the courier asked for money on delivery: your warehouse pays it, and the selling team owes it back.",
-      "chargeAmount": "Amount",
-      "chargeNote": "What it was for",
-      "summarySent": "Sent",
-      "summaryArrived": "Arrived",
-      "summaryGood": "Good",
-      "summaryUncounted": "Lines not counted",
+      "back": "Back to Transfer",
       "confirmTitle": "Accept Transfer #{{id}}",
-      "confirmMessage": "{{good}} of {{sent}} units go onto your racks. This cannot be undone.",
-      "keepCounting": "Keep Counting"
+      "warehouseOnly": "Only the warehouse a transfer was sent to can accept it.",
+      "notFound": "That transfer is not coming to this warehouse.",
+      "overTitle": "{{n}} more than was sent",
+      "overHint": "Count the box again: no more than what was sent can be received.",
+      "notAcceptable": {
+        "title": "Transfer #{{id}} cannot be counted in",
+        "description": "Only a shipped or arrived transfer can be counted in, so there is nothing to accept here."
+      },
+      "open": "Open the Transfer",
+      "pending": {
+        "photos": {
+          "label": "Photos of the broken units and the courier's slip",
+          "reason": "A photo is picked and shown here but not sent: accepting a transfer keeps no photo yet, as a restock's does."
+        }
+      }
     },
     "subtitle": "Stock moving between warehouses: pack and ship what leaves, sign for and count what comes in.",
     "statusNav": "Transfer status",

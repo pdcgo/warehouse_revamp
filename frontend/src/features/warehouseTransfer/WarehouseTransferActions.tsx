@@ -115,7 +115,7 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
     }
     if (action === "accept") {
       // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
-      navigate(`${TRANSFER_PATH}/${id}/accept`);
+      navigate(`${TRANSFER_PATH}/${id}/accept`, { state: fromHere(location) });
       return;
     }
     setDialog(action);

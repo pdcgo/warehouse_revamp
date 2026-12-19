@@ -2,10 +2,10 @@ import { Badge, Box, Button, Flex, Icon, IconButton, Spacer, Stack, Text } from 
 import { useTranslation } from "react-i18next";
 import { History, LayoutGrid, Plus, Trash2 } from "lucide-react";
 
-import type { ProductPlace } from "../../../gen/warehouse/inventory/v1/inventory_pb";
-import { QuantityInput } from "../../../components/inputs/QuantityInput";
-import type { LineDraft, LineState } from "../draft";
-import { nextKey } from "../draft";
+import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { QuantityInput } from "../../components/inputs/QuantityInput";
+import type { LineDraft, LineState } from "./draft";
+import { nextKey } from "./draft";
 import { PlacementSelect } from "./PlacementSelect";
 
 // WHERE THE UNITS GO — the good units onto placements of this warehouse, adding up to exactly received − broken
@@ -13,9 +13,9 @@ import { PlacementSelect } from "./PlacementSelect";
 // (a-restocks-broken-units-are-just-broken-for-now). The badge in the corner is the line's put-away balance; until it
 // balances, the header's ready line names this line's placement as what Terima waits for.
 //
-// NOTHING HERE MOVES UNTIL DITERIMA IS SET (owner: *"disabled penempatan jika diterima belum di set, maksimalnya ikut ke
-// diterima"*, putaway-waits-for-the-count): before the box is counted there is nothing to place, so every picker, count
-// and button is off; once it is, a good row holds at most what Diterima leaves good.
+// NOTHING HERE MOVES UNTIL DITERIMA IS SET (owner, putaway-waits-for-the-count): before the box is counted there is
+// nothing to place, so every picker, count and button is off; once it is, a good row holds at most what Diterima leaves
+// good.
 //
 // The first row FOLLOWS the good units until somebody types into it: count 12, pick a placement, done. Split the line
 // and the first row keeps the remainder, so a split is "how many go elsewhere", not a second sum to get right.
@@ -26,6 +26,7 @@ export function PlacementPanel({
   st,
   recommendations,
   update,
+  stacked = false,
 }: {
   productId: bigint;
   warehouseId: bigint;
@@ -33,6 +34,8 @@ export function PlacementPanel({
   st: LineState;
   recommendations: ProductPlace[];
   update: (fn: (d: LineDraft) => LineDraft) => void;
+  /** The last section of a stacked line card: its ground across the card and down to its foot, no frame of its own. */
+  stacked?: boolean;
 }) {
   const { t } = useTranslation();
   const locked = !st.counted;
@@ -88,12 +91,19 @@ export function PlacementPanel({
 
   return (
     <Box
-      borderWidth="1px"
       borderColor="border"
-      borderRadius="md"
       bg="bg.muted"
-      p="card"
       h="full"
+      {...(stacked
+        ? {
+            borderTopWidth: "1px",
+            // The card's own corners, inside its 1px edge.
+            borderBottomRadius: "calc(var(--chakra-radii-l3) - 1px)",
+            px: "var(--card-padding)",
+            pt: "section",
+            pb: "var(--card-padding)",
+          }
+        : { borderWidth: "1px", borderRadius: "md", p: "card" })}
       data-locked={locked || undefined}
       data-testid={`accept-putaway-${productId}`}
     >
@@ -113,13 +123,11 @@ export function PlacementPanel({
           </Text>
         ) : (
           <>
-            {/* PLACED HERE BEFORE, A CARD OF ITS OWN (owner, 2026-12-16: *"pernah ditaruh di sini buat jadi card yang bgnya
-                lebih gelap, lalu opsinya di bawahnya tanpa teks di sini, angkanya kasih circle bg juga"*,
-                placed-before-is-a-darker-card): its title, then each placement with what it already holds in a pill — no
-                "di sini". A BORDER, NO GROUND (owner, the same day, after a darker grey, an indigo and a pale indigo card:
-                *"masih terlalu mencolok, ubah saja tanpa bg cuma border untuk cardnya, dan pilihannya lebih gelap dari bg
-                sekarang"*, placed-before-is-a-bordered-card): the card is its hairline alone on the panel's grey; each
-                option a grey chip a step darker than that ground, its count in a dark round pill. */}
+            {/* PLACED HERE BEFORE, A CARD OF ITS OWN (owner, 2026-12-16, placed-before-is-a-darker-card): its title,
+                then each placement with what it already holds in a pill — no "di sini". A BORDER, NO GROUND (owner, the
+                same day, after a darker grey, an indigo and a pale indigo card, placed-before-is-a-bordered-card): the
+                card is its hairline alone on the panel's grey; each option a grey chip a step darker than that ground,
+                its count in a dark round pill. */}
             {recommendations.length > 0 && (
               <Stack gap="2" borderWidth="1px" borderColor="border" rounded="l2" p="3" data-testid={`accept-recs-${productId}`}>
                 <Flex align="center" gap="1.5" color="fg.muted">
@@ -142,7 +150,7 @@ export function PlacementPanel({
                       onClick={() => recommend(rec.rackId)}
                     >
                       {rec.rackCode}
-                      {/* Dark, never white (owner: *"bg angka di pernah taruh disini gelap saja jangan putih"*). */}
+                      {/* Dark, never white (owner). */}
                       <Badge
                         colorPalette="gray"
                         variant="solid"
@@ -175,21 +183,24 @@ export function PlacementPanel({
                     testId={`accept-placement-${productId}-${index}`}
                     onChange={(place) => patchRow(index, { place })}
                   />
-                  <Flex align="center" gap="2" ml="auto">
-                    {/* THE ROW AT md (owner, 2026-12-16: *"input dan button di penempatan entah kenapa terlalu kecil,
-                        ukurannya md saja"*, the-terima-put-away-row-is-md) — the picker, the quantity and the trash one
-                        height, a thumb's target at the shelf. The quantity is Diterima's box, as wide as what it holds
-                        (*"di penempatan -+ juga sama seperti itu"*, a-count-at-the-door-is-a-box-across-the-form). */}
-                    <QuantityInput
-                      boxed
-                      min={0}
-                      max={maxGood}
-                      value={shown}
-                      disabled={locked}
-                      aria-label={t("restock.accept.placementQty")}
-                      testId={`accept-placement-qty-${productId}-${index}`}
-                      onChange={(quantity) => patchRow(index, { quantity })}
-                    />
+                  <Flex align="center" gap="2" ml="auto" w={stacked ? "full" : undefined}>
+                    {/* THE ROW AT md (owner, 2026-12-16, the-terima-put-away-row-is-md) — the picker, the quantity and
+                        the trash one height, a thumb's target at the shelf. The quantity is Diterima's box, as wide as
+                        what it holds (a-count-at-the-door-is-a-box-across-the-form). Stacked, it has a line to itself
+                        and takes it, up to the trash. */}
+                    <Box flex={stacked ? "1" : "none"} minW="0">
+                      <QuantityInput
+                        boxed={!stacked}
+                        fill={stacked}
+                        min={0}
+                        max={maxGood}
+                        value={shown}
+                        disabled={locked}
+                        aria-label={t("restock.accept.placementQty")}
+                        testId={`accept-placement-qty-${productId}-${index}`}
+                        onChange={(quantity) => patchRow(index, { quantity })}
+                      />
+                    </Box>
                     <IconButton
                       size="md"
                       variant="ghost"
@@ -207,9 +218,8 @@ export function PlacementPanel({
               );
             })}
 
-            {/* Across the panel (owner, 2026-12-16: *"tambah penempatan buttonnya full"*), its words and edge in the primary
-                tone (*"button tambah penempatan teks dan border ganti buat berwarna"*) — the tone this page's other add
-                actions (Tambah) are drawn in. */}
+            {/* Across the panel (owner, 2026-12-16), its words and edge in the primary tone — the tone this page's
+                other add actions (Tambah) are drawn in. */}
             <Button
               size="md"
               variant="outline"

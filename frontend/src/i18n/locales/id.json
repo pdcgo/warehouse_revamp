@@ -5748,35 +5748,24 @@
       "statIntoStock": "masuk stok"
     },
     "accept": {
-      "back": "Kembali ke Transfer",
-      "title": "Terima Transfer #{{id}}",
       "heading": "Terima Transfer",
-      "notAcceptable": "Transfer ini tidak sedang menunggu dihitung di gudang ini.",
-      "sent": "{{count}} dikirim",
-      "lineOk": "Sudah dihitung",
-      "arrived": "Tiba",
-      "arrivedHint": "Isi paket, termasuk unit yang rusak.",
-      "overSent": "Lebih dari yang dikirim.",
-      "broken": "Rusak",
-      "brokenOverArrived": "Rusak lebih banyak dari yang tiba.",
-      "brokenNote": "Catatan rusak",
-      "missingNote": "Catatan kurang ({{count}} kurang)",
-      "putAway": "Simpan {{count}} unit bagus",
-      "placed": "{{placed}} dari {{good}} sudah disimpan",
-      "rackPlaceholder": "Pilih rak",
-      "removeRack": "Hapus rak",
-      "addRack": "Tambah Rak",
-      "charge": "Biaya Kurir di Tempat",
-      "chargeHint": "Jika kurir meminta uang saat mengantar: gudang Anda membayarnya, dan tim penjual menggantinya.",
-      "chargeAmount": "Jumlah",
-      "chargeNote": "Untuk apa",
-      "summarySent": "Dikirim",
-      "summaryArrived": "Tiba",
-      "summaryGood": "Bagus",
-      "summaryUncounted": "Baris belum dihitung",
+      "back": "Kembali ke Transfer",
       "confirmTitle": "Terima Transfer #{{id}}",
-      "confirmMessage": "{{good}} dari {{sent}} unit masuk ke rak Anda. Tindakan ini tidak bisa dibatalkan.",
-      "keepCounting": "Lanjut Menghitung"
+      "warehouseOnly": "Hanya gudang tujuan transfer yang dapat menerimanya.",
+      "notFound": "Transfer itu tidak menuju gudang ini.",
+      "overTitle": "Lebih {{n}} dari yang dikirim",
+      "overHint": "Hitung ulang isi paketnya: yang diterima tidak bisa lebih dari yang dikirim.",
+      "notAcceptable": {
+        "title": "Transfer #{{id}} tidak bisa dihitung masuk",
+        "description": "Hanya transfer yang sudah dikirim atau tiba yang dapat dihitung masuk, jadi tidak ada yang bisa diterima di sini."
+      },
+      "open": "Buka Transfer",
+      "pending": {
+        "photos": {
+          "label": "Foto barang rusak dan foto nota kurir",
+          "reason": "Fotonya bisa dipilih dan terlihat di sini, tapi tidak ikut terkirim: terima transfer belum menyimpan foto seperti terima restok."
+        }
+      }
     },
     "subtitle": "Transfer stok antar gudang: yang keluar disiapkan dan dikirim, yang masuk diterima dan dihitung.",
     "statusNav": "Status transfer",

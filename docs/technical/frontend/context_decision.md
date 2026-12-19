@@ -169,6 +169,8 @@ when it applies one of these.
 | [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
 | [a-toast-can-be-closed](#a-toast-can-be-closed) | every toast carries an × that closes it — set once in the toast host, never per call; a loading toast has none | [warehouse transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/components/WarehouseTransferBlock.tsx) |
 | [every-tab-answers-the-pointer](#every-tab-answers-the-pointer) | a tab under the pointer shows it — an underlined tab a pale underline, a segmented one a ground; set once in the theme | every `Tabs`, from the warehouse's [transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/) |
+| [a-phones-card-holds-no-cards](#a-phones-card-holds-no-cards) | on a phone the parts of a card are not cards in it: a line from one edge of the card to the other parts them; a part with a ground of its own keeps it, edge to edge | Terima's product card (restock and stock transfer), *Yang Dicetak* on both label pages, 2026-12-19 |
+| [the-steppers-sit-at-the-ends-on-a-phone](#the-steppers-sit-at-the-ends-on-a-phone) | a quantity box across its field keeps its − and + beside the figure on a desktop; on a phone they sit at the box's two ends — `QuantityInput fill` does it everywhere | Terima's counts, 2026-12-19 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4586,3 +4588,59 @@ flowchart LR
   Q -->|"no, underlined"| U["a pale underline"]
   Q -->|"no, segmented"| G["a ground"]
 ```
+
+## a-phones-card-holds-no-cards
+
+> Owner, 2026-12-18 and 2026-12-19 — as understood: on a phone, a product card's *Yang tiba* and *Taruh ke penempatan* are
+> not cards inside the card any more, a divider parts them, and the put-away keeps its ground; on the restock's Terima and the
+> stock transfer's. Then the same for the labels in *Yang Dicetak*.
+
+```
+ before                          now
+ ┌───────────────────────┐      ┌───────────────────────┐
+ │ [▣] Beras …           │      │ [▣] Beras …           │
+ │ ┌───────────────────┐ │      ├───────────────────────┤  ← the card's own two edges
+ │ │ Yang tiba         │ │      │ Yang tiba             │
+ │ └───────────────────┘ │      ├───────────────────────┤
+ │ ┌░░░░░░░░░░░░░░░░░░░┐ │      │░Taruh ke penempatan░░░│  ← its ground, to the card's foot
+ │ └░░░░░░░░░░░░░░░░░░░┘ │      └░░░░░░░░░░░░░░░░░░░░░░░┘
+ └───────────────────────┘
+```
+
+| | |
+| --- | --- |
+| why | two frames and their padding cost every field about 30px of a 390px screen, and an edge inside an edge says nothing a line does not |
+| the line | across the whole card, through its padding; the same amount given back inside, so the content stays where it was |
+| a part with a ground | keeps it, edge to edge — the ground says *this is a different step*. The last one ends at the card's foot, in its corners |
+| a list in a card | the lines go BETWEEN its items, none before the first; between two groups too |
+| a desktop | unchanged: side by side, the frame is what tells two columns apart |
+| applied | Terima's product card, by the card's own width (`layout === "stack"`), for a restock and a stock transfer; *Yang Dicetak* on both label pages. A screen drawn before takes it when it is next worked on |
+| with | the sections of a detail page, which lie on the page with no card at all ([a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards)) |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Accept* and *…/Transfers/Accept*: `Mobile`; *…/Restock/Labels/ToPrint*: `Phone · parted by lines` |
+
+```mermaid
+flowchart LR
+  P["a part inside a card"] --> W{"on a phone, or its card narrow"}
+  W -->|"no, side by side"| F["its own frame"]
+  W -->|"yes"| G{"has a ground of its own"}
+  G -->|"no"| L["a line above it, edge to edge"]
+  G -->|"yes"| E["its ground, edge to edge, a line above it"]
+```
+
+## the-steppers-sit-at-the-ends-on-a-phone
+
+> Owner, 2026-12-19 — as understood: on a desktop the − and + keep to the figure's width; on a phone they go to the left and
+> right ends of the box.
+
+```
+ desktop   [              −  12  +              ]
+ phone     [ −               12               + ]
+```
+
+| | |
+| --- | --- |
+| where | `QuantityInput fill`, below `md` — every box that spans its field: Diterima, Rusak, Kurang, the put-away's quantity on a phone, *Koreksi Jumlah Terima* |
+| why | the two stay under the thumb in one place whatever the number, and a tap anywhere between them types |
+| not touched | `boxed`, as wide as what it holds, and the plain box |
+| what it changes | on a phone, *4px off the figure* in [a-count-at-the-door-is-a-box-across-the-form](restock_decision.md#a-count-at-the-door-is-a-box-across-the-form): the gap is still 4px, but to the figure's own room, not to its digits |
+| pinned by | *Components/Inputs/QuantityInput*: `Across the form, phone`, and `Across the form (fill)` for a desktop |

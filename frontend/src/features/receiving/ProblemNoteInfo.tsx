@@ -1,21 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ElementType } from "react";
+import type { ElementType, ReactNode } from "react";
 import { Button, CloseButton, Dialog, Field, Flex, HStack, Icon, Portal, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
 
-import { PcsMark } from "../../../components/badges/PcsMark";
-import { PhotoPick } from "../../../features/restock/PhotoPick";
-import { PhotoView } from "../../../features/restock/PhotoView";
-import type { DoorPhoto } from "../../../features/restock/doorPhoto";
-import { photoUploading } from "../../../features/restock/doorPhoto";
+import { PcsMark } from "../../components/badges/PcsMark";
+import { PhotoPick } from "../restock/PhotoPick";
+import { PhotoView } from "../restock/PhotoView";
+import type { DoorPhoto } from "../restock/doorPhoto";
+import { photoUploading } from "../restock/doorPhoto";
 import { INFO_ACTION } from "./infoAction";
 
 /** The longest a problem row's note may be — the contract's `max_len` (`broken_note`, `missing_note`). */
 const MAX_PROBLEM_NOTE = 200;
 
-// THE BROKEN OR THE MISSING UNITS' NOTE, AS INFO WITH ONE BUTTON (owner, 2026-12-16: *"catatan rusak dan hilang jadi semacam
-// info saja di section yang tiba seperti ongkir cod, tapi bisa diedit dan memunculkan modal"*,
+// THE BROKEN OR THE MISSING UNITS' NOTE, AS INFO WITH ONE BUTTON (owner, 2026-12-16,
 // the-problem-notes-are-info-that-opens-a-dialog) — drawn as the COD charge is (ChargeSection): the problem's icon, its
 // name and its pcs, the button at the far edge as a link in the primary tone; under them, on a grey ground with the
 // problem's edge, what was written and the photo — or that nothing was.
@@ -44,6 +43,7 @@ export function ProblemNoteInfo({
   notePlaceholder,
   photoAlt,
   photoUploadTo,
+  photoMark,
   testId,
   noteTestId,
   photoTestId,
@@ -60,8 +60,10 @@ export function ProblemNoteInfo({
   noteLabel: string;
   notePlaceholder: string;
   photoAlt?: string;
-  /** The team a photo is kept under — the warehouse counting the box in. */
+  /** The team a photo is kept under — the warehouse counting the box in. Absent, it is only shown. */
   photoUploadTo?: bigint;
+  /** A pending mark beside the photo, where nothing keeps it yet. */
+  photoMark?: ReactNode;
   /** The block; `-edit`, `-note`, `-empty`, `-photo`, `-dialog`, `-save`, `-cancel`, `-remove` hang off it. */
   testId: string;
   /** The dialog's textarea (its count is `<noteTestId>-count`). */
@@ -88,9 +90,9 @@ export function ProblemNoteInfo({
     onSave(draftNote.trim(), takesPhoto ? draftPhoto : null);
     setOpen(false);
   };
-  // HAPUS CATATAN, as the COD's Hapus Ongkir (owner, 2026-12-16: *"edit rusak dan kurang ada hapus juga seperti ongkir
-  // cod"*, a-problem-note-is-removed-from-its-dialog) — the note and the photo go, the count stays: the units are still
-  // broken or short, only what was said about them is gone. Nothing is sent until Terima, so it asks no confirm.
+  // HAPUS CATATAN, as the COD's Hapus Ongkir (owner, 2026-12-16, a-problem-note-is-removed-from-its-dialog) — the note
+  // and the photo go, the count stays: the units are still broken or short, only what was said about them is gone.
+  // Nothing is sent until Terima, so it asks no confirm.
   const remove = () => {
     onSave("", null);
     setOpen(false);
@@ -200,6 +202,7 @@ export function ProblemNoteInfo({
                         <Text as="span" color="fg.subtle" fontWeight="normal">
                           {t("restock.accept.courier.optional")}
                         </Text>
+                        {photoMark}
                       </Field.Label>
                       <PhotoPick
                         value={draftPhoto}
@@ -227,7 +230,7 @@ export function ProblemNoteInfo({
                   </Button>
                 </Dialog.ActionTrigger>
                 {/* A photo still uploading holds Simpan: once the dialog closes nothing hears its upload finish. */}
-                <Button colorPalette="brand" disabled={photoUploading(draftPhoto)} data-testid={`${testId}-save`} onClick={save}>
+                <Button colorPalette="brand" disabled={photoUploadTo !== undefined && photoUploading(draftPhoto)} data-testid={`${testId}-save`} onClick={save}>
                   {t("restock.accept.problemNote.save")}
                 </Button>
               </Dialog.Footer>

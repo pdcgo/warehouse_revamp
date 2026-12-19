@@ -1,8 +1,8 @@
 # Decisions — the warehouse's stock transfers
 
 The owner's decisions about **the warehouse's transfer screens** — `/inventories/transfer` (Keluar · Masuk · Pindai Paket), its detail and
-its pick list `/inventories/transfer/pick` and its labels `/inventories/transfer/labels` (`pages/warehouse-transfer-warehouse`,
-`-warehouse-detail`, `-pick`, `pages/warehouse-transfer-labels`).
+its pick list `/inventories/transfer/pick`, its accept page `/inventories/transfer/:id/accept` and its labels
+`/inventories/transfer/labels` (`pages/warehouse-transfer-warehouse`, `-warehouse-detail`, `-pick`, `-accept`, `-labels`).
 **Append-only** (RULE 12): a reversed decision is renamed and its references grepped.
 
 The rules every screen follows are in [context_decision.md](context_decision.md). What a transfer is, who may do what and its
@@ -20,6 +20,7 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | [a-held-card-is-selected](#a-held-card-is-selected) | on a phone holding a card selects it, on Keluar and Masuk; its own acts are on the transfer's page |
 | [an-incoming-transfer-prints-its-labels](#an-incoming-transfer-prints-its-labels) | *Cetak* on a transfer at the door or counted in, one or up to 50, on the restocks' label page |
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
+| [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
 
 ---
 
@@ -248,3 +249,34 @@ on transfers.
 | on a phone | a card has no button and no ⋯: its acts are on the transfer's page ([a-held-card-is-selected](#a-held-card-is-selected)) |
 | not yet | the warehouse's restock list and its order list still repeat their button in the ⋯. They are to be made the same, later (owner, 2026-12-18) |
 | pinned by | *…/List/Rows*: `Incoming`, `Outgoing — one act, its button, no ⋯`; *…/List/Phone* |
+
+## terima-transfer-is-the-restocks-accept-page
+
+> Owner, 2026-12-18 — as understood: the transfer's accept page is to be like the restock's.
+
+```
+←  Terima Transfer  [Dikirim]                   Diterima [0 dari 8 pcs]  [Terima Transfer]
+[Produk 2] [Diterima —] [Baik —] [Rusak —] [Kurang —]
+┌ [img] Beras Pandan Wangi 5kg ┬ Yang tiba ──────┬ Taruh ke penempatan ┐   ┌ Ongkir COD      + Tambah ┐
+│ Dikirim [3 pcs]              │ Diterima        │ Pilih penempatan    │   ├ Transfer #608            ┤
+│ Baik · Rusak · Kurang        │ Rusak · Kurang  │ [ − 0 + ]  🗑       │   │ Tim · Dari gudang · Oleh │
+└──────────────────────────────┴─────────────────┴─────────────────────┘   ├ Paket · Catatan          ┘
+```
+
+| | |
+| --- | --- |
+| the page | ONE body for both, `ReceiveBoxView` (`features/receiving/`), which each page gives its record, its words and its request. Its rules are Terima's of the restock ([restock_decision.md](restock_decision.md)); a change to one is a change to both |
+| what a transfer has none of | **the expiry** — each unit keeps the one of the batch it left; **a problem's worth** — the warehouse is given no price for another team's goods; **an opening charge** — Tandai Tiba notes none on a transfer. One table says so, `features/receiving/source.ts` |
+| its words | *Dikirim* where a restock says *Dipesan*. More than was sent is refused too, but the hint is to count the box again: nobody edits a transfer's line at the door |
+| the info | the transfer — whose goods, which warehouse sent them, who opened it — then the parcel, then its note when it has one |
+| where it returns | where it was opened: the list with its filters, or the transfer's page ([a-form-returns-where-it-was-opened](context_decision.md#a-form-returns-where-it-was-opened)) |
+| nothing to accept | a transfer not coming here says so; one not shipped yet, or already counted in, shows its status, why, and *Buka Transfer* — never a form the server would refuse after a full count |
+| ⚠ the photos | the broken units' and the courier's slip are picked and shown, and **not kept**: accepting a transfer has no field for them. Marked on the page (`pending.ts`); nothing waits for them |
+| pinned by | *Pages/Warehouse/Inventories/Transfers/Accept* and its folders. What both pages do alike: *Pages/Warehouse/Inventories/Restock/Accept* |
+
+```mermaid
+flowchart TB
+  R["pages/restock-accept"] -->|"its record, its words, its request"| V["ReceiveBoxView — count, broken, missing, put-away, charge, Terima"]
+  T["pages/warehouse-transfer-accept"] -->|"its record, its words, its request"| V
+  V --> S["source.ts — what differs, in one table"]
+```

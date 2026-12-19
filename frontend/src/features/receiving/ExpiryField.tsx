@@ -1,12 +1,11 @@
 import { Badge, Box, Field, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { DatePicker, dateInputToUnix } from "../../../components/datetime/DatePicker";
-import { ExpiryLeft } from "../../../features/inventory/ExpiryCell";
+import { DatePicker, dateInputToUnix } from "../../components/datetime/DatePicker";
+import { ExpiryLeft } from "../inventory/ExpiryCell";
 
-// THE LINE'S EXPIRY, READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — UNDER THE LINE'S DETAIL, its picker
-// across the column, how long is left in a badge under it (owner, 2026-12-16: *"tanggal kadaluarsa ada di bawah detail dan
-// selectnya penuh, teks hari ini/lewat/n hari lagi jadikan badge di bawahnya, defaulnya badge tanpa kadaluarsa"*,
+// THE LINE'S EXPIRY, READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — UNDER THE LINE'S DETAIL, its
+// picker across the column, how long is left in a badge under it (owner, 2026-12-16,
 // the-terima-expiry-sits-under-the-detail). Optional, one date per line; a box mixing several printed dates takes the
 // SOONEST, which the hint says.
 //

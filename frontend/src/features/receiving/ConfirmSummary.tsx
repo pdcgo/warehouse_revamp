@@ -1,11 +1,11 @@
 import { Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { ExpiryCell } from "../../../features/inventory/ExpiryCell";
-import { formatRupiahNumber } from "../../../lib/money";
-import { PcsMark } from "../../../components/badges/PcsMark";
+import { ExpiryCell } from "../inventory/ExpiryCell";
+import { formatRupiahNumber } from "../../lib/money";
+import { PcsMark } from "../../components/badges/PcsMark";
 
-// WHAT TERIMA IS ABOUT TO DO, IN FIGURES — the confirm dialog's body (owner: *"2 oke"*, the confirm-says-the-count):
+// WHAT TERIMA IS ABOUT TO DO, IN FIGURES — the confirm dialog's body (owner, the confirm-says-the-count):
 //
 //   Baik [16 pcs]   Rusak [1 pcs]   Kurang [1 pcs]
 //   Ongkir COD dibayar gudang  Rp 15.000

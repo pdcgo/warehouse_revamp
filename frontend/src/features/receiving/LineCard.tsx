@@ -4,20 +4,21 @@ import { Alert, Badge, Box, Button, Card, Field, Flex, Grid, Icon, SimpleGrid, S
 import { useTranslation } from "react-i18next";
 import { CheckCheck, ClipboardCheck, MessageSquareText, PackageMinus, PackageX, TriangleAlert } from "lucide-react";
 
-import type { ProductPlace } from "../../../gen/warehouse/inventory/v1/inventory_pb";
-import type { RestockRequestItem } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
-import { ProductListItem } from "../../../components/products/ProductListItem";
-import { QuantityInput } from "../../../components/inputs/QuantityInput";
-import { toCount } from "../../../features/restock/counting";
-import { FLASH_ON_LANDING } from "../../../lib/useScrollSpy";
-import { formatRupiahNumber } from "../../../lib/money";
-import { IconHint } from "../../../components/feedback/IconHint";
-import type { LineDraft, LineState } from "../draft";
+import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { ProductListItem } from "../../components/products/ProductListItem";
+import { QuantityInput } from "../../components/inputs/QuantityInput";
+import { toCount } from "../restock/counting";
+import { FLASH_ON_LANDING } from "../../lib/useScrollSpy";
+import { formatRupiahNumber } from "../../lib/money";
+import { IconHint } from "../../components/feedback/IconHint";
+import type { BoxItem, LineDraft, LineState } from "./draft";
+import type { BoxSource } from "./source";
+import { BOX } from "./source";
 // Memoised (#421): the calendar is most of what a key in this card would draw (memoFields.ts).
 import { ExpiryField } from "./memoFields";
-import { PcsMark } from "../../../components/badges/PcsMark";
-import type { LineLayout } from "../../../features/inventory/countedLineLayout";
-import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
+import { PcsMark } from "../../components/badges/PcsMark";
+import type { LineLayout } from "../inventory/countedLineLayout";
+import { LINE_GRID } from "../inventory/countedLineLayout";
 import { PlacementPanel } from "./PlacementPanel";
 import { ProblemNoteInfo } from "./ProblemNoteInfo";
 
@@ -27,11 +28,11 @@ import { ProblemNoteInfo } from "./ProblemNoteInfo";
 // note and a placement picker cannot share a row narrower than that and stay typeable.
 //
 // The person types what is in the box and how many of those are broken (any-warehouse-member-counts-what-arrived) — or
-// how many are SHORT, which is the same count from the other side: Diterima and Kurang always add up to what was ordered,
-// and typing one sets the other (owner, 2026-12-16: *"hilang juga ada formnya, diterima dan hilang saling mengurangi atau
-// menambah satu sama lain"*, received-and-missing-set-each-other). Good is worked out, never typed; what a problem was
-// worth is filled from the line (the-problem-price-is-filled-by-the-system). There is no picker for a "kind" of problem:
-// broken is a count, and a unit short in the box is missing (a-short-unit-at-the-door-is-missing).
+// how many are SHORT, which is the same count from the other side: Diterima and Kurang always add up to what was
+// ordered, and typing one sets the other (owner, 2026-12-16, received-and-missing-set-each-other). Good is worked out,
+// never typed; what a problem was worth is filled from the line (the-problem-price-is-filled-by-the-system). There is
+// no picker for a "kind" of problem: broken is a count, and a unit short in the box is missing
+// (a-short-unit-at-the-door-is-missing).
 //
 // AS THE OWNER DREW IT (2026-12-16, a-terima-line-is-drawn-after-the-owners-picture):
 //
@@ -46,11 +47,17 @@ import { ProblemNoteInfo } from "./ProblemNoteInfo";
 //   Tanggal kedaluwarsa (opsional) │ ▌Belum ada catatan.                   │
 //   [📅 29 Nov 2026              ] │                                      │
 //   [20 hari lagi]                 │                                      │
+//
+// On a transfer the card is the same less two things: no expiry to type (each unit keeps its batch's) and no worth beside
+// a problem (the warehouse is given no price) — ./source.ts.
 export function LineCard({
+  source,
   item,
   draft,
   st,
   warehouseId,
+  photoUploadTo,
+  photoMark,
   imageUrl,
   thumbnailUrl,
   recommendations,
@@ -58,10 +65,15 @@ export function LineCard({
   update,
   today,
 }: {
-  item: RestockRequestItem;
+  source: BoxSource;
+  item: BoxItem;
   draft: LineDraft;
   st: LineState;
   warehouseId: bigint;
+  /** The team the broken units' photo is kept under — absent, it is only shown (nothing keeps it yet). */
+  photoUploadTo?: bigint;
+  /** The pending mark on that photo, where nothing keeps it yet. */
+  photoMark?: ReactNode;
   imageUrl?: string;
   thumbnailUrl?: string;
   recommendations: ProductPlace[];
@@ -76,6 +88,12 @@ export function LineCard({
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
+  const { words, takesExpiry } = BOX[source];
+  // STACKED, THE PARTS ARE SECTIONS OF THE CARD, NOT CARDS IN IT (a-phones-card-holds-no-cards) — on a phone two more
+  // frames cost each field ~30px of a narrow screen. What arrived starts at a hairline across the card; where it goes
+  // keeps its grey ground, edge to edge and down to the card's foot. Side by side (a wider column) each keeps its frame:
+  // that is what tells the columns apart.
+  const stacked = layout === "stack";
   // The same function while `update` is (the page makes one per line, once) — so the memoised expiry is skipped on a
   // key in the count or a note (#421).
   const onExpiry = useCallback((expiresOn: string) => update((d) => ({ ...d, expiresOn })), [update]);
@@ -93,8 +111,8 @@ export function LineCard({
       <Card.Body>
         <Grid templateColumns={LINE_GRID[layout].columns} templateAreas={LINE_GRID[layout].areas} gap="card" alignItems="stretch">
           {/* 1 — WHAT IT IS, AND WHAT IT CAME TO. Read-only: nothing in this column is typed. The name and SKU are the
-              line's snapshot — what was ordered — and only the picture is looked up. NO SUPPLIER (owner: *"supplier tidak
-              perlu"*, the-line-reads-ordered-then-what-it-came-to): where it was bought is the selling team's purchase. */}
+              line's snapshot — what was ordered — and only the picture is looked up. NO SUPPLIER (owner,
+              the-line-reads-ordered-then-what-it-came-to): where it was bought is the selling team's purchase. */}
           <Stack gridArea="product" gap="card" alignSelf="start" minW="0">
             <ProductListItem
               product={{
@@ -114,13 +132,13 @@ export function LineCard({
                   against, found at a glance down a long delivery. */}
               <Flex align="center" gap="1.5" data-testid={`accept-ordered-${pid}`}>
                 <Text fontSize="sm" fontWeight="bold">
-                  {t("restock.accept.ordered")}
+                  {t(words.expected)}
                 </Text>
                 <PcsMark tone="primary" testId={`accept-ordered-${pid}-pcs`}>
                   {t("restock.accept.pcs", { n: item.count.toString() })}
                 </PcsMark>
               </Flex>
-              {item.note !== "" && (
+              {item.note && (
                 <Flex gap="1.5" align="flex-start" data-testid={`accept-line-note-${pid}`}>
                   <Icon as={MessageSquareText} boxSize="3.5" color="fg.muted" mt="0.5" flexShrink={0} />
                   <Text fontSize="xs" color="fg.muted" minW="0">
@@ -133,11 +151,11 @@ export function LineCard({
               )}
             </Stack>
 
-            {/* WHAT THE BOX CAME TO, UNDER WHAT WAS ORDERED (owner: *"keterangan baik, rusak, kurang taruh di bawah dipesan
-                pcs produk"*) — worked out, never typed: good, broken and missing, each problem with what it was worth
-                (the-problem-price-is-filled-by-the-system), in its tone once it is there. No price per piece
-                (the-accept-line-shows-no-price). Each figure in a pill paler than its ink, what a problem cost in a grey
-                badge under it (owner, 2026-12-16, the-line-outcomes-are-pills-and-the-loss-a-grey-badge). */}
+            {/* WHAT THE BOX CAME TO, UNDER WHAT WAS ORDERED (owner) — worked out, never typed: good, broken and
+                missing, each problem with what it was worth (the-problem-price-is-filled-by-the-system), in its tone
+                once it is there. No price per piece (the-accept-line-shows-no-price). Each figure in a pill paler than
+                its ink, what a problem cost in a grey badge under it (owner, 2026-12-16,
+                the-line-outcomes-are-pills-and-the-loss-a-grey-badge). */}
             <Stack gap="2" borderTopWidth="1px" borderColor="border" pt="2" data-testid={`accept-outcome-${pid}`}>
               <Outcome
                 label={t("restock.accept.good")}
@@ -165,16 +183,26 @@ export function LineCard({
               />
             </Stack>
 
-            {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — under the line's detail, its
-                picker across the column, how long is left in a badge under it (owner, 2026-12-16: *"tanggal kadaluarsa
-                ada di bawah detail dan selectnya penuh"*, the-terima-expiry-sits-under-the-detail). */}
-            <Box borderTopWidth="1px" borderColor="border" pt="card">
-              <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
-            </Box>
+            {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — under the line's detail,
+                its picker across the column, how long is left in a badge under it (owner, 2026-12-16,
+                the-terima-expiry-sits-under-the-detail). */}
+            {takesExpiry && (
+              <Box borderTopWidth="1px" borderColor="border" pt="card">
+                <ExpiryField productId={pid} value={draft.expiresOn} onChange={onExpiry} today={today} />
+              </Box>
+            )}
           </Stack>
 
           {/* 2 — WHAT ARRIVED. Two typed numbers; then what each problem needs, broken and missing in blocks of their own. */}
-          <Box gridArea="count" minW="0" borderWidth="1px" borderColor="border" borderRadius="md" p="card" h="full">
+          <Box
+            gridArea="count"
+            minW="0"
+            borderColor="border"
+            data-testid={`accept-count-section-${pid}`}
+            {...(stacked
+              ? { ...EDGE_TO_EDGE, borderTopWidth: "1px", mt: "1", pb: "1" }
+              : { borderWidth: "1px", borderRadius: "md", p: "card", h: "full" })}
+          >
             <Stack gap="card">
               <Flex align="center" gap="2">
                 <Icon as={ClipboardCheck} boxSize="4" color="brand.fg" />
@@ -183,9 +211,9 @@ export function LineCard({
                 </Text>
               </Flex>
 
-              {/* THE COUNTS ACROSS THE SECTION (owner, 2026-12-16, with a picture: *"form diterima / rusak jadi seperti
-                  digambar"*, *"ukuran formnya buat memenuhi section"*, a-count-at-the-door-is-a-box-across-the-form):
-                  Diterima the section's width, Semua Tiba on its label's line; Rusak and Kurang side by side under it. */}
+              {/* THE COUNTS ACROSS THE SECTION (owner, 2026-12-16, with a picture,
+                  a-count-at-the-door-is-a-box-across-the-form): Diterima the section's width, Semua Tiba on its label's
+                  line; Rusak and Kurang side by side under it. */}
               <Field.Root required invalid={st.over > 0n}>
                 <Flex align="center" gap="2" w="full">
                   <Field.Label>
@@ -219,9 +247,8 @@ export function LineCard({
               </Field.Root>
 
               <SimpleGrid columns={2} gap="card">
-                {/* RUSAK IS OFF WHILE NOTHING IS RECEIVED (owner: *"rusak disabled kalau diterima 0"*,
-                    broken-waits-for-something-received) — broken units are among those in the box, so with Diterima
-                    blank or 0 there is nothing that could be broken. */}
+                {/* RUSAK IS OFF WHILE NOTHING IS RECEIVED (owner, broken-waits-for-something-received) — broken units
+                    are among those in the box, so with Diterima blank or 0 there is nothing that could be broken. */}
                 <Field.Root invalid={st.brokenOver} disabled={st.received === 0n} minW="0">
                   <Field.Label>{t("restock.accept.broken")}</Field.Label>
                   <QuantityInput
@@ -262,18 +289,17 @@ export function LineCard({
                 </Field.Root>
               </SimpleGrid>
 
-              {/* accept-refuses-more-than-the-line-says — the warehouse counts; the selling team decides what it owns. Drawn as
-                  Tandai Tiba's warning (owner, 2026-12-16: *"buat desainnya mirip warning di Tandai Tiba Restok"*,
-                  the-over-count-warns-as-tandai-tiba-does): the warning's icon on a grey ground — at Chakra's sm (owner: *"teks
-                  warningnya sepertinya lebih bagus ukuran sm"*). */}
+              {/* accept-refuses-more-than-the-line-says — the warehouse counts; the selling team decides what it owns.
+                  Drawn as Tandai Tiba's warning (owner, 2026-12-16, the-over-count-warns-as-tandai-tiba-does): the
+                  warning's icon on a grey ground — at Chakra's sm (owner). */}
               {st.over > 0n && (
                 <Alert.Root status="warning" size="sm" bg="bg.muted" color="fg" data-testid={`accept-over-${pid}`}>
                   <Alert.Indicator color="warning.fg">
                     <Icon as={TriangleAlert} />
                   </Alert.Indicator>
                   <Alert.Content>
-                    <Alert.Title fontWeight="bold">{t("restock.accept.overTitle", { n: st.over.toString() })}</Alert.Title>
-                    <Alert.Description color="fg.muted">{t("restock.accept.overHint")}</Alert.Description>
+                    <Alert.Title fontWeight="bold">{t(words.overTitle, { n: st.over.toString() })}</Alert.Title>
+                    <Alert.Description color="fg.muted">{t(words.overHint)}</Alert.Description>
                   </Alert.Content>
                 </Alert.Root>
               )}
@@ -283,12 +309,11 @@ export function LineCard({
                 </ErrorLine>
               )}
 
-              {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (the-broken-and-the-missing-are-blocks-of-their-own) — now INFO with
-                  one button, as the COD charge is (owner, 2026-12-16: *"catatan rusak dan hilang jadi semacam info saja di
-                  section yang tiba seperti ongkir cod, tapi bisa diedit dan memunculkan modal"*,
+              {/* BROKEN AND MISSING, EACH ITS OWN BLOCK (the-broken-and-the-missing-are-blocks-of-their-own) — now INFO
+                  with one button, as the COD charge is (owner, 2026-12-16,
                   the-problem-notes-are-info-that-opens-a-dialog): what was written and the photo, or that nothing was;
-                  Ubah / Tambah opens the form in a dialog. The broken units are just broken: their count, note and photo —
-                  no rack, no placement (a-restocks-broken-units-are-just-broken-for-now). */}
+                  Ubah / Tambah opens the form in a dialog. The broken units are just broken: their count, note and
+                  photo — no rack, no placement (a-restocks-broken-units-are-just-broken-for-now). */}
               {st.broken > 0n && !st.brokenOver && (
                 <ProblemNoteInfo
                   tone="error"
@@ -302,7 +327,8 @@ export function LineCard({
                   noteLabel={t("restock.accept.brokenNote")}
                   notePlaceholder={t("restock.accept.brokenNotePlaceholder")}
                   photoAlt={t("restock.accept.brokenPhoto.alt")}
-                  photoUploadTo={warehouseId}
+                  photoUploadTo={photoUploadTo}
+                  photoMark={photoMark}
                   testId={`accept-broken-block-${pid}`}
                   noteTestId={`accept-broken-note-${pid}`}
                   photoTestId={`accept-broken-photo-${pid}`}
@@ -328,8 +354,9 @@ export function LineCard({
           </Box>
 
           {/* 3 — WHERE IT GOES. */}
-          <Box gridArea="place" minW="0">
+          <Box gridArea="place" minW="0" {...(stacked ? { mx: EDGE_TO_EDGE.mx, mb: EDGE_TO_EDGE.mx } : {})}>
             <PlacementPanel
+              stacked={stacked}
               productId={pid}
               warehouseId={warehouseId}
               draft={draft}
@@ -344,11 +371,12 @@ export function LineCard({
   );
 }
 
+/** A section across the whole card: out through the card's own padding, and the same amount back as its own. */
+const EDGE_TO_EDGE = { mx: "calc(var(--card-padding) * -1)", px: "var(--card-padding)", pt: "section" } as const;
+
 // A worked-out figure: its name, then the count in a pill paler than its ink — in its tone once it is there (good,
-// broken, missing), grey while it is 0 or not counted — and, for a problem, what it cost in a grey badge under the pill:
-// *−Rp 25.000*, the words on hover (owner, 2026-12-16: *"semua nilainya circle bg lebih pudar dari warna teksnya … senilai
-// rp... kasih jadi badge abu-abu di bawah nilainya, tidak perlu teks cuma -Rp.. ada tooltips kerugian atas rusak/kurang
-// senilai rp..."*, the-line-outcomes-are-pills-and-the-loss-a-grey-badge).
+// broken, missing), grey while it is 0 or not counted — and, for a problem, what it cost in a grey badge under the
+// pill: *−Rp 25.000*, the words on hover (owner, 2026-12-16, the-line-outcomes-are-pills-and-the-loss-a-grey-badge).
 function Outcome({
   label,
   value,

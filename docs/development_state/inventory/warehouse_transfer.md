@@ -1,5 +1,26 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-12-19: Terima Transfer is the restock's accept page** — screens only, no backend
+([terima-transfer-is-the-restocks-accept-page](../../technical/frontend/warehouse_transfer_decision.md#terima-transfer-is-the-restocks-accept-page)).
+New `features/receiving/`: `ReceiveBoxView` (the body both accept pages mount), `source.ts` (what a transfer has none of),
+and the restock page's own parts moved there (`draft.ts`, `LineCard`, `PlacementPanel`, `PlacementSelect`, `ProblemNoteInfo`,
+`ChargeSection`, `ConfirmSummary`, `ExpiryField`, `infoAction`, `memoCards`, `memoFields`) with a new `InfoField`. Both pages
+are thin over it; the transfer's `count.ts` and `CountLineCard` are deleted. What a story does on the box is
+`features/receiving/storyReceiving.ts`, re-exported by both pages' kits. On a phone a line card's parts are sections, the
+put-away quantity fills its row, and `QuantityInput fill` has its − and + at the ends; the labels page parts its labels by
+lines. The transfer screens' stories are folders by part, as the list's.
+
+⚠ **Wanted from the backend:** a photo on `WarehouseTransferAccept` — the broken units' per line and the courier's slip, as
+`RestockRequestAccept` has (the page's one mark, `photos`, `dropped`).
+
+⚠ **For the tester — the accept page's test ids are the restock's now**, by PRODUCT id, not line id:
+`accept-line-<pid>`, `accept-received-<pid>`, `accept-broken-<pid>`, `accept-placement-<pid>-<n>`,
+`accept-placement-qty-<pid>-<n>`, `accept-courier-add` → `accept-courier-charge` → `accept-courier-save`,
+`accept-transfer-count`; the page is `accept-page`. `accept-line-<itemId>-arrived` / `-broken` / `-placement-<n>-qty`,
+`accept-charge-amount` and `accept-summary-*` are gone. Not adjusted: `e2e/inventory/transfer_warehouse_wants_to_accept.spec.ts`,
+`transfer_wants_to_move_stock.spec.ts`, and the transfer part of
+`restock_warehouse_wants_to_charge_the_courier_without_a_note.spec.ts`.
+
 ✅ **2026-12-18 (later): Pindai Paket, bulk acts and Cetak for transfers** — screens only, no backend
 ([warehouse_transfer_decision.md](../../technical/frontend/warehouse_transfer_decision.md), from
 `scanned-boxes-sort-themselves-by-status` on). `pages/warehouse-transfer-warehouse/components/`: `ScanTab` (the third tab;
@@ -144,7 +165,7 @@ stateDiagram-v2
 | product facts | `ProductFact` gained `SKU`, `Name` (the line's snapshot); the composition root's reader fills them |
 | frontend: features | `features/warehouseTransfer/`: `queries.ts` (list, detail, 8 mutations — Create/Cancel/Accept also invalidate stock), `adapt.ts`, `statusTabs.ts`, `summary.ts` (units, broken/missing, direction, `parseTransferId`), `SellingTransferActions` (Edit Cost · Cancel · Mark Lost + dialogs), `WarehouseTransferActions` (Process · Ship · Sign · Accept by side + dialogs), `TransferTimeline`, `TransferItemsCell`, `TransferDetailCards` (route, parcel, lines) — each with a story; `storyTransfer.ts` (stories only) |
 | frontend: components | `badges/WarehouseTransferStatusBadge` (+ story) |
-| frontend: pages | `warehouse-transfer-selling`, `-form`, `-selling-detail`, `-warehouse` (Outgoing/Incoming segment), `-warehouse-detail` (A's pick list), `-accept` (+ `count.ts`, `components/CountLineCard`) — each with `pending.ts` and `index.stories.tsx`; the two lists draw a block per transfer on a phone (`components/*TransferBlock.tsx`) and split their stories by part (`stories/`) |
+| frontend: pages | `warehouse-transfer-selling`, `-form`, `-selling-detail`, `-warehouse` (Outgoing/Incoming segment), `-warehouse-detail` (A's pick list), `-accept` (thin over `features/receiving/ReceiveBoxView`, + `components/TransferSummary`) — each with `pending.ts` and `index.stories.tsx`; the two lists draw a block per transfer on a phone (`components/*TransferBlock.tsx`) and split their stories by part (`stories/`) |
 | routing | `/inventories/transfer` (+ `/new`, `/:transferId`, `/:transferId/accept`) — list and detail pick the selling or warehouse page by team type, like restock; nav entry *Transfers* in `inventoriesFor` for both team types |
 | Storybook | `.storybook/warehouseTransferFixtures.ts` (601–609) · `.storybook/warehouseTransferStub.ts` plays the rules · registered in `stubTransport.ts` |
 | docs | `docs/services/inventory_service/rpc.md` § Warehouse transfers — built, the create and accept flows as written, the build's choices |
@@ -169,7 +190,7 @@ stateDiagram-v2
 | --- | --- |
 | selling list, form, selling detail | ✅ none — `costEvent` removed; the listener posts the cost (2026-11-04) |
 | warehouse list, warehouse detail | ✅ none — the label photo opens for A, B and the owning seller through `WarehouseTransferLabelPhoto` ([every-side-of-a-transfer-opens-its-label-photo](../../business/inventory/warehouse_transfer_decision.md#every-side-of-a-transfer-opens-its-label-photo), 2026-11-05) |
-| accept | `courierDebt` — `missing`: the charge is saved and announced, balance does not post it yet — its source type is [balance Q13](../../business/balance/context_clarify.md#question) (copy updated) |
+| accept | `photos` — `dropped`: a photo is shown and not sent (2026-12-19). Before, `courierDebt` — `missing`: the charge is saved and announced, balance does not post it yet — its source type is [balance Q13](../../business/balance/context_clarify.md#question) (copy updated) |
 
 ## What is left
 

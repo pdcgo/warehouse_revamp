@@ -154,6 +154,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md) | Terima's put-away row — the rack picker, the quantity (Diterima's box, `boxed`), the bin — and *Pisah ke Penempatan Lain* (across the panel, primary) are `md`; `RackSelect` gains `size` |
 | [the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own) | Terima's notes leave Paket for a *Catatan* card of their own, the restock pages' notes icon |
 | [an-info-blocks-action-lights-up](#an-info-blocks-action-lights-up) | Terima's Tambah / Ubah on the COD charge and the problem notes take a pale primary ground under the pointer |
+| [the-put-away-quantity-fills-its-row-on-a-phone](#the-put-away-quantity-fills-its-row-on-a-phone) | on a phone Terima's put-away quantity takes the whole line under the rack picker, up to the bin |
 | [the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock) | the restock list's *Ubah Tag* (both sides) opens with the restock's **identity card** — a tile with the Restok icon, the **resi** bold and copyable as its title, the courier under it, the status at its right; the chips in a card of their own (at least 6rem), a size up, a custom one with a tag icon as a system one has its lock; a note that no system tag is made here |
 | [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) | the restock tag box offers *Buat tag sistem* to nobody inside a selling or warehouse team — Root and the Administrator acting there included; they still put one on, take it off and manage tags. ⚠ against the business decision that admins make system tags — recorded in the section |
 | [a-line-notes-icon-opens-a-popover](#a-line-notes-icon-opens-a-popover) | on both restock pages a product line's note icon opens a **popover** on a click — *Catatan* and the words, readable, selectable, on a touch screen too — and its **tooltip** still says it on hover; the tooltip shuts while the popover is open |
@@ -2408,6 +2409,7 @@ What it replaces: the preview at 3× loose on the page beside settings that scro
 | --- | --- |
 | Pratinjau | on top: **one paper**, the run's first, filled as it will print, as large as the card holds (up to 3×) — to see the settings on a sticker, not to count |
 | Yang Dicetak | under it: **every label of the restock once** — a product on a placement — its sticker, its name, *A-01-1 · 5 pcs di rak*, and **its count to print**, a `QuantityInput` typed over. *27 label dari 3 jenis* says the whole. A label at 0 is greyed and prints none |
+| on a phone | 🔄 2026-12-19: the labels are not cards in the card — one under another, a line across the card between two ([a-phones-card-holds-no-cards](context_decision.md#a-phones-card-holds-no-cards)) |
 | the count | starts from *Satu label per*: **Pcs** — the units on that placement; **Rak** — 1. Choosing it again starts every count over from it. Typed counts are this visit's, never stored |
 | what prints | exactly the counts — each label that many times — then the limit and page cut the run, and the papers follow (`labels-print-root`) |
 | replaces | the wall of every sticker of the run (27 for 503), which was both the preview and the list |
@@ -4118,6 +4120,7 @@ Rusak                       Kurang
 | --- | --- |
 | the box | `QuantityInput`'s new `fill`: ONE box the field's width — kept so over a box sized to *n* (owner's pick, 2026-12-16: *"Tetap selebar section"*); its edge reacts as a field does (`border.fieldHover`, `brand.focusRing`), red when invalid, muted when off |
 | − n + | the − and + are ghost buttons drawn as **36px circles** inside the 40px box (*"ukuran md saja"*; *"- + juga ada hover effect bg lingkaran"* — the hover is a circle), their glyph the put-away row's **14px** (*"icon - dan + nya kelihatan kebesaran, ukuran idealnya seperti yang di penempatan"*), **4px off the figure** (*"cuma gap sedikit dari nilainya"*, *"gapnya tambah sedikit"*) — the figure's box exactly its digits wide, so the three grow with *n*. The figure 16px bold |
+| on a phone | 🔄 2026-12-19: the − and + sit at the box's two ends, the figure in the middle ([the-steppers-sit-at-the-ends-on-a-phone](context_decision.md#the-steppers-sit-at-the-ends-on-a-phone)) |
 | in a row | `boxed` — the same box as wide as what it holds, for a quantity beside other controls: the put-away row's (*"di penempatan -+ juga sama seperti itu"*, [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md)) |
 | ⚠ the cause | Chakra's NumberInput gives its triggers `flex: 1` — made for its stacked chevrons — so the ghost buttons were each stretched across half the box, their glyphs in the middle of that. Tightening the gap could not help; `flex="none"` does |
 | Diterima | the section's width; *Semua Tiba* on its label's line (⚠ my placement — the picture had no button) |
@@ -4242,6 +4245,7 @@ Ubah's dialog   [🗑 Hapus Catatan]                    [Batal] [Simpan]
 | | |
 | --- | --- |
 | the row | the rack picker, the quantity and the bin at `md`. `RackSelect` gains a `size` (the theme's `sm` when left out); `PlacementSelect` passes `md`. The quantity is Diterima's box (`QuantityInput boxed`, [a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form)) — as wide as what it holds, no longer the joined `[−][9][+]` |
+| on a phone | 🔄 2026-12-19: the quantity fills its line ([the-put-away-quantity-fills-its-row-on-a-phone](#the-put-away-quantity-fills-its-row-on-a-phone)) |
 | the split | *Pisah ke Penempatan Lain* `md`, across the panel, its words and edge in the **primary** tone (outline) — ⚠ the tone is my pick: this page's other add actions (Tambah) are primary |
 | the chips | `sm`, not `md` — ⚠ my reading: they are suggestions inside the card, not the row's controls |
 | pinned by | *PutAway*: `Placed before · the row at md` (one 40px height, the quantity's box under 130px, the split's ink and edge coloured) |
@@ -4278,7 +4282,7 @@ Ongkir COD                     + Tambah          under the pointer   ░+ Tambah
 | | |
 | --- | --- |
 | the action | Tambah / Ubah on the COD charge and on the broken and missing units' notes — the primary tone's plain link, 28px tall, `primary.subtle` under the pointer |
-| one source | `INFO_ACTION` (`pages/restock-accept/components/infoAction.ts`), spread on all three, so the blocks cannot drift |
+| one source | `INFO_ACTION` (`features/receiving/infoAction.ts` — 🔄 2026-12-19, shared with the stock transfer's Terima), spread on all three, so the blocks cannot drift |
 | pinned by | *Charge*: `Above the restock's card`; *Count*: `Note · Hapus` — driven by `data-hover`, which Chakra's `_hover` also matches (a synthetic hover puts nothing in `:hover`) |
 
 ## the-received-count-form-sums-the-change-above-the-restock
@@ -4871,3 +4875,21 @@ sequenceDiagram
 [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted)
 says the action sits in the header of the restock's page, *never in list rows*. On the restock list it is now in a row's ⋯ as
 well; who may correct, the form, the confirm and the result are that decision's, unchanged.
+
+## the-put-away-quantity-fills-its-row-on-a-phone
+
+> Owner, 2026-12-18 — as understood: on a phone the put-away's number stretches across its row.
+
+```
+[A-01-1 ▾                              ]
+[ −               9               + ]  🗑
+```
+
+| | |
+| --- | --- |
+| the row | on a phone the rack picker has a line of its own, and the quantity the one under it: from the picker's left edge to the bin, its − and + at the two ends ([the-steppers-sit-at-the-ends-on-a-phone](context_decision.md#the-steppers-sit-at-the-ends-on-a-phone)) |
+| which width | the line card's own (`layout === "stack"`), not the window's — the same switch as its sections ([a-phones-card-holds-no-cards](context_decision.md#a-phones-card-holds-no-cards)) |
+| side by side | unchanged: `boxed`, as wide as what it holds ([the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md)) |
+| where | Terima of a restock and of a stock transfer, one component (`features/receiving/PlacementPanel`) |
+| ⚠ asked, not answered | whether the quantity also fills its row on a desktop; whether *Terima Retur*'s product card takes the phone's sections |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Accept/PutAway*: `Phone · the quantity fills its row` |
