@@ -47,7 +47,7 @@ export const TheTabAndFiltersLiveInTheUrl: Story = {
     await userEvent.click(canvas.getByTestId("return-list-tab-accepted"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("state=accepted"));
 
-    await userEvent.type(canvas.getByTestId("return-list-search"), "Citra", { delay: 30 });
+    await fillIn(canvas.getByTestId("return-list-search"), "Citra");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Citra"));
 
     await pickTeam(canvas.getByTestId("return-list-team-filter"), "SL-01");

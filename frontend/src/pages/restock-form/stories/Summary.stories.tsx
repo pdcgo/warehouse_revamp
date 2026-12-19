@@ -136,11 +136,9 @@ export const TotalsAreGoodsPlusShippingOnly: Story = {
     await expect(canvas.getByTestId("restock-summary-total")).toHaveTextContent("Rp 2.080.000");
 
     const total = canvas.getByTestId("restock-total-price-2");
-    await userEvent.clear(total);
-    await userEvent.type(total, "500000", { delay: 20 });
+    await fillIn(total, "500000");
     const shipping = canvas.getByTestId("restock-shipping-cost");
-    await userEvent.clear(shipping);
-    await userEvent.type(shipping, "25000", { delay: 20 });
+    await fillIn(shipping, "25000");
 
     await waitFor(() => expect(canvas.getByTestId("restock-summary-total")).toHaveTextContent("Rp 2.135.000"));
     await expect(canvas.getByTestId("restock-summary-products")).toHaveTextContent("Rp 2.110.000");

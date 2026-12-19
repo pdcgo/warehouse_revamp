@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { drawn } from "../../../lib/drawnStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { channelFixture } from "../../../../.storybook/supplierFixtures";
 import { SUPPLIER_DETAIL_META, AtBanyak, AtCahaya, SHOPEE_STORE, TOKOPEDIA_STORE, loaded } from "./kit";
 
@@ -111,19 +113,17 @@ export const ChannelsSearch: Story = {
     const canvas = await loaded(canvasElement);
     await canvas.findByTestId(`channel-row-${SHOPEE_STORE.id}`);
 
-    await userEvent.type(canvas.getByTestId("channels-search"), "official", { delay: null });
+    await fillIn(canvas.getByTestId("channels-search"), "official");
     await waitFor(() => expect(canvas.queryByTestId(`channel-row-${TOKOPEDIA_STORE.id}`)).toBeNull());
     await expect(canvas.getByTestId(`channel-row-${SHOPEE_STORE.id}`)).toBeVisible();
 
     // The description is searchable too — "Cigondewah" is only in the website's.
-    await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: null });
+    await fillIn(canvas.getByTestId("channels-search"), "cigondewah");
     await waitFor(() => expect(canvas.queryByTestId(`channel-row-${SHOPEE_STORE.id}`)).toBeNull());
     await expect(canvas.getByTestId(`channel-row-${SUMBER_WEBSITE.id}`)).toBeVisible();
 
-    await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: null });
-    await canvas.findByTestId("channels-none-match");
+    await fillIn(canvas.getByTestId("channels-search"), "zzz");
+    await drawn(canvasElement, "channels-none-match");
   },
 };
 

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { drawn } from "../../lib/drawnStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { customShipmentClient } from "../../api/clients";
 import { layerHears, pickOption } from "../../components/chrome/layerStory";
@@ -47,7 +49,7 @@ const BCA_OPS = 1301n;
 
 async function opened(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByTestId("custom-shipment-form", {}, { timeout: 4000 });
+  await drawn(canvasElement, "custom-shipment-form");
   return canvas;
 }
 
@@ -65,9 +67,9 @@ async function pickBeras() {
 }
 
 async function recipient(canvas: ReturnType<typeof within>) {
-  await typeInto(canvas.getByTestId("custom-shipment-form-name"), "Rina Kusuma");
-  await typeInto(canvas.getByTestId("custom-shipment-form-phone"), "0812-7777-1010");
-  await typeInto(canvas.getByTestId("custom-shipment-form-address"), "Jl. Cihampelas 88, Bandung");
+  await fillIn(canvas.getByTestId("custom-shipment-form-name"), "Rina Kusuma");
+  await fillIn(canvas.getByTestId("custom-shipment-form-phone"), "0812-7777-1010");
+  await fillIn(canvas.getByTestId("custom-shipment-form-address"), "Jl. Cihampelas 88, Bandung");
 }
 
 async function reship(canvas: ReturnType<typeof within>, restockId: string) {
@@ -120,7 +122,7 @@ async function fillSample(canvasElement: HTMLElement) {
   await typeInto(count, "3");
   await recipient(canvas);
   await pickCourier(canvasElement, "jne");
-  await typeInto(canvas.getByTestId("custom-shipment-form-note"), "Untuk video ulasan");
+  await fillIn(canvas.getByTestId("custom-shipment-form-note"), "Untuk video ulasan");
   await waitFor(() => expect(canvas.getByTestId("custom-shipment-form-ready")).toBeVisible());
 }
 
@@ -231,7 +233,7 @@ export const WePayAsksForTheAccount: Story = {
     await expect(canvas.getByTestId("custom-shipment-form-submit")).toBeDisabled();
 
     await pickAccount("custom-shipment-form-account", BCA_OPS);
-    await typeInto(canvas.getByTestId("custom-shipment-form-cost"), "15000");
+    await fillIn(canvas.getByTestId("custom-shipment-form-cost"), "15000");
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-form-ready")).toBeVisible());
     await userEvent.click(canvas.getByTestId("custom-shipment-form-submit"));
 
@@ -254,8 +256,8 @@ export const AReshipReadyWePay: Story = {
     await pickCourier(canvasElement, "jnt");
     await userEvent.click(canvas.getByTestId("custom-shipment-form-payer-team"));
     await pickAccount("custom-shipment-form-account", BCA_OPS);
-    await typeInto(canvas.getByTestId("custom-shipment-form-cost"), "25000");
-    await typeInto(canvas.getByTestId("custom-shipment-form-note"), "Retur 2 karung sobek — sesuai chat dengan Pak Darto");
+    await fillIn(canvas.getByTestId("custom-shipment-form-cost"), "25000");
+    await fillIn(canvas.getByTestId("custom-shipment-form-note"), "Retur 2 karung sobek — sesuai chat dengan Pak Darto");
 
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-form-ready")).toBeVisible());
     await expect(canvas.getByTestId("custom-shipment-form-pieces")).toHaveTextContent("1 product · 2 pcs");

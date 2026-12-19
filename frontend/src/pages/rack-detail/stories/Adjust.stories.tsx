@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { rackShelf, rackStubScenario } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -150,7 +151,7 @@ export const ADamagedPostLowersTheRow: Story = {
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
     await type(screen.getByTestId("adjust-amount"), "2");
-    await userEvent.type(screen.getByTestId("adjust-reason"), "Dropped from the top shelf", { delay: 10 });
+    await fillIn(screen.getByTestId("adjust-reason"), "Dropped from the top shelf");
 
     // The preview: A-01-1's 8, Damaged −2, down to 6.
     await expect(screen.getByTestId("adjust-delta-before")).toHaveTextContent(/^8$/);

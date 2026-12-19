@@ -5,6 +5,7 @@ import { Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter, useParams } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { orderKeyScenario } from "../../../../.storybook/sessionScenario";
 import { duplicateRefScenario } from "../../../../.storybook/duplicateRefStub";
@@ -102,7 +103,7 @@ async function pickCourier(canvasElement: HTMLElement) {
 async function fillPlaceableOrder(canvasElement: HTMLElement, ref = REF) {
   const canvas = within(canvasElement);
 
-  await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+  await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
   await userEvent.click(canvas.getByTestId("shop-select"));
   const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
@@ -112,7 +113,7 @@ async function fillPlaceableOrder(canvasElement: HTMLElement, ref = REF) {
 
   await pickProduct(canvasElement, products[0]!.id);
   await pickOrderDate(canvasElement);
-  await userEvent.type(canvas.getByTestId("order-marketplace-total"), "50000", { delay: 10 });
+  await fillIn(canvas.getByTestId("order-marketplace-total"), "50000");
   await userEvent.click(canvas.getByTestId("order-external-ref-id"));
   await userEvent.paste(ref);
 

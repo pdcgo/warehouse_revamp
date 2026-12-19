@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -37,7 +38,7 @@ export const MatchingABelowZeroAccountClearsItsWarning: Story = {
     const actual = await screen.findByTestId("reconcile-actual");
     await waitFor(() => expect(actual).toBeVisible());
     await userEvent.type(actual, "0", { delay: 20 });
-    await userEvent.type(screen.getByTestId("reconcile-note"), "top-up recorded late", { delay: 10 });
+    await fillIn(screen.getByTestId("reconcile-note"), "top-up recorded late");
     await userEvent.click(screen.getByTestId("reconcile-save"));
 
     await waitFor(() => expect(canvas.getByTestId(`account-balance-${SHOPEEPAY.id}`)).toHaveTextContent(rp(0)));

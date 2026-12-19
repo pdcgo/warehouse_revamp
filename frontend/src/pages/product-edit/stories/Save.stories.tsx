@@ -51,8 +51,8 @@ export const SaveWaitsForTheRequired: Story = {
     await expect(canvas.getByTestId("product-edit-missing")).toHaveTextContent("Not filled in: product code");
     await expect(canvas.getByTestId("product-edit-missing-more")).toHaveTextContent("+2 more");
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-045", { delay: null });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken", { delay: null });
+    await fillIn(canvas.getByTestId("product-edit-sku"), "ANG-045");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 5L — Jeriken");
     await expect(save).toBeDisabled();
     await expect(canvas.getByTestId("product-edit-missing-category")).toHaveTextContent("category");
     await expect(canvas.queryByTestId("product-edit-missing-more")).toBeNull();
@@ -136,8 +136,8 @@ export const ATakenCodeIsSaidUnderTheCode: Story = {
     const canvas = await loaded(canvasElement);
 
     // ANG-001-L is 790's, the ARCHIVED older pack: archiving does not free a code.
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-001-L", { delay: 30 });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Karton Baru", { delay: 30 });
+    await fillIn(canvas.getByTestId("product-edit-sku"), "ANG-001-L");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Karton Baru");
     await pickDapur(canvas);
     await userEvent.click(canvas.getByTestId("product-edit-save"));
 
@@ -163,8 +163,8 @@ export const ADeletedCategoryIsSaidUnderKategori: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-047", { delay: 30 });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 1L — Pouch", { delay: 30 });
+    await fillIn(canvas.getByTestId("product-edit-sku"), "ANG-047");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 1L — Pouch");
     await pickDapur(canvas);
 
     // Somebody else deletes Dapur while the form is open — it holds no product, so the delete goes through.
@@ -246,8 +246,8 @@ export const WhatIsSentIsTrimmed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("product-edit-sku"), "  ANG-046 ", { delay: null });
-    await userEvent.type(canvas.getByTestId("product-edit-name"), " Gula Aren Cair 500ml ", { delay: null });
+    await fillIn(canvas.getByTestId("product-edit-sku"), "  ANG-046 ");
+    await fillIn(canvas.getByTestId("product-edit-name"), " Gula Aren Cair 500ml ");
     await pickDapur(canvas);
     await userEvent.click(canvas.getByTestId("product-edit-save"));
     await waitFor(() => expect(canvas.getByTestId("at-products")).toBeInTheDocument());

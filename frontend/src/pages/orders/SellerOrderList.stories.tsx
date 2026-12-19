@@ -524,7 +524,7 @@ export const ClearAppearsOnlyWhileFilteringAndRestoresEverything: Story = {
 
     await expect(canvas.queryByTestId("orders-filters-clear")).toBeNull();
 
-    await userEvent.type(await canvas.findByTestId("orders-search", {}, { timeout: 4000 }), "Ani", { delay: 40 });
+    await fillIn(await canvas.findByTestId("orders-search", {}, { timeout: 4000 }), "Ani");
 
     // On a phone Clear is in the sheet's footer, beside Done.
     const controls = await filterControls(canvasElement);
@@ -644,7 +644,7 @@ export const OnAPhoneTheFiltersAreASheet: Story = {
     await expect(canvas.queryByTestId("shop-select")).toBeNull();
     await expect(canvas.queryByTestId("orders-filters-count")).toBeNull();
 
-    await userEvent.type(canvas.getByTestId("orders-search"), "Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("orders-search"), "Ani");
     await waitFor(() => expect(canvas.getByTestId("orders-filters-count")).toHaveTextContent("1"));
 
     const controls = await filterControls(canvasElement);

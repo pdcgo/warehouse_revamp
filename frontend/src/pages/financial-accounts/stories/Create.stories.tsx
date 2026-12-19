@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
 import { financialAccountClient } from "../../../api/clients";
@@ -28,7 +29,7 @@ export const ANewAccountOpensWithItsBalance: Story = {
     await userEvent.click(canvas.getByTestId("open-create-account"));
     const name = await screen.findByTestId("account-name");
     await waitFor(() => expect(name).toBeVisible());
-    await userEvent.type(name, "Kas Toko", { delay: null });
+    await fillIn(name, "Kas Toko");
     await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.CASH}`));
     // A cash box's provider is Kas by itself (the-type-decides-the-provider) — no provider field at all.
     await waitFor(() => expect(screen.queryByTestId("account-provider")).toBeNull());
@@ -36,7 +37,7 @@ export const ANewAccountOpensWithItsBalance: Story = {
     await expect(screen.queryByTestId("account-number")).toBeNull();
     const opening = screen.getByTestId("account-opening");
     await userEvent.clear(opening);
-    await userEvent.type(opening, "250000", { delay: null });
+    await fillIn(opening, "250000");
     await userEvent.click(screen.getByTestId("account-form-save"));
 
     const row = await canvas.findByText("Kas Toko");
@@ -63,7 +64,7 @@ export const AnAccountOpensOnJakartasDay: Story = {
           const name = await screen.findByTestId("account-name");
           await waitFor(() => expect(name).toBeVisible());
           await expect(screen.getByTestId("account-opening-on")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
-          await userEvent.type(name, `Kas Toko ${i + 1}`, { delay: 20 });
+          await fillIn(name, `Kas Toko ${i + 1}`);
           await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.CASH}`));
           await userEvent.click(screen.getByTestId("account-form-save"));
 
@@ -153,7 +154,7 @@ export const AnotherBankReadsOtherInTheDemo: Story = {
     await userEvent.click(canvas.getByTestId("open-create-account"));
     const name = await screen.findByTestId("account-name");
     await waitFor(() => expect(name).toBeVisible());
-    await userEvent.type(name, "BRI Usaha", { delay: 20 });
+    await fillIn(name, "BRI Usaha");
     await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.UNKNOWN}`));
     await userEvent.click(screen.getByTestId("account-form-save"));
 
@@ -171,7 +172,7 @@ export const ARecordedNumberIsRefused: Story = {
     const name = await screen.findByTestId("account-name");
     await waitFor(() => expect(name).toBeVisible());
     await layerHears(name);
-    await userEvent.type(name, "Jago Baru", { delay: 20 });
+    await fillIn(name, "Jago Baru");
     const provider = screen.getByTestId("account-provider");
     await userEvent.click(provider);
     const jago = await screen.findByTestId("account-provider-option-4");
@@ -180,7 +181,7 @@ export const ARecordedNumberIsRefused: Story = {
     // pick: the number is typed only then, or its keys go to the trigger (pickOption, #408).
     await pickOption(provider, jago);
     // Jago Kenanga's number — Toko Kenanga's account, not this team's.
-    await userEvent.type(screen.getByTestId("account-number"), "1029384756", { delay: 20 });
+    await fillIn(screen.getByTestId("account-number"), "1029384756");
     await userEvent.click(screen.getByTestId("account-form-save"));
 
     await expect(await screen.findByTestId("account-form-error")).toHaveTextContent("already recorded");
@@ -214,10 +215,10 @@ export const ABankOutsideTheListIsAnOtherBank: Story = {
       await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("Other bank"));
       await expect(name).toHaveAttribute("placeholder", "e.g. Mandiri Operasional");
 
-      await userEvent.type(name, "Mandiri Operasional", { delay: 20 });
+      await fillIn(name, "Mandiri Operasional");
       // A bank outside the list still needs its number.
       await expect(screen.getByTestId("account-form-save")).toBeDisabled();
-      await userEvent.type(screen.getByTestId("account-number"), "1370000099", { delay: 20 });
+      await fillIn(screen.getByTestId("account-number"), "1370000099");
       await userEvent.click(screen.getByTestId("account-form-save"));
 
       await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
@@ -263,8 +264,8 @@ export const AWalletOutsideTheListIsAnOtherWallet: Story = {
       await waitFor(() => expect(screen.getByTestId("account-provider")).toHaveTextContent("Other wallet"));
       await expect(name).toHaveAttribute("placeholder", "e.g. GoPay Operasional");
 
-      await userEvent.type(name, "GoPay Operasional", { delay: 20 });
-      await userEvent.type(screen.getByTestId("account-number"), "081300000099", { delay: 20 });
+      await fillIn(name, "GoPay Operasional");
+      await fillIn(screen.getByTestId("account-number"), "081300000099");
       await userEvent.click(screen.getByTestId("account-form-save"));
 
       await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));

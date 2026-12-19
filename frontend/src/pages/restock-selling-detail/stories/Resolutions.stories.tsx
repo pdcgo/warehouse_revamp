@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { SEED_LOG, settledThenReopenedForStory } from "../../../../.storybook/restockResolutionScenario";
 import { TAG } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
@@ -14,7 +15,6 @@ import {
   resolutionCalls,
   resolutionTypes,
   sellingAt,
-  typeInto,
 } from "../../../features/restockResolution/storyKit";
 import { layerTakesTheFocus, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
@@ -109,8 +109,8 @@ export const RecordARefund: Story = {
     // puts it (#422's shape): that frame first, then the clock — and the confirm read once the page has drawn what was
     // typed (#437).
     await layerTakesTheFocus(dialogEl.closest<HTMLElement>('[data-part="content"]') ?? dialogEl);
-    await typeInto(dialog.getByTestId("resolution-refund-amount"), "65000");
-    await typeInto(dialog.getByTestId("resolution-refund-note"), "Transfer dari supplier");
+    await fillIn(dialog.getByTestId("resolution-refund-amount"), "65000");
+    await fillIn(dialog.getByTestId("resolution-refund-note"), "Transfer dari supplier");
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
 

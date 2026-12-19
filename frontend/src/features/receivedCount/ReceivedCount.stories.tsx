@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../components/inputs/fillInStory";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { restockCorrectedForStory } from "../../../.storybook/restockStub";
@@ -453,7 +454,7 @@ export const TheFormRefuses: Story = {
     await expect(form.getByTestId("rc-reason-error")).toHaveTextContent("A reason is required");
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
 
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
     await expect(screen.getByTestId("rc-save")).toBeEnabled();
   },
 };
@@ -510,7 +511,7 @@ export const AStaleFormIsRefused: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
 
     // Someone else, first.
     restockCorrectedForStory(503n, [{ itemId: 5032n, to: 19n, rackId: 42n }], "Rekan menghitung lebih dulu");
@@ -543,7 +544,7 @@ export const TooManyTyped: Story = {
     await waitFor(() =>
       expect(within(form.getByTestId("rc-line-5032")).getByTestId("rc-line-5032-from")).toHaveTextContent("A-01-2 · holds 17"),
     );
-    await userEvent.type(form.getByTestId("rc-reason"), TEA_REASON);
+    await fillIn(form.getByTestId("rc-reason"), TEA_REASON);
     await saveAndConfirm(/Teh Melati 100g 20 → 18/);
     await saved();
 
@@ -584,7 +585,7 @@ export const TooFewTyped: Story = {
     await expect(form.getByTestId("rc-line-5031")).not.toHaveAttribute("data-invalid");
     await pickToRack(form, 5031n, 43n);
     await expect(form.queryByTestId("rc-line-5031-error")).toBeNull();
-    await userEvent.type(form.getByTestId("rc-reason"), "Satu karung terselip di bawah palet, ketemu saat bongkar");
+    await fillIn(form.getByTestId("rc-reason"), "Satu karung terselip di bawah palet, ketemu saat bongkar");
     await saveAndConfirm(/Beras Pandan Wangi 5kg 9 → 10/);
     await saved();
 
@@ -608,7 +609,7 @@ export const RootIsStamped: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon", { delay: null });
+    await fillIn(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon");
     await saveAndConfirm();
     await saved();
 
@@ -701,7 +702,7 @@ export const TheTransfersReceiverCorrects: Story = {
     await expect(form.getByTestId("rc-line-6052-error")).toHaveTextContent("Not more than sent (10)");
     await typeCount(form, 6052n, "8");
     await expect(form.getByTestId("rc-line-6052-effect")).toHaveTextContent("Missing (correction)2 pcs");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang di C-01-1 — isi kotak 8, terketik 10");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang di C-01-1 — isi kotak 8, terketik 10");
     await saveAndConfirm(/Teh Melati 100g 10 → 8/);
     await saved();
 
@@ -730,7 +731,7 @@ export const TheTransfersReceiverPutsOneBack: Story = {
     await typeCount(form, 6051n, "6");
     await expect(form.getByTestId("rc-line-6051-effect")).toHaveTextContent("Into batch #61511 pcs");
     await pickToRack(form, 6051n, 45n);
-    await userEvent.type(form.getByTestId("rc-reason"), "Karung terselip di truk");
+    await fillIn(form.getByTestId("rc-reason"), "Karung terselip di truk");
     await saveAndConfirm(/Beras Pandan Wangi 5kg 5 → 6/);
     await saved();
 
@@ -841,7 +842,7 @@ export const OnAPhone: Story = {
       await expect(icon.bottom).toBeLessThanOrEqual(value.bottom + 2);
     }
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang", { delay: null });
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
 
     const cancel = screen.getByTestId("rc-cancel").getBoundingClientRect();
     const save = screen.getByTestId("rc-save").getBoundingClientRect();

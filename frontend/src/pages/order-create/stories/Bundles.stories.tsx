@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type MockInstance, expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { bundleFixture } from "../../../../.storybook/bundleFixtures";
 import { shops, users } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -129,7 +130,7 @@ export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
     const canvas = within(canvasElement);
     const key = `${HEMAT.id}-1`;
 
-    await userEvent.type(await canvas.findByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(await canvas.findByTestId("order-create-customer-name"), "Bu Ani");
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
     await waitFor(() => expect(shop).toBeVisible());
@@ -206,7 +207,7 @@ export const BundlesAreAddedLikeItems: Story = {
 
     // The search is the server's, and reads a bundle's products too — "tepung" finds Paket Dapur, not Paket Hemat.
     const height = dialog.getBoundingClientRect().height;
-    await userEvent.type(inDialog.getByTestId("bundle-picker-search"), "tepung", { delay: 30 });
+    await fillIn(inDialog.getByTestId("bundle-picker-search"), "tepung");
     await waitFor(() => expect(inDialog.queryByTestId(`bundle-pick-${HEMAT.id}`)).toBeNull());
     await waitFor(() => expect(inDialog.getByTestId(`bundle-pick-${DAPUR.id}`)).toBeVisible(), { timeout: 4000 });
     // A FIXED HEIGHT (a-picker-dialog-keeps-its-height) — the list narrowed, the panel did not.

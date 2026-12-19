@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectError, Code } from "@connectrpc/connect";
 import { expect, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { holdRpc } from "../../../../.storybook/holdRpc";
 import { marker, routedPage } from "../../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
@@ -140,7 +141,7 @@ export const CorrectedFromTheList: Story = {
     await layerHears(count);
 
     await typeNumber(count, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Isi kotak 18", { delay: 20 });
+    await fillIn(form.getByTestId("rc-reason"), "Isi kotak 18");
     await waitFor(() => expect(screen.getByTestId("rc-save")).toBeEnabled());
     await userEvent.click(screen.getByTestId("rc-save"));
     const confirm = within(await screen.findByRole("alertdialog"));

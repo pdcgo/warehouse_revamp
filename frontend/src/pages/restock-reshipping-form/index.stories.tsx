@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { drawn } from "../../lib/drawnStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { inboundById } from "../../../.storybook/restockResolutionScenario";
 import { RestockResolutionType } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
@@ -41,7 +43,7 @@ type Story = StoryObj<typeof meta>;
 
 async function opened(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  return { canvas, form: within(await canvas.findByTestId("reshipping-form", {}, { timeout: 4000 })) };
+  return { canvas, form: within(await drawn(canvasElement, "reshipping-form")) };
 }
 
 /**
@@ -74,19 +76,19 @@ export const RecordFromTheRestock: Story = {
   render: () => <FromThe503 />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("restock-detail-resolutions-section", {}, { timeout: 4000 });
+    await drawn(canvasElement, "restock-detail-resolutions-section");
     await recordMenu(canvas);
     await userEvent.click(screen.getByTestId("resolution-record-reshipping"));
 
     const { form } = await opened(canvasElement);
     await typeInto(form.getByTestId("reshipping-count-74"), "2");
     await pickCourier(canvasElement, "jne");
-    await typeInto(form.getByTestId("reshipping-resi"), "JNE7788990011");
-    await typeInto(form.getByTestId("reshipping-note"), "Supplier ganti 2 karung yang sobek");
+    await fillIn(form.getByTestId("reshipping-resi"), "JNE7788990011");
+    await fillIn(form.getByTestId("reshipping-note"), "Supplier ganti 2 karung yang sobek");
     await waitFor(() => expect(form.getByTestId("reshipping-save")).toBeEnabled());
     await userEvent.click(form.getByTestId("reshipping-save"));
 
-    const box = within(await canvas.findByTestId("restock-detail-resolutions-section", {}, { timeout: 4000 }));
+    const box = within(await drawn(canvasElement, "restock-detail-resolutions-section"));
     await waitFor(() => expect(resolutionTypes(canvasElement)).toEqual(["RESHIPPING"]));
     const calls = resolutionCalls();
     await expect(calls.map((c) => c.rpc)).toEqual(["RestockResolutionCreate"]);

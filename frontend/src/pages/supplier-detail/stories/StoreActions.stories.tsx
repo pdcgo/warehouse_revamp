@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { SUPPLIER_DETAIL_META, SHOPEE_STORE, TOKOPEDIA_STORE, loaded } from "./kit";
 
 // SUPPLIER DETAIL — Add Store, the examples in its form (the-add-store-form-shows-examples), and a store's Delete.
@@ -32,11 +33,9 @@ export const AddChannel: Story = {
     // The dialog's own picker — the Channels tab's type filter is a second one on the page.
     await userEvent.click(within(screen.getByRole("dialog")).getByTestId("marketplace-select"));
     await userEvent.click(await screen.findByRole("option", { name: "Lazada" }));
-    await userEvent.type(name, "Sumber Makmur Lazada", { delay: null });
-    await userEvent.type(screen.getByTestId("channel-uri"), "https://www.lazada.co.id/shop/sumbermakmur", {
-      delay: null,
-    });
-    await userEvent.type(screen.getByTestId("channel-description"), "Gratis ongkir di atas 5 rol", { delay: null });
+    await fillIn(name, "Sumber Makmur Lazada");
+    await fillIn(screen.getByTestId("channel-uri"), "https://www.lazada.co.id/shop/sumbermakmur");
+    await fillIn(screen.getByTestId("channel-description"), "Gratis ongkir di atas 5 rol");
 
     await expect(screen.getByTestId("submit-channel")).toBeEnabled();
     await userEvent.click(screen.getByTestId("submit-channel"));

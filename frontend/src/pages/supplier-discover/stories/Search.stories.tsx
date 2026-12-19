@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { drawn } from "../../../lib/drawnStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -22,8 +24,7 @@ type Story = StoryObj<typeof meta>;
 const LINEN = supplierFixture("Linen House");
 
 async function search(canvas: ReturnType<typeof within>, term: string) {
-  await userEvent.clear(canvas.getByTestId("discover-suppliers-search"));
-  await userEvent.type(canvas.getByTestId("discover-suppliers-search"), term, { delay: 40 });
+  await fillIn(canvas.getByTestId("discover-suppliers-search"), term);
 }
 
 // The search reads the supplier, its address and contact, and its stores' names — on the server.
@@ -40,11 +41,11 @@ export const SearchByStoreOrAddress: Story = {
     // An address. The previous answer stays on screen while this one loads (HARD RULE 10) and it, too, is one
     // row — so wait for the row this search is about, not for the count.
     await search(canvas, "pulogadung");
-    await canvas.findByTestId(`discover-supplier-row-${NUSANTARA.id}`);
+    await drawn(canvasElement, `discover-supplier-row-${NUSANTARA.id}`);
     await waitFor(() => expect(rows(canvas)).toHaveLength(1));
 
     await search(canvas, "zzz");
-    await canvas.findByTestId("discover-suppliers-none-match");
+    await drawn(canvasElement, "discover-suppliers-none-match");
   },
 };
 
@@ -56,7 +57,7 @@ export const SearchDoesNotReachTheTeamName: Story = {
     const canvas = await loaded(canvasElement);
 
     await search(canvas, "anggrek");
-    await canvas.findByTestId("discover-suppliers-none-match");
+    await drawn(canvasElement, "discover-suppliers-none-match");
   },
 };
 

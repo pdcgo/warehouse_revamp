@@ -179,7 +179,7 @@ export const SaveNeedsAKindAndAnAmount: Story = {
     await open(canvasElement);
     const save = screen.getByTestId("submit-cost");
 
-    await userEvent.type(screen.getByTestId("expense-amount"), "250000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "250000");
     // Grouped as money is written here; the form holds the raw digits.
     await expect(screen.getByTestId("expense-amount")).toHaveValue("250.000");
     await expect(save).toBeDisabled();
@@ -188,7 +188,7 @@ export const SaveNeedsAKindAndAnAmount: Story = {
     await pickKind(ExpenseKind.PAYROLL);
     await expect(save).toBeDisabled();
 
-    await userEvent.type(screen.getByTestId("expense-amount"), "250000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "250000");
     // The kind and the amount alone are not enough now: the account that paid is still missing.
     await expect(save).toBeDisabled();
     await expect(screen.getByTestId("expense-form-missing")).toHaveTextContent("the account that paid");
@@ -206,7 +206,7 @@ export const RecordingUpdatesTheList: Story = {
     const canvas = await open(canvasElement);
 
     await pickKind(ExpenseKind.ADS);
-    await userEvent.type(screen.getByTestId("expense-amount"), "750000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "750000");
     // Ads names its shop — Melati Store's ads here — and the account that paid.
     const melatiStore = shops[1]!;
     await pickShop(melatiStore.id);
@@ -243,7 +243,7 @@ export const ARefusalIsSaidInTheDialog: Story = {
     const canvas = await open(canvasElement);
 
     await pickKind(ExpenseKind.OTHER);
-    await userEvent.type(screen.getByTestId("expense-amount"), "90000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "90000");
     await pickAccount(BCA_OPERASIONAL);
     await userEvent.click(screen.getByTestId("expense-note"));
     await userEvent.paste("x".repeat(501));
@@ -280,7 +280,7 @@ export const TodayIsJakartasDay: Story = {
       await userEvent.click(canvas.getByTestId("open-record-cost"));
       await screen.findByTestId("submit-cost");
       await pickKind(ExpenseKind.OPERATIONAL);
-      await userEvent.type(screen.getByTestId("expense-amount"), "120000", { delay: 40 });
+      await fillIn(screen.getByTestId("expense-amount"), "120000");
       await pickAccount(BCA_OPERASIONAL);
       await userEvent.click(screen.getByTestId("submit-cost"));
 
@@ -301,7 +301,7 @@ export const RecordNeedsPaidFrom: Story = {
     const save = screen.getByTestId("submit-cost");
 
     await pickKind(ExpenseKind.OPERATIONAL);
-    await userEvent.type(screen.getByTestId("expense-amount"), "300000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "300000");
     await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("Choose an account");
     await expect(screen.getByTestId("expense-form-missing-account")).toBeInTheDocument();
     await expect(save).toBeDisabled();
@@ -331,7 +331,7 @@ export const RecordWithNoAccount: Story = {
     await open(canvasElement);
 
     await pickKind(ExpenseKind.PAYROLL);
-    await userEvent.type(screen.getByTestId("expense-amount"), "4000000", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-amount"), "4000000");
 
     const hint = await screen.findByTestId("expense-no-account", {}, { timeout: 4000 });
     await expect(hint).toHaveTextContent("This team has no account yet");
@@ -353,7 +353,7 @@ export const ShopIsOnlyForAds: Story = {
 
     await pickKind(ExpenseKind.PAYROLL);
     await expect(screen.queryByTestId("expense-shop-field")).toBeNull();
-    await userEvent.type(screen.getByTestId("expense-amount"), "500000", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-amount"), "500000");
     await pickAccount(BCA_OPERASIONAL);
     await expect(save).toBeEnabled();
 
@@ -395,7 +395,7 @@ export const AdsWithoutAShopSendsShop0: Story = {
     await expect(within(field).getByTestId("shop-select")).toHaveValue("");
     await expect(field.querySelector('[data-part="required-indicator"]')).toBeNull();
 
-    await userEvent.type(screen.getByTestId("expense-amount"), "750000", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-amount"), "750000");
     await pickAccount(BCA_OPERASIONAL);
     await expect(screen.queryByTestId("expense-form-missing")).toBeNull();
     await waitFor(() => expect(save).toBeEnabled());
@@ -417,7 +417,7 @@ export const ARefusedAccountIsSaidCleanly: Story = {
     const canvas = await open(canvasElement);
 
     await pickKind(ExpenseKind.PAYROLL);
-    await userEvent.type(screen.getByTestId("expense-amount"), "2000000", { delay: 20 });
+    await fillIn(screen.getByTestId("expense-amount"), "2000000");
     await pickAccount(BCA_OPERASIONAL);
     archiveAccountForStory(BCA_OPERASIONAL);
     await userEvent.click(screen.getByTestId("submit-cost"));

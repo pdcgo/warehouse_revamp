@@ -4,6 +4,7 @@ import { Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter, useParams } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
@@ -179,7 +180,7 @@ export async function closeCalendar(content: HTMLElement): Promise<void> {
 export async function fillSellPrice(canvasElement: HTMLElement, amount = "50000") {
   const canvas = within(canvasElement);
 
-  await userEvent.type(canvas.getByTestId("order-marketplace-total"), amount, { delay: 10 });
+  await fillIn(canvas.getByTestId("order-marketplace-total"), amount);
 }
 
 // THE MARKETPLACE REF — required to place (an-order-ref-is-required-by-the-rpc). PASTED, as a ref usually arrives: one
@@ -206,7 +207,7 @@ export async function typeQuantity(canvasElement: HTMLElement, index: number, qu
 export async function fillPlaceableOrder(canvasElement: HTMLElement, ref: string) {
   const canvas = within(canvasElement);
 
-  await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+  await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
   await userEvent.click(canvas.getByTestId("shop-select"));
   const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);

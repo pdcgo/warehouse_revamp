@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { users } from "../../../../.storybook/fixtures";
 import { withRefDrafts } from "../../../../.storybook/duplicateRefStub";
 import { asTeam, pickTeam } from "../../../../.storybook/pageStory";
@@ -38,7 +39,7 @@ type Story = StoryObj<typeof meta>;
 async function fillMelatiOrder(canvasElement: HTMLElement, ref: string) {
   const canvas = within(canvasElement);
 
-  await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+  await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
   await userEvent.click(canvas.getByTestId("shop-select"));
   const shop = await canvas.findByTestId("shop-select-option-21");
   await waitFor(() => expect(shop).toBeVisible());
@@ -97,7 +98,7 @@ export const RootTeamGetsThePickedTeamsShops: Story = {
     const canvas = within(canvasElement);
 
     await pickTeam(await canvas.findByTestId("order-create-team-picker", {}, { timeout: 5000 }), "SL-01");
-    await userEvent.type(await canvas.findByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(await canvas.findByTestId("order-create-customer-name"), "Bu Ani");
 
     await userEvent.click(canvas.getByTestId("shop-select"));
     await waitFor(() => expect(canvas.getByTestId("shop-select-option-21")).toBeVisible(), { timeout: 5000 });

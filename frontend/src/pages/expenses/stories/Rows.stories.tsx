@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import {
@@ -103,7 +104,7 @@ export const RecordedByIsShown: Story = {
     // Picked once the type list takes a click (pickOption): until its layer arms it inherits the record dialog's
     // `pointer-events: none`, and the amount is typed once the closed list has handed the focus back (#427).
     await pickOption(screen.getByTestId("expense-type-select"), payroll);
-    await userEvent.type(screen.getByTestId("expense-amount"), "1000000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "1000000");
     await userEvent.click(screen.getByTestId("expense-paid-from"));
     const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);
     await waitFor(() => expect(bca).toBeVisible());

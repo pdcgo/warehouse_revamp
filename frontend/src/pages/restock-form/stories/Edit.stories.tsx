@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { resetRestockStub, restockNotesOf, restockWire } from "../../../../.storybook/restockStub";
@@ -144,20 +145,20 @@ export const ArrivedAddsALineOnlyWithANote: Story = {
     await expect(canvas.queryByTestId("restock-line-0-picker-trigger")).toBeNull();
     await userEvent.click(canvas.getByTestId("restock-line-1-picker-trigger"));
     const dialog = within(await screen.findByTestId("restock-line-1-picker-dialog"));
-    await userEvent.type(dialog.getByTestId("restock-line-1-picker-search"), "Cahaya", { delay: 20 });
+    await fillIn(dialog.getByTestId("restock-line-1-picker-search"), "Cahaya");
     await userEvent.click(await dialog.findByTestId(`restock-line-1-picker-supplier-${CAHAYA.id}`, {}, { timeout: 4000 }));
     await userEvent.click(await dialog.findByTestId(`restock-line-1-picker-store-${CAHAYA_STORE}`, {}, { timeout: 4000 }));
     await userEvent.click(dialog.getByTestId("restock-line-1-picker-confirm"));
     await waitFor(() => expect(canvas.getByTestId("restock-line-1-supplier-shown")).toHaveTextContent("Cahaya Abadi"));
 
     // Its total, which every product carries (the-count-and-total-are-required) …
-    await userEvent.type(canvas.getByTestId("restock-total-price-1"), "65000", { delay: 20 });
+    await fillIn(canvas.getByTestId("restock-total-price-1"), "65000");
 
     // … but no note, no save.
     await expect(canvas.getByTestId("submit-restock")).toBeDisabled();
     await waitFor(() => expect(canvas.getByTestId("restock-form-missing-newLineNote")).toBeInTheDocument());
 
-    await userEvent.type(canvas.getByTestId("restock-line-1-note"), "ada di dalam paket", { delay: 20 });
+    await fillIn(canvas.getByTestId("restock-line-1-note"), "ada di dalam paket");
 
     await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("submit-restock"));
