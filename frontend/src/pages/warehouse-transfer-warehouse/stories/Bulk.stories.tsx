@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { AtIncoming, WAREHOUSE_META, loaded } from "./kit";
+import { WAREHOUSE_META, loaded } from "./kit";
 
 // TRANSFER WAREHOUSE — SEVERAL PICKED AT ONCE (several-transfers-are-picked-in-one-walk): the boxes on Keluar and the card
-// over the table. Only a transfer just opened is ticked; the card opens ONE pick list for them all. On a phone the boxes
-// are a tap — ./Phone.stories.tsx. What the page's stories share is ./kit.tsx.
+// over the table. Only a transfer just opened is ticked; the card opens ONE pick list for them all. On a phone a card is
+// held — ./Phone.stories.tsx; Masuk's boxes are for their labels — ./Print.stories.tsx. What the page's stories share is
+// ./kit.tsx.
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Transfers/List/Bulk",
@@ -74,18 +75,5 @@ export const LetGo: Story = {
     await userEvent.click(canvas.getByTestId("transfer-direction-outgoing"));
     await canvas.findByTestId("transfer-row-601", {}, { timeout: 4000 });
     await expect(boxOf(canvas, "transfer-pick-601")).not.toBeChecked();
-  },
-};
-
-/** NOTHING IS PICKED ON MASUK — no boxes, no card, no scan. */
-export const NoneOnIncoming: Story = {
-  name: "Incoming — nothing to tick",
-  render: () => <AtIncoming />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement, "transfer-row-608");
-
-    await waitFor(() => expect(canvas.queryByTestId("transfer-bulk-bar")).toBeNull());
-    await expect(canvas.queryByTestId("transfer-pick-all")).toBeNull();
-    await expect(canvas.queryByTestId("transfer-ship-scan")).toBeNull();
   },
 };

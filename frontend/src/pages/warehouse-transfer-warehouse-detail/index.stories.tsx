@@ -19,6 +19,7 @@ function routedAt(id: bigint) {
       markerWithSearch("/inventories/transfer", "at-transfer-list"),
       marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
       markerWithSearch("/inventories/transfer/pick", "at-transfer-pick"),
+      markerWithSearch("/inventories/transfer/labels", "at-transfer-labels"),
     ],
     `/inventories/transfer/${id}`,
   );
@@ -69,6 +70,19 @@ export const Pick: Story = {
     await userEvent.click(await canvas.findByTestId("transfer-action-pick-601"));
     await canvas.findByTestId("at-transfer-pick");
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=601");
+  },
+};
+
+// CETAK opens the labels of a transfer counted in, for it alone (an-incoming-transfer-prints-its-labels).
+export const Print: Story = {
+  render: () => <At605 />,
+  beforeEach: asTeam(14n),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("transfer-action-print-605"));
+    await canvas.findByTestId("at-transfer-labels");
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=605");
   },
 };
 

@@ -16,6 +16,7 @@ import {
   PackageCheck,
   PackageOpen,
   PackageX,
+  Printer,
   ScanLine,
   SearchX,
   Truck,
@@ -31,6 +32,7 @@ import {
 import type { WarehouseTransfer } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { LABELS_MAX_SOURCES } from "../../features/labels/labelSet";
 import { BULK_PICK_MAX } from "../../features/picking/bulkPick";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
@@ -39,14 +41,13 @@ import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTrans
 import { TransferProductsCell } from "../../features/warehouseTransfer/TransferProducts";
 import { useWarehouseTransferRow } from "../../features/warehouseTransfer/WarehouseTransferActions";
 import { TRANSFER_PATH, brokenOf, missingOf } from "../../features/warehouseTransfer/summary";
-import { toPick, transferPickPath } from "../../features/warehouseTransfer/transferPick";
+import { toPick, toPrint, transferLabelsPath, transferPickPath } from "../../features/warehouseTransfer/transferPick";
 import { BulkBar } from "../../components/chrome/BulkBar";
-import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { toaster } from "../../components/feedback/Toaster";
 import { fromHere } from "../../lib/cameFrom";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
-import { useIsMobile } from "../../layouts/shell";
-import { ShipScanDialog } from "./components/ShipScanDialog";
+import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
+import { ScanTab, type ScannedTransfer } from "./components/ScanTab";
 import { WarehouseTransferBlock } from "./components/WarehouseTransferBlock";
 import { WAREHOUSE_TRANSFER_LIST_PENDING } from "./pending";
 import { NotImplemented } from "../../features/pending/NotImplemented";
@@ -81,13 +82,17 @@ const DIRECTION: Record<Direction, WarehouseTransferDirection> = {
   incoming: WarehouseTransferDirection.INCOMING,
 };
 
-// The direction and the status tab as the URL carries them — only what this list offers is read back.
-const DIRECTION_CODEC = oneOfCodec<Direction>(["outgoing", "incoming"]);
+/** The page's tabs: the two directions, and Pindai Paket — transfers of both, gathered by scanning. */
+type View = Direction | "scan";
+
+// The tab and the status as the URL carries them — only what this list offers is read back.
+const VIEW_CODEC = oneOfCodec<View>(["outgoing", "incoming", "scan"]);
 const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 
-const DIRECTION_TABS: { value: Direction; icon: LucideIcon }[] = [
+const VIEW_TABS: { value: View; icon: LucideIcon }[] = [
   { value: "outgoing", icon: ArrowUpFromLine },
   { value: "incoming", icon: ArrowDownToLine },
+  { value: "scan", icon: ScanLine },
 ];
 
 const TAB_ICON: Record<string, LucideIcon> = {
@@ -138,9 +143,9 @@ const CARDS: Record<Direction, { id: string; status: WarehouseTransferStatus; ic
 //
 // THE WAREHOUSE'S RESTOCK LIST'S SHAPE — the two queues a crew works from read alike:
 //
-//   Transfer Stok                                                                  [▣ Pindai untuk Dikirim]
+//   Transfer Stok
 //   Transfer stok antar gudang: …
-//   [↑ Keluar │ ↓ Masuk]
+//   [↑ Keluar │ ↓ Masuk │ ▣ Pindai Paket]
 //   [Perlu diproses 2] [Perlu dikirim 1] [Dalam perjalanan 1]
 //   ⓘ Filter tim dan gudang mempengaruhi statistik.
 //   [⌕ Cari …                              ] [Semua tim ⌄] [Ke mana saja ⌄] [📅 Semua tanggal] [↺ Reset]
@@ -149,9 +154,13 @@ const CARDS: Record<Direction, { id: string; status: WarehouseTransferStatus; ic
 //   ☐ #601  Toko Melati   Gudang Cabang   2 produk · 16 pcs   —   [Dibuat]   13 Nov 08:47   —   [Ambil]
 //           oleh Ani                      SKU… +1 lainnya
 //
-// SEVERAL ARE PICKED AT ONCE — Keluar only, the ones just opened: ticked, then Ambil opens their one pick list
-// (pages/warehouse-transfer-pick), at most BULK_PICK_MAX. The ticks outlast a page, a filter and a status tab, and go
-// with the direction.
+// SEVERAL AT ONCE — ticked, then one page opens for all of them: on Keluar the ones just opened, Ambil, their pick list
+// (pages/warehouse-transfer-pick); on Masuk the ones at the door or counted in, Cetak Label
+// (pages/warehouse-transfer-labels). At most 50. The ticks outlast a page, a filter and a status tab, and go with the
+// direction.
+//
+// PINDAI PAKET is a third tab: no list and no filter, the transfers scanned so far instead (components/ScanTab). What was
+// scanned outlasts a look at the other tabs.
 export function WarehouseTransferWarehousePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -163,7 +172,11 @@ export function WarehouseTransferWarehousePage() {
 
   // THE DIRECTION, THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back
   // from a transfer, opens the same queue. The page number stays on screen only.
-  const [direction, setDirection] = useUrlState<Direction>("direction", "outgoing", DIRECTION_CODEC);
+  const [view, setView] = useUrlState<View>("direction", "outgoing", VIEW_CODEC);
+  // It only acts, so a monitor has no such tab.
+  const scanTab = view === "scan" && canWrite(current);
+  const direction: Direction = view === "incoming" ? "incoming" : "outgoing";
+  const lit: View = scanTab ? "scan" : direction;
   const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -172,9 +185,9 @@ export function WarehouseTransferWarehousePage() {
   const [otherFilter, setOtherFilter] = useUrlState("warehouse", 0n, idCodec);
   // When it was opened — every date from the start.
   const [range, setRange] = useUrlState<DateRange>("range", ALL_DATES, dateRangeCodec);
-  // Ticked for one pick list, in the order they were ticked.
+  // Ticked for one pick list, or one print, in the order they were ticked.
   const [ticked, setTicked] = useState<string[]>([]);
-  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<ScannedTransfer[]>([]);
   // Typed, then settled — a word is one request to the server, not one per key.
   const term = useDebounced(search.trim());
   const { fromUnix, toUnix } = resolveRange(range);
@@ -183,7 +196,7 @@ export function WarehouseTransferWarehousePage() {
   const activeTab = transferTab(tab);
 
   const query = useWarehouseTransfers({
-    teamId,
+    teamId: scanTab ? undefined : teamId,
     status: activeTab.status,
     direction: DIRECTION[direction],
     ownerTeamId: ownerFilter,
@@ -200,18 +213,22 @@ export function WarehouseTransferWarehousePage() {
     ids: transfers.flatMap((r) => [r.teamId, r.fromWarehouseId, r.toWarehouseId]),
   });
 
-  // THE TICKS — what leaves is picked and shipped by the sender's crew, so never on Masuk nor for a monitor. One that has
-  // moved on since (its row's own button, a second person) is no longer one to pick.
-  const picksHere = direction === "outgoing" && canWrite(current);
-  const pickableOnPage = picksHere ? transfers.filter((r) => toPick(r.status)).map((r) => r.id.toString()) : [];
+  // THE TICKS — Keluar's go to the pick list, which changes a transfer, so a monitor has none; Masuk's to the labels,
+  // which change nothing. One that has moved on since (its row's own button, a second person) is no longer ticked.
+  const outgoing = direction === "outgoing";
+  const bulk = `warehouseTransfer.${outgoing ? "bulk" : "bulkPrint"}`;
+  const bulkMax = outgoing ? BULK_PICK_MAX : LABELS_MAX_SOURCES;
+  const ticksHere = !outgoing || canWrite(current);
+  const tickable = outgoing ? toPick : toPrint;
+  const pickableOnPage = ticksHere ? transfers.filter((r) => tickable(r.status)).map((r) => r.id.toString()) : [];
   const picked = ticked.filter((id) => pickableOnPage.includes(id) || !transfers.some((r) => r.id.toString() === id));
-  const full = picked.length >= BULK_PICK_MAX;
+  const full = picked.length >= bulkMax;
   const allOnPage = pickableOnPage.length > 0 && pickableOnPage.every((id) => picked.includes(id));
   const someOnPage = pickableOnPage.some((id) => picked.includes(id));
 
   function togglePick(id: string) {
     if (picked.includes(id)) setTicked(picked.filter((other) => other !== id));
-    else if (full) toaster.create({ type: "info", title: t("warehouseTransfer.bulk.full", { max: BULK_PICK_MAX }) });
+    else if (full) toaster.create({ type: "info", title: t(`${bulk}.full`, { max: bulkMax }) });
     else setTicked([...picked, id]);
   }
 
@@ -219,7 +236,7 @@ export function WarehouseTransferWarehousePage() {
     setTicked(
       allOnPage || full
         ? picked.filter((id) => !pickableOnPage.includes(id))
-        : [...picked, ...pickableOnPage.filter((id) => !picked.includes(id))].slice(0, BULK_PICK_MAX),
+        : [...picked, ...pickableOnPage.filter((id) => !picked.includes(id))].slice(0, bulkMax),
     );
   const couriers = useShipmentChannelsByIds(transfers.map((r) => r.shipmentId));
 
@@ -245,10 +262,10 @@ export function WarehouseTransferWarehousePage() {
 
   // THE OTHER TAB — the search, the selling team and the status tab come along; the other warehouse does not, because it
   // flips meaning (going to ↔ coming from).
-  function openDirection(next: Direction) {
-    if (next === direction) return;
+  function openView(next: View) {
+    if (next === view) return;
     refilter(() => {
-      setDirection(next);
+      setView(next);
       setOtherFilter(0n);
       setTicked([]);
     });
@@ -394,25 +411,12 @@ export function WarehouseTransferWarehousePage() {
     );
   }
 
-  return (
-    <Stack gap="section" animationStyle="enter" data-testid="transfer-page">
+  // The page's name and its tabs — over the list and over Pindai Paket alike.
+  const top = (
+    <>
       {/* THE PAGE NAMES ITSELF, on both shells (the-desktop-shell-has-no-top-bar). */}
       <Stack gap="0" data-layout={phone ? "phone" : undefined}>
-        <Flex align="center" justify="space-between" gap="3">
-          <Heading size="md">{t("nav.warehouseTransfer")}</Heading>
-          <HeaderActions
-            menuLabel={t("warehouseTransfer.actions.menu")}
-            actions={[
-              picksHere && {
-                id: "ship-scan",
-                label: t("warehouseTransfer.shipScan.title"),
-                icon: ScanLine,
-                testId: "transfer-ship-scan",
-                onClick: () => setScanning(true),
-              },
-            ]}
-          />
-        </Flex>
+        <Heading size="md">{t("nav.warehouseTransfer")}</Heading>
         <Text fontSize="sm" color="fg.muted">
           {t("warehouseTransfer.subtitle")}
         </Text>
@@ -420,23 +424,23 @@ export function WarehouseTransferWarehousePage() {
 
       <NotImplementedSummary list={WAREHOUSE_TRANSFER_LIST_PENDING} />
 
-      {/* KELUAR · MASUK — the two directions, the page's first row (the-warehouses-transfers-are-one-line-with-two-tabs).
-          A wide segmented pair, the picked one filled in the main tone; each says what it is for, small under its name. */}
+      {/* KELUAR · MASUK · PINDAI PAKET — the page's first row (the-warehouses-transfers-are-one-line-with-two-tabs).
+          Wide segments, the picked one filled in the main tone; each says what it is for, small under its name. */}
       <Tabs.Root
-        value={direction}
-        onValueChange={(e) => openDirection(e.value as Direction)}
+        value={lit}
+        onValueChange={(e) => openView(e.value as View)}
         variant="enclosed"
         fitted
-        maxW="2xl"
+        maxW="5xl"
         data-testid="transfer-direction"
       >
         <Tabs.List w="full" h="auto" bg="bg" borderWidth="1px" borderColor="border" p="1" gap="1">
-          {DIRECTION_TABS.map((item) => (
+          {VIEW_TABS.filter((item) => item.value !== "scan" || canWrite(current)).map((item) => (
             <Tabs.Trigger
               key={item.value}
               value={item.value}
               h="auto"
-              px={phone ? "3" : "4"}
+              px={phone ? "2" : "4"}
               py="2.5"
               gap="3"
               justifyContent={phone ? "center" : "flex-start"}
@@ -444,7 +448,6 @@ export function WarehouseTransferWarehousePage() {
               color="fg.muted"
               borderWidth="1px"
               borderColor="transparent"
-              _hover={{ color: "brand.fg" }}
               _selected={{ bg: "brand.subtle", color: "brand.fg", borderColor: "brand.muted", boxShadow: "none" }}
               data-testid={`transfer-direction-${item.value}`}
             >
@@ -456,16 +459,16 @@ export function WarehouseTransferWarehousePage() {
                   align="center"
                   justify="center"
                   borderRadius="l2"
-                  bg={direction === item.value ? "brand.solid" : "bg.muted"}
-                  color={direction === item.value ? "brand.contrast" : "fg.muted"}
+                  bg={item.value === lit ? "brand.solid" : "bg.muted"}
+                  color={item.value === lit ? "brand.contrast" : "fg.muted"}
                 >
                   <Icon as={item.icon} boxSize="4" />
                 </Flex>
               )}
               <Stack gap="0" minW="0">
-                <Span display="inline-flex" alignItems="center" gap="1.5" fontWeight="bold" color={direction === item.value ? "brand.fg" : "fg"}>
+                <Span display="inline-flex" alignItems="center" gap="1.5" fontWeight="bold" color={item.value === lit ? "brand.fg" : "fg"}>
                   {phone && <Icon as={item.icon} boxSize="4" />}
-                  {t(`warehouseTransfer.direction.${item.value}`)}
+                  {t(`warehouseTransfer.direction.${phone && item.value === "scan" ? "scanShort" : item.value}`)}
                 </Span>
                 {/* What it is for — a desktop's; a phone has the name alone. */}
                 {!phone && (
@@ -478,6 +481,21 @@ export function WarehouseTransferWarehousePage() {
           ))}
         </Tabs.List>
       </Tabs.Root>
+    </>
+  );
+
+  if (scanTab) {
+    return (
+      <Stack {...(phone ? { ...FILLS_PHONE, flex: "1" } : {})} gap="section" animationStyle="enter" data-testid="transfer-page">
+        {top}
+        <ScanTab warehouseId={teamId} scanned={scanned} setScanned={setScanned} />
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="section" animationStyle="enter" data-testid="transfer-page">
+      {top}
 
       {/* WHAT IS STILL TO DO in this direction — the step waiting on this warehouse leads. */}
       <Stack gap="1.5">
@@ -587,24 +605,24 @@ export function WarehouseTransferWarehousePage() {
                 </Text>
               )}
 
-              {/* SEVERAL PICKED AT ONCE — the order list's card, an instruction until a tick
+              {/* SEVERAL AT ONCE — the order list's card, an instruction until a tick
                   (a-lists-ticked-rows-act-from-the-bulk-card). */}
-              {picksHere && (
+              {ticksHere && (
                 <BulkBar
                   count={picked.length}
-                  of={t("warehouseTransfer.bulk.ofMax", { max: BULK_PICK_MAX })}
-                  title={t("warehouseTransfer.bulk.title")}
-                  hint={t(phone ? "warehouseTransfer.bulk.hintHold" : "warehouseTransfer.bulk.hint")}
+                  of={t("warehouseTransfer.bulk.ofMax", { max: bulkMax })}
+                  title={t(`${bulk}.title`)}
+                  hint={t(`${bulk}.${phone ? "hintHold" : "hint"}`)}
                   onClear={() => setTicked([])}
                   testId="transfer-bulk"
                 >
                   <Button
                     colorPalette="brand"
-                    data-testid="transfer-bulk-pick"
-                    onClick={() => navigate(transferPickPath(picked), { state: fromHere(location) })}
+                    data-testid={`transfer-bulk-${outgoing ? "pick" : "print"}`}
+                    onClick={() => navigate((outgoing ? transferPickPath : transferLabelsPath)(picked), { state: fromHere(location) })}
                   >
-                    <Icon as={ClipboardList} boxSize="4" />
-                    {t("warehouseTransfer.actions.pick")}
+                    <Icon as={outgoing ? ClipboardList : Printer} boxSize="4" />
+                    {t(outgoing ? "warehouseTransfer.actions.pick" : "restock.labels.title")}
                   </Button>
                 </BulkBar>
               )}
@@ -616,20 +634,22 @@ export function WarehouseTransferWarehousePage() {
               ) : phone ? (
                 // A PHONE READS EACH TRANSFER AS A BLOCK (a-phone-reads-each-line-as-a-block) — the restock inbound's.
                 <Stack gap="3" data-testid="transfers-table" data-layout="phone">
-                  {/* The card has no button: its acts open when it is held — and once one is picked, taps pick. */}
-                  <Flex align="center" gap="1.5" color="fg.muted" data-testid="transfers-hold-hint">
-                    <Icon as={Info} boxSize="3.5" flexShrink={0} />
-                    <Text fontSize="xs">
-                      {t(picked.length > 0 ? "warehouseTransfer.bulk.tapHint" : "warehouseTransfer.holdHint")}
-                    </Text>
-                  </Flex>
+                  {/* The card has no box to tick: it is picked by holding it — and once one is, by a tap. */}
+                  {ticksHere && (
+                    <Flex align="center" gap="1.5" color="fg.muted" data-testid="transfers-hold-hint">
+                      <Icon as={Info} boxSize="3.5" flexShrink={0} />
+                      <Text fontSize="xs">
+                        {t(picked.length > 0 ? "warehouseTransfer.bulk.tapHint" : "warehouseTransfer.holdHint")}
+                      </Text>
+                    </Flex>
+                  )}
                   {transfers.map((transfer) => (
                     <WarehouseTransferBlock
                       key={transfer.id.toString()}
                       transfer={transfer}
-                      teamId={teamId}
                       direction={direction}
                       badges={problemBadges(transfer)}
+                      holds={ticksHere}
                       picked={picked.includes(transfer.id.toString())}
                       selecting={picked.length > 0}
                       onPick={
@@ -648,15 +668,15 @@ export function WarehouseTransferWarehousePage() {
                   <Table.Root size="sm" data-testid="transfers-table">
                     <Table.Header>
                       <Table.Row>
-                        {/* Every transfer on this page that can be picked — all, some (a dash), or none ticked. */}
-                        {picksHere && (
+                        {/* Every transfer on this page that can be ticked — all, some (a dash), or none ticked. */}
+                        {ticksHere && (
                           <Table.ColumnHeader width="1">
                             <Checkbox.Root
                               size="sm"
                               checked={allOnPage ? true : someOnPage ? "indeterminate" : false}
                               disabled={pickableOnPage.length === 0 || (full && !someOnPage)}
                               onCheckedChange={togglePage}
-                              aria-label={t("warehouseTransfer.bulk.pickAll")}
+                              aria-label={t(`${bulk}.pickAll`)}
                               data-testid="transfer-pick-all"
                             >
                               <Checkbox.HiddenInput />
@@ -695,15 +715,15 @@ export function WarehouseTransferWarehousePage() {
                             {...ROW_OPENS}
                             onClick={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
                           >
-                            {/* A tick must not open the transfer; one past Dibuat has nothing to pick, so its box is off. */}
-                            {picksHere && (
+                            {/* A tick must not open the transfer; one with nothing to pick, or no labels yet, has its box off. */}
+                            {ticksHere && (
                               <Table.Cell onClick={(e) => e.stopPropagation()} cursor="default">
                                 <Checkbox.Root
                                   size="sm"
                                   checked={picked.includes(transfer.id.toString())}
-                                  disabled={!toPick(transfer.status) || (full && !picked.includes(transfer.id.toString()))}
+                                  disabled={!tickable(transfer.status) || (full && !picked.includes(transfer.id.toString()))}
                                   onCheckedChange={() => togglePick(transfer.id.toString())}
-                                  aria-label={t("warehouseTransfer.bulk.pickOne", { id: transfer.id.toString() })}
+                                  aria-label={t(`${bulk}.pickOne`, { id: transfer.id.toString() })}
                                   data-testid={`transfer-pick-${transfer.id}`}
                                 >
                                   <Checkbox.HiddenInput />
@@ -812,7 +832,6 @@ export function WarehouseTransferWarehousePage() {
         </Tabs.Content>
       </Tabs.Root>
 
-      <ShipScanDialog open={scanning} warehouseId={teamId} onClose={() => setScanning(false)} />
     </Stack>
   );
 }

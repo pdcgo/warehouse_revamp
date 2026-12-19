@@ -252,7 +252,7 @@ export const AMonitorHasNoActs: Story = {
     // Nothing to tick and nothing to scan either.
     await expect(canvas.queryByTestId("transfer-bulk-bar")).toBeNull();
     await expect(canvas.queryByTestId("transfer-pick-all")).toBeNull();
-    await expect(canvas.queryByTestId("transfer-ship-scan")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-direction-scan")).toBeNull();
     await expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("tabindex");
   },
 };

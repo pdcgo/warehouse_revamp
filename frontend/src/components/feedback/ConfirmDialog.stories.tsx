@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, RadioGroup, Stack, Text } from "@chakra-ui/react";
+import { Button, Input, RadioGroup, Stack, Text } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHasTheFocus } from "../chrome/layerStory";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const meta = {
@@ -270,5 +271,23 @@ export const NoSheetWithoutTheFlag: Story = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible());
     await expect(screen.queryByTestId("confirm-sheet")).toBeNull();
+  },
+};
+
+// A BODY THAT IS TYPED OR SCANNED INTO — `initialFocusEl`: its field has the focus on opening, where a dialog of words has
+// it on the dismiss button (a scanner gun's Enter there would close it).
+export const ItsFieldHasTheFocus: Story = {
+  args: {
+    trigger: <Button>Ship</Button>,
+    destructive: false,
+    title: "Ship 2 Transfers",
+    initialFocusEl: () => document.querySelector<HTMLInputElement>("[data-testid='ship-number']"),
+    children: <Input data-testid="ship-number" aria-label="Tracking number" placeholder="Example: JNE0123456789" />,
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Ship" }));
+    const field = await screen.findByTestId("ship-number");
+    await layerHasTheFocus(field);
+    await waitFor(() => expect(field).toHaveFocus());
   },
 };

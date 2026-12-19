@@ -5572,7 +5572,10 @@
       "outgoing": "Outgoing",
       "incoming": "Incoming",
       "outgoingNote": "To process outgoing stock transfers",
-      "incomingNote": "To receive incoming stock transfers"
+      "incomingNote": "To receive incoming stock transfers",
+      "scan": "Scan Boxes",
+      "scanShort": "Scan",
+      "scanNote": "To act on many at once from their scanned labels"
     },
     "status": {
       "unspecified": "Unknown",
@@ -5633,8 +5636,7 @@
       "arrive": "Set Arrived",
       "accept": "Accept",
       "pick": "Pick",
-      "pickSeveral": "Select Several",
-      "unpick": "Unselect"
+      "print": "Print"
     },
     "cost": {
       "title": "Shipping Cost for Transfer #{{id}}",
@@ -5838,12 +5840,15 @@
         "reason": "Each card counts through the transfer list: one call per card, and only its total is read. The summary needs an RPC of its own that counts per status, not the table's."
       },
       "shipEach": {
-        "label": "Shipping several transfers from Scan to Ship",
+        "label": "Shipping several transfers from Scan Boxes",
         "reason": "Each transfer ships on its own: one call per transfer. It needs an RPC that ships several in one call."
+      },
+      "scanEach": {
+        "label": "Looking up, reading and setting arrived several transfers from Scan Boxes",
+        "reason": "Each transfer is looked up, read again and set arrived on its own: one call per transfer. It needs an RPC that looks up many tracking numbers, one that reads, and one that sets arrived, several in one call."
       }
     },
-    "holdHint": "Hold a card to open its actions.",
-    "holdNoActions": "Transfer #{{id}} has no action for this warehouse yet.",
+    "holdHint": "Hold a card to select it.",
     "products": {
       "title": "Products of Transfer #{{id}}",
       "intro": {
@@ -5855,13 +5860,48 @@
     "bulk": {
       "title": "Select transfers to pick at once",
       "hint": "Tick the transfers just opened to take their goods together.",
-      "hintHold": "Hold the card of a transfer just opened, then Select Several.",
+      "hintHold": "Hold the transfers just opened to select them, then take their goods together.",
       "ofMax": "of at most {{max}}",
       "pickAll": "Select every transfer on this page that can be picked",
       "pickOne": "Select transfer #{{id}} to pick",
       "tapHint": "Tap a card to select it or let it go.",
       "notPickable": "Only transfers just opened can be selected to pick.",
       "full": "At most {{max}} transfers a pick."
+    },
+    "bulkPrint": {
+      "title": "Select transfers to print at once",
+      "hint": "Tick the transfers that have Arrived or been Accepted to print their labels together.",
+      "hintHold": "Hold the transfers that have Arrived or been Accepted to select them, then print their labels together.",
+      "pickAll": "Select every transfer on this page that can be printed",
+      "pickOne": "Select transfer #{{id}} to print",
+      "notPickable": "Only transfers that have Arrived or been Accepted can be selected to print.",
+      "full": "At most {{max}} transfers a print."
+    },
+    "labels": {
+      "heading": "Labels · Transfer #{{id}}",
+      "headingMany": "Labels · {{count}} Transfers",
+      "back": "Back to Transfer #{{id}}",
+      "warehouseOnly": "Only the warehouse that receives a transfer can print its labels.",
+      "notPrintableTitle": "Transfer #{{id}} has no labels yet",
+      "notPrintable": "Labels print once a transfer has Arrived or been Accepted.",
+      "open": "Open the Transfer",
+      "arrivedNote": "This transfer has only Arrived — its labels carry no placement, and the counts are what was sent. Once accepted, its labels are per placement.",
+      "sent": "Sent {{count}} pcs",
+      "list": {
+        "title": "Transfers",
+        "add": "Add a transfer — no., tracking, product code",
+        "addLabel": "Add a transfer",
+        "noMatch": "No Arrived or Accepted transfer matches",
+        "remove": "Remove transfer #{{id}}",
+        "jump": "Go to transfer #{{id}}'s labels",
+        "full": "At most {{max}} transfers a print — take one off to add another."
+      },
+      "pending": {
+        "oneByOne": {
+          "label": "Reading several transfers' labels",
+          "reason": "Each transfer is read on its own: one call per transfer. It needs an RPC that reads several transfers with their labels in one call, as the restock's does."
+        }
+      }
     },
     "pick": {
       "warehouseOnly": "The pick list is for the sending warehouse. Switch to a warehouse team to see it.",
@@ -5897,22 +5937,62 @@
       "set": "Mark Processed"
     },
     "shipScan": {
-      "title": "Scan to Ship",
-      "subtitle": "A scanned tracking number fills the transfer that is up.",
-      "hint": "Scan the box's label — its number fills in by itself, then the next transfer is up.",
       "courierHint": "Optional, and for every transfer shipped here.",
-      "waiting_one": "{{count}} transfer waiting to ship",
-      "waiting_other": "{{count}} transfers waiting to ship",
-      "up": "Scan this box's label",
       "noNumber": "No number yet",
-      "clear": "Clear the number of transfer #{{id}}",
-      "allFilled": "Every transfer has a number. Ship them first, or clear one.",
-      "submit_one": "Ship {{count}} Transfer",
-      "submit_other": "Ship {{count}} Transfers",
+      "numbers": "Enter each box's tracking number",
+      "sameAs": "The same number as #{{id}}.",
+      "becomesLine": "The transfers are set shipped.",
+      "noteTitle": "Check the numbers first",
+      "note": "Make sure each tracking number is its own box's. Leave it empty when the warehouse's own vehicle takes the box.",
       "done_one": "{{count}} transfer shipped",
-      "done_other": "{{count}} transfers shipped",
-      "emptyTitle": "Nothing is waiting to ship",
-      "emptyHint": "A transfer shows here once it is processed."
+      "done_other": "{{count}} transfers shipped"
+    },
+    "scanTab": {
+      "total": "Total",
+      "totalNote": "transfers scanned so far",
+      "outgoingNote": "sent from this warehouse",
+      "incomingNote": "coming to this warehouse",
+      "hint": "Add by scanning a label",
+      "hintEmpty": "Scan the boxes' labels. Each transfer joins the list and is grouped by itself, outgoing or incoming, then by status.",
+      "manual": "Manual Input",
+      "manualLabel": "Tracking numbers or #transfers",
+      "manualHint": "One tracking number or #transfer a line. Shift + Enter adds them at once.",
+      "manualHintShort": "One tracking number or #transfer a line.",
+      "manualAdd": "Add",
+      "manualAdded_one": "{{count}} transfer added. What is left below is not:",
+      "manualAdded_other": "{{count}} transfers added. What is left below is not:",
+      "manualNone_one": "{{count}} line is none of this warehouse's transfers.",
+      "manualNone_other": "{{count}} lines are none of this warehouse's transfers.",
+      "already": "{{ids}} already in the list.",
+      "none": "{{code}} is none of this warehouse's transfers.",
+      "failed": "The transfer could not be looked up.",
+      "full": "The list is full, at most {{max}} transfers.",
+      "clear": "Empty the List",
+      "clearMessage": "The scanned list is emptied. The transfers' statuses do not change.",
+      "count_one": "{{count}} transfer",
+      "count_other": "{{count}} transfers",
+      "filter": "Filter by status",
+      "pickAll": "Select every transfer in {{group}}",
+      "pickAllShort": "Select all",
+      "pickOne": "Select transfer #{{id}}",
+      "shipmentFrom": "Shipment from {{name}}",
+      "noAction": "Nothing to do at this status.",
+      "noActionChip": "No action",
+      "ship_one": "Ship {{count}} Transfer",
+      "ship_other": "Ship {{count}} Transfers",
+      "arrive_one": "Set {{count}} Transfer Arrived",
+      "arrive_other": "Set {{count}} Transfers Arrived",
+      "accept_one": "Accept {{count}} Transfer",
+      "accept_other": "Accept {{count}} Transfers",
+      "arrived_one": "{{count}} transfer set arrived",
+      "arrived_other": "{{count}} transfers set arrived",
+      "acceptIntro": "Each transfer is counted and put on its racks one at a time. Its form opens in a new tab.",
+      "step": {
+        "waiting": "Waiting",
+        "running": "Working",
+        "done": "Done",
+        "failed": "Failed"
+      }
     }
   },
   "emptyHint": {

@@ -108,6 +108,43 @@ export const ClosesOnItsCross: Story = {
   },
 };
 
+/** ON A PHONE THE × IS A THUMB'S — 44px, in the toast's right, level with its middle however tall its words make it. */
+export const TheCrossOnAPhone: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  render: () => (
+    <Button
+      data-testid="fire"
+      onClick={() =>
+        toaster.create({
+          title: "Could not ship the transfer",
+          description: "Transfer #602 is no longer waiting to ship, so it cannot be shipped again.",
+          type: "error",
+          duration: 60_000,
+        })
+      }
+    >
+      Say it
+    </Button>
+  ),
+  play: async ({ canvasElement }) => {
+    toaster.remove();
+    await userEvent.click(within(canvasElement).getByTestId("fire"));
+    await toastSays("Could not ship the transfer");
+
+    const root = screen.getByText("Could not ship the transfer").closest<HTMLElement>('[data-scope="toast"][data-part="root"]')!;
+    const cross = root.querySelector<HTMLElement>('[data-part="close-trigger"]')!;
+    await waitFor(async () => {
+      const [box, x] = [root.getBoundingClientRect(), cross.getBoundingClientRect()];
+      await expect(Math.round(x.width)).toBeGreaterThanOrEqual(44);
+      await expect(Math.round(x.height)).toBeGreaterThanOrEqual(44);
+      await expect(Math.abs(x.top + x.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
+      await expect(box.right - x.right).toBeLessThan(16);
+    });
+    await userEvent.click(cross);
+    await waitFor(() => expect(screen.queryByText("Could not ship the transfer")).toBeNull(), { timeout: 5000 });
+  },
+};
+
 // An error carries a DESCRIPTION as well as a title: "Could not cancel order" alone leaves the
 // operator with nothing to do next, and the reason is the actionable half.
 export const ErrorCarriesTheReason: Story = {

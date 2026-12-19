@@ -11,6 +11,14 @@ export function transferPickPath(ids: readonly (bigint | string)[]): string {
   return `${TRANSFER_PATH}/pick?ids=${ids.join(",")}`;
 }
 
+/** Cetak Label for the transfers coming in — `?ids=604,605`, the restock labels' address shape (useLabelSources). */
+export function transferLabelsPath(ids: readonly (bigint | string)[]): string {
+  return `${TRANSFER_PATH}/labels?ids=${ids.join(",")}`;
+}
+
+/** What has labels, as a restock does: at the door, or counted in (labels-print-from-arrived). */
+export const toPrint = (status: S) => status === S.ARRIVED || status === S.ACCEPTED;
+
 /** Only one just opened is picked: after *Selesai Diproses* its goods are off the racks and in the box. */
 export const toPick = (status: S) => status === S.CREATED;
 

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useCanWrite, useTeam } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Box, Button, Field, HStack, Icon, IconButton, Input, Menu, Portal, Stack, Text } from "@chakra-ui/react";
-import { ClipboardList, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Truck } from "lucide-react";
+import { ClipboardList, ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Printer, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -16,7 +16,7 @@ import {
   useShipWarehouseTransfer,
 } from "./queries";
 import { TRANSFER_PATH, brokenOf, directionFor } from "./summary";
-import { transferPickPath } from "./transferPick";
+import { transferLabelsPath, transferPickPath } from "./transferPick";
 import { TransferActEffect, TransferInfoCard } from "./TransferInfoCard";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
@@ -38,13 +38,14 @@ import { fromHere } from "../../lib/cameFrom";
 //                                           processed; from then on the team cannot cancel
 //                 process  → Ship           courier, tracking number, label photo (the-sender-enters-the-courier-at-ship)
 //   B (incoming)  shipped  → Sign · Accept  a box opened and counted on arrival is signed and accepted as one act
-//                 arrived  → Accept         signed for, waiting to be counted
+//                 arrived  → Accept · Print signed for, waiting to be counted; its labels print already, without placements
 //                 lost     → Sign           the box turned up after all — signed for as arrived
-//                 accepted → Correct Received Count   on the transfer's OWN page only, for B's Owner or Admin and Root /
+//                 accepted → Print          its labels, one per placement — not a status change, so a monitor has it too
+//                            Correct Received Count   on the transfer's OWN page only, for B's Owner or Admin and Root /
 //                                                     the System Administrator (the-received-count-prototype-is-accepted)
 //
 // Cancelling, marking lost and editing the cost are the SELLING team's, and never appear here.
-export type WarehouseTransferAction = "pick" | "ship" | "arrive" | "accept" | "correctCount";
+export type WarehouseTransferAction = "pick" | "ship" | "arrive" | "accept" | "print" | "correctCount";
 
 export function warehouseTransferActions(
   status: S,
@@ -58,7 +59,8 @@ export function warehouseTransferActions(
   }
   if (side === "incoming") {
     if (status === S.SHIPPED) return ["arrive", "accept"];
-    if (status === S.ARRIVED) return ["accept"];
+    if (status === S.ARRIVED) return ["accept", "print"];
+    if (status === S.ACCEPTED) return ["print"];
     if (status === S.LOST) return ["arrive"];
   }
 
@@ -70,6 +72,7 @@ const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string
   ship: { icon: Truck, labelKey: "warehouseTransfer.actions.ship", slug: "ship", primary: true },
   arrive: { icon: PackageOpen, labelKey: "warehouseTransfer.actions.arrive", slug: "arrive" },
   accept: { icon: PackageCheck, labelKey: "warehouseTransfer.actions.accept", slug: "accept", primary: true },
+  print: { icon: Printer, labelKey: "warehouseTransfer.actions.print", slug: "print" },
   // Koreksi Jumlah Terima (a-wrong-stock-in-is-a-received-count-correction).
   correctCount: { icon: ClipboardPen, labelKey: "receivedCount.action", slug: "correct-count" },
 };
@@ -81,7 +84,8 @@ const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string
 //   A  created  → [Ambil]         no ⋯
 //      process  → [Kirim]         no ⋯
 //   B  shipped  → [Tandai Tiba]   the ⋯: Terima                (the same step as Restok Masuk's)
-//      arrived  → [Terima]        no ⋯
+//      arrived  → [Terima]        the ⋯: Cetak
+//      accepted → —               the ⋯: Cetak
 //      lost     → —               the ⋯: Tandai Tiba           (a late box is the rare case)
 const ROW_STEP: Partial<Record<S, WarehouseTransferAction>> = {
   [S.CREATED]: "pick",
@@ -90,7 +94,7 @@ const ROW_STEP: Partial<Record<S, WarehouseTransferAction>> = {
   [S.ARRIVED]: "accept",
 };
 
-/** Pick, Ship, Sign and Accept, run the same from the list row and the transfer's own page. */
+/** Pick, Ship, Sign, Accept and Print, run the same from the list row and the transfer's own page. */
 function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -102,6 +106,11 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
     if (action === "pick") {
       // Its pick list, which brings the crew back here once done.
       navigate(transferPickPath([id]), { state: fromHere(location) });
+      return;
+    }
+    if (action === "print") {
+      // Its labels, a page that goes back where it was opened.
+      navigate(transferLabelsPath([id]), { state: fromHere(location) });
       return;
     }
     if (action === "accept") {
@@ -123,39 +132,38 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
 }
 
 /**
- * A LIST ROW's acts: its one step button (or null), the others for its ⋯ (`items`), every one for a phone's sheet
- * (`allItems` — the button's own under its id + `-menu`), and the act's dialog, which the caller mounts BESIDE the row. A
- * monitor has none (the-admin-team-monitors-read-only).
+ * A LIST ROW's acts: its one step button (or null), the others for its ⋯ (`items`), and the act's dialog, which the caller
+ * mounts BESIDE the row. A monitor has Cetak alone, which changes nothing (the-admin-team-monitors-read-only).
  */
 export function useWarehouseTransferRow(
   transfer: WarehouseTransfer,
   teamId: bigint,
-): { title: string; items: RowMenuItem[]; allItems: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
   const { t } = useTranslation();
   const writable = useCanWrite();
   const door = useTransferDoor(transfer, teamId);
   const id = transfer.id.toString();
-  const actions = writable ? warehouseTransferActions(transfer.status, directionFor(transfer, teamId)) : [];
+  const actions = warehouseTransferActions(transfer.status, directionFor(transfer, teamId)).filter(
+    (action) => writable || action === "print",
+  );
   const wanted = ROW_STEP[transfer.status];
   const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
   const runRow = (action: WarehouseTransferAction) => {
     if (action !== "correctCount") door.run(action);
   };
 
-  const allItems: RowMenuItem[] = actions.map((action) => ({
+  // What the button does not already do; none, and the row draws no ⋯.
+  const items: RowMenuItem[] = actions.filter((action) => action !== step).map((action) => ({
     id: action,
     label: t(LOOK[action].labelKey),
     icon: LOOK[action].icon,
-    testId: `transfer-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+    testId: `transfer-action-${LOOK[action].slug}-${id}`,
     onSelect: () => runRow(action),
   }));
 
   return {
     title: t("warehouseTransfer.actions.rowMenuTitle", { id }),
-    // What the button does not already do; none, and the row draws no ⋯.
-    items: allItems.filter((item) => item.id !== step),
-    // Every act — a phone's card has no button, so its sheet (opened by a hold) carries them all.
-    allItems,
+    items,
     step:
       step === undefined ? null : (
         <RowStepButton
@@ -188,7 +196,7 @@ export function WarehouseTransferActions({ transfer, teamId, variant, idSuffix =
   const { t } = useTranslation();
   const door = useTransferDoor(transfer, teamId);
   const [correcting, setCorrecting] = useState(false);
-  // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
+  // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only); Cetak changes nothing.
   const writable = useCanWrite();
   const { current } = useTeam();
   const correct = useCorrectTransferReceivedCount();
@@ -205,11 +213,11 @@ export function WarehouseTransferActions({ transfer, teamId, variant, idSuffix =
   const actions = [
     ...warehouseTransferActions(transfer.status, directionFor(transfer, teamId)),
     ...(correctable ? (["correctCount"] as const) : []),
-  ];
+  ].filter((action) => writable || action === "print");
   // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
   const letGo = useClosingMenuLetsGoOfTheFocus();
 
-  if (actions.length === 0 || !writable) return null;
+  if (actions.length === 0) return null;
 
   const id = transfer.id.toString();
 

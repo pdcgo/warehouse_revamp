@@ -568,12 +568,33 @@ const customConfig = defineConfig({
         // `!important` because the panel's own `animationStyle` sits in the utilities layer, which outranks a recipe —
         // an important declaration in an earlier layer outranks it back.
         base: { content: { _closed: { animationName: "none !important" } } },
+        // ⚠ A TAB ANSWERS THE POINTER (owner, 2026-12-18, for every tab from here on) — a line tab shows a pale underline
+        // under a pointer, an enclosed one a ground; the picked tab keeps its own look. Here, so no tab strip says it.
         variants: {
           variant: {
+            enclosed: {
+              trigger: {
+                transitionProperty: "color, background-color",
+                transitionDuration: "hover",
+                // The text colour, thin: it shows on the grey trough and on a strip drawn white, in both modes.
+                _hover: { "&:not([data-selected])": { color: "fg", bg: "fg/5" } },
+              },
+            },
             line: {
               trigger: {
                 transitionProperty: "color",
                 transitionDuration: "hover",
+                // On ::after — the picked tab's own underline is ::before.
+                _after: {
+                  content: '""',
+                  position: "absolute",
+                  bg: "transparent",
+                  transitionProperty: "background-color",
+                  transitionDuration: "hover",
+                },
+                _horizontal: { _after: { insetX: "0", bottom: "-1px", height: "2px" } },
+                _vertical: { _after: { insetY: "0", insetEnd: "-1px", width: "2px" } },
+                _hover: { "&:not([data-selected])": { color: "fg", _after: { bg: "border.fieldHover" } } },
                 // A row WITH a sliding indicator draws no underline of its own — the travelling one replaces it. By the
                 // thickness, which nothing else sets, so this never has to out-rank the colour below.
                 "&:has(~ [data-part=indicator])": { "--indicator-thickness": "0px" },

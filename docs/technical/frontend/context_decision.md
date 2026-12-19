@@ -168,6 +168,7 @@ when it applies one of these.
 | [a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards) | on a phone a detail page's sections lie on the page, with no card around them; what has a shape of its own inside one — a product line — keeps its card, and **Tag, Catatan and Riwayat** keep theirs. A page drawn before takes it when it is next worked on | the warehouse's restock page, 2026-12-17 |
 | [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
 | [a-toast-can-be-closed](#a-toast-can-be-closed) | every toast carries an × that closes it — set once in the toast host, never per call; a loading toast has none | [warehouse transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/components/WarehouseTransferBlock.tsx) |
+| [every-tab-answers-the-pointer](#every-tab-answers-the-pointer) | a tab under the pointer shows it — an underlined tab a pale underline, a segmented one a ground; set once in the theme | every `Tabs`, from the warehouse's [transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/) |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4553,7 +4554,8 @@ flowchart LR
 | where | the toast host's wrapped `toaster.create` (`components/feedback/Toaster.tsx`) sets `closable` — once, as the error code is; never at a call site |
 | not | a loading toast — it ends when its work does, and closing it would hide work still running. A call site that names `closable` itself keeps its word |
 | applied | every toast in the app, the ones written before too — they all pass through the host |
-| pinned by | *Components/Feedback/Toaster*: `Closes On Its Cross` |
+| on a phone | 🔄 2026-12-18: the × is a thumb's — 44px, at the right and level with the toast's middle, not small in its corner |
+| pinned by | *Components/Feedback/Toaster*: `Closes On Its Cross`, `The Cross On A Phone` |
 
 ```mermaid
 flowchart LR
@@ -4561,4 +4563,26 @@ flowchart LR
   H --> Q{"loading?"}
   Q -->|"no"| X["drawn with an × — closes on a press, or when its time is up"]
   Q -->|"yes"| L["no × — ends with its work"]
+```
+
+## every-tab-answers-the-pointer
+
+> Owner, 2026-12-18 — as understood: from here on every tab answers the pointer. Said on the warehouse's transfer list,
+> whose Keluar, Masuk and status tabs stood still under it.
+
+| | |
+| --- | --- |
+| an underlined tab | a 2px underline under the pointer, in the pale rose a field's edge takes on hover, and its text in full strength. A standing strip draws it at its side |
+| a segmented tab | a ground, and its text in full strength |
+| the picked tab | keeps its own look |
+| where | `theme.ts`'s `tabs` recipe, `line` and `enclosed` — never a screen's own `_hover` |
+| applied | every tab strip in the app, the ones drawn before too |
+| pinned by | *Components/Chrome/Tabs look* |
+
+```mermaid
+flowchart LR
+  P["the pointer on a tab"] --> Q{"picked?"}
+  Q -->|"yes"| K["its own look, unchanged"]
+  Q -->|"no, underlined"| U["a pale underline"]
+  Q -->|"no, segmented"| G["a ground"]
 ```

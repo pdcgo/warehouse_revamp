@@ -31,6 +31,9 @@ export const Lost: Story = { args: { status: WarehouseTransferStatus.LOST } };
 
 export const Cancelled: Story = { args: { status: WarehouseTransferStatus.CANCELLED } };
 
+// A group's heading — Pindai Paket's.
+export const Large: Story = { args: { status: WarehouseTransferStatus.PROCESS, size: "lg" } };
+
 const JOURNEY = [
   WarehouseTransferStatus.CREATED,
   WarehouseTransferStatus.PROCESS,

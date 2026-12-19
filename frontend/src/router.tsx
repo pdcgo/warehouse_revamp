@@ -246,6 +246,9 @@ const WarehouseTransferWarehouseDetailPage = lazy(() =>
 const WarehouseTransferPickPage = lazy(() =>
   import("./pages/warehouse-transfer-pick").then((m) => ({ default: m.WarehouseTransferPickPage })),
 );
+const WarehouseTransferLabelsPage = lazy(() =>
+  import("./pages/warehouse-transfer-labels").then((m) => ({ default: m.WarehouseTransferLabelsPage })),
+);
 const WarehouseTransferAcceptPage = lazy(() =>
   import("./pages/warehouse-transfer-accept").then((m) => ({ default: m.WarehouseTransferAcceptPage })),
 );
@@ -673,6 +676,8 @@ export const router = createBrowserRouter([
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
       // The sending warehouse's pick list for any number of transfers (?ids=) — static, above :transferId as `new` is.
       { path: "inventories/transfer/pick", element: <WarehouseTransferPickPage /> },
+      // The receiving warehouse's labels for any number of transfers (?ids=) — static too.
+      { path: "inventories/transfer/labels", element: <WarehouseTransferLabelsPage /> },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },
       // Warehouse B counts the box in — a page, not a dialog.
       { path: "inventories/transfer/:transferId/accept", element: write(<WarehouseTransferAcceptPage />) },

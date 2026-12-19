@@ -1,11 +1,35 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-12-18 (later): Pindai Paket, bulk acts and Cetak for transfers** — screens only, no backend
+([warehouse_transfer_decision.md](../../technical/frontend/warehouse_transfer_decision.md), from
+`scanned-boxes-sort-themselves-by-status` on). `pages/warehouse-transfer-warehouse/components/`: `ScanTab` (the third tab;
+`ScannedTransfer[]` is held by the page), `ManualAddDialog`, `ScannedActDialogs` (Kirim, Tandai Tiba, Terima);
+`ShipScanDialog` is deleted. New page `pages/warehouse-transfer-labels` (`/inventories/transfer/labels?ids=`): the restock
+label page's body moved to `features/labels/` (`LabelsView`, `LabelSourcesCard`, `AddLabelSourceSelect`,
+`LabelSettingsPanel`, `useLabelSources`, `labelSet`) and both pages are thin over it. A phone's card is held to be selected;
+its sheet of acts is gone. Shared: `FilterChips` counts, `ScanHint` `small` / `busy` / `action`, `ConfirmDialog`
+`initialFocusEl`, the phone's toast ×, and every tab's hover in `theme.ts`.
+
+⚠ **The long way, marked on screen:** `lookupTransfers` (one list call per label), `useScannedTransfers` (a detail per
+transfer), `useShipWarehouseTransfers` / `useArriveWarehouseTransfers` (a call per box) and the labels (a detail per
+transfer). Wanted from the backend: a lookup, a detail, a ship and an arrive that take several.
+
+⚠ **For the tester — given 37 and 38 of [warehouse_transfer.md](../../acceptances/inventory/warehouse_transfer.md) were proved on
+the scan to ship this removes** (#478, landed while this was being finished). 37's check (`transfer_warehouse_wants_to_ship.spec.ts`,
+`transfer-ship-scan` / `ship-scan-*`) presses a button that is gone: the same end is now Pindai Paket → tick → *Kirim*, its
+fields `ship-scan-number-<id>` and `ship-scan-courier`. 38's three thens (a scan fills the next box, one label twice taken once, a transfer's own number puts
+it up) were pinned by the deleted `List/Scan to ship` stories and describe a dialog that no longer works that way. The rows are
+untouched: what they should say now is the owners' to decide.
+
+⚠ **Asked, not answered:** whether bulk Kirim must have a resi per box; whether Keluar's boxes also ship; a transfer paper with
+its number as a barcode; whether a tap always opens the transfer, as a restock's card does.
+
 ✅ **2026-12-18: the warehouse picks and ships several transfers** — screens only, no backend
 ([warehouse_transfer_decision.md](../../technical/frontend/warehouse_transfer_decision.md)). New page
 `pages/warehouse-transfer-pick` (`/inventories/transfer/pick?ids=`), the orders' pick page with a transfer's data: the body
 of `pages/warehouse-order-pick` moved to `features/picking/PickListView` with its cards, and both pages are thin over it.
 *Ambil* is a created transfer's only act (the Process dialog is gone); `process` reads *Selesai Diproses*. Keluar has boxes
-and the bulk card, and *Pindai untuk Dikirim* (`components/ShipScanDialog`). A desktop row's ⋯ no longer repeats its button.
+and the bulk card, and a scan to ship (replaced, see above). A desktop row's ⋯ no longer repeats its button.
 
 ⚠ **The long way, marked on screen:** `useTransferPicks`, `useProcessWarehouseTransfers` and `useShipWarehouseTransfers` call
 one RPC per transfer; the summary cards count through the list. Wanted from the backend: a detail / a process / a ship that

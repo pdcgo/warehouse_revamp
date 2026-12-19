@@ -11,9 +11,11 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 //
 //   Rows        what a desktop row shows — whose goods and who opened them — and the acts it runs
 //   Bulk        several picked at once — the boxes and the card over the table
-//   ScanToShip  Pindai untuk Dikirim — each scanned label fills the next box
+//   Print       Masuk's boxes and Cetak — the labels of what has arrived
+//   Scan        Pindai Paket — the scanned boxes sort themselves, and each status acts on its own
+//   ScanPhone   the same tab on a phone
 //   Filters     the direction tabs, the status tabs, the filters in the URL, the empty hint, the growing pager
-//   Phone       a block per transfer at 390 and 320px, its next act run from the block
+//   Phone       a block per transfer at 390 and 320px, held to be selected
 //               (the-transfer-lists-read-as-blocks-on-a-phone)
 
 const meta = {
@@ -28,7 +30,7 @@ export const Default: Story = {};
 
 // A PHONE READS EACH TRANSFER AS A BLOCK (the-transfer-lists-read-as-blocks-on-a-phone, every-page-has-a-mobile-story),
 // at the 390px it was accepted at: the page names itself; the eight tabs on one row that slides; a block per transfer —
-// whose goods and who opened them, where it goes, its acts behind a hold — no values; the growing pager,
+// whose goods and who opened them, where it goes — no values; the growing pager,
 // centred, no page size; and nothing runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",

@@ -751,7 +751,7 @@ export const NotForTheSender: Story = {
   },
 };
 
-/** B'S STAFF HAVE NO ACTION EITHER. */
+/** B'S STAFF CORRECT NOTHING EITHER — what they have is the labels, which change nothing. */
 export const NotForTheReceiversStaff: Story = {
   name: "Transfer — not the receiver's Staff",
   render: () => <Transfer605 />,
@@ -762,7 +762,8 @@ export const NotForTheReceiversStaff: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement, "transfer-detail-page");
     await canvas.findByTestId("transfer-line-6052-arrived");
-    await expect(canvasElement.querySelector("[data-testid^='transfer-action']")).toBeNull();
+    await expect(canvasElement.querySelector("[data-testid^='transfer-action-correct-count']")).toBeNull();
+    await expect(canvas.getByTestId("transfer-action-print-605")).toBeVisible();
   },
 };
 
