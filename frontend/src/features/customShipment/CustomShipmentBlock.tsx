@@ -8,6 +8,8 @@ import { RowMenuButton } from "../../components/chrome/RowMenu";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
+import { useHold } from "../../lib/useHold";
+import { toaster } from "../../components/feedback/Toaster";
 import type { CustomShipment } from "./customShipments";
 import { unitsOf } from "./customShipments";
 import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "./CustomShipmentBadges";
@@ -84,6 +86,10 @@ export function CustomShipmentBlock({
   createdBy,
   courier,
   onOpen,
+  holds = false,
+  picked = false,
+  selecting = false,
+  onPick,
 }: {
   shipment: CustomShipment;
   side: "selling" | "warehouse";
@@ -92,9 +98,21 @@ export function CustomShipmentBlock({
   createdBy: string;
   courier: ShipmentChannel | undefined;
   onOpen: () => void;
+  /** Blocks are picked here at all — held, for the list's bulk card (the warehouse's queue). */
+  holds?: boolean;
+  picked?: boolean;
+  /** Some block is picked, so a tap picks instead of opening. */
+  selecting?: boolean;
+  /** Puts it in or lets it go — left out when it cannot be picked. */
+  onPick?: () => void;
 }) {
   const { t } = useTranslation();
   const id = shipment.id.toString();
+  function pick() {
+    if (onPick) onPick();
+    else toaster.create({ type: "info", title: t("customShipment.bulk.notPickable") });
+  }
+  const hold = useHold(pick);
   const stop = (e: MouseEvent) => e.stopPropagation();
   const value = side === "selling" && shipment.kind === "SAMPLE";
   const menu = useCustomShipmentRowMenu(shipment, side);
@@ -107,8 +125,13 @@ export function CustomShipmentBlock({
       p="4"
       gap="2"
       minW="0"
+      data-picked={picked || undefined}
       {...PRESSABLE}
-      onClick={onOpen}
+      {...(picked
+        ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
+        : {})}
+      {...(holds ? hold : {})}
+      onClick={selecting ? pick : onOpen}
     >
       <Flex align="center" gap="2" minW="0" wrap="wrap">
         <Text fontWeight="bold" flexShrink={0}>

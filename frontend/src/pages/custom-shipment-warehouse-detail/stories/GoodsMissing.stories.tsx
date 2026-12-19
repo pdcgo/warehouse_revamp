@@ -28,7 +28,7 @@ const At803 = warehouseAt("/inventories/custom-shipments/803");
 const At810 = warehouseAt("/inventories/custom-shipments/810");
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Custom Shipments/Pick/GoodsMissing",
+  title: "Pages/Warehouse/Inventories/Custom Shipments/Detail/GoodsMissing",
   component: At801,
   ...WAREHOUSE_META,
 } satisfies Meta;
@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 
 async function opened(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByTestId("custom-shipment-pick-page", {}, { timeout: 4000 });
+  await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
   return canvas;
 }
 

@@ -54,6 +54,7 @@ export function ProductLinesDialog({
   label,
   showPrices = true,
   picturesFor,
+  identity,
   testId = "product-lines",
 }: {
   lines: ProductLine[];
@@ -69,6 +70,8 @@ export function ProductLinesDialog({
    * opening big, its name and its SKU under it, copyable. Omitted, the SKU and the name are plain columns.
    */
   picturesFor?: bigint;
+  /** Whose lines these are — the record's identity card, drawn over the list. */
+  identity?: ReactNode;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -133,6 +136,7 @@ export function ProductLinesDialog({
             </Dialog.CloseTrigger>
 
             <Dialog.Body pb="6">
+              {identity && <Box mb="4">{identity}</Box>}
               {picturesFor !== undefined ? (
                 <PicturedLines lines={lines} teamId={picturesFor} priced={priced} unitPrice={unitPrice} total={total} phone={phone} testId={testId} />
               ) : phone ? (

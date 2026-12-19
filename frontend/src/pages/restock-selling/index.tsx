@@ -45,6 +45,7 @@ import { useFinancialAccountsByIds } from "../../features/financialAccount/queri
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { LineSupplier, useLineSuppliers } from "../../features/restock/LineSupplier";
 import type { LineSupplierProps } from "../../features/restock/LineSupplier";
+import { RestockIdentityCard } from "../../features/restock/RestockIdentityCard";
 import { RestockItemsCell } from "../../features/restock/RestockItemsCell";
 import { RESTOCK_STATUS_TABS, restockTab } from "../../features/restock/statusTabs";
 import { RESTOCK_DATE_FIELDS } from "../../features/restock/dateFields";
@@ -667,7 +668,10 @@ export function RestockSellingPage() {
                       />
                     </Table.Cell>
                     <Table.Cell>
-                      <RestockItemsCell items={request.items} />
+                      <RestockItemsCell
+                        items={request.items}
+                        identity={<RestockIdentityCard request={request} testId={`restock-items-identity-${request.id}`} />}
+                      />
                     </Table.Cell>
                     <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`restock-value-${request.id}`}>
                       {formatRupiahNumber(committedValue(request))}

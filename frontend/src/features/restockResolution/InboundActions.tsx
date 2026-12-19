@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Button,
   CloseButton,
@@ -32,7 +33,9 @@ import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { RackSelect } from "../../components/pickers/RackSelect";
 import { useIsMobile } from "../../layouts/shell";
+import { fromHere } from "../../lib/cameFrom";
 import type { InboundParcel } from "./resolutions";
+import { inboundParcelPath } from "./resolutions";
 import { useArriveInbound, useMarkInboundLost, useReceiveInbound, useSetInboundPrices, useSetInboundResi } from "./queries";
 
 // THE ACTS ON AN INBOUND RESHIPPING PARCEL, by side and step, as a restock box's
@@ -125,6 +128,8 @@ export function useInboundActItems(parcel: InboundParcel, side: "selling" | "war
   const { t } = useTranslation();
   const writable = useCanWrite();
   const [open, setOpen] = useState<Act | "">("");
+  const navigate = useNavigate();
+  const location = useLocation();
   const id = parcel.id.toString();
   const close = () => setOpen("");
 
@@ -134,7 +139,8 @@ export function useInboundActItems(parcel: InboundParcel, side: "selling" | "war
     icon: LOOK[act].icon,
     danger: LOOK[act].danger,
     testId: `inbound-action-${LOOK[act].slug}-${id}`,
-    onSelect: () => setOpen(act),
+    // Terima is a PAGE (pages/custom-shipment-accept), as a restock's — the rest are dialogs.
+    onSelect: () => (act === "receive" ? navigate(`${inboundParcelPath(parcel.id)}/accept`, { state: fromHere(location) }) : setOpen(act)),
   }));
 
   return {

@@ -11,7 +11,7 @@ import { WAREHOUSE_META } from "../../../features/customShipment/storyKit";
 import { ByTeamType } from "../../../features/team/ByTeamType";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { CustomShipmentDetailPage } from "../../custom-shipment-detail";
-import { CustomShipmentPickPage } from "../index";
+import { CustomShipmentWarehouseDetailPage } from "../index";
 
 // CUSTOM SHIPMENT PICK — THE TEAM KNOWN LATE (#352): /inventories/custom-shipments/:shipmentId is two pages chosen by the
 // current team's type (router.tsx, CustomShipmentDetailRoute — the same ByTeamType over the same two pages, mounted here
@@ -26,7 +26,7 @@ const Routed = routedPage(
   [
     {
       path: `${CUSTOM_SHIPMENTS_PATH}/:shipmentId`,
-      element: <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />,
+      element: <ByTeamType warehouse={<CustomShipmentWarehouseDetailPage />} other={<CustomShipmentDetailPage />} />,
     },
     marker(CUSTOM_SHIPMENTS_PATH, "at-custom-shipments"),
   ],
@@ -34,7 +34,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Custom Shipments/Pick/TeamKnownLate",
+  title: "Pages/Warehouse/Inventories/Custom Shipments/Detail/TeamKnownLate",
   component: Routed,
   ...WAREHOUSE_META,
 } satisfies Meta;
@@ -62,7 +62,7 @@ async function nothingBeforeTheTeam(canvasElement: HTMLElement) {
   await expect(customShipmentScenario.calls).toHaveLength(0);
   await expect(canvas.queryByTestId("custom-shipment-wrong-team")).toBeNull();
   await expect(canvas.queryByTestId("custom-shipment-loading")).toBeNull();
-  await expect(canvas.queryByTestId("custom-shipment-pick-page")).toBeNull();
+  await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
   await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
 }
 
@@ -75,7 +75,7 @@ export const AWarehouseKnownLate: Story = {
 
     membershipsHeld?.release();
     const canvas = within(canvasElement);
-    await canvas.findByTestId("custom-shipment-pick-page", {}, { timeout: 4000 });
+    await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
 
     await expect(canvas.getByTestId("custom-shipment-title")).toBeVisible();
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
@@ -101,7 +101,7 @@ export const ASellingTeamKnownLate: Story = {
     await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
 
     await expect(canvas.getByTestId("custom-shipment-title")).toBeVisible();
-    await expect(canvas.queryByTestId("custom-shipment-pick-page")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
     await expect(canvas.queryByTestId("custom-shipment-wrong-team")).toBeNull();
     await expect(new Set(readAs())).toEqual(new Set([12n]));
   },

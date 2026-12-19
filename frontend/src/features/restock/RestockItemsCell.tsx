@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Span, Stack } from "@chakra-ui/react";
 import type { RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -20,6 +21,7 @@ export function RestockItemsCell({
   items,
   showPrices = true,
   picturesFor,
+  identity,
 }: {
   items: RestockRequestItem[];
   /**
@@ -31,6 +33,8 @@ export function RestockItemsCell({
   showPrices?: boolean;
   /** The team reading the products — given, the dialog draws each with its picture, as the restock's own page does. */
   picturesFor?: bigint;
+  /** The restock's identity card, over the dialog's lines. */
+  identity?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -76,6 +80,7 @@ export function RestockItemsCell({
           lines={lines}
           showPrices={showPrices}
           picturesFor={picturesFor}
+          identity={identity}
           label={t("restock.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="restock-items"
         />

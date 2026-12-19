@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 
-import { customShipmentClient, inventoryClient, supplierChannelClient, supplierClient } from "../../api/clients";
+import { customShipmentClient, inventoryClient, rpcError, supplierChannelClient, supplierClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
 import { useInvalidateStock } from "../inventory/queries";
 import { supplierByIdsRowData, suppliersFromByIds } from "../suppliers/adapt";
@@ -155,6 +155,52 @@ export function useCustomShipmentPick(args: { warehouseId: bigint | undefined; i
   });
 }
 
+// THE PICK LIST'S READ — any number of parcels in one walk (pages/custom-shipment-pick). ⚠ One CustomShipmentDetail and
+// one StockPickLocations per parcel: no read takes several yet. Another warehouse's parcel, or none, is absent.
+export function useCustomShipmentPicks(args: { warehouseId: bigint | undefined; ids: bigint[] }) {
+  const { warehouseId, ids } = args;
+
+  return useQuery({
+    queryKey: key.customShipments(warehouseId, { picks: ids.join(",") }),
+    enabled: warehouseId !== undefined && ids.length > 0,
+    queryFn: async (): Promise<{ parcels: { shipment: CustomShipment; picks: CustomShipmentPick[] }[]; codes: ScanCodes }> => {
+      const answers = await Promise.all(
+        ids.map(async (id) => {
+          let shipment: CustomShipment | null = null;
+          try {
+            const res = await customShipmentClient.customShipmentDetail({ teamId: warehouseId!, id });
+            shipment = res.customShipment && !isInbound(res.customShipment) ? customShipmentFromWire(res.customShipment) : null;
+          } catch (err) {
+            if (notFound(err)) return undefined;
+            throw err;
+          }
+          if (!shipment || shipment.warehouseId !== warehouseId) return undefined;
+
+          const places =
+            shipment.kind === "SAMPLE" && shipment.transactionId > 0n
+              ? await inventoryClient.stockPickLocations({ warehouseId: warehouseId!, transactionId: shipment.transactionId })
+              : { locations: [] };
+
+          return {
+            shipment,
+            picks: places.locations.map((loc) => ({
+              productId: loc.productId,
+              rackId: loc.rackId,
+              rackCode: loc.rackCode,
+              quantity: BigInt(loc.quantity),
+            })),
+          };
+        }),
+      );
+      const parcels = answers.flatMap((parcel) => (parcel ? [parcel] : []));
+      const scanned = parcels.filter((p) => p.shipment.status === "REQUESTED").flatMap((p) => p.shipment.items.map((item) => item.productId));
+      const codes: ScanCodes = scanned.length > 0 ? await readScanCodes(warehouseId!, scanned) : new Map();
+
+      return { parcels, codes };
+    },
+  });
+}
+
 // WHAT A RESHIP CAN SEND — the team's received restocks with broken units still free, newest accept first. The accepted
 // form picks one from a plain list, so it asks the largest page the server allows in one read (CLAUDE.md HARD RULE 9: a
 // caller that needs the whole set asks for a large first page); `totalItems` tells the form when there are more.
@@ -270,6 +316,29 @@ export function useMarkCustomShipmentPicked() {
   return useMutation({
     mutationFn: (vars: Parameters<typeof customShipmentClient.customShipmentPicked>[0]) =>
       customShipmentClient.customShipmentPicked(vars),
+    onSettled: () => invalidate(),
+  });
+}
+
+// SEVERAL AT ONCE — ⚠ one CustomShipmentPicked per parcel, one after another; each has its own answer.
+export function useMarkCustomShipmentsPicked() {
+  const invalidate = useInvalidateCustomShipments();
+
+  return useMutation({
+    mutationFn: async (vars: { teamId: bigint; ids: bigint[] }) => {
+      const results: { id: bigint; reason: string }[] = [];
+      for (const id of vars.ids) {
+        let reason = "";
+        try {
+          await customShipmentClient.customShipmentPicked({ teamId: vars.teamId, id });
+        } catch (err) {
+          reason = rpcError(err);
+        }
+        results.push({ id, reason });
+      }
+
+      return results;
+    },
     onSettled: () => invalidate(),
   });
 }

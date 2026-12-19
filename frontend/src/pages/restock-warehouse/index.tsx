@@ -62,6 +62,7 @@ import {
 } from "../../features/restock/queries";
 import { idsOnceRead, useNamedPeople, useScreenPeople } from "../../features/users/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
+import { RestockIdentityCard } from "../../features/restock/RestockIdentityCard";
 import { RestockItemsCell } from "../../features/restock/RestockItemsCell";
 import { RESTOCK_STATUS_TABS, restockTab } from "../../features/restock/statusTabs";
 import { RESTOCK_DATE_FIELDS } from "../../features/restock/dateFields";
@@ -83,6 +84,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { BulkBar } from "../../components/chrome/BulkBar";
 import { CopyText } from "../../components/chrome/CopyText";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { IconHint } from "../../components/feedback/IconHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
@@ -759,13 +761,25 @@ export function RestockWarehousePage() {
                 <Table.Cell data-testid={`restock-items-cell-${request.id}`}>
                   {/* Unpriced here, deliberately — see the money note in this page's header comment. The warehouse's
                       DETAIL page still prices the same lines. */}
-                  <RestockItemsCell items={request.items} showPrices={false} picturesFor={teamId} />
+                  <RestockItemsCell
+                    items={request.items}
+                    showPrices={false}
+                    picturesFor={teamId}
+                    identity={<RestockIdentityCard request={request} testId={`restock-items-identity-${request.id}`} />}
+                  />
                 </Table.Cell>
                 <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
                 <Table.Cell>
                   <Stack gap="1" align="start">
                     <RestockStatusBadge status={request.status} />
                     {problemBadges(request)}
+                    {request.warehouseAdditionalCost > 0 && (
+                      <IconHint hint={t("restock.table.doorChargeHint")}>
+                        <Badge colorPalette="gray" variant="subtle" data-testid={`restock-door-charge-${request.id}`}>
+                          {t("restock.table.doorCharge", { amount: formatRupiahNumber(request.warehouseAdditionalCost) })}
+                        </Badge>
+                      </IconHint>
+                    )}
                   </Stack>
                 </Table.Cell>
                 {/* THE TAG CELL OPENS UBAH TAG, NOT THE RESTOCK — for whoever may tag (owner,

@@ -1817,7 +1817,9 @@
       "total": "Total",
       "created": "Created",
       "invoiceLabel": "Order ID",
-      "receiptLabel": "Tracking"
+      "receiptLabel": "Tracking",
+      "doorCharge": "COD {{amount}}",
+      "doorChargeHint": "Paid by the warehouse"
     },
     "form": {
       "warehouse": "Warehouse",
@@ -7015,7 +7017,7 @@
     },
     "kind": {
       "sample": "Sample",
-      "reship": "Back to supplier"
+      "reship": "Supplier Return"
     },
     "payer": {
       "team": "We pay",
@@ -7028,7 +7030,9 @@
       "rowMenuTitle": "Parcel #{{id}}",
       "editCost": "Edit Shipping Cost",
       "cancel": "Cancel",
-      "handover": "Hand Over to Courier"
+      "handover": "Hand Over to Courier",
+      "pick": "Pick",
+      "handoverShort": "Hand Over"
     },
     "table": {
       "parcel": "Parcel",
@@ -7056,7 +7060,12 @@
       "rack": "Rack",
       "brokenNote": "Broken note",
       "kind": "Kind",
-      "created": "Created"
+      "created": "Created",
+      "from": "From",
+      "status": "Status",
+      "firstAndMore": "{{productCode}} +{{count}} more",
+      "addTag": "Add tag",
+      "freight": "Freight"
     },
     "form": {
       "back": "Back",
@@ -7159,7 +7168,30 @@
     },
     "pick": {
       "title": "Pick list",
-      "noRack": "No recorded rack"
+      "noRack": "No recorded rack",
+      "rowLine": "To {{to}} · {{owner}}",
+      "forParcels_one": "for {{count}} parcel",
+      "forParcels_other": "for {{count}} parcels",
+      "group": "Per Parcel",
+      "groupLine": "Each parcel’s goods, grouped by parcel",
+      "listLine": "Tick the parcels that are fulfilled, then mark them picked",
+      "check": "Tick parcel {{id}}",
+      "open": "Open parcel {{id}}",
+      "leftOut": "Not in this pick",
+      "setPicked_one": "Mark {{count}} Parcel Picked",
+      "setPicked_other": "Mark {{count}} Parcels Picked",
+      "set": "Mark Picked",
+      "picked_one": "{{count}} parcel picked",
+      "picked_other": "{{count}} parcels picked",
+      "empty": {
+        "title": "No parcel selected yet",
+        "hint": "Tick the parcels just requested on the list, then Pick."
+      },
+      "notFound": {
+        "title": "No parcel to pick",
+        "hint": "None of these parcels ships from this warehouse."
+      },
+      "nothingHint": "No parcel just requested here — nothing is waiting to be picked."
     },
     "timeline": {
       "title": "Timeline",
@@ -7189,13 +7221,17 @@
       "messageReship": "Its broken units can go on another parcel."
     },
     "handover": {
-      "title": "Hand over #{{id}} to the courier",
+      "title": "Hand Over #{{id}}",
       "confirm": "Hand Over",
       "cost": "Shipping cost the warehouse paid",
       "costHint": "Billed to {{team}} through Team Balance. 0 is allowed.",
       "teamPays": "{{team}} pays this courier — the warehouse does not pay.",
       "resi": "Receipt number",
-      "resiPlaceholder": "e.g. JNE0123456789"
+      "resiPlaceholder": "e.g. JNE0123456789",
+      "paidTitle": "The team has paid the freight",
+      "paidHint": "Enter the tracking number for the handover.",
+      "unpaidTitle": "The freight is not paid yet",
+      "unpaidHint": "Any freight the warehouse pays is billed to {{team}} later."
     },
     "toast": {
       "created": "Parcel created",
@@ -7279,6 +7315,46 @@
         "deleteMessageNone": "No parcel carries it. It leaves the list for every team.",
         "deleteConfirm": "Delete tag"
       }
+    },
+    "bulk": {
+      "title": "Select parcels to pick together",
+      "hint": "Tick the parcels just requested to pick their goods in one walk.",
+      "hintHold": "Hold a parcel just requested to select it, then pick their goods in one walk.",
+      "pickAll": "Select every parcel on this page that can be picked",
+      "pickOne": "Select parcel #{{id}} to pick",
+      "notPickable": "Only a parcel just requested can be selected to pick.",
+      "full": "At most {{max}} parcels in one pick."
+    },
+    "subtitleWarehouse": "Parcels outside orders that a team asked for: picked from the racks, then handed to the courier.",
+    "fromAll": "From every team",
+    "stat": {
+      "toPick": "Waiting to be picked",
+      "toPickNote": "Parcels in Requested",
+      "toHandOver": "Waiting for handover",
+      "toHandOverNote": "Parcels in Picked",
+      "unit": "parcels",
+      "toProcess": "Parcels to process",
+      "toProcessNote": "Requested and Picked"
+    },
+    "identity": {
+      "noResi": "No tracking number yet",
+      "noResiFinal": "No tracking number"
+    },
+    "pending": {
+      "teamFilter": {
+        "label": "Team filter",
+        "reason": "Picking a team does not narrow the list yet — the parcel list cannot be read by its owner team."
+      },
+      "stats": {
+        "label": "Statistics",
+        "reason": "There is no read of its own for these figures — each card counts one status's rows, one call per card."
+      }
+    },
+    "freight": {
+      "warehouse": "Warehouse pays",
+      "team": "Team pays",
+      "notYet": "No freight yet",
+      "none": "No freight"
     }
   },
   "restockResolution": {
@@ -7801,5 +7877,10 @@
     "owes": "owes {{amount}}",
     "rowActions": "Limit actions",
     "empty": "You have set no limit — every team is unlimited."
+  },
+  "fromCard": {
+    "open": "See the team and who made it",
+    "team": "Team",
+    "by": "Made by"
   }
 }

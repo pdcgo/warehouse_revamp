@@ -1800,7 +1800,9 @@
       "total": "Total",
       "created": "Dibuat",
       "invoiceLabel": "Order ID",
-      "receiptLabel": "Resi"
+      "receiptLabel": "Resi",
+      "doorCharge": "COD {{amount}}",
+      "doorChargeHint": "Dibayar oleh gudang"
     },
     "form": {
       "warehouse": "Gudang",
@@ -6972,7 +6974,7 @@
     },
     "kind": {
       "sample": "Sampel",
-      "reship": "Kirim balik ke supplier"
+      "reship": "Retur Supplier"
     },
     "payer": {
       "team": "Kami bayar",
@@ -6985,7 +6987,9 @@
       "rowMenuTitle": "Paket #{{id}}",
       "editCost": "Ubah Ongkir",
       "cancel": "Batalkan",
-      "handover": "Serahkan ke Kurir"
+      "handover": "Serahkan ke Kurir",
+      "pick": "Ambil",
+      "handoverShort": "Serahkan"
     },
     "table": {
       "parcel": "Paket",
@@ -7013,7 +7017,12 @@
       "rack": "Rak",
       "brokenNote": "Catatan rusak",
       "kind": "Jenis",
-      "created": "Dibuat"
+      "created": "Dibuat",
+      "from": "Dari",
+      "status": "Status",
+      "firstAndMore": "{{productCode}} +{{count}} lainnya",
+      "addTag": "Tambah tag",
+      "freight": "Ongkir"
     },
     "form": {
       "back": "Kembali",
@@ -7116,7 +7125,30 @@
     },
     "pick": {
       "title": "Daftar ambil",
-      "noRack": "Tidak ada rak tercatat"
+      "noRack": "Tidak ada rak tercatat",
+      "rowLine": "Ke {{to}} · {{owner}}",
+      "forParcels_one": "untuk {{count}} paket",
+      "forParcels_other": "untuk {{count}} paket",
+      "group": "Per Paket",
+      "groupLine": "Barang tiap paket, dikelompokkan per paket",
+      "listLine": "Centang paket yang sudah terpenuhi, lalu tandai sudah diambil",
+      "check": "Centang paket {{id}}",
+      "open": "Buka paket {{id}}",
+      "leftOut": "Tidak ikut diambil",
+      "setPicked_one": "Tandai {{count}} Paket Sudah Diambil",
+      "setPicked_other": "Tandai {{count}} Paket Sudah Diambil",
+      "set": "Tandai Sudah Diambil",
+      "picked_one": "{{count}} paket diambil",
+      "picked_other": "{{count}} paket diambil",
+      "empty": {
+        "title": "Belum ada paket dipilih",
+        "hint": "Centang paket yang baru diminta di daftar, lalu Ambil."
+      },
+      "notFound": {
+        "title": "Tidak ada paket untuk diambil",
+        "hint": "Tidak ada paket ini yang dikirim dari gudang ini."
+      },
+      "nothingHint": "Tidak ada paket yang baru diminta di sini — tidak ada yang menunggu diambil."
     },
     "timeline": {
       "title": "Riwayat",
@@ -7146,13 +7178,17 @@
       "messageReship": "Unit rusaknya bisa dikirim di paket lain."
     },
     "handover": {
-      "title": "Serahkan #{{id}} ke kurir",
+      "title": "Serahkan #{{id}}",
       "confirm": "Serahkan",
       "cost": "Ongkir yang dibayar gudang",
       "costHint": "Ditagih ke {{team}} lewat Saldo Tim. Boleh 0.",
       "teamPays": "{{team}} yang membayar kurir ini — gudang tidak membayar.",
       "resi": "No. resi",
-      "resiPlaceholder": "Contoh: JNE0123456789"
+      "resiPlaceholder": "Contoh: JNE0123456789",
+      "paidTitle": "Ongkir sudah dibayar oleh tim",
+      "paidHint": "Masukkan resi untuk penyerahan.",
+      "unpaidTitle": "Ongkir belum dibayar",
+      "unpaidHint": "Jika ada ongkir yang dibayar oleh gudang, nanti akan ditagihkan ke {{team}}."
     },
     "toast": {
       "created": "Paket dibuat",
@@ -7236,6 +7272,46 @@
         "deleteMessageNone": "Belum ada paket yang memakainya. Tag ini hilang dari daftar semua tim.",
         "deleteConfirm": "Hapus tag"
       }
+    },
+    "bulk": {
+      "title": "Pilih paket untuk diambil sekaligus",
+      "hint": "Centang paket yang baru diminta untuk mengambil barangnya bersamaan.",
+      "hintHold": "Tahan paket yang baru diminta untuk memilihnya, lalu ambil barangnya bersamaan.",
+      "pickAll": "Pilih semua paket di halaman ini yang bisa diambil",
+      "pickOne": "Pilih paket #{{id}} untuk diambil",
+      "notPickable": "Hanya paket yang baru diminta yang bisa dipilih untuk diambil.",
+      "full": "Maksimal {{max}} paket sekali ambil."
+    },
+    "subtitleWarehouse": "Paket di luar pesanan yang diminta tim: diambil dari rak, lalu diserahkan ke kurir.",
+    "fromAll": "Dari semua tim",
+    "stat": {
+      "toPick": "Menunggu diambil",
+      "toPickNote": "Paket berstatus Diminta",
+      "toHandOver": "Menunggu diserahkan",
+      "toHandOverNote": "Paket berstatus Diambil",
+      "unit": "paket",
+      "toProcess": "Paket untuk diproses",
+      "toProcessNote": "Diminta dan Diambil"
+    },
+    "identity": {
+      "noResi": "Belum ada resi",
+      "noResiFinal": "Tanpa resi"
+    },
+    "pending": {
+      "teamFilter": {
+        "label": "Filter tim",
+        "reason": "Memilih tim belum menyaring daftar — daftar paket belum bisa dibaca menurut tim pemiliknya."
+      },
+      "stats": {
+        "label": "Statistik",
+        "reason": "Belum ada bacaan khusus untuk angka ini — tiap kartu menghitung baris satu status, satu panggilan per kartu."
+      }
+    },
+    "freight": {
+      "warehouse": "Dibayar gudang",
+      "team": "Dibayar tim",
+      "notYet": "Belum ada ongkir",
+      "none": "Tidak ada ongkir"
     }
   },
   "restockResolution": {
@@ -7758,5 +7834,10 @@
     "owes": "berutang {{amount}}",
     "rowActions": "Aksi batas",
     "empty": "Anda belum menetapkan batas — semua tim tanpa batas."
+  },
+  "fromCard": {
+    "open": "Lihat tim dan pembuatnya",
+    "team": "Tim",
+    "by": "Dibuat oleh"
   }
 }

@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Field, Input, Stack } from "@chakra-ui/react";
+import { Alert, Field, Icon, Input, Span, Stack } from "@chakra-ui/react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
-import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
-import { useShipmentChannelsByIds } from "../shipment/queries";
 import { useTeamsByIds } from "../teams/queries";
-import { DetailField } from "../restock/DetailField";
+import { CustomShipmentIdentityCard } from "./CustomShipmentIdentityCard";
 import type { CustomShipment } from "./customShipments";
 import { useHandOverCustomShipment } from "./queries";
 
@@ -29,7 +28,6 @@ import { useHandOverCustomShipment } from "./queries";
 export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment; onClose: () => void }) {
   const { t } = useTranslation();
   const handover = useHandOverCustomShipment();
-  const couriers = useShipmentChannelsByIds([shipment.shipmentChannelId]);
   const teams = useTeamsByIds({ ids: [shipment.teamId] });
   const owner = teams.data?.[shipment.teamId.toString()]?.name ?? "";
   const [cost, setCost] = useState("");
@@ -41,7 +39,7 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
       await handover.mutateAsync({
         teamId: shipment.warehouseId,
         id: shipment.id,
-        shippingCost: warehousePays ? Number(cost) : undefined,
+        shippingCost: warehousePays ? Number(cost || "0") : undefined,
         resi: resi.trim(),
       });
       toaster.create({ type: "success", title: t("customShipment.toast.handedOver") });
@@ -59,36 +57,30 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
       confirmLabel={t("customShipment.handover.confirm")}
       dismissLabel={t("common.cancel")}
       // An empty field is a cost not typed yet — never read as 0 on the warehouse's behalf (CurrencyInput: "" stays "").
-      confirmDisabled={warehousePays && cost === ""}
       onConfirm={confirm}
     >
       <Stack gap="field" data-testid="custom-shipment-handover">
-        <DetailField
-          label={t("customShipment.detail.courier")}
-          value={
-            <ShipmentChannelBadge
-              channelId={shipment.shipmentChannelId}
-              channel={couriers.data?.get(shipment.shipmentChannelId.toString())}
-            />
-          }
-          testId="custom-shipment-handover-courier"
-        />
-        {warehousePays ? (
-          <Field.Root required>
+        <CustomShipmentIdentityCard shipment={shipment} testId="custom-shipment-handover-identity" />
+        {/* WHO PAYS THE COURIER, before the form — a grey alert, its icon alone in the tone (the restock's Tandai Tiba). */}
+        <Alert.Root status={warehousePays ? "warning" : "success"} bg="bg.muted" color="fg" data-testid="custom-shipment-handover-pay">
+          <Alert.Indicator color={warehousePays ? "warning.fg" : "success.fg"}>
+            <Icon as={warehousePays ? TriangleAlert : CircleCheck} />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title fontWeight="bold">{t(warehousePays ? "customShipment.handover.unpaidTitle" : "customShipment.handover.paidTitle")}</Alert.Title>
+            <Alert.Description color="fg.muted">
+              {t(warehousePays ? "customShipment.handover.unpaidHint" : "customShipment.handover.paidHint", { team: owner })}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
+        {warehousePays && (
+          <Field.Root>
             <Field.Label>
               {t("customShipment.handover.cost")}
-              <Field.RequiredIndicator />
+              <Span fontWeight="normal" color="fg.muted">{t("restock.accept.courier.optional")}</Span>
             </Field.Label>
             <CurrencyInput value={cost} onChange={setCost} data-testid="custom-shipment-handover-cost" />
-            <Field.HelperText data-testid="custom-shipment-handover-owed">
-              {t("customShipment.handover.costHint", { team: owner })}
-            </Field.HelperText>
           </Field.Root>
-        ) : (
-          <Alert.Root status="info" data-testid="custom-shipment-handover-team-pays">
-            <Alert.Indicator />
-            <Alert.Title>{t("customShipment.handover.teamPays", { team: owner })}</Alert.Title>
-          </Alert.Root>
         )}
         <Field.Root>
           <Field.Label>{t("customShipment.handover.resi")}</Field.Label>
