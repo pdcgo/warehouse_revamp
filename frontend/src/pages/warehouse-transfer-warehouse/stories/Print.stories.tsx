@@ -5,7 +5,6 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
-import { holdCard } from "../../../lib/holdStory";
 import { AtIncoming, WAREHOUSE_META, loaded } from "./kit";
 
 // MASUK'S BOXES AND CETAK (an-incoming-transfer-prints-its-labels), as Gudang Cabang (14): 603 on its way, 604 at the door,
@@ -78,16 +77,16 @@ export const AMonitorPrints: Story = {
   },
 };
 
-/** On a phone a card is held, as on Keluar. */
+/** On a phone a card is tapped, as on Keluar. */
 export const OnAPhone: Story = {
-  name: "Held, on a phone",
+  name: "Tapped, on a phone",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "transfer-row-604");
 
-    await holdCard(canvas.getByTestId("transfer-row-603"));
+    await userEvent.click(canvas.getByTestId("transfer-row-603"));
     await toastSays("Only transfers that have Arrived or been Accepted can be selected to print.");
-    await holdCard(canvas.getByTestId("transfer-row-604"));
+    await userEvent.click(canvas.getByTestId("transfer-row-604"));
     await waitFor(() => expect(canvas.getByTestId("transfer-row-604")).toHaveAttribute("data-picked"));
     await userEvent.click(canvas.getByTestId("transfer-bulk-print"));
     await canvas.findByTestId("labels-sheet", {}, { timeout: 5000 });

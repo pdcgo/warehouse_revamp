@@ -13,8 +13,9 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { SELLING_META, loaded, menuOf } from "./kit";
 
-// RESTOCK SELLING — Catatan from the row (the-list-opens-the-notes-in-a-dialog): the restock's notes as ONE timeline, the
-// last added on top, with the box to add one over it (a-restocks-notes-are-a-timeline-added-to-never-edited) — no Ubah.
+// RESTOCK SELLING — Catatan from the row (the-list-opens-the-notes-in-a-dialog): the restock's notes as ONE timeline read
+// as the restock pages' Catatan — oldest first, the box to add one UNDER them, no Tutup (the-list-notes-dialog-adds-under-
+// its-notes) — never edited (a-restocks-notes-are-a-timeline-added-to-never-edited).
 // The page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);
 // what they share is ./kit.tsx.
 
@@ -39,9 +40,9 @@ async function openNotes(canvas: Awaited<ReturnType<typeof loaded>>, id: number)
   return dialog;
 }
 
-// CATATAN FROM THE ROW — the title, the restock's reference, the timeline with the box over it and Tutup alone at the foot.
-// What is typed survives a click outside; the add lands on top, the box empties, and the popup stays open. The row does
-// not open behind it.
+// CATATAN FROM THE ROW — the title, the restock's reference, the timeline with the box under it, and no Tutup: the × closes
+// it. What is typed survives a click outside; the add lands at the foot, right over the box, the box empties, and the popup
+// stays open. The row does not open behind it.
 export const NotesOpenFromTheRowAndAdd: Story = {
   name: "Open and add",
   play: async ({ canvasElement }) => {
@@ -54,7 +55,8 @@ export const NotesOpenFromTheRowAndAdd: Story = {
     await waitFor(() => expect(notePart(drawnNotes(dialog)[0]!, "by")).toHaveTextContent("Ani Rahayu"));
     // Nothing is edited any more — no Ubah on any note.
     await expect(within(dialog).queryByRole("button", { name: /^edit$/i })).toBeNull();
-    await expect(within(dialog).getByTestId("restock-notes-close")).toBeVisible();
+    await expect(within(dialog).queryByTestId("restock-notes-close")).toBeNull();
+    await expect(within(dialog).getByTestId("restock-note-timeline")).toHaveAttribute("data-add-at", "bottom");
 
     // WHAT IS TYPED IS NOT THROWN AWAY by a click outside.
     const input = within(dialog).getByTestId("restock-note-add-input");
@@ -67,8 +69,6 @@ export const NotesOpenFromTheRowAndAdd: Story = {
     // Not closing either — a closing popup is still drawn while it fades.
     await expect(screen.getByTestId("restock-notes-dialog")).toHaveAttribute("data-state", "open");
     await expect(input).toHaveValue("Urgent");
-    // Typing hides nothing: Tutup stays the foot's one button.
-    await expect(within(dialog).getByTestId("restock-notes-close")).toBeVisible();
 
     const from = restockWriteScenario.writes.length;
     // A toast an earlier story left up would read as this add's — clear them first.
@@ -80,8 +80,8 @@ export const NotesOpenFromTheRowAndAdd: Story = {
     await expect(restockWriteScenario.writes.slice(from)).toEqual([
       { rpc: "RestockRequestNoteAdd", teamId: 12n, requestId: 501n, note: "Urgent" },
     ]);
-    // ADDING DOES NOT CLOSE IT — the new note on top, the box empty.
-    await waitFor(() => expect(noteTexts(dialog)).toEqual(["Urgent", "Untuk promo 10.10"]));
+    // ADDING DOES NOT CLOSE IT — the new note at the foot, the box empty.
+    await waitFor(() => expect(noteTexts(dialog)).toEqual(["Untuk promo 10.10", "Urgent"]));
     await expect(within(dialog).getByTestId("restock-note-add-input")).toHaveValue("");
     await expect(screen.getByTestId("restock-notes-dialog")).toBeVisible();
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
@@ -119,8 +119,8 @@ export const MonitoringReadsTheNotes: Story = {
   },
 };
 
-// …ON A PHONE (a-phone-edits-the-note-in-a-sheet) — the popup is already its own surface, so the box adds where it is, not
-// in a sheet stacked on top.
+// …ON A PHONE (a-phones-restock-acts-are-drawers) — a hold on the card, Catatan, and the notes are a drawer from the
+// bottom; it is already its own surface, so the box adds where it is, not in a sheet stacked on top.
 export const OnAPhoneThePopupAddsInPlace: Story = {
   name: "Phone · add in place",
   globals: { viewport: { value: "mobile1" } },
@@ -133,13 +133,15 @@ export const OnAPhoneThePopupAddsInPlace: Story = {
     await userEvent.type(input, "Cek resi", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(noteTexts(dialog)[0]).toBe("Cek resi"));
+    await waitFor(() => expect(noteTexts(dialog).at(-1)).toBe("Cek resi"));
+    // A drawer from the bottom — its foot on the screen's foot.
+    await expect(Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1);
     await expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull();
   },
 };
 
-// A NOTE IS ADDED IN ANY STATUS (the-note-is-edited-in-any-status, 🔄 for adding) — 503 is accepted: the note lands on top
-// and the restock is still accepted. Its first note was kept before its writer was: said, never invented.
+// A NOTE IS ADDED IN ANY STATUS (the-note-is-edited-in-any-status, 🔄 for adding) — 503 is accepted: the note lands at
+// the foot and the restock is still accepted. Its first note was kept before its writer was: said, never invented.
 export const AnAcceptedRestockTakesANote: Story = {
   name: "Accepted · added",
   play: async ({ canvasElement }) => {
@@ -151,7 +153,7 @@ export const AnAcceptedRestockTakesANote: Story = {
     await userEvent.type(within(dialog).getByTestId("restock-note-add-input"), "Dicek ulang di gudang", { delay: null });
     await userEvent.click(within(dialog).getByTestId("restock-note-add-submit"));
 
-    await waitFor(() => expect(noteTexts(dialog)).toEqual(["Dicek ulang di gudang", "Stok bulanan"]));
+    await waitFor(() => expect(noteTexts(dialog)).toEqual(["Stok bulanan", "Dicek ulang di gudang"]));
     await expect(restockWire(503n).status).toBe(RestockRequestStatus.ACCEPTED);
   },
 };
@@ -168,8 +170,8 @@ export const TheWarehousesNoteIsReadInThePopup: Story = {
     const dialog = await openNotes(canvas, 501);
     await within(dialog).findByTestId("restock-note-list");
 
-    await expect(noteTexts(dialog)).toEqual(["Kardus penyok di sudut, isi aman", "Untuk promo 10.10"]);
-    const [warehouse, selling] = drawnNotes(dialog);
+    await expect(noteTexts(dialog)).toEqual(["Untuk promo 10.10", "Kardus penyok di sudut, isi aman"]);
+    const [selling, warehouse] = drawnNotes(dialog);
     await expect(warehouse).toHaveAttribute("data-side", "warehouse");
     await expect(selling).toHaveAttribute("data-side", "selling");
     await waitFor(() => expect(notePart(warehouse!, "by")).toHaveTextContent("Budi Santoso"));

@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
+import { Card, Flex, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import { ArrowRight, Ban, Clock, FilePlus2, PackageCheck, Pencil, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { formatRupiahNumber } from "../../lib/money";
-import { CENTRED, LAST_GAP, StepLines } from "../restock/RestockTimeline";
+import { AwaitingStep, CENTRED, LAST_GAP, StepLines, TrailSteps } from "../restock/RestockTimeline";
+import type { TrailEntry } from "../restock/RestockTimeline";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
+import { useIsMobile } from "../../layouts/shell";
 import { useActors } from "../users/queries";
 import type { CustomShipment, CustomShipmentLog, CustomShipmentStatus } from "./customShipments";
 import { noteOfLog } from "./customShipments";
@@ -43,16 +47,61 @@ export function CustomShipmentTimeline({
   shipment,
   side,
   bare = false,
+  order: given,
 }: {
   shipment: CustomShipment;
   side: "selling" | "warehouse";
   /** Inside a section that is already a card — the steps alone, no card and no title (never a card inside a card). */
   bare?: boolean;
+  /**
+   * The steps' date order, from the page's section (owner, 2026-12-21). Left out, the timeline's own card holds it — the
+   * newest first, the toggle at the right of the card's title.
+   */
+  order?: DateOrder;
 }) {
   const { t } = useTranslation();
+  const [own, setOwn] = useState<DateOrder>("newest");
+  const isMobile = useIsMobile();
+  const order = given ?? own;
   const actors = useActors(shipment.logs.map((log) => log.actorUserId));
   const [measure, wide] = useWideTimeline<HTMLDivElement>();
   const awaitingKey = AWAITING[shipment.status] ?? "";
+
+  // Oldest first, the awaited step after the last — then in the order picked.
+  const entries: TrailEntry[] = [
+    ...shipment.logs.map(
+      (log): TrailEntry =>
+        log.kind === "GOODS_MISSING"
+          ? {
+              key: `missing-${log.id}`,
+              draw: (first, last) => <GoodsMissingStep note={noteOfLog(log)} shipment={shipment} first={first} last={last} wide={wide} />,
+            }
+          : {
+              key: log.id.toString(),
+              draw: (first, last) => (
+                <Step
+                  log={log}
+                  shipment={shipment}
+                  side={side}
+                  actor={actors.data?.get(log.actorUserId.toString())}
+                  first={first}
+                  last={last}
+                  wide={wide}
+                />
+              ),
+            },
+    ),
+    ...(awaitingKey
+      ? [
+          {
+            key: "awaiting",
+            draw: (first: boolean, last: boolean) => (
+              <AwaitingStep first={first} last={last} title={t(awaitingKey)} testId="custom-shipment-timeline-awaiting" />
+            ),
+          },
+        ]
+      : []),
+  ];
 
   const steps = (
     <Timeline.Root
@@ -61,37 +110,9 @@ export function CustomShipmentTimeline({
       variant="subtle"
       css={LAST_GAP}
       data-testid={bare ? "custom-shipment-timeline" : undefined}
+      data-order={order}
     >
-      {shipment.logs.map((log, i) => {
-        const place = { first: i === 0, last: i === shipment.logs.length - 1 && !awaitingKey, wide };
-
-        return log.kind === "GOODS_MISSING" ? (
-          <GoodsMissingStep key={`missing-${log.id}`} note={noteOfLog(log)} shipment={shipment} {...place} />
-        ) : (
-          <Step
-            key={log.id.toString()}
-            log={log}
-            shipment={shipment}
-            side={side}
-            actor={actors.data?.get(log.actorUserId.toString())}
-            {...place}
-          />
-        );
-      })}
-
-      {awaitingKey && (
-        <Timeline.Item data-testid="custom-shipment-timeline-awaiting">
-          <Timeline.Connector {...CENTRED}>
-            <StepLines first={shipment.logs.length === 0} last />
-            <Timeline.Indicator color="fg.muted" opacity={0.6}>
-              <Icon as={Clock} boxSize="4" />
-            </Timeline.Indicator>
-          </Timeline.Connector>
-          <Timeline.Content>
-            <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
-          </Timeline.Content>
-        </Timeline.Item>
-      )}
+      <TrailSteps entries={entries} order={order} />
     </Timeline.Root>
   );
 
@@ -100,7 +121,12 @@ export function CustomShipmentTimeline({
   return (
     <Card.Root maxW="full" overflow="hidden" data-testid="custom-shipment-timeline">
       <Card.Header>
-        <Card.Title>{t("customShipment.timeline.title")}</Card.Title>
+        {/* The date order at the title's right end (owner, 2026-12-21). */}
+        {/* A phone's segmented order goes under the title, across the card. */}
+        <Flex align="center" gap="2" direction={isMobile ? "column" : "row"} alignItems={isMobile ? "stretch" : "center"}>
+          <Card.Title flex="1">{t("customShipment.timeline.title")}</Card.Title>
+          {given === undefined && <DateSortToggle order={order} onChange={setOwn} testId="custom-shipment-timeline-sort" />}
+        </Flex>
       </Card.Header>
       <Card.Body>{steps}</Card.Body>
     </Card.Root>

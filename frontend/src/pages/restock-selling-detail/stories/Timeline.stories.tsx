@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { patchRestock } from "../../../../.storybook/restockStub";
 import { RestockLogChangeField as F, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -73,6 +73,26 @@ export const TheTimelineLinesUp: Story = {
   },
 };
 
+// NEWEST FIRST, TURNED OVER BY THE TOGGLE AT THE TITLE'S RIGHT (a-timeline-reads-newest-first) — the created step at
+// the foot until the toggle is tapped, then on top.
+export const NewestFirstTurnedOver: Story = {
+  name: "Newest first, turned over",
+  render: () => <At502 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(trailRows(canvasElement).length).toBeGreaterThanOrEqual(3));
+    const kinds = () => trailRows(canvasElement).map((row) => row.dataset.kind);
+    const newest = kinds();
+    await expect(newest.at(-1)).toBe("created");
+
+    const sort = canvas.getByTestId("restock-detail-timeline-sort");
+    await expect(sort).toHaveAttribute("data-order", "newest");
+    await userEvent.click(sort);
+    await waitFor(() => expect(kinds()).toEqual([...newest].reverse()));
+    await expect(sort).toHaveAttribute("data-order", "oldest");
+  },
+};
+
 // The server's bare "edited" is not shown on an edit's row — it says nothing the row's title does not. 501 is given the
 // row the server writes today: an edit, its description the one word.
 export const ABareEditSaysNoMore: Story = {
@@ -94,7 +114,8 @@ export const ABareEditSaysNoMore: Story = {
 };
 
 // edits-are-in-the-same-trail — 502's trail: raised, signed for, then the selling team's edit (status unchanged, the
-// change in its description), and a waiting step at the end.
+// change in its description), and a waiting step — read newest first (a-timeline-reads-newest-first), so the waiting
+// step is on top and the edit right under it.
 export const TheTrailShowsTheEdit: Story = {
   name: "Shows the edit",
   render: () => <At502 />,
@@ -103,9 +124,9 @@ export const TheTrailShowsTheEdit: Story = {
     await openTab(canvas, "timeline");
 
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(3));
-    await expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["created", "status", "edit"]);
+    await expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["edit", "status", "created"]);
 
-    const edit = trailRows(canvasElement)[2]!;
+    const edit = trailRows(canvasElement)[0]!;
     await expect(edit).toHaveTextContent("10 → 12");
     await expect(edit).toHaveTextContent("Edited");
     // The status move is drawn on the status row, not on the edit — an edit keeps its status.
@@ -144,7 +165,7 @@ export const AnEditMadeNowSaysWhatChanged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(4));
-    const edit = trailRows(canvasElement)[3]!;
+    const edit = trailRows(canvasElement)[0]!;
 
     await expect(edit).toHaveAttribute("data-kind", "edit");
     await expect(within(edit).getByTestId("restock-timeline-4-change-line-74")).toHaveTextContent("Beras Pandan Wangi 5kg · 5 → 6 pcs");

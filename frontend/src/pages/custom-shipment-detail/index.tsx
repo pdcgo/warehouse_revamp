@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Flex, Heading, Icon, IconButton, Spacer, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
+import { ReferencePills } from "../../components/chrome/CopyPill";
 
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -82,37 +83,45 @@ export function CustomShipmentDetailPage() {
   return (
     <Stack gap="section" data-testid="custom-shipment-detail-page">
       {isMobile ? (
-        <Flex align="center" gap="2">
-          <IconButton size="xs" variant="ghost" aria-label={t("customShipment.detail.back")} data-testid="custom-shipment-back" onClick={back}>
-            <Icon as={ArrowLeft} boxSize="4" />
-          </IconButton>
-          <Heading size="md" data-testid="custom-shipment-title">
-            #{shipment.id.toString()}
-          </Heading>
-          <Box data-testid="custom-shipment-detail-status">
-            <CustomShipmentStatusBadge status={shipment.status} />
-          </Box>
-          <CustomShipmentKindBadge kind={shipment.kind} />
-          <Spacer />
-          <SellingCustomShipmentActions shipment={shipment} variant="menu" />
-        </Flex>
+        <Stack gap="2">
+          <Flex align="center" gap="2">
+            <IconButton size="xs" variant="ghost" aria-label={t("customShipment.detail.back")} data-testid="custom-shipment-back" onClick={back}>
+              <Icon as={ArrowLeft} boxSize="4" />
+            </IconButton>
+            <Heading size="md" data-testid="custom-shipment-title">
+              #{shipment.id.toString()}
+            </Heading>
+            <Box data-testid="custom-shipment-detail-status">
+              <CustomShipmentStatusBadge status={shipment.status} />
+            </Box>
+            <CustomShipmentKindBadge kind={shipment.kind} />
+            <Spacer />
+            <SellingCustomShipmentActions shipment={shipment} variant="menu" />
+          </Flex>
+          {/* The resi as a pill under the title, over what follows (owner, 2026-12-21, a-detail-shows-its-references-as-pills). */}
+          <ReferencePills resi={shipment.resi} resiTestId="custom-shipment-resi" />
+        </Stack>
       ) : (
         <>
           <Button size="xs" variant="ghost" alignSelf="flex-start" data-testid="custom-shipment-back" onClick={back}>
             <Icon as={ArrowLeft} boxSize="4" />
             {t("customShipment.detail.back")}
           </Button>
-          <Flex align="center" gap="card" wrap="wrap">
-            <Heading size="md" data-testid="custom-shipment-title">
-              {t("customShipment.detail.title", { id: shipment.id.toString() })}
-            </Heading>
-            <Box data-testid="custom-shipment-detail-status">
-            <CustomShipmentStatusBadge status={shipment.status} />
-          </Box>
-            <CustomShipmentKindBadge kind={shipment.kind} />
-            <Spacer />
-            <SellingCustomShipmentActions shipment={shipment} variant="buttons" />
-          </Flex>
+          <Stack gap="3">
+            <Flex align="center" gap="card" wrap="wrap">
+              <Heading size="md" data-testid="custom-shipment-title">
+                {t("customShipment.detail.title", { id: shipment.id.toString() })}
+              </Heading>
+              <Box data-testid="custom-shipment-detail-status">
+              <CustomShipmentStatusBadge status={shipment.status} />
+            </Box>
+              <CustomShipmentKindBadge kind={shipment.kind} />
+              <Spacer />
+              <SellingCustomShipmentActions shipment={shipment} variant="buttons" />
+            </Flex>
+            {/* The resi as a pill under the title, over what follows (owner, 2026-12-21, a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={shipment.resi} resiTestId="custom-shipment-resi" />
+          </Stack>
         </>
       )}
 

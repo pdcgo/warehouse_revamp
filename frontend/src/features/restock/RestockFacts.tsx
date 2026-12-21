@@ -1,13 +1,22 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Flex, HStack, SimpleGrid, Separator, Stack, StackSeparator, Text } from "@chakra-ui/react";
-import { CalendarPlus, HandCoins, ImageIcon, PackageOpen, Store, Truck, type LucideIcon } from "lucide-react";
+import { Box, Flex, HStack, SimpleGrid, Separator, Stack, StackSeparator, Text } from "@chakra-ui/react";
+import {
+  CalendarPlus,
+  HandCoins,
+  ImageIcon,
+  PackageOpen,
+  Store,
+  Truck,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { committedValue, courierCharge, goodsTotal } from "./summary";
 import { PhotoView } from "./PhotoView";
 import { ReceiptPhoto } from "./ReceiptPhoto";
 import { useFinancialAccount } from "../financialAccount/queries";
+import { AccountCard } from "../financialAccount/AccountCard";
 import { useShipmentChannelsByIds } from "../shipment/queries";
 import { paymentTypeLabel } from "../../components/pickers/PaymentTypeSelect";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
@@ -47,6 +56,7 @@ export function DeliveryFacts({
   narrow = false,
   asList = false,
   withCourierCharge = false,
+  courierChargeFirst = false,
   courierCharge,
 }: {
   request: RestockRequest;
@@ -72,11 +82,18 @@ export function DeliveryFacts({
    */
   withCourierCharge?: boolean;
   courierCharge?: ReactNode;
+  /**
+   * The charge as the FIRST fact rather than after the courier — the selling team's phone, where it is read before
+   * anything else about the box (owner, 2026-12-21, the-phones-ongkir-cod-leads-the-delivery-tab).
+   */
+  courierChargeFirst?: boolean;
 }) {
   const { t } = useTranslation();
   const channels = useShipmentChannelsByIds([request.shipmentId]);
 
+  const charge = { key: "charge", label: t("restock.detail.section.courier"), icon: HandCoins, value: courierCharge };
   const facts: { key: string; label: string; icon: LucideIcon; value: ReactNode }[] = [
+    ...(withCourierCharge && courierChargeFirst ? [charge] : []),
     {
       key: "party",
       label: party.label,
@@ -97,9 +114,7 @@ export function DeliveryFacts({
         </HStack>
       ),
     },
-    ...(withCourierCharge
-      ? [{ key: "charge", label: t("restock.detail.section.courier"), icon: HandCoins, value: courierCharge }]
-      : []),
+    ...(withCourierCharge && !courierChargeFirst ? [charge] : []),
     {
       key: "photo",
       label: t("restock.detail.receiptPhotoLabel"),
@@ -156,23 +171,41 @@ export function DeliveryFacts({
   );
 }
 
-/** Which account paid — the selling side's line, read from its own accounts. */
+/**
+ * WHICH ACCOUNT PAID, AS ITS IDENTITY (owner, 2026-12-21, the-paying-account-is-an-identity) — the selling side's line,
+ * read from its own accounts: a card as the restock's identity card is drawn — its kind's icon in a tile, the account's
+ * name, and under it its provider and the number's last four.
+ *
+ *   ┌──────────────────────────────────────────┐
+ *   │ [🏦]  BCA Operasional                     │
+ *   │       [BCA] •••7890                       │
+ *   └──────────────────────────────────────────┘
+ *
+ * A restock raised before paying accounts names a payment TYPE instead — read-only history, said as it was.
+ */
 function PaidFrom({ request, teamId }: { request: RestockRequest; teamId: bigint }) {
   const { t } = useTranslation();
   const account = useFinancialAccount(teamId, request.financeAccountId);
-
-  // A restock raised before paying accounts names a payment TYPE instead — read-only history.
-  const paidFrom =
-    request.financeAccountId > 0n
-      ? (account.data?.name ?? t("restock.detail.accountRef", { id: request.financeAccountId.toString() }))
-      : paymentTypeLabel(t, request.paymentType);
+  const found = account.data ?? undefined;
 
   return (
     <>
       <Fact label={t("restock.detail.paidFrom")}>
-        <Text as="span" data-testid="restock-detail-paid-from">
-          {paidFrom || "—"}
-        </Text>
+        {request.financeAccountId > 0n ? (
+          <Box mt="1">
+            <AccountCard
+              account={found}
+              name={found?.name ?? t("restock.detail.accountRef", { id: request.financeAccountId.toString() })}
+              testId="restock-detail-paid-from-card"
+              nameTestId="restock-detail-paid-from"
+              numberTestId="restock-detail-paid-from-number"
+            />
+          </Box>
+        ) : (
+          <Text as="span" data-testid="restock-detail-paid-from">
+            {paymentTypeLabel(t, request.paymentType) || "—"}
+          </Text>
+        )}
       </Fact>
 
       <Separator />
@@ -185,20 +218,29 @@ function PaidFrom({ request, teamId }: { request: RestockRequest; teamId: bigint
  * payment-is-a-receipt-on-the-right): which account — `teamId` given, the selling side — then the lines with their
  * figures held right, the total last.
  */
-export function PaymentFacts({ request, teamId }: { request: RestockRequest; teamId?: bigint }) {
+export function PaymentFacts({
+  request,
+  teamId,
+  large = false,
+}: {
+  request: RestockRequest;
+  teamId?: bigint;
+  /** A phone's Pembayaran tab: the figures a size up, the total two (owner, 2026-12-21). */
+  large?: boolean;
+}) {
   const { t } = useTranslation();
 
   return (
-    <Stack gap="2" fontSize="sm">
+    <Stack gap={large ? "3" : "2"} fontSize="sm">
       {teamId !== undefined && <PaidFrom request={request} teamId={teamId} />}
 
       {/* Goods + shipping = the total, and the total is what the paying account was charged. */}
-      <MoneyLine label={t("restock.detail.subtotal")} value={goodsTotal(request.items)} testId="restock-detail-subtotal" />
-      <MoneyLine label={t("restock.detail.shipping")} value={request.shipmentCost} testId="restock-detail-shipping" />
+      <MoneyLine label={t("restock.detail.subtotal")} value={goodsTotal(request.items)} large={large} testId="restock-detail-subtotal" />
+      <MoneyLine label={t("restock.detail.shipping")} value={request.shipmentCost} large={large} testId="restock-detail-shipping" />
       <Separator />
-      <Flex justify="space-between" gap="3" fontWeight="bold">
+      <Flex justify="space-between" align="center" gap="3" fontWeight="bold">
         <Text>{t("restock.detail.total")}</Text>
-        <Text whiteSpace="nowrap" data-testid="restock-detail-total">
+        <Text whiteSpace="nowrap" fontSize={large ? "lg" : undefined} data-testid="restock-detail-total">
           {formatRupiahNumber(committedValue(request))}
         </Text>
       </Flex>
@@ -216,7 +258,8 @@ export function CourierChargeFacts({
   slipUrl,
 }: {
   request: RestockRequest;
-  owed: string;
+  /** Who owes it to whom, small under it — left out on the selling team's phone (owner, 2026-12-21). */
+  owed?: string;
   /** The slip's link — "" when the restock kept no photo of it (or it has not been read yet). */
   slipUrl: string;
 }) {
@@ -249,19 +292,21 @@ export function CourierChargeFacts({
           testId="restock-detail-courier-photo"
         />
       )}
-      <Text fontSize="xs" color="fg.muted" data-testid="restock-detail-courier-charge-owed">
-        {owed}
-      </Text>
+      {owed && (
+        <Text fontSize="xs" color="fg.muted" data-testid="restock-detail-courier-charge-owed">
+          {owed}
+        </Text>
+      )}
     </Stack>
   );
 }
 
 // A receipt line: the label on the left, the figure held right.
-function MoneyLine({ label, value, testId }: { label: string; value: number; testId: string }) {
+function MoneyLine({ label, value, large = false, testId }: { label: string; value: number; large?: boolean; testId: string }) {
   return (
-    <Flex justify="space-between" gap="3">
+    <Flex justify="space-between" align="center" gap="3">
       <Text color="fg.muted">{label}</Text>
-      <Text whiteSpace="nowrap" data-testid={testId}>
+      <Text whiteSpace="nowrap" fontSize={large ? "md" : undefined} data-testid={testId}>
         {formatRupiahNumber(value)}
       </Text>
     </Flex>

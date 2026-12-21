@@ -1,10 +1,9 @@
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Flex, HStack, Heading, Icon, IconButton, Span, Stack } from "@chakra-ui/react";
+import { Flex, HStack, Heading, Icon, IconButton, Stack } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
 import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
-import { CopyText } from "../../../components/chrome/CopyText";
 
 // A TRANSFER PAGE'S TITLE ROW — the restock page's shape (RestockTitleRow), led by the transfer's NUMBER: it has one from
 // the start, while the tracking number exists only once the box is shipped. That one sits under it, to copy:
@@ -34,7 +33,6 @@ export function TransferTitleRow({
   badgesUnder?: boolean;
 }) {
   const { t } = useTranslation();
-  const receipt = transfer.receipt.trim();
   const id = (base: string) => (stuck ? undefined : base);
   const back = t("warehouseTransfer.detail.back");
 
@@ -60,16 +58,6 @@ export function TransferTitleRow({
           {!badgesUnder && badges}
         </HStack>
 
-        {receipt !== "" && (
-          <HStack gap="1.5" fontSize="sm" color="fg.muted" minW="0">
-            <Span fontSize="xs" flexShrink={0}>
-              {t("restock.table.receiptLabel")}
-            </Span>
-            <Box minW="0" data-testid={id("transfer-detail-tracking")}>
-              <CopyText value={receipt} mono maxW={stuck ? "12rem" : "full"} testId={id("transfer-detail-tracking-copy")} />
-            </Box>
-          </HStack>
-        )}
 
         {badgesUnder && (
           <HStack gap="2" wrap="wrap">

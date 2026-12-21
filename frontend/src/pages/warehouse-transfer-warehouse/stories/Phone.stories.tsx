@@ -11,8 +11,9 @@ import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from ".
 // TRANSFER WAREHOUSE ON A PHONE (the-transfer-lists-read-as-blocks-on-a-phone, accepted 2026-11-14) — below `md` the
 // queue stops drawing its table. The block is the restock INBOUND block's shape: number · status; when; whose goods and
 // who opened them, with the Root badge (the-inbound-row-says-who-and-when); the other end; the courier and the tracking
-// number — the other warehouse in their place until it ships; what is in it. HELD, it is selected for the card over the
-// blocks; its own acts are on the transfer's page, which a tap opens. No values — the goods are a selling team's.
+// number — the other warehouse in their place until it ships; what is in it. TAPPED, it is selected for the card over
+// the blocks; HELD, it opens the transfer's page, where its own acts are
+// (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open). No values — the goods are a selling team's.
 //
 // At the 390px it was accepted at, and at 320px. The page's other stories are grouped by the part of the screen they are
 // about; what they share is ./kit.tsx.
@@ -73,28 +74,28 @@ export const Incoming: Story = {
   },
 };
 
-// A TAP OPENS THE TRANSFER.
+// A HOLD OPENS THE TRANSFER.
 export const TheBlockOpensTheTransfer: Story = {
-  name: "A block opens the transfer",
+  name: "A hold opens the transfer",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-other-601"));
+    await holdCard(canvas.getByTestId("transfer-row-601"));
     await canvas.findByTestId("at-transfer-detail");
   },
 };
 
-// ── Held, a card is selected (a-held-card-is-selected) ──────────────────────────────────────────────────────────────
+// ── Tapped, a card is selected (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) ─────────────────────
 
-// HELD, A CARD IS SELECTED — then a tap puts another in or lets it go, and nothing opens its transfer. The card over the
-// blocks opens one pick list for them all.
+// TAPPED, A CARD IS SELECTED — another tap puts another in or lets it go, and nothing opens its transfer. The card over
+// the blocks opens one pick list for them all.
 export const HeldIsSelected: Story = {
-  name: "Held, a card is selected",
+  name: "Tapped, a card is selected",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("transfer-bulk-hint")).toHaveTextContent(/^Hold the transfers just opened/);
-    await holdCard(canvas.getByTestId("transfer-row-601"));
+    await expect(canvas.getByTestId("transfer-bulk-hint")).toHaveTextContent(/^Tap the transfers just opened/);
+    await userEvent.click(canvas.getByTestId("transfer-other-601"));
     await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
     await userEvent.click(canvas.getByTestId("transfer-row-609"));
     await expect(canvas.getByTestId("transfer-bulk-count")).toHaveTextContent("2");
@@ -108,30 +109,31 @@ export const HeldIsSelected: Story = {
   },
 };
 
-// ONE THAT CANNOT BE SELECTED SAYS WHY, held or tapped.
+// ONE THAT CANNOT BE SELECTED SAYS WHY when tapped — and opens nothing.
 export const HeldButNotSelectable: Story = {
   name: "One that cannot be selected says why",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await holdCard(canvas.getByTestId("transfer-row-607"));
+    await userEvent.click(canvas.getByTestId("transfer-row-607"));
     await toastSays("Only transfers just opened can be selected to pick.");
     await expect(canvas.getByTestId("transfer-row-607")).not.toHaveAttribute("data-picked");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 
-// LET GO BY A SECOND HOLD — and with none selected, a tap opens the transfer again.
+// LET GO BY A SECOND TAP — and a hold still opens the transfer, picked or not.
 export const LetGoTapsOpenAgain: Story = {
-  name: "Let go, a tap opens again",
+  name: "Let go by a second tap, a hold opens",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await holdCard(canvas.getByTestId("transfer-row-601"));
+    await userEvent.click(canvas.getByTestId("transfer-row-601"));
     await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
-    await holdCard(canvas.getByTestId("transfer-row-601"));
+    await userEvent.click(canvas.getByTestId("transfer-row-601"));
     await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("data-picked"));
-    await userEvent.click(canvas.getByTestId("transfer-other-601"));
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+    await holdCard(canvas.getByTestId("transfer-row-601"));
     await canvas.findByTestId("at-transfer-detail");
   },
 };

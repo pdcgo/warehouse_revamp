@@ -15,9 +15,10 @@ function rectOf(root: HTMLElement, testId: string): DOMRect {
  * - `below` — the stacked layout: under the products, as wide as they are, and above the note (the nav's order);
  * - `other` — anything else, which no layout should draw.
  */
-export function kirimanPlacement(root: HTMLElement): "beside" | "below" | "other" {
+export function kirimanPlacement(root: HTMLElement, lead = "restock-detail-info"): "beside" | "below" | "other" {
   const products = rectOf(root, "restock-detail-products");
-  const info = rectOf(root, "restock-detail-info");
+  // The info column's FIRST card — Kiriman on the warehouse's page; the selling page passes its Pembayaran.
+  const info = rectOf(root, lead);
   const note = rectOf(root, "restock-detail-note-section");
 
   if (info.left >= products.right && Math.abs(info.top - products.top) < 1) return "beside";

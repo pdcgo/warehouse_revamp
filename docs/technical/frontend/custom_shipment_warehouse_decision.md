@@ -226,6 +226,8 @@ on it says so (`handoverCost`, `conflict: true`).
 | a tap | opens the parcel; the ⋯ a bottom sheet |
 | pinned by | *…/Custom Shipments/List/Phone* |
 
+🔄 *(2026-12-21)* **A tap picks the card and a hold opens the parcel** ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)).
+
 ## an-incoming-parcel-is-counted-in-on-its-own-page
 
 > Owner, 2026-12-19 — as understood: start the warehouse's accept screen for a custom shipment.

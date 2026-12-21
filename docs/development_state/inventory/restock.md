@@ -1,5 +1,16 @@
 # Development state — inventory / restock
 
+✅ **2026-12-21: the selling team's restock list, page and reshipping form reworked** — screens only, no backend. The
+list: the number first, the warehouse a `TeamPill`, Tag and the two people behind Filter, the statistics' count then
+badges; on a phone the warehouse's card (`SellingRestockPhoneBlock`), a tap opening and a hold opening the acts as a
+sheet. The page: *Restok #id* as the title with the order id and resi as `ReferencePills` under it; Pembayaran over
+Kiriman with Ongkir COD between, a tab of its own on a phone; Resolusi a timeline over its buttons, a new settle dialog;
+every timeline newest first with `DateSortToggle`. Phone acts are drawers. The warehouse's phone cards (restock,
+transfer, custom shipment) are picked by a tap and opened by a hold. The decisions are indexed at the foot of
+[restock_decision.md](../../technical/frontend/restock_decision.md#the-selling-restock-list-reads-as-the-warehouses) and of
+[context_decision.md](../../technical/frontend/context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open).
+Left over: `ProductLinesDialog`'s `identity` prop (and `RestockItemsCell`'s) has no caller since the dialogs are titled.
+
 ✅ **2026-12-19: the warehouse's restock page, Terima and Cetak on a phone** — screens only, no backend. The acts are at the
 foot of the screen (`restock-detail-foot`, Produk tab only), each tab's own button too, and the page has no tab bar; the
 badges are beside the resi; Terima's confirm is a drawer. The rules are every screen's

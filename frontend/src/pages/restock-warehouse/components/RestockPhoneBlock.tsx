@@ -26,8 +26,8 @@ import { useHold } from "../../../lib/useHold";
 //   │ (Pecah Belah) (Prioritas) +2 lainnya    │
 //   ╰────────────────────────────────────────╯
 //
-// A tap opens the restock, where its acts are. HOLDING it picks it for printing, and holding it again lets it go — there
-// is no box to tick: a picked card turns pale rose with a rose edge, and the line above the list says to hold.
+// A TAP PICKS IT for printing, and another lets it go — there is no box to tick: a picked card turns pale rose with a rose
+// edge. HOLDING it opens the restock, where its acts are; the line above the list says both.
 export function RestockPhoneBlock({
   request,
   teamName,
@@ -35,7 +35,7 @@ export function RestockPhoneBlock({
   channel,
   badges,
   picked,
-  onHold,
+  onPick,
   onOpen,
 }: {
   request: RestockRequest;
@@ -46,11 +46,13 @@ export function RestockPhoneBlock({
   /** What the count found wrong, after the status. */
   badges: ReactNode;
   picked: boolean;
-  onHold: () => void;
+  /** A tap: picks it, or lets it go — or says why it cannot be picked. */
+  onPick: () => void;
+  /** A hold. */
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const hold = useHold(onHold);
+  const hold = useHold(onOpen);
 
   const id = request.id.toString();
   const receipt = request.receipt.trim();
@@ -70,7 +72,7 @@ export function RestockPhoneBlock({
         ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
         : {})}
       {...hold}
-      onClick={onOpen}
+      onClick={onPick}
     >
       <Flex align="center" gap="2" wrap="wrap">
         <Text fontWeight="bold" data-testid={`restock-open-${id}`}>

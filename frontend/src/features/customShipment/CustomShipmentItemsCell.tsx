@@ -3,12 +3,12 @@ import { Span, Stack } from "@chakra-ui/react";
 
 import { ProductLinesDialog } from "../../components/products/ProductLinesDialog";
 import type { ProductLine } from "../../components/products/ProductLinesDialog";
-import { CustomShipmentIdentityCard } from "./CustomShipmentIdentityCard";
 import type { CustomShipment } from "./customShipments";
 
 /**
  * A list row's products, as the restock lists draw theirs (RestockItemsCell): how many and how many pieces, then the
- * first SKU — more than one opens the whole list in a dialog, under the parcel's identity card.
+ * first SKU — more than one opens the whole list in a dialog titled with the parcel's number (no identity card: the title
+ * names it — owner, 2026-12-21).
  */
 export function CustomShipmentItemsCell({ shipment, picturesFor }: { shipment: CustomShipment; picturesFor?: bigint }) {
   const { t } = useTranslation();
@@ -38,7 +38,7 @@ export function CustomShipmentItemsCell({ shipment, picturesFor }: { shipment: C
           lines={lines}
           showPrices={false}
           picturesFor={picturesFor}
-          identity={<CustomShipmentIdentityCard shipment={shipment} testId={`custom-shipment-items-identity-${shipment.id}`} />}
+          title={t("customShipment.itemsTitle", { id: shipment.id.toString() })}
           label={t("customShipment.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId={`custom-shipment-items-${shipment.id}-lines`}
         />

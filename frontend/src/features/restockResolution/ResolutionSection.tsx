@@ -1,8 +1,40 @@
 import { useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Alert, Badge, Box, Button, Field, Flex, HStack, Icon, Link, Menu, Portal, Separator, Span, Stack, Text, Textarea } from "@chakra-ui/react";
-import { BadgeCheck, ChevronDown, HandCoins, PackagePlus, Truck, Undo2 } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  CloseButton,
+  Drawer,
+  Field,
+  Flex,
+  HStack,
+  Icon,
+  Menu,
+  Portal,
+  Span,
+  Stack,
+  Text,
+  Textarea,
+  Timeline,
+} from "@chakra-ui/react";
+import {
+  BadgeCheck,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  HandCoins,
+  ListPlus,
+  ListX,
+  PackagePlus,
+  TagsIcon,
+  TriangleAlert,
+  Truck,
+  Undo2,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -16,7 +48,15 @@ import { useShipmentChannelsByIds } from "../shipment/queries";
 import { useCustomShipment } from "../customShipment/queries";
 import { CustomShipmentStatusBadge } from "../customShipment/CustomShipmentBadges";
 import { customShipmentPath } from "../customShipment/customShipments";
-import { brokenTotal } from "../restock/restockTags";
+import { PROBLEM_TAG_NAMES, brokenTotal, tagsOfRequest } from "../restock/restockTags";
+import { RestockTagChip } from "../restock/RestockTagChips";
+import { RestockIdentityCard } from "../restock/RestockIdentityCard";
+import { AccountCard } from "../financialAccount/AccountCard";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
+import { LIFTS } from "../../lib/motion";
+import { CopyText } from "../../components/chrome/CopyText";
+import { BrandLogo, courierLogo } from "../../components/badges/BrandLogo";
+import type { FinancialAccount } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
@@ -42,6 +82,10 @@ import {
 } from "./resolutions";
 import { useInboundParcelsById, useRecordResolution, useSettleRestock } from "./queries";
 import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
+import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
+import { CENTRED, LAST_GAP, StepLines } from "../restock/RestockTimeline";
+import { type DateOrder, inDateOrder } from "../../components/chrome/DateSortToggle";
+import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 
 const MAX_NOTE = 200;
 
@@ -90,7 +134,16 @@ export function InboundStatusBadge({ status }: { status: InboundParcel["status"]
 // No units on a row (🔄 B): the restock is settled when the seller says so, and then its problem tags come off. A SETTLED
 // restock keeps *Catat Resolusi* (🔄 A, unlike the prototype's draw: a late refund still reaches its account) and stays
 // settled; only *Tandai Selesai* goes (the server refuses a second settle).
-export function ResolutionSection({ request, teamId }: { request: RestockRequest; teamId: bigint }) {
+export function ResolutionSection({
+  request,
+  teamId,
+  order = "newest",
+}: {
+  request: RestockRequest;
+  teamId: bigint;
+  /** The rows' date order — the newest first unless the page's toggle turns it over (DateSortToggle). */
+  order?: DateOrder;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,6 +151,8 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
   const writable = useCanWrite();
   const settle = useSettleRestock();
   const [dialog, setDialog] = useState<"" | "refund" | "settle">("");
+  // ON A PHONE CATAT RESOLUSI OPENS ITS TYPES FROM THE BOTTOM (owner, 2026-12-21) — every act on a phone is a drawer.
+  const [sheet, setSheet] = useState(false);
 
   const rows = resolutionsOf(request);
   const settled = settlementOf(request);
@@ -131,70 +186,48 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
     }
   }
 
+  // By date, the newest first unless the page's toggle turns it over (owner, 2026-12-21).
+  const ordered = inDateOrder(
+    [...rows].sort((x, y) => (x.createdAtUnix === y.createdAtUnix ? Number(x.id - y.id) : Number(x.createdAtUnix - y.createdAtUnix))),
+    order,
+  );
+  const [measure, wide] = useWideTimeline<HTMLDivElement>();
+
   // Closing, the record menu lets go of the focus — a dialog an item opens gives it back to Record Resolution (#246).
   const letGo = useClosingMenuLetsGoOfTheFocus();
 
   return (
-    <Stack gap="card" data-testid="resolution-section">
-      {writable && (
-        <Flex gap="2" wrap="wrap" justify={isMobile ? "stretch" : "flex-end"} data-testid="resolution-actions">
-          <Menu.Root onOpenChange={letGo.onOpenChange}>
-            <Menu.Trigger asChild>
-              <Button size="xs" colorPalette="brand" flex={isMobile ? "1" : undefined} data-testid="resolution-record">
-                <Icon as={PackagePlus} boxSize="4" />
-                {t("restockResolution.record")}
-                <Icon as={ChevronDown} boxSize="3.5" />
-              </Button>
-            </Menu.Trigger>
-            <Portal>
-              <Menu.Positioner>
-                <Menu.Content ref={letGo.contentRef} data-testid="resolution-record-menu">
-                  {typesFor(lost).map((type) => {
-                    const disabled = type === "RETURN" && !returnable;
-                    return (
-                      <Menu.Item
-                        key={type}
-                        value={type}
-                        disabled={disabled}
-                        data-testid={`resolution-record-${TYPE_LOOK[type].slug}`}
-                        onSelect={disabled ? undefined : () => pick(type)}
-                      >
-                        <Icon as={TYPE_LOOK[type].icon} boxSize="4" />
-                        <Stack gap="0">
-                          <Span>{t(`restockResolution.menu.${TYPE_LOOK[type].slug}`)}</Span>
-                          <Span fontSize="xs" color="fg.muted">
-                            {disabled ? t("restockResolution.menu.returnNone") : t(`restockResolution.menu.${TYPE_LOOK[type].slug}Hint`)}
-                          </Span>
-                        </Stack>
-                      </Menu.Item>
-                    );
-                  })}
-                </Menu.Content>
-              </Menu.Positioner>
-            </Portal>
-          </Menu.Root>
-          {!settled && (
-            <Button size="xs" variant="outline" flex={isMobile ? "1" : undefined} data-testid="resolution-settle" onClick={() => setDialog("settle")}>
-              <Icon as={BadgeCheck} boxSize="4" />
-              {t("restockResolution.settle")}
-            </Button>
-          )}
-        </Flex>
-      )}
+    <Stack gap="card" flex={isMobile ? "1" : undefined} minW="0" data-testid="resolution-section">
 
       {settled && (
-        <Alert.Root status="success" data-testid="resolution-settled">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t("restockResolution.settled.title")}</Alert.Title>
-            <Alert.Description title={formatUnixDateTimeShortHover(settled.settledAtUnix)}>
-              {t(lost ? "restockResolution.settled.bodyLost" : "restockResolution.settled.body", {
-                name: nameOf(settled.settledByUserId),
-                when: formatUnixDateTimeShort(settled.settledAtUnix),
-              })}
-            </Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
+        // ONE LINE (owner, 2026-12-21, the-settled-mark-is-one-line): the check and *Selesai* in the success tone, who and
+        // when after them; what settling did is the line's hover.
+        <Flex
+          align="center"
+          gap="2"
+          wrap="wrap"
+          px="3"
+          py="2"
+          rounded="l2"
+          bg="success.subtle"
+          fontSize="sm"
+          title={t(lost ? "restockResolution.settled.bodyLost" : "restockResolution.settled.body", {
+            name: nameOf(settled.settledByUserId),
+            when: formatUnixDateTimeShort(settled.settledAtUnix),
+          })}
+          data-testid="resolution-settled"
+        >
+          <Icon as={CircleCheck} boxSize="4" color="success.fg" flexShrink={0} />
+          <Text fontWeight="bold" color="success.fg">
+            {t("restockResolution.settled.title")}
+          </Text>
+          <Text color="fg.muted" minW="0" title={formatUnixDateTimeShortHover(settled.settledAtUnix)}>
+            {t("restockResolution.settled.line", {
+              name: nameOf(settled.settledByUserId),
+              when: formatUnixDateTimeShort(settled.settledAtUnix),
+            })}
+          </Text>
+        </Flex>
       )}
 
       {rows.length === 0 ? (
@@ -202,18 +235,135 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
           {t(lost ? "restockResolution.emptyLost" : "restockResolution.empty")}
         </Text>
       ) : (
-        <Stack gap="0" separator={<Separator />} data-testid="resolution-rows">
-          {rows.map((row) => (
-            <ResolutionRow
-              key={row.id.toString()}
-              row={row}
-              teamId={teamId}
-              parcel={parcels.get(row.customShipmentId.toString())}
-              accountName={accounts.data?.get(row.financeAccountId.toString())?.name}
-              by={nameOf(row.createdByUserId)}
-            />
-          ))}
-        </Stack>
+        // A TIMELINE, AS THE NOTES ARE (owner, 2026-12-21, the-resolutions-are-a-timeline-over-their-buttons): each step its
+        // type's icon, its date and who recorded it (TimelineHead), then a grey card with what it was — in the date order
+        // the section's toggle picks.
+        <Box ref={measure} minW="0">
+          <Timeline.Root size="lg" variant="subtle" css={LAST_GAP} data-testid="resolution-rows">
+            {ordered.map((row, i) => (
+              <ResolutionRow
+                key={row.id.toString()}
+                row={row}
+                teamId={teamId}
+                parcel={parcels.get(row.customShipmentId.toString())}
+                account={accounts.data?.get(row.financeAccountId.toString())}
+                actor={actors.data?.get(row.createdByUserId.toString())}
+                first={i === 0}
+                last={i === ordered.length - 1}
+                wide={wide}
+              />
+            ))}
+          </Timeline.Root>
+        </Box>
+      )}
+
+      {/* THE BUTTONS UNDER THE LIST, the page's size (owner, 2026-12-21). ON A PHONE, at the foot of the screen, two
+          halves named in a word — *Catat* and *Selesai* (owner, 2026-12-21). */}
+      {writable && isMobile && (
+        <PhoneFoot testId="resolution-foot">
+          <HStack gap="2" data-testid="resolution-actions">
+            <Button size="md" colorPalette="brand" flex="1" data-testid="resolution-record" onClick={() => setSheet(true)}>
+              <Icon as={PackagePlus} boxSize="4" />
+              {t("restockResolution.recordShort")}
+            </Button>
+            {!settled && (
+              <Button size="md" variant="outline" flex="1" data-testid="resolution-settle" onClick={() => setDialog("settle")}>
+                <Icon as={BadgeCheck} boxSize="4" />
+                {t("restockResolution.settleShort")}
+              </Button>
+            )}
+          </HStack>
+        </PhoneFoot>
+      )}
+      {writable && !isMobile && (
+        <Flex gap="2" wrap="wrap" justify="flex-end" data-testid="resolution-actions">
+          {(
+            <Menu.Root onOpenChange={letGo.onOpenChange}>
+              <Menu.Trigger asChild>
+                <Button size="md" colorPalette="brand" data-testid="resolution-record">
+                  <Icon as={PackagePlus} boxSize="4" />
+                  {t("restockResolution.record")}
+                  <Icon as={ChevronDown} boxSize="3.5" />
+                </Button>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  {/* As narrow as its words allow — each hint wraps under its name (owner, 2026-12-21). */}
+                  <Menu.Content ref={letGo.contentRef} maxW="18rem" data-testid="resolution-record-menu">
+                    {typesFor(lost).map((type) => {
+                      const disabled = type === "RETURN" && !returnable;
+                      return (
+                        <Menu.Item
+                          key={type}
+                          value={type}
+                          disabled={disabled}
+                          data-testid={`resolution-record-${TYPE_LOOK[type].slug}`}
+                          onSelect={disabled ? undefined : () => pick(type)}
+                        >
+                          <RecordOption type={type} disabled={disabled} />
+                        </Menu.Item>
+                      );
+                    })}
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+          )}
+          {!settled && (
+            <Button size="md" variant="outline" data-testid="resolution-settle" onClick={() => setDialog("settle")}>
+              <Icon as={BadgeCheck} boxSize="4" />
+              {t("restockResolution.settle")}
+            </Button>
+          )}
+        </Flex>
+      )}
+
+      {isMobile && (
+        <Drawer.Root open={sheet} onOpenChange={(e) => setSheet(e.open)} placement="bottom" lazyMount unmountOnExit>
+          <Portal>
+            <Drawer.Backdrop />
+            <Drawer.Positioner>
+              <Drawer.Content roundedTop="l3" data-testid="resolution-record-menu">
+                <Drawer.Header>
+                  <Drawer.Title>{t("restockResolution.record")}</Drawer.Title>
+                </Drawer.Header>
+                <Drawer.CloseTrigger asChild>
+                  <CloseButton size="sm" />
+                </Drawer.CloseTrigger>
+                <Drawer.Body pt="0">
+                  <Stack gap="0">
+                    {typesFor(lost).map((type) => {
+                      const disabled = type === "RETURN" && !returnable;
+                      return (
+                        <Button
+                          key={type}
+                          variant="ghost"
+                          justifyContent="flex-start"
+                          textAlign="start"
+                          w="full"
+                          h="auto"
+                          minH="11"
+                          px="2"
+                          py="2"
+                          gap="3"
+                          disabled={disabled}
+                          data-testid={`resolution-record-${TYPE_LOOK[type].slug}`}
+                          onClick={() => {
+                            if (disabled) return;
+                            setSheet(false);
+                            pick(type);
+                          }}
+                        >
+                          <RecordOption type={type} disabled={disabled} />
+                        </Button>
+                      );
+                    })}
+                  </Stack>
+                </Drawer.Body>
+              </Drawer.Content>
+            </Drawer.Positioner>
+          </Portal>
+        </Drawer.Root>
       )}
 
       {dialog === "refund" && <RefundDialog request={request} teamId={teamId} onClose={() => setDialog("")} />}
@@ -222,27 +372,142 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
           open
           onOpenChange={(o) => !o && setDialog("")}
           destructive={false}
+          sheetOnPhone
           title={t("restockResolution.settleDialog.title", { id: request.id.toString() })}
-          message={t(lost ? "restockResolution.settleDialog.messageLost" : "restockResolution.settleDialog.message")}
           confirmLabel={t("restockResolution.settle")}
           dismissLabel={t("common.cancel")}
           onConfirm={confirmSettle}
         >
-          <Stack gap="2" data-testid="resolution-settle-notes">
-            {rows.length === 0 && (
-              <Text fontSize="sm" color="warning.fg" data-testid="resolution-settle-none">
-                {t("restockResolution.settleDialog.none")}
-              </Text>
-            )}
-            {open > 0 && (
-              <Text fontSize="sm" color="warning.fg" data-testid="resolution-settle-open">
-                {t("restockResolution.settleDialog.onTheWay", { count: open })}
-              </Text>
-            )}
-          </Stack>
+          <SettleBody request={request} rows={rows} onTheWay={open} lost={lost} />
         </ConfirmDialog>
       )}
     </Stack>
+  );
+}
+
+// TANDAI SELESAI, AS THE OTHER ACTS' DIALOGS (owner, 2026-12-21, the-settle-dialog-says-what-it-does): the restock's card,
+// what was recorded, then what settling does — each a line with its icon — and a grey warning when nothing is recorded or a
+// reshipping is still on its way.
+//
+//   ╭ ▤ JNE0123456789 ⧉                    [Diterima] ╮
+//   Resolusi tercatat
+//   ┌ [Refund] ×1 · Rp 65.000                         ┐
+//   └ [Kirim Ulang] ×1                                ┘
+//   Yang terjadi
+//   🏷 Tag dilepas  [🔒 Barang kurang] [🔒 Barang rusak]
+//   ☰ Restok keluar dari daftar masalah
+//   ＋ Resolusi berikutnya masih bisa dicatat
+//   ⚠ 1 kiriman ulang masih dalam perjalanan · Gudang tetap menerimanya saat tiba.
+function SettleBody({
+  request,
+  rows,
+  onTheWay,
+  lost,
+}: {
+  request: RestockRequest;
+  rows: RestockResolution[];
+  onTheWay: number;
+  lost: boolean;
+}) {
+  const { t } = useTranslation();
+  const problemNames: string[] = Object.values(PROBLEM_TAG_NAMES);
+  const problemTags = tagsOfRequest(request).filter((tag) => tag.type === "SYSTEM" && problemNames.includes(tag.name));
+  const kinds = typesFor(lost)
+    .map((type) => {
+      const of = rows.filter((row) => row.type === type);
+      return { type, count: of.length, refund: of.reduce((sum, row) => sum + (row.refundAmount ?? 0), 0) };
+    })
+    .filter((kind) => kind.count > 0);
+
+  return (
+    <Stack gap="field" data-testid="resolution-settle-notes">
+      <RestockIdentityCard request={request} testId="resolution-settle-identity" />
+
+      {kinds.length === 0 ? (
+        <SettleWarning
+          title={t("restockResolution.settleDialog.noneTitle")}
+          line={t("restockResolution.settleDialog.noneLine")}
+          testId="resolution-settle-none"
+        />
+      ) : (
+        <Stack gap="1.5" fontSize="sm" data-testid="resolution-settle-recorded">
+          <Text fontWeight="bold">{t("restockResolution.settleDialog.recorded")}</Text>
+          <Stack gap="1.5" bg="bg.muted" rounded="l2" px="3" py="2">
+            {kinds.map((kind) => (
+              <Flex key={kind.type} align="center" gap="2" wrap="wrap" data-testid={`resolution-settle-kind-${TYPE_LOOK[kind.type].slug}`}>
+                <ResolutionTypeBadge type={kind.type} />
+                <Text color="fg.muted">×{kind.count}</Text>
+                {kind.type === "REFUND" && <Text fontWeight="bold">{formatRupiahNumber(kind.refund)}</Text>}
+              </Flex>
+            ))}
+          </Stack>
+        </Stack>
+      )}
+
+      <Stack gap="2" fontSize="sm" data-testid="resolution-settle-effects">
+        <Text fontWeight="bold">{t("restockResolution.settleDialog.effects")}</Text>
+        {problemTags.length > 0 && (
+          <Flex align="center" gap="2" wrap="wrap" data-testid="resolution-settle-tags">
+            <Icon as={TagsIcon} boxSize="4" color="fg.muted" flexShrink={0} />
+            <Text>{t("restockResolution.settleDialog.tagsOff")}</Text>
+            {problemTags.map((tag) => (
+              <RestockTagChip key={tag.id.toString()} tag={tag} testId={`resolution-settle-tag-${tag.id}`} />
+            ))}
+          </Flex>
+        )}
+        <Flex align="center" gap="2">
+          <Icon as={ListX} boxSize="4" color="fg.muted" flexShrink={0} />
+          <Text>{t(lost ? "restockResolution.settleDialog.leavesLost" : "restockResolution.settleDialog.leavesProblems")}</Text>
+        </Flex>
+        <Flex align="center" gap="2">
+          <Icon as={ListPlus} boxSize="4" color="fg.muted" flexShrink={0} />
+          <Text>{t("restockResolution.settleDialog.stillRecord")}</Text>
+        </Flex>
+      </Stack>
+
+      {onTheWay > 0 && (
+        <SettleWarning
+          title={t("restockResolution.settleDialog.onTheWayTitle", { count: onTheWay })}
+          line={t("restockResolution.settleDialog.onTheWayLine", { count: onTheWay })}
+          testId="resolution-settle-open"
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** A warning on a grey ground, as Batalkan Restok's (a-restock-cancel-warns-it-cannot-be-undone). */
+function SettleWarning({ title, line, testId }: { title: string; line: string; testId: string }) {
+  return (
+    <Alert.Root status="warning" bg="bg.muted" color="fg" data-testid={testId}>
+      <Alert.Indicator color="warning.fg">
+        <Icon as={TriangleAlert} />
+      </Alert.Indicator>
+      <Alert.Content>
+        <Alert.Title fontWeight="bold">{title}</Alert.Title>
+        <Alert.Description color="fg.muted">{line}</Alert.Description>
+      </Alert.Content>
+    </Alert.Root>
+  );
+}
+
+/** A type to record — its icon, its name, what it does (or why it cannot), and the chevron to its next step. */
+function RecordOption({ type, disabled }: { type: ResolutionType; disabled: boolean }) {
+  const { t } = useTranslation();
+  const slug = TYPE_LOOK[type].slug;
+
+  return (
+    <>
+      <Icon as={TYPE_LOOK[type].icon} boxSize="4" flexShrink={0} />
+      <Stack gap="0" flex="1" minW="0">
+        <Span>{t(`restockResolution.menu.${slug}`)}</Span>
+        <Span fontSize="xs" color="fg.muted" fontWeight="normal" whiteSpace="normal">
+          {disabled ? t("restockResolution.menu.returnNone") : t(`restockResolution.menu.${slug}Hint`)}
+        </Span>
+      </Stack>
+      {/* Each opens its next step — a form, or the refund's dialog (owner, 2026-12-21). */}
+      <Icon as={ChevronRight} boxSize="4" color="fg.muted" flexShrink={0} />
+    </>
   );
 }
 
@@ -250,86 +515,262 @@ function ResolutionRow({
   row,
   teamId,
   parcel,
-  accountName,
-  by,
+  account,
+  actor,
+  first,
+  last,
+  wide,
 }: {
   row: RestockResolution;
   teamId: bigint;
   parcel?: InboundParcel;
-  accountName?: string;
-  by: string;
+  account?: FinancialAccount;
+  actor?: PublicUser;
+  first: boolean;
+  last: boolean;
+  wide: boolean;
 }) {
   const { t } = useTranslation();
   const testId = `resolution-row-${row.id}`;
 
   return (
-    <Stack gap="1" py="3" minW="0" data-testid={testId} data-type={row.type}>
-      <Flex gap="2" align="center" wrap="wrap" minW="0">
-        <ResolutionTypeBadge type={row.type} />
-        {row.type === "REFUND" && (
-          <Text fontSize="sm" fontWeight="bold" data-testid={`${testId}-refund`}>
-            {t("restockResolution.row.refund", {
-              amount: formatRupiahNumber(row.refundAmount ?? 0),
-              account: accountName ?? t("restock.detail.accountRef", { id: row.financeAccountId.toString() }),
-            })}
-          </Text>
-        )}
-        {row.type === "RETURN" && <ReturnParcel id={row.customShipmentId} teamId={teamId} testId={`${testId}-parcel`} />}
-        {row.type === "RESHIPPING" && <InboundParcelLine parcel={parcel} testId={`${testId}-parcel`} />}
-      </Flex>
-      {row.type === "RESHIPPING" && <InboundOutcome parcel={parcel} testId={`${testId}-outcome`} />}
-      {row.note !== "" && (
-        <Text fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-note`}>
-          {row.note}
-        </Text>
-      )}
-      <Text fontSize="xs" color="fg.muted" data-testid={`${testId}-when`} title={formatUnixDateTimeShortHover(row.createdAtUnix)}>
-        {formatUnixDateTimeShort(row.createdAtUnix)}
-        {by && ` · ${by}`}
-      </Text>
-    </Stack>
+    <Timeline.Item data-testid={testId} data-type={row.type}>
+      <Timeline.Connector {...CENTRED}>
+        <StepLines first={first} last={last} />
+        <Timeline.Indicator color="fg.muted">
+          <Icon as={TYPE_LOOK[row.type].icon} boxSize="4" />
+        </Timeline.Indicator>
+      </Timeline.Connector>
+      <Timeline.Content flex="1" minW="0">
+        <Stack gap="1.5" minW="0">
+          {/* When, and who recorded it — the person's card in a popover; the "by Root team" badge on an override. */}
+          <TimelineHead
+            at={row.createdAtUnix}
+            user={actor}
+            name={actor ? undefined : t("restock.table.userRef", { id: row.createdByUserId.toString() })}
+            isOverride={row.createdByIsOverride}
+            wide={wide}
+            testId={`${testId}-when`}
+          />
+          {/* THE GREY CARD: its type, the note, then what it moved as an identity card UNDER the note, still in the grey
+              (owner, 2026-12-21, a-timelines-transaction-is-an-identity-card-under-its-note). */}
+          <Stack gap="2" bg="bg.muted" rounded="l2" px="3" py="2" minW="0" data-testid={`${testId}-card`}>
+            <Box alignSelf="flex-start">
+              <ResolutionTypeBadge type={row.type} />
+            </Box>
+            {row.note !== "" && (
+              <Text fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-note`}>
+                {row.note}
+              </Text>
+            )}
+            <ResolutionTransaction row={row} teamId={teamId} parcel={parcel} account={account} testId={testId} />
+          </Stack>
+        </Stack>
+      </Timeline.Content>
+    </Timeline.Item>
   );
 }
 
-/** A RETURN's parcel — the live outbound one, read from Kirim Paket (its step, a link to it). */
-function ReturnParcel({ id, teamId, testId }: { id: bigint; teamId: bigint; testId: string }) {
+/**
+ * WHAT A RESOLUTION MOVED, AS AN IDENTITY CARD (owner, 2026-12-21, a-timelines-transaction-is-an-identity-card-under-its-note)
+ * — white, inside its step's grey card, under the note: a REFUND's account and the amount that went into it; a RETURN's
+ * outbound parcel; a RESHIPPING's inbound parcel — each its icon in a tile, its number (a link to it) and its step, then
+ * what is in it. A refund the reader may not see the money of (a warehouse — a-warehouse-sees-no-seller-money) draws none.
+ */
+export function ResolutionTransaction({
+  row,
+  teamId,
+  parcel,
+  account,
+  testId,
+}: {
+  row: RestockResolution;
+  teamId: bigint | undefined;
+  /** A RESHIPPING's inbound parcel, once read. */
+  parcel?: InboundParcel;
+  /** A REFUND's account, once read. */
+  account?: FinancialAccount | null;
+  /** The row's test id — the card's are under it. */
+  testId: string;
+}) {
+  const { t } = useTranslation();
+
+  if (row.type === "REFUND") {
+    if (row.refundAmount === undefined) return null;
+
+    return (
+      <AccountCard
+        account={account}
+        name={account?.name ?? t("restock.detail.accountRef", { id: row.financeAccountId.toString() })}
+        ground="bg"
+        trailing={
+          <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`${testId}-refund-amount`}>
+            {formatRupiahNumber(row.refundAmount)}
+          </Text>
+        }
+        testId={`${testId}-refund`}
+        nameTestId={`${testId}-refund-account`}
+      />
+    );
+  }
+
+  if (row.customShipmentId === 0n) return null;
+  if (row.type === "RETURN") return <ReturnParcelCard id={row.customShipmentId} teamId={teamId} testId={`${testId}-parcel`} />;
+
+  return <InboundParcelCard id={row.customShipmentId} parcel={parcel} testId={`${testId}-parcel`} />;
+}
+
+/**
+ * The identity card's frame — the image in its tile, the number with its step beside it, the facts under them as
+ * badges. With `onOpen` THE WHOLE CARD OPENS IT (owner, 2026-12-21): a click or Enter anywhere on it, the hand, a chevron
+ * at its end; a badge's copy is its own click and opens nothing.
+ */
+function TransactionCard({
+  image,
+  title,
+  trailing,
+  children,
+  onOpen,
+  testId,
+}: {
+  /** What stands for it in the tile — the courier's logo, else an icon. */
+  image: ReactNode;
+  title: ReactNode;
+  trailing?: ReactNode;
+  children?: ReactNode;
+  onOpen?: () => void;
+  testId: string;
+}) {
+  return (
+    <Flex
+      align="center"
+      gap="3"
+      bg="bg"
+      borderWidth="1px"
+      borderColor="border"
+      borderRadius="l2"
+      px="3"
+      py="2.5"
+      minW="0"
+      {...(onOpen && {
+        role: "link",
+        tabIndex: 0,
+        // A CARD THAT OPENS SOMETHING LIFTS under a pointer (LIFTS; owner, 2026-12-21) — it keeps its white ground, which
+        // the grey around it would swallow, and its border darkens.
+        ...LIFTS,
+        transitionProperty: "border-color, translate, box-shadow, scale",
+        _hover: { translate: "0 -2px", shadow: "md", borderColor: "border.emphasized" },
+        _active: { translate: "0", scale: "0.99", shadow: "sm" },
+        onClick: onOpen,
+        // Enter on the card itself — never one bubbling up from its copy button.
+        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === "Enter" && e.target === e.currentTarget) onOpen();
+        },
+      })}
+      data-testid={testId}
+    >
+      <Flex boxSize="9" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
+        {image}
+      </Flex>
+      <Stack gap="1.5" minW="0" flex="1">
+        {/* The step right beside the number (owner, 2026-12-21). */}
+        <Flex align="center" gap="2" minW="0" wrap="wrap">
+          <Box minW="0">{title}</Box>
+          {trailing}
+        </Flex>
+        {children}
+      </Stack>
+      {onOpen && <Icon as={ChevronRight} boxSize="4" color="fg.muted" flexShrink={0} />}
+    </Flex>
+  );
+}
+
+/** The courier's logo as a card's image (a-marketplace-and-a-courier-carry-their-logo), else the given icon. */
+function CourierImage({ code, fallback }: { code?: string; fallback: LucideIcon }) {
+  return code && courierLogo(code) ? <BrandLogo courier={code} /> : <Icon as={fallback} boxSize="4.5" aria-hidden />;
+}
+
+/** A parcel's facts as grey badges — how many, the courier, the resi (copied on a click). */
+function ParcelBadges({ units, courier, resi, testId }: { units?: bigint; courier?: string; resi?: string; testId: string }) {
+  const { t } = useTranslation();
+  if (units === undefined && !courier && !resi) return null;
+
+  return (
+    <Flex gap="1.5" wrap="wrap" minW="0" data-testid={`${testId}-facts`}>
+      {units !== undefined && (
+        <Badge colorPalette="gray" variant="subtle" data-testid={`${testId}-units`}>
+          {t("restockResolution.row.pcs", { count: Number(units) })}
+        </Badge>
+      )}
+      {courier && (
+        <Badge colorPalette="gray" variant="subtle" data-testid={`${testId}-courier`}>
+          {courier}
+        </Badge>
+      )}
+      {resi && (
+        <Badge colorPalette="gray" variant="subtle" maxW="full" minW="0" data-testid={`${testId}-resi`}>
+          <CopyText value={resi} mono fontSize="xs" maxW="full" testId={`${testId}-resi-copy`} />
+        </Badge>
+      )}
+    </Flex>
+  );
+}
+
+/** A RETURN's parcel — the live outbound one, read from Kirim Paket: its number, its step, what is in it; a click opens it. */
+function ReturnParcelCard({ id, teamId, testId }: { id: bigint; teamId: bigint | undefined; testId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const parcel = useCustomShipment({ teamId, id });
+  const data = parcel.data;
+  const couriers = useShipmentChannelsByIds(data && data.shipmentChannelId > 0n ? [data.shipmentChannelId] : []);
+  const channel = data ? couriers.data?.get(data.shipmentChannelId.toString()) : undefined;
 
   return (
-    <HStack gap="2" wrap="wrap" minW="0" data-testid={testId}>
-      <Link fontSize="sm" fontWeight="bold" colorPalette="brand" onClick={() => navigate(customShipmentPath(id))} data-testid={`${testId}-link`}>
-        {t("restockResolution.row.returnParcel", { id: id.toString() })}
-      </Link>
-      {parcel.data && <CustomShipmentStatusBadge status={parcel.data.status} />}
-      {parcel.data && (
-        <Span fontSize="xs" color="fg.muted">
-          {t("restockResolution.row.pcs", { count: Number(parcel.data.items.reduce((s, i) => s + i.quantity, 0n)) })}
-        </Span>
+    <TransactionCard
+      image={<CourierImage code={channel?.code} fallback={Undo2} />}
+      testId={testId}
+      onOpen={() => navigate(customShipmentPath(id))}
+      title={
+        <Text fontSize="sm" fontWeight="bold" truncate data-testid={`${testId}-link`}>
+          {t("restockResolution.row.returnParcel", { id: id.toString() })}
+        </Text>
+      }
+      trailing={data && <CustomShipmentStatusBadge status={data.status} />}
+    >
+      {data && (
+        <ParcelBadges
+          units={data.items.reduce((sum, i) => sum + i.quantity, 0n)}
+          courier={channel?.name}
+          resi={data.resi}
+          testId={testId}
+        />
       )}
-    </HStack>
+    </TransactionCard>
   );
 }
 
-/** A RESHIPPING's inbound parcel — its number, its step, what is in it and how it travels. */
-export function InboundParcelLine({ parcel, testId }: { parcel?: InboundParcel; testId: string }) {
+/** A RESHIPPING's inbound parcel — its number, its step, what is in it and how it travels, Terima's count; a click opens it. */
+function InboundParcelCard({ id, parcel, testId }: { id: bigint; parcel?: InboundParcel; testId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const couriers = useShipmentChannelsByIds(parcel ? [parcel.shipmentChannelId] : []);
-  if (!parcel) return null;
-  const courier = couriers.data?.get(parcel.shipmentChannelId.toString())?.name;
+  const channel = parcel ? couriers.data?.get(parcel.shipmentChannelId.toString()) : undefined;
 
   return (
-    <HStack gap="2" wrap="wrap" minW="0" data-testid={testId}>
-      <Link fontSize="sm" fontWeight="bold" colorPalette="brand" onClick={() => navigate(inboundParcelPath(parcel.id))} data-testid={`${testId}-link`}>
-        {t("restockResolution.row.inboundParcel", { id: parcel.id.toString() })}
-      </Link>
-      <InboundStatusBadge status={parcel.status} />
-      <Span fontSize="xs" color="fg.muted">
-        {[t("restockResolution.row.pcs", { count: Number(unitsOf(parcel)) }), courier, parcel.resi].filter(Boolean).join(" · ")}
-      </Span>
-    </HStack>
+    <TransactionCard
+      image={<CourierImage code={channel?.code} fallback={Truck} />}
+      testId={testId}
+      onOpen={() => navigate(inboundParcelPath(id))}
+      title={
+        <Text fontSize="sm" fontWeight="bold" truncate data-testid={`${testId}-link`}>
+          {t("restockResolution.row.inboundParcel", { id: id.toString() })}
+        </Text>
+      }
+      trailing={parcel && <InboundStatusBadge status={parcel.status} />}
+    >
+      {parcel && <ParcelBadges units={unitsOf(parcel)} courier={channel?.name} resi={parcel.resi} testId={testId} />}
+      <InboundOutcome parcel={parcel} testId={`${testId}-outcome`} />
+    </TransactionCard>
   );
 }
 
@@ -384,6 +825,7 @@ function RefundDialog({ request, teamId, onClose }: { request: RestockRequest; t
       open
       onOpenChange={(o) => !o && onClose()}
       destructive={false}
+      sheetOnPhone
       title={t("restockResolution.refund.title", { id: request.id.toString() })}
       message={t("restockResolution.refund.message")}
       confirmLabel={t("restockResolution.refund.confirm")}

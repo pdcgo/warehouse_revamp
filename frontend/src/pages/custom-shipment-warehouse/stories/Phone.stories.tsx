@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { TAG } from "../../../../.storybook/customShipmentTagScenario";
 import { PHONE, warehouseAt } from "../../../features/customShipment/storyKit";
+import { holdCard } from "../../../lib/holdStory";
 import { LIST_META, loaded, rowIds } from "./kit";
 
 // ONE PARCEL ON THE WAREHOUSE'S PHONE (components/ParcelPhoneBlock) — the restock list's card for a parcel going out:
@@ -76,13 +77,13 @@ export const TagsUnderTheFilter: Story = {
   },
 };
 
-/** A tap opens the parcel's page. */
+/** A HOLD opens the parcel's page — a tap picks it (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open). */
 export const ATapOpensIt: Story = {
-  name: "A tap opens it",
+  name: "A hold opens it",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("custom-shipment-row-803"));
+    await holdCard(canvas.getByTestId("custom-shipment-row-803"));
     await canvas.findByTestId("custom-shipment-warehouse-page", {}, { timeout: 5000 });
   },
 };

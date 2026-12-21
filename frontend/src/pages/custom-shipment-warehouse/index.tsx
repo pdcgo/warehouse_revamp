@@ -201,8 +201,9 @@ export function CustomShipmentWarehousePage() {
       {/* THE PAGE NAMES ITSELF, on both shells (the-desktop-shell-has-no-top-bar). */}
       <Stack gap="0" data-layout={phone ? "phone" : undefined}>
         <Heading size="md">{t("customShipment.titleWarehouse")}</Heading>
-        <Text fontSize="sm" color="fg.muted">
-          {t("customShipment.subtitleWarehouse")}
+        {/* ON A PHONE ONE LINE — a shorter sentence, not the long one cut (owner, 2026-12-21, a-phone-subtitle-is-one-short-line). */}
+        <Text fontSize="sm" color="fg.muted" truncate={phone}>
+          {t(phone ? "customShipment.subtitleWarehouseShort" : "customShipment.subtitleWarehouse")}
         </Text>
       </Stack>
 
@@ -335,7 +336,7 @@ export function CustomShipmentWarehousePage() {
                   {writable && (
                     <Flex align="center" gap="1.5" color="fg.muted" data-testid="custom-shipments-hold-hint">
                       <Icon as={Info} boxSize="3.5" flexShrink={0} />
-                      <Text fontSize="xs">{t(picked.length > 0 ? "warehouseTransfer.bulk.tapHint" : "warehouseTransfer.holdHint")}</Text>
+                      <Text fontSize="xs">{t("warehouseTransfer.holdHint")}</Text>
                     </Flex>
                   )}
                   {rows.map((s) => (
@@ -348,7 +349,6 @@ export function CustomShipmentWarehousePage() {
                       courier={couriers.data?.get(s.shipmentChannelId.toString())}
                       holds={writable}
                       picked={picked.includes(s.id.toString())}
-                      selecting={picked.length > 0}
                       onPick={pickableOnPage.includes(s.id.toString()) ? () => togglePick(s.id.toString()) : undefined}
                       onOpen={() => open(s)}
                     />

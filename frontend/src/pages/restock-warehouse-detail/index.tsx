@@ -13,6 +13,7 @@ import { CourierChargeFacts, DeliveryFacts } from "../../features/restock/Restoc
 import { RestockNotes } from "../../features/restock/RestockNotes";
 import { RestockTimeline } from "../../features/restock/RestockTimeline";
 import { RestockTitleRow } from "../../features/restock/RestockTitleRow";
+import { ReferencePills } from "../../components/chrome/CopyPill";
 import { restockLabel } from "../../features/restock/restockLabel";
 import { RestockTagsBox } from "../../features/restock/RestockTagsBox";
 import { tagsOfRequest } from "../../features/restock/restockTags";
@@ -23,6 +24,7 @@ import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { Section } from "../../components/chrome/DetailSection";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { FILLS_PHONE, useHoldsPhoneFoot, useIsMobile } from "../../layouts/shell";
@@ -127,6 +129,9 @@ export function RestockWarehouseDetailPage() {
   const keys = WAREHOUSE_ORDER;
   // The phone's tab — the box first, as the page leads with it.
   const [tab, setTab] = useState<RestockSectionKey>(WAREHOUSE_ORDER[0]!);
+  // EACH TIMELINE'S DATE ORDER — the newest first until its toggle turns it over (owner, 2026-12-21).
+  const [noteOrder, setNoteOrder] = useState<DateOrder>("newest");
+  const [trailOrder, setTrailOrder] = useState<DateOrder>("newest");
   // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
   useHoldsPhoneFoot(isMobile);
   // The info on the right only where the PAGE AREA holds it beside the products (owner,
@@ -189,7 +194,6 @@ export function RestockWarehouseDetailPage() {
     <RestockTitleRow
       stuck={stuck}
       request={request}
-      withOrderId={false}
       // One or two badges sit beside the title, a phone's too — its acts are at the foot now, so the row has the room
       // (a-phone-titles-badges-sit-beside-it); they wrap under it when the title is long.
       badgesUnder={false}
@@ -228,8 +232,10 @@ export function RestockWarehouseDetailPage() {
    * panel, with no title: the lit tab over it is its name. Produk and Kiriman lie on the page
    * (a-phone-detail-pages-sections-are-not-cards); Tag, Catatan and Riwayat are in a card, which the first two draw
    * themselves (`fill`) because their buttons stay outside it, at the foot — the panel is as tall as the screen leaves it.
+   * `action` — at the right end of the section's title on a desktop; on a phone, on a row of its own over the tab's
+   * content, under the tabs (owner, 2026-12-21: the timelines' date order).
    */
-  const section = (key: RestockSectionKey, children: ReactNode, testId: string) => {
+  const section = (key: RestockSectionKey, children: ReactNode, testId: string, action?: ReactNode) => {
     const entry = restockSection(key);
 
     if (isMobile) {
@@ -245,19 +251,31 @@ export function RestockWarehouseDetailPage() {
           animationStyle="swap"
           data-testid={testId}
         >
+          {action && (
+            <Flex justify="flex-end" pb="card">
+              {action}
+            </Flex>
+          )}
           {children}
         </Flex>
       );
     }
 
     return (
-      <Section id={restockSectionDomId(key)} icon={entry.icon} title={t(entry.titleKey)} testId={testId}>
+      <Section id={restockSectionDomId(key)} icon={entry.icon} title={t(entry.titleKey)} action={action} testId={testId}>
         {children}
       </Section>
     );
   };
 
-  const title = titleRow(false);
+  // THE REFERENCES UNDER THE TITLE, OVER WHAT FOLLOWS (owner, 2026-12-21, a-detail-shows-its-references-as-pills) — pills,
+  // never part of the heading nor of the sticky bar. The warehouse's: the resi alone — the order id is the selling team's purchase term.
+  const title = (
+    <Stack gap="3" minW="0">
+      {titleRow(false)}
+      <ReferencePills resi={request.receipt} resiTestId="restock-detail-tracking" />
+    </Stack>
+  );
   // KIRIMAN — what finds the box at the door: who sent it, the courier, THE ONGKIR THIS WAREHOUSE PAID — the charge at the
   // door, its note and slip, owed back by the selling team (owner, the-warehouse-sees-the-ongkir-it-paid) — the label's
   // photo, when. The tracking number is the title.
@@ -303,12 +321,13 @@ export function RestockWarehouseDetailPage() {
   // top; this warehouse ADDS its own, badged Gudang by the server, and edits none.
   const note = section(
     "note",
-    <RestockNotes request={request} teamId={teamId} fill={isMobile} atFoot={isMobile} />,
+    <RestockNotes request={request} teamId={teamId} fill={isMobile} atFoot={isMobile} order={noteOrder} />,
     "restock-detail-note-section",
+    <DateSortToggle order={noteOrder} onChange={setNoteOrder} testId="restock-detail-note-sort" />,
   );
   // The trail, and under an edit what it changed (edits-are-in-the-same-trail) — the box's side only: no price, total,
   // supplier, store, account, Order ID or shipping (the-warehouse-reads-the-box-not-the-purchase), so no `purchase`.
-  const trail = <RestockTimeline request={request} bare teamId={teamId} />;
+  const trail = <RestockTimeline request={request} bare teamId={teamId} order={trailOrder} />;
   const timeline = section(
     "timeline",
     isMobile ? (
@@ -319,6 +338,7 @@ export function RestockWarehouseDetailPage() {
       trail
     ),
     "restock-detail-timeline-section",
+    <DateSortToggle order={trailOrder} onChange={setTrailOrder} testId="restock-detail-timeline-sort" />,
   );
 
   // ON A PHONE THE SECTIONS ARE TABS (the-phones-warehouse-restock-is-in-tabs) — the page held too much to scroll through:

@@ -88,7 +88,6 @@ export function CustomShipmentBlock({
   onOpen,
   holds = false,
   picked = false,
-  selecting = false,
   onPick,
 }: {
   shipment: CustomShipment;
@@ -98,11 +97,9 @@ export function CustomShipmentBlock({
   createdBy: string;
   courier: ShipmentChannel | undefined;
   onOpen: () => void;
-  /** Blocks are picked here at all — held, for the list's bulk card (the warehouse's queue). */
+  /** Blocks are picked here at all — by a tap, for the list's bulk card; a hold opens. */
   holds?: boolean;
   picked?: boolean;
-  /** Some block is picked, so a tap picks instead of opening. */
-  selecting?: boolean;
   /** Puts it in or lets it go — left out when it cannot be picked. */
   onPick?: () => void;
 }) {
@@ -112,7 +109,7 @@ export function CustomShipmentBlock({
     if (onPick) onPick();
     else toaster.create({ type: "info", title: t("customShipment.bulk.notPickable") });
   }
-  const hold = useHold(pick);
+  const hold = useHold(onOpen);
   const stop = (e: MouseEvent) => e.stopPropagation();
   const value = side === "selling" && shipment.kind === "SAMPLE";
   const menu = useCustomShipmentRowMenu(shipment, side);
@@ -131,7 +128,7 @@ export function CustomShipmentBlock({
         ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
         : {})}
       {...(holds ? hold : {})}
-      onClick={selecting ? pick : onOpen}
+      onClick={holds ? pick : onOpen}
     >
       <Flex align="center" gap="2" minW="0" wrap="wrap">
         <Text fontWeight="bold" flexShrink={0}>

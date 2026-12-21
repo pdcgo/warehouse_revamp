@@ -286,7 +286,14 @@
       "failed": "The export could not be finished",
       "noFile": "The export ended without a file"
     },
-    "opensInNewTab": "opens in a new tab"
+    "opensInNewTab": "opens in a new tab",
+    "dateSort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "newestLabel": "Date order: newest first, tap for oldest first",
+      "oldestLabel": "Date order: oldest first, tap for newest first",
+      "label": "Date order"
+    }
   },
   "readyLine": {
     "missing": "Not filled in:",
@@ -320,7 +327,10 @@
     "qty": "Qty",
     "unitPrice": "Unit price",
     "lineTotal": "Line total",
-    "total": "Products total"
+    "total": "Products total",
+    "products_one": "{{count}} product",
+    "products_other": "{{count}} products",
+    "units": "{{units}} pcs"
   },
   "datePicker": {
     "clear": "Clear date",
@@ -1574,7 +1584,6 @@
         "total": "Total",
         "transactionCount_one": "{{count}} transaction",
         "transactionCount_other": "{{count}} transactions",
-        "pileLine": "{{units}} pcs · {{value}}",
         "transactions": "Transactions",
         "units": "Units",
         "pcs": "{{count}} pcs",
@@ -1589,10 +1598,17 @@
         "paymentsTitle": "Transaction Value by Paying Account",
         "paymentsNone": "No restock in this status.",
         "noAccount": "No paying account",
-        "accountRef": "Account #{{id}}"
+        "accountRef": "Account #{{id}}",
+        "transactionUnit_one": "transaction",
+        "transactionUnit_other": "transactions"
       },
       "export": "Export",
-      "courierAll": "All couriers"
+      "courierAll": "All couriers",
+      "subtitle": "Restocks this team buys from suppliers, shipped to a warehouse to be received.",
+      "holdHint": "Tap a card to open it, hold it for actions",
+      "suppliersBadge_one": "{{count}} supplier",
+      "suppliersBadge_other": "{{count}} suppliers",
+      "subtitleShort": "Purchases from suppliers to a warehouse."
     },
     "searchPlaceholder": "Search restock, tracking, order or product code",
     "warehouseAll": "All warehouses",
@@ -1638,14 +1654,15 @@
       "widenDatesHint": "The figures count restocks not finished outside this range. Try widening the dates.",
       "widenDates": "Widen Dates",
       "pickAllShort": "Select all",
-      "holdHint": "Hold a card to select it",
+      "holdHint": "Tap a card to select it, hold it to open it",
       "holdNoLabels": "Only restocks that have Arrived or been Accepted can be selected to print.",
       "holdFull": "At most {{max}} restocks a print.",
-      "bulkHintHold": "Hold the restocks that have Arrived or been Accepted to select them, then print their labels together.",
+      "bulkHintHold": "Tap the restocks that have Arrived or been Accepted to select them, then print their labels together.",
       "statusNav": "Restock status",
       "productsBadge_one": "{{count}} product",
       "productsBadge_other": "{{count}} products",
-      "unitsBadge": "{{units}} pcs"
+      "unitsBadge": "{{units}} pcs",
+      "subtitleShort": "Incoming restocks to accept and shelve."
     },
     "detail": {
       "title": "Restock",
@@ -1811,15 +1828,14 @@
       "noProducts": "No products",
       "missingBadge_one": "{{count}} missing",
       "missingBadge_other": "{{count}} missing",
-      "moreSuppliers_one": "+{{count}} more supplier",
-      "moreSuppliers_other": "+{{count}} more suppliers",
       "warehouse": "Warehouse",
       "total": "Total",
       "created": "Created",
       "invoiceLabel": "Order ID",
       "receiptLabel": "Tracking",
       "doorCharge": "COD {{amount}}",
-      "doorChargeHint": "Paid by the warehouse"
+      "doorChargeHint": "Paid by the warehouse",
+      "itemsTitle": "Products of Restock #{{id}}"
     },
     "form": {
       "warehouse": "Warehouse",
@@ -1925,13 +1941,15 @@
     },
     "cancel": {
       "title": "Cancel Restock #{{id}}",
-      "message": "It is still on its way. Once cancelled it cannot be reopened.",
       "confirm": "Cancel Restock",
       "keep": "Keep Restock",
       "moneyQuestion": "Did the money come back?",
-      "moneyYes": "Yes — it was refunded",
-      "moneyNo": "No — it was not",
-      "moneyHint": "Yes puts {{amount}} back into the account that paid. No posts nothing."
+      "moneyHint": "Yes puts {{amount}} back into the account that paid. No posts nothing.",
+      "moneyYesShort": "Money Returned",
+      "moneyNoShort": "Money Not Returned",
+      "warnTitle": "A cancelled restock cannot be brought back",
+      "warnLine": "Make sure this restock is really off.",
+      "moneyPick": "Pick one below."
     },
     "receive": {
       "title": "Accept Restock",
@@ -2147,17 +2165,20 @@
         "none": "No expiry"
       }
     },
-    "createdByAll": "Anyone who raised it",
-    "acceptedByAll": "Anyone who accepted it",
     "problem": {
       "broken": "Broken",
       "missing": "Missing"
     },
     "lineSupplier": {
-      "none": "Not connected to a supplier",
+      "none": "Supplier not set",
       "noStore": "No store — bought offline",
       "unknownSupplier": "Supplier #{{id}}",
-      "unknownStore": "Store #{{id}}"
+      "unknownStore": "Store #{{id}}",
+      "notSet": "Supplier not set",
+      "deleted": "Supplier deleted",
+      "storeDeleted": "Store deleted",
+      "others_one": "{{count}} other supplier",
+      "others_other": "{{count}} other suppliers"
     },
     "supplierPicker": {
       "trigger": "Connect Supplier Channel",
@@ -2230,7 +2251,8 @@
       "keep": "Keep Waiting",
       "reason": "Why",
       "reasonPlaceholder": "e.g. the courier returned it to the sender",
-      "reasonHint": "Optional — it is kept on the restock's timeline."
+      "reasonHint": "Optional — it is kept on the restock's timeline.",
+      "statusChange": "Status changes"
     },
     "notes": {
       "title": "Restock Notes",
@@ -2298,7 +2320,9 @@
         "bySystem": "by the system"
       },
       "byApp": "Put on by the app"
-    }
+    },
+    "createdByFilter": "Created by",
+    "acceptedByFilter": "Accepted by"
   },
   "shops": {
     "title": "Shops",
@@ -5628,7 +5652,8 @@
       "shippedAt": "Shipped",
       "arrivedAt": "Arrived",
       "toWarehouse": "To warehouse",
-      "fromWarehouse": "From warehouse"
+      "fromWarehouse": "From warehouse",
+      "itemsTitle": "Products of Transfer #{{id}}"
     },
     "actions": {
       "rowMenuTitle": "Transfer #{{id}}",
@@ -5700,7 +5725,8 @@
       "awaitingShip": "Waiting to ship",
       "awaitingArrival": "On its way",
       "awaitingCount": "Waiting to be counted",
-      "noDate": "No date"
+      "noDate": "No date",
+      "title": "History"
     },
     "toast": {
       "created": "Transfer created",
@@ -5843,7 +5869,7 @@
         "reason": "Each transfer is looked up, read again and set arrived on its own: one call per transfer. It needs an RPC that looks up many tracking numbers, one that reads, and one that sets arrived, several in one call."
       }
     },
-    "holdHint": "Hold a card to select it.",
+    "holdHint": "Tap a card to select it, hold it to open it.",
     "products": {
       "title": "Products of Transfer #{{id}}",
       "intro": {
@@ -5855,18 +5881,17 @@
     "bulk": {
       "title": "Select transfers to pick at once",
       "hint": "Tick the transfers just opened to take their goods together.",
-      "hintHold": "Hold the transfers just opened to select them, then take their goods together.",
+      "hintHold": "Tap the transfers just opened to select them, then take their goods together.",
       "ofMax": "of at most {{max}}",
       "pickAll": "Select every transfer on this page that can be picked",
       "pickOne": "Select transfer #{{id}} to pick",
-      "tapHint": "Tap a card to select it or let it go.",
       "notPickable": "Only transfers just opened can be selected to pick.",
       "full": "At most {{max}} transfers a pick."
     },
     "bulkPrint": {
       "title": "Select transfers to print at once",
       "hint": "Tick the transfers that have Arrived or been Accepted to print their labels together.",
-      "hintHold": "Hold the transfers that have Arrived or been Accepted to select them, then print their labels together.",
+      "hintHold": "Tap the transfers that have Arrived or been Accepted to select them, then print their labels together.",
       "pickAll": "Select every transfer on this page that can be printed",
       "pickOne": "Select transfer #{{id}} to print",
       "notPickable": "Only transfers that have Arrived or been Accepted can be selected to print.",
@@ -5986,7 +6011,8 @@
         "done": "Done",
         "failed": "Failed"
       }
-    }
+    },
+    "subtitleShort": "Stock moving between warehouses."
   },
   "emptyHint": {
     "noMatch": "Try another word, or clear the filters.",
@@ -7320,7 +7346,7 @@
     "bulk": {
       "title": "Select parcels to pick together",
       "hint": "Tick the parcels just requested to pick their goods in one walk.",
-      "hintHold": "Hold a parcel just requested to select it, then pick their goods in one walk.",
+      "hintHold": "Tap the parcels just requested to select them, then pick their goods in one walk.",
       "pickAll": "Select every parcel on this page that can be picked",
       "pickOne": "Select parcel #{{id}} to pick",
       "notPickable": "Only a parcel just requested can be selected to pick.",
@@ -7377,7 +7403,9 @@
           "reason": "Photos are shown, not kept."
         }
       }
-    }
+    },
+    "itemsTitle": "Products of Parcel #{{id}}",
+    "subtitleWarehouseShort": "Parcels outside orders, rack to courier."
   },
   "restockResolution": {
     "title": "Resolutions",
@@ -7401,17 +7429,25 @@
     "settled": {
       "title": "Settled",
       "body": "Marked settled by {{name}} · {{when}}. Barang kurang and Barang rusak came off; the resolutions stay.",
-      "bodyLost": "Marked settled by {{name}} · {{when}}. It has left the Lost tab; the resolutions stay."
+      "bodyLost": "Marked settled by {{name}} · {{when}}. It has left the Lost tab; the resolutions stay.",
+      "line": "by {{name}} · {{when}}"
     },
     "empty": "No resolution yet. Record the supplier's refund, a return or a reshipping — then mark it settled.",
     "emptyLost": "No resolution yet. Record the refund or a reshipping — then mark it settled.",
     "settleDialog": {
       "title": "Mark Restock #{{id}} Settled?",
-      "message": "Barang kurang and Barang rusak come off this restock and it leaves the problem list. Its resolutions stay; a later one can still be recorded, and it stays settled.",
-      "messageLost": "It leaves the Lost tab. Its resolutions stay; a later one can still be recorded, and it stays settled.",
-      "none": "No resolution is recorded — it is settled with none.",
-      "onTheWay_one": "{{count}} reshipping is still on its way — the warehouse still counts it in when it arrives.",
-      "onTheWay_other": "{{count}} reshippings are still on their way — the warehouse still counts them in when they arrive."
+      "recorded": "Recorded resolutions",
+      "effects": "What happens",
+      "tagsOff": "Tags removed",
+      "leavesProblems": "The restock leaves the problem list",
+      "leavesLost": "The restock leaves the Lost tab",
+      "stillRecord": "Later resolutions can still be recorded",
+      "noneTitle": "No resolution recorded",
+      "noneLine": "This restock is settled with none.",
+      "onTheWayTitle_one": "{{count}} reshipping is still on its way",
+      "onTheWayTitle_other": "{{count}} reshippings are still on their way",
+      "onTheWayLine_one": "The warehouse still counts it in when it arrives.",
+      "onTheWayLine_other": "The warehouse still counts them in when they arrive."
     },
     "toast": {
       "settled": "Restock marked settled",
@@ -7424,7 +7460,6 @@
       "failed": "The change was not saved"
     },
     "row": {
-      "refund": "{{amount}} into {{account}}",
       "returnParcel": "Parcel #{{id}}",
       "inboundParcel": "Reshipping #{{id}}",
       "pcs": "{{count}} pcs",
@@ -7533,8 +7568,12 @@
         "warehouse": "warehouse",
         "courier": "courier"
       },
-      "pickProduct": "Search a product by name or code"
-    }
+      "pickProduct": "Search a product by name or code",
+      "subtitleShort": "Restock #{{id}} · {{supplier}}",
+      "subtitleLostShort": "Lost restock #{{id}} · {{supplier}}"
+    },
+    "recordShort": "Record",
+    "settleShort": "Settle"
   },
   "warehouseOrderDetail": {
     "section": {
@@ -7902,5 +7941,8 @@
     "open": "See the team and who made it",
     "team": "Team",
     "by": "Made by"
+  },
+  "teamPill": {
+    "open": "See the team's details"
   }
 }

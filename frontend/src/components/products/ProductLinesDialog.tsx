@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, CloseButton, Dialog, Flex, Portal, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
+import { Badge, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
+import { Boxes, Package } from "lucide-react";
 import { useProductsByIds } from "../../features/products/queries";
 import { formatRupiahNumber } from "../../lib/money";
 import { ImagePreview, type PreviewTarget } from "../feedback/ImagePreview";
@@ -52,6 +53,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 export function ProductLinesDialog({
   lines,
   label,
+  title,
   showPrices = true,
   picturesFor,
   identity,
@@ -60,6 +62,11 @@ export function ProductLinesDialog({
   lines: ProductLine[];
   /** The trigger's text — usually "SKU +N more". Already localised; this does not translate it. */
   label: string;
+  /**
+   * The dialog's title, naming whose products these are — *Produk Restok #501* (owner, 2026-12-21: the product dialog
+   * says which record). Already localised. Omitted, it is *Produk* alone.
+   */
+  title?: string;
   /**
    * Whether the list prices the lines. Turn it OFF for an audience with no business seeing what
    * the goods cost — a warehouse's inbound queue is a counting job, not an invoice.
@@ -129,7 +136,7 @@ export function ProductLinesDialog({
         <Dialog.Positioner onClick={stop}>
           <Dialog.Content data-testid={`${testId}-dialog`}>
             <Dialog.Header>
-              <Dialog.Title>{t("productLines.title")}</Dialog.Title>
+              <Dialog.Title data-testid={`${testId}-title`}>{title ?? t("productLines.title")}</Dialog.Title>
             </Dialog.Header>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" />
@@ -137,6 +144,18 @@ export function ProductLinesDialog({
 
             <Dialog.Body pb="6">
               {identity && <Box mb="4">{identity}</Box>}
+              {/* HOW MUCH IT IS, AS TWO BADGES (owner, 2026-12-21) — how many products and how many pieces, each its icon and
+                  its own quiet colour; never the main tone. */}
+              <Flex gap="2" wrap="wrap" mb="4" data-testid={`${testId}-size`}>
+                <Badge colorPalette="purple" variant="subtle" size="md" data-testid={`${testId}-size-products`}>
+                  <Icon as={Package} boxSize="3.5" />
+                  {t("productLines.products", { count: lines.length })}
+                </Badge>
+                <Badge colorPalette="cyan" variant="subtle" size="md" data-testid={`${testId}-size-units`}>
+                  <Icon as={Boxes} boxSize="3.5" />
+                  {t("productLines.units", { units: lines.reduce((sum, l) => sum + l.quantity, 0n).toString() })}
+                </Badge>
+              </Flex>
               {picturesFor !== undefined ? (
                 <PicturedLines lines={lines} teamId={picturesFor} priced={priced} unitPrice={unitPrice} total={total} phone={phone} testId={testId} />
               ) : phone ? (

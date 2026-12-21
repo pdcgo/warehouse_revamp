@@ -50,8 +50,9 @@ export const SignForBoxMovesItToArrived: Story = {
     await expectStatus(canvas, RestockRequestStatus.ARRIVED);
     await waitFor(() => expect(actionsIn(canvasElement)).toEqual(["restock-action-accept-501", "restock-action-labels-501"]));
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(2));
-    await expect(trailRows(canvasElement)[1]).toHaveTextContent("Set arrived");
-    await expect(trailRows(canvasElement)[1]).not.toHaveTextContent(/signed for/i);
+    // The trail reads newest first (a-timeline-reads-newest-first): the arrival is its top row.
+    await expect(trailRows(canvasElement)[0]).toHaveTextContent("Set arrived");
+    await expect(trailRows(canvasElement)[0]).not.toHaveTextContent(/signed for/i);
     await expect(canvas.getByTestId("restock-detail-arrived-at")).not.toHaveTextContent("—");
   },
 };

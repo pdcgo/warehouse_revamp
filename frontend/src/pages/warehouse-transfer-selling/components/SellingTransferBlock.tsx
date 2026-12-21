@@ -94,7 +94,7 @@ export function SellingTransferBlock({
       <Flex align="flex-start" justify="space-between" gap="3" minW="0">
         {/* The product list opens in its dialog, not the transfer — as the restock blocks keep theirs. */}
         <Box minW="0" fontSize="sm" onClick={stop}>
-          <TransferItemsCell items={transfer.items} />
+          <TransferItemsCell items={transfer.items} transferId={transfer.id} />
         </Box>
         <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`transfer-value-${id}`}>
           {formatRupiahNumber(transfer.total)}

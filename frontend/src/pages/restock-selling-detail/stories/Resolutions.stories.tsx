@@ -17,6 +17,7 @@ import {
   sellingAt,
 } from "../../../features/restockResolution/storyKit";
 import { layerTakesTheFocus, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
 
 // RESTOCK SELLING DETAIL · RESOLUSI (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A problem
 // restock — Diterima with *Barang kurang* / *Barang rusak* — and a Hilang one carry a Resolusi section under the products:
@@ -44,6 +45,9 @@ type Story = StoryObj<typeof meta>;
 async function section(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByTestId("restock-detail-page", {}, { timeout: 4000 });
+  // A phone's Resolusi is a tab — picked first.
+  const tab = await canvas.findByTestId("restock-detail-tab-resolutions", {}, { timeout: 500 }).catch(() => null);
+  if (tab) await userEvent.click(tab);
   const box = await canvas.findByTestId("restock-detail-resolutions-section", {}, { timeout: 4000 });
   return { canvas, box: within(box) };
 }
@@ -56,9 +60,11 @@ const trailOf = (canvasElement: HTMLElement, kind: string) =>
   [...canvasElement.querySelectorAll(`[data-testid^='restock-timeline-'][data-kind='${kind}']`)] as HTMLElement[];
 
 /**
- * A PROBLEM RESTOCK'S RESOLUSI — under the products, its own nav item: 503's refund (Rp 65.000 into BCA Operasional, the
- * note, who and when) and its reshipping (the inbound parcel #901, Dalam Perjalanan, 2 pcs by JNE); *Catat Resolusi* and
- * *Tandai Selesai*; the problem tags still on; each row also a row of the Riwayat.
+ * A PROBLEM RESTOCK'S RESOLUSI — under the products, its own nav item: a timeline over its two buttons
+ * (the-resolutions-are-a-timeline-over-their-buttons), the newest first (a-timeline-reads-newest-first) — 503's reshipping
+ * (the inbound parcel #901, Dalam Perjalanan, 2 pcs) over its refund (the note, then Rp 65.000 into BCA Operasional as the
+ * account's identity card — a-timelines-transaction-is-an-identity-card-under-its-note); *Catat Resolusi* and *Tandai
+ * Selesai*; the problem tags still on; each row also a row of the Riwayat, carrying the same card.
  */
 export const AProblemRestocksResolutions: Story = {
   name: "Problem restock — its resolutions",
@@ -68,12 +74,19 @@ export const AProblemRestocksResolutions: Story = {
     const order = [...canvasElement.querySelectorAll("[id^='restock-section-']")].map((el) => el.id);
     await expect(order.indexOf("restock-section-resolutions")).toBe(order.indexOf("restock-section-products") + 1);
 
-    await expect(resolutionTypes(canvasElement)).toEqual(["REFUND", "RESHIPPING"]);
-    await waitFor(() => expect(box.getByTestId("resolution-row-1-refund")).toHaveTextContent("Rp 65.000 into BCA Operasional"));
+    await expect(resolutionTypes(canvasElement)).toEqual(["RESHIPPING", "REFUND"]);
+    await waitFor(() => expect(box.getByTestId("resolution-row-1-refund-account")).toHaveTextContent("BCA Operasional"));
+    await expect(box.getByTestId("resolution-row-1-refund-amount")).toHaveTextContent("Rp 65.000");
     await expect(box.getByTestId("resolution-row-1-note")).toHaveTextContent("Supplier transfer untuk 1 karung yang kurang");
-    await waitFor(() => expect(box.getByTestId("resolution-row-2-parcel")).toHaveTextContent("Reshipping #901"));
+    // The note first, the card under it, both in the row's grey card.
+    const card = box.getByTestId("resolution-row-1-card");
+    await expect(card).toContainElement(box.getByTestId("resolution-row-1-refund"));
+    await expect(box.getByTestId("resolution-row-1-refund").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      box.getByTestId("resolution-row-1-note").getBoundingClientRect().bottom,
+    );
+    await waitFor(() => expect(box.getByTestId("resolution-row-2-parcel-link")).toHaveTextContent("Reshipping #901"));
     await expect(within(box.getByTestId("resolution-row-2-parcel")).getByTestId("inbound-status-on_the_way")).toBeVisible();
-    await expect(box.getByTestId("resolution-row-2-parcel")).toHaveTextContent("2 pcs");
+    await expect(box.getByTestId("resolution-row-2-parcel-units")).toHaveTextContent("2 pcs");
     await expect(box.getByTestId("resolution-record")).toHaveTextContent("Record Resolution");
     await expect(box.getByTestId("resolution-settle")).toHaveTextContent("Mark Settled");
 
@@ -82,8 +95,15 @@ export const AProblemRestocksResolutions: Story = {
     const refundRow = canvas.getByTestId(`restock-timeline-${SEED_LOG.resolution(1n)}`);
     await expect(refundRow).toHaveAttribute("data-kind", "resolution");
     await expect(refundRow).toHaveTextContent("Resolution recorded");
-    await waitFor(() => expect(refundRow).toHaveTextContent("Rp 65.000 into BCA Operasional"));
+    await waitFor(() => expect(refundRow).toHaveTextContent("BCA Operasional"));
+    await expect(refundRow).toHaveTextContent("Rp 65.000");
     await expect(canvas.getByTestId(`restock-timeline-${SEED_LOG.resolution(2n)}`)).toHaveTextContent("Reshipping #901");
+
+    // Turned over by the toggle at the title's right, the oldest first (a-timeline-reads-newest-first).
+    const sort = canvas.getByTestId("restock-detail-resolutions-sort");
+    await expect(sort).toHaveAttribute("data-order", "newest");
+    await userEvent.click(sort);
+    await waitFor(() => expect(resolutionTypes(canvasElement)).toEqual(["REFUND", "RESHIPPING"]));
   },
 };
 
@@ -114,7 +134,8 @@ export const RecordARefund: Story = {
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
 
-    await waitFor(() => expect(box.getByTestId("resolution-row-101-refund")).toHaveTextContent("Rp 65.000 into BCA Operasional"));
+    await waitFor(() => expect(box.getByTestId("resolution-row-101-refund-account")).toHaveTextContent("BCA Operasional"));
+    await expect(box.getByTestId("resolution-row-101-refund-amount")).toHaveTextContent("Rp 65.000");
     const calls = resolutionCalls();
     await expect(calls.map((c) => c.rpc)).toEqual(["RestockResolutionCreate"]);
     await expect(calls[0]!.req).toMatchObject({
@@ -153,12 +174,14 @@ export const ReshippingOpensItsForm: Story = {
     await recordMenu(canvas);
     await userEvent.click(screen.getByTestId("resolution-record-reshipping"));
     const form = within(await canvas.findByTestId("reshipping-form", {}, { timeout: 4000 }));
-    await expect(form.getByTestId("reshipping-back")).toHaveTextContent("Back to Restock #503");
+    await expect(form.getByTestId("reshipping-back")).toHaveAccessibleName("Back to Restock #503");
   },
 };
 
 /**
- * TANDAI SELESAI — the confirm says the reshipping on its way is still counted in; confirmed, the restock reads *Selesai*
+ * TANDAI SELESAI — the confirm names the restock, what was recorded and what settling does — the tags that come off, the
+ * problem list it leaves, that a later resolution can still be recorded — and warns that the reshipping on its way is
+ * still counted in (the-settle-dialog-says-what-it-does); confirmed, the restock reads *Selesai*
  * (title badge, the section's line), *Barang kurang* / *Barang rusak* are off the tag box, the Riwayat says it — and
  * *Catat Resolusi* STAYS (🔄 A: a late refund still lands; the restock stays settled); only *Tandai Selesai* goes.
  */
@@ -170,11 +193,18 @@ export const MarkSettled: Story = {
     await userEvent.click(box.getByTestId("resolution-settle"));
     const dialog = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
     await expect(dialog).toHaveTextContent("Mark Restock #503 Settled?");
-    await expect(dialog).toHaveTextContent("a later one can still be recorded");
+    await expect(within(dialog).getByTestId("resolution-settle-identity")).toHaveTextContent("SCP5544332211");
+    await expect(within(dialog).getByTestId("resolution-settle-kind-refund")).toHaveTextContent("Rp 65.000");
+    await expect(within(dialog).getByTestId("resolution-settle-kind-reshipping")).toBeVisible();
+    const effects = within(dialog).getByTestId("resolution-settle-effects");
+    await expect(within(effects).getByTestId(`resolution-settle-tag-${TAG.missing}`)).toHaveTextContent("Barang kurang");
+    await expect(within(effects).getByTestId(`resolution-settle-tag-${TAG.broken}`)).toHaveTextContent("Barang rusak");
+    await expect(effects).toHaveTextContent("The restock leaves the problem list");
+    await expect(effects).toHaveTextContent("Later resolutions can still be recorded");
     await waitFor(() => expect(within(dialog).getByTestId("resolution-settle-open")).toHaveTextContent("1 reshipping is still on its way"));
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
-    await expect(await box.findByTestId("resolution-settled", {}, { timeout: 3000 })).toHaveTextContent("Marked settled by Ani Rahayu");
+    await expect(await box.findByTestId("resolution-settled", {}, { timeout: 3000 })).toHaveTextContent(/^Settled\s*by Ani Rahayu · /);
     await expect(canvas.getByTestId("restock-detail-settled")).toHaveTextContent("Settled");
     await expect(box.getByTestId("resolution-record")).toBeVisible();
     await expect(box.queryByTestId("resolution-settle")).toBeNull();
@@ -194,7 +224,9 @@ export const SettleWithNone: Story = {
     const { box } = await section(canvasElement);
     await userEvent.click(box.getByTestId("resolution-settle"));
     const dialog = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
-    await expect(within(dialog).getByTestId("resolution-settle-none")).toHaveTextContent("No resolution is recorded");
+    await expect(within(dialog).getByTestId("resolution-settle-none")).toHaveTextContent("No resolution recorded");
+    await expect(within(dialog).getByTestId("resolution-settle-none")).toHaveTextContent("This restock is settled with none.");
+    await expect(within(dialog).queryByTestId("resolution-settle-recorded")).toBeNull();
   },
 };
 
@@ -228,8 +260,9 @@ export const ALostRestock: Story = {
   render: () => <At504 />,
   play: async ({ canvasElement }) => {
     const { canvas, box } = await section(canvasElement);
-    await expect(resolutionTypes(canvasElement)).toEqual(["REFUND", "RESHIPPING"]);
-    await waitFor(() => expect(box.getByTestId("resolution-row-3-refund")).toHaveTextContent("Rp 400.000 into BCA Operasional"));
+    await expect(resolutionTypes(canvasElement)).toEqual(["RESHIPPING", "REFUND"]);
+    await waitFor(() => expect(box.getByTestId("resolution-row-3-refund-account")).toHaveTextContent("BCA Operasional"));
+    await expect(box.getByTestId("resolution-row-3-refund-amount")).toHaveTextContent("Rp 400.000");
     await waitFor(() => expect(within(box.getByTestId("resolution-row-4-parcel")).getByTestId("inbound-status-arrived")).toBeVisible());
     await expect(await recordMenu(canvas)).toEqual(["resolution-record-refund", "resolution-record-reshipping"]);
   },
@@ -261,15 +294,32 @@ export const AMonitorReads: Story = {
   },
 };
 
-/** ON A PHONE — the section in the page's one column after the products, its two acts full width; nothing runs off. */
+/**
+ * ON A PHONE — Resolusi is its own tab, after Produk; its two acts are the short *Record* and *Settle*, side by side at the
+ * phone's foot (the-resolutions-are-a-timeline-over-their-buttons); *Record* opens the types as a drawer from the bottom
+ * (a-phones-restock-acts-are-drawers). Nothing runs off.
+ */
 export const OnAPhone: Story = {
-  name: "Phone — the section after the products",
+  name: "Phone — its own tab, Record and Settle at the foot",
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    const { box } = await section(canvasElement);
+    const { canvas, box } = await section(canvasElement);
     await expect(window.innerWidth).toBe(390);
+    const tabs = canvas.getAllByRole("tab").map((tab) => tab.textContent);
+    await expect(tabs.indexOf("Resolutions")).toBe(tabs.indexOf("Products") + 1);
     await expect(box.getByTestId("resolution-row-2")).toBeVisible();
+
+    const record = canvas.getByTestId("resolution-record");
+    await atThePhonesFoot(record);
+    await expect(record).toHaveTextContent(/^Record$/);
+    await expect(canvas.getByTestId("resolution-settle")).toHaveTextContent(/^Settle$/);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    await userEvent.click(record);
+    const drawer = await screen.findByTestId("resolution-record-menu", {}, { timeout: 3000 });
+    await waitFor(() => expect(drawer).toBeVisible());
+    await expect(Math.abs(drawer.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1);
+    await expect(within(drawer).getByTestId("resolution-record-refund")).toBeVisible();
   },
 };
 

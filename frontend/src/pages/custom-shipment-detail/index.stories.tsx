@@ -43,6 +43,7 @@ async function opened(canvasElement: HTMLElement) {
   return canvas;
 }
 
+// The trail reads newest first (a-timeline-reads-newest-first), so each list below is latest → oldest.
 const steps = (canvasElement: HTMLElement) =>
   Array.from(within(canvasElement).getByTestId("custom-shipment-timeline").querySelectorAll("[data-kind]")).map((row) =>
     row.getAttribute("data-kind"),
@@ -67,7 +68,7 @@ export const Default: Story = {
     );
     await expect(canvas.getByTestId("custom-shipment-detail-resi")).toHaveTextContent("JNE0098123456");
     await expect(canvas.getByTestId("custom-shipment-value-74")).toHaveTextContent("65.000");
-    await expect(steps(canvasElement)).toEqual(["created", "status", "status"]);
+    await expect(steps(canvasElement)).toEqual(["status", "status", "created"]);
     await expect(canvas.queryByTestId("custom-shipment-timeline-awaiting")).toBeNull();
     await expect(canvas.queryByTestId("custom-shipment-action-cancel-804")).toBeNull();
     await expect(canvas.queryByTestId("custom-shipment-action-edit-cost-804")).toBeNull();
@@ -100,7 +101,7 @@ export const CancelWhileRequested: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Cancelled"));
     await expect(writes()).toEqual([expect.objectContaining({ rpc: "CustomShipmentCancel", teamId: 12n, id: 801n })]);
-    await expect(steps(canvasElement)).toEqual(["created", "status"]);
+    await expect(steps(canvasElement)).toEqual(["status", "created"]);
     await expect(canvas.queryByTestId("custom-shipment-action-cancel-801")).toBeNull();
   },
 };
@@ -149,7 +150,7 @@ export const WePayEditsTheCostUntilHandover: Story = {
     await expect(writes()).toEqual([
       expect.objectContaining({ rpc: "CustomShipmentCostSet", teamId: 12n, id: 802n, financeAccountId: BCA_GAJI, shippingCost: 21000 }),
     ]);
-    await expect(steps(canvasElement)).toEqual(["created", "status", "edit"]);
+    await expect(steps(canvasElement)).toEqual(["edit", "status", "created"]);
     await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("Rp 18.000 → Rp 21.000");
   },
 };
@@ -165,7 +166,7 @@ export const AReshipHandedOver: Story = {
     await expect(canvas.getByTestId("custom-shipment-restock")).toHaveTextContent("restock #510");
     await expect(canvas.getByTestId("custom-shipment-detail-recipient")).toHaveTextContent("PT Banyak Toko");
     await expect(canvas.queryByTestId("custom-shipment-value-73")).toBeNull();
-    await expect(steps(canvasElement)).toEqual(["created", "status", "edit", "status"]);
+    await expect(steps(canvasElement)).toEqual(["status", "edit", "status", "created"]);
     await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("Rp 0 → Rp 22.000");
     await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("The courier is paid by us");
   },
