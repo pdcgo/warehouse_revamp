@@ -529,6 +529,8 @@ until decided*: `initial_total` has ONE name.
 
 Still open: the entry types *Estimasi* and *Estimasi dibatalkan* name the same figure a third way.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): for an order carrying its marketplace deductions, Harga jual is `sub_total`; what the buyer paid shows as a smaller line. Orders without them read as above.
+
 ## the-margin-breakdown-opens-from-rincian
 
 > Owner, in chat (2026-10-05): *"margin rill kasih opsi untuk mendetailkannya ke modal"* — and of five previewed

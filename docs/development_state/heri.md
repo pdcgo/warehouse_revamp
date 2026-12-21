@@ -7,11 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
-## 2026-12-21 · hfrada's custom shipment screens, transfer scanning and phone layouts are merged
+## 2026-12-21 · hfrada's custom shipment screens, transfer scanning and phone layouts are merged · the side nav keeps its light on a slow computer
 
 | What shipped | What it means for a person |
 | --- | --- |
 | **hfrada's custom shipment screens, transfer scanning and phone layouts are merged and checked (#489)** | The 5 commits hfrada pushed on 19 Dec are on the branch and through the tester, with this week's work under them. The warehouse's custom shipments get their own list, pick list, parcel page and accept page, and an incoming parcel is counted in on its own page. A stock transfer is counted in on the restock's own accept page. The warehouse scans any transfer box in a *Scan* tab, which replaces the *Scan to Ship* dialog, and each status has its bulk act; incoming transfers print their labels. Buttons show their count in a circle (*Processed 3*). The warehouse's detail, accept, pick and label pages get their phone shape: the act at the foot, drawers, no tab bar there. The automatic checks that read his old screens were rewritten to the new ones (13 files) and the whole suite passed. Tested. |
+| **A detail page's side nav keeps the light on the section clicked, on a slow computer with reduced animations (#491)** | On a computer with *reduce animations* turned on that is slow or busy, a click in a detail page's left nav (the shop page's *Akses*, a side card of the order page) took the page to that section, but the light jumped back to the first section a moment later. Now the clicked item stays lit until the page has finished its jump, however slow the computer; scrolling lights the section being read again as before. Nothing else on the screen changes. Built today; Tested. |
 
 ## 2026-12-20 · automatic checks say which page wait missed
 

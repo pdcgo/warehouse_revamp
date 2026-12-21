@@ -101,6 +101,9 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [a-fractional-statement-line-is-still-held](#a-fractional-statement-line-is-still-held) | a statement line with a real fraction is still held; reader float dust counts as whole | owner, as recommended | — |
 | [the-importer-posts-the-figure-it-read](#the-importer-posts-the-figure-it-read) | a statement figure within float dust of whole posts exactly as read, never snapped | owner, as recommended | — |
 | [the-log-keeps-an-order-balance-and-a-shop-balance](#the-log-keeps-an-order-balance-and-a-shop-balance) | every log row carries `order_balance` (the order's gap — today's `balance`) and `shop_balance` (the shop's money flow over every row of the shop, the estimate left out); `shop_settlements.last_balance` is that shop balance |
+| [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions) | discussed, not built: an order carries the marketplace's `sub_total`, deductions (`name`, `amount`) and `total`, read by the extension; settlement opens Estimasi on `sub_total` and records the deductions |
+| [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions) | an order carrying its deductions reads Harga jual = `sub_total` everywhere (list, order page, Analytic, margin); what the buyer paid stays as a smaller line; without the breakdown, `platform_total` as before |
+| [the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction) | the deductions posted at order create carry source `order_create_deduction`; each its own row (⚠ my reading), one *Potongan* type, zero lines skipped, a cancel reverses each |
 
 ---
 
@@ -1062,6 +1065,8 @@ produces fiction, so the screen still refuses to compute.
 `subtotal + shipping` — our price. `marketplace_total` is what the storefront took after the platform's
 promotions. Both are facts, about different things, and `order.proto:226`'s *"never add it to margin or
 revenue"* still holds.
+
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): an order that carries its marketplace deductions opens `initial_total` on `sub_total` (Subtotal Pesanan); what the buyer paid stays stored as a smaller line. An order without them keeps this rule.
 
 ---
 
@@ -4192,3 +4197,118 @@ flowchart LR
 | the reports | unchanged — the daily fold sums `change`, never a stored balance |
 
 ✅ **Built 2026-12-07** (#288) — settlement `00014_the_log_keeps_an_order_and_a_shop_balance.sql` (`balance` → `order_balance`, NULL on a shop row; new `shop_balance`; every row and every shop's account recomputed); `postEntry` locks the shop's account after the order's (`lockShopAccount`, `shopBalanceAfter`), `MoveOrderShop` both shops' in shop-id order; `SettlementEntry` / `SettlementLogPosted` carry `order_balance` (optional) and `shop_balance`. Tests `TestShopBalance_*` (post_entry_balances_test.go), raceaudit `TestRace_SettlementPost_OrderRowsAndShopEntriesShareTheShopBalance` / `…ShopMovesBesidePostsNeverDeadlock`, perfaudit `TestPerf_BusyShop_AnImportBesideOrderEvents` (the lock's cost: import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms on one busy shop).
+
+---
+
+## an-order-carries-its-marketplace-deductions
+
+> Owner, in chat (2026-12-21), after *"lets talk about order settlement"*: *"we dont have order create deduction
+> detail"* — the extension captures, on Shopee, *Subtotal Pesanan · Estimasi Subtotal Ongkos Kirim · Voucher & Subsidi ·
+> Biaya Platform · Biaya Gratis Ongkir XTRA · Biaya Layanan · Biaya Promosi · Biaya Lainnya · Pajak · Subtotal Biaya
+> Layanan Tambahan*, on TikTok *"follow tiktok term"*, as `{ …, sub_total, deduction: [{ name, amount }, …], total }`;
+> and in order settlement *"estimate is subtotal, and it record deduction"*. Then: *"we discuss and plan first"*.
+
+**The verdict (discussed, not built).** An order carries what the marketplace says it will pay out for it: `sub_total`,
+a list of deductions (`name`, `amount`) and `total`. The extension reads it when it pushes a draft; the draft and the
+order keep it; *Order Placed* carries it to settlement, which opens the account with **Estimasi = `sub_total`** and
+records the deductions. Today the extension reads one number (`total_price` → `platform_total`, what the buyer paid),
+Estimasi is that number ([marketplace-total-is-a-fact-not-an-estimate](#marketplace-total-is-a-fact-not-an-estimate)),
+and every fee is the one unitemised *Potongan* gap
+([the-unitemised-take-is-a-deduction](../../technical/frontend/order_settlement_decision.md#the-unitemised-take-is-a-deduction)).
+
+| line (example) | today | with the deductions |
+| --- | --- | --- |
+| Estimasi | 105.000 — what the buyer paid | **100.000** — Subtotal Pesanan |
+| Biaya Platform | — | −8.000 |
+| Biaya Layanan | — | −4.000 |
+| still to come | — | 88.000 = `total` |
+| Dana cair | 88.000 | 88.000 |
+| the gap | 17.000 *Potongan*, unexplained | **0** — what is left is a real adjustment |
+
+**⚠ my spec** (said in chat as the defaults, not objected to):
+
+| point | default |
+| --- | --- |
+| the sign | each amount keeps its own sign — *Voucher & Subsidi* and the shipping line can be + |
+| the names | stored as the marketplace writes them (Shopee's words, TikTok's words); no mapping to our kinds |
+| the check | `sub_total` + Σ amounts = `total`, else the breakdown is refused |
+| when | read once, at the draft push; a later change on the marketplace shows as the payout's gap ([the-gap-is-an-adjustment](../../technical/frontend/order_settlement_decision.md#the-gap-is-an-adjustment)) — the ledger is append-only |
+| no breakdown | a hand-made order, an order from before this, a marketplace not read yet: today's behaviour |
+| a cancel | reverses Estimasi and every deduction ([a-cancel-is-an-opposite-row](#a-cancel-is-an-opposite-row)) |
+
+**The plan** — each step a card, paused until the owner says go: (0) a probe of the owner's signed-in Seller Centre
+(San Remote) for the call that gives an order's income breakdown, recorded in the extension's decisions — TikTok after
+its own probe; (1) selling: the draft and the order store the breakdown, *Order Placed* carries it
+([settlement-opens-the-sale-from-the-order-event](#settlement-opens-the-sale-from-the-order-event)); (2) the extension
+reads it on the draft push, Shopee first; (3) settlement posts Estimasi = `sub_total` and the deductions, a cancel
+reverses them; (4) the screens — prototype first, the owner's accept, then live.
+
+**Open, asked one at a time:** each deduction its own ledger row, or one *Potongan* row with the breakdown inside it ·
+whether a person types the breakdown on a hand-made order.
+
+⛔ **Not built** — discussion only; no card yet.
+
+🔄 *(2026-12-21)* Both open points closed: one row each → [the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction) (⚠ my reading of his source-type instruction); typing the breakdown on a hand-made order → ⚠ not in this build, a later card only if asked.
+
+🔄 *(2026-12-21)* Owner *"A"* to *"How do we start? A (recommended) file the 5 cards, only step 0 — the read-only probe — runs; steps 1–4 paused until you have seen what it found and say go · B file the 5 cards, all paused · C keep discussing first"*. ⛔ **Not built** — backlog #494 (step 0, the probe — released), #495 (selling: the draft and the order keep the breakdown), #496 (the extension reads it), #497 (settlement posts it), #498 (the screens, prototype first) — #495–#498 paused for his go after the probe.
+
+🔄 *(2026-12-21)* Step 0 done (probe #494): Shopee gives the breakdown from its order page's own call — the owner's ten lines and the total, the check held on 31/31 orders — recorded in [shopee-gives-an-orders-income-breakdown-from-its-order-page-call](../../technical/frontend/san_warehouse_extension_decision.md#shopee-gives-an-orders-income-breakdown-from-its-order-page-call). Each deduction also keeps Shopee's code beside its name (⚠ my spec). Not yet proven before an order ships; steps 1–4 wait for the owner's go.
+
+---
+
+## harga-jual-is-the-subtotal-when-the-order-has-its-deductions
+
+> Owner, in chat (2026-12-21): *"A"* — to: once an order carries its deductions, what does its Harga jual read on the
+> order list, the order page and Analytic? (**A** Subtotal Pesanan everywhere, what the buyer paid kept as a smaller
+> line · B only settlement's Estimasi changes, the rest keep what the buyer paid · C something else).
+
+**The verdict.** For an order that carries its deductions
+([an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions)), **Harga jual is
+`sub_total`** (Shopee's *Subtotal Pesanan*) on every screen — the order list, the order page, Analytic, and the margin
+(Harga jual − Total Beli) — the same figure settlement's Estimasi opens on, so the order and its ledger agree. What the
+buyer paid (`platform_total`) is still stored and shown as a smaller line. An order without the breakdown keeps
+`platform_total` as its Harga jual.
+
+| order | Harga jual | Estimasi | the smaller line |
+| --- | --- | --- | --- |
+| pushed with its breakdown | `sub_total` 100.000 | 100.000 | what the buyer paid, 105.000 |
+| without it | `platform_total` 105.000 | 105.000 | — |
+
+| ⚠ my spec | default |
+| --- | --- |
+| the smaller line's words | *Dibayar pembeli* (EN *Paid by buyer*) — drawn in the prototype for his look |
+| Analytic's sums | Σ each order's own Harga jual — `sub_total` where it has one, else `platform_total` |
+
+**What it narrows** (not a reversal — orders without the breakdown keep the old rule):
+[marketplace-total-is-a-fact-not-an-estimate](#marketplace-total-is-a-fact-not-an-estimate) (`initial_total` = what the
+buyer paid), [the-sale-reads-harga-jual-everywhere](../../technical/frontend/order_settlement_decision.md#the-sale-reads-harga-jual-everywhere)
+(Harga jual names `initial_total`), and the order's margin
+([the-total-is-ours-the-platform-total-is-theirs](../order/context_decision.md#the-total-is-ours-the-platform-total-is-theirs),
+[an-order-records-no-shipping-cost](../order/context_decision.md#an-order-records-no-shipping-cost):
+margin = `platform_total` − `total_cost`).
+
+⛔ **Not built** — part of the plan in [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions).
+
+---
+
+## the-create-deductions-are-sourced-order-create-deduction
+
+> Owner, in chat (2026-12-21), right after [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions):
+> *"and that deduction on create we have source type order_create_deduction"*.
+
+**The verdict.** The deductions settlement records when the order is created
+([an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions)) carry their own source,
+**`order_create_deduction`** — beside `importer`, `manual`, `order` and `extension` — so they are told apart from a fee
+the payout, a file, a sync or a person posts later. The Estimasi row itself keeps source `order`.
+
+| point | settled as |
+| --- | --- |
+| the source | `order_create_deduction`, a new source type (`SOURCE_TYPE_ORDER_CREATE_DEDUCTION`) |
+| ⚠ one row each | each deduction is its OWN ledger row, named as the marketplace writes it (*Biaya Layanan −4.000*) — my reading of a source given to *each* deduction and the `deduction: [ … ]` list; it closes the open point *one row each, or one Potongan row* |
+| ⚠ the row's type | one new type for them all, *Potongan* (the marketplace's name rides on the row); no mapping onto today's ads / affiliate / adjustment types |
+| ⚠ a zero line | not posted (Shopee shows every line, most at 0) |
+| ⚠ a cancel | each deduction reversed by its opposite row, same source ([a-cancel-is-an-opposite-row](#a-cancel-is-an-opposite-row)) |
+| ⚠ the badge | its own *Sumber* badge; the words are settled at the prototype's accept ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge)) |
+| ⚠ a hand-made order | no breakdown typed on the order form in this build — it keeps today's behaviour; a later card only if the owner asks |
+
+⛔ **Not built** — part of the plan in [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions).
