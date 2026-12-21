@@ -80,10 +80,10 @@ export default defineConfig({
     // so a stale copy would be the thing deciding what the tests render. ⚠ It looks for that call by its NAME in each
     // setup file under `.storybook/`: a comment naming it there is enough to switch the provisioning off.
     //
-    // The two setup files, each a file hook that does nothing for any other story file (why, in each file): the print
-    // page's story files import pdf.js, start its worker and read their label files before their first story's clock
-    // starts (#400, #426); the order list's, the order form's and two Analytic story files draw their page once before
-    // it (#404/#424/#433).
+    // The two setup files, each a file hook that does nothing for any other story file: warmPdfjs.ts starts pdf.js and
+    // reads the label files before a print story file's first story's clock starts (#400, #426); warmPage.ts draws a
+    // listed story file's page once before it (#404). Which story files each one warms is its own list, with the why —
+    // `DRAWS_PDF_LABELS`, `DRAWS_ITS_PAGE_FIRST` — and is not repeated here, so it cannot go stale (#509).
     setupFiles: ["./.storybook/warmPdfjs.ts", "./.storybook/warmPage.ts"],
     browser: {
       enabled: true,

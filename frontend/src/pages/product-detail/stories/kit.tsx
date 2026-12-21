@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { ProductDetailPage } from "../index";
 
 // WHAT EVERY PRODUCT-DETAIL STORY FILE SHARES — the page's stories are split by the part of the screen they are about
@@ -50,10 +51,11 @@ export const PRODUCT_DETAIL_META = {
   beforeEach: asAnggrekOwner,
 };
 
+/** Waits for the page's draw — the product read answered and the sections on screen. `drawn` (#484), not a
+ * `findBy…`: a find that misses builds a dump of the whole page on every check while the skeleton is up (#508). */
 export async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("product-detail-page", {}, { timeout: 5000 });
-  return canvas;
+  await drawn(canvasElement, "product-detail-page");
+  return within(canvasElement);
 }
 
 /** A section, found by its card — every section is on the page at once. */
