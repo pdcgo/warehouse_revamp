@@ -716,7 +716,8 @@ function RestockForm({
       value={pickedIds}
       onChange={pickProducts}
       trigger={
-        <Button type="button" size="xs" variant="outline" data-testid={testId}>
+        // The theme's size, as every page button (a-page-button-is-the-default-size).
+        <Button type="button" variant="outline" data-testid={testId}>
           <Icon as={PackagePlus} boxSize="4" />
           {t("restock.form.addProduct")}
         </Button>

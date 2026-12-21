@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Badge, Box, Button, Flex, Heading, Icon, IconButton, Spacer, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
+import { ReferencePills } from "../../components/chrome/CopyPill";
 
 import { rpcError } from "../../api/clients";
 import { useTeam } from "../../features/team/TeamContext";
@@ -74,7 +75,7 @@ export function WarehouseTransferSellingDetailPage() {
   return (
     <Stack gap="section" data-testid="transfer-detail-page">
       {isMobile ? (
-        <Stack gap="1">
+        <Stack gap="2">
           <Flex align="center" gap="2">
             <IconButton
               size="xs"
@@ -97,6 +98,8 @@ export function WarehouseTransferSellingDetailPage() {
             />
           </Flex>
           {problemBadge && <Box>{problemBadge}</Box>}
+          {/* The resi as a pill under the title, over what follows (owner, 2026-12-21, a-detail-shows-its-references-as-pills). */}
+          <ReferencePills resi={transfer.receipt} resiTestId="transfer-detail-resi" />
         </Stack>
       ) : (
         <>
@@ -104,19 +107,23 @@ export function WarehouseTransferSellingDetailPage() {
             <Icon as={ArrowLeft} boxSize="4" />
             {t("warehouseTransfer.detail.back")}
           </Button>
-          <Flex align="center" gap="card" wrap="wrap">
-            <Heading size="md" data-testid="transfer-detail-title">
-              {t("warehouseTransfer.detail.title", { id: transfer.id.toString() })}
-            </Heading>
-            {status}
-            {problemBadge}
-            <Spacer />
-            <SellingTransferActions
-              transfer={transfer}
-              teamId={teamId}
-              variant="buttons"
-            />
-          </Flex>
+          <Stack gap="3">
+            <Flex align="center" gap="card" wrap="wrap">
+              <Heading size="md" data-testid="transfer-detail-title">
+                {t("warehouseTransfer.detail.title", { id: transfer.id.toString() })}
+              </Heading>
+              {status}
+              {problemBadge}
+              <Spacer />
+              <SellingTransferActions
+                transfer={transfer}
+                teamId={teamId}
+                variant="buttons"
+              />
+            </Flex>
+            {/* The resi as a pill under the title, over what follows (owner, 2026-12-21, a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={transfer.receipt} resiTestId="transfer-detail-resi" />
+          </Stack>
         </>
       )}
 

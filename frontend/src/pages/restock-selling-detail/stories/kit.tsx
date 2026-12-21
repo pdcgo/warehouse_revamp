@@ -3,6 +3,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import type { RestockSectionKey } from "../../../features/restock/sections";
 import { RestockSellingDetailPage } from "../index";
 
 // WHAT EVERY RESTOCK-SELLING-DETAIL STORY FILE SHARES — the page's stories are split by the part of the screen they
@@ -51,12 +52,14 @@ export async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-// ONE PAGE OF SECTIONS now (the-restock-detail-is-the-product-pages-shape): every section is mounted, so "opening" one is
-// a jump from the navigation — the nav item for it, as somebody reading the page would click.
-export async function openTab(canvas: ReturnType<typeof within>, tab: "info" | "products" | "timeline") {
+// ONE PAGE OF SECTIONS on a desktop (the-restock-detail-is-the-product-pages-shape): every section is mounted, so "opening"
+// one is a jump from the navigation — the nav item for it, as somebody reading the page would click. ON A PHONE THE
+// SECTIONS ARE TABS (the-phones-warehouse-restock-is-in-tabs, as the warehouse's page): the tab, which mounts its panel.
+export async function openTab(canvas: ReturnType<typeof within>, tab: "info" | RestockSectionKey) {
   const key = tab === "info" ? "delivery" : tab;
-  await userEvent.click(canvas.getByTestId(`section-nav-${key}`));
-  await expect(canvas.getByTestId(`restock-detail-${tab === "info" ? "info" : tab === "products" ? "products" : "timeline"}`)).toBeInTheDocument();
+  await userEvent.click(canvas.queryByTestId(`section-nav-${key}`) ?? canvas.getByTestId(`restock-detail-tab-${key}`));
+  const shown: Partial<Record<string, string>> = { info: "info", delivery: "info", products: "products", timeline: "timeline" };
+  if (shown[tab]) await expect(canvas.getByTestId(`restock-detail-${shown[tab]}`)).toBeInTheDocument();
 }
 
 export function trailRows(canvasElement: HTMLElement): HTMLElement[] {

@@ -27,8 +27,9 @@ export const TheTrailShowsTheSellingTeamsEdit: Story = {
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
 
-    await waitFor(() => expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["created", "status", "edit"]));
-    await expect(trailRows(canvasElement)[2]).toHaveTextContent("10 → 12");
+    await waitFor(() => expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["edit", "status", "created"]));
+    // Newest first (a-timeline-reads-newest-first): the edit is the top row.
+    await expect(trailRows(canvasElement)[0]).toHaveTextContent("10 → 12");
   },
 };
 
@@ -42,7 +43,7 @@ export const TheWarehouseReadsWhatTheEditChanged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(4));
-    const edit = trailRows(canvasElement)[3]!;
+    const edit = trailRows(canvasElement)[0]!;
 
     await expect(within(edit).getByTestId("restock-timeline-4-change-line-74")).toHaveTextContent("Beras Pandan Wangi 5kg · 5 → 6 pcs");
     await expect(within(edit).getByTestId("restock-timeline-4-change-line-72")).toHaveTextContent(/^Added Teh Melati 100g × 3 · “came in the box”$/);
@@ -86,7 +87,7 @@ export const ThePurchasesChangesAreNotTheWarehouses: Story = {
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(4));
-    const edit = trailRows(canvasElement)[3]!;
+    const edit = trailRows(canvasElement)[0]!;
 
     await expect(within(edit).getByTestId("restock-timeline-4-change-receipt")).toHaveTextContent("Tracking no. JNT0000000001 → JNT9988776655");
     await waitFor(() => expect(within(edit).getByTestId("restock-timeline-4-change-shipment")).toHaveTextContent("Courier JNE → J&T"));

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { HStack, Span, Stack } from "@chakra-ui/react";
+import { HStack, Icon, Span, Stack } from "@chakra-ui/react";
+import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import type { SupplierChannel } from "../../gen/warehouse/supplier/v1/supplier_channel_pb";
 import { DeletedBadge } from "../../components/badges/DeletedBadge";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+import { IconHint } from "../../components/feedback/IconHint";
 import type { SupplierRecord } from "../suppliers/adapt";
 import { useSupplierChannelsByIds, useSuppliersByIds } from "../suppliers/queries";
 
@@ -34,16 +36,29 @@ export interface LineSupplierProps {
   channels: Record<string, SupplierChannel>;
   /** Said after the supplier's name, on its line — the list's "+1 more supplier", so a cell stays two lines. */
   after?: ReactNode;
+  /**
+   * A LIST ROW's reading (owner, 2026-12-21, on the selling restock list): a deleted supplier or store is a warning icon
+   * whose words are its tooltip, not a badge, and a line connected to nothing reads *Supplier belum diset*.
+   */
+  inList?: boolean;
   testId?: string;
 }
 
-export function LineSupplier({ supplierId, supplierChannelId, suppliers, channels, after, testId }: LineSupplierProps) {
+export function LineSupplier({ supplierId, supplierChannelId, suppliers, channels, after, inList = false, testId }: LineSupplierProps) {
   const { t } = useTranslation();
+  const deleted = (hint: string, id: string) =>
+    inList ? (
+      <IconHint hint={hint}>
+        <Icon as={TriangleAlert} boxSize="3.5" color="warning.fg" flexShrink={0} role="img" aria-label={hint} data-testid={id} />
+      </IconHint>
+    ) : (
+      <DeletedBadge />
+    );
 
   if (supplierId === 0n) {
     return (
       <Span fontSize="sm" color="fg.muted" data-testid={testId}>
-        {t("restock.lineSupplier.none")}
+        {t(inList ? "restock.lineSupplier.notSet" : "restock.lineSupplier.none")}
       </Span>
     );
   }
@@ -57,7 +72,7 @@ export function LineSupplier({ supplierId, supplierChannelId, suppliers, channel
         <Span fontSize="sm" fontWeight="medium" lineClamp={1}>
           {supplier?.name ?? t("restock.lineSupplier.unknownSupplier", { id: supplierId.toString() })}
         </Span>
-        {supplier?.deleted && <DeletedBadge />}
+        {supplier?.deleted && deleted(t("restock.lineSupplier.deleted"), "supplier-deleted")}
         {after}
       </HStack>
       {supplierChannelId > 0n ? (
@@ -66,7 +81,7 @@ export function LineSupplier({ supplierId, supplierChannelId, suppliers, channel
           <Span fontSize="xs" color="fg.muted" lineClamp={1}>
             {channel?.name ?? t("restock.lineSupplier.unknownStore", { id: supplierChannelId.toString() })}
           </Span>
-          {channel?.deleted && <DeletedBadge />}
+          {channel?.deleted && deleted(t("restock.lineSupplier.storeDeleted"), "store-deleted")}
         </HStack>
       ) : (
         <Span fontSize="xs" color="fg.muted">

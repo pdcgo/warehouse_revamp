@@ -19,6 +19,7 @@ import { CustomShipmentTagsBox } from "../../features/customShipment/tags/Custom
 import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { Section, SectionEmpty } from "../../components/chrome/DetailSection";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
 import { FootActions } from "../../components/chrome/FootActions";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
@@ -33,6 +34,7 @@ import { parseShipmentId } from "../custom-shipment-pick";
 import { ParcelFacts } from "./components/ParcelFacts";
 import { ParcelLines } from "./components/ParcelLines";
 import { ParcelTitleRow } from "./components/ParcelTitleRow";
+import { ReferencePills } from "../../components/chrome/CopyPill";
 
 type SectionKey = "products" | "delivery" | "info" | "tags" | "note" | "timeline";
 
@@ -91,6 +93,8 @@ export function CustomShipmentWarehouseDetailPage() {
   usePageTitle({ record: warehouse && shipment && !query.isError ? `#${shipment.id.toString()}` : undefined });
 
   const [tab, setTab] = useState<SectionKey>("products");
+  // The trail's date order — the newest first until its toggle turns it over (owner, 2026-12-21).
+  const [trailOrder, setTrailOrder] = useState<DateOrder>("newest");
   const [missingOpen, setMissingOpen] = useState(false);
   // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
   useHoldsPhoneFoot(isMobile);
@@ -181,7 +185,8 @@ export function CustomShipmentWarehouseDetailPage() {
 
   // The racks are read while the parcel is still in the warehouse; once handed over the goods are gone from them.
   const showPicks = shipment.status === "REQUESTED" || shipment.status === "PICKED";
-  const trail = <CustomShipmentTimeline shipment={shipment} side="warehouse" bare />;
+  const trail = <CustomShipmentTimeline shipment={shipment} side="warehouse" bare order={trailOrder} />;
+  const trailSort = <DateSortToggle order={trailOrder} onChange={setTrailOrder} testId="custom-shipment-timeline-sort" />;
   // Each part is bare — the page's Section is its card (never a card inside a card).
   const content: Record<SectionKey, ReactNode> = {
     products: (
@@ -235,7 +240,11 @@ export function CustomShipmentWarehouseDetailPage() {
       <Flex {...FILLS_PHONE} direction="column" flex="1" minW="0" layerStyle="phoneText" animationStyle="enter" data-testid="custom-shipment-warehouse-page">
         {strip}
         <Stack gap="section" flex="1" minW="0">
-          {titleRow(false)}
+          <Stack gap="3" minW="0">
+            {titleRow(false)}
+            {/* The resi as a pill under the title (a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={shipment.resi} resiTestId="custom-shipment-resi" />
+          </Stack>
           {notice}
           <SectionNav
             compact
@@ -260,6 +269,12 @@ export function CustomShipmentWarehouseDetailPage() {
             animationStyle="swap"
             data-testid={`custom-shipment-detail-${tab}`}
           >
+            {/* THE DATE ORDER over the tab's card, under the tabs (owner, 2026-12-21). */}
+            {tab === "timeline" && (
+              <Flex justify="flex-end" pb="card">
+                {trailSort}
+              </Flex>
+            )}
             {ON_THE_PAGE.includes(tab) ? (
               content[tab]
             ) : (
@@ -312,7 +327,13 @@ export function CustomShipmentWarehouseDetailPage() {
     const { titleKey, icon } = SECTIONS.find((entry) => entry.key === key)!;
 
     return (
-      <Section id={domId(key)} icon={icon} title={t(titleKey)} testId={`custom-shipment-detail-${key}`}>
+      <Section
+        id={domId(key)}
+        icon={icon}
+        title={t(titleKey)}
+        action={key === "timeline" ? trailSort : undefined}
+        testId={`custom-shipment-detail-${key}`}
+      >
         {content[key]}
       </Section>
     );
@@ -338,7 +359,11 @@ export function CustomShipmentWarehouseDetailPage() {
         </Box>
 
         <Stack ref={areaRef} gap="section" minW="0" w="full">
-          {titleRow(false)}
+          <Stack gap="3" minW="0">
+            {titleRow(false)}
+            {/* The resi as a pill under the title (a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={shipment.resi} resiTestId="custom-shipment-resi" />
+          </Stack>
           {notice}
           <Grid templateColumns={wide ? `minmax(0, 1fr) ${SIDE_COLUMN}` : "minmax(0, 1fr)"} gap="section" alignItems="start" minW="0">
             <Stack gap="section" minW="0">

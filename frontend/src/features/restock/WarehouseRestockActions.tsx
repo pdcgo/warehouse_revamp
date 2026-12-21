@@ -24,6 +24,7 @@ import {
   ClipboardPen,
   Info,
   MoreHorizontal,
+  NotebookText,
   PackageCheck,
   PackageOpen,
   Printer,
@@ -44,6 +45,7 @@ import { CourierChargeFields } from "./CourierCharge";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { RestockInfoCard } from "./RestockInfoCard";
 import { RestockIdentityCard } from "./RestockIdentityCard";
+import { RestockNotesDialog } from "./RestockNotesDialog";
 import { keptPhoto, photoUploading } from "./doorPhoto";
 import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -183,6 +185,7 @@ export function useWarehouseRestockRow(
   const { current } = useTeam();
   const door = useDoorActs(request);
   const [correcting, setCorrecting] = useState(false);
+  const [notes, setNotes] = useState(false);
   const id = request.id.toString();
   const actions = [
     ...warehouseActions(request.status).filter((action) => writable || action === "labels"),
@@ -199,6 +202,8 @@ export function useWarehouseRestockRow(
     title: t("restock.actions.rowMenuTitle", { id }),
     items: [
       ...(onTags ? [{ id: "tags", label: t("restock.tags.editItem"), icon: Tag, testId: `restock-action-tags-${id}`, onSelect: onTags }] : []),
+      // CATATAN, in every status and for a monitor too — the notes are there to read (the-warehouse-list-opens-the-notes-too).
+      { id: "notes", label: t("restock.actions.notes"), icon: NotebookText, testId: `restock-action-notes-${id}`, onSelect: () => setNotes(true) },
       ...actions.map((action) => ({
         id: action,
         label: t(LOOK[action].labelKey),
@@ -223,6 +228,8 @@ export function useWarehouseRestockRow(
         <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} />
       ) : correcting ? (
         <RowCountCorrection request={request} teamId={teamId} onClose={() => setCorrecting(false)} />
+      ) : notes ? (
+        <RestockNotesDialog open onOpenChange={(open) => !open && setNotes(false)} teamId={teamId} requestId={request.id} />
       ) : null,
   };
 }
@@ -591,6 +598,8 @@ function CodChoice({ asked, onAsked }: { asked: boolean; onAsked: (asked: boolea
             <RadioCard.Item
               key={option.value}
               value={option.value}
+              // A card that is picked by a click says so under the pointer (owner, 2026-12-21).
+              cursor="pointer"
               _checked={{ bg: "colorPalette.subtle" }}
               data-testid={option.testId}
             >

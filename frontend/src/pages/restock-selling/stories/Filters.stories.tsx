@@ -93,7 +93,8 @@ export const NothingMatchesClearsTheFilters: Story = {
     await canvas.findByTestId("restock-row-501", {}, { timeout: 4000 });
     await expect(canvas.getByTestId("restock-search")).toHaveValue("");
     await expect(canvas.getByTestId("restock-tab-ongoing")).toHaveAttribute("aria-selected", "true");
-    await expect(canvas.queryByTestId("restock-filter-clear")).toBeNull();
+    // The strip's Reset stays where it is, disabled while nothing narrows (a-list-search-fills-the-strip-and-reset-ends-it).
+    await expect(canvas.getByTestId("restock-filter-clear")).toBeDisabled();
   },
 };
 

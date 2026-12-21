@@ -73,9 +73,9 @@ export const ProductsOpenTheirDialog: Story = {
 
     const dialog = await screen.findByTestId("custom-shipment-items-802-lines-dialog");
     await waitFor(() => expect(dialog).toBeVisible());
-    const identity = within(dialog).getByTestId("custom-shipment-items-identity-802");
-    await expect(identity).toHaveTextContent("#802");
-    await expect(within(identity).getByTestId("custom-shipment-status-picked")).toBeVisible();
+    // Titled by its parcel (a-product-dialog-is-titled-by-its-record), no card over the lines.
+    await expect(within(dialog).getByTestId("custom-shipment-items-802-lines-title")).toHaveTextContent(/^Products of Parcel #802$/);
+    await expect(within(dialog).queryByTestId("custom-shipment-items-identity-802")).toBeNull();
     await expect(within(dialog).getByTestId("custom-shipment-items-802-lines").querySelectorAll("tbody tr")).toHaveLength(2);
     await expect(within(dialog).queryByTestId("custom-shipment-items-802-lines-total")).toBeNull();
     // The dialog is not the parcel's page.

@@ -174,8 +174,24 @@ export const OnAPhoneEachLineIsABlock: Story = {
   },
 };
 
+// TITLED BY ITS RECORD (a-product-dialog-is-titled-by-its-record) — the title says whose lines these are, and two badges
+// under it how much: the products and the pieces.
+export const TitledByItsRecord: Story = {
+  name: "Titled by its record",
+  args: { title: "Products of Restock #501", showPrices: false },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-lines-more"));
+    const dialog = await screen.findByTestId("product-lines-dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+
+    await expect(within(dialog).getByTestId("product-lines-title")).toHaveTextContent(/^Products of Restock #501$/);
+    await expect(within(dialog).getByTestId("product-lines-size-products")).toHaveTextContent(/^3 products$/);
+    await expect(within(dialog).getByTestId("product-lines-size-units")).toHaveTextContent(/^15 pcs$/);
+  },
+};
+
 // WHOSE LINES THESE ARE — given `identity`, the record's own identity card heads the dialog, over the list
-// (a-product-dialog-names-its-record).
+// (a-product-dialog-names-its-record — 🔄 the lists pass a `title` instead: a-product-dialog-is-titled-by-its-record).
 export const NamesItsRecord: Story = {
   name: "Names its record",
   args: { identity: <div data-testid="its-identity">Restock #501</div>, showPrices: false },

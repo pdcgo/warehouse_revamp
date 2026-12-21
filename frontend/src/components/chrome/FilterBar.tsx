@@ -531,6 +531,8 @@ export interface FilterMoreProps {
   onApply?: () => void;
   // Reset: the page empties its draft — nothing is applied until Terapkan.
   onReset?: () => void;
+  // The panel's width on a desktop — 28rem by default; a panel of a few full-width fields asks for less.
+  width?: string;
 }
 
 // THE LESSER FILTERS, BEHIND ONE BUTTON (owner, on the warehouse order list: *"sekarang kita compact filternya, filter
@@ -559,7 +561,7 @@ export interface FilterMoreProps {
 // counts what is applied. In the phone's sheet, where every control but the search is already folded, it is nothing: its
 // children are laid out as the sheet's own. The button and the panel carry the bar's `-open`, `-count` and `-sheet`
 // test ids, as the phone's do, so one helper opens the controls on either shell; the foot's are `-reset` and `-apply`.
-export function FilterMore({ children, count = 0, onOpen, onApply, onReset }: FilterMoreProps) {
+export function FilterMore({ children, count = 0, onOpen, onApply, onReset, width = "28rem" }: FilterMoreProps) {
   const { t } = useTranslation();
   const inSheet = useContext(InSheet);
   const testId = useContext(BarId);
@@ -597,7 +599,7 @@ export function FilterMore({ children, count = 0, onOpen, onApply, onReset }: Fi
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content w="28rem" maxW="calc(100vw - 2rem)" data-testid={`${testId}-sheet`}>
+          <Popover.Content w={width} maxW="calc(100vw - 2rem)" data-testid={`${testId}-sheet`}>
             {/* The groups scroll inside when they outgrow the window; the foot stays (a-scrolling-list-keeps-away). */}
             <Popover.Body maxH="min(60dvh, 32rem)" layerStyle="scrollList">
               <InSheet.Provider value={true}>

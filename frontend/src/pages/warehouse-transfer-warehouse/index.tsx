@@ -417,8 +417,9 @@ export function WarehouseTransferWarehousePage() {
       {/* THE PAGE NAMES ITSELF, on both shells (the-desktop-shell-has-no-top-bar). */}
       <Stack gap="0" data-layout={phone ? "phone" : undefined}>
         <Heading size="md">{t("nav.warehouseTransfer")}</Heading>
-        <Text fontSize="sm" color="fg.muted">
-          {t("warehouseTransfer.subtitle")}
+        {/* ON A PHONE ONE LINE — a shorter sentence, not the long one cut (owner, 2026-12-21, a-phone-subtitle-is-one-short-line). */}
+        <Text fontSize="sm" color="fg.muted" truncate={phone}>
+          {t(phone ? "warehouseTransfer.subtitleShort" : "warehouseTransfer.subtitle")}
         </Text>
       </Stack>
 
@@ -634,12 +635,12 @@ export function WarehouseTransferWarehousePage() {
               ) : phone ? (
                 // A PHONE READS EACH TRANSFER AS A BLOCK (a-phone-reads-each-line-as-a-block) — the restock inbound's.
                 <Stack gap="3" data-testid="transfers-table" data-layout="phone">
-                  {/* The card has no box to tick: it is picked by holding it — and once one is, by a tap. */}
+                  {/* The card has no box to tick: a tap picks it, a hold opens it. */}
                   {ticksHere && (
                     <Flex align="center" gap="1.5" color="fg.muted" data-testid="transfers-hold-hint">
                       <Icon as={Info} boxSize="3.5" flexShrink={0} />
                       <Text fontSize="xs">
-                        {t(picked.length > 0 ? "warehouseTransfer.bulk.tapHint" : "warehouseTransfer.holdHint")}
+                        {t("warehouseTransfer.holdHint")}
                       </Text>
                     </Flex>
                   )}
@@ -651,7 +652,6 @@ export function WarehouseTransferWarehousePage() {
                       badges={problemBadges(transfer)}
                       holds={ticksHere}
                       picked={picked.includes(transfer.id.toString())}
-                      selecting={picked.length > 0}
                       onPick={
                         pickableOnPage.includes(transfer.id.toString()) ? () => togglePick(transfer.id.toString()) : undefined
                       }

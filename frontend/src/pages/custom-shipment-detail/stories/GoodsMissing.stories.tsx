@@ -45,6 +45,7 @@ async function opened(canvasElement: HTMLElement) {
   return canvas;
 }
 
+// The trail reads newest first (a-timeline-reads-newest-first), so each list below is latest → oldest.
 const kinds = (canvasElement: HTMLElement) =>
   Array.from(within(canvasElement).getByTestId("custom-shipment-timeline").querySelectorAll("[data-kind]")).map((row) =>
     row.getAttribute("data-kind"),
@@ -77,7 +78,7 @@ export const Default: Story = {
     // The warehouse's act is never the team's.
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-open")).toBeNull();
 
-    await expect(kinds(canvasElement)).toEqual(["created", "goods-missing"]);
+    await expect(kinds(canvasElement)).toEqual(["goods-missing", "created"]);
     await waitFor(() => expect(canvas.getByTestId(`${row}-by`)).toHaveTextContent("Budi Santoso"));
     await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("Beras Pandan Wangi 5kg ×3 · rack A-01-1");
   },
@@ -111,7 +112,7 @@ export const TheTeamCancelsAfterTheNote: Story = {
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Cancelled"));
     await expect(writes()).toEqual([expect.objectContaining({ rpc: "CustomShipmentCancel", teamId: 12n, id: 801n })]);
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-notice")).toBeNull();
-    await expect(kinds(canvasElement)).toEqual(["created", "goods-missing", "status"]);
+    await expect(kinds(canvasElement)).toEqual(["status", "goods-missing", "created"]);
   },
 };
 
@@ -139,7 +140,7 @@ export const NothingWithoutANote: Story = {
     const canvas = await opened(canvasElement);
 
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-notice")).toBeNull();
-    await expect(kinds(canvasElement)).toEqual(["created", "status", "status"]);
+    await expect(kinds(canvasElement)).toEqual(["status", "status", "created"]);
   },
 };
 
@@ -159,7 +160,7 @@ export const RecordedAgainTheNoticeReadsTheLatest: Story = {
     const canvas = await opened(canvasElement);
 
     await waitFor(() => expect(noteRowIds(canvasElement)).toHaveLength(2));
-    await expect(kinds(canvasElement)).toEqual(["created", "goods-missing", "goods-missing"]);
+    await expect(kinds(canvasElement)).toEqual(["goods-missing", "goods-missing", "created"]);
     await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-line-74-41")).toHaveTextContent(
       "Beras Pandan Wangi 5kg ×1 · rack A-01-1",
     );

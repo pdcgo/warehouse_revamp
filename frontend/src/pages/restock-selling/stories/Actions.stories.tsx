@@ -66,7 +66,8 @@ export const EditLinesOpensTheEditForm: Story = {
 
 // a-restock-names-its-paying-account — cancelling from the row asks the money question too, and the row moves to
 // cancelled. A cancel is just a cancel (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the
-// dialog says what it always said and asks about the money — no "will be checked" warning, no ⚠ mark.
+// dialog warns it cannot be undone (a-restock-cancel-warns-it-cannot-be-undone) and asks about the money — no "will be
+// checked" warning, no ⚠ mark.
 export const CancelFromTheRowAsksAboutTheMoney: Story = {
   name: "Cancel",
   play: async ({ canvasElement }) => {
@@ -78,7 +79,7 @@ export const CancelFromTheRowAsksAboutTheMoney: Story = {
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
     const dialog = await screen.findByRole("alertdialog");
-    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(screen.getByTestId("restock-cancel-warning")).toHaveTextContent("A cancelled restock cannot be brought back");
     await expect(dialog).toHaveTextContent("Did the money come back?");
     // No check is warned of, and nothing is marked as missing.
     await expect(dialog).not.toHaveTextContent(/will be checked/i);
@@ -153,10 +154,10 @@ export const NoButtonTheDotsOpenTheMenu: Story = {
   },
 };
 
-// …and on a phone, the block's ⋯ (`restock-actions-<id>`) opens the same items as a bottom sheet; a tap there never opens
-// the restock.
+// …and on a phone the card draws no ⋯: a HOLD opens the same items as a bottom sheet, and never opens the restock
+// (a-phone-selling-restock-card-mirrors-the-warehouses); a tap opens it.
 export const OnAPhoneTheDotsOpenASheet: Story = {
-  name: "Phone: the ⋯ opens the same items as a sheet",
+  name: "Phone: a hold opens the same items as a sheet",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -171,7 +172,12 @@ export const OnAPhoneTheDotsOpenASheet: Story = {
     const sheet = screen.getByTestId("restock-menu-501");
     await expect(within(sheet).getByTestId("restock-menu-501-title")).toHaveTextContent("Restock #501");
     await expect(within(sheet).getByTestId("restock-menu-501-rule")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("restock-actions-501")).toBeNull();
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+    await closeMenu();
+
+    await userEvent.click(canvas.getByTestId("restock-value-501"));
+    await canvas.findByTestId("at-restock-detail");
   },
 };
 

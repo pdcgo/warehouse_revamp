@@ -1,8 +1,23 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Box, Button, Card, Field, Flex, Heading, Icon, IconButton, Input, Stack, Text } from "@chakra-ui/react";
-import { ArrowLeft, Plus, Truck, X } from "lucide-react";
+import {
+  Box,
+  Button,
+  Card,
+  Field,
+  Flex,
+  Grid,
+  Heading,
+  Icon,
+  IconButton,
+  Input,
+  Separator,
+  SimpleGrid,
+  Stack,
+  Text,
+} from "@chakra-ui/react";
+import { ArrowLeft, Plus, Trash2, Truck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -15,6 +30,8 @@ import { brokenQuantity, missingQuantity } from "../../features/restock/summary"
 import { unitGoods } from "../../features/restock/counting";
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
 import { restockLabel } from "../../features/restock/restockLabel";
+import { useProductsByIds } from "../../features/products/queries";
+import { ProductListItem } from "../../components/products/ProductListItem";
 import { ProductSelect } from "../../components/products/ProductSelect";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
@@ -25,6 +42,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { cameFrom } from "../../lib/cameFrom";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { useIsMobile } from "../../layouts/shell";
 import { useRecordResolution } from "../../features/restockResolution/queries";
 import { NoteField } from "../../features/restockResolution/ResolutionSection";
 
@@ -35,10 +53,16 @@ interface LineDraft {
   name: string;
   count: string;
   price: string;
+  /** A picked product's picture — a line opened on the restock's problem reads its own (the covers, by id). */
+  imageUrl?: string;
+  thumbnailUrl?: string;
 }
 
 let seq = 0;
 const nextKey = () => `l${(seq += 1)}`;
+
+/** The resi's limit — the contract's `max_len`, shown as a count under the field (a-limited-field-shows-its-count). */
+const MAX_RESI = 100;
 
 /** What the supplier still owes on a line — a received one's broken + missing units; a lost one's every unit. */
 function owedOf(item: RestockRequestItem, lost: boolean): bigint {
@@ -68,6 +92,12 @@ function parseId(raw: string | undefined): bigint {
 //   Catatan resolusi                                 what was agreed
 //   ✓ Siap dicatat                     [Catat Kiriman Ulang]
 //
+// THE SCREEN RULES (context_decision.md), AND THE RESTOCK FORM'S SHAPE — the page rises in; the top arrow and the title
+// on one row; the lines are rows of their card, a rule between them, each with its product's picture and a SKU that
+// copies; a line's count and price share a row under the product on a phone; every typed field shows an example and a
+// limited one its count; a page's buttons are the theme's size; from `lg` the note, the ready line and the save stand
+// in a column that sticks beside the cards.
+//
 // The supplier is the server's pick (0 = the one supplier every restock line names); the subtitle names it the same way.
 // A page, as the outbound parcel's Paket Baru is: a dialog cannot carry its lines and its pickers.
 export function RestockReshippingFormPage() {
@@ -76,6 +106,7 @@ export function RestockReshippingFormPage() {
   const location = useLocation();
   const { requestId } = useParams();
   const { current } = useTeam();
+  const isMobile = useIsMobile();
   const record = useRecordResolution();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const teamId = current?.teamType === TeamType.SELLING ? current.teamId : undefined;
@@ -114,6 +145,9 @@ export function RestockReshippingFormPage() {
     [request, lost],
   );
   const draft = lines ?? opening;
+  // The lines' pictures, in one read (a-product-line-shows-its-picture) — decoration: a failed read leaves the placeholder.
+  const coverIds = useMemo(() => [...new Set(draft.map((l) => l.productId).filter((pid) => pid > 0n))], [draft]);
+  const covers = useProductsByIds({ teamId, productIds: coverIds });
   const warehouse = warehouseId > 0n ? warehouseId : (request?.warehouseId ?? 0n);
   const back = () => navigate(cameFrom(location) ?? `/inventories/restock/${id}`);
 
@@ -169,138 +203,244 @@ export function RestockReshippingFormPage() {
     }
   }
 
-  return (
-    <Stack gap="section" data-testid="reshipping-form">
-      <Button size="xs" variant="ghost" alignSelf="flex-start" data-testid="reshipping-back" onClick={back}>
-        <Icon as={ArrowLeft} boxSize="4" />
-        {t("restockResolution.form.back", { id: request.id.toString() })}
-      </Button>
-      <Stack gap="1">
-        <Heading size="md">{t("restockResolution.form.title")}</Heading>
-        <Text fontSize="sm" color="fg.muted">
-          {t(lost ? "restockResolution.form.subtitleLost" : "restockResolution.form.subtitle", { id: request.id.toString(), supplier: supplierName })}
-        </Text>
-      </Stack>
-
-      <Card.Root>
-        <Card.Header>
-          <Card.Title>{t("restockResolution.form.lines")}</Card.Title>
-          <Card.Description>{t("restockResolution.form.linesHint")}</Card.Description>
-        </Card.Header>
-        <Card.Body>
-          <Stack gap="card">
-            {draft.map((line) => (
-              <Flex key={line.key} gap="field" wrap="wrap" align="flex-end" data-testid={`reshipping-line-${line.productId}`}>
-                <Field.Root flex="1" minW="14rem" required>
-                  <Field.Label>
-                    {t("restock.detail.product")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
-                  {/* A line opened on the restock's problem names its product; a line added picks one (the live picker).
-                      Another product = remove the line, add one. */}
-                  {line.productId > 0n ? (
-                    <Stack gap="0" minH="10" justify="center" data-testid={`reshipping-product-${line.productId}`}>
-                      <Text fontWeight="medium">{line.name}</Text>
-                      <Text fontSize="xs" color="fg.muted">
-                        {line.productCode}
-                      </Text>
-                    </Stack>
-                  ) : (
+  const linesCard = (
+    <Card.Root>
+      <Card.Header>
+        <Card.Title>{t("restockResolution.form.lines")}</Card.Title>
+        <Card.Description>{t("restockResolution.form.linesHint")}</Card.Description>
+      </Card.Header>
+      <Card.Body>
+        <Stack gap="card">
+          {/* THE LINES ARE ROWS OF THIS CARD, a rule between them — never a card inside a card. */}
+          <Stack gap="card" separator={<Separator />}>
+            {draft.map((line) => {
+              const cover = covers.data?.get(line.productId.toString());
+              const remove = (
+                <IconButton
+                  size="xs"
+                  variant="ghost"
+                  colorPalette="error"
+                  aria-label={t("restockResolution.form.removeLine")}
+                  data-testid={`reshipping-remove-${line.productId}`}
+                  onClick={() => setLines(draft.filter((l) => l.key !== line.key))}
+                >
+                  <Icon as={Trash2} boxSize="4" />
+                </IconButton>
+              );
+              const numbers = (
+                <>
+                  <Field.Root w={isMobile ? "full" : "auto"} required>
+                    <Field.Label>
+                      {t("restockResolution.form.count")}
+                      <Field.RequiredIndicator />
+                    </Field.Label>
+                    <QuantityInput
+                      value={line.count}
+                      onChange={(v) => setLine(line.key, { count: v })}
+                      min={1}
+                      width={isMobile ? "full" : "16"}
+                      testId={`reshipping-count-${line.productId}`}
+                    />
+                  </Field.Root>
+                  <Field.Root w={isMobile ? "full" : "11rem"} required>
+                    <Field.Label>
+                      {t("restockResolution.form.price")}
+                      <Field.RequiredIndicator />
+                    </Field.Label>
+                    <CurrencyInput value={line.price} onChange={(v) => setLine(line.key, { price: v })} data-testid={`reshipping-price-${line.productId}`} />
+                  </Field.Root>
+                </>
+              );
+              // A line opened on the restock's problem names its product; a line added picks one (the live picker).
+              // Another product = remove the line, add one.
+              const product =
+                line.productId > 0n ? (
+                  <Box flex="1" minW="0" data-testid={`reshipping-product-${line.productId}`}>
+                    <ProductListItem
+                      product={{
+                        id: line.productId,
+                        productCode: line.productCode,
+                        name: line.name,
+                        defaultImageUrl: line.imageUrl ?? cover?.defaultImageUrl,
+                        defaultImageThumbnailUrl: line.thumbnailUrl ?? cover?.defaultImageThumbnailUrl,
+                      }}
+                      productCodeCopyable
+                    />
+                  </Box>
+                ) : (
+                  <Field.Root flex="1" minW="0" required>
+                    <Field.Label>
+                      {t("restock.detail.product")}
+                      <Field.RequiredIndicator />
+                    </Field.Label>
                     <Box w="full">
                       <ProductSelect
                         teamId={teamId}
                         value={line.productId}
                         placeholder={t("restockResolution.form.pickProduct")}
-                        onChange={(p) => setLine(line.key, p ? { productId: p.id, productCode: p.productCode, name: p.name } : { productId: 0n, productCode: "", name: "" })}
+                        onChange={(p) =>
+                          setLine(
+                            line.key,
+                            p
+                              ? {
+                                  productId: p.id,
+                                  productCode: p.productCode,
+                                  name: p.name,
+                                  imageUrl: p.defaultImageUrl,
+                                  thumbnailUrl: p.defaultImageThumbnailUrl,
+                                }
+                              : { productId: 0n, productCode: "", name: "" },
+                          )
+                        }
                       />
                     </Box>
-                  )}
-                </Field.Root>
-                <Field.Root w="auto" required>
-                  <Field.Label>
-                    {t("restockResolution.form.count")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
-                  <QuantityInput value={line.count} onChange={(v) => setLine(line.key, { count: v })} min={1} testId={`reshipping-count-${line.productId}`} />
-                </Field.Root>
-                <Field.Root w={{ base: "full", md: "11rem" }} required>
-                  <Field.Label>
-                    {t("restockResolution.form.price")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
-                  <CurrencyInput value={line.price} onChange={(v) => setLine(line.key, { price: v })} data-testid={`reshipping-price-${line.productId}`} />
-                </Field.Root>
-                <IconButton
-                  variant="ghost"
-                  aria-label={t("restockResolution.form.removeLine")}
-                  data-testid={`reshipping-remove-${line.productId}`}
-                  onClick={() => setLines(draft.filter((l) => l.key !== line.key))}
-                >
-                  <Icon as={X} boxSize="4" />
-                </IconButton>
-              </Flex>
-            ))}
-            <Button
-              size="xs"
-              variant="outline"
-              alignSelf="flex-start"
-              data-testid="reshipping-add-line"
-              onClick={() => setLines([...draft, { key: nextKey(), productId: 0n, productCode: "", name: "", count: "1", price: "" }])}
-            >
-              <Icon as={Plus} boxSize="4" />
-              {t("restockResolution.form.addLine")}
-            </Button>
+                  </Field.Root>
+                );
+
+              // ON A PHONE the product takes the row with its bin, the count and the price share the one under it
+              // (a-phone-reads-each-line-as-a-block).
+              return isMobile ? (
+                <Stack key={line.key} gap="card" data-testid={`reshipping-line-${line.productId}`}>
+                  <Flex gap="2" align={line.productId > 0n ? "center" : "flex-end"}>
+                    {product}
+                    {remove}
+                  </Flex>
+                  <SimpleGrid columns={2} gap="card">
+                    {numbers}
+                  </SimpleGrid>
+                </Stack>
+              ) : (
+                <Flex key={line.key} gap="card" align={line.productId > 0n ? "center" : "flex-end"} data-testid={`reshipping-line-${line.productId}`}>
+                  {product}
+                  {numbers}
+                  <Box pt={line.productId > 0n ? "6" : undefined}>{remove}</Box>
+                </Flex>
+              );
+            })}
           </Stack>
-        </Card.Body>
-      </Card.Root>
+          <Button
+            variant="outline"
+            alignSelf="flex-start"
+            data-testid="reshipping-add-line"
+            onClick={() => setLines([...draft, { key: nextKey(), productId: 0n, productCode: "", name: "", count: "1", price: "" }])}
+          >
+            <Icon as={Plus} boxSize="4" />
+            {t("restockResolution.form.addLine")}
+          </Button>
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
 
-      <Card.Root>
-        <Card.Header>
-          <Card.Title>{t("restockResolution.form.shipping")}</Card.Title>
-        </Card.Header>
-        <Card.Body>
-          <Flex gap="field" wrap="wrap" align="flex-start">
-            <Field.Root required flex="1" minW="14rem">
-              <Field.Label>
-                {t("restockResolution.form.warehouse")}
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Box w="full" data-testid="reshipping-warehouse">
-                <TeamSelect value={warehouse > 0n ? warehouse : undefined} teamType={TeamType.WAREHOUSE} onChange={setWarehouseId} />
-              </Box>
-              <Field.HelperText>{t("restockResolution.form.warehouseHint")}</Field.HelperText>
-            </Field.Root>
-            <Field.Root required flex="1" minW="12rem">
-              <Field.Label>
-                {t("restock.detail.courier")}
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Box w="full" data-testid="reshipping-courier">
-                <ShipmentChannelSelect value={courierId} onChange={setCourierId} />
-              </Box>
-            </Field.Root>
-            <Field.Root flex="1" minW="12rem">
-              <Field.Label>{t("restock.detail.tracking")}</Field.Label>
-              <Input value={resi} maxLength={100} placeholder="JNE0123456789" data-testid="reshipping-resi" onChange={(e) => setResi(e.target.value)} />
+  const shippingCard = (
+    <Card.Root>
+      <Card.Header>
+        <Card.Title>{t("restockResolution.form.shipping")}</Card.Title>
+      </Card.Header>
+      <Card.Body>
+        <Flex gap="card" wrap="wrap" align="flex-start">
+          <Field.Root required flex="1" minW={{ base: "full", md: "14rem" }}>
+            <Field.Label>
+              {t("restockResolution.form.warehouse")}
+              <Field.RequiredIndicator />
+            </Field.Label>
+            <Box w="full" data-testid="reshipping-warehouse">
+              {/* Warehouses only, so the pick is the name alone (a-one-type-picker-shows-the-name-alone). */}
+              <TeamSelect value={warehouse > 0n ? warehouse : undefined} teamType={TeamType.WAREHOUSE} showType={false} onChange={setWarehouseId} />
+            </Box>
+            <Field.HelperText>{t("restockResolution.form.warehouseHint")}</Field.HelperText>
+          </Field.Root>
+          <Field.Root required flex="1" minW={{ base: "full", md: "12rem" }}>
+            <Field.Label>
+              {t("restock.detail.courier")}
+              <Field.RequiredIndicator />
+            </Field.Label>
+            <Box w="full" data-testid="reshipping-courier">
+              <ShipmentChannelSelect value={courierId} onChange={setCourierId} />
+            </Box>
+          </Field.Root>
+          <Field.Root flex="1" minW={{ base: "full", md: "12rem" }}>
+            <Field.Label>{t("restock.detail.tracking")}</Field.Label>
+            <Input
+              value={resi}
+              maxLength={MAX_RESI}
+              placeholder={t("restock.form.trackingNumberPlaceholder")}
+              data-testid="reshipping-resi"
+              onChange={(e) => setResi(e.target.value)}
+            />
+            <Flex w="full" gap="card" justify="space-between" align="start">
               <Field.HelperText>{t("restockResolution.form.resiHint")}</Field.HelperText>
-            </Field.Root>
-          </Flex>
-        </Card.Body>
-      </Card.Root>
+              <Field.HelperText flexShrink={0} data-testid="reshipping-resi-count">
+                {resi.length}/{MAX_RESI}
+              </Field.HelperText>
+            </Flex>
+          </Field.Root>
+        </Flex>
+      </Card.Body>
+    </Card.Root>
+  );
 
+  // THE NOTE OVER THE SAVE, as the restock form's (the-note-sits-over-buat-restok) — and READY, OR THE ONE THING IT WAITS
+  // FOR, one line over the button (a-save-button-says-what-it-waits-for). From `lg` the column sticks beside the cards.
+  const saveColumn = (
+    <Stack gap="section" minW="0" position={{ lg: "sticky" }} top="page" data-testid="reshipping-save-column">
       <Card.Root>
         <Card.Body>
           <NoteField value={note} onChange={setNote} testId="reshipping-note" />
         </Card.Body>
       </Card.Root>
-
-      <Flex justify="flex-end" align="center" gap="card" wrap="wrap">
+      <Stack gap="2">
         <ReadyLine missing={missing} readyLabel={t("restockResolution.form.ready")} testId="reshipping-ready" />
         <Button colorPalette="brand" disabled={missing.length > 0} loading={record.isPending} data-testid="reshipping-save" onClick={() => void save()}>
           <Icon as={Truck} boxSize="4" />
           {t("restockResolution.form.save")}
         </Button>
-      </Flex>
+      </Stack>
+    </Stack>
+  );
+
+  return (
+    // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared). It fills the canvas, as the restock
+    // form does.
+    <Stack gap="section" animationStyle="enter" data-testid="reshipping-form">
+      {/* THE TOP ARROW AND THE TITLE ON ONE ROW, as the restock form's; what the page does under them. */}
+      <Stack gap="1">
+        <Flex align="center" gap="card">
+          <IconButton
+            size="xs"
+            variant="ghost"
+            aria-label={t("restockResolution.form.back", { id: request.id.toString() })}
+            data-testid="reshipping-back"
+            onClick={back}
+          >
+            <Icon as={ArrowLeft} boxSize="4" />
+          </IconButton>
+          <Heading size="md">{t("restockResolution.form.title")}</Heading>
+        </Flex>
+        {/* ON A PHONE ONE LINE — a shorter sentence, not the long one cut (owner, 2026-12-21, a-phone-subtitle-is-one-short-line). */}
+        <Text fontSize="sm" color="fg.muted" truncate={isMobile}>
+          {t(
+            isMobile
+              ? lost
+                ? "restockResolution.form.subtitleLostShort"
+                : "restockResolution.form.subtitleShort"
+              : lost
+                ? "restockResolution.form.subtitleLost"
+                : "restockResolution.form.subtitle",
+            { id: request.id.toString(), supplier: supplierName },
+          )}
+        </Text>
+      </Stack>
+
+      {/*   lg    [ Barang · Pengiriman           ] [ Catatan · Siap · Catat  22rem, sticky ]
+            below Barang · Pengiriman · Catatan · Siap · Catat — one column */}
+      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 22rem" }} gap="section" alignItems="start">
+        <Stack gap="section" minW="0">
+          {linesCard}
+          {shippingCard}
+        </Stack>
+        {saveColumn}
+      </Grid>
     </Stack>
   );
 }

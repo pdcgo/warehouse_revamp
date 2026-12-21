@@ -64,6 +64,8 @@ export const Shipped: Story = {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("transfer-detail-tracking")).toHaveTextContent("JNE7788990011");
+    // …and as a pill under the title (a-detail-shows-its-references-as-pills).
+    await expect(canvas.getByTestId("transfer-detail-resi")).toHaveTextContent("JNE7788990011");
     await expect(canvas.getByTestId("transfer-detail-shipping-cost")).toHaveTextContent("18.000");
     await expect(canvas.getByTestId("transfer-action-mark-lost-603")).toBeInTheDocument();
   },

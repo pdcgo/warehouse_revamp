@@ -114,6 +114,7 @@ export const InboundAddFromTheRow: Story = {
     await expect(rowMenuOrder(menu)).toEqual([
       "restock-row-menu-502-title",
       "restock-action-tags-502",
+      "restock-action-notes-502",
       "restock-action-accept-502-menu",
       "restock-action-labels-502",
     ]);
@@ -163,7 +164,7 @@ export const InboundRemoveFromTheRow: Story = {
 
 /**
  * A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat keeps Print alone: 502's menu holds Print, no Edit Tags;
- * 501 still offers nothing, so it has no ⋯.
+ * 501's ⋯ holds its notes alone (the-warehouse-list-opens-the-notes-too).
  */
 export const InboundMonitorHasNoEditTags: Story = {
   name: "Restok Masuk — a monitor keeps Print, no Edit Tags",
@@ -172,10 +173,11 @@ export const InboundMonitorHasNoEditTags: Story = {
     const canvas = await loaded(canvasElement);
     await expect(rowTags(canvas, "502")).toEqual(["Prioritas"]);
     const { menu } = await openRowMenu(canvas.getByTestId("restock-row-502"), "restock-row-menu-502");
-    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-502-title", "restock-action-labels-502"]);
+    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-502-title", "restock-action-notes-502", "restock-action-labels-502"]);
     await expect(screen.queryAllByTestId(/^restock-action-tags-/)).toHaveLength(0);
     await userEvent.keyboard("{Escape}");
-    await expect(canvas.queryByTestId("restock-actions-501")).toBeNull();
+    const only = await openRowMenu(canvas.getByTestId("restock-row-501"), "restock-row-menu-501");
+    await expect(rowMenuOrder(only.menu)).toEqual(["restock-row-menu-501-title", "restock-action-notes-501"]);
   },
 };
 

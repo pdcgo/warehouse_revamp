@@ -16,9 +16,9 @@ import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../
 import { PRESSABLE } from "../../../lib/motion";
 
 // ONE TRANSFER ON A WAREHOUSE'S PHONE — the restock card's shape (RestockPhoneBlock), NO values (the goods are a selling
-// team's). A tap opens the transfer, where its acts are. HELD, it is picked for the bulk card — pale rose with a rose edge —
-// or let go again; one that cannot be picked says why. Once one is picked a tap does the same, and with none picked taps
-// open again. Until it is shipped the parcel's slot names the other warehouse, and the line above it is not drawn.
+// team's). A TAP picks it for the bulk card — pale rose with a rose edge — or lets it go; one that cannot be picked says why.
+// HELD, it opens the transfer, where its acts are. Where this list picks nothing a tap opens it. Until it is shipped the
+// parcel's slot names the other warehouse, and the line above it is not drawn.
 //
 //   ╭────────────────────────────────────────╮
 //   │ #601 [Dibuat]               13 Nov 08:47 │
@@ -37,7 +37,6 @@ export function WarehouseTransferBlock({
   badges,
   holds,
   picked,
-  selecting,
   onPick,
   onOpen,
 }: {
@@ -55,8 +54,6 @@ export function WarehouseTransferBlock({
   holds: boolean;
   /** Picked for the bulk card. */
   picked: boolean;
-  /** Some card is picked, so a tap picks instead of opening. */
-  selecting: boolean;
   /** Puts it in or lets it go — left out when it cannot be picked. */
   onPick?: () => void;
   onOpen: () => void;
@@ -70,7 +67,7 @@ export function WarehouseTransferBlock({
     if (onPick) onPick();
     else toaster.create({ type: "info", title: t(`warehouseTransfer.${direction === "outgoing" ? "bulk" : "bulkPrint"}.notPickable`) });
   }
-  const hold = useHold(pick);
+  const hold = useHold(onOpen);
 
   return (
     <Stack
@@ -87,7 +84,7 @@ export function WarehouseTransferBlock({
         ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
         : {})}
       {...(holds ? hold : {})}
-      onClick={selecting ? pick : onOpen}
+      onClick={holds ? pick : onOpen}
     >
       <Flex align="center" gap="2" wrap="wrap">
         <Text fontWeight="bold">#{id}</Text>

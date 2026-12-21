@@ -53,9 +53,10 @@ export const RaisedByAFormerUser: Story = {
   },
 };
 
-// THE OWNER'S COLUMN ORDER (the-restock-list-leads-with-its-references) — the reference first, then the supplier, the
-// warehouse, the products, the total, the courier, the status, its tags (#87 — always drawn, the owner's 🔄 under
-// the-restock-tags-prototype-is-accepted), the two dates and the actions.
+// THE OWNER'S COLUMN ORDER (the-restock-list-leads-with-its-references) — the restock's own number first, in a column
+// with no heading words (owner, 2026-12-21), then the reference, the supplier, the warehouse, the products, the total, the
+// courier, the status, its tags (#87 — always drawn, the owner's 🔄 under the-restock-tags-prototype-is-accepted), the two
+// dates and the actions.
 export const TheReferenceLeadsTheRow: Story = {
   name: "Columns",
   play: async ({ canvasElement }) => {
@@ -65,6 +66,7 @@ export const TheReferenceLeadsTheRow: Story = {
       .map((h) => h.textContent?.trim());
 
     await expect(headings).toEqual([
+      "",
       "Reference",
       "Supplier",
       "Warehouse",
@@ -77,8 +79,8 @@ export const TheReferenceLeadsTheRow: Story = {
       "Accepted",
       "Actions",
     ]);
-    // Our own number is not on the row.
-    await expect(canvas.getByTestId("restock-row-503")).not.toHaveTextContent("#503");
+    // Our own number leads the row.
+    await expect(canvas.getByTestId("restock-open-503")).toHaveTextContent("#503");
   },
 };
 
@@ -113,11 +115,11 @@ export const TheReferencesCopyAndALongOneIsCut: Story = {
   },
 };
 
-// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
-// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
-// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+// THE ROW OPENS ITS RESTOCK, SO IT LIGHTS UP under the pointer (a-row-that-opens-its-record-lights-up): every cell of the
+// pointed row takes the muted ground. Driven by `data-hover`, which Chakra's `_hover` honours — a synthetic pointer sets
+// no CSS `:hover`.
 export const NoRowLightsUp: Story = {
-  name: "Does not light up",
+  name: "Lights up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -127,7 +129,8 @@ export const NoRowLightsUp: Story = {
     row.setAttribute("data-hover", "");
     // A beat past the hover's 120ms, so a light easing in would have landed.
     await new Promise((r) => setTimeout(r, 300));
-    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
+    const lit = cells.map((cell) => getComputedStyle(cell).backgroundColor);
+    for (const [i, ground] of lit.entries()) await expect(ground).not.toBe(resting[i]);
   },
 };
 
@@ -154,17 +157,19 @@ export const MissingUnitsAreFlagged: Story = {
   },
 };
 
-// The supplier is read off the lines, and a deleted store still shows, badged (a-deleted-supplier-still-shows-with-a-
-// badge). The invoice and the tracking number are labelled.
+// The supplier is read off the lines, and a deleted store still shows — on a list row with a warning icon whose words
+// are its tooltip, not a badge (a-deleted-supplier-still-shows-with-a-badge). The invoice and the tracking number are
+// labelled.
 export const SupplierInvoiceAndCourier: Story = {
   name: "Supplier and references",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("restock-supplier-503")).toHaveTextContent("PT Sumber Makmur"));
-    await waitFor(() => expect(within(canvas.getByTestId("restock-supplier-507")).getByTestId("deleted-badge")).toBeVisible());
-    // 501's lines name two suppliers — the first, and "+1 more".
-    await expect(canvas.getByTestId("restock-supplier-501")).toHaveTextContent("+1 more supplier");
+    await waitFor(() => expect(within(canvas.getByTestId("restock-supplier-507")).getByTestId("store-deleted")).toBeVisible());
+    await expect(within(canvas.getByTestId("restock-supplier-507")).queryByTestId("deleted-badge")).toBeNull();
+    // 501's lines name two suppliers — the first, and a +1 circle.
+    await expect(canvas.getByTestId("restock-more-suppliers-501")).toHaveTextContent(/^\+1$/);
     await expect(canvas.getByTestId("restock-invoice-503")).toHaveTextContent("INV/2026/09/0412");
     await expect(canvas.getByTestId("restock-receipt-503")).toHaveTextContent("SCP5544332211");
   },

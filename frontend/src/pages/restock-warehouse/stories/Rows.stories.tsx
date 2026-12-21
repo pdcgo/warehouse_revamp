@@ -293,8 +293,8 @@ export const AnOldRestockGivesItsClockOnHover: Story = {
   },
 };
 
-// THE PRODUCTS DIALOG NAMES ITS RESTOCK (a-product-dialog-names-its-record) — the restock's identity card over the lines:
-// its resi to copy, its courier, its status.
+// THE PRODUCTS DIALOG NAMES ITS RESTOCK IN ITS TITLE (a-product-dialog-is-titled-by-its-record — 🔄 the identity card of
+// a-product-dialog-names-its-record): *Products of Restock #501*, no card over the lines.
 export const TheProductsDialogNamesItsRestock: Story = {
   name: "Products dialog — names its restock",
   play: async ({ canvasElement }) => {
@@ -303,10 +303,9 @@ export const TheProductsDialogNamesItsRestock: Story = {
     const dialog = await screen.findByTestId("restock-items-dialog", {}, { timeout: 3000 });
     await waitFor(() => expect(dialog).toBeVisible());
 
-    const identity = within(dialog).getByTestId("restock-items-identity-501");
-    await expect(within(identity).getByTestId("restock-items-identity-501-status")).toBeVisible();
-    const list = within(dialog).getByTestId("restock-items");
-    await expect(identity.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(dialog).getByTestId("restock-items-title")).toHaveTextContent(/^Products of Restock #501$/);
+    await expect(within(dialog).queryByTestId("restock-items-identity-501")).toBeNull();
+    await expect(within(dialog).getByTestId("restock-items")).toBeVisible();
   },
 };
 

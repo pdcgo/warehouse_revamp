@@ -14,12 +14,12 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) | the statistics sit under the status tabs, shut until opened — Semua Status: the total and a card per status, led by the transaction count; a status: Transaksi · Jumlah barang · Jumlah SKU · Nilai barang · Ongkir COD · Nilai transaksi, its Rincian › per paying account. Sample figures, marked. Its own row for the Statistik button is REPLACED by [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) |
 | [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) | the Statistik button sits at the right end of the tab row on a desktop, and is an icon beside Filter on a phone — no row of its own. A rule for every list since: [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
 | [the-restock-list-exports-and-filters-by-courier](#the-restock-list-exports-and-filters-by-courier) | **Ekspor** beside *Restok Baru* and a **courier** filter after the warehouse — both on screen and marked `dropped`: the contract has neither yet |
-| [a-restock-cancel-warns-it-will-be-checked](#a-restock-cancel-warns-it-will-be-checked) | the cancel dialog says, in a warning, that a cancellation is checked — on the list's ⋯ and on the detail's header alike |
-| [a-phone-restock-is-four-lines](#a-phone-restock-is-four-lines) | on a phone a restock is four lines with room around them — the reference and the value lead, bold; the tracking number and the pieces; the supplier and the warehouse; the status and when — the store, the SKUs and the accepted date are the detail page's |
+| [a-restock-cancel-warns-it-will-be-checked](#a-restock-cancel-warns-it-will-be-checked) | the cancel dialog says, in a warning, that a cancellation is checked — on the list's ⋯ and on the detail's header alike · 🔄 2026-12-21: it warns that a cancel cannot be undone — [a-restock-cancel-warns-it-cannot-be-undone](#a-restock-cancel-warns-it-cannot-be-undone) |
+| [a-phone-restock-is-four-lines](#a-phone-restock-is-four-lines) | on a phone a restock is four lines with room around them — the reference and the value lead, bold; the tracking number and the pieces; the supplier and the warehouse; the status and when — the store, the SKUs and the accepted date are the detail page's · 🔄 2026-12-21: the warehouse's card — [a-phone-selling-restock-card-mirrors-the-warehouses](#a-phone-selling-restock-card-mirrors-the-warehouses) |
 | [the-restock-detail-follows-the-screen-rules](#the-restock-detail-follows-the-screen-rules) | the selling detail takes every rule in `context_decision.md` before the owner's own pass — a phone header that stays, its actions as icons; product lines as blocks on a phone; rows that light up; two-line cells; copyable references; a Mobile story. Its tabs and its own phone header are REPLACED by [the-restock-detail-is-the-product-pages-shape](#the-restock-detail-is-the-product-pages-shape) |
 | [the-restock-detail-is-the-product-pages-shape](#the-restock-detail-is-the-product-pages-shape) | the selling detail is ONE page of sections with the navigation on its left, as the product page — no tabs; its title is the order id with the tracking number under it, back is an icon, the restock's own number is not shown |
 | [the-store-reference-is-the-order-id](#the-store-reference-is-the-order-id) | the store's reference on a restock is called **Order ID**, never *Faktur* — on the list, its phone block, the detail and the search |
-| [the-title-is-the-reference-alone](#the-title-is-the-reference-alone) | the detail's title is the order id's VALUE alone, no label; the tracking number labelled under it; with no order id the tracking number leads alone |
+| [the-title-is-the-reference-alone](#the-title-is-the-reference-alone) | the detail's title is the order id's VALUE alone, no label; the tracking number labelled under it; with no order id the tracking number leads alone · 🔄 2026-12-21: the number is the title — [a-restocks-title-is-its-number](#a-restocks-title-is-its-number) |
 | [payment-is-a-receipt-on-the-right](#payment-is-a-receipt-on-the-right) | Pembayaran is a small receipt — the account, then each line's figure held right, the total last — in a right column with Ongkir COD under it on a wide screen |
 | [the-timeline-is-not-a-card-in-a-card](#the-timeline-is-not-a-card-in-a-card) | inside its section the timeline draws no card of its own |
 | [the-notes-are-one-per-writer](#the-notes-are-one-per-writer) | the Catatan section holds one note per writer — the selling team's, with who and when, and the warehouse's (not stored yet, marked); the system's voice is the Riwayat, whose edit rows should say what changed (marked) |
@@ -159,7 +159,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) | the restock tag box offers *Buat tag sistem* to nobody inside a selling or warehouse team — Root and the Administrator acting there included; they still put one on, take it off and manage tags. ⚠ against the business decision that admins make system tags — recorded in the section |
 | [a-line-notes-icon-opens-a-popover](#a-line-notes-icon-opens-a-popover) | on both restock pages a product line's note icon opens a **popover** on a click — *Catatan* and the words, readable, selectable, on a touch screen too — and its **tooltip** still says it on hover; the tooltip shuts while the popover is open |
 | [the-restock-pages-notes-sit-above-the-add-box](#the-restock-pages-notes-sit-above-the-add-box) | on both restock pages the Catatan section draws the **notes first**, the box to add one (on a phone its Tambah Catatan button) **under** them; the list's ⋯ Catatan popup keeps its box on top |
-| [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat) | on both restock pages each page of notes is drawn **oldest first**, the newest at the foot right over the box, the pager **over** the list; page 1 is still the newest five. ⚠ against the business decision's *"sorted by last inserted"* — recorded in the section; the popup and Terima keep the last added on top |
+| [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat) | on both restock pages each page of notes is drawn **oldest first**, the newest at the foot right over the box, the pager **over** the list; page 1 is still the newest five. ⚠ against the business decision's *"sorted by last inserted"* — recorded in the section; the popup and Terima keep the last added on top · 🔄 2026-12-21: newest first by default on the pages, a toggle turns it; the list's popup reads oldest first with the box under — [a-timeline-reads-newest-first](context_decision.md#a-timeline-reads-newest-first), [the-list-notes-dialog-adds-under-its-notes](#the-list-notes-dialog-adds-under-its-notes) |
 | [an-app-tag-in-kelola-tag-is-oleh-sistem](#an-app-tag-in-kelola-tag-is-oleh-sistem) | in the restock *Kelola tag* dialog an app's tag says **oleh sistem** where it said *Dipasang aplikasi*; the tag picker's note keeps its words |
 | [the-received-count-form-sums-the-change-above-the-restock](#the-received-count-form-sums-the-change-above-the-restock) | *Koreksi Jumlah Terima* says what it is in one line under its title, opens with three cards in its header, not scrolling — the units it comes to, **Unit lebih** green, **Unit kurang** red — then the restock's identity card as Ubah Tag shows it; no *nothing changed* note, no note on units already gone; the dialog is `xl` · 🔄 2026-12-17: the summary a little smaller (`compact`), 12px to what scrolls under it |
 | [a-received-count-line-reads-product-batch-then-the-count](#a-received-count-line-reads-product-batch-then-the-count) | a line of the form is a card: the product (picture, SKU copyable) with its batch and a *Sisa stok* badge at its right; under them Dipesan · Diterima · Rusak · Kurang, each number in its tone on a grey pill, the count in Terima's box at their right; a count that cannot be saved reddens the card, a short word under the box; the rack in a card under the line · 🔄 2026-12-17: the figures, *Koreksi diterima* and its box at `sm` |
@@ -183,12 +183,31 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-rows-step-is-filled](#the-restock-rows-step-is-filled) | on the warehouse's restock list a row's step (*Tandai Tiba*, *Terima*) is filled in the main tone, not outlined |
 | [the-restock-number-has-no-heading](#the-restock-number-has-no-heading) | on the warehouse's restock list the number's column draws no heading — the word is only spoken |
 | [the-restock-list-product-dialog-shows-pictures](#the-restock-list-product-dialog-shows-pictures) | the warehouse's restock list's products dialog draws each product as the restock's page does: its picture, opening big, its name, its SKU to copy, its quantity |
-| [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so |
+| [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so · 🔄 2026-12-21: a tap picks and a hold opens — [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) |
 | [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need |
 | [the-phones-restock-filters-say-what-is-set](#the-phones-restock-filters-say-what-is-set) | on a phone the filters set in the sheet are chips under the search; the date opens a drawer of its own; the people list is as wide as the whole *Dibuat oleh* control |
 | [the-door-charge-is-a-grey-cod-badge-under-the-status](#the-door-charge-is-a-grey-cod-badge-under-the-status) | on the warehouse's list a restock whose door charge the warehouse paid shows a grey *COD {amount}* under its status, *Dibayar oleh gudang* on hover; nothing otherwise |
-| [the-restock-product-dialog-names-its-restock](#the-restock-product-dialog-names-its-restock) | both restock lists' product dialog is headed by the restock's identity card |
+| [the-restock-product-dialog-names-its-restock](#the-restock-product-dialog-names-its-restock) | both restock lists' product dialog is headed by the restock's identity card · 🔄 2026-12-21: titled *Produk Restok #501*, no card — [a-product-dialog-is-titled-by-its-record](context_decision.md#a-product-dialog-is-titled-by-its-record) |
 | [the-label-page-counts-its-records-in-a-badge](#the-label-page-counts-its-records-in-a-badge) | several records on the label page: the title is *Label*, how many a grey badge beside it; the title sticks, and on a phone Cetak is at the foot |
+| [the-selling-restock-list-reads-as-the-warehouses](#the-selling-restock-list-reads-as-the-warehouses) | the selling list on a desktop: a subtitle, the number first, the warehouse a pill, the supplier's others a +n circle, Tag and the two people behind Filter with their chips and Reset |
+| [a-restock-pile-card-reads-count-then-badges](#a-restock-pile-card-reads-count-then-badges) | a statistics card: the count, *transaksi* small after it, the pieces and the value two badges under it |
+| [a-phone-selling-restock-card-mirrors-the-warehouses](#a-phone-selling-restock-card-mirrors-the-warehouses) | on a phone the selling restock is the warehouse's card: the number and the status lead, the order id and the value under them — it replaces the four lines |
+| [a-phone-restock-card-opens-its-acts-when-held](#a-phone-restock-card-opens-its-acts-when-held) | on the selling phone a tap opens the restock and a hold opens its acts as a sheet; the card has no ⋯ |
+| [a-phones-restock-acts-are-drawers](#a-phones-restock-acts-are-drawers) | on a phone the notes, the cancel, the mark-lost, Catat Resolusi and the refund open from the bottom |
+| [a-restock-cancel-warns-it-cannot-be-undone](#a-restock-cancel-warns-it-cannot-be-undone) | the cancel warns that it cannot be brought back, under the identity card — it replaces the *will be checked* warning |
+| [a-status-move-says-from-what-to-what](#a-status-move-says-from-what-to-what) | the cancel and the mark-lost say the status move, its badge now → the badge it will have |
+| [a-restocks-title-is-its-number](#a-restocks-title-is-its-number) | a restock page's title is *Restok #1001* on every width; the order id and the resi are pills under it — it replaces the reference as the title |
+| [the-paying-account-is-an-identity](#the-paying-account-is-an-identity) | Pembayaran's account is an identity card: its kind's icon, the name, the provider and the last four |
+| [the-selling-restock-puts-the-payment-over-the-delivery](#the-selling-restock-puts-the-payment-over-the-delivery) | on the selling page Pembayaran sits over Kiriman |
+| [the-ongkir-cod-sits-over-the-delivery](#the-ongkir-cod-sits-over-the-delivery) | on a desktop Ongkir COD sits between Pembayaran and Kiriman |
+| [the-phones-payment-is-its-own-tab](#the-phones-payment-is-its-own-tab) | on a phone Pembayaran is a tab, its figures a size up; the who-owes line is dropped |
+| [the-phones-ongkir-cod-leads-the-delivery-tab](#the-phones-ongkir-cod-leads-the-delivery-tab) | on a phone Ongkir COD is Kiriman's first fact, drawn as the others |
+| [the-selling-products-phone-line-is-drawn-as-the-warehouses](#the-selling-products-phone-line-is-drawn-as-the-warehouses) | on a phone the selling page's product line is the warehouse page's |
+| [the-resolutions-are-a-timeline-over-their-buttons](#the-resolutions-are-a-timeline-over-their-buttons) | Resolusi is a timeline as the notes are, over `md` buttons; Catat Resolusi has a chevron and a narrow menu; on a phone *Catat* and *Selesai* at the foot |
+| [the-settled-mark-is-one-line](#the-settled-mark-is-one-line) | a settled restock's mark is one line: ✓ *Selesai*, who and when |
+| [the-settle-dialog-says-what-it-does](#the-settle-dialog-says-what-it-does) | Tandai Selesai: the restock's card, what was recorded, what settling does line by line, and grey warnings |
+| [the-list-notes-dialog-adds-under-its-notes](#the-list-notes-dialog-adds-under-its-notes) | the list's notes dialog reads as the pages' Catatan — oldest first, the box under them, no Tutup |
+| [the-warehouse-list-opens-the-notes-too](#the-warehouse-list-opens-the-notes-too) | the warehouse list's ⋯ has *Catatan* in every status, for a monitor too |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -388,6 +407,8 @@ Restok                                                              [⬇] [+]
 
 🔄 *(2026-12-10)* **The acceptance note is reworded — owner A.** `docs/acceptances/inventory/restock.md`'s *## Warnings* note is now [cancel-restock-is-yes-or-no](../../acceptances/inventory/restock.md#cancel-restock-is-yes-or-no) (was `cancel-restock-is-still-to-be-checked`): the cancel asks *did the money come back?*, a part or over-refund is not handled, nobody reviews a cancel. Cancel givens 62–66 link to it as *⚠ yes or no only*; their thens are unchanged.
 
+🔄 *(2026-12-21)* **No *will be checked* warning** — the dialog warns that a cancelled restock cannot be brought back, under its identity card ([a-restock-cancel-warns-it-cannot-be-undone](#a-restock-cancel-warns-it-cannot-be-undone)).
+
 ## a-phone-restock-is-four-lines
 
 > Owner, in chat (2026-11-02): *"restok mobile terlalu compact dan banyak kurang bagus, ada ide?"* — offered three lines led
@@ -414,6 +435,8 @@ SKU-BERAS-5K +2 lainnya       Rp 2.080.000
 | room | 16px inside a block, 8px between lines, 12px between blocks — it was 12, 6 and 8 |
 | gone from the block | the store, the SKU line, the warehouse icon, *oleh* — all the detail page's, a tap away |
 | ⚠ every list | the owner means it for every phone list, **after looking at it here** — not applied elsewhere yet |
+
+🔄 *(2026-12-21)* **The four lines are gone** — the selling restock is the warehouse's card on a phone ([a-phone-selling-restock-card-mirrors-the-warehouses](#a-phone-selling-restock-card-mirrors-the-warehouses)).
 
 ## the-restock-detail-follows-the-screen-rules
 
@@ -509,6 +532,8 @@ no order id                                         ←  SCP5544332211 ⧉  [Dit
 | no order id | it is optional: the **tracking number** heads the row alone, in its monospace face, and there is no second line repeating it. Neither: *Restok #501* |
 | what it replaces | the label before the title in [the-restock-detail-is-the-product-pages-shape](#the-restock-detail-is-the-product-pages-shape) |
 | pinned by | `OnePageLedByTheOrderId`, `WithNoOrderIdTheTrackingNumberLeads` (the stub's `patchRestock` empties 501's order id) |
+
+🔄 *(2026-12-21)* **The title is the restock's number**; the order id and the resi are pills under it ([a-restocks-title-is-its-number](#a-restocks-title-is-its-number)).
 
 ## payment-is-a-receipt-on-the-right
 
@@ -3654,6 +3679,8 @@ flowchart TB
   G["the pager, over the list"] -->|"›"| P2
 ```
 
+🔄 *(2026-12-21)* **Two changes to the order above.** On a restock page the notes read newest first until the section's toggle turns them over — the box stays under them ([a-timeline-reads-newest-first](context_decision.md#a-timeline-reads-newest-first)). The list's ⋯ Catatan popup, which kept the last note on top, now reads oldest first with the box under them ([the-list-notes-dialog-adds-under-its-notes](#the-list-notes-dialog-adds-under-its-notes)). Terima's read-only notes are unchanged.
+
 ## an-app-tag-in-kelola-tag-is-oleh-sistem
 
 > Owner, in chat (2026-12-16): *"di Kelola tag — Dipasang aplikasi -> oleh sistem"*.
@@ -4784,6 +4811,8 @@ stateDiagram-v2
 | the code | `pages/restock-warehouse/components/RestockPhoneBlock`, `lib/useHold` |
 | pinned by | *Pages/Warehouse/Inventories/Restock/List*: `Mobile`; *… /Print*: `Phone — hold a card to select it`, `Phone — a tap opens, a drift selects nothing`, `Phone — hold one without labels`, `Phone — select all`; *… /Actions*: `Phone — no act on the card`; *… /Tags*: `Phone — one line of chips at the card's foot` |
 
+🔄 *(2026-12-21)* **A tap picks the card and a hold opens the restock** — the two swapped; the hint reads *Ketuk kartu untuk memilih, tahan untuk membuka* ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)). The *⚠ not here* row is gone too: the selling list has the warehouse's card ([a-phone-selling-restock-card-mirrors-the-warehouses](#a-phone-selling-restock-card-mirrors-the-warehouses)).
+
 ## the-phones-restock-list-is-compact
 
 > Owner, 2026-12-17 — as understood: on a phone the summary is too big; *Restok belum selesai* is the wide one; the status
@@ -4930,6 +4959,8 @@ well; who may correct, the form, the confirm and the result are that decision's,
 | the rule | [a-product-dialog-names-its-record](context_decision.md#a-product-dialog-names-its-record) |
 | pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `Products dialog — names its restock` |
 
+🔄 *(2026-12-21)* **The title names the restock; the card is gone** ([a-product-dialog-is-titled-by-its-record](context_decision.md#a-product-dialog-is-titled-by-its-record)).
+
 ## the-label-page-counts-its-records-in-a-badge
 
 > Owner, 2026-12-19 — as understood: the label page is like the accept page — its act at the foot of the screen, its
@@ -4947,3 +4978,331 @@ well; who may correct, the form, the confirm and the result are that decision's,
 | ⚠ my reading | *the number of transactions* is the one in the title, not a count on the Cetak button |
 | where | the restocks' and the stock transfers' label pages — one body, `features/labels/LabelsView` |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Labels*: `Mobile`, `Restocks`; *…/Transfers/Labels* |
+
+## the-selling-restock-list-reads-as-the-warehouses
+
+> Owner, 2026-12-21 — as understood: the selling team's restock list, on a desktop, reworked point by point toward the
+> warehouse's list — a subtitle, the number first, the warehouse as a pill, the lesser filters behind the Filter button.
+
+```
+Restok                                                          [⇩ Ekspor] [＋ Restok Baru]
+Restok yang dibeli tim ini dari supplier, dikirim ke gudang untuk diterima.
+[🔍 Cari …                              ] [Gudang ▾] [Pemasok ▾] [⚲ Filter 2]
+  (Tag: Barang kurang ×) (Dibuat oleh: Ani ×)                         Reset
+      Referensi        Pemasok              Gudang           Produk …      Tag
+#503  INV/2026/09/… ⧉  PT Sumber Makmur (+1) (🏭 Gudang Pusat) SKU-… +2     (+)  ← a round + while it has none
+```
+
+| | |
+| --- | --- |
+| under the title | one line on what the list is ([a-phone-subtitle-is-one-short-line](context_decision.md#a-phone-subtitle-is-one-short-line) on a phone) |
+| the first column | the restock's number, under an empty heading; the row opens it (`ROW_OPENS`) |
+| the warehouse | a [`TeamPill`](../../../frontend/src/components/entity/TeamPill.tsx) — its icon and name; a click opens its card in a popover, never the restock |
+| the supplier | the first line's, then the others as a small grey *+n* circle, what it counts in its tooltip; none set reads *Supplier belum diset*; a deleted supplier or store is a warning icon, not a badge |
+| the products | the dialog with pictures, titled by the restock ([a-product-dialog-is-titled-by-its-record](context_decision.md#a-product-dialog-is-titled-by-its-record)) |
+| behind Filter | Tag, Dibuat oleh, Diterima oleh (`FilterMore`); what is set shows as chips under the strip, and Reset is always there, disabled while nothing narrows |
+| the tag filter | the multi-select it was, every tag shown — no *+n*; an empty one dashed and faded |
+| pinned by | *Pages/Selling/Inventories/Restock/List/Rows*, `/Filters`, `/Tags` |
+
+## a-restock-pile-card-reads-count-then-badges
+
+> Owner, 2026-12-21 — as understood: in the summary the word *transaksi* is small after the count, and the pieces and the
+> value are badges under it.
+
+```
+┌ Dalam Perjalanan ───────┐
+│ 6 transaksi             │   ← the count large, the word small
+│ [▦ 172 pcs] [Rp 4,2 jt] │   ← two badges
+└─────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| applied | every pile card of the selling restock list's statistics (`RestockSummary`) |
+| pinned by | *…/Restock/List/Statistics* |
+
+## a-phone-selling-restock-card-mirrors-the-warehouses
+
+> Owner, 2026-12-21 — as understood: on a phone the selling team's restock is the warehouse's card with the selling team's
+> facts: its number and its status lead, the order id where the status was; actions open by holding.
+
+```
+╭────────────────────────────────────────────╮
+│ #1001 [Dalam Perjalanan] [kurang 2]  29 Okt │
+│ INV/2026/10/1001 ⧉           Rp 2.080.000   │   ← the order id, copyable, no label; the value
+│ 🏭 Gudang Pusat                  👤 Ani     │
+│ [JNE] JNE Reguler             [1 supplier]  │
+│       JNE0123456789 ⧉         [3 produk]    │
+│                               [64 pcs]      │
+│ (Promo) (Barang kurang) +1 lainnya          │
+╰────────────────────────────────────────────╯
+👆 Ketuk kartu untuk membuka, tahan untuk aksi     ← at the left, after a finger icon
+```
+
+| | |
+| --- | --- |
+| the code | `pages/restock-selling/components/SellingRestockPhoneBlock` |
+| no order id | the value alone on the second line |
+| 🔄 replaces | [a-phone-restock-is-four-lines](#a-phone-restock-is-four-lines) |
+| pinned by | *…/Restock/List*: `Mobile`; *…/List/Tags*: the phone's chips |
+
+## a-phone-restock-card-opens-its-acts-when-held
+
+> Owner, 2026-12-21 — as understood: on the selling team's phone the actions open by holding the card.
+
+```mermaid
+flowchart LR
+  C["the selling restock's card"] -->|"a tap"| D["the restock's page"]
+  C -->|"held"| S["its acts, a sheet from the bottom"]
+```
+
+| | |
+| --- | --- |
+| the card | no ⋯ on it; the hint over the cards says both |
+| the sheet | the ⋯'s items as they were (`SellingRestockRowSheet`, `restock-menu-<id>`), mounted beside the card so a click in it never reaches the card |
+| why not the warehouse's tap-to-pick | nothing is picked on this list ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)) |
+| pinned by | *…/Restock/List/Actions*: `Phone: a hold opens the same items as a sheet` |
+
+## a-phones-restock-acts-are-drawers
+
+> Owner, 2026-12-21 — as understood: on a phone the notes, the cancel, the mark-lost, the record-resolution and the refund
+> open as drawers, and so does any act still left as a dialog.
+
+| | |
+| --- | --- |
+| a drawer | from the bottom, as tall as its content up to most of the screen; what is typed keeps it open, as the dialog's did |
+| which | Catatan (the list's), Batalkan Restok, Tandai Hilang (`ConfirmDialog` `sheetOnPhone`), Catat Resolusi's types, the refund |
+| a desktop | unchanged: dialogs and a menu |
+| pinned by | *…/Restock/List/Notes*: the phone story; *…/Restock/Detail/Resolutions*: `Phone — its own tab, Record and Settle at the foot` |
+
+## a-restock-cancel-warns-it-cannot-be-undone
+
+> Owner, 2026-12-21 — as understood: the cancel's warning goes under the restock's identity card.
+
+```
+┌ Batalkan Restok #501 ───────────────────── × ┐
+│ ╭ ▤ JNE0123456789 ⧉        [Dalam Perjalanan] ╮│
+│ ┌ ⚠ Restok yang dibatalkan tidak bisa dikembalikan ┐│  ← grey ground, the warning icon
+│ │   Pastikan restok ini memang benar-benar batal.  ││
+│ Apakah uangnya kembali? *  [💰 Ya] [⏳ Tidak]  │
+│ Status berubah  [Dalam Perjalanan] → [Dibatalkan] │
+└────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the warning | under the identity card, on a grey ground with the warning icon, as Tandai Tiba's check-first |
+| the money | two cards, each its icon; a picked one is tinted and the pointer is a hand |
+| the order | the card, the warning, the money, then the status move ([a-status-move-says-from-what-to-what](#a-status-move-says-from-what-to-what)) |
+| 🔄 replaces | the *will be checked* warning of [a-restock-cancel-warns-it-will-be-checked](#a-restock-cancel-warns-it-will-be-checked) |
+| pinned by | *…/Restock/List/Actions*, *…/Restock/Detail/Actions*: `Cancel, no check warned` |
+
+## a-status-move-says-from-what-to-what
+
+> Owner, 2026-12-21 — as understood: an act that changes the restock's status says from which to which.
+
+| | |
+| --- | --- |
+| the line | *Status berubah*, the restock's badge now → the badge it will have |
+| where | Batalkan Restok and Tandai Hilang, under the identity card |
+| pinned by | *…/Restock/Detail/Actions*: `restock-cancel-status-from` / `-to` |
+
+## a-restocks-title-is-its-number
+
+> Owner, 2026-12-21 — as understood: on a desktop the heading is the id too; the order id and the resi are copy pills under
+> it, over the products.
+
+```
+←  Restok #1001  [Dalam Perjalanan] [kurang 1]                [✎ Ubah] [⊘ Batalkan] …
+(🧾 INV/2026/10/1001 ⧉) (▥ JNE0123456789 ⧉)
+```
+
+| | |
+| --- | --- |
+| the title | *Restok #1001* on every width and on both sides' pages (`RestockTitleRow`) |
+| the references | [a-detail-shows-its-references-as-pills](context_decision.md#a-detail-shows-its-references-as-pills) |
+| 🔄 replaces | [the-title-is-the-reference-alone](#the-title-is-the-reference-alone) |
+| pinned by | *…/Restock/Detail/Header*: `Led by its number`, `No order ID, the resi alone` |
+
+## the-paying-account-is-an-identity
+
+> Owner, 2026-12-21 — as understood: the account the payment came from is drawn as an identity.
+
+```
+Pembayaran
+┌──────────────────────────────────────────┐
+│ [🏦]  BCA Operasional                     │
+│       [BCA] •••7890                       │
+└──────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the card | [`AccountCard`](../../../frontend/src/features/financialAccount/AccountCard.tsx): its kind's icon in a tile, the name, the provider and the number's last four |
+| its ground | grey on a white section; white inside a grey timeline step |
+| pinned by | *Features/FinancialAccount/AccountCard* |
+
+## the-selling-restock-puts-the-payment-over-the-delivery
+
+> Owner, 2026-12-21 — as understood: on the selling team's restock page Pembayaran sits over Kiriman.
+
+```
+desktop, the right column        before          now
+                                 Kiriman         Pembayaran
+                                 Pembayaran      Ongkir COD
+                                 Ongkir COD      Kiriman
+                                 Tag             Tag
+```
+
+| | |
+| --- | --- |
+| the order | `SELLING_ORDER`: products, resolutions, payment, courier, delivery, tags, note, timeline |
+| Ongkir COD | between them ([the-ongkir-cod-sits-over-the-delivery](#the-ongkir-cod-sits-over-the-delivery)) |
+| pinned by | *…/Restock/Detail/Layout* |
+
+## the-ongkir-cod-sits-over-the-delivery
+
+> Owner, 2026-12-21 — as understood: on a desktop Ongkir COD sits above Kiriman.
+
+| | |
+| --- | --- |
+| where | the right column, under Pembayaran and over Kiriman — the selling team's page |
+| a phone | [the-phones-ongkir-cod-leads-the-delivery-tab](#the-phones-ongkir-cod-leads-the-delivery-tab) |
+
+## the-phones-payment-is-its-own-tab
+
+> Owner, 2026-12-21 — as understood: on a phone Pembayaran is a tab of its own, its figures bigger; the who-paid line under
+> the charge is dropped there.
+
+```
+[Produk] [Resolusi] [Pembayaran] [Kiriman] [Tag] [Catatan] [Riwayat]
+Pembayaran
+  [🏦] BCA Operasional                  ← the-paying-account-is-an-identity
+  Produk            Rp 1.950.000         ← a size up
+  Ongkir              Rp 130.000
+  Total             Rp 2.080.000         ← two sizes up
+```
+
+| | |
+| --- | --- |
+| the tabs | the warehouse page's shape (the-phones-warehouse-restock-is-in-tabs); Resolusi right after Produk, on a problem restock |
+| the figures | a size up; the total two |
+| dropped on a phone | the line saying who owes the door charge to whom (*Dibayar oleh Gudang Pusat saat paket …*) |
+| pinned by | *…/Restock/Detail*: `Mobile`; *…/Detail/Layout*: `Phone · one tab at a time` |
+
+## the-phones-ongkir-cod-leads-the-delivery-tab
+
+> Owner, 2026-12-21 — as understood: on a phone Ongkir COD is formatted as the other facts and comes first.
+
+| | |
+| --- | --- |
+| where | no tab of its own: Kiriman's FIRST fact, drawn as the others are (`RestockFacts` `courierChargeFirst`) |
+| pinned by | *…/Restock/Detail/Layout* |
+
+## the-selling-products-phone-line-is-drawn-as-the-warehouses
+
+> Owner, 2026-12-21 — as understood: on a phone the products card — arrived, good, broken and the rest — looks like the
+> warehouse's restock page.
+
+| | |
+| --- | --- |
+| a line | the product at the top, then the counts as the warehouse's line draws them (`ProductsPanel`, its phone line) |
+| pinned by | *…/Restock/Detail/Products* |
+
+## the-resolutions-are-a-timeline-over-their-buttons
+
+> Owner, 2026-12-21 — as understood: the resolutions are listed over the buttons, as a timeline like the notes; the buttons
+> are md; Catat Resolusi carries a chevron; its panel is narrower on a desktop; on a phone *Catat* and *Selesai* stick at
+> the foot of the screen.
+
+```
+desktop                                                      phone
+Resolusi                                    [⇣ Terbaru]      [⇣ Terbaru | ⇡ Terlama]
+● 21 Des 10:12  👤 Ani                                       ● …
+┌ [Kirim Ulang] … ┐                                          ┌ … ┐
+● 20 Des 09:02  👤 Ani                                       …
+┌ [Refund] … ┐                                              ┌──────────────┬──────────────┐
+        [📦 Catat Resolusi ⌄] [✓ Tandai Selesai]             │ 📦 Catat     │ ✓ Selesai    │  ← at the foot
+                                                             └──────────────┴──────────────┘
+```
+
+| | |
+| --- | --- |
+| a step | its type's icon, its date and who recorded it (`TimelineHead`), then a grey card — the type, the note, what it moved ([a-timelines-transaction-is-an-identity-card-under-its-note](context_decision.md#a-timelines-transaction-is-an-identity-card-under-its-note)) |
+| the order | [a-timeline-reads-newest-first](context_decision.md#a-timeline-reads-newest-first) — the toggle shows once there are two |
+| the buttons | under the list, `md`; Catat Resolusi a menu with a chevron, as narrow as its words (18rem), each hint wrapping under its name |
+| a phone | *Catat* and *Selesai* split the foot of the screen; Catat opens its types as a drawer |
+| pinned by | *…/Restock/Detail/Resolutions* |
+
+## the-settled-mark-is-one-line
+
+> Owner, 2026-12-21 — as understood: the settled alert, simpler.
+
+```
+✓ Selesai  oleh Ani Rahayu · 21 Des 22:05        ← one line; what settling did is its hover
+```
+
+| | |
+| --- | --- |
+| the line | the check and *Selesai* in the success tone, who and when after them |
+| pinned by | *…/Restock/Detail/Resolutions*: `Mark settled — the problem tags come off, Catat Resolusi stays` |
+
+## the-settle-dialog-says-what-it-does
+
+> Owner, 2026-12-21 — as understood: a new design for Tandai Selesai.
+
+```
+Tandai Restok #503 Selesai?
+╭ ▤ SCP5544332211 ⧉                          [Diterima] ╮
+Resolusi tercatat
+┌ [Refund] ×1 · Rp 65.000 ┐
+└ [Kirim Ulang] ×1        ┘
+Yang terjadi
+🏷 Tag dilepas  [🔒 Barang kurang] [🔒 Barang rusak]
+☰ Restok keluar dari daftar masalah
+＋ Resolusi berikutnya masih bisa dicatat
+⚠ 1 kiriman ulang masih dalam perjalanan · Gudang tetap menerimanya saat tiba.
+```
+
+| | |
+| --- | --- |
+| the parts | the restock's card; what was recorded, per type with its count (a refund's sum); what settling does, a line per effect with its icon |
+| the warnings | grey, as the cancel's: nothing recorded — *settled with none*; a reshipping still on its way |
+| a lost restock | *keluar dari tab Hilang* instead of the problem list |
+| pinned by | *…/Restock/Detail/Resolutions*: `Mark settled …`, `Settle with none` |
+
+## the-list-notes-dialog-adds-under-its-notes
+
+> Owner, 2026-12-21 — as understood: the list's notes dialog reads as the restock pages' Catatan — the box to add a note
+> under the notes — with no Tutup button.
+
+```
+┌ Catatan Restok ───────────────────────── × ┐
+│ ● 29 Nov 13:05  Ani Rahayu                   │   ← oldest first
+│   [ Untuk promo 10.10 · Penjual ]            │
+│ ● 30 Nov 09:12  Budi Santoso                 │
+│   [ Kardus penyok … · Gudang ]               │
+│ ┌──────────────────────────────────────────┐ │
+│ │ Contoh: Kardus penyok di sudut, isi aman │ │   ← the box under them
+│ └──────────────────────────────────────────┘ │
+│                         [+ Tambah Catatan]   │
+└──────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the dialog | `RestockNoteTimeline addBelow`: oldest first, the box under them; the × closes it, no Tutup |
+| a phone | a drawer ([a-phones-restock-acts-are-drawers](#a-phones-restock-acts-are-drawers)) |
+| 🔄 changes | the popup that kept the last note on top, in [the-restock-pages-notes-read-like-a-chat](#the-restock-pages-notes-read-like-a-chat) (2026-12-19) |
+| pinned by | *…/Restock/List/Notes* |
+
+## the-warehouse-list-opens-the-notes-too
+
+> Owner, 2026-12-21 — as understood: the warehouse's restock list opens a restock's notes from its row as the selling one
+> does.
+
+| | |
+| --- | --- |
+| the item | *Catatan* in the row's ⋯, after Ubah Tag, in every status and for a monitor too — notes are there to read |
+| a consequence | a row with no other act now has a ⋯ holding *Catatan* alone |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Actions*, `/TagEdit` |

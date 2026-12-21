@@ -1,9 +1,8 @@
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Flex, HStack, Heading, Icon, IconButton, Span, Stack } from "@chakra-ui/react";
+import { Flex, HStack, Heading, Icon, IconButton, Stack } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
-import { CopyText } from "../../../components/chrome/CopyText";
 import type { CustomShipment } from "../../../features/customShipment/customShipments";
 
 // THE PARCEL PAGE'S TITLE ROW — the transfer page's shape, led by the parcel's number; its resi under it, to copy:
@@ -31,7 +30,6 @@ export function ParcelTitleRow({
   badgesUnder?: boolean;
 }) {
   const { t } = useTranslation();
-  const resi = shipment.resi.trim();
   const id = (base: string) => (stuck ? undefined : base);
   const back = t("customShipment.detail.backToQueue");
 
@@ -57,16 +55,6 @@ export function ParcelTitleRow({
           {!badgesUnder && badges}
         </HStack>
 
-        {resi !== "" && (
-          <HStack gap="1.5" fontSize="sm" color="fg.muted" minW="0">
-            <Span fontSize="xs" flexShrink={0}>
-              {t("restock.table.receiptLabel")}
-            </Span>
-            <Box minW="0">
-              <CopyText value={resi} mono maxW={stuck ? "12rem" : "full"} testId={id("custom-shipment-resi-copy")} />
-            </Box>
-          </HStack>
-        )}
 
         {badgesUnder && (
           <HStack gap="2" wrap="wrap">

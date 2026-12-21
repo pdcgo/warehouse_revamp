@@ -2,7 +2,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { layerTakesTheFocus, menuHearsOutside, openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { holdCard } from "../../../lib/holdStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockSellingPage } from "../index";
 
@@ -43,12 +44,24 @@ export async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-// The items of the row's menu, in order — opened by the row's ⋯ (`restock-actions-<id>`): a dropdown on a desktop, a
-// bottom sheet on a phone (backlog #208). Portalled, so read off the menu itself.
+// The items of the row's menu, in order — opened by the row's ⋯ (`restock-actions-<id>`) on a desktop, a dropdown; on a
+// phone the card draws no ⋯ and a HOLD opens them as a bottom sheet (a-phone-selling-restock-card-mirrors-the-warehouses).
+// Portalled, so read off the menu itself.
 export async function menuOf(canvas: ReturnType<typeof within>, id: number): Promise<string[]> {
-  const menu = await openRowSheet(canvas.getByTestId(`restock-actions-${id}`), `restock-menu-${id}`);
+  return rowMenuOrder(await openActs(canvas, id)).filter((testId) => testId.startsWith("restock-action-"));
+}
 
-  return rowMenuOrder(menu).filter((testId) => testId.startsWith("restock-action-"));
+/** The row's acts, open and live — the ⋯'s dropdown on a desktop, the held card's sheet on a phone. */
+export async function openActs(canvas: ReturnType<typeof within>, id: number): Promise<HTMLElement> {
+  const dots = canvas.queryByTestId(`restock-actions-${id}`);
+  if (dots) return openRowSheet(dots, `restock-menu-${id}`);
+
+  await holdCard(canvas.getByTestId(`restock-row-${id}`));
+  const sheet = await screen.findByTestId(`restock-menu-${id}`, {}, { timeout: 3000 });
+  await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+  await layerTakesTheFocus(sheet);
+  await menuHearsOutside();
+  return sheet;
 }
 
 export async function closeMenu() {

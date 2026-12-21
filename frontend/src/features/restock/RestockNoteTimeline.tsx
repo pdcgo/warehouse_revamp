@@ -34,6 +34,7 @@ import { CharCount } from "../../components/inputs/CharCount";
 import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { useIsMobile } from "../../layouts/shell";
 import { useCanWrite } from "../team/TeamContext";
+import type { DateOrder } from "../../components/chrome/DateSortToggle";
 import { RESTOCK_NOTES_PAGE, useAddRestockNote, useNoteWriters, useRestockNotes } from "./queries";
 import { CENTRED, LAST_GAP, StepLines } from "./RestockTimeline";
 
@@ -96,6 +97,7 @@ export function RestockNoteTimeline({
   addBelow = false,
   fill = false,
   atFoot = false,
+  order,
   onDraftChange,
 }: {
   /** The reader's team — the restock's raising selling team or its receiving warehouse. */
@@ -120,6 +122,13 @@ export function RestockNoteTimeline({
   fill?: boolean;
   /** With `fill`, on a page with no tab bar: Tambah Catatan a size up and held at the foot of the screen (PhoneFoot). */
   atFoot?: boolean;
+  /**
+   * The notes' date order, from a restock page's section toggle (owner, 2026-12-21) — the newest first, or the oldest. The
+   * pages are the server's, newest first: the order is each page's, and the pager sits where the older notes are — under
+   * the list when the newest are first, over it when the oldest are. Left out: the popup's and Terima's newest first, and
+   * `addBelow`'s oldest first.
+   */
+  order?: DateOrder;
   /** Told whether something is typed in the box — the popup keeps itself open over typed text. */
   onDraftChange?: (typed: boolean) => void;
 }) {
@@ -135,6 +144,7 @@ export function RestockNoteTimeline({
       addBelow={addBelow}
       fill={fill}
       atFoot={atFoot}
+      order={order ?? (addBelow ? "oldest" : "newest")}
       onDraftChange={onDraftChange}
     />
   );
@@ -148,6 +158,7 @@ function NoteTimeline({
   addBelow,
   fill,
   atFoot,
+  order,
   onDraftChange,
 }: {
   teamId: bigint | undefined;
@@ -157,6 +168,7 @@ function NoteTimeline({
   addBelow: boolean;
   fill: boolean;
   atFoot: boolean;
+  order: DateOrder;
   onDraftChange?: (typed: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -176,11 +188,11 @@ function NoteTimeline({
   // ON PAGE 1, A TIMELINE THAT FITS HAS NO PAGER (a-short-section-hides-its-pager); from page 2 on it always shows.
   const fits = page === 1 && total <= RESTOCK_NOTES_PAGE;
 
-  // A RESTOCK PAGE READS ITS NOTES LIKE A CHAT (owner, 2026-12-16,
-  // the-restock-pages-notes-read-like-a-chat): within the page the oldest first, the newest at the foot right over the box.
-  // The pages are still the server's — newest first — so page 1 is still the newest five, and the pager over the list
-  // goes back to older ones. The popup and Terima keep the last added on top.
-  const shown = addBelow ? [...rows].reverse() : rows;
+  // THE DATE ORDER (owner, 2026-12-21): a restock page's toggle picks it, the newest first by default. The pages are still
+  // the server's — newest first — so page 1 is still the newest five; the order is within the page, and the pager sits on
+  // the side the older notes are. The popup and Terima keep the last added on top.
+  const shown = order === "oldest" ? [...rows].reverse() : rows;
+  const pagerOver = order === "oldest";
 
   const pager = !fits && (
     <Flex justify="flex-end">
@@ -253,25 +265,26 @@ function NoteTimeline({
       flex={fill ? "1" : undefined}
       data-testid="restock-note-timeline"
       data-add-at={addBelow ? "bottom" : "top"}
-      data-order={addBelow ? "oldest-first" : "newest-first"}
+      data-order={order === "oldest" ? "oldest-first" : "newest-first"}
     >
       {!addBelow && addBox}
       {fill ? (
         <Card.Root data-testid="restock-note-card">
           <Card.Body>
             <Stack gap="card" minW="0">
-              {pager}
+              {pagerOver && pager}
               {list}
+              {!pagerOver && pager}
             </Stack>
           </Card.Body>
         </Card.Root>
       ) : (
         <>
-          {addBelow && pager}
+          {pagerOver && pager}
           {list}
+          {!pagerOver && pager}
         </>
       )}
-      {!addBelow && pager}
       {addBelow && addBox}
     </Stack>
   );

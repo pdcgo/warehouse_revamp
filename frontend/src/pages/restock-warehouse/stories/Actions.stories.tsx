@@ -8,7 +8,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
-import { WAREHOUSE_META, loaded } from "./kit";
+import { WAREHOUSE_META, holdCard, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE — the row's acts at the door — Sign for Box and Accept, by status, and what they run. ONE button on
 // the row, the crew's next step (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208):
@@ -31,7 +31,8 @@ function actionsOf(row: HTMLElement): string[] {
 
 // the-warehouse-signs-and-accepts-the-team-does-the-rest — an ongoing row's button is Sign for Box (Accept is in its
 // menu); the arrived one's Accept (Print in its menu). Never Edit, Cancel or Mark Lost — those are the selling team's.
-// Ubah Tag leads every menu (#234, ubah-tag-is-in-every-tagged-lists-row-menu — its own stories in TagEdit.stories.tsx).
+// Ubah Tag leads every menu (#234, ubah-tag-is-in-every-tagged-lists-row-menu — its own stories in TagEdit.stories.tsx),
+// Catatan after it (the-warehouse-list-opens-the-notes-too).
 export const TheRowActionsFollowTheStatus: Story = {
   name: "Acts by status — one button, the rest in the menu",
   play: async ({ canvasElement }) => {
@@ -51,6 +52,7 @@ export const TheRowActionsFollowTheStatus: Story = {
     await expect(rowMenuOrder(ongoing.menu)).toEqual([
       "restock-row-menu-501-title",
       "restock-action-tags-501",
+      "restock-action-notes-501",
       "restock-action-sign-501-menu",
       "restock-action-accept-501",
     ]);
@@ -62,6 +64,7 @@ export const TheRowActionsFollowTheStatus: Story = {
     await expect(rowMenuOrder(arrived.menu)).toEqual([
       "restock-row-menu-502-title",
       "restock-action-tags-502",
+      "restock-action-notes-502",
       "restock-action-accept-502-menu",
       "restock-action-labels-502",
     ]);
@@ -72,7 +75,8 @@ export const TheRowActionsFollowTheStatus: Story = {
 
 // MONITORING KEEPS WHAT ONLY READS (monitoring-keeps-what-only-reads) — the admin team reading this warehouse: Sign for
 // Box and Accept are gone (the-admin-team-monitors-read-only), Print stays — the labels read and change nothing. At Tiba
-// Print is not the step, so it is in the row's menu, alone; an ongoing row has nothing — no button, no menu.
+// Print is not the step, so it is in the row's menu after Catatan; an ongoing row has no button and Catatan alone in its
+// menu — the notes are there to read (the-warehouse-list-opens-the-notes-too).
 export const MonitoringKeepsPrint: Story = {
   name: "Monitoring, Print only",
   beforeEach: () => asAdminTeam()(),
@@ -82,11 +86,11 @@ export const MonitoringKeepsPrint: Story = {
     await expect(actionsOf(canvas.getByTestId("restock-row-501"))).toEqual([]);
     await expect(actionsOf(canvas.getByTestId("restock-row-502"))).toEqual([]);
     const { menu } = await rightClickRow(canvas.getByTestId("restock-row-502"), "restock-row-menu-502");
-    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-502-title", "restock-action-labels-502"]);
+    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-502-title", "restock-action-notes-502", "restock-action-labels-502"]);
     await userEvent.keyboard("{Escape}");
-    // 501 offers nothing, so no ⋯, and its right-click is the browser's own: the row takes no menu's focus stop.
-    await expect(canvas.queryByTestId("restock-actions-501")).toBeNull();
-    await expect(canvas.getByTestId("restock-row-501")).not.toHaveAttribute("tabindex");
+    await waitFor(() => expect(screen.queryByTestId("restock-row-menu-502")).toBeNull());
+    const ongoing = await openRowSheet(canvas.getByTestId("restock-actions-501"), "restock-row-menu-501");
+    await expect(rowMenuOrder(ongoing)).toEqual(["restock-row-menu-501-title", "restock-action-notes-501"]);
   },
 };
 
@@ -206,7 +210,10 @@ export const TheButtonDoesNotOpenTheRestock: Story = {
   },
 };
 
-/** ON A PHONE the card holds no act (the-phones-restock-card-is-held-to-select) — no button, no ⋯; a tap opens the restock, where they are. */
+/**
+ * ON A PHONE the card holds no act (the-phones-restock-card-is-held-to-select) — no button, no ⋯; a tap selects it, a hold
+ * opens the restock, where the acts are.
+ */
 export const OnAPhoneTheCardHoldsNoAct: Story = {
   name: "Phone — no act on the card",
   globals: { viewport: { value: "mobile2" } },
@@ -216,7 +223,7 @@ export const OnAPhoneTheCardHoldsNoAct: Story = {
       await expect(actionsOf(canvas.getByTestId(`restock-row-${id}`))).toEqual([]);
       await expect(canvas.queryByTestId(`restock-actions-${id}`)).toBeNull();
     }
-    await userEvent.click(canvas.getByTestId("restock-open-501"));
+    await holdCard(canvas.getByTestId("restock-row-501"));
     await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
   },
 };
@@ -307,21 +314,22 @@ export const TheProductsCellOpensTheRestock: Story = {
   },
 };
 
-// …ON A PHONE the same: a tap on the card's courier opens the restock.
+// …ON A PHONE the same: a hold on the card's courier opens the restock — its logo swallows nothing.
 export const OnAPhoneTheCourierOpensTheRestock: Story = {
-  name: "Phone · the courier opens the restock",
+  name: "Phone · a hold on the courier opens the restock",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const courier = await within(canvas.getByTestId("restock-row-501")).findByTestId("brand-logo-courier-jne");
 
-    await userEvent.click(courier);
+    await holdCard(courier);
     await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
   },
 };
 
-// …AND WITH NO MODAL, THE RESTOCK — a monitor tags nothing, so its Tag cell opens the restock; 501 offers a monitor no
-// act at all, so its Aksi cell does too.
+// …AND WITH NO MODAL, THE RESTOCK — a monitor tags nothing, so its Tag cell opens the restock. Its Aksi cell always holds
+// a ⋯ now (Catatan, for a monitor too — the-warehouse-list-opens-the-notes-too), so a click beside it opens nothing, as on
+// every row with an act.
 export const WithNoModalTheCellsOpenTheRestock: Story = {
   name: "A monitor — the Tag and Aksi cells open the restock",
   beforeEach: () => asAdminTeam()(),
@@ -336,13 +344,14 @@ export const WithNoModalTheCellsOpenTheRestock: Story = {
 };
 
 export const WithNoActTheActsCellOpensTheRestock: Story = {
-  name: "A monitor — an Aksi cell with no act opens the restock",
+  name: "A monitor — a click beside the ⋯ opens nothing",
   beforeEach: () => asAdminTeam()(),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.queryByTestId("restock-actions-501")).toBeNull();
+    await expect(canvas.getByTestId("restock-actions-501")).toBeVisible();
     fireEvent.click(canvas.getByTestId("restock-acts-cell-501"));
-    await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 200));
+    await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
   },
 };

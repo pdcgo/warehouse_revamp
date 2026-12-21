@@ -1,3 +1,6 @@
+import { Ban, List, PackageCheck, PackageOpen, PackageX, Truck } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 
 // The status tabs both restock lists show, shared so the selling side and the warehouse side cannot end up filtering
@@ -21,6 +24,16 @@ export const RESTOCK_STATUS_TABS: RestockStatusTab[] = [
   { value: "lost", labelKey: "restock.status.lost", status: RestockRequestStatus.LOST },
   { value: "cancelled", labelKey: "restock.status.cancelled", status: RestockRequestStatus.CANCELLED },
 ];
+
+/** Each tab's icon — a phone's status pills and the statistics' pile cards, on both lists. */
+export const RESTOCK_TAB_ICON: Record<string, LucideIcon> = {
+  all: List,
+  ongoing: Truck,
+  arrived: PackageOpen,
+  accepted: PackageCheck,
+  lost: PackageX,
+  cancelled: Ban,
+};
 
 export function restockTab(value: string): RestockStatusTab {
   return RESTOCK_STATUS_TABS.find((item) => item.value === value) ?? RESTOCK_STATUS_TABS[0];

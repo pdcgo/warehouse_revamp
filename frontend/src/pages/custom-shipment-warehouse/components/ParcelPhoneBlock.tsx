@@ -35,7 +35,6 @@ export function ParcelPhoneBlock({
   showTags,
   holds,
   picked,
-  selecting,
   onPick,
   onOpen,
 }: {
@@ -46,11 +45,9 @@ export function ParcelPhoneBlock({
   courier: ShipmentChannel | undefined;
   /** The list is filtered by tag, so each card shows its own. */
   showTags: boolean;
-  /** Cards are held to pick here at all. */
+  /** Cards are picked here at all — by a tap; a hold opens. */
   holds: boolean;
   picked: boolean;
-  /** Some card is picked, so a tap picks instead of opening. */
-  selecting: boolean;
   /** Puts it in or lets it go — left out when it cannot be picked. */
   onPick?: () => void;
   onOpen: () => void;
@@ -62,7 +59,7 @@ export function ParcelPhoneBlock({
     if (onPick) onPick();
     else toaster.create({ type: "info", title: t("customShipment.bulk.notPickable") });
   }
-  const hold = useHold(pick);
+  const hold = useHold(onOpen);
   const stop = (e: MouseEvent) => e.stopPropagation();
   const courierName = courier?.name ?? (shipment.shipmentChannelId > 0n ? `#${shipment.shipmentChannelId}` : "—");
   const pieces = shipment.items.reduce((sum, item) => sum + item.quantity, 0n);
@@ -82,7 +79,7 @@ export function ParcelPhoneBlock({
         ? { bg: "brand.subtle", borderColor: "brand.solid", _hover: { bg: "brand.subtle" }, _active: { bg: "brand.subtle", scale: "0.99" } }
         : {})}
       {...(holds ? hold : {})}
-      onClick={selecting ? pick : onOpen}
+      onClick={holds ? pick : onOpen}
     >
       <Flex align="center" gap="2" minW="0" wrap="wrap">
         <Text fontWeight="bold" flexShrink={0}>

@@ -286,7 +286,14 @@
       "failed": "Ekspor tidak dapat diselesaikan",
       "noFile": "Ekspor berakhir tanpa file"
     },
-    "opensInNewTab": "terbuka di tab baru"
+    "opensInNewTab": "terbuka di tab baru",
+    "dateSort": {
+      "newest": "Terbaru",
+      "oldest": "Terlama",
+      "newestLabel": "Urutan tanggal: terbaru dulu, ketuk untuk terlama dulu",
+      "oldestLabel": "Urutan tanggal: terlama dulu, ketuk untuk terbaru dulu",
+      "label": "Urutan tanggal"
+    }
   },
   "readyLine": {
     "missing": "Belum diisi:",
@@ -318,7 +325,9 @@
     "qty": "Jml",
     "unitPrice": "Harga satuan",
     "lineTotal": "Total baris",
-    "total": "Total produk"
+    "total": "Total produk",
+    "products": "{{count}} produk",
+    "units": "{{units}} pcs"
   },
   "datePicker": {
     "clear": "Hapus tanggal",
@@ -1562,7 +1571,6 @@
         "total": "Total",
         "transactionCount_one": "{{count}} transaksi",
         "transactionCount_other": "{{count}} transaksi",
-        "pileLine": "{{units}} pcs · {{value}}",
         "transactions": "Transaksi",
         "units": "Jumlah barang",
         "pcs": "{{count}} pcs",
@@ -1577,10 +1585,15 @@
         "paymentsTitle": "Nilai Transaksi per Akun Pembayar",
         "paymentsNone": "Belum ada restok di status ini.",
         "noAccount": "Tanpa akun pembayar",
-        "accountRef": "Akun #{{id}}"
+        "accountRef": "Akun #{{id}}",
+        "transactionUnit": "transaksi"
       },
       "export": "Ekspor",
-      "courierAll": "Semua kurir"
+      "courierAll": "Semua kurir",
+      "subtitle": "Restok yang dibeli tim ini dari supplier, dikirim ke gudang untuk diterima.",
+      "holdHint": "Ketuk kartu untuk membuka, tahan untuk aksi",
+      "suppliersBadge": "{{count}} supplier",
+      "subtitleShort": "Pembelian dari supplier ke gudang."
     },
     "searchPlaceholder": "Cari restok, resi, pesanan atau kode produk",
     "warehouseAll": "Semua gudang",
@@ -1624,14 +1637,15 @@
       "widenDatesHint": "Statistik mencatat restok yang belum selesai di luar rentang ini. Coba perlebar rentang tanggalnya.",
       "widenDates": "Perlebar Tanggal",
       "pickAllShort": "Pilih semua",
-      "holdHint": "Tahan kartu untuk memilih",
+      "holdHint": "Ketuk kartu untuk memilih, tahan untuk membuka",
       "holdNoLabels": "Hanya restok yang sudah Tiba atau Diterima yang bisa dipilih untuk dicetak.",
       "holdFull": "Maksimal {{max}} restok sekali cetak.",
-      "bulkHintHold": "Tahan restok yang sudah Tiba atau Diterima untuk memilihnya, lalu cetak labelnya bersamaan.",
+      "bulkHintHold": "Ketuk restok yang sudah Tiba atau Diterima untuk memilihnya, lalu cetak labelnya bersamaan.",
       "statusNav": "Status restok",
       "productsBadge_one": "{{count}} produk",
       "productsBadge_other": "{{count}} produk",
-      "unitsBadge": "{{units}} pcs"
+      "unitsBadge": "{{units}} pcs",
+      "subtitleShort": "Restok masuk untuk diterima ke rak."
     },
     "detail": {
       "title": "Restok",
@@ -1794,15 +1808,14 @@
       "noProducts": "Tidak ada produk",
       "missingBadge_one": "kurang {{count}}",
       "missingBadge_other": "kurang {{count}}",
-      "moreSuppliers_one": "+{{count}} pemasok lain",
-      "moreSuppliers_other": "+{{count}} pemasok lain",
       "warehouse": "Gudang",
       "total": "Total",
       "created": "Dibuat",
       "invoiceLabel": "Order ID",
       "receiptLabel": "Resi",
       "doorCharge": "COD {{amount}}",
-      "doorChargeHint": "Dibayar oleh gudang"
+      "doorChargeHint": "Dibayar oleh gudang",
+      "itemsTitle": "Produk Restok #{{id}}"
     },
     "form": {
       "warehouse": "Gudang",
@@ -1908,13 +1921,15 @@
     },
     "cancel": {
       "title": "Batalkan Restok #{{id}}",
-      "message": "Restok ini masih dalam perjalanan. Setelah dibatalkan, tidak bisa dibuka lagi.",
       "confirm": "Batalkan Restok",
       "keep": "Simpan Restok",
       "moneyQuestion": "Apakah uangnya kembali?",
-      "moneyYes": "Ya — sudah dikembalikan",
-      "moneyNo": "Tidak — belum kembali",
-      "moneyHint": "Ya mengembalikan {{amount}} ke akun yang membayar. Tidak berarti tidak ada yang dicatat."
+      "moneyHint": "Ya mengembalikan {{amount}} ke akun yang membayar. Tidak berarti tidak ada yang dicatat.",
+      "moneyYesShort": "Uang Sudah Kembali",
+      "moneyNoShort": "Uang Belum Kembali",
+      "warnTitle": "Restok yang dibatalkan tidak bisa dikembalikan",
+      "warnLine": "Pastikan restok ini memang benar-benar batal.",
+      "moneyPick": "Pilih salah satu di bawah."
     },
     "receive": {
       "title": "Terima Restok",
@@ -2130,17 +2145,20 @@
         "none": "Tanpa kedaluwarsa"
       }
     },
-    "createdByAll": "Siapa saja yang membuat",
-    "acceptedByAll": "Siapa saja yang menerima",
     "problem": {
       "broken": "Rusak",
       "missing": "Kurang"
     },
     "lineSupplier": {
-      "none": "Belum terhubung ke supplier",
+      "none": "Supplier belum diset",
       "noStore": "Tanpa toko — dibeli langsung",
       "unknownSupplier": "Supplier #{{id}}",
-      "unknownStore": "Toko #{{id}}"
+      "unknownStore": "Toko #{{id}}",
+      "notSet": "Supplier belum diset",
+      "deleted": "Supplier dihapus",
+      "storeDeleted": "Toko dihapus",
+      "others_one": "{{count}} supplier lain",
+      "others_other": "{{count}} supplier lain"
     },
     "supplierPicker": {
       "trigger": "Hubungkan Kanal Supplier",
@@ -2212,7 +2230,8 @@
       "keep": "Tetap Tunggu",
       "reason": "Alasan",
       "reasonPlaceholder": "mis. kurir mengembalikannya ke pengirim",
-      "reasonHint": "Opsional — disimpan di riwayat restok."
+      "reasonHint": "Opsional — disimpan di riwayat restok.",
+      "statusChange": "Status berubah"
     },
     "notes": {
       "title": "Catatan Restok",
@@ -2280,7 +2299,9 @@
         "bySystem": "oleh sistem"
       },
       "byApp": "Dipasang aplikasi"
-    }
+    },
+    "createdByFilter": "Dibuat oleh",
+    "acceptedByFilter": "Diterima oleh"
   },
   "shops": {
     "title": "Toko",
@@ -5590,7 +5611,8 @@
       "shippedAt": "Dikirim",
       "arrivedAt": "Tiba",
       "toWarehouse": "Ke gudang",
-      "fromWarehouse": "Dari gudang"
+      "fromWarehouse": "Dari gudang",
+      "itemsTitle": "Produk Transfer #{{id}}"
     },
     "actions": {
       "rowMenuTitle": "Transfer #{{id}}",
@@ -5662,7 +5684,8 @@
       "awaitingShip": "Menunggu dikirim",
       "awaitingArrival": "Dalam perjalanan",
       "awaitingCount": "Menunggu dihitung",
-      "noDate": "Tanpa tanggal"
+      "noDate": "Tanpa tanggal",
+      "title": "Riwayat"
     },
     "toast": {
       "created": "Transfer dibuat",
@@ -5805,7 +5828,7 @@
         "reason": "Tiap transfer dicari, dibaca ulang dan ditandai tiba satu per satu: satu panggilan per transfer. Butuh RPC yang mencari banyak resi, membaca, dan menandai tiba beberapa transfer dalam satu panggilan."
       }
     },
-    "holdHint": "Tahan kartu untuk memilih.",
+    "holdHint": "Ketuk kartu untuk memilih, tahan untuk membuka.",
     "products": {
       "title": "Produk Transfer #{{id}}",
       "intro": {
@@ -5817,18 +5840,17 @@
     "bulk": {
       "title": "Pilih transfer untuk diambil sekaligus",
       "hint": "Centang transfer yang baru dibuat untuk mengambil barangnya bersamaan.",
-      "hintHold": "Tahan transfer yang baru dibuat untuk memilihnya, lalu ambil barangnya bersamaan.",
+      "hintHold": "Ketuk transfer yang baru dibuat untuk memilihnya, lalu ambil barangnya bersamaan.",
       "ofMax": "dari maks. {{max}}",
       "pickAll": "Pilih semua transfer di halaman ini yang bisa diambil",
       "pickOne": "Pilih transfer #{{id}} untuk diambil",
-      "tapHint": "Ketuk kartu untuk memilih atau melepas.",
       "notPickable": "Hanya transfer yang baru dibuat yang bisa dipilih untuk diambil.",
       "full": "Maksimal {{max}} transfer sekali ambil."
     },
     "bulkPrint": {
       "title": "Pilih transfer untuk dicetak sekaligus",
       "hint": "Centang transfer yang sudah Tiba atau Diterima untuk mencetak labelnya bersamaan.",
-      "hintHold": "Tahan transfer yang sudah Tiba atau Diterima untuk memilihnya, lalu cetak labelnya bersamaan.",
+      "hintHold": "Ketuk transfer yang sudah Tiba atau Diterima untuk memilihnya, lalu cetak labelnya bersamaan.",
       "pickAll": "Pilih semua transfer di halaman ini yang bisa dicetak",
       "pickOne": "Pilih transfer #{{id}} untuk dicetak",
       "notPickable": "Hanya transfer yang sudah Tiba atau Diterima yang bisa dipilih untuk dicetak.",
@@ -5948,7 +5970,8 @@
         "done": "Berhasil",
         "failed": "Gagal"
       }
-    }
+    },
+    "subtitleShort": "Stok keluar dan masuk antar gudang."
   },
   "emptyHint": {
     "noMatch": "Coba kata lain, atau hapus filternya.",
@@ -7276,7 +7299,7 @@
     "bulk": {
       "title": "Pilih paket untuk diambil sekaligus",
       "hint": "Centang paket yang baru diminta untuk mengambil barangnya bersamaan.",
-      "hintHold": "Tahan paket yang baru diminta untuk memilihnya, lalu ambil barangnya bersamaan.",
+      "hintHold": "Ketuk paket yang baru diminta untuk memilihnya, lalu ambil barangnya bersamaan.",
       "pickAll": "Pilih semua paket di halaman ini yang bisa diambil",
       "pickOne": "Pilih paket #{{id}} untuk diambil",
       "notPickable": "Hanya paket yang baru diminta yang bisa dipilih untuk diambil.",
@@ -7333,7 +7356,9 @@
           "reason": "Foto hanya ditampilkan, belum disimpan."
         }
       }
-    }
+    },
+    "itemsTitle": "Produk Paket #{{id}}",
+    "subtitleWarehouseShort": "Paket di luar pesanan, dari rak ke kurir."
   },
   "restockResolution": {
     "title": "Resolusi",
@@ -7357,17 +7382,25 @@
     "settled": {
       "title": "Selesai",
       "body": "Ditandai selesai oleh {{name}} · {{when}}. Tag Barang kurang dan Barang rusak dilepas; resolusinya tetap tercatat.",
-      "bodyLost": "Ditandai selesai oleh {{name}} · {{when}}. Restok ini tidak lagi di tab Hilang; resolusinya tetap tercatat."
+      "bodyLost": "Ditandai selesai oleh {{name}} · {{when}}. Restok ini tidak lagi di tab Hilang; resolusinya tetap tercatat.",
+      "line": "oleh {{name}} · {{when}}"
     },
     "empty": "Belum ada resolusi. Catat refund, retur, atau kiriman ulang dari supplier — lalu tandai selesai.",
     "emptyLost": "Belum ada resolusi. Catat refund atau kiriman ulang — lalu tandai selesai.",
     "settleDialog": {
       "title": "Tandai Restok #{{id}} Selesai?",
-      "message": "Tag Barang kurang dan Barang rusak dilepas dan restok keluar dari daftar masalah. Resolusinya tetap tercatat; resolusi berikutnya masih bisa dicatat dan restok tetap selesai.",
-      "messageLost": "Restok keluar dari tab Hilang. Resolusinya tetap tercatat; resolusi berikutnya masih bisa dicatat dan restok tetap selesai.",
-      "none": "Belum ada resolusi — restok diselesaikan tanpa resolusi.",
-      "onTheWay_one": "{{count}} kiriman ulang masih dalam perjalanan — gudang tetap menerimanya saat tiba.",
-      "onTheWay_other": "{{count}} kiriman ulang masih dalam perjalanan — gudang tetap menerimanya saat tiba."
+      "recorded": "Resolusi tercatat",
+      "effects": "Yang terjadi",
+      "tagsOff": "Tag dilepas",
+      "leavesProblems": "Restok keluar dari daftar masalah",
+      "leavesLost": "Restok keluar dari tab Hilang",
+      "stillRecord": "Resolusi berikutnya masih bisa dicatat",
+      "noneTitle": "Belum ada resolusi",
+      "noneLine": "Restok ini diselesaikan tanpa resolusi.",
+      "onTheWayTitle_one": "{{count}} kiriman ulang masih dalam perjalanan",
+      "onTheWayTitle_other": "{{count}} kiriman ulang masih dalam perjalanan",
+      "onTheWayLine_one": "Gudang tetap menerimanya saat tiba.",
+      "onTheWayLine_other": "Gudang tetap menerimanya saat tiba."
     },
     "toast": {
       "settled": "Restok ditandai selesai",
@@ -7380,7 +7413,6 @@
       "failed": "Perubahan tidak tersimpan"
     },
     "row": {
-      "refund": "{{amount}} ke {{account}}",
       "returnParcel": "Paket #{{id}}",
       "inboundParcel": "Kiriman ulang #{{id}}",
       "pcs": "{{count}} pcs",
@@ -7489,8 +7521,12 @@
         "warehouse": "gudang",
         "courier": "kurir"
       },
-      "pickProduct": "Cari produk dari nama atau kode"
-    }
+      "pickProduct": "Cari produk dari nama atau kode",
+      "subtitleShort": "Restok #{{id}} · {{supplier}}",
+      "subtitleLostShort": "Restok hilang #{{id}} · {{supplier}}"
+    },
+    "recordShort": "Catat",
+    "settleShort": "Selesai"
   },
   "warehouseOrderDetail": {
     "section": {
@@ -7858,5 +7894,8 @@
     "open": "Lihat tim dan pembuatnya",
     "team": "Tim",
     "by": "Dibuat oleh"
+  },
+  "teamPill": {
+    "open": "Lihat detail tim"
   }
 }

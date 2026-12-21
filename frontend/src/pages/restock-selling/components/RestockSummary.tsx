@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Icon } from "@chakra-ui/react";
-import { ChevronRight } from "lucide-react";
+import { Badge, Box, Button, HStack, Icon } from "@chakra-ui/react";
+import { Boxes, ChevronRight, ClipboardList, HandCoins, List, Package, ReceiptText, Wallet } from "lucide-react";
 
 import { RestockStatusBadge } from "../../../components/badges/RestockStatusBadge";
 import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
-import { RESTOCK_STATUS_TABS } from "../../../features/restock/statusTabs";
+import { RESTOCK_STATUS_TABS, RESTOCK_TAB_ICON } from "../../../features/restock/statusTabs";
 import { formatCountCompact, formatRupiahCompact, formatRupiahNumber } from "../../../lib/money";
+import type { LucideIcon } from "lucide-react";
 import type { RestockPile, RestockSummaryData } from "../../../features/restock/sellingStat";
 
 // THE RESTOCK LIST'S STATISTICS — two strips, one per kind of tab, as the order list's (owner: *"untuk statistik di semua
@@ -47,34 +48,47 @@ export function RestockSummary({
     <Box data-testid="restock-summary" data-pile={selected?.key ?? "all"} minW="0" maxW="full">
       {selected ? (
         <SummaryStrip testId="restock-summary-measures">
+          {/* Every card an icon at its top-right and the large figure (a-summary-card-carries-an-icon-and-a-bold-figure). */}
           <SummaryCard
+            large
+            icon={ClipboardList}
             label={t("restock.selling.summary.transactions")}
             value={selected.transactions.toLocaleString("id-ID")}
             testId="restock-summary-measure-transactions"
           />
           <SummaryCard
+            large
+            icon={Boxes}
             label={t("restock.selling.summary.units")}
             value={t("restock.selling.summary.pcs", { count: selected.units.toLocaleString("id-ID") })}
             testId="restock-summary-measure-units"
           />
           <SummaryCard
+            large
+            icon={Package}
             label={t("restock.selling.summary.skus")}
             value={selected.skus.toLocaleString("id-ID")}
             note={t("restock.selling.summary.skusLine")}
             testId="restock-summary-measure-skus"
           />
           <SummaryCard
+            large
+            icon={Wallet}
             label={t("restock.selling.summary.goods")}
             value={formatRupiahNumber(selected.goods)}
             testId="restock-summary-measure-goods"
           />
           <SummaryCard
+            large
+            icon={HandCoins}
             label={t("restock.selling.summary.courierCharge")}
             value={formatRupiahNumber(selected.courierCharge)}
             note={t("restock.selling.summary.courierChargeLine")}
             testId="restock-summary-measure-courier-charge"
           />
           <SummaryCard
+            large
+            icon={ReceiptText}
             label={t("restock.selling.summary.value")}
             // RINCIAN › AT THE END OF THE LABEL (a-breakdown-opens-from-rincian) — the value per paying account, which
             // answers how much went by transfer and how much by e-wallet. Only the word is pressed.
@@ -103,7 +117,7 @@ export function RestockSummary({
         </SummaryStrip>
       ) : (
         <SummaryStrip testId="restock-summary-piles">
-          <PileCard pile={data.total} label={t("restock.selling.summary.total")} testId="restock-summary-total" />
+          <PileCard pile={data.total} icon={List} label={t("restock.selling.summary.total")} testId="restock-summary-total" />
           {data.piles.map((pile) => {
             const status = RESTOCK_STATUS_TABS.find((item) => item.value === pile.key)?.status;
 
@@ -111,6 +125,7 @@ export function RestockSummary({
               <PileCard
                 key={pile.key}
                 pile={pile}
+                icon={RESTOCK_TAB_ICON[pile.key] ?? List}
                 badge={status !== undefined ? <RestockStatusBadge status={status} /> : undefined}
                 testId={`restock-summary-pile-${pile.key}`}
               />
@@ -126,11 +141,13 @@ export function RestockSummary({
 // and its value, compact, so six cards read side by side without counting digits.
 function PileCard({
   pile,
+  icon,
   label,
   badge,
   testId,
 }: {
   pile: RestockPile;
+  icon: LucideIcon;
   label?: string;
   badge?: ReactNode;
   testId: string;
@@ -139,13 +156,26 @@ function PileCard({
 
   return (
     <SummaryCard
+      large
+      icon={icon}
       label={label}
       badge={badge}
-      value={t("restock.selling.summary.transactionCount", { count: pile.transactions })}
-      line={t("restock.selling.summary.pileLine", {
-        units: formatCountCompact(pile.units),
-        value: formatRupiahCompact(BigInt(Math.round(pile.value))),
-      })}
+      // THE COUNT ALONE, "transaksi" small after it; the pieces and the value two badges under it (owner, 2026-12-21,
+      // a-restock-pile-card-reads-count-then-badges).
+      value={pile.transactions.toLocaleString("id-ID")}
+      unit={t("restock.selling.summary.transactionUnit", { count: pile.transactions })}
+      extra={
+        <HStack gap="1.5" mt="1.5" wrap="wrap" data-testid={`${testId}-badges`}>
+          <Badge variant="subtle" colorPalette="cyan" data-testid={`${testId}-units`}>
+            <Icon as={Boxes} boxSize="3" />
+            {t("restock.selling.summary.pcs", { count: formatCountCompact(pile.units) })}
+          </Badge>
+          <Badge variant="subtle" colorPalette="gray" data-testid={`${testId}-amount`}>
+            <Icon as={Wallet} boxSize="3" />
+            {formatRupiahCompact(BigInt(Math.round(pile.value)))}
+          </Badge>
+        </HStack>
+      }
       muted={pile.transactions === 0}
       testId={testId}
     />

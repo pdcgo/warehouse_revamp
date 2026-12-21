@@ -19,9 +19,7 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import type { LucideIcon } from "lucide-react";
 import {
-  Ban,
   Boxes,
   Calendar,
   Check,
@@ -32,14 +30,11 @@ import {
   Info,
   List,
   Package,
-  PackageCheck,
   PackageOpen,
-  PackageX,
   Plus,
   Printer,
   SearchX,
   Tags,
-  Truck,
   UserRound,
   Users,
 } from "lucide-react";
@@ -62,9 +57,8 @@ import {
 } from "../../features/restock/queries";
 import { idsOnceRead, useNamedPeople, useScreenPeople } from "../../features/users/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
-import { RestockIdentityCard } from "../../features/restock/RestockIdentityCard";
 import { RestockItemsCell } from "../../features/restock/RestockItemsCell";
-import { RESTOCK_STATUS_TABS, restockTab } from "../../features/restock/statusTabs";
+import { RESTOCK_STATUS_TABS, RESTOCK_TAB_ICON, restockTab } from "../../features/restock/statusTabs";
 import { RESTOCK_DATE_FIELDS } from "../../features/restock/dateFields";
 import { shortfall } from "../../features/restock/summary";
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
@@ -119,14 +113,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // card as the prompt to widen the range.
 const DEFAULT_RANGE: DateRange = { kind: "relative", days: 7 };
 
-const TAB_ICON: Record<string, LucideIcon> = {
-  all: List,
-  ongoing: Truck,
-  arrived: PackageOpen,
-  accepted: PackageCheck,
-  lost: PackageX,
-  cancelled: Ban,
-};
+const TAB_ICON = RESTOCK_TAB_ICON;
 
 // How many names to resolve for the "From" column — see the same constant on the selling page.
 const NAME_LOOKUP_SIZE = 200;
@@ -527,7 +514,7 @@ export function RestockWarehousePage() {
 
   // A PHONE'S HOLD on a card picks it, or lets it go (the-phones-restock-card-is-held-to-select). With no box to be greyed,
   // a card that cannot be picked says why.
-  function holdToPick(request: RestockRequest) {
+  function tapToPick(request: RestockRequest) {
     const id = request.id.toString();
     if (!printable(request)) {
       toaster.create({ type: "info", title: t("restock.inbound.holdNoLabels") });
@@ -690,7 +677,7 @@ export function RestockWarehousePage() {
                 </>
               }
               picked={picked.includes(request.id.toString())}
-              onHold={() => holdToPick(request)}
+              onPick={() => tapToPick(request)}
               onOpen={() => open(request)}
             />
           ))}
@@ -765,7 +752,7 @@ export function RestockWarehousePage() {
                     items={request.items}
                     showPrices={false}
                     picturesFor={teamId}
-                    identity={<RestockIdentityCard request={request} testId={`restock-items-identity-${request.id}`} />}
+                    title={t("restock.table.itemsTitle", { id: request.id.toString() })}
                   />
                 </Table.Cell>
                 <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
@@ -869,8 +856,9 @@ export function RestockWarehousePage() {
       <Flex align="flex-start" gap="card">
         <Stack gap="0" flex="1" minW="0">
           <Heading size="md">{t("restock.inbound.title")}</Heading>
-          <Text fontSize="sm" color="fg.muted">
-            {t("restock.inbound.subtitle")}
+          {/* ON A PHONE ONE LINE — a shorter sentence, not the long one cut (owner, 2026-12-21, a-phone-subtitle-is-one-short-line). */}
+          <Text fontSize="sm" color="fg.muted" truncate={isMobile}>
+            {t(isMobile ? "restock.inbound.subtitleShort" : "restock.inbound.subtitle")}
           </Text>
         </Stack>
       </Flex>

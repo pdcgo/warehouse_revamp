@@ -17,7 +17,7 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | [scanned-boxes-sort-themselves-by-status](#scanned-boxes-sort-themselves-by-status) | a third tab, *Pindai Paket*: scan any box, the list groups itself by direction and status, and each status has its act for what is ticked in it |
 | [a-bulk-act-answers-box-by-box](#a-bulk-act-answers-box-by-box) | bulk Kirim, Tandai Tiba and Terima show a card per box; each waits, is worked on, then is done or refused with its reason |
 | [the-phones-scan-tab-shows-one-status-at-a-time](#the-phones-scan-tab-shows-one-status-at-a-time) | on a phone no *Semua*: the first status, its cards on the page, its acts at the foot of the screen; last, *Tanpa aksi* |
-| [a-held-card-is-selected](#a-held-card-is-selected) | on a phone holding a card selects it, on Keluar and Masuk; its own acts are on the transfer's page |
+| [a-held-card-is-selected](#a-held-card-is-selected) | on a phone holding a card selects it, on Keluar and Masuk; its own acts are on the transfer's page · 🔄 2026-12-21: a tap picks and a hold opens — [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) |
 | [an-incoming-transfer-prints-its-labels](#an-incoming-transfer-prints-its-labels) | *Cetak* on a transfer at the door or counted in, one or up to 50, on the restocks' label page |
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
 | [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
@@ -221,6 +221,8 @@ on transfers.
 | its own acts | on the transfer's page. The sheet a held card opened is gone |
 | ⚠ still different from a restock's card | there a tap always opens the restock. Asked, not answered |
 | pinned by | *…/List/Phone*: `Held, a card is selected`, `One that cannot be selected says why`, `Let go, a tap opens again`; *…/List/Print*: `Held, on a phone` |
+
+🔄 *(2026-12-21)* **A tap picks the card and a hold opens the transfer** — the two swapped, as on the restock's card, so the *⚠ still different* row no longer holds ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)). Its stories are *Tapped, a card is selected*, *A hold opens the transfer*, *Let go by a second tap, a hold opens* and *…/List/Print*: *Tapped, on a phone*.
 
 ## an-incoming-transfer-prints-its-labels
 

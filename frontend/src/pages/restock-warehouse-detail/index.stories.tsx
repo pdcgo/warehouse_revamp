@@ -27,7 +27,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * An ongoing delivery at Gudang Pusat — THE SCREEN RULES AND THE SELLING PAGE'S SHAPE
- * (the-warehouse-restock-detail-follows-the-screen-rules): the tracking number is the title, never the order id; the
+ * (the-warehouse-restock-detail-follows-the-screen-rules): the restock's number is the title (a-restocks-title-is-its-number)
+ * and the tracking number a copyable pill under it, never the order id; the
  * sections are one page under a nav; the selling team's note is read, with no Ubah. And THE BOX, NOT THE PURCHASE
  * (the-warehouse-reads-the-box-not-the-purchase): no Pembayaran, no supplier, no price or line total. The browser tab
  * names the restock by that tracking number (the-browser-tab-names-the-page-and-its-record).
@@ -37,7 +38,8 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent("JNE0123456789");
+    await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent(/^Restock #501$/);
+    await expect(canvas.getByTestId("restock-detail-tracking")).toHaveTextContent("JNE0123456789");
     await tabTitleIs("JNE0123456789 · PDC Warehouse");
     await expect(canvas.queryByTestId("restock-detail-invoice")).toBeNull();
     await expect(canvas.getByTestId("restock-detail-from")).toHaveTextContent("Toko Melati");

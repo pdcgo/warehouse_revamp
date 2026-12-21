@@ -177,7 +177,7 @@ when it applies one of these.
 | [the-id-column-has-no-heading](#the-id-column-has-no-heading) | a table's number column has no visible heading; it is named for a screen reader | the warehouse's custom shipment list, 2026-12-19 |
 | [a-from-cell-opens-the-team-and-the-person](#a-from-cell-opens-the-team-and-the-person) | a list's *Dari* — the team, who made it under it — opens a popover with the team's card and the person's, never the record — `FromCell` | the warehouse's custom shipment list, 2026-12-19 |
 | [a-list-product-cell-is-the-restock-lists](#a-list-product-cell-is-the-restock-lists) | a list row's products read as the restock lists' — how many and how many pieces, the first SKU, *+N lainnya* opening them all in `ProductLinesDialog` | the warehouse's custom shipment list, 2026-12-19 |
-| [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) | the product dialog opened from a list is headed by its record's identity card | the restock lists and the warehouse's custom shipment list, 2026-12-19 |
+| [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) | the product dialog opened from a list is headed by its record's identity card · 🔄 2026-12-21: the title names the record instead — [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the restock lists and the warehouse's custom shipment list, 2026-12-19 |
 | [a-tag-cell-offers-a-plus-and-opens-its-editor](#a-tag-cell-offers-a-plus-and-opens-its-editor) | for whoever may tag, a list's tag cell opens Ubah Tag and not the record; a round grey + while it holds none; that cell alone a step darker under the pointer — the restock list's rule, for every tagged list | the warehouse's custom shipment list, 2026-12-19 |
 | [a-default-story-pins-no-viewport](#a-default-story-pins-no-viewport) | a page's Default story — and its file's meta — sets no viewport; only Mobile and a story that measures a width set their own | the custom shipment accept page, 2026-12-19 |
 | [a-foot-button-takes-the-tab-bars-place](#a-foot-button-takes-the-tab-bars-place) | on a phone, a page that keeps its act floating at the foot of the screen shows no tab bar under it — `PhoneFoot` | the three accept pages, 2026-12-19 |
@@ -187,7 +187,13 @@ when it applies one of these.
 | [a-phone-detail-page-has-no-tab-bar](#a-phone-detail-page-has-no-tab-bar) | a detail page whose acts are at the foot shows no tab bar on any of its tabs | the same three pages, 2026-12-19 |
 | [a-phone-titles-badges-sit-beside-it](#a-phone-titles-badges-sit-beside-it) | with the acts gone from a phone's title row, one or two badges sit beside the title where there is room | the same three pages, 2026-12-19 |
 | [a-single-note-is-a-grey-alert-over-the-lines](#a-single-note-is-a-grey-alert-over-the-lines) | on a phone, a note that is one and cannot be added to has no tab: it is a grey alert on the products tab, under the summary and over the lines — `NoteAlert` | the warehouse's transfer and custom shipment pages, 2026-12-19 |
-| [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) | every Riwayat is drawn as the restock's: the icon centred on its step, the line icon to icon, the date and the person first, then what was done with its status badges, then one small quiet line of why | the custom shipment's Riwayat, 2026-12-19 |
+| [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) | every Riwayat is drawn as the restock's: the icon centred on its step, the line icon to icon, the date and the person first, then what was done with its status badges, then one small quiet line of why · 🔄 2026-12-21: newest first by default — [a-timeline-reads-newest-first](#a-timeline-reads-newest-first) | the custom shipment's Riwayat, 2026-12-19 |
+| [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) | on a phone a card that can be picked is picked by a tap, and held it opens its record — it replaces the hold that picked | the warehouse's restock, transfer and custom shipment lists, 2026-12-21 |
+| [a-timeline-reads-newest-first](#a-timeline-reads-newest-first) | every timeline on a detail page reads newest first until a toggle turns it over — a button at the title's right on a desktop, a full-width segmented pair over the card on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
+| [a-timelines-transaction-is-an-identity-card-under-its-note](#a-timelines-transaction-is-an-identity-card-under-its-note) | a timeline step that moved money or a parcel shows it as an identity card under its note, in the step's grey card; one that links opens on a click anywhere and lifts | a restock's Resolusi, 2026-12-21 |
+| [a-detail-shows-its-references-as-pills](#a-detail-shows-its-references-as-pills) | a detail page's order id and resi are outlined copy pills under its title, a size up on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
+| [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the product dialog's title names the record — *Produk Restok #501* — and carries no identity card; two badges say how much | the restock, transfer and custom shipment lists, 2026-12-21 |
+| [a-phone-subtitle-is-one-short-line](#a-phone-subtitle-is-one-short-line) | on a phone the line under a page's title is a shorter sentence on one line | the selling restock list, 2026-12-21 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -3151,6 +3157,8 @@ acts are, and a hold selects it for printing
 both, the button filled ([the-restock-rows-step-is-filled](restock_decision.md#the-restock-rows-step-is-filled)). Every other
 list keeps the ⋯ on a phone's block.
 
+🔄 *(2026-12-21)* **A tap picks the card and a hold opens the restock** — the two swapped ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)).
+
 ⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
 
 **Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.
@@ -4805,6 +4813,8 @@ flowchart LR
 | applied | both restock lists and the warehouse's custom shipment list |
 | pinned by | *Components/Products/ProductLinesDialog*: `Names its record`; *…/Restock/List/Rows*: `Products dialog — names its restock`; *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
 
+🔄 *(2026-12-21)* **The title names the record; the card is gone** — *Produk Restok #501* — [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record).
+
 ## a-tag-cell-offers-a-plus-and-opens-its-editor
 
 > Owner, 2026-12-19 — as understood: an empty tag field shows a + in a circle; the tag column alone goes darker, and a
@@ -5055,3 +5065,150 @@ flowchart TB
   N -->|"yes"| A["one quiet row with a clock"]
   N -->|"no"| E["the trail ends on its last step"]
 ```
+
+🔄 *(2026-12-21)* **Newest first by default** — *oldest first* in the table above is one of two orders now, picked by a toggle ([a-timeline-reads-newest-first](#a-timeline-reads-newest-first)).
+
+## a-phones-selectable-card-is-tapped-to-pick-and-held-to-open
+
+> Owner, 2026-12-21 — as understood: on a phone, a card that can be picked for the list's bulk act is picked by a TAP;
+> HOLDING it opens its record.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Plain
+  Plain --> Picked: a tap, and it can be picked
+  Plain --> Plain: a tap, and it cannot be — a toast says which can
+  Picked --> Plain: a tap
+  Plain --> Record: held
+  Picked --> Record: held
+  Record: the record's page, where its acts are
+  Picked: pale rose, a rose edge, counted in the bulk card
+```
+
+| | |
+| --- | --- |
+| a tap | picks the card for the bulk card over the list, or lets it go; one that cannot be picked says why in a toast and opens nothing |
+| a hold | opens the record, picked or not (`lib/useHold`) |
+| the hint | over the cards: *Ketuk kartu untuk memilih, tahan untuk membuka*; the bulk card's own line says *Ketuk …* where it said *Tahan …* |
+| a card nothing is picked on | unchanged: a tap opens it. The selling restock list's card is one — its hold opens its acts ([a-phone-restock-card-opens-its-acts-when-held](restock_decision.md#a-phone-restock-card-opens-its-acts-when-held)) |
+| applied | the warehouse's restock list (`RestockPhoneBlock`), its stock transfers' Keluar and Masuk (`WarehouseTransferBlock`), its custom shipments (`ParcelPhoneBlock`, `CustomShipmentBlock`), the selling team's transfers (`SellingTransferBlock`) |
+| 🔄 replaces | the hold that picked — [the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select) and [a-held-card-is-selected](warehouse_transfer_decision.md#a-held-card-is-selected) |
+| pinned by | *…/Restock/List/Print*: `Phone — tap a card to select it`, `Phone — a hold opens, a drift selects nothing`; *…/Transfers/List/Phone*: `Tapped, a card is selected`, `A hold opens the transfer`; *…/Custom Shipments/List/Phone*: `A hold opens it` |
+
+## a-timeline-reads-newest-first
+
+> Owner, 2026-12-21 — as understood: the resolutions, the notes and the history — every timeline on a detail page — have a
+> date sort, newest first by default. On a desktop it sits at the right of the title; on a phone over the card, under the
+> tabs, as a full-width segmented control. It applies to every detail page like these.
+
+```
+desktop   Riwayat                                   [⇣ Terbaru]     ← one button naming the order shown; a tap turns it
+phone     [Produk] [Pembayaran] … [Riwayat]
+          ┌───────────────────┬───────────────────┐
+          │ ⇣ Terbaru         │   ⇡ Terlama       │                  ← both, across the width, over the tab's card
+          └───────────────────┴───────────────────┘
+```
+
+| | |
+| --- | --- |
+| the default | the newest first, on every opening — the order is not remembered |
+| the control | [`DateSortToggle`](../../../frontend/src/components/chrome/DateSortToggle.tsx): a desktop's one ghost button saying the order shown; a phone's `SegmentGroup`, the two orders side by side |
+| where it sits | at the right end of the section's title — or of the card's title, on a timeline that is its own card; on a phone under the tabs, over the tab's card |
+| which | a restock's Resolusi (only once it holds two or more), Catatan and Riwayat, both sides' pages; a stock transfer's and a custom shipment's Riwayat |
+| the step not taken yet | stays with the newest: on top when the newest is, at the foot when the oldest is |
+| a restock page's notes | the add box stays under the notes in either order; the pages are still the server's, newest first, each page drawn in the order picked |
+| 🔄 changes | *oldest first* in [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks), and the chat order of [the-restock-pages-notes-read-like-a-chat](restock_decision.md#the-restock-pages-notes-read-like-a-chat) — now one choice of two |
+| pinned by | *Components/Chrome/DateSortToggle*; *…/Restock/Detail/Timeline*: `Newest first, turned over`; *…/Restock/Detail/Resolutions*: `Problem restock — its resolutions`; *Pages/Warehouse/…/Restock/Detail/Notes* |
+
+```mermaid
+flowchart LR
+  O["the steps, oldest first"] --> T{"the toggle"}
+  T -->|"Terbaru (default)"| N["drawn newest on top"]
+  T -->|"Terlama"| L["drawn oldest on top"]
+```
+
+## a-timelines-transaction-is-an-identity-card-under-its-note
+
+> Owner, 2026-12-21 — as understood: when a timeline step moved something — money, a parcel — it shows as an identity card
+> under the step's description, still inside the grey area. A card that links somewhere opens it on a click anywhere on it,
+> and lifts under the pointer; its pieces, its courier and its resi are badges, the resi copyable; the courier's logo is
+> the card's image.
+
+```
+● 21 Desember 2026 10:12  👤 Ani Rahayu
+┌ [Refund] ─────────────────────────────────┐     ← the step's grey card
+│ Supplier transfer untuk 1 karung           │     ← its note
+│ ┌────────────────────────────────────────┐ │
+│ │ [🏦] BCA Operasional         Rp 65.000 │ │     ← white, the account as its identity
+│ │      [BCA] •••7890                     │ │
+│ └────────────────────────────────────────┘ │
+└────────────────────────────────────────────┘
+┌ [Kirim Ulang] ───────────────────────────────┐
+│ ┌──────────────────────────────────────────┐ │
+│ │ [JNE] Kirim Ulang #901 [Dalam Perjalanan] › │  ← the whole card opens the parcel, lifts on hover
+│ │       [2 pcs] [JNE] [JNE0123… ⧉]          │ │  ← badges; the resi copies, opening nothing
+│ └──────────────────────────────────────────┘ │
+└──────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| which | a refund — the account ([`AccountCard`](../../../frontend/src/features/financialAccount/AccountCard.tsx)) and the amount; a return — its outbound parcel; a reshipping — its inbound parcel |
+| where | under the note, inside the step's grey card, white on it |
+| a card that opens something | a click or Enter anywhere on it, the hand, a chevron at its end, and it lifts under the pointer (`LIFTS`) — its ground stays white |
+| its image | the courier's logo in the tile, else the kind's icon |
+| its facts | badges: the pieces, the courier, the resi (copyable — its click is its own) |
+| a reader who may not see the money | a warehouse: a refund draws no card |
+| applied | a restock's Resolusi, and the same rows in its Riwayat (`ResolutionTransaction`, `SettlementStep`) |
+| pinned by | *…/Restock/Detail/Resolutions*: `Problem restock — its resolutions` |
+
+## a-detail-shows-its-references-as-pills
+
+> Owner, 2026-12-21 — as understood: on a desktop the heading is the record's number, its order id and resi are copy
+> pills in a secondary colour — not inside the heading but under it, over the products; on a phone the pills are bigger;
+> then: the pills are outlined only.
+
+```
+←  Restok #1001  [Dalam Perjalanan]                               [✎ Ubah] …
+(🧾 INV/2026/10/1001 ⧉) (▥ JNE0123456789 ⧉)          ← outlined pills, purple and cyan
+┌ Produk ──────────────────────────────────────────────┐
+```
+
+| | |
+| --- | --- |
+| a pill | [`CopyPill`](../../../frontend/src/components/chrome/CopyPill.tsx): its icon (its tooltip names it), the value, a click copies; the border and the words in its tone, no ground |
+| the pair | `ReferencePills`: the order id purple, the resi cyan — each only when there is one, nothing when neither |
+| where | under the title row, never inside the heading; over the first section |
+| a phone | a size up (36px) |
+| applied | both restock pages, both custom shipment pages, both stock transfer pages |
+| pinned by | *Components/Chrome/CopyPill*; *…/Restock/Detail/Header*: `Led by its number` |
+
+## a-product-dialog-is-titled-by-its-record
+
+> Owner, 2026-12-21 — as understood: the product dialog says which record it is in its title, *Produk Restok #501*, rather
+> than carrying the record's card.
+
+```
+┌ Produk Restok #501 ─────────────────────── × ┐
+│ [▤ 3 produk] [▦ 40 pcs]                      │   ← how much, two badges
+│ [▣] Kopi Arabika 250g                     24 │
+│     SKU-KOPI-250 ⧉                           │
+└──────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the title | *Produk Restok #501*, *Produk Transfer #601*, *Produk Paket #802* — `ProductLinesDialog`'s `title` |
+| how much | two badges under it, the products and the pieces, each its icon |
+| 🔄 replaces | the identity card in [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) |
+| applied | both restock lists, both stock transfer lists, the warehouse's custom shipment list |
+| pinned by | *Components/Products/ProductLinesDialog*: `Titled by its record`; *…/Restock/List/Rows*: the products dialog's title; *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+## a-phone-subtitle-is-one-short-line
+
+> Owner, 2026-12-21 — as understood: on a phone the line under a page's title is one line.
+
+| | |
+| --- | --- |
+| how | a shorter sentence of its own (`…Short` in the catalogue), not the desktop's cut with an ellipsis; still truncated if a narrow phone cannot hold it |
+| applied | the selling restock list, the warehouse's custom shipment list, the reshipping form |

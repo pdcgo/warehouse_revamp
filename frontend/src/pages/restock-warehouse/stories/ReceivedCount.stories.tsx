@@ -15,7 +15,7 @@ import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockWarehousePage } from "../index";
-import { WAREHOUSE_META, loaded } from "./kit";
+import { WAREHOUSE_META, holdCard, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE — AN ACCEPTED ROW. No button: its work at the door is done (an-accepted-row-has-no-print-button). Its ⋯
 // holds Cetak, and Koreksi Jumlah Terima for whoever may correct it (the-list-corrects-a-received-count-from-its-menu) —
@@ -69,6 +69,7 @@ export const AnAcceptedRowHasNoButton: Story = {
     await expect(rowMenuOrder(menu)).toEqual([
       "restock-row-menu-503-title",
       "restock-action-tags-503",
+      "restock-action-notes-503",
       "restock-action-labels-503",
       "restock-action-correct-count-503",
     ]);
@@ -84,7 +85,12 @@ export const StaffPrintOnly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const { menu } = await openRowMenu(canvas.getByTestId("restock-row-503"), "restock-row-menu-503");
-    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-503-title", "restock-action-tags-503", "restock-action-labels-503"]);
+    await expect(rowMenuOrder(menu)).toEqual([
+      "restock-row-menu-503-title",
+      "restock-action-tags-503",
+      "restock-action-notes-503",
+      "restock-action-labels-503",
+    ]);
   },
 };
 
@@ -95,7 +101,7 @@ export const AMonitorPrintsOnly: Story = {
     const canvas = await loaded(canvasElement);
     await expect(stepsOf(canvas.getByTestId("restock-row-503"))).toEqual([]);
     const { menu } = await openRowMenu(canvas.getByTestId("restock-row-503"), "restock-row-menu-503");
-    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-503-title", "restock-action-labels-503"]);
+    await expect(rowMenuOrder(menu)).toEqual(["restock-row-menu-503-title", "restock-action-notes-503", "restock-action-labels-503"]);
   },
 };
 
@@ -185,8 +191,8 @@ export const TheFormGivesTheFocusBack: Story = {
   },
 };
 
-// A PHONE'S CARD HOLDS NO ACT (the-phones-restock-card-is-held-to-select) — a tap opens the restock, whose page has the
-// correction.
+// A PHONE'S CARD HOLDS NO ACT (the-phones-restock-card-is-held-to-select) — a hold opens the restock, whose page has the
+// correction (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open).
 export const OnAPhone: Story = {
   name: "Phone — on the restock's page, not the card",
   globals: { viewport: { value: "mobile1" } },
@@ -195,7 +201,7 @@ export const OnAPhone: Story = {
     await expect(stepsOf(canvas.getByTestId("restock-row-503"))).toEqual([]);
     await expect(canvas.queryByTestId("restock-actions-503")).toBeNull();
 
-    await userEvent.click(canvas.getByTestId("restock-open-503"));
+    await holdCard(canvas.getByTestId("restock-row-503"));
     await expect(await canvas.findByTestId("at-restock-detail")).toBeInTheDocument();
   },
 };

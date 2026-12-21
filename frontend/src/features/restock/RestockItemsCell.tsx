@@ -22,6 +22,7 @@ export function RestockItemsCell({
   showPrices = true,
   picturesFor,
   identity,
+  title,
 }: {
   items: RestockRequestItem[];
   /**
@@ -35,6 +36,8 @@ export function RestockItemsCell({
   picturesFor?: bigint;
   /** The restock's identity card, over the dialog's lines. */
   identity?: ReactNode;
+  /** The dialog's title — *Produk Restok #501*. */
+  title?: string;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -81,6 +84,7 @@ export function RestockItemsCell({
           showPrices={showPrices}
           picturesFor={picturesFor}
           identity={identity}
+          title={title}
           label={t("restock.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="restock-items"
         />

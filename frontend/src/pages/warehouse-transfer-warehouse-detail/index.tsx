@@ -22,6 +22,7 @@ import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimel
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { Section, SectionEmpty } from "../../components/chrome/DetailSection";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -33,6 +34,7 @@ import { useStickyTitle } from "../../lib/useStickyTitle";
 import { DeliveryFacts } from "./components/DeliveryFacts";
 import { LinesCard } from "./components/LinesCard";
 import { TransferTitleRow } from "./components/TransferTitleRow";
+import { ReferencePills } from "../../components/chrome/CopyPill";
 
 type SectionKey = "products" | "delivery" | "note" | "timeline";
 
@@ -89,6 +91,8 @@ export function WarehouseTransferWarehouseDetailPage() {
 
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────
   const [tab, setTab] = useState<SectionKey>("products");
+  // The trail's date order — the newest first until its toggle turns it over (owner, 2026-12-21).
+  const [trailOrder, setTrailOrder] = useState<DateOrder>("newest");
   // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
   useHoldsPhoneFoot(isMobile);
   const [areaRef, wide] = useSideBySide<HTMLDivElement>(PRODUCTS_FLOOR_PX);
@@ -186,7 +190,8 @@ export function WarehouseTransferWarehouseDetailPage() {
     />
   );
 
-  const trail = <TransferTimeline transfer={transfer} bare />;
+  const trail = <TransferTimeline transfer={transfer} bare order={trailOrder} />;
+  const trailSort = <DateSortToggle order={trailOrder} onChange={setTrailOrder} testId="transfer-detail-timeline-sort" />;
   const content: Record<SectionKey, ReactNode> = {
     products: (
       <LinesCard
@@ -260,7 +265,11 @@ export function WarehouseTransferWarehouseDetailPage() {
       >
         {strip}
         <Stack gap="section" flex="1" minW="0">
-          {titleRow(false)}
+          <Stack gap="3" minW="0">
+            {titleRow(false)}
+            {/* The resi as a pill under the title (a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={transfer.receipt} resiTestId="transfer-detail-tracking" />
+          </Stack>
           <SectionNav
             compact
             wrap
@@ -280,6 +289,12 @@ export function WarehouseTransferWarehouseDetailPage() {
             animationStyle="swap"
             data-testid={`transfer-detail-${tab}`}
           >
+            {/* THE DATE ORDER over the tab's card, under the tabs (owner, 2026-12-21). */}
+            {tab === "timeline" && (
+              <Flex justify="flex-end" pb="card">
+                {trailSort}
+              </Flex>
+            )}
             {tab === "timeline" || tab === "note" ? (
               <Card.Root>
                 <Card.Body>{content[tab]}</Card.Body>
@@ -298,7 +313,13 @@ export function WarehouseTransferWarehouseDetailPage() {
     const { titleKey, icon } = SECTIONS.find((entry) => entry.key === key)!;
 
     return (
-      <Section id={domId(key)} icon={icon} title={t(titleKey)} testId={`transfer-detail-${key}`}>
+      <Section
+        id={domId(key)}
+        icon={icon}
+        title={t(titleKey)}
+        action={key === "timeline" ? trailSort : undefined}
+        testId={`transfer-detail-${key}`}
+      >
         {content[key]}
       </Section>
     );
@@ -326,7 +347,11 @@ export function WarehouseTransferWarehouseDetailPage() {
 
         {/* The box on the left; Pengiriman beside it where the page area has room for both, under the products otherwise. */}
         <Stack ref={areaRef} gap="section" minW="0" w="full">
-          {titleRow(false)}
+          <Stack gap="3" minW="0">
+            {titleRow(false)}
+            {/* The resi as a pill under the title (a-detail-shows-its-references-as-pills). */}
+            <ReferencePills resi={transfer.receipt} resiTestId="transfer-detail-tracking" />
+          </Stack>
           <Grid
             templateColumns={wide ? `minmax(0, 1fr) ${SIDE_COLUMN}` : "minmax(0, 1fr)"}
             gap="section"

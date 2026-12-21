@@ -33,6 +33,9 @@ type Canvas = ReturnType<typeof within>;
 
 async function box(canvasElement: HTMLElement) {
   const canvas = await loaded(canvasElement);
+  // A phone's Tag is a tab — picked first.
+  const tab = canvas.queryByTestId("restock-detail-tab-tags");
+  if (tab) await userEvent.click(tab);
   return { canvas, section: within(await canvas.findByTestId("restock-detail-tags-section", {}, { timeout: 4000 })) };
 }
 
@@ -350,9 +353,9 @@ export const AMonitorOnlyReads: Story = {
   },
 };
 
-/** ON A PHONE — the box sits in the page's one column before the note, its add box the full width; nothing runs off. */
+/** ON A PHONE — the box is its own tab, the one before Catatan; its add box the full width; nothing runs off. */
 export const OnAPhone: Story = {
-  name: "Phone — the box before the note",
+  name: "Phone — the tab before the note",
   render: () => <At503 />,
   globals: PHONE,
   play: async ({ canvasElement }) => {
@@ -360,9 +363,9 @@ export const OnAPhone: Story = {
     await expect(window.innerWidth).toBe(390);
     await expect(section.getByTestId(`restock-tag-${TAG.missing}-lock`)).toBeInTheDocument();
 
-    const order = [...canvasElement.querySelectorAll("[id^='restock-section-']")].map((el) => el.id);
-    await expect(order.indexOf("restock-section-tags")).toBe(order.indexOf("restock-section-note") - 1);
-    await expect(canvas.getByTestId("restock-tag-add")).toBeVisible();
+    const tabs = canvas.getAllByRole("tab").map((tab) => tab.textContent);
+    await expect(tabs.indexOf("Tags")).toBe(tabs.indexOf("Note") - 1);
+    await expect(canvas.getByTestId("restock-tag-add-open")).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

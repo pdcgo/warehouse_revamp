@@ -24,9 +24,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-// A PHONE READS EACH RESTOCK AS A BLOCK (a-phone-reads-each-line-as-a-block) — no headings; the number, its status and
-// its ⋯, when and by whom, the supplier, the warehouse, then what is in it beside its value. The filters are a sheet,
-// and New Restock is its ＋ (a-phone-filters-from-a-sheet, a-phone-header-action-is-an-icon).
+// A PHONE READS EACH RESTOCK AS THE WAREHOUSE'S CARD DOES (a-phone-selling-restock-card-mirrors-the-warehouses) — no
+// headings; the number and its status, the date; the order id and the value; the warehouse and who raised it; the courier
+// and its resi, the counts as badges; the tags last. No ⋯ on the card — the line over the cards says a hold opens its acts.
+// The filters are a sheet, and New Restock is its ＋ (a-phone-filters-from-a-sheet, a-phone-header-action-is-an-icon).
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile2" } },
@@ -36,16 +37,18 @@ export const Mobile: Story = {
     await expect(within(canvas.getByTestId("restock-requests-table")).queryAllByRole("columnheader")).toHaveLength(0);
     const accepted = canvas.getByTestId("restock-row-503");
     await expect(within(accepted).getByTestId("restock-value-503")).toHaveTextContent("Rp 980.000");
+    await expect(within(accepted).getByTestId("restock-open-503")).toHaveTextContent("#503");
     await expect(within(accepted).getByTestId("restock-missing-503")).toHaveTextContent("1 missing");
-    await waitFor(() => expect(within(accepted).getByTestId("restock-supplier-503")).toHaveTextContent("PT Sumber Makmur"));
-    // FOUR LINES, THE REFERENCE LEADING (a-phone-restock-is-four-lines): the invoice and the tracking number, copyable;
-    // the pieces; no store and no SKU — those are the detail page's.
+    // The order id and the resi, copyable; the counts as badges; no store and no SKU — those are the detail page's.
     await expect(within(accepted).getByTestId("restock-invoice-503")).toHaveTextContent("INV/2026/09/0412");
     await expect(within(accepted).getByTestId("restock-receipt-503")).toHaveTextContent("SCP5544332211");
-    await expect(accepted).toHaveTextContent("30 pcs");
+    await expect(within(accepted).getByTestId("restock-suppliers-503")).toHaveTextContent("1 supplier");
+    await expect(within(accepted).getByTestId("restock-units-503")).toHaveTextContent("30 pcs");
+    await waitFor(() => expect(within(accepted).getByTestId("restock-warehouse-503")).toHaveTextContent("Gudang Pusat"));
     await expect(accepted).not.toHaveTextContent("Sumber Makmur Store");
     await expect(accepted).not.toHaveTextContent("SKU-");
-    await expect(within(canvas.getByTestId("restock-row-501")).getByTestId("restock-actions-501")).toBeVisible();
+    await expect(canvas.queryByTestId("restock-actions-501")).toBeNull();
+    await expect(canvas.getByTestId("restock-hold-hint")).toHaveTextContent("Tap a card to open it, hold it for actions");
     await expect(canvas.getByTestId("open-create-restock")).toHaveAccessibleName("New Restock");
 
     await userEvent.click(canvas.getByTestId("restock-filter-open"));

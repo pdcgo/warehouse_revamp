@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "@bufbuild/protobuf";
-import { Card, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
+import { Card, Flex, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import {
   ArrowRight,
   Ban,
@@ -30,7 +31,10 @@ import { useTransferActors } from "./queries";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { trailOf } from "../receivedCount/corrections";
-import { CENTRED, CorrectionStep, LAST_GAP, StepLines } from "../restock/RestockTimeline";
+import { AwaitingStep, CENTRED, CorrectionStep, LAST_GAP, StepLines, TrailSteps } from "../restock/RestockTimeline";
+import type { TrailEntry } from "../restock/RestockTimeline";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
+import { useIsMobile } from "../../layouts/shell";
 
 // THE TRAIL — `transfer.logs`, oldest first (every-transfer-status-change-is-logged). People from three teams move one
 // transfer — the selling team, Warehouse A, Warehouse B — and this is where "who declared it lost" and "when did A ship"
@@ -77,8 +81,23 @@ const AWAITING: Partial<Record<S, string>> = {
   [S.ARRIVED]: "warehouseTransfer.timeline.awaitingCount",
 };
 
-export function TransferTimeline({ transfer, bare = false }: { transfer: WarehouseTransfer; bare?: boolean }) {
+export function TransferTimeline({
+  transfer,
+  bare = false,
+  order: given,
+}: {
+  transfer: WarehouseTransfer;
+  bare?: boolean;
+  /**
+   * The steps' date order, from the page's section (owner, 2026-12-21). Left out, the timeline's own card holds it — the
+   * newest first, the toggle at the right of the card's title.
+   */
+  order?: DateOrder;
+}) {
   const { t } = useTranslation();
+  const [own, setOwn] = useState<DateOrder>("newest");
+  const isMobile = useIsMobile();
+  const order = given ?? own;
   const [measure, wide] = useWideTimeline<HTMLDivElement>();
   const actors = useTransferActors([
     ...transfer.logs.map((log) => log.actorUserId),
@@ -88,6 +107,43 @@ export function TransferTimeline({ transfer, bare = false }: { transfer: Warehou
   const trail = trailOf(transfer.logs, transfer.countCorrections);
   const nameOf = (c: ReceivedCountCorrection) => transfer.items.find((item) => item.id === c.itemId)?.name ?? "";
 
+  // Oldest first, the awaited step after the last — then in the order picked.
+  const entries: TrailEntry[] = [
+    ...trail.map((step, i): TrailEntry =>
+      step.kind === "log"
+        ? {
+            key: step.log.id > 0n ? step.log.id.toString() : `i${i}`,
+            draw: (first, last) => (
+              <LogStep log={step.log} actor={actors.data?.get(step.log.actorUserId.toString())} first={first} last={last} wide={wide} />
+            ),
+          }
+        : {
+            key: `c${step.correction.id}`,
+            draw: (first, last) => (
+              <LogStep
+                log={correctionLog(step.correction)}
+                actor={actors.data?.get(step.correction.actorUserId.toString())}
+                first={first}
+                last={last}
+                wide={wide}
+                correction={step.correction}
+                productName={nameOf(step.correction)}
+              />
+            ),
+          },
+    ),
+    ...(awaitingKey
+      ? [
+          {
+            key: "awaiting",
+            draw: (first: boolean, last: boolean) => (
+              <AwaitingStep first={first} last={last} title={t(awaitingKey)} testId="transfer-timeline-awaiting" />
+            ),
+          },
+        ]
+      : []),
+  ];
+
   const steps = (
         <Timeline.Root
           ref={measure}
@@ -95,51 +151,24 @@ export function TransferTimeline({ transfer, bare = false }: { transfer: Warehou
           variant="subtle"
           css={LAST_GAP}
           data-testid={bare ? "transfer-detail-timeline" : undefined}
+          data-order={order}
         >
-          {trail.map((step, i) =>
-            step.kind === "log" ? (
-              <LogStep
-                key={step.log.id > 0n ? step.log.id.toString() : `i${i}`}
-                log={step.log}
-                actor={actors.data?.get(step.log.actorUserId.toString())}
-                first={i === 0}
-                last={i === trail.length - 1 && !awaitingKey}
-                wide={wide}
-              />
-            ) : (
-              <LogStep
-                key={`c${step.correction.id}`}
-                log={correctionLog(step.correction)}
-                actor={actors.data?.get(step.correction.actorUserId.toString())}
-                first={i === 0}
-                last={i === trail.length - 1 && !awaitingKey}
-                wide={wide}
-                correction={step.correction}
-                productName={nameOf(step.correction)}
-              />
-            ),
-          )}
-
-          {awaitingKey && (
-            <Timeline.Item data-testid="transfer-timeline-awaiting">
-              <Timeline.Connector {...CENTRED}>
-                <StepLines first={trail.length === 0} last />
-                <Timeline.Indicator color="fg.muted" opacity={0.6}>
-                  <Icon as={Clock} boxSize="4" />
-                </Timeline.Indicator>
-              </Timeline.Connector>
-              <Timeline.Content>
-                <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
-              </Timeline.Content>
-            </Timeline.Item>
-          )}
+          <TrailSteps entries={entries} order={order} />
         </Timeline.Root>
   );
 
   if (bare) return steps;
 
+  // ITS OWN CARD (the selling team's page): titled, the date order at the title's right end.
   return (
     <Card.Root maxW="full" overflow="hidden" data-testid="transfer-detail-timeline">
+      <Card.Header>
+        {/* A phone's segmented order goes under the title, across the card. */}
+        <Flex align="center" gap="2" direction={isMobile ? "column" : "row"} alignItems={isMobile ? "stretch" : "center"}>
+          <Card.Title flex="1">{t("warehouseTransfer.timeline.title")}</Card.Title>
+          {given === undefined && <DateSortToggle order={order} onChange={setOwn} testId="transfer-timeline-sort" />}
+        </Flex>
+      </Card.Header>
       <Card.Body>{steps}</Card.Body>
     </Card.Root>
   );

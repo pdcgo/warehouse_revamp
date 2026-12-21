@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "@bufbuild/protobuf";
 import { Card, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
@@ -15,6 +17,7 @@ import { formatRupiahNumber } from "../../lib/money";
 import { trailOf } from "../receivedCount/corrections";
 import { RestockEditChanges, type TrailNames, useTrailNames } from "./RestockEditChanges";
 import { SettlementStep } from "../restockResolution/SettlementStep";
+import { type DateOrder, inDateOrder } from "../../components/chrome/DateSortToggle";
 
 // THE TRAIL — `request.logs`, oldest first (every-status-change-is-logged). One row per status change AND per edit: an
 // edit is a row whose status did not change, and under it what did — "Kopi 10 → 12, extra stock", each field the server
@@ -105,6 +108,42 @@ export const LAST_GAP = { "& > :last-child": { "--timeline-content-gap": "0px" }
 // short of the last. So each step draws two halves meeting at its icon's centre ((height − gap) / 2 from its top): one up
 // to the step before, one down to the step after. The first has no upper half, the last no lower one. The notes' timeline
 // (RestockNoteTimeline) draws its steps the same way, so the two read alike on the page.
+/** A step of a trail, drawn once its place is known — the line above it only when a step is before it, below only after. */
+export interface TrailEntry {
+  key: string;
+  draw: (first: boolean, last: boolean) => ReactNode;
+}
+
+/** A trail's steps, given oldest first, in the date order picked — each told whether it is the first or the last drawn. */
+export function TrailSteps({ entries, order }: { entries: TrailEntry[]; order: DateOrder }) {
+  const shown = inDateOrder(entries, order);
+
+  return (
+    <>
+      {shown.map((entry, i) => (
+        <Fragment key={entry.key}>{entry.draw(i === 0, i === shown.length - 1)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+/** The step that has NOT happened yet, while it still can — muted, a clock for its icon. */
+export function AwaitingStep({ first, last, title, testId }: { first: boolean; last: boolean; title: string; testId: string }) {
+  return (
+    <Timeline.Item data-testid={testId}>
+      <Timeline.Connector {...CENTRED}>
+        <StepLines first={first} last={last} />
+        <Timeline.Indicator color="fg.muted" opacity={0.6}>
+          <Icon as={Clock} boxSize="4" />
+        </Timeline.Indicator>
+      </Timeline.Connector>
+      <Timeline.Content>
+        <Timeline.Title color="fg.muted">{title}</Timeline.Title>
+      </Timeline.Content>
+    </Timeline.Item>
+  );
+}
+
 export function StepLines({ first, last }: { first: boolean; last: boolean }) {
   return (
     <>
@@ -127,11 +166,17 @@ export function RestockTimeline({
   bare = false,
   teamId,
   purchase = false,
+  order = "newest",
 }: {
   request: RestockRequest;
   bare?: boolean;
   teamId?: bigint;
   purchase?: boolean;
+  /**
+   * The steps' date order (owner, 2026-12-21) — the newest first, the step still awaited on top of them; the page's toggle
+   * turns it over (DateSortToggle).
+   */
+  order?: DateOrder;
 }) {
   const { t } = useTranslation();
   const names = useTrailNames(request.logs, teamId, purchase);
@@ -152,6 +197,53 @@ export function RestockTimeline({
         ? "restock.timeline.awaitingCount"
         : "";
 
+  // Oldest first, the awaited step after the last — then in the order picked: newest first puts the awaited step on top.
+  const entries: TrailEntry[] = [
+    ...trail.map((step, i): TrailEntry =>
+      step.kind === "log"
+        ? {
+            key: step.log.id > 0n ? step.log.id.toString() : `i${i}`,
+            draw: (first, last) => (
+              <LogStep
+                log={step.log}
+                actor={actors.data?.get(step.log.actorUserId.toString())}
+                first={first}
+                last={last}
+                names={names}
+                purchase={purchase}
+                request={request}
+                teamId={teamId}
+                wide={wide}
+              />
+            ),
+          }
+        : {
+            key: `c${step.correction.id}`,
+            draw: (first, last) => (
+              <LogStep
+                log={correctionLog(step.correction)}
+                actor={actors.data?.get(step.correction.actorUserId.toString())}
+                first={first}
+                last={last}
+                correction={step.correction}
+                productName={nameOf(step.correction)}
+                wide={wide}
+              />
+            ),
+          },
+    ),
+    ...(awaitingKey
+      ? [
+          {
+            key: "awaiting",
+            draw: (first: boolean, last: boolean) => (
+              <AwaitingStep first={first} last={last} title={t(awaitingKey)} testId="restock-timeline-awaiting" />
+            ),
+          },
+        ]
+      : []),
+  ];
+
   const steps = (
         // `lg` so a 16px glyph fits its disc; `subtle` so each step is a quiet marker, not a heavy dot.
         <Timeline.Root
@@ -160,48 +252,9 @@ export function RestockTimeline({
           variant="subtle"
           css={LAST_GAP}
           data-testid={bare ? "restock-detail-timeline" : undefined}
+          data-order={order}
         >
-          {trail.map((step, i) =>
-            step.kind === "log" ? (
-              <LogStep
-                key={step.log.id > 0n ? step.log.id.toString() : `i${i}`}
-                log={step.log}
-                actor={actors.data?.get(step.log.actorUserId.toString())}
-                first={i === 0}
-                last={i === trail.length - 1 && !awaitingKey}
-                names={names}
-                purchase={purchase}
-                request={request}
-                teamId={teamId}
-                wide={wide}
-              />
-            ) : (
-              <LogStep
-                key={`c${step.correction.id}`}
-                log={correctionLog(step.correction)}
-                actor={actors.data?.get(step.correction.actorUserId.toString())}
-                first={i === 0}
-                last={i === trail.length - 1 && !awaitingKey}
-                correction={step.correction}
-                productName={nameOf(step.correction)}
-                wide={wide}
-              />
-            ),
-          )}
-
-          {awaitingKey && (
-            <Timeline.Item data-testid="restock-timeline-awaiting">
-              <Timeline.Connector {...CENTRED}>
-                <StepLines first={trail.length === 0} last />
-                <Timeline.Indicator color="fg.muted" opacity={0.6}>
-                  <Icon as={Clock} boxSize="4" />
-                </Timeline.Indicator>
-              </Timeline.Connector>
-              <Timeline.Content>
-                <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
-              </Timeline.Content>
-            </Timeline.Item>
-          )}
+          <TrailSteps entries={entries} order={order} />
         </Timeline.Root>
   );
 

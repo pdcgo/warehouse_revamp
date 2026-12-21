@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Badge, Combobox, Portal, useListCollection } from "@chakra-ui/react";
+import type { ElementType } from "react";
+import { Badge, Combobox, Icon, Portal, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
@@ -27,6 +28,8 @@ export interface PersonFilterSelectProps {
    * phone the role takes a third of the row and the names were cut.
    */
   panelFillsGroup?: boolean;
+  /** A small icon at the field's start, for a FILTER on a strip (a-strip-filter-carries-its-icon). Nothing by default. */
+  icon?: ElementType;
 }
 
 // PersonFilterSelect is a "who" filter's picker: created by, accepted by. It offers the people who appear on the
@@ -53,6 +56,7 @@ export function PersonFilterSelect({
   disabled,
   flush,
   panelFillsGroup = false,
+  icon,
 }: PersonFilterSelectProps) {
   const { t } = useTranslation();
 
@@ -119,8 +123,23 @@ export function PersonFilterSelect({
       data-testid="person-filter"
     >
       <ComboboxTextOnFill filled={filled ? "ready" : null} />
-      <Combobox.Control>
+      <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="person-filter-icon"
+          />
+        )}
         <Combobox.Input
+          ps={icon ? "9" : undefined}
           placeholder={error ? t("personFilter.unavailable") : placeholder}
           borderWidth={flush ? "0" : undefined}
           borderRadius={flush ? "0" : undefined}
