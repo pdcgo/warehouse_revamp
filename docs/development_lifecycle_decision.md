@@ -777,3 +777,35 @@ inside backlog #362's whole re-take; a screen whose requests GREW beyond these t
 🔄 *(2026-12-12, owner A)* **Terima Retur too: measure the typing on the real build, then a key redraws only its own line.** Asked in revamp_dev's Telegram chat after #421 — an OLD speed finding, so never fixed unasked under [a-slice-fixes-the-speed-regression-it-caused](#a-slice-fixes-the-speed-regression-it-caused): *"Terima Retur keeps every line's input in one place, the same way Terima did, so typing there probably lags too. It hasn't been measured. A (recommended): measure on the real build first, fix only if typing lags. B: leave it."* He asked whether it changes the layout — no: the screen, its fields and test ids stay the same, only what a key redraws changes — then answered **A**. Terima Retur (`pages/order-return-accept/index.tsx`) holds every line's draft in page state like Terima before #421. Backlog #431 (card t_69c789e1).
 
 ✅ **Built 2026-12-13** (backlog #431) — **Terima Retur: a key draws only the line it is typed in — ~4,500 → 245–733 components a key, ~0.1–0.2 s → ~10–20 ms on the real build.** Measured FIRST on the production build: the speed audit had no Terima Retur screen and its seed no return, so `go run ./tools/san audit frontend` gained one — the seed places a **returned parcel** (an order of 8 lines, 6 units each, walked to the courier by the warehouse and claimed back by the seller, this warehouse the selling team's return warehouse; never accepted) and the new `return-accept` screen types into a line's broken count, that line's note (once 1 is broken) and the courier's note ([docs/tools/san.md](tools/san.md#typing--re-renders-per-keystroke)); Retur's `returns` list now draws that row (its baseline re-taken: 5 → 8 screen requests — the row's names, not code). Every key committed once and drew **4,452** components (broken) / **4,697** (line note) / **4,667** (courier note) — every line card with its rack picker's items, the summary, the order's info and the courier's card — at **~90–180 ms a key** of main-thread work on a quiet machine (keydown → React's commit, median per pass; ~115–215 ms to the two frames after it; ~190–300 ms on a busy one), so it lagged and the fix was built. The page keeps its state (no-global-store-every-read-is-a-query-hook); its parts are memoised for this page only (`pages/order-return-accept/components/memoCards.ts`: the line cards, the summary on top, the order's info, the courier's card — Terima's #421 pattern), the courier's card moved unchanged out of the page into `components/ReturnCourierCard.tsx` so it can be, and the page keeps their props the same between keys: ONE draft object for every untouched line, each line's worked-out state cached by its item and draft, one `update` per line made once, the totals and the seller kept while their values stay; the courier's card takes the page's state setters. The confirm's figures needed nothing: the closed dialog draws no content. The screen, every test id and every behaviour are unchanged. **After, on the same build and machine, back to back on a quiet machine** (`e2e_report/frontend_audit/20261213-083830` before → `20261213-083341` after, the baseline): still 1 commit a key; **491** components (broken — the line and the summary) / **733** (line note — the line alone, its rack picker included) / **245** (courier note — the courier's card and the page's header); **~13 / ~20 / ~8 ms a key** of work against 130–181 / 127–130 / 91–96 before (~33–49 ms to the two frames — two frames alone are ~33 ms — against 116–216); a busy machine read ~36 / ~46 / ~18 against 237–302. The baseline's `return-accept` entry is new (`--baseline`, no full run live): 7 screen requests (+4 shell), no duplicate, chain 2 (OrderDetail → the products, racks and names), usable 864 ms median (848–948; the old code 1231 ms) — and `returns`' entry is re-taken for the seed's row: 8 screen requests (+4), chain 2 (OrderList → the row's names), usable 715 ms. The other screens reading orders (orders, warehouse-orders, home, statement, liability-list, settlement) ask the same as their baselines on the new seed (`20261213-082825`). Pinned by `pages/order-return-accept/stories/Renders.stories.tsx` (a broken key draws its line and the summary; a note key its line alone; the courier's note and its amount the courier's card alone — read from React's fibers, as Terima's), each of its 10 mutants caught.
+
+---
+
+## the-list-searches-settle-in-their-box-warehouse-first
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-21): *"A"*, **as recommended** — to #490's question, *"Which
+> slowness from #490 gets fixed? A (recommended) the search box on list pages, warehouse pages first (pick queue,
+> inbound restock, transfers, returns, batches, stock, parcels, racks), then My Products and the selling lists — about
+> 0.7–1.8 s a key today on a slow phone with 20 rows (My Products 2.1 s); one shared search box built once, each page a
+> small swap, low risk; visible change: results and the address follow 250 ms after you stop typing instead of at the
+> first key, as on Discover since #483 · B all three in order: the search box, then My Products' Change Lock / Archive /
+> Tags dialogs (1.1–1.7 s each way, medium size and risk), then the order form (small, safe, about 0.7–1 s less per
+> order) · C only the order form"*. Not in any option: the six searches with no pause at all.
+
+**The verdict.** The list pages' search box holds what is typed and hands the page the word once typing pauses — #483's
+Discover fix ([the-speed-audits-old-findings-are-fixed-smallest-first](#the-speed-audits-old-findings-are-fixed-smallest-first),
+its 🔄 2026-12-19) made ONE shared component. The warehouse lists first, then My Products and the selling / every-team
+lists. Measured by #490 (`D:/hermes/profiles/revamp_dev/accepts/490/speed.md`, Finding 1): the page holds the word
+(`useUrlState("q")`), so each key draws the whole page twice and no row is memoised.
+
+| | |
+| --- | --- |
+| first | the shared box + the 8 warehouse lists: pick queue, inbound restock, transfers, returns, batches, products (stock), parcels to ship, racks |
+| then | My Products, and every selling / every-team list that already has a pause |
+| the one visible change | the address, *Hapus Filter* and the chips follow the word 250 ms after the last key |
+| each slice | measured before → after with #490's probe (components a key, ms at 1× and 3.5×, words read) |
+
+*(Not asked, so not built — they stay reported in #490's speed.md: My Products' row dialogs (Finding 2), the order
+form's picks (Finding 3), and the six searches with no pause — Accounts, Stock Opname session, Selling › Transfers,
+Categories, Batch detail's rack search, Selling › Batches — where adding a pause is its own question.)*
+
+⛔ Not built — backlog #500 (the shared box + the warehouse lists), #501 (My Products + the selling lists, after #500's green).

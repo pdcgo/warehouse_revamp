@@ -4254,6 +4254,28 @@ whether a person types the breakdown on a hand-made order.
 
 🔄 *(2026-12-21)* Step 0 done (probe #494): Shopee gives the breakdown from its order page's own call — the owner's ten lines and the total, the check held on 31/31 orders — recorded in [shopee-gives-an-orders-income-breakdown-from-its-order-page-call](../../technical/frontend/san_warehouse_extension_decision.md#shopee-gives-an-orders-income-breakdown-from-its-order-page-call). Each deduction also keeps Shopee's code beside its name (⚠ my spec). Not yet proven before an order ships; steps 1–4 wait for the owner's go.
 
+🔄 *(2026-12-21)* **#494's probe, recorded** (the owner's signed-in Seller Centre; shapes only — report
+`D:/hermes/profiles/revamp_dev/accepts/494/PROBE.md`). `get_one_order` carries no breakdown; the order page reads
+`POST /api/v4/accounting/pc/seller_income/income_detail/get_order_income_components` (`order_id` as a JSON number,
+`components: [2]` = `seller_income_breakdown`), amounts in **1/100 000 rupiah**. Its top lines are exactly the owner's
+ten plus the total (`ESCROW_AMOUNT`, *(Estimasi) Total Penghasilan*); each top line is a group over sub-lines (Σ held on
+232/232); `sub_total` + Σ top lines = total held on **31/31** live orders (1 *Sudah Kirim*, 30 *Selesai*). A cancelled
+order answers zeroed lines and **no total** → no breakdown, as decided. ⚠ Unproven: whether the fee lines are filled
+while an order is *Belum Bayar* / *Perlu Dikirim* (the shop had none) — the draft push happens there. ⚠ *Biaya Promosi*
+can hold *Biaya Isi Saldo Otomatis (dari Penghasilan)* — an ads-balance top-up taken from the payout — while the wallet
+sync already books Shopee's ads top-ups as `external_ads_fee` shop entries
+([settlement_importer_decision.md](./settlement_importer_decision.md)): a possible double count.
+
+| ⚠ my spec, from the probe | default |
+| --- | --- |
+| `sub_total` | `MERCHANDISE_SUBTOTAL` ÷ 100 000 |
+| `total` | `ESCROW_AMOUNT` ÷ 100 000 |
+| the deductions | every OTHER top line, sign kept, ÷ 100 000; sub-lines NOT stored (their group already counts them) |
+| each deduction | `name` = the top line's words as read at the push, AND Shopee's `code` (`field_name`, e.g. `PLATFORM_FEES`) — the words change with the state (*Estimasi …*), the code does not |
+| what the buyer paid | `platform_total` stays `get_one_order.total_price` (= `BUYER_PAID_AMOUNT`, 37/37) |
+
+🔄 *(2026-12-21)* Owner *"A"* to *"Go for the order-deductions build (#495–#498)? A (recommended) go for all four, with two safety checks: #496 first re-checks one Perlu Dikirim order once the shop has one; #497 first checks whether the ads top-up inside Biaya Promosi is also booked by the wallet sync, and stops to ask if it would count twice · B go for #495 and #497 only; #496 and #498 wait until a Perlu Dikirim order has been checked · C hold all four"*. As recommended: #495 released; #496 / #497 after #495's green, #498 after #495's and #497's green — no further go needed. The two checks are each card's first step; the probe's ⚠ table above is the stored shape.
+
 ---
 
 ## harga-jual-is-the-subtotal-when-the-order-has-its-deductions
