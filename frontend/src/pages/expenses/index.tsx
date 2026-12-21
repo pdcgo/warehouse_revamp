@@ -15,7 +15,7 @@ import { COST_FILTER_KINDS } from "../../components/pickers/ExpenseKindSelect";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { CompactActions } from "../../components/chrome/CompactActions";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { DateRangePicker, type DateRange } from "../../components/datetime/DateRangePicker";
@@ -29,7 +29,6 @@ import { formatDayShort } from "../../lib/datetime";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { monthRange, thisMonth } from "../../lib/period";
 import { canMoveExpenses } from "../../lib/roles";
-import { useDebounced } from "../../lib/useDebounced";
 import { type UrlCodec, dateRangeCodec, enumCodec, idCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { xlsxFile } from "../../lib/xlsxFile";
 import { financialAccountsByIdsQuery } from "../../features/financialAccount/queries";
@@ -122,8 +121,9 @@ export function ExpensesPage() {
   const mayMove = canWrite(current) && canMoveExpenses(current?.role);
 
   const { from, to } = jakartaWindowOf(range);
-  // The search answers as it is typed, a beat behind (the other lists' useDebounced).
-  const term = useDebounced(search.trim());
+  // The search answers as it is typed, a beat behind. Settled by the search box itself (SettledSearch, #501): a word is
+  // one read, and a key draws the box alone, never this page.
+  const term = search.trim();
   // A stale `?shop=` on a team with no shops narrows nothing.
   const shopFilter = isSelling ? shopId : 0n;
   const filters = { from, to, kind, type, shopId: shopFilter, accountId, search: term };
@@ -538,10 +538,10 @@ export function ExpensesPage() {
       actions={isMobile && !error ? statsToggle : undefined}
       testId="expenses-filter-bar"
     >
-      <FilterSearch
+      <SettledSearch
         fill
-        value={search}
-        onChange={(v) => pick(() => setSearch(v))}
+        word={search}
+        onSearch={(word) => pick(() => setSearch(word))}
         placeholder={t("expenses.shape.search")}
         testId="expenses-filter-search"
       />

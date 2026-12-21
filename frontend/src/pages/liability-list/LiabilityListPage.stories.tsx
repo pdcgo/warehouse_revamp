@@ -8,6 +8,8 @@ import { liabilityPositions, teams } from "../../../.storybook/fixtures";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { LiabilityListPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { liabilityClient } from "../../api/clients";
 
 const WAREHOUSE = teams.find((t) => t.id === 11n)!; // the creditor, watching its debtors
 
@@ -317,5 +319,39 @@ export const MobileFiltersFromASheet: Story = {
     await waitFor(() => expect(canvas.getByTestId("liability-row-12")).toBeInTheDocument());
     await userEvent.click(within(sheet).getByTestId("liability-filters-done"));
     await waitFor(() => expect(screen.queryByTestId("liability-filters-sheet")).toBeNull());
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the page (its desktop row has no strip) or a row, and no
+// prefix of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "liability-search",
+      strip: "liability-list-page",
+      stripName: "LiabilityListPage",
+      word: "toko",
+      reads: [[liabilityClient, "liabilityPositionList"]],
+    });
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneReadOnAPhone: Story = {
+  name: "A typed word is one read, on a phone",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "liability-search",
+      strip: "liability-filters",
+      word: "toko",
+      reads: [[liabilityClient, "liabilityPositionList"]],
+    });
   },
 };

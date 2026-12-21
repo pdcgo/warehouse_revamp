@@ -16,7 +16,7 @@ import {
 import { FilePen, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
@@ -42,7 +42,6 @@ import { useIsMobile } from "../../layouts/shell";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { personName } from "../../lib/users";
 import { idCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -87,10 +86,11 @@ export function OrderDraftsPage() {
   const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
   // A warehouse gets no bar, so nothing in its address may narrow what it is shown unseen.
   const filterable = !!current && !warehouse;
-  // Typing waits as it does on the order list — one read once the typing stops, not one per letter.
-  const debouncedSearch = useDebounced(search.trim());
+  // Typing waits as it does on the order list — one read once the typing stops, not one per letter. Settled by the
+  // search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never this page.
+  const settledSearch = search.trim();
   const filters = {
-    search: filterable ? debouncedSearch : "",
+    search: filterable ? settledSearch : "",
     shopId: filterable ? shopId : 0n,
   };
 
@@ -272,9 +272,9 @@ export function OrderDraftsPage() {
           search stays in the row and the shop moves into the bar's sheet behind Filter. */}
       {filterable && (
         <FilterBar active={filterCount > 0} count={filterCount} testId="order-drafts-filters" onClear={clearFilters}>
-          <FilterSearch
-            value={search}
-            onChange={(value) => refilter(() => setSearch(value))}
+          <SettledSearch
+            word={search}
+            onSearch={(word) => refilter(() => setSearch(word))}
             placeholder={t("orderDrafts.searchPlaceholder")}
             testId="order-drafts-search"
           />

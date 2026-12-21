@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
-import { userClient } from "../../../api/clients";
+import { shopClient, userClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ShopsPage } from "../index";
 import { SHOPS_META, loaded } from "./kit";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 
 // SHOPS — the search, the marketplace and primary CS filters, the URL, the empty hint.
 // The page's stories are grouped by the part of the screen they are about
@@ -250,5 +251,21 @@ export const ThePeopleAreNamedOnce: Story = {
     const calls = (userClient.userByIDs as unknown as { mock: { calls: [{ filter?: { ids?: bigint[] } }][] } }).mock.calls;
     await expect(calls).toHaveLength(1);
     await expect((calls[0]![0].filter?.ids ?? []).map(String).sort()).toEqual(["61", "65"]);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "shop-search",
+      strip: "shops-filter",
+      word: "mela",
+      reads: [[shopClient, "shopList"]],
+    });
   },
 };

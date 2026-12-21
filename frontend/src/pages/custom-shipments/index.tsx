@@ -31,7 +31,7 @@ import { useIsMobile } from "../../layouts/shell";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
@@ -41,7 +41,6 @@ import { TeamSelect } from "../../components/teams/TeamSelect";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
 // Backlog #101 — the inbound reshipping parcels beside the outbound ones (custom shipments go both ways).
 import { SellingInboundRows } from "../../features/restockResolution/InboundRows";
 // Backlog #193 — the parcels' tags: a Tag column, a line of chips per phone block, and the Tag filter
@@ -99,7 +98,9 @@ function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
   const [pageSize, setPageSize] = useState(20);
 
   const active = statusTab(tab);
-  const q = useDebounced(search, 300);
+  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
+  // this page.
+  const q = search;
   const query = useCustomShipments({
     // Only this side's team asks — another team type draws the one line below and reads nothing.
     teamId: mySide === side ? current?.teamId : undefined,
@@ -238,9 +239,9 @@ function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
         testId="custom-shipment-filters"
         onClear={clear}
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("customShipment.searchPlaceholder")}
           testId="custom-shipment-search"
         />

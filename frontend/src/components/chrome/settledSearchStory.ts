@@ -100,8 +100,12 @@ function strings(v: unknown, out: string[] = [], depth = 0): string[] {
 
 type AnyMethod = (...args: never[]) => unknown;
 
-/** A read the list asks with its search — a client and its method: `[orderClient, "orderList"]`. */
-export type SearchRead = readonly [client: object, method: string];
+/**
+ * A read the list asks with its search — a client and its method: `[orderClient, "orderList"]`; with a count when the
+ * list asks that method more than once a word (`[orderDraftClient, "orderDraftList", 2]`: the drafts and the oldest
+ * draft's card, each narrowed by the word).
+ */
+export type SearchRead = readonly [client: object, method: string, times?: number];
 
 /**
  * The searches the list asked through its spied reads: `<method>(<text>)` for each request carrying a prefix of `word` —
@@ -127,9 +131,14 @@ export interface SettledSearchCheck {
   search: string;
   /** The strip's test id (its FilterBar): drawn again whenever the page is. */
   strip: string;
+  /**
+   * The component the strip's test id sits in — `FilterBar` unless named: a page that draws its search with no strip
+   * (Liability's desktop row) names a part of its own that every page draw draws again.
+   */
+  stripName?: string;
   /** A word the list's rows answer — typed key by key, in one burst. */
   word: string;
-  /** The reads the list asks with its search — each must ask the whole word once, and never a prefix of it. */
+  /** The reads the list asks with its search — each asks the whole word once (or its count), never a prefix of it. */
   reads: SearchRead[];
 }
 
@@ -139,13 +148,18 @@ export interface SettledSearchCheck {
  * after the last key, before the pause runs out; then the word, settled: each of the list's reads asked the whole word,
  * once — never a prefix.
  */
-export async function aWordIsOneRead(canvasElement: HTMLElement, { search, strip, word, reads }: SettledSearchCheck) {
+export async function aWordIsOneRead(
+  canvasElement: HTMLElement,
+  { search, strip, stripName = "FilterBar", word, reads }: SettledSearchCheck,
+) {
   const box = await drawn(canvasElement, search);
   await drawn(canvasElement, strip);
   await userEvent.click(box);
 
-  const probe = await quietLook(canvasElement, { strip: [strip, "FilterBar"], box: [search, "FilterSearch"] });
-  const spies = reads.map(([client, method]) => {
+  const probe = await quietLook(canvasElement, { strip: [strip, stripName], box: [search, "FilterSearch"] });
+  // One spy a method, however many times a word asks it.
+  const methods = new Map<string, object>(reads.map(([client, method]) => [method, client]));
+  const spies = [...methods].map(([method, client]) => {
     const spy = spyOn(client as Record<string, AnyMethod>, method);
     return { method, spy, calls: () => spy.mock.calls as unknown[][] };
   });
@@ -158,10 +172,12 @@ export async function aWordIsOneRead(canvasElement: HTMLElement, { search, strip
     await expect(rendered).toEqual(["box"]);
 
     // The settled word, read by every read; then past one more pause, where a late prefix or a second ask would land.
-    const whole = reads.map(([, method]) => `${method}(${word.toLowerCase()})`).sort();
+    const whole = reads
+      .flatMap(([, method, times = 1]) => Array.from({ length: times }, () => `${method}(${word.toLowerCase()})`))
+      .sort();
     await waitFor(() => expect(asked(spies, word)).toEqual(expect.arrayContaining(whole)), { timeout: 4000 });
     await new Promise((resolve) => setTimeout(resolve, 500));
-    // Each read asked the whole word, once — no k, ko or kop before it, and no second ask after.
+    // Each read asked the whole word, once (or its count) — no k, ko or kop before it, and no second ask after.
     await expect(asked(spies, word).sort()).toEqual(whole);
   } finally {
     for (const { spy } of spies) spy.mockRestore();

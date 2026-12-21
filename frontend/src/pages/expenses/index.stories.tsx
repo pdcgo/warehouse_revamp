@@ -9,6 +9,8 @@ import { formatDayShort, todayWibDateInput } from "../../lib/datetime";
 import { monthRange, thisMonth } from "../../lib/period";
 import { PHONE_VIEWPORTS } from "../../features/warehouseTransfer/storyPhone";
 import { cardValue, lastRead, loaded, routedAt } from "./stories/kit";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { expenseClient } from "../../api/clients";
 
 // EXPENSES (BIAYA) — the money a team spent that no order caused (#170), in the LIST SHAPE (the-expenses-list-takes-the-
 // list-shape, accepted 2026-12-15): the card strip, the filter bar in the address, the table, the growing pager; Ekspor
@@ -263,5 +265,21 @@ export const AnOldExpenseHasNoAccount: Story = {
     await expect(canvas.getByTestId("expense-account-502")).toHaveAttribute("data-account-id", "0");
     await waitFor(() => expect(canvas.getByTestId("expense-shop-502")).toHaveTextContent("Melati Store"));
     await expect(canvas.getByTestId("expense-amount-502")).toHaveTextContent("Rp 4.000.000");
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "expenses-filter-search",
+      strip: "expenses-filter-bar",
+      word: "payr",
+      reads: [[expenseClient, "expenseList"]],
+    });
   },
 };

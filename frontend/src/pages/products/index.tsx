@@ -8,13 +8,12 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams } from "../../features/teams/queries";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { type ProductLockPick, type ProductSortKey, useProductStats } from "../../features/products/queries";
 import { WarehouseStockList } from "../../features/inventory/WarehouseStockList";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { idCodec, nullableCodec, oneOfCodec, optionalCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { ProductStats } from "./components/ProductStats";
@@ -200,8 +199,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
   const tagCatalogue = useProductTagCatalogue(current?.teamId).data ?? NO_PRODUCT_TAGS;
 
-  // Typed, then settled — a word is one request, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request, not one per key. Settled by the search box itself (SettledSearch,
+  // #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
 
   const filterCount = [
     q.trim() !== "",
@@ -318,9 +318,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet) — the search with its icon and its ×, the warehouse lens
           with its own × (every-filter-clears-from-its-own-x); the sort is the headings'. */}
       <FilterBar testId="products-filter" active={filterCount > 0} count={filterCount} onClear={clearFilters}>
-        <FilterSearch
-          value={q}
-          onChange={setQ}
+        <SettledSearch
+          word={q}
+          onSearch={setQ}
           placeholder={t("products.searchPlaceholder")}
           testId="product-search"
         />

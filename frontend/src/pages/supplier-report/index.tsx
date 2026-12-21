@@ -18,7 +18,7 @@ import {
 import { ArrowDownWideNarrow, ChartColumn, Download, SearchX } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { DateRangePicker, LAST_MONTH } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
@@ -40,7 +40,6 @@ import { useReportExport } from "../../features/suppliers/exports";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { MAX_PERIOD_DAYS, spanDays } from "../../lib/period";
@@ -106,8 +105,9 @@ export function SupplierReportPage() {
     setPage(1);
   };
 
-  // Typed, then settled — a word is one request, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request, not one per key. Settled by the search box itself (SettledSearch,
+  // #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
   const filtering = q.trim() !== "" || restockTeamId !== 0n;
 
   const pickRankBy = (next: SupplierRankBy) => {
@@ -359,9 +359,9 @@ export function SupplierReportPage() {
           pickTeam(0n);
         }}
       >
-        <FilterSearch
-          value={q}
-          onChange={search}
+        <SettledSearch
+          word={q}
+          onSearch={search}
           placeholder={t("supplierReport.search")}
           testId="supplier-report-search"
         />

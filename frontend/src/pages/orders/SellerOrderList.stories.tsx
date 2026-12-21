@@ -6,12 +6,13 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { orders, shops, teams, users } from "../../../.storybook/fixtures";
 import { asAdminTeam, orderExportScenario, orderStatScenario } from "../../../.storybook/sessionScenario";
 import { closeShopForStory } from "../../../.storybook/shopStub";
-import { teamClient, userClient } from "../../api/clients";
+import { orderClient, teamClient, userClient } from "../../api/clients";
 import { toastSays } from "../../components/feedback/toastStory";
 import { fillIn } from "../../components/inputs/fillInStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrdersPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 
 // THE ORDER LIST AS THE SELLING TEAM SEES IT — Toko Melati, standing in front of the orders it took.
 //
@@ -784,5 +785,21 @@ export const ThePeopleAreNamedOnce: Story = {
     // Both sets in the one read: everyone who typed this team's orders in, the rows' typists among them.
     const typists = [...new Set(OWN.map((o) => o.createdByUserId).filter((id) => id > 0n))].map(String).sort();
     await expect((calls[0]![0].filter?.ids ?? []).map(String).sort()).toEqual(typists);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "orders-search",
+      strip: "orders-filters",
+      word: "proc",
+      reads: [[orderClient, "orderList"]],
+    });
   },
 };

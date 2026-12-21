@@ -10,6 +10,8 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { BundlesPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { bundleClient } from "../../api/clients";
 
 // ⚠ PROTOTYPE for design_accept — the bundle pass (docs/business/product/product_bundle.md, product_bundle_decision.md).
 //
@@ -280,5 +282,21 @@ export const NewBundleOpensTheForm: Story = {
 
     await userEvent.click(canvas.getByTestId("open-create-bundle"));
     await waitFor(() => expect(canvas.getByTestId("at-bundle-new")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "bundle-search",
+      strip: "bundles-filter",
+      word: "pake",
+      reads: [[bundleClient, "bundleList"]],
+    });
   },
 };

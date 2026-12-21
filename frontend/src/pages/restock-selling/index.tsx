@@ -61,7 +61,7 @@ import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -76,7 +76,6 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { PaymentBreakdown } from "./components/PaymentBreakdown";
 import { RestockSummary } from "./components/RestockSummary";
@@ -165,8 +164,9 @@ export function RestockSellingPage() {
   const [range, setRange] = useUrlState<DateRange>("range", ALL_DATES, dateRangeCodec);
   const [dateField, setDateField] = useUrlState<RestockDateField>("date", RestockDateField.CREATED, DATE_FIELD_CODEC);
 
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(search.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. Settled by the search box itself
+  // (SettledSearch, #501): a word is one read, and a key draws the box alone, never this page.
+  const term = search.trim();
 
   const teamId = current?.teamId;
 
@@ -833,9 +833,9 @@ export function RestockSellingPage() {
         // there already scrolls sideways under six tabs, and the search row holds the other control that reshapes the list.
         actions={isMobile ? statsToggle : undefined}
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("restock.selling.searchPlaceholder")}
           testId="restock-search"
         />

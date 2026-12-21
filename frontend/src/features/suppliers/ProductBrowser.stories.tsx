@@ -9,6 +9,8 @@ import { toastSays } from "../../components/feedback/toastStory";
 import type { SupplierChannelRecord } from "./adapt";
 import { ProductBrowser } from "./ProductBrowser";
 import { formatUnixDate } from "../../lib/datetime";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { supplierChannelClient } from "../../api/clients";
 
 // A supplier's Products tab, shared by the manage and discover details (supplier-detail-has-channels-and-products-tabs).
 // It reads its own page from SupplierChannelService.SupplierProductList, which searches, narrows by team and store and
@@ -465,5 +467,21 @@ export const NothingAtTheWarehouseOffersAll: Story = {
 
     await userEvent.click(within(hint).getByRole("button", { name: "All Warehouses" }));
     await expect(args.onClearWarehouse).toHaveBeenCalledOnce();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "products-search",
+      strip: "products-filter",
+      word: "kain",
+      reads: [[supplierChannelClient, "supplierProductList"]],
+    });
   },
 };

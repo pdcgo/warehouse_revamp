@@ -5,6 +5,8 @@ import { LocationProbe, pickTeam, routedPage } from "../../../../.storybook/page
 import { dayKey, teams } from "../../../../.storybook/fixtures";
 import { SupplierReportPage } from "../index";
 import { SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { supplierAnalyticClient } from "../../../api/clients";
 
 // SUPPLIER REPORT — the search (the-supplier-report-keeps-its-search), the team
 // (the-team-filter-picks-any-selling-team) and the range — each narrowing the ranking and the headline, and all of
@@ -128,5 +130,22 @@ export const ARangeOverAYearRanksNothing: Story = {
     await expect(canvas.queryByTestId("supplier-report-range-invalid")).toBeNull();
     await waitFor(() => expect(canvas.getByTestId("supplier-report-summary-restocked-value")).not.toHaveTextContent("—"));
     await waitFor(() => expect(canvas.getByTestId("supplier-report-as-of")).toBeVisible(), { timeout: 3000 });
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "supplier-report-search",
+      strip: "supplier-report-filter",
+      word: "sumb",
+      // The ranking (metricSearch, then metricData for its figures) and the headline (metricData): each asks the word.
+      reads: [[supplierAnalyticClient, "metricSearch"], [supplierAnalyticClient, "metricData", 2]],
+    });
   },
 };

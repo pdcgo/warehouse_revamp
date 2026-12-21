@@ -7,6 +7,8 @@ import { orderDrafts, shops, teams, users } from "../../../.storybook/fixtures";
 import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { toastSays } from "../../components/feedback/toastStory";
 import { OrderDraftsPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { orderDraftClient } from "../../api/clients";
 
 // THE DRAFTS TAB OF THE ORDERS SCREEN — its own route (#195), drawn as the seller list's Drafts tab
 // (`the-draft-list-is-the-drafts-tab`): the same strip, the same row grammar, fewer columns.
@@ -406,5 +408,22 @@ export const BulkDeleteConfirmsFirst: Story = {
     await userEvent.click(confirm);
 
     await toastSays(`${orderDrafts.length} draft(s) deleted`);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "order-drafts-search",
+      strip: "order-drafts-filters",
+      word: "sell",
+      // The drafts and the oldest draft's card (Tertua): each asks the word.
+      reads: [[orderDraftClient, "orderDraftList", 2]],
+    });
   },
 };

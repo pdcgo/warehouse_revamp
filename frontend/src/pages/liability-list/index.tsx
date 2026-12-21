@@ -28,14 +28,13 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { formatRupiah, rupiahNumber } from "../../lib/money";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { useIsMobile } from "../../layouts/shell";
 import type { LiabilityPosition } from "../../gen/warehouse/liability/v1/liability_pb";
 import { boolCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
 
 const PAGE_SIZE = 20;
 
@@ -98,9 +97,10 @@ export function LiabilityListPage() {
   const setSearch = refilter(setSearchRaw);
   const setKind = refilter(setKindRaw);
 
-  // The search is held back until typing pauses, as every list's is (lib/useDebounced) — one request per word, not per
-  // key. The box itself shows what was typed at once.
-  const q = useDebounced(search.trim());
+  // The search is held back until typing pauses — one request per word, not per key. The box itself shows what was
+  // typed at once, and hands the word on once typing pauses (SettledSearch, #501): a key draws the box alone, never
+  // this page.
+  const q = search.trim();
   const counterpartyType = kind === "all" ? TeamType.UNSPECIFIED : (Number(kind) as TeamType);
 
   // The desktop's team-type filter offers the two kinds; nothing picked is "all" (its placeholder), and its × clears back.
@@ -280,9 +280,9 @@ export function LiabilityListPage() {
           }}
           testId="liability-filters"
         >
-          <FilterSearch
-            value={search}
-            onChange={setSearch}
+          <SettledSearch
+            word={search}
+            onSearch={setSearch}
             placeholder={t("liability.searchPlaceholder")}
             testId="liability-search"
           />
@@ -328,9 +328,9 @@ export function LiabilityListPage() {
       ) : (
       <Flex gap="card" wrap="wrap" align="center">
         {/* The shared search — its icon, and an × once typed in (every-filter-clears-from-its-own-x). */}
-        <FilterSearch
-          value={search}
-          onChange={setSearch}
+        <SettledSearch
+          word={search}
+          onSearch={setSearch}
           placeholder={t("liability.searchPlaceholder")}
           testId="liability-search"
         />

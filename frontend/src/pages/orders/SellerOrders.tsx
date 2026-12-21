@@ -54,7 +54,7 @@ import { Pagination } from "../../components/chrome/Pagination";
 import {
   FilterBar,
   FilterField,
-  FilterSearch,
+  SettledSearch,
 } from "../../components/chrome/FilterBar";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { MARKETPLACES, MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
@@ -69,7 +69,6 @@ import {
   isAllDates,
   resolveRange,
 } from "../../components/datetime/DateRangePicker";
-import { useDebounced } from "../../lib/useDebounced";
 import {
   boolCodec,
   dateRangeCodec,
@@ -203,7 +202,9 @@ export function SellerOrdersPage() {
   // blank on every row. The filter above stays as it was decided: offered to anyone but a warehouse.
   const rowShowsShop = !!current && current.teamType === TeamType.SELLING;
 
-  const debouncedSearch = useDebounced(search.trim());
+  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
+  // this page.
+  const settledSearch = search.trim();
 
   const filters: OrderFilters = useMemo(() => {
     // THE WINDOW READS THE DATE THE TRIGGER NAMES (the-order-list-filters-by-seven-dates): the row's created_at, the
@@ -212,7 +213,7 @@ export function SellerOrdersPage() {
     const dateField = DATE_FIELDS[dateType];
 
     return {
-      search: debouncedSearch,
+      search: settledSearch,
       shopId: canFilterByShop ? shopId : 0n,
       fromUnix,
       toUnix,
@@ -223,7 +224,7 @@ export function SellerOrdersPage() {
       settlementNotOpened: notOpened,
       tagIds,
     };
-  }, [debouncedSearch, shopId, canFilterByShop, range, dateType, creatorId, marketplace, warehouseId, notOpened, tagIds]);
+  }, [settledSearch, shopId, canFilterByShop, range, dateType, creatorId, marketplace, warehouseId, notOpened, tagIds]);
 
   // The "created by" filter's people: everyone who typed in an order this team may list
   // (a-who-filter-lists-the-people-on-its-rows) — Customer Service asks it too. Their ids here; their names below, in the
@@ -535,9 +536,9 @@ export function SellerOrdersPage() {
           })
         }
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("orders.searchPlaceholder")}
           testId="orders-search"
         />

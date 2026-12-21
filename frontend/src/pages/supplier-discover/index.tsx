@@ -10,9 +10,8 @@ import { useTeam } from "../../features/team/TeamContext";
 import { ChannelTypes } from "../../features/suppliers/ChannelTypes";
 import { type DiscoverSupplier, useDiscoverSuppliers } from "../../features/suppliers/discover";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { enumCodec, idCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -90,8 +89,9 @@ export function DiscoverSuppliersPage() {
     ownerTeamId !== 0n ||
     warehouseId !== 0n ||
     rangesOn(ranges) > 0;
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. Settled by the search box itself
+  // (SettledSearch, #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
   // What the rows on screen were asked with, which is what "nothing matches" is about.
   const narrowed =
     term !== "" ||
@@ -266,9 +266,9 @@ export function DiscoverSuppliersPage() {
           // Cards or a table — a desktop's choice; a phone always reads cards, so it gets no switch.
           actions={isMobile ? undefined : <DiscoverViewSwitch value={view} onChange={setView} />}
         >
-          <FilterSearch
-            value={q}
-            onChange={(value) => refilter(() => setQ(value))}
+          <SettledSearch
+            word={q}
+            onSearch={(word) => refilter(() => setQ(word))}
             placeholder={t("suppliers.discover.search")}
             testId="discover-suppliers-search"
           />
