@@ -151,6 +151,10 @@ flowchart LR
   A --> N["each one moves to its next status by itself"]
 ```
 
+🔄 *(2026-12-21)* **Acceptance given 38 reworded to the scan tab — owner A**, as recommended. Owner (Heri), `revamp_dev`'s desktop chat: *"A"* — to: *"`warehouse_transfer.md` given 38 (*send several*) still describes the replaced *Pindai untuk Dikirim* dialog — words only, the app does not change. Then 1 unchanged; then 2 *same label scanned twice taken once* → **same label scanned twice refused on the second transfer**; then 3 *transfer's own number scanned puts it up next* → **transfer's own number scanned adds it, ticked, under Outgoing - Processed**; the section's opening sentence links today's decisions. A (recommended) as drafted · B change the words"*. Draft and proof: `D:/hermes/profiles/revamp_dev/accepts/499/README.md`; written by backlog #499 (given 37 unchanged; statuses kept, each new then proven by its story).
+
+✅ *(2026-12-21, backlog #499)* **Given 38 written as above.** `warehouse_transfer.md` *send several*: then 2 and then 3 reworded and the opening sentence links this decision and [a-bulk-act-answers-box-by-box](#a-bulk-act-answers-box-by-box); then 1, given 37 and every status unchanged. Proofs in *…/List/Scan* (`Scan.stories.tsx`): *Ship together* pins then 1 (the first field ready, the gun's Enter goes to the next) and then 2 (*The same number as #601*, Kirim off); *Scanned by their own numbers, to ship* pins then 3 (`601`, `#602`, `609` each added ticked under *Keluar - Selesai Diproses*, `#602` again said and added once, Kirim's circle 3). The act buttons' count circle carries a test id, nothing on screen changes: `transfer-scan-act-<direction>-<status>-count` on a status's next act, `transfer-scan-<act>-<direction>-<status>-count` on its other one, `transfer-manual-add-count` on *Input Manual*'s Add.
+
 ## a-bulk-act-answers-box-by-box
 
 > Owner, 2026-12-18 — as understood: the dialog of a bulk act shows its boxes as cards, each with where it stands, and bulk

@@ -107,9 +107,11 @@ Warehouse B signs for the box, counts it in, and corrects a wrong count.
 
 ## send several
 
-Warehouse A ticks several transfers, picks them in one walk, and ships the boxes by scanning each one's label
+Warehouse A ticks several transfers, picks them in one walk, scans the boxes into the *Pindai Paket* tab and ships them
+together, each box's label scanned into its own field
 ([several-transfers-are-picked-in-one-walk](../../technical/frontend/warehouse_transfer_decision.md#several-transfers-are-picked-in-one-walk),
-[boxes-are-shipped-by-scanning-their-labels](../../technical/frontend/warehouse_transfer_decision.md#boxes-are-shipped-by-scanning-their-labels)).
+[scanned-boxes-sort-themselves-by-status](../../technical/frontend/warehouse_transfer_decision.md#scanned-boxes-sort-themselves-by-status),
+[a-bulk-act-answers-box-by-box](../../technical/frontend/warehouse_transfer_decision.md#a-bulk-act-answers-box-by-box)).
 Each transfer is its own process and ship call, as in [send](#send).
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
@@ -120,8 +122,8 @@ Each transfer is its own process and ship call, as in [send](#send).
 <tr><td>each transfer with the tracking number scanned for it</td><td>✅ ok</td></tr>
 <tr><td>courier on both</td><td>✅ ok</td></tr>
 <tr><td rowspan="3" valign="top">38</td><td rowspan="3" valign="top"><code>frontend</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: process</li><li>3 transfers waiting</li><li>labels scanned</li></ul></td><td rowspan="3" valign="top">ship transfer</td><td>each scan fills the next transfer with no number</td><td>✅ ok</td></tr>
-<tr><td>same label scanned twice taken once</td><td>✅ ok</td></tr>
-<tr><td>transfer's own number scanned puts it up next</td><td>✅ ok</td></tr>
+<tr><td>same label scanned twice refused on the second transfer</td><td>✅ ok</td></tr>
+<tr><td>transfer's own number scanned adds it, ticked, under <code>Outgoing - Processed</code></td><td>✅ ok</td></tr>
 </table>
 
 ## corrected count on the list

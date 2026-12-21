@@ -10,8 +10,18 @@ import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/ware
 import { useIsMobile } from "../../../layouts/shell";
 import { WAREHOUSE_TRANSFER_LIST_PENDING } from "../pending";
 
-/** How many an act takes, in a circle after its name. */
-export function CountCircle({ count, onSolid = true, small = false }: { count: number; onSolid?: boolean; small?: boolean }) {
+/** How many an act takes, in a circle after its name — its test id, like ButtonCount's, is the button's own + `-count`. */
+export function CountCircle({
+  count,
+  onSolid = true,
+  small = false,
+  testId,
+}: {
+  count: number;
+  onSolid?: boolean;
+  small?: boolean;
+  testId?: string;
+}) {
   return (
     <Badge
       size={small ? "xs" : "sm"}
@@ -22,6 +32,7 @@ export function CountCircle({ count, onSolid = true, small = false }: { count: n
       fontWeight="bold"
       bg={onSolid ? "white" : "bg.inverted"}
       color={onSolid ? "brand.700" : "fg.inverted"}
+      data-testid={testId}
     >
       {count}
     </Badge>
@@ -141,7 +152,7 @@ export function ManualAddDialog({
       onClick={() => void submit()}
     >
       <Icon as={Plus} boxSize="4" />
-      {t("warehouseTransfer.scanTab.manualAdd")} {lines.length > 0 && <CountCircle count={lines.length} />}
+      {t("warehouseTransfer.scanTab.manualAdd")} {lines.length > 0 && <CountCircle count={lines.length} testId="transfer-manual-add-count" />}
     </Button>
   );
 

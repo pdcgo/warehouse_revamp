@@ -515,7 +515,9 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
       await expect(row).toContainText("No number yet");
     }
     const act = waiting.getByTestId("transfer-scan-act-outgoing-process");
-    await expect(act).toHaveText(/^Ship\s*2$/);
+    // The act's name + its circle (a-button-says-its-act-and-counts-in-a-circle) — the circle read by its own id (#499).
+    await expect(act).toContainText("Ship");
+    await expect(act.getByTestId("transfer-scan-act-outgoing-process-count")).toHaveText("2");
     await act.click();
 
     // Bulk Ship: a card per box, each waiting, each with its tracking number's field, the first field focused. A gun

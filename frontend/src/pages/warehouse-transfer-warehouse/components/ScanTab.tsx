@@ -238,7 +238,7 @@ export function ScanTab({
       <>
         <Icon as={ACT_ICON[act]} boxSize="4" />
         {t(act === "print" ? "restock.labels.title" : `warehouseTransfer.actions.${act}`)}{" "}
-        {ids.length > 0 && <CountCircle small count={ids.length} onSolid={next} />}
+        {ids.length > 0 && <CountCircle small count={ids.length} onSolid={next} testId={`${testId}-count`} />}
       </>
     );
     const look = {

@@ -14,6 +14,11 @@ import { EVERY_KIND, WAREHOUSE_META, addByHand, groupsShown, hrefOf, openScan, s
 // PINDAI PAKET ON A DESKTOP (scanned-boxes-sort-themselves-by-status) — the third tab: scan the boxes in front of you, the
 // list sorts itself by direction and status, and each status acts on what is ticked in it. A phone's arrangement is
 // ./ScanPhone.stories.tsx; what both share is ./scanKit.tsx.
+//
+// Acceptance — docs/acceptances/inventory/warehouse_transfer.md given 38 (*send several*, `frontend`):
+//   *each scan fills the next transfer with no number*                                ← Ship together
+//   *same label scanned twice refused on the second transfer*                         ← Ship together
+//   *transfer's own number scanned adds it, ticked, under Outgoing - Processed*       ← Scanned by their own numbers, to ship
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Transfers/List/Scan",
@@ -206,7 +211,11 @@ async function openShip(canvasElement: HTMLElement) {
 
 const step = (id: string) => screen.getByTestId(`scanned-box-step-${id}`);
 
-/** SHIP TOGETHER — a number per box, the first field ready for the gun, whose Enter goes to the next; one number twice is refused. */
+/**
+ * SHIP TOGETHER — a number per box, the first field ready for the gun, whose Enter goes to the next; one number twice is refused.
+ * Acceptance: docs/acceptances/inventory/warehouse_transfer.md given 38 — *each scan fills the next transfer with no number*
+ * and *same label scanned twice refused on the second transfer*.
+ */
 export const ShipTogether: Story = {
   name: "Ship together",
   beforeEach: threeToShip,
@@ -234,6 +243,41 @@ export const ShipTogether: Story = {
     await waitFor(() => expect(screen.queryByTestId("scanned-boxes")).toBeNull(), { timeout: 5000 });
     await waitFor(() => expect(groupsShown(canvasElement)).toEqual(["outgoing-shipped"]));
     await expect(canvas.queryByTestId("transfer-scan-filter")).toBeNull();
+  },
+};
+
+/**
+ * NO LABEL YET, SO A BOX IS SCANNED BY ITS OWN NUMBER — three processed ones, each found and ticked under Outgoing -
+ * Processed, so Ship takes all three (its circle counts them); the same one again is said and added once. Ship then
+ * opens with the first box's field ready for the gun.
+ * Acceptance: docs/acceptances/inventory/warehouse_transfer.md given 38 — *transfer's own number scanned adds it, ticked,
+ * under Outgoing - Processed*.
+ */
+export const ScannedByTheirOwnNumbers: Story = {
+  name: "Scanned by their own numbers, to ship",
+  beforeEach: threeToShip,
+  play: async ({ canvasElement }) => {
+    const canvas = await openScan(canvasElement);
+
+    await scan("601");
+    await canvas.findByTestId("transfer-scan-row-601");
+    await scan("#602");
+    await canvas.findByTestId("transfer-scan-row-602");
+    await scan("609");
+    await canvas.findByTestId("transfer-scan-row-609");
+    await scan("#602");
+    await toastSays("#602 already in the list.");
+
+    await expect(groupsShown(canvasElement)).toEqual(["outgoing-process"]);
+    await expect(canvas.getByTestId("transfer-scan-total")).toHaveTextContent("3");
+    for (const id of ["601", "602", "609"]) {
+      await expect(canvas.getByTestId(`transfer-scan-row-${id}`)).toHaveAttribute("data-ticked");
+    }
+    await expect(canvas.getByTestId("transfer-scan-act-outgoing-process-count")).toHaveTextContent("3");
+
+    await userEvent.click(canvas.getByTestId("transfer-scan-act-outgoing-process"));
+    await layerHasTheFocus(await screen.findByTestId("ship-scan-number-601"));
+    await expect(screen.getByTestId("scanned-boxes").querySelectorAll("[data-testid^='ship-scan-number-']")).toHaveLength(3);
   },
 };
 
