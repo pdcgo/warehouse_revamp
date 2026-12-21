@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { root } from "../shared/metric_ground";
+import { ROOT_PASSWORD, ROOT_USERNAME } from "../global-setup";
+import { login as tokenOf, root, signInAs } from "../shared/metric_ground";
+import { login as signInPage, orderGround, type OrderGround } from "../shared/order_ground";
+import { api } from "../shared/restock_helpers";
 import {
   BALANCE,
   INCOME,
@@ -8,6 +11,7 @@ import {
   M,
   NEXT,
   NO_SOURCE,
+  PASSWORD,
   ROOT_LABA_RUGI,
   SELLING_LABA_RUGI,
   SELLING_NERACA,
@@ -25,6 +29,7 @@ import {
   W_NERACA_THIS_MONTH,
   Y,
   amountsOf,
+  ok,
   pad,
   read,
   seedStory,
@@ -345,5 +350,293 @@ test.describe("financial_report_service: Laba Rugi and Neraca, each line read fr
         });
       }
     }
+  });
+});
+
+// ── regression: Laba Rugi's Biaya marketplace takes an order's marketplace deductions (#504) ───────────────────────────
+//
+// docs/business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions (🔄 2026-12-21, owner "A") and
+// docs/business/financial_report/context_decision.md#the-financial-report-is-laba-rugi-and-neraca (🔄 #504): for an order
+// pushed WITH the marketplace's breakdown, Penjualan counts its subtotal and Biaya marketplace the deductions the
+// marketplace named, so Penjualan less Biaya marketplace is what it pays out (Order C: 100.000 − 12.000 = 88.000); an
+// order placed and cancelled adds nothing; an order without a breakdown reads as before. Settlement serves the take as
+// ONE figure — SettlementAnalyticService.SettlementDeductionTotal (settlement_analytic.proto: Σ the folded deductions of
+// the team over a window of posted days, in the marketplace's sign, 0 never −0; MetricData's readers).
+// No acceptance row covers Laporan Keuangan's figures (the hand-off's *Acceptance thens: none*): every step is a
+// `regression:` the acceptance marker cannot match.
+//
+// The ground: orderGround "FD" (root its owner — a selling team, its warehouse charging a Rp 1.500 floor per order, a
+// Shopee shop, 50 units at Rp 0 so HPP stays 0) and a selling OWNER on the shop, who pushes each draft and places each
+// order with its own token (a draft is its AUTHOR's, OrderCreate.order_draft_id the caller's). All of it today, in turn:
+//   D — breakdown 100.000 · Biaya Platform −8.000 · Biaya Layanan −4.000 · Pajak −0,5 (total 87.999,5); then cancelled.
+//   C — breakdown 100.000 · Voucher & Subsidi +2.000 · Biaya Platform −8.000 · Biaya Gratis Ongkir XTRA 0 · Biaya
+//       Layanan −6.000 (total 88.000).
+//   B — no breakdown; the buyer paid 102.000.
+// ⚠ Not read here: the Neraca's Selisih — until #505 an awaiting order with its breakdown sits in Piutang marketplace at
+// its subtotal, so its deductions show as Selisih until its payout (the hand-off's ⚠, expected).
+test.describe("regression: Laba Rugi's Biaya marketplace takes an order's marketplace deductions (#504)", () => {
+  test.describe.configure({ mode: "serial", timeout: 180_000 });
+
+  type Deduction = { name: string; code: string; amount: number };
+  type Breakdown = { subTotal: number; deductions: Deduction[]; total: number };
+
+  const DEDUCTIONS = "settlement.v1.SettlementAnalyticService/SettlementDeductionTotal";
+  const SUB_TOTAL = 100_000;
+  // A fraction (amounts come in 1/100 000 rupiah — the-backend-never-rounds-money): taken exactly.
+  const BREAKDOWN_D: Breakdown = {
+    subTotal: SUB_TOTAL,
+    deductions: [
+      { name: "Biaya Platform", code: "PLATFORM_FEES", amount: -8_000 },
+      { name: "Biaya Layanan", code: "SERVICE_FEES", amount: -4_000 },
+      { name: "Pajak", code: "TAX", amount: -0.5 },
+    ],
+    total: 87_999.5,
+  };
+  const BREAKDOWN_C: Breakdown = {
+    subTotal: SUB_TOTAL,
+    deductions: [
+      { name: "Voucher & Subsidi", code: "VOUCHER_SUBSIDY", amount: 2_000 },
+      { name: "Biaya Platform", code: "PLATFORM_FEES", amount: -8_000 },
+      { name: "Biaya Gratis Ongkir XTRA", code: "FSS_FEES", amount: 0 },
+      { name: "Biaya Layanan", code: "SERVICE_FEES", amount: -6_000 },
+    ],
+    total: 88_000,
+  };
+  const PAID = { d: 105_000, c: 105_000, b: 102_000 };
+  // The ground's warehouse floor — what the team owes its warehouse per order: Biaya gudang.
+  const FEE = 1_500;
+  /** What the marketplace keeps of a breakdown, in its own sign: −12.000 for C. */
+  const kept = (b: Breakdown) => b.deductions.reduce((sum, d) => sum + d.amount, 0);
+
+  /** S's Laba Rugi after orders whose sale, marketplace take and warehouse fees are these — HPP 0, nothing else booked. */
+  const after = (sales: number, take: number, fees: number) =>
+    amountsOf(SELLING_LABA_RUGI, {
+      PENJUALAN: sales,
+      JUMLAH_PENDAPATAN: sales,
+      LABA_KOTOR: sales,
+      BIAYA_MARKETPLACE: take,
+      BIAYA_GUDANG: fees,
+      JUMLAH_BEBAN: take + fees,
+      LABA_BERSIH: sales - take - fees,
+    });
+  const NOTHING = amountsOf(SELLING_LABA_RUGI, {});
+
+  let g: OrderGround;
+  const ground = { username: "", csUsername: "", whUsername: "", courier: "", d: "", c: "", b: "" };
+  const token = { owner: "", cs: "", whAdmin: "" };
+  const ref = (k: string) => `E2E-FD-${k.toUpperCase()}-${g.suffix}`;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000);
+    const rootPage = await browser.newPage();
+    await signInPage(rootPage, ROOT_USERNAME, ROOT_PASSWORD);
+    g = await orderGround(rootPage, "FD");
+    ground.username = `e2efdown${g.suffix}`;
+    ground.csUsername = `e2efdcs${g.suffix}`;
+    ground.whUsername = `e2efdwadm${g.suffix}`;
+
+    const person = async (teamId: string, username: string, role: string, name: string) =>
+      String(
+        (await api(rootPage, "user.v1.UserService/CreateUser", { teamId, username, password: PASSWORD, name: `FD ${name} ${g.suffix}`, role }))
+          .user.id,
+      );
+    const ownerId = await person(g.sellerId, ground.username, "ROLE_SELLING_OWNER", "owner");
+    await api(rootPage, "selling.v1.ShopService/ShopUserAdd", { teamId: g.sellerId, shopId: g.shopId, userId: ownerId });
+    await person(g.sellerId, ground.csUsername, "ROLE_SELLING_CS", "cs");
+    await person(g.warehouseId, ground.whUsername, "ROLE_WAREHOUSE_ADMIN", "warehouse admin");
+
+    // The courier the app maps the platform's text to — JNE, seeded in every database.
+    const channels = (await api(rootPage, "shipment.v1.ShipmentChannelService/ShipmentChannelList", {
+      dataRequest: ["SHIPMENT_CHANNEL_LIST_DATA_TYPE_CHANNEL"],
+      page: { page: 1, limit: 100 },
+    })) as { items: { channel?: { mapData: Record<string, { code: string }> } }[] };
+    const map = channels.items.find((item) => item.channel)?.channel?.mapData ?? {};
+    const jne = Object.entries(map).find(([, channel]) => channel.code === "jne");
+    if (!jne) throw new Error("the seeded courier jne is not in the catalogue");
+    ground.courier = jne[0];
+    await rootPage.close();
+
+    token.owner = await tokenOf(ground.username, PASSWORD);
+    token.cs = await tokenOf(ground.csUsername, PASSWORD);
+    token.whAdmin = await tokenOf(ground.whUsername, PASSWORD);
+  });
+
+  // What the extension's Kirim pushes, then the order placed FROM that draft by its author — the order takes the
+  // breakdown from the draft (#495), and Order Placed carries it to settlement (#497).
+  async function place(key: "d" | "c" | "b", breakdown?: Breakdown): Promise<string> {
+    const externalId = ref(key);
+    const createdAt = String(Math.floor(Date.now() / 1000) - 60);
+    const pushed = await ok(token.owner, "selling.v1.OrderDraftService/OrderDraftPush", {
+      teamId: g.sellerId,
+      source: "e2e-shopee-extension",
+      externalId,
+      shopId: g.shopId,
+      warehouseId: g.warehouseId,
+      customerName: `E2E FD Buyer ${externalId}`,
+      customerPhone: `0813${g.suffix}8`,
+      shipmentChannelId: ground.courier,
+      platformCreatedAtUnix: createdAt,
+      platformTotal: PAID[key],
+      items: [{ externalSku: `MP-FD-${externalId}`, externalName: "Kaos FD Putih M", quantity: 1, unitPrice: PAID[key] }],
+      ...(breakdown ? { incomeBreakdown: breakdown } : {}),
+    });
+    expect(pushed.created).toBe(true);
+    const placed = await ok(token.owner, "selling.v1.OrderService/OrderCreate", {
+      idempotencyKey: `e2e-fd-${externalId}`,
+      shipmentChannelId: ground.courier,
+      teamId: g.sellerId,
+      shopId: g.shopId,
+      warehouseId: g.warehouseId,
+      customerName: `E2E FD Buyer ${externalId}`,
+      platformTotal: PAID[key],
+      platformCreatedAtUnix: createdAt,
+      orderExternalRefId: externalId,
+      items: [{ productId: g.productId, productCode: g.code, name: g.productName, quantity: 1 }],
+      orderDraftId: String(pushed.draft.id),
+    });
+    expect(Boolean(placed.order.incomeBreakdown), "the order kept its draft's breakdown — or has none").toBe(Boolean(breakdown));
+    // The figures the order froze: no goods cost (HPP 0), the warehouse's floor as its fee (Biaya gudang).
+    expect(Number(placed.order.goodsCost ?? 0), "the order's goods cost").toBe(0);
+    expect(Number(placed.order.warehouseFee), "the order's warehouse fee").toBe(FEE);
+
+    return String(placed.order.id);
+  }
+
+  /** S's Laba Rugi this month, once it stands as `current` (last month: the team did not exist). */
+  const thisMonth = (current: Record<string, number>) =>
+    settled(token.owner, INCOME, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from, { current, previous: NOTHING });
+
+  /** SettlementDeductionTotal of S over [from, to], as `who` — answered 200: its raw JSON body. */
+  async function deductions(who: string, from: string, to: string) {
+    const res = await send(who, DEDUCTIONS, { teamId: g.sellerId, from, to });
+    expect(res.status, `${DEDUCTIONS} ${from}..${to} → ${JSON.stringify(res.json)}`).toBe(200);
+
+    return res.json;
+  }
+  const figure = (json: Record<string, unknown>) => Number(json.deductionTotal ?? 0);
+
+  test("selling:owner places D carrying its breakdown — Penjualan takes its subtotal and Biaya marketplace the Rp 12.000,5 the marketplace keeps", async () => {
+    ground.d = await place("d", BREAKDOWN_D);
+    const s = await thisMonth(after(SUB_TOTAL, -kept(BREAKDOWN_D), FEE));
+
+    await test.step("regression: Penjualan is the subtotal Rp 100.000, never what the buyer paid; Biaya marketplace Rp 12.000,5 — to the half rupiah (#504)", async () => {
+      expect(s.current.amounts.PENJUALAN).toBe(SUB_TOTAL);
+      expect(s.current.amounts.BIAYA_MARKETPLACE).toBe(12_000.5);
+      expect(s.current.amounts.PENJUALAN - s.current.amounts.BIAYA_MARKETPLACE, "what the marketplace pays out").toBe(BREAKDOWN_D.total);
+    });
+
+    await test.step("regression: settlement serves the take as one figure in the marketplace's sign — SettlementDeductionTotal −Rp 12.000,5 this month (#504)", async () => {
+      expect(figure(await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to))).toBe(kept(BREAKDOWN_D));
+    });
+  });
+
+  test("selling:owner cancels D — its sale and its deductions both leave the Laba Rugi", async () => {
+    await ok(token.owner, "selling.v1.OrderService/OrderCancel", { teamId: g.sellerId, orderId: ground.d });
+    await thisMonth(NOTHING);
+
+    await test.step("regression: an order placed and cancelled in the month adds nothing — Penjualan, Biaya marketplace and Laba bersih all 0 (#504)", async () => {
+      const s = await read(token.owner, INCOME, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from);
+      expect([s.current.amounts.PENJUALAN, s.current.amounts.BIAYA_MARKETPLACE, s.current.amounts.LABA_BERSIH]).toEqual([0, 0, 0]);
+    });
+
+    await test.step("regression: SettlementDeductionTotal answers 0 — never −0 — when the month's only deductions were reversed (#504)", async () => {
+      const json = await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to);
+      // proto3 JSON leaves a +0 out; a −0 would be written `"deductionTotal": -0` (and drawn "-0").
+      expect(json).toEqual({});
+      expect(Object.is(Number(json.deductionTotal ?? 0), -0)).toBe(false);
+    });
+  });
+
+  test("selling:owner places C carrying its breakdown — Penjualan less Biaya marketplace is the Rp 88.000 the marketplace pays out", async () => {
+    ground.c = await place("c", BREAKDOWN_C);
+    const want = after(SUB_TOTAL, -kept(BREAKDOWN_C), FEE);
+    const s = await thisMonth(want);
+
+    await test.step("regression: Penjualan Rp 100.000 − Biaya marketplace Rp 12.000 = Rp 88.000, the breakdown's total — the zero line takes nothing (#504)", async () => {
+      expect(s.current.amounts.PENJUALAN).toBe(SUB_TOTAL);
+      expect(s.current.amounts.BIAYA_MARKETPLACE).toBe(12_000);
+      expect(s.current.amounts.PENJUALAN - s.current.amounts.BIAYA_MARKETPLACE).toBe(BREAKDOWN_C.total);
+      // …and Laba bersih is that payout less the warehouse's fee: 88.000 − 1.500.
+      expect(s.current.amounts.LABA_BERSIH).toBe(BREAKDOWN_C.total - FEE);
+    });
+
+    await test.step("regression: by DAY — today's Laba Rugi is the same, yesterday's holds nothing (#504)", async () => {
+      const day = await read(token.owner, INCOME, g.sellerId, "GROUP_TYPE_DAILY", TODAY);
+      expect([day.current.from, day.current.to]).toEqual([TODAY, TODAY]);
+      expect(day.current.amounts).toEqual(want);
+      expect(day.previous.amounts).toEqual(NOTHING);
+    });
+
+    await test.step("regression: by YEAR — this year's Laba Rugi is the same, last year's holds nothing (#504)", async () => {
+      const year = await read(token.owner, INCOME, g.sellerId, "GROUP_TYPE_YEARLY", `${Y}-01-01`);
+      expect(year.current.amounts).toEqual(want);
+      expect(year.previous.amounts).toEqual(NOTHING);
+    });
+
+    await test.step("regression: the Neraca's Laba periode ini follows — the month's Laba bersih Rp 86.500 (#504)", async () => {
+      const balance = await read(token.owner, BALANCE, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from);
+      expect(balance.current.amounts.LABA_PERIODE_INI).toBe(BREAKDOWN_C.total - FEE);
+    });
+
+    await test.step("regression: SettlementDeductionTotal −Rp 12.000 over the month and over today; 0 over a window ending yesterday (#504)", async () => {
+      expect(figure(await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to))).toBe(kept(BREAKDOWN_C));
+      expect(figure(await deductions(token.owner, TODAY, TODAY))).toBe(kept(BREAKDOWN_C));
+      expect(await deductions(token.owner, LAST_MONTH.from, YESTERDAY)).toEqual({});
+    });
+  });
+
+  test("selling:owner places B with no breakdown — Penjualan takes what the buyer paid, Biaya marketplace keeps C's take alone", async () => {
+    ground.b = await place("b");
+    await thisMonth(after(SUB_TOTAL + PAID.b, -kept(BREAKDOWN_C), 2 * FEE));
+
+    await test.step("regression: an order without a breakdown posts no deduction — SettlementDeductionTotal still −Rp 12.000 (#504)", async () => {
+      expect(figure(await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to))).toBe(kept(BREAKDOWN_C));
+    });
+  });
+
+  test("SettlementDeductionTotal — read by the settlement metrics' readers; refused for a warehouse, another team, no bearer and a window that is not one", async () => {
+    const rootToken = await root();
+    const month = { teamId: g.sellerId, from: THIS_MONTH.from, to: THIS_MONTH.to };
+
+    await test.step("regression: the selling owner, its CS and root read S's figure alike — −Rp 12.000 (#504)", async () => {
+      for (const [who, t] of [
+        ["selling:owner", token.owner],
+        ["selling:cs", token.cs],
+        ["root:root", rootToken],
+      ] as const) {
+        expect(figure(await deductions(t, THIS_MONTH.from, THIS_MONTH.to)), who).toBe(kept(BREAKDOWN_C));
+      }
+    });
+
+    await test.step("regression: refused (permission_denied) — the warehouse's admin on W and on S, S's owner on W (#504)", async () => {
+      await refusedWith(token.whAdmin, DEDUCTIONS, { ...month, teamId: g.warehouseId }, 403, "permission_denied");
+      await refusedWith(token.whAdmin, DEDUCTIONS, month, 403, "permission_denied");
+      await refusedWith(token.owner, DEDUCTIONS, { ...month, teamId: g.warehouseId }, 403, "permission_denied");
+    });
+
+    await test.step("regression: no bearer → unauthenticated (#504)", async () => {
+      await refusedWith(null, DEDUCTIONS, month, 401, "unauthenticated");
+    });
+
+    await test.step("regression: a window that is not one → invalid_argument — from after to, a day that does not exist, no to (#504)", async () => {
+      await refusedWith(token.owner, DEDUCTIONS, { ...month, from: THIS_MONTH.to, to: THIS_MONTH.from }, 400, "invalid_argument");
+      await refusedWith(token.owner, DEDUCTIONS, { ...month, to: "2026-02-31" }, 400, "invalid_argument");
+      await refusedWith(token.owner, DEDUCTIONS, { teamId: g.sellerId, from: THIS_MONTH.from }, 400, "invalid_argument");
+    });
+  });
+
+  test("selling:owner opens Financial Statements — the Laba Rugi draws Penjualan 202.000, Biaya marketplace 12.000 and Laba bersih 187.000", async ({
+    page,
+  }) => {
+    await signInAs(page, ground.username, PASSWORD, g.sellerId);
+    await page.goto("/financial-report");
+    await expect(page.getByTestId("statement-laba-rugi")).toBeVisible({ timeout: 30_000 });
+
+    await test.step("regression: this month's column — Penjualan 202.000, Biaya marketplace 12.000, Laba bersih 187.000 (#504)", async () => {
+      await expect(page.getByTestId("statement-penjualan-current")).toHaveText("202.000", { timeout: 15_000 });
+      await expect(page.getByTestId("statement-biayaMarketplace-current")).toHaveText("12.000");
+      await expect(page.getByTestId("statement-biayaGudang-current")).toHaveText("3.000");
+      await expect(page.getByTestId("statement-labaBersih-current")).toHaveText("187.000");
+    });
   });
 });

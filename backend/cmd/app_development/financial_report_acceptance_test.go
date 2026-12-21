@@ -882,3 +882,80 @@ func TestFinancialReportAcceptance_AnEmptyTeam(t *testing.T) {
 	fraAllZero(t, "Neraca current", balance.GetCurrent())
 	fraAllZero(t, "Neraca previous", balance.GetPrevious())
 }
+
+// fraPlacedWithDeductions is an order's placement as selling emits it once the order carries the marketplace's
+// breakdown (#495): the buyer paid 105.000; Subtotal Pesanan 100.000, Biaya Platform −8.000, Biaya Layanan −6.000,
+// Voucher & Subsidi +2.000 — the marketplace will pay out 88.000 (an-order-carries-its-marketplace-deductions).
+func fraPlacedWithDeductions(orderID uint64) *eventsv1.Event {
+	return &eventsv1.Event{
+		EventId:    fmt.Sprintf("order-placed:%d", orderID),
+		OccurredAt: timestamppb.Now(),
+		Message: &eventsv1.Event_OrderPlaced{OrderPlaced: &eventsv1.OrderPlaced{
+			TeamId: fraSelling, ShopId: 9_450_330, OrderId: orderID, PlatformTotal: 105_000, ActorId: amSellOwner,
+			IncomeBreakdown: &eventsv1.OrderPlacedIncome{
+				SubTotal: 100_000,
+				Deductions: []*eventsv1.OrderPlacedIncomeDeduction{
+					{Name: "Biaya Platform", Code: "PLATFORM_FEES", Amount: -8_000},
+					{Name: "Biaya Layanan", Code: "SERVICE_FEES", Amount: -6_000},
+					{Name: "Voucher & Subsidi", Code: "REBATE_AND_VOUCHER", Amount: 2_000},
+				},
+				Total: 88_000,
+			},
+		}},
+	}
+}
+
+// AN ORDER WITH ITS DEDUCTIONS (#504, owner A): Penjualan counts its subtotal and Biaya marketplace takes what the
+// marketplace named it keeps, so the profit is what it pays out — Order C: Penjualan 100.000, Biaya marketplace 12.000,
+// Laba bersih 88.000 = its Dana cair. An order with a breakdown placed and cancelled in the period adds nothing to
+// either line. The same on a day (Harian), and in the Neraca's Laba periode ini.
+func TestFinancialReportAcceptance_AnOrderWithItsDeductions(t *testing.T) {
+	w := fraSeed(t)
+	ctx := w.fraActor(fraSelling)
+
+	for _, event := range []*eventsv1.Event{
+		fraPlacedWithDeductions(9_450_331), // Order C
+		fraPlacedWithDeductions(9_450_332), // Order D, cancelled below
+		{
+			EventId:    "order-cancelled:9450332",
+			OccurredAt: timestamppb.Now(),
+			Message: &eventsv1.Event_OrderCancelled{OrderCancelled: &eventsv1.OrderCancelled{
+				TeamId: fraSelling, ShopId: 9_450_330, OrderId: 9_450_332, ActorId: amSellOwner,
+			}},
+		},
+	} {
+		err := w.settlement.OrderSaleHandler()(context.Background(), event)
+		if err != nil {
+			t.Fatalf("settlement on %s: %v", event.GetEventId(), err)
+		}
+	}
+
+	// Order C's payout: exactly what the marketplace said it would pay.
+	_, err := w.settlement.SettlementPost(ctx, connect.NewRequest(&settlementv1.SettlementPostRequest{
+		TeamId: fraSelling, OrderId: 9_450_331, ShopId: 9_450_330, UniqueId: "fra-c-payout",
+		SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_FUND, SourceType: settlementv1.SourceType_SOURCE_TYPE_MANUAL,
+		Change: 88_000, OccurredOn: fraDay(time.Now().In(xaWIB)),
+	}))
+	if err != nil {
+		t.Fatalf("Order C's payout: %v", err)
+	}
+
+	w.deliver(t)
+
+	want := map[fraLine]float64{
+		fl("PENJUALAN"):         100_000, // Order C's subtotal; D's sale taken back by its cancel
+		fl("HPP"):               0,
+		fl("BIAYA_MARKETPLACE"): 12_000, // Order C's deductions 8.000 + 6.000 − 2.000; D's netted by its cancel
+		fl("JUMLAH_BEBAN"):      12_000,
+		fl("LABA_BERSIH"):       88_000, // = the payout
+	}
+
+	income := w.incomeAs(t, amSellOwner, fraSelling, frMonthly, fraMonth(0))
+	fraExpect(t, "Laba Rugi, this month", income.GetCurrent(), want)
+
+	day := w.incomeAs(t, amSellOwner, fraSelling, analytic_basev1.GroupType_GROUP_TYPE_DAILY, time.Now().In(xaWIB))
+	fraExpect(t, "Laba Rugi, today", day.GetCurrent(), want)
+
+	balance := w.balanceAs(t, amSellOwner, fraSelling, frMonthly, fraMonth(0))
+	fraExpect(t, "Neraca, this month", balance.GetCurrent(), map[fraLine]float64{fl("LABA_PERIODE_INI"): 88_000})
+}

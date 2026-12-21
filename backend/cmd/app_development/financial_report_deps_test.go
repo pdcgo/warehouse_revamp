@@ -145,10 +145,12 @@ func TestFinancialReportDeps_ChunksKeepEachSourcesCap(t *testing.T) {
 // ── settlement ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type frsSettlement struct {
-	t        *testing.T
-	err      error
-	metric   []*settlementv1.MetricDataRequest
-	awaiting []*settlementv1.OrderSettlementAwaitingAsOfRequest
+	t            *testing.T
+	err          error
+	deductionErr error
+	metric       []*settlementv1.MetricDataRequest
+	deductions   []*settlementv1.SettlementDeductionTotalRequest
+	awaiting     []*settlementv1.OrderSettlementAwaitingAsOfRequest
 }
 
 func (f *frsSettlement) MetricData(_ context.Context, req *connect.Request[settlementv1.MetricDataRequest]) (*connect.Response[settlementv1.MetricDataResponse], error) {
@@ -167,6 +169,22 @@ func (f *frsSettlement) MetricData(_ context.Context, req *connect.Request[settl
 			PlatformReimbursement: 6, MarketplaceProgram: 7, Other: -8, SystemAdjustment: -9, Fund: 100,
 		}}},
 	}}), nil
+}
+
+func (f *frsSettlement) SettlementDeductionTotal(_ context.Context, req *connect.Request[settlementv1.SettlementDeductionTotalRequest]) (*connect.Response[settlementv1.SettlementDeductionTotalResponse], error) {
+	frsValid(f.t, req.Msg)
+	f.deductions = append(f.deductions, req.Msg)
+
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	if f.deductionErr != nil {
+		return nil, f.deductionErr
+	}
+
+	// In the marketplace's sign, as settlement answers it: what it keeps is NEGATIVE.
+	return connect.NewResponse(&settlementv1.SettlementDeductionTotalResponse{DeductionTotal: -77}), nil
 }
 
 func (f *frsSettlement) OrderSettlementAwaitingAsOf(_ context.Context, req *connect.Request[settlementv1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[settlementv1.OrderSettlementAwaitingAsOfResponse], error) {
@@ -195,6 +213,8 @@ func TestFinancialReportDeps_Settlement(t *testing.T) {
 		want := financial_report_v1.SettlementSummary{
 			Sales: 7_000, ExternalAdsFee: -7, AffiliateFee: -14, MarketplaceAdjustment: -21, ShipmentAdjustment: -28,
 			LogisticReimbursement: 35, PlatformReimbursement: 42, MarketplaceProgram: 49, Other: -56, SystemAdjustment: -63,
+			// Asked once, never summed per chunk: −77, not 7 × −77.
+			OrderCreateDeduction: -77,
 		}
 		if got != want {
 			t.Fatalf("summary = %+v\nwant      %+v", got, want)
@@ -209,6 +229,15 @@ func TestFinancialReportDeps_Settlement(t *testing.T) {
 			if req.GetTeamId() != frsTeam || r.GetDateMin() != frsLongChunks[i].From || r.GetDateMax() != frsLongChunks[i].To {
 				t.Fatalf("request %d = team %d %s..%s, want team %d %v", i, req.GetTeamId(), r.GetDateMin(), r.GetDateMax(), frsTeam, frsLongChunks[i])
 			}
+		}
+
+		// The create deductions: ONE call over the whole window — the read has no span cap.
+		if len(fake.deductions) != 1 {
+			t.Fatalf("deductions asked %d times, want once over the whole window", len(fake.deductions))
+		}
+
+		if req := fake.deductions[0]; req.GetTeamId() != frsTeam || req.GetFrom() != frsLong.From || req.GetTo() != frsLong.To {
+			t.Fatalf("deductions request = %v, want team %d %v", req, frsTeam, frsLong)
 		}
 	})
 
@@ -234,6 +263,16 @@ func TestFinancialReportDeps_Settlement(t *testing.T) {
 
 		_, err = adapter.OrderSettlementAwaitingAsOf(ctx, frsTeam, "2026-11-30")
 		frsSameError(t, err)
+
+		// The metric answered, the deductions failed: the summary fails whole — never the metric's figures with a 0.
+		adapter = &financialReportSettlement{settlement: &frsSettlement{t: t, deductionErr: errFrsSource}}
+
+		got, err := adapter.SettlementSummary(ctx, frsTeam, frsLong)
+		frsSameError(t, err)
+
+		if got != (financial_report_v1.SettlementSummary{}) {
+			t.Fatalf("summary on a failed deductions read = %+v, want the zero value with the error", got)
+		}
 	})
 }
 

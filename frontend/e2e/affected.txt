@@ -133,6 +133,7 @@ backend/cmd/app_development/financial_report_*.go -> financial_report/report_wan
 proto/warehouse/financial_report/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the contract
 backend/services/liability_service/liability_v1/position_*.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Piutang / Utang antar tim as of a day
 backend/services/settlement_service/settlement_v1/settlement_awaiting_as_of.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Piutang marketplace (Belum cair as of a day)
+backend/services/settlement_service/settlement_v1/settlement_deduction_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Biaya marketplace's order-create deductions (#504)
 backend/services/financial_account_service/financial_account_v1/financial_account_shipping_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # Ongkos kirim's account-only shipping
 backend/services/selling_service/selling_v1/order_goods_cost_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # HPP
 proto/warehouse/events/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the listeners that write the figures it reads

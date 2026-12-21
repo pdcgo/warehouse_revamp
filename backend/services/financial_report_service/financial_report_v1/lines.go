@@ -85,8 +85,11 @@ func incomeFigures(src incomeSources) map[line]float64 {
 		pendapatanLain: e.MoneyIn + s.LogisticReimbursement + s.PlatformReimbursement + s.MarketplaceProgram,
 		// The orders' frozen GOODS cost, less the cancelled and the returned — never the warehouse fee (Biaya gudang).
 		hpp: o.Created - o.Cancelled - o.ReturnArrived,
-		// The fees the platform names: a fee kept is NEGATIVE in settlement → a positive cost.
-		biayaMarketplace: -(s.AffiliateFee + s.MarketplaceAdjustment + s.ShipmentAdjustment + s.Other + s.SystemAdjustment),
+		// The fees the platform names: a fee kept is NEGATIVE in settlement → a positive cost. And the deductions the
+		// marketplace named in an order's breakdown at its placement (#504): Penjualan counts that order's subtotal, so
+		// its take is a cost here — Order C's 100.000 less −12.000 is the 88.000 it pays out. Negative as kept → positive.
+		biayaMarketplace: -(s.AffiliateFee + s.MarketplaceAdjustment + s.ShipmentAdjustment + s.Other + s.SystemAdjustment +
+			s.OrderCreateDeduction),
 		// Iklan on Biaya + the platform's ads fee (negative in settlement → a positive cost).
 		iklan: groupSpending(e, expensev1.ExpenseKind_EXPENSE_KIND_ADS) - s.ExternalAdsFee,
 		// The account-only shipping (financial_account signs it positive = a cost) + the couriers' asks the team owes

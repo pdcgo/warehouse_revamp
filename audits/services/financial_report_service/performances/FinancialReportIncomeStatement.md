@@ -133,3 +133,4 @@ read. Warm, the accounts' summary is 44–67 ms. It grows by one chunk a calenda
 | --- | --- | --- | --- | --- |
 | 2026-12-14 | first audit, as built in #450 B2a/B2b (uncapped, generic plan) | 2.69–2.74 s | 258–299 ms | 106–112 ms |
 | 2026-12-14 | #450 B2c: fan-out capped at 4, OrderGoodsCostTotal pinned | 2.18–2.39 s | 190–261 ms | 81–96 ms |
+| 2026-12-21 | #504: Biaya marketplace takes the order-create deductions — settlement's source also asks `SettlementDeductionTotal` once per window (+1 statement, ≈2 ms a month / ≈24 ms a year on a 200-shop team, [audit](../../settlement_service/performances/SettlementDeductionTotal.md)); the whole read not re-run | +≈24 ms est. | +≈2 ms est. | unchanged (reads no settlement) |

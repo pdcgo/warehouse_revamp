@@ -27,7 +27,8 @@ type Window struct {
 // SettlementReader is settlement_service.
 type SettlementReader interface {
 	// SettlementSummary is SettlementAnalyticService.MetricData grouped by SUMMARY over the window, the team's own
-	// figures: `metrics/settlement` and `metrics/settlement/types`.
+	// figures: `metrics/settlement` and `metrics/settlement/types` — and SettlementAnalyticService.SettlementDeductionTotal
+	// over the same window, the order-create deductions neither metric serves (#504).
 	SettlementSummary(ctx context.Context, teamID uint64, window Window) (SettlementSummary, error)
 	// OrderSettlementAwaitingAsOf is SettlementService.OrderSettlementAwaitingAsOf — *Belum cair* at the END of the day.
 	OrderSettlementAwaitingAsOf(ctx context.Context, teamID uint64, day string) (SettlementAwaiting, error)
@@ -35,7 +36,7 @@ type SettlementReader interface {
 
 // SettlementSummary is SettlementMetric's `sales` and SettlementTypeMetric's fields, AS SETTLEMENT SIGNS THEM: `sales`
 // positive (cancels netted); each type with the log's sign — what the platform moved toward the team positive, a fee it
-// kept negative.
+// kept negative; the create deductions in the marketplace's sign — what it keeps negative.
 type SettlementSummary struct {
 	Sales                 float64 // SettlementMetric.sales
 	ExternalAdsFee        float64 // SettlementTypeMetric.external_ads_fee
@@ -47,6 +48,9 @@ type SettlementSummary struct {
 	MarketplaceProgram    float64 // SettlementTypeMetric.marketplace_program
 	Other                 float64 // SettlementTypeMetric.other
 	SystemAdjustment      float64 // SettlementTypeMetric.system_adjustment
+	// SettlementDeductionTotalResponse.deduction_total — the deductions the marketplaces named in the orders' breakdowns
+	// at their placement, a cancel netted, each on its `posted_on` day as `sales` counts: what they keep NEGATIVE.
+	OrderCreateDeduction float64
 }
 
 // SettlementAwaiting is OrderSettlementAwaitingAsOfResponse.

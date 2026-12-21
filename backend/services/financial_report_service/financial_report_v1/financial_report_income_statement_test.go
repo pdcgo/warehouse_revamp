@@ -93,6 +93,10 @@ func TestIncomeStatement_EachLineFromItsSource(t *testing.T) {
 			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{Other: -1000} }, biayaMarketplace, 1000},
 		{"…a system adjustment", sellingTeam,
 			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{SystemAdjustment: -1000} }, biayaMarketplace, 1000},
+		{"…the order-create deductions, kept (negative in the marketplace's sign) — a positive cost (#504)", sellingTeam,
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{OrderCreateDeduction: -1000} }, biayaMarketplace, 1000},
+		{"…a deduction that pays the team (a subsidy outweighing the fees) lowers it", sellingTeam,
+			func(b *fakeBook, w fr.Window) { b.settlement[w] = fr.SettlementSummary{OrderCreateDeduction: 1000} }, biayaMarketplace, -1000},
 		{"Iklan is Biaya's Iklan group", sellingTeam,
 			func(b *fakeBook, w fr.Window) {
 				b.expense[w] = fr.ExpenseTotals{ByKind: map[int32]float64{kindAds: 1000}}
@@ -163,7 +167,7 @@ func TestIncomeStatement_EachLineFromItsSource(t *testing.T) {
 			}, gaji, 1000},
 		{"a warehouse reads no settlement", warehouseTeam,
 			func(b *fakeBook, w fr.Window) {
-				b.settlement[w] = fr.SettlementSummary{Sales: 1000, LogisticReimbursement: 1000}
+				b.settlement[w] = fr.SettlementSummary{Sales: 1000, LogisticReimbursement: 1000, OrderCreateDeduction: -1000}
 			}, pendapatanLain, 0},
 
 		// ── the root team ──
@@ -248,7 +252,7 @@ func TestIncomeStatement_ReadsItsTeamTypesSources(t *testing.T) {
 func TestIncomeStatement_Totals(t *testing.T) {
 	t.Run("a selling team", func(t *testing.T) {
 		b := newBook()
-		b.settlement[march] = fr.SettlementSummary{Sales: 100_000, LogisticReimbursement: 1_000, AffiliateFee: -2_000, ExternalAdsFee: -500}
+		b.settlement[march] = fr.SettlementSummary{Sales: 100_000, LogisticReimbursement: 1_000, AffiliateFee: -2_000, ExternalAdsFee: -500, OrderCreateDeduction: -3_000}
 		b.expense[march] = fr.ExpenseTotals{MoneyIn: 3_000, ByKind: map[int32]float64{kindAds: 4_000, kindPayroll: 10_000, kindOperational: 5_000, kindOther: 700}}
 		b.orders[march] = fr.OrderGoods{Created: 60_000, Cancelled: 5_000}
 		b.liability[march] = fr.LiabilityTotals{BySource: map[int32]float64{sourceOrderFee: -1_500, sourceReturnAsk: -200}}
@@ -262,7 +266,7 @@ func TestIncomeStatement_Totals(t *testing.T) {
 			jumlahPendapatan: 104_000,
 			hpp:              55_000,
 			labaKotor:        49_000,
-			biayaMarketplace: 2_000,
+			biayaMarketplace: 5_000, // the affiliate fee 2.000 + the order-create deductions 3.000
 			adminKomisi:      0,
 			iklan:            4_500,
 			ongkosKirim:      500,
@@ -270,8 +274,8 @@ func TestIncomeStatement_Totals(t *testing.T) {
 			gaji:             10_000,
 			operasional:      5_000,
 			lainnya:          700,
-			jumlahBeban:      24_200,
-			labaBersih:       24_800,
+			jumlahBeban:      27_200,
+			labaBersih:       21_800,
 		}
 		if !maps(got, want) {
 			t.Errorf("figures %v\nwant    %v", got, want)

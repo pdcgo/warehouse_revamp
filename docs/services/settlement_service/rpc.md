@@ -14,6 +14,7 @@ The ledger of **what the marketplace pays us** for an order, and the reports fol
 | `SettlementWriteService` | `SettlementPost` | append one row. **Idempotent** on `unique_id`, global |
 | `SettlementAnalyticService` | `MetricSearch` | rank a page of keys — teams, shops, people or periods — by one field of one settlement metric |
 | `SettlementAnalyticService` | `MetricData` | fill those keys with both metrics' figures — or, grouped by `SUMMARY`, the headline |
+| `SettlementAnalyticService` | `SettlementDeductionTotal` | the order-create deductions posted over a window as ONE figure, the marketplace's sign — Σ the folded report's `deduction` column by `posted_on`, the rows Penjualan's `sales` reads; the financial report's Biaya marketplace (#504) — [below](#the-create-deductions-as-one-figure--settlementdeductiontotal-504) |
 | `SettlementAnalyticMaintenanceService` | `AnalyticReplayCompute` | rebuild the reports from a date by seeking the broker |
 | `SettlementAnalyticMaintenanceService` | `AnalyticMaintenanceRun` | prune the dedup table |
 | *(push route)* | `/event/settlement-fold/push` | the fold — `SettlementLogPosted` into the report tables |
@@ -675,6 +676,27 @@ A page of 20 days 273 → 12.5 ms, 200 days 1 596 → 41 ms, 200 shops 233 → 3
 [MetricData](../../../audits/services/settlement_service/performances/MetricData.md) and
 [MetricSearch](../../../audits/services/settlement_service/performances/MetricSearch.md), both resolved. The reads take the
 position from `change`, not from the stored `close_balance`; the two differ only where a carry has drifted.
+
+### The create deductions as one figure — `SettlementDeductionTotal` (#504)
+
+The deductions a marketplace names in an order's breakdown are posted at the placement as `deduction` rows (source
+`order_create_deduction`) and reversed by opposite rows on the cancel
+([the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)).
+Neither metric serves them — `received` is money that moved, a deduction part of the estimate — so the financial
+report's **Biaya marketplace** reads them here (owner A, 2026-12-21: the profit of an order with its breakdown is what it
+pays out — Order C: Penjualan 100.000, Biaya marketplace 12.000).
+
+| | |
+| --- | --- |
+| rows | the team's rows of `shop_settlement_daily_reports` in `[from, to]` — the SAME rows `metrics/settlement` grouped by `SUMMARY` sums for `sales` (`timeBase`), so the figure and Penjualan's agree: both by `posted_on`, both lagging the fold alike |
+| figure | `0 − Σ deduction`: the column holds the log's sign (Biaya Platform −8.000 posts +8.000), the answer the marketplace's (−12.000), as `OrderSettlement.deduction_total`. Never `−SUM` nor `SUM(−deduction)`: the fold nets an order placed and cancelled on one day into a row of 0, and −0 would draw as "-0" |
+| a cancel | its opposite rows net the placement's — on the cancel's posted day, as `sales` takes the sale back |
+| scope | the team's own rows (`shop_settlement_daily_reports_team_day_idx`); the root team holds no order, so its own reads 0 |
+| roles | MetricData's — Root, Administrator, a selling team's owner, admin, CS; a read (`NO_SIDE_EFFECTS`) |
+| the window | both ends inclusive, any length — one number bounded by the team's report rows (one per shop and day), so the report asks it ONCE for Laba ditahan's seven-year window, where the metric is chunked by year |
+| errors | `InvalidArgument` — a day that is not one (checked by the handler: an in-process call has no validator), a `to` before `from` |
+
+Cost: one index aggregate — [audit](../../../audits/services/settlement_service/performances/SettlementDeductionTotal.md).
 
 ### The day re-fold — `DayRefold` (not an RPC)
 

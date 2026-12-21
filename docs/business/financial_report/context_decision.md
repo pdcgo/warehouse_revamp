@@ -62,6 +62,8 @@ read or live screen.
 
 🔄 *(2026-12-15, later)* Not a tab: **Harian** is a period beside Bulanan and Tahunan — [harian-is-a-period-beside-bulanan-and-tahunan](#harian-is-a-period-beside-bulanan-and-tahunan).
 
+🔄 *(2026-12-21, #504)* **Biaya marketplace takes the order-create deductions.** Owner **"A"**: for an order pushed with the marketplace's breakdown, Penjualan counts its subtotal and Biaya marketplace the deductions the marketplace named, so its profit is what it pays out (Order C: 100.000 − 12.000 = 88.000) — [an-order-carries-its-marketplace-deductions](../settlement/context_decision.md#an-order-carries-its-marketplace-deductions). This widens the Laba Rugi's *marketplace fees* above (Beban). ✅ Built 2026-12-21 (the tester tests it next): settlement's `SettlementDeductionTotal`, read beside its metric, added into `BIAYA_MARKETPLACE` ([the source map](../../services/financial_report_service/rpc.md#laba-rugi--over-the-periods-window)).
+
 ---
 
 ## a-neraca-that-does-not-balance-shows-its-selisih

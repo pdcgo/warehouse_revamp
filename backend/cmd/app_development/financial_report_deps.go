@@ -94,11 +94,13 @@ func frAddMap(into, from map[int32]float64) {
 // frSettlementHandlers is the part of *settlement_v1.Service the report reads.
 type frSettlementHandlers interface {
 	MetricData(context.Context, *connect.Request[settlementv1.MetricDataRequest]) (*connect.Response[settlementv1.MetricDataResponse], error)
+	SettlementDeductionTotal(context.Context, *connect.Request[settlementv1.SettlementDeductionTotalRequest]) (*connect.Response[settlementv1.SettlementDeductionTotalResponse], error)
 	OrderSettlementAwaitingAsOf(context.Context, *connect.Request[settlementv1.OrderSettlementAwaitingAsOfRequest]) (*connect.Response[settlementv1.OrderSettlementAwaitingAsOfResponse], error)
 }
 
 // financialReportSettlement answers the SettlementReader: Penjualan, the platform's fees and reimbursements
-// (SettlementAnalyticService.MetricData), and *Belum cair* as of a day (OrderSettlementAwaitingAsOf).
+// (SettlementAnalyticService.MetricData), the order-create deductions (SettlementAnalyticService.SettlementDeductionTotal)
+// and *Belum cair* as of a day (OrderSettlementAwaitingAsOf).
 type financialReportSettlement struct {
 	settlement frSettlementHandlers
 }
@@ -117,7 +119,8 @@ func frSettlementMetricRequest(teamID uint64, w financial_report_v1.Window) *set
 	}
 }
 
-// SettlementSummary sums every field over the window's ≤ 1-year chunks — all of them flows.
+// SettlementSummary sums every metric field over the window's ≤ 1-year chunks — all of them flows — and asks the
+// order-create deductions ONCE over the whole window: that read has no span cap, so chunks would only multiply its calls.
 func (a *financialReportSettlement) SettlementSummary(
 	ctx context.Context,
 	teamID uint64,
@@ -149,6 +152,17 @@ func (a *financialReportSettlement) SettlementSummary(
 			}
 		}
 	}
+
+	deductions, err := a.settlement.SettlementDeductionTotal(ctx, connect.NewRequest(&settlementv1.SettlementDeductionTotalRequest{
+		TeamId: teamID,
+		From:   window.From,
+		To:     window.To,
+	}))
+	if err != nil {
+		return financial_report_v1.SettlementSummary{}, err
+	}
+
+	out.OrderCreateDeduction = deductions.Msg.GetDeductionTotal()
 
 	return out, nil
 }
