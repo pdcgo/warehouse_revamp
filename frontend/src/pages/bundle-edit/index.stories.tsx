@@ -6,6 +6,7 @@ import { users } from "../../../.storybook/fixtures";
 import { asTeam, besideTheOpenSidebar, inTabTitleFrame, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { stockAtWarehouses } from "../../features/products/ownerStockStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { BundleDetailPage } from "../bundle-detail";
 import { BundlesPage } from "../bundles";
@@ -255,6 +256,69 @@ export const RemovingTheLastLine: Story = {
     await userEvent.click(canvas.getByTestId("bundle-line-0-remove"));
     await expect(canvas.getByTestId("bundle-save")).toBeDisabled();
     await expect(canvas.getByTestId("bundle-form-missing-lines")).toBeVisible();
+  },
+};
+
+// ── Siap in the picker: a bundle has no warehouse, so it is every warehouse's stock together ─────────────────────────
+//
+// As an order would find it on the shelf, another team's product included (owner, 2026-12-01 —
+// docs/acceptances/product/bundle.md § ready stock). Gudang Pusat is 11, Gudang Cabang 14.
+
+const MELATI_TEPUNG = 75n; // Melati's own Tepung Terigu 1kg — in stock at no warehouse here
+const ANGGREK = 15n;
+
+/** Open the form's product picker and wait for its first page. */
+async function openPicker(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByTestId("bundle-pick-products"));
+  await waitFor(() => expect(screen.getByTestId("product-picker-dialog")).toBeVisible());
+}
+
+// ACCEPTANCE product/bundle.md 16 — `selling:owner` wants to sell products as a package · Product 2 in stock at no
+// warehouse · add products to bundle · **Product 2 ready shown as none, not unknown**.
+export const AProductInStockNowhereReadsNone: Story = {
+  name: "Siap · a product in stock nowhere reads none",
+  beforeEach: () => stockAtWarehouses({ [MELATI_TEPUNG.toString()]: { team: MELATI, at: {} } }),
+  render: () => <AtNew />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("bundle-name", {}, { timeout: 4000 });
+
+    await openPicker(canvas);
+    await screen.findByTestId(`product-picker-option-${MELATI_TEPUNG}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId(`product-picker-ready-${MELATI_TEPUNG}`)).toHaveTextContent(/^0$/));
+  },
+};
+
+// ACCEPTANCE product/bundle.md 17 — `selling:owner` wants to fix a bundle · Bundle 1 · Product 1 in stock at Warehouse 1
+// and Warehouse 2 · add products to bundle · **Product 1 ready shown as Warehouse 1 and Warehouse 2 together**.
+export const AProductReadsEveryWarehouseTogether: Story = {
+  name: "Siap · Warehouse 1 and Warehouse 2 together",
+  beforeEach: () => stockAtWarehouses({ [BERAS.toString()]: { team: MELATI, at: { "11": 4n, "14": 3n } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = await opened(canvasElement);
+
+    await openPicker(canvas);
+    await screen.findByTestId(`product-picker-option-${BERAS}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId(`product-picker-ready-${BERAS}`)).toHaveTextContent(/^7$/));
+  },
+};
+
+// …and another team's product reads its shelf too — what an order would find there, not what Melati owns of it (0):
+// product/bundle.md 15's second then, the e2e's, seen here on Toko Anggrek's Tepung on the Other tab.
+export const AnotherTeamsProductReadsItsShelf: Story = {
+  name: "Siap · another team's product reads its shelf",
+  beforeEach: () => stockAtWarehouses({ [TEPUNG.toString()]: { team: ANGGREK, at: { "11": 5n } } }),
+  render: () => <AtNew />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("bundle-name", {}, { timeout: 4000 });
+
+    await openPicker(canvas);
+    await userEvent.click(await screen.findByTestId("product-picker-tab-other"));
+    await userEvent.click(screen.getByTestId("product-picker-search"));
+    await userEvent.paste("Tepung Terigu Serbaguna");
+    await screen.findByTestId(`product-picker-option-${TEPUNG}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId(`product-picker-ready-${TEPUNG}`)).toHaveTextContent(/^5$/));
   },
 };
 

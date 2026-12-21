@@ -293,6 +293,10 @@ export function BundleEditPage() {
                       readOnly ? null : (
                         <AllProductPicker
                           teamId={current.teamId}
+                          // A BUNDLE HAS NO WAREHOUSE, so Siap is every warehouse's shelf together, as an order would
+                          // find it — another team's product included (owner, 2026-12-01, acceptance product/bundle.md
+                          // § ready stock): no `stockWarehouseId`, and the pick's lens rather than what the team owns.
+                          readyLens="available"
                           value={lines.map((l) => l.productId)}
                           onChange={pick}
                           trigger={

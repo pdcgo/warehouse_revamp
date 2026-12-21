@@ -266,7 +266,7 @@ warehouse together — the picker's every-warehouse total, agreed with the bundl
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td>85</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to restock<ul><li>no warehouse picked</li><li><code>Product 1</code> owned at <code>Warehouse 1</code> and <code>Warehouse 2</code></li></ul></td><td>add products to restock</td><td><code>Product 1</code> ready shown as owned at <code>Warehouse 1</code> and <code>Warehouse 2</code> together</td><td>🚧 unimplemented</td></tr>
+<tr><td>85</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to restock<ul><li>no warehouse picked</li><li><code>Product 1</code> owned at <code>Warehouse 1</code> and <code>Warehouse 2</code></li></ul></td><td>add products to restock</td><td><code>Product 1</code> ready shown as owned at <code>Warehouse 1</code> and <code>Warehouse 2</code> together</td><td>✅ ok</td></tr>
 </table>
 
 ## correct from the list

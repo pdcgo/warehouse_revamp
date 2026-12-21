@@ -294,7 +294,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 ## 2026-11-26
 
 - `selling:all` wants to find products to sell · [open menu `Products ▸ Discover Product`](product/cross.md) (5 thens: ✅ 5)
-- `selling:all` wants to find products to sell · [call API `ProductService/ProductDiscover`](product/cross.md) (10 thens: ✅ 8, 🚧 2)
+- `selling:all` wants to find products to sell · [call API `ProductService/ProductDiscover`](product/cross.md) (10 thens: ✅ 10)
 - `selling:all` wants to find products to sell · [call API `InventoryService/DiscoverStockByIds`](product/cross.md) (1 then: ✅ 1)
 - `selling:all` wants to find products to sell · [open discover product detail](product/cross.md#discover-product) (5 thens: ✅ 5)
 - `selling:owner` · `selling:admin` wants to buy from a new supplier · [create supplier](supplier/manage.md#create) (4 thens: ✅ 4)
@@ -362,9 +362,9 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-12-01
 
-- `selling:owner` wants to sell products as a package · [add products to bundle](product/bundle.md#ready-stock) (4 thens: 🚧 4)
-- `selling:owner` wants to fix a bundle · [add products to bundle](product/bundle.md#ready-stock) (4 thens: 🚧 4)
-- `selling:owner` wants to restock · [add products to restock](inventory/restock.md#ready-stock) (1 then: 🚧 1)
+- `selling:owner` wants to sell products as a package · [add products to bundle](product/bundle.md#ready-stock) (4 thens: ✅ 4)
+- `selling:owner` wants to fix a bundle · [add products to bundle](product/bundle.md#ready-stock) (4 thens: ✅ 4)
+- `selling:owner` wants to restock · [add products to restock](inventory/restock.md#ready-stock) (1 then: ✅ 1)
 
 ## 2026-12-04
 

@@ -14,9 +14,10 @@ export interface OwnProductPickerProps {
    */
   teamId: bigint;
   /**
-   * Show READY stock from THIS warehouse. Stock is held per building (inventory_service owns it), so
-   * there is no "total ready" to show and `teamId` cannot stand in for one — a selling team is not a
-   * warehouse. Omit it and no ready figure is shown.
+   * Show READY stock from THIS warehouse. Stock is held per building (inventory_service owns it), and
+   * `teamId` cannot stand in for one — a selling team is not a warehouse. Omit it and READY is EVERY
+   * warehouse together — what the team owns at all of them (the restock form before its warehouse is
+   * picked; owner, 2026-12-01, acceptance inventory/restock.md § ready stock).
    */
   stockWarehouseId?: bigint;
   /** Which READY the badge means — see ReadyLens. "owned" is right when BUYING, which is what this
@@ -31,7 +32,7 @@ export interface OwnProductPickerProps {
 }
 
 export const description =
-  "Multi-select picker over ONE TEAM'S CATALOGUE (ProductList) — searchable, paginated, laid out as a TABLE: product | ongoing | ready, one tickable row each. `teamId` is required: this picker is \"my products\", so there is no unset case that widens to every team (use AllProductPicker for that). The two figures are columns rather than badges because this is the BUYING picker and buying is a comparison down a column — READY is what is on a shelf at `stockWarehouseId`, ONGOING is what is already ordered and not yet accepted, totalled across EVERY warehouse. A cell shows 0 for a real zero and \"—\" when the figure was never read. `readyLens` picks which READY: \"owned\" (default, what this team owns there) or \"available\" (what a pick would find). Ticks are a draft — Confirm applies them (an empty list clears), Cancel discards.";
+  "Multi-select picker over ONE TEAM'S CATALOGUE (ProductList) — searchable, paginated, laid out as a TABLE: product | ongoing | ready, one tickable row each. `teamId` is required: this picker is \"my products\", so there is no unset case that widens to every team (use AllProductPicker for that). The two figures are columns rather than badges because this is the BUYING picker and buying is a comparison down a column — READY is what is on a shelf at `stockWarehouseId` (every warehouse together while none is given), ONGOING is what is already ordered and not yet accepted, totalled across EVERY warehouse. A cell shows 0 for a real zero and \"—\" when the figure was never read. `readyLens` picks which READY: \"owned\" (default, what this team owns there) or \"available\" (what a pick would find). Ticks are a draft — Confirm applies them (an empty list clears), Cancel discards.";
 
 // OwnProductPicker is the BUYING-side picker: the products this team sells, whether or not any
 // warehouse currently holds them. That is the difference from OwnStockedProductPicker — a restock is

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { stockAtWarehouses } from "../../../features/products/ownerStockStory";
 import { BERAS, EditOngoing, FORM_META, KECAP, ONGOING, TEPUNG, loaded, pickProducts } from "./kit";
 
 // RESTOCK FORM — the Produk card's lines — the picker, a product once, the piece price, a line as a row.
@@ -30,6 +31,21 @@ export const SeveralProductsInOnePick: Story = {
     await expect(canvas.getByTestId("restock-line-0")).toHaveTextContent("Beras Pandan Wangi 5kg");
     await expect(canvas.getByTestId("restock-line-1")).toHaveTextContent("Tepung Terigu 1kg");
     await expect(canvas.getByTestId("restock-line-2")).toHaveTextContent("Kecap Manis 600ml");
+  },
+};
+
+// ACCEPTANCE inventory/restock.md 85 — `selling:owner` wants to restock · no warehouse picked · Product 1 owned at
+// Warehouse 1 and Warehouse 2 · add products to restock · **Product 1 ready shown as owned at Warehouse 1 and Warehouse 2
+// together** — the picker's every-warehouse total (owner, 2026-12-01). Gudang Pusat is 11, Gudang Cabang 14.
+export const NoWarehouseReadsEveryWarehouseOwned: Story = {
+  name: "Siap before a warehouse · every warehouse owned together",
+  beforeEach: () => stockAtWarehouses({ [BERAS.toString()]: { team: 12n, at: { "11": 4n, "14": 3n } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-create-page");
+
+    await userEvent.click(canvas.getByTestId("restock-pick-products"));
+    await screen.findByTestId(`product-picker-option-${BERAS}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId(`product-picker-ready-${BERAS}`)).toHaveTextContent(/^7$/));
   },
 };
 

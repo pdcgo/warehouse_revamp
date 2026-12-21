@@ -711,6 +711,7 @@ function RestockForm({
   const picker = (testId: string) => (
     <OwnProductPicker
       teamId={teamId}
+      // No warehouse yet: Siap is what the team owns at every warehouse together (acceptance restock.md given 85).
       stockWarehouseId={warehouseId > 0n ? warehouseId : undefined}
       value={pickedIds}
       onChange={pickProducts}
