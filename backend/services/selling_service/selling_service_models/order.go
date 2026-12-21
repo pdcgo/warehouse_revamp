@@ -78,6 +78,15 @@ type Order struct {
 	// typed at placement (the-backend-never-rounds-money).
 	PlatformTotal float64
 
+	// WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for this order (00065, an-order-carries-its-marketplace-deductions): its
+	// subtotal, each line it takes or adds (IncomeDeductions, order_income.go) and the total — kept from the draft the
+	// order was created from, as that draft's row stood when the order's transaction deleted it. All three nil = the
+	// order has none (an order typed by hand, one from before this, a file import): the CHECK
+	// orders_income_breakdown_whole holds them together. Once set, IncomeSubTotal is the order's Harga jual (Sale()).
+	IncomeSubTotal   *float64
+	IncomeTotal      *float64
+	IncomeDeductions IncomeDeductions `gorm:"type:jsonb"`
+
 	// The SHIPPING RECEIPT attached to this order (owner) — the courier's slip or the marketplace's
 	// PDF. A REFERENCE to a document_service document: the id is opaque (no FK across services), and
 	// the two labels are a snapshot of what the file was called and what kind of file it is, so a row

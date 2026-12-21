@@ -255,7 +255,7 @@ sequenceDiagram
   participant W as supplier_service sales fold
   participant INV as inventory - in-process GoodsReader
   participant DB as supplier_service tables
-  SEL->>PS: OrderPlaced - lines with their frozen total, platform_total, transaction_id
+  SEL->>PS: OrderPlaced - lines with their frozen total, platform_total, income_breakdown.sub_total when set, transaction_id
   PS->>W: push to /event/supplier-order-placed/push
   W->>INV: OrderTakeSuppliers(transaction_id) - units per product, supplier, owning team, warehouse
   Note over W: before the transaction - an error NACKs, nothing written
@@ -275,14 +275,14 @@ sequenceDiagram
 | | |
 | --- | --- |
 | the goods | the units the order's take drew from batches carrying a supplier — inventory's `batch_logs` `order` rows of the event's `transaction_id`, gross (a release's rollback rows never subtracted), joined to `batches` for supplier, product and the batch's team. The same goods Terjual counts (`SupplierGoods`) |
-| the value | each line's share of the order's `platform_total` by its frozen `total` (by quantity when no line has one), spread over the line's units; a supplier's part = its units × that price. Exact, never rounded. A platform total of 0 values the units at 0 and still counts them |
+| the value | each line's share of what the order sold for — its Harga jual (`orderSaleOf`): `OrderPlaced.income_breakdown.sub_total` when the event carries the order's marketplace breakdown, else `platform_total` ([harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions), since #495) — by its frozen `total` (by quantity when no line has one), spread over the line's units; a supplier's part = its units × that price. Exact, never rounded. A sale of 0 (no breakdown, no platform total) values the units at 0 and still counts them. A cancel takes back the parts the placement stored, so it subtracts the same sale; a re-fold and the warehouse backfill price through the same `saleParts` from the replayed `OrderPlaced`, which carries the breakdown too |
 | the team | the batch's team — the team that restocked the goods, as Direstok's rows are keyed; the `TeamFilter` narrows it |
 | the warehouse | the one the take drew in (a take draws in ONE warehouse — the batches' `warehouse_id`), else `OrderPlaced.warehouse_id`; kept on the parts, so the cancel subtracts there ([§ The warehouse](#the-warehouse--both-reports-under-a-chip)) |
 | the days | the events' `occurred_at` in Asia/Jakarta (`saleDay`) — an order at 00:30 WIB is that day, on any host clock |
 | order of events | either: a cancel first leaves `cancelled_day` on the row and the late placement folds both days in one transaction |
 | idempotent | the order's row is the claim — a redelivery of either event writes nothing |
 | replay | replayed WITH the restock figures by `AnalyticReplayCompute` since 2026-11-21 ([§ AnalyticReplayCompute](#analyticreplaycompute--never-into-the-backfilled-past)): its one delete transaction clears Penjualan from the day the way the seek rebuilds it, and the broker seeks `supplier-order-placed` and `supplier-order-cancelled` too. The fold reads `process_event_lock` FOR SHARE first, as the restock fold does — while a replay holds it, both events are refused (500, redelivered after the release) |
-| tests | `sales_fold_test.go` (00:30 WIB on a UTC clock, the split by line total and by quantity, a cancel on its own day + redeliveries, a cancel first, another team's sale for every reader + the sort, an unread take NACKed, refused while a replay holds the lock, a warehouse role refused) · `sales_fold_race_test.go` (`-tags raceaudit`) · `register_test.go` (both routes mounted) · the replay: `analytic_replay_compute_test.go`, `analytic_replay_compute_sales_race_test.go` (`-tags raceaudit`) |
+| tests | `sales_fold_test.go` (00:30 WIB on a UTC clock, the split by line total and by quantity, a cancel on its own day + redeliveries, a cancel first, another team's sale for every reader + the sort, an unread take NACKed, refused while a replay holds the lock, a warehouse role refused) · `sales_fold_income_test.go` (an order with its breakdown valued at its `sub_total` beside one without at its `platform_total`, the cancel taking back the same) · `sales_fold_race_test.go` (`-tags raceaudit`) · `register_test.go` (both routes mounted) · the replay: `analytic_replay_compute_test.go`, `analytic_replay_compute_sales_race_test.go` (`-tags raceaudit`) |
 
 ## The range pills — SupplierList's `sold` and `ready`
 

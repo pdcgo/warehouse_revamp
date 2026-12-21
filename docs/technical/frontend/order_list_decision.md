@@ -184,6 +184,8 @@ the server knows the size of what it left out, which is the argument for making 
 `margin_unknown`, how many it left out. The ~11% gap is gone with `summaryMock.ts`, and so is the `summaryCost` mark.
 ⚠ A third way to be unmeasurable joined the two above: a fee never priced.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): *harga MP* is the order's Harga jual — its `sub_total` when it carries its marketplace breakdown, else `platform_total`. Server side built by #495 (OrderStat's `mp_value` and measurable test); the row's cell follows in #498.
+
 ## every-date-gets-its-own-column
 
 > Owner, in chat (2026-09-28): *"tanggal bedakan saja columnnya"*.

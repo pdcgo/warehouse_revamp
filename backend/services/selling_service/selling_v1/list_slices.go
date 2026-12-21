@@ -22,14 +22,16 @@ func orderOrderClause(sort *sellingv1.OrderListFilterSort) string {
 		}
 
 		// The two money sorts (the-total-sort-is-ours-and-the-platform-total-sorts-apart): TOTAL is ours, `total_cost`,
-		// and PLATFORM TOTAL is what the buyer paid, `platform_total` — each under its own name, never mixed. The column
-		// comes from this closed set, never from input.
+		// and PLATFORM TOTAL is the order's sale, its Harga jual (orderSale — the breakdown's `sub_total` where the order
+		// carries one, else `platform_total`, what the buyer paid:
+		// harga-jual-is-the-subtotal-when-the-order-has-its-deductions) — each under its own name, never mixed. The
+		// column comes from this closed set, never from input.
 		if s, ok := sort.GetS().(*sellingv1.OrderListFilterSort_Order); ok {
 			switch s.Order {
 			case sellingv1.OrderRowSort_ORDER_ROW_SORT_TOTAL:
 				col = "total_cost"
 			case sellingv1.OrderRowSort_ORDER_ROW_SORT_PLATFORM_TOTAL:
-				col = "platform_total"
+				col = orderSale("")
 			}
 		}
 	}

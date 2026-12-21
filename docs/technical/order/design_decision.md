@@ -75,6 +75,8 @@
 
 ➡ **Moved** to [frontend/order_list_decision.md](../frontend/order_list_decision.md#the-margin-is-mp-minus-total-beli) — a screen decision (owner, 2026-10-02: screen decisions live in `docs/technical/frontend/`).
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): *harga MP* is the order's Harga jual — its `sub_total` when it carries its marketplace breakdown, else `platform_total`. Server side built by #495 (OrderStat's `mp_value` and measurable test); the row's cell follows in #498.
+
 ## the-ongkir-is-the-warehouses-to-set
 
 ➡ **Moved** to [frontend/order_create_decision.md](../frontend/order_create_decision.md#the-ongkir-is-the-warehouses-to-set) — a screen decision (owner, 2026-10-02: screen decisions live in `docs/technical/frontend/`).

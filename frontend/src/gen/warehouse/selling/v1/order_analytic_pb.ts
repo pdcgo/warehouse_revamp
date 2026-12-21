@@ -37,7 +37,8 @@ export type OrderCreatedMetric = Message<"warehouse.selling.v1.OrderCreatedMetri
   createdTotal?: number | undefined;
 
   /**
-   * Σ their `platform_total`. Unset for a warehouse.
+   * Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
    *
    * @generated from field: optional double mp_total = 3;
    */
@@ -110,7 +111,8 @@ export type OrderCancelMetric = Message<"warehouse.selling.v1.OrderCancelMetric"
   cancelTotal?: number | undefined;
 
   /**
-   * Σ their `platform_total`. Unset for a warehouse.
+   * Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
    *
    * @generated from field: optional double mp_total = 3;
    */
@@ -183,7 +185,8 @@ export type OrderReturnCreatedMetric = Message<"warehouse.selling.v1.OrderReturn
   returnCreatedTotal?: number | undefined;
 
   /**
-   * Σ their `platform_total`. Unset for a warehouse.
+   * Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
    *
    * @generated from field: optional double return_created_mp_total = 3;
    */
@@ -256,7 +259,8 @@ export type OrderReturnArrivedMetric = Message<"warehouse.selling.v1.OrderReturn
   returnArrivedTotal?: number | undefined;
 
   /**
-   * Σ their `platform_total`. Unset for a warehouse.
+   * Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
    *
    * @generated from field: optional double return_arrived_mp_total = 3;
    */
@@ -329,7 +333,8 @@ export type OrderLostCreatedMetric = Message<"warehouse.selling.v1.OrderLostCrea
   lostCreatedTotal?: number | undefined;
 
   /**
-   * Σ their `platform_total`. Unset for a warehouse.
+   * Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
    *
    * @generated from field: optional double lost_created_mp_total = 3;
    */

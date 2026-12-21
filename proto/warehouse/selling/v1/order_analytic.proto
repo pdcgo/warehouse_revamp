@@ -51,7 +51,9 @@ service OrderAnalyticService {
 //
 //   one row per     a whole order — no product filter or group (product-is-its-own-line-metric)
 //   the total       the order's frozen `total_cost` (a-total-is-the-total-cost)
-//   the mp total    the order's `platform_total`, what the buyer paid on the storefront
+//   the mp total    the order's HARGA JUAL — its income breakdown's `sub_total` where it carries one, else
+//                   `platform_total`, what the buyer paid on the storefront
+//                   (harga-jual-is-the-subtotal-when-the-order-has-its-deductions)
 //   TEAM            the seller, `orders.team_id` · WAREHOUSE the warehouse, `orders.warehouse_id`
 //                   (the-team-group-is-the-seller)
 //   USER            the order's creator, `created_by_user_id` (a-metrics-user-is-the-orders-creator)
@@ -93,7 +95,8 @@ message OrderCreatedMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Σ their `platform_total`. Unset for a warehouse.
+  // Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
   optional double mp_total = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
@@ -145,7 +148,8 @@ message OrderCancelMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Σ their `platform_total`. Unset for a warehouse.
+  // Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
   optional double mp_total = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
@@ -197,7 +201,8 @@ message OrderReturnCreatedMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Σ their `platform_total`. Unset for a warehouse.
+  // Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
   optional double return_created_mp_total = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
@@ -249,7 +254,8 @@ message OrderReturnArrivedMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Σ their `platform_total`. Unset for a warehouse.
+  // Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
   optional double return_arrived_mp_total = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
@@ -301,7 +307,8 @@ message OrderLostCreatedMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Σ their `platform_total`. Unset for a warehouse.
+  // Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
   optional double lost_created_mp_total = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY

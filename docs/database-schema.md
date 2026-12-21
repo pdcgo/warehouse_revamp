@@ -551,6 +551,9 @@ erDiagram
         double      goods_cost         "the owner's goods_cost - sum of the lines' frozen total, a borrowed line WITH its markup; the warehouse fee's basis. Exact, never rounded; 0 = unknown, not free (cogs until 00027). A double since 00042"
         double      total_cost         "the owner's total_cost - goods_cost + warehouse_fee, frozen at create (00027). Unrounded, CHECK >= 0; back-filled with a NULL fee as 0"
         double      platform_total     "the owner's platform_total - what the buyer paid on the platform (marketplace_total until 00026). Required at placement since 00022, checked in code; 0 only before that. A double since 00041, frozen exact at placement"
+        double      income_sub_total   "the marketplace's income breakdown (00065) - its subtotal, Shopee's Subtotal Pesanan, the order's Harga jual once set. Kept from its draft at create (the draft row as its DELETE RETURNING read it). NULL = none - CHECK orders_income_breakdown_whole with the two below"
+        double      income_total       "what the marketplace says it will pay out (00065) - Shopee's ESCROW_AMOUNT. income_sub_total + the deductions' amounts = it, checked at the push. NULL with the other two"
+        jsonb       income_deductions  "the breakdown's lines (00065) - an array of name, code, signed amount in the marketplace's order. NULL with the other two, an empty array = a breakdown with no line"
         text        order_external_ref_id "the MARKETPLACE'S own id for this order, verbatim; '' = none. Indexed with team_id for the statement lookup (00014). NOT unique — a duplicate is warned by the order form, never refused (a-duplicate-ref-is-warned-not-refused)"
         text        idempotency_key     "UK - the key the submit that created it minted (00035). NOT NULL, UNIQUE. Older dev rows filled as order:id. The key its stock take is filed under"
         bigint      transaction_id      "the inventory transaction its stock take wrote (00036) - no FK, another service's id. NULL = none recorded, no backfill"
@@ -626,6 +629,9 @@ erDiagram
         text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046. Searched with ILIKE through order_drafts_search_trgm_idx (00064)"
         bigint      shipment_channel_id "the courier as the app converted it or a person picked it (00044) - 0 = not known yet, allowed on a draft. Its own touched mark"
         double      platform_total "what the buyer paid on the platform, as pushed or typed (a double since 00041, kept as typed) (00022; marketplace_total until 00026). 0 allowed on a draft — Promote copies it, and refuses a 0"
+        double      income_sub_total  "the marketplace's income breakdown as the app last pushed it (00065) - its subtotal. Push writes the three whole, only when sent - never touched, OrderDraftUpdate does not take it. NULL = none - CHECK order_drafts_income_breakdown_whole with the two below"
+        double      income_total      "what the marketplace says it will pay out (00065) - subtotal + the deductions' amounts = it, else the push is refused. NULL with the other two"
+        jsonb       income_deductions "the lines (00065) - an array of name, code, signed amount in the marketplace's order. NULL with the other two. Create copies the three onto the order"
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
         text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique - searched with ILIKE through order_drafts_search_trgm_idx (00064)"
@@ -1155,6 +1161,23 @@ erDiagram
     draft that names a shop; one with no shop, or whose shop is gone, read `''`. The order form opened from the draft
     starts its Marketplace filter with it (the draft's shop's marketplace winning when they disagree). Not the order's:
     an order's marketplace is its shop's. No index: nothing reads drafts by it.
+- **The marketplace's income breakdown** *(00065, 2026-12-21)* — `income_sub_total`, `income_total` (`double
+  precision NULL`) and `income_deductions` (`jsonb NULL`) on BOTH `order_drafts` and `orders`: what the marketplace says
+  it will pay out for the order — its subtotal (Shopee's *Subtotal Pesanan*), each line it takes or adds as
+  `[{"name","code","amount"}]` in the marketplace's order (the amount SIGNED as given, exact), and the total
+  ([an-order-carries-its-marketplace-deductions](business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)).
+  - **All three NULL = no breakdown** — an order typed by hand, one from before `00065`, a file import, a marketplace not
+    read yet: today's behaviour, so nothing was backfilled. `CHECK <table>_income_breakdown_whole` keeps the three set
+    together; an empty array is a breakdown whose marketplace listed no line, never NULL.
+  - **Written** by `OrderDraftPush` only, whole, when the request sets `income_breakdown` (unset keeps the stored one),
+    after its check `sub_total + Σ amount = total` (`san_money.Equal` — a 4-place tolerance no CHECK can share); never a
+    touched field, and `OrderDraftUpdate` does not take it. `OrderCreate` with `order_draft_id` copies the three onto the
+    order from its draft's `DELETE … RETURNING`, in the order's transaction — the draft row as it stands when deleted.
+  - **Read** with the row (OrderDraftList / Detail, OrderList / Detail, Order Placed, `OrderSaleEventsOn`) — never
+    searched, filtered or joined, so the lines ride on the row rather than in a child table, and no index. Once set,
+    `income_sub_total` is the order's Harga jual
+    ([harga-jual-is-the-subtotal-when-the-order-has-its-deductions](business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions),
+    `Order.Sale()`).
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on

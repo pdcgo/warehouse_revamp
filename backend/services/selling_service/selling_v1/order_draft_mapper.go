@@ -195,6 +195,9 @@ func draftToProto(d *selling_service_models.OrderDraft) *sellingv1.OrderDraft {
 		Receipt: draftReceiptToProto(d),
 		// The marketplace the app read it on; UNSPECIFIED = not known. The order form's Marketplace starts with it.
 		Marketplace: san_marketplace.FromText(d.Marketplace),
+		// What the marketplace says it will pay out, as the app last pushed it; unset = none
+		// (an-order-carries-its-marketplace-deductions).
+		IncomeBreakdown: incomeToProto(d.IncomeSubTotal, d.IncomeTotal, d.IncomeDeductions),
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
@@ -20,7 +21,8 @@ var errDraftAlreadyPlaced = errors.New("this draft has already been turned into 
 //
 // THE ONE DOOR INTO `orders` (a-draft-becomes-an-order-through-order-create). The create form calls it, and so does the
 // draft page's Promote, with `order_draft_id`: the order is whatever the request says, and the draft is deleted in the
-// order's own transaction. The work itself is placeOrder (order_place.go).
+// order's own transaction — the order keeping, from the deleted row, the one thing no form carries: the marketplace's
+// income breakdown (an-order-carries-its-marketplace-deductions). The work itself is placeOrder (order_place.go).
 func (s *Service) OrderCreate(
 	ctx context.Context,
 	req *connect.Request[sellingv1.OrderCreateRequest],
@@ -119,18 +121,57 @@ func (s *Service) draftToFinish(
 	// INSIDE the order's transaction: a refused order (no stock, no fee rate) rolls this back too, and the draft is
 	// still there to fix and try again. ⚠ A delete that finds nothing means another Promote committed first — its
 	// row lock made this one wait, then the row was gone — so this order rolls back rather than become the second.
-	return func(tx *gorm.DB, _ *selling_service_models.Order) error {
+	return func(tx *gorm.DB, order *selling_service_models.Order) error {
+		// The delete RETURNS the draft's income breakdown (an-order-carries-its-marketplace-deductions) — the one thing
+		// the order takes from its draft rather than from the request: the marketplace's read, on no form. Read AS THE
+		// ROW STANDS WHEN IT IS DELETED, so a re-push landing between the page's read and this commit is the one kept,
+		// and a push holding the row makes this wait for it and then read its whole set.
+		var gone []selling_service_models.OrderDraft
+
 		res := tx.
+			Clauses(clause.Returning{Columns: []clause.Column{
+				{Name: "income_sub_total"},
+				{Name: "income_total"},
+				{Name: "income_deductions"},
+			}}).
 			Where("id = ?", draftID).
-			Delete(&selling_service_models.OrderDraft{})
+			Delete(&gone)
 		if res.Error != nil {
 			return dbError(res.Error)
 		}
 
-		if res.RowsAffected == 0 {
+		if res.RowsAffected == 0 || len(gone) == 0 {
 			return connect.NewError(connect.CodeAborted, errDraftAlreadyPlaced)
 		}
 
-		return nil
+		return keepDraftIncome(tx, order, &gone[0])
 	}, nil
+}
+
+// keepDraftIncome writes the finished draft's income breakdown onto its order — the row, in the order's transaction,
+// and the order in memory, which the create's answer and its Order Placed are built from. A draft with none leaves the
+// order with none (the three columns stay NULL).
+func keepDraftIncome(tx *gorm.DB, order *selling_service_models.Order, draft *selling_service_models.OrderDraft) error {
+	if draft.IncomeSubTotal == nil {
+		return nil
+	}
+
+	order.IncomeSubTotal = draft.IncomeSubTotal
+	order.IncomeTotal = draft.IncomeTotal
+	order.IncomeDeductions = draft.IncomeDeductions
+
+	err := tx.
+		Model(&selling_service_models.Order{}).
+		Where("id = ?", order.ID).
+		UpdateColumns(map[string]any{
+			"income_sub_total":  order.IncomeSubTotal,
+			"income_total":      order.IncomeTotal,
+			"income_deductions": order.IncomeDeductions,
+		}).
+		Error
+	if err != nil {
+		return dbError(err)
+	}
+
+	return nil
 }

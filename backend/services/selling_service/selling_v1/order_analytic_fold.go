@@ -102,7 +102,9 @@ func foldTarget(event *eventsv1.Event) foldMove {
 //
 // The DAY is the event's own instant as a Jakarta date — the placement, the cancel or the move
 // (a-fact-counts-on-the-day-it-happened). Everything else is read off the ORDER, which this service owns: its seller,
-// warehouse and creator, its frozen `total_cost` and its `platform_total` (a-total-is-the-total-cost) — none of which
+// warehouse and creator, its frozen `total_cost` and its SALE, its Harga jual (Order.Sale: the income breakdown's
+// `sub_total` where the order carries one, else `platform_total` —
+// harga-jual-is-the-subtotal-when-the-order-has-its-deductions; a-total-is-the-total-cost) — none of which
 // change after the order is placed, so reading them now is reading them then. A status move of Order status moves adds
 // the count alone, no money (moveFigures). Its SHOP can be fixed
 // (an-orders-shop-is-fixed-and-counted-on-the-day), so the move counts under the shop the order was in at the move
@@ -149,7 +151,7 @@ func (a *Analytic) fold(ctx context.Context, event *eventsv1.Event, target foldM
 
 		err := tx.
 			Select("id", "team_id", "shop_id", "warehouse_id", "created_by_user_id", "total_cost", "platform_total",
-				"warehouse_fee").
+				"income_sub_total", "warehouse_fee").
 			Where("id = ?", orderID).
 			Take(&order).
 			Error
@@ -175,7 +177,7 @@ func (a *Analytic) fold(ctx context.Context, event *eventsv1.Event, target foldM
 			return fmt.Errorf("order metrics: %s's shop at the move: %w", event.GetEventId(), err)
 		}
 
-		err = addToReport(tx, day, metric, &order, moveFigures(metric, order.TotalCost, order.PlatformTotal))
+		err = addToReport(tx, day, metric, &order, moveFigures(metric, order.TotalCost, order.Sale()))
 		if err != nil {
 			return fmt.Errorf("order metrics: %s into %s on %s: %w", event.GetEventId(), metric, day, err)
 		}
@@ -230,7 +232,7 @@ func (a *Analytic) foldShopFix(ctx context.Context, event *eventsv1.Event, fixed
 
 		err := tx.
 			Select("id", "team_id", "shop_id", "warehouse_id", "created_by_user_id", "total_cost", "platform_total",
-				"warehouse_fee").
+				"income_sub_total", "warehouse_fee").
 			Where("id = ?", fixed.GetOrderId()).
 			Take(&order).
 			Error
@@ -276,7 +278,7 @@ func addTheResolve(tx *gorm.DB, event *eventsv1.Event, day string, order *sellin
 	}
 
 	err = addToReport(tx, day, reportMovesDisputesResolved, order,
-		moveFigures(reportMovesDisputesResolved, order.TotalCost, order.PlatformTotal))
+		moveFigures(reportMovesDisputesResolved, order.TotalCost, order.Sale()))
 	if err != nil {
 		return fmt.Errorf("order metrics: %s into %s on %s: %w", event.GetEventId(), reportMovesDisputesResolved, day, err)
 	}

@@ -5,10 +5,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ── selling:all wants to record the supplier's solution — the checks behind docs/acceptances/inventory/restock.md ─────
 //
-// WHEN `resolve restock problem`, givens 33 and 34 here (36 and 37 in restock_selling_wants_to_resolve_more.spec.ts):
-//   33 (status: accepted · missing items · money refunded · operational account) — 10 × Rp 10.000 ordered, 8 in the box:
-//      2 missing, and the supplier pays the Rp 20.000 for them back.
-//   34 (status: accepted · broken items · goods resent) — 10 in the box, 2 of them broken: the supplier sends 2 again.
+// WHEN `resolve restock problem`, givens 73 and 75 here (79 and 82 in restock_selling_wants_to_resolve_more.spec.ts):
+//   73 (status: accepted · Product 1 10 pcs Rp 100.000 · missing items: 2 · money refunded Rp 20.000 · Account 1) —
+//      10 × Rp 10.000 ordered, 8 in the box: 2 missing, and the supplier pays the Rp 20.000 for them back.
+//   75 (status: accepted · broken items · goods resent) — 10 in the box, 2 of them broken: the supplier sends 2 again.
 //
 // BUILT by backlog #101 (the-restock-resolutions-prototype-is-accepted, a-restock-problem-is-settled-by-resolution-rows
 // and every 🔄 under it): the restock's page has a Resolusi section (a problem restock — Diterima with *Barang kurang* /
@@ -27,24 +27,23 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   - `solution shown in restock timeline` — the Riwayat row of kind `resolution`, naming the same refund.
 //   - `operational account balance increases by refund` — the paying account's balance on its page, + Rp 20.000.
 //   - `refund recorded in operational account history` — that account's line *Restock #N refund*.
-//   - `resent goods arrive as new restock` — ⚠ CONFLICT with a-suppliers-reshipping-comes-in-as-a-custom-shipment (owner,
-//     2026-11-20, "B" against the recommendation of a new linked restock): a supplier's reshipping arrives as an INBOUND
-//     CUSTOM SHIPMENT, not a new restock; the row comes from a 2026-11-16 discussion (restock.md's 📝 note), not a
-//     decision. So it is its OWN test (selling:owner — one role is enough for a conflict check), whose then looks for
-//     the new restock the row expects and is marked test.fail with the conflict; beside it the owner's test proves
-//     what IS built as `regression: resent goods arrive as an inbound parcel` — the Kirim Ulang parcel exists, is linked
-//     from the resolution row, and is on the warehouse's Restok Masuk (on its way; its Tiba / Terima are
-//     custom_shipments_*'s to drive).
+//   - `⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment: resent goods arrive as an inbound parcel,
+//     linked from the resolution and on its way in the warehouse's restock list` (75 — #502 reworded the old *resent
+//     goods arrive as new restock* to the owner's decision, so its test.fail CONFLICT test went) — the Kirim Ulang
+//     parcel exists, the resolution row links it, and it is on the warehouse's Restok Masuk on its way (its Tiba / Terima
+//     are custom_shipments_*'s to drive). The step's title is the row's text as the marker strips it: the link's tag
+//     becomes a space, hence ` : ` after the decision's name.
 test.describe("resolve restock problem", () => {
   test.describe.configure({ timeout: 150_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const SERVICE = "inventory.v1.RestockRequestService";
   const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
-  const COND_REFUND = "status: accepted · missing items · money refunded · operational account";
+  // Each given's case as its row writes it — the marker finds a test by it (`(…)` in the title).
+  const COND_REFUND = "status: accepted · Product 1 10 pcs Rp 100.000 · missing items: 2 · money refunded Rp 20.000 · Account 1";
   const COND_RESENT = "status: accepted · broken items · goods resent";
-  const CONFLICT =
-    "conflict: a-suppliers-reshipping-comes-in-as-a-custom-shipment — resent goods arrive as an inbound parcel, not a new restock";
+  const THEN_RESENT =
+    "then: ⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment : resent goods arrive as an inbound parcel, linked from the resolution and on its way in the warehouse's restock list";
 
   const ORDERED = 10;
   const TOTAL = 100_000; // Rp 10.000 a unit
@@ -55,9 +54,9 @@ test.describe("resolve restock problem", () => {
   const ACCEPTED = 2;
   const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
-  // One restock (and one paying account) per role and given; `B-new` is the conflict test's own.
+  // One restock (and one paying account) per role and given.
   const REFUND_KEYS = ROLES.map((r) => `A-${r.key}`);
-  const RESENT_KEYS = [...ROLES.map((r) => `B-${r.key}`), "B-new"];
+  const RESENT_KEYS = ROLES.map((r) => `B-${r.key}`);
 
   const username = (key: string) => `e2erv${key}${SUFFIX}`;
   const STAFF = `e2ervwh${SUFFIX}`;
@@ -126,7 +125,7 @@ test.describe("resolve restock problem", () => {
       const accountId = String(created.account.id);
       ground.accounts[k] = { id: accountId, name };
 
-      // GIVEN — raised for 10 × Rp 10.000 from that account, and counted in by the warehouse: 33 short by 2, 34 whole
+      // GIVEN — raised for 10 × Rp 10.000 from that account, and counted in by the warehouse: 73 short by 2, 75 whole
       // with 2 broken (Terima puts Barang kurang / Barang rusak on).
       const raised = await api(page, `${SERVICE}/RestockRequestCreate`, {
         teamId: ground.team,
@@ -243,7 +242,7 @@ test.describe("resolve restock problem", () => {
 
   const resolutionRows = (page: Page) => page.locator("[data-testid^='resolution-row-'][data-type]");
 
-  // ── 33: missing items, money refunded ──────────────────────────────────────────────────────────────────────────────
+  // ── 73: missing items, money refunded ──────────────────────────────────────────────────────────────────────────────
   test.describe(`selling:all wants to record the supplier's solution (${COND_REFUND})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve restock problem (${COND_REFUND})`, async ({ page }) => {
@@ -303,7 +302,7 @@ test.describe("resolve restock problem", () => {
     }
   });
 
-  // ── 34: broken items, goods resent ─────────────────────────────────────────────────────────────────────────────────
+  // ── 75: broken items, goods resent ─────────────────────────────────────────────────────────────────────────────────
   test.describe(`selling:all wants to record the supplier's solution (${COND_RESENT})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve restock problem (${COND_RESENT})`, async ({ page }) => {
@@ -331,9 +330,9 @@ test.describe("resolve restock problem", () => {
           await expect.soft(page.getByTestId(`${prefix}-when`)).toContainText(username(r.key));
           await expect.soft(resolutionRows(page)).toHaveCount(1);
         });
-        // What IS built for the goods sent again (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the parcel exists,
-        // the row links it, and its warehouse has it on its way.
-        await test.step("regression: resent goods arrive as an inbound parcel", async () => {
+        // The goods sent again (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the parcel exists, the resolution
+        // row links it, and its warehouse has it on its way on its restock list.
+        await test.step(THEN_RESENT, async () => {
           await page.getByTestId(`${prefix}-parcel-link`).click();
           await expect.soft(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${sent.parcel}$`));
           await expect.soft(page.getByTestId("inbound-title")).toContainText(`#${sent.parcel}`);
@@ -350,29 +349,5 @@ test.describe("resolve restock problem", () => {
         });
       });
     }
-
-    // ⚠ CONFLICT — its own test (test.fail flips a whole test): the row expects a new restock; the owner decided an
-    // inbound custom shipment. The then looks for the new restock on the team's list.
-    test(`selling:owner resolve restock problem (${COND_RESENT}): resent goods arrive as new restock`, async ({ page }) => {
-      test.fail(true, CONFLICT);
-      const id = ground.restocks["B-new"];
-      const rows = page.locator('[data-testid^="restock-row-"]');
-
-      await signIn(page, username("own"));
-      await page.goto("/inventories/restock");
-      await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible();
-      const before = await rows.count();
-
-      const sent = await recordReshipping(page, id, BROKEN, "B-new", `supplier kirim ulang new ${SUFFIX}`);
-      await expect(page.getByTestId(`resolution-row-${sent.resolution}`)).toHaveAttribute("data-type", "RESHIPPING");
-
-      await test.step("then: resent goods arrive as new restock", async () => {
-        await expect(async () => {
-          await page.goto("/inventories/restock");
-          await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible({ timeout: 3_000 });
-          expect(await rows.count()).toBe(before + 1);
-        }).toPass({ timeout: 15_000 });
-      });
-    });
   });
 });

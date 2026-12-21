@@ -31,7 +31,8 @@ type OrderCreatedMetric struct {
 	CreatedCount int64 `protobuf:"varint,1,opt,name=created_count,json=createdCount,proto3" json:"created_count,omitempty"`
 	// Σ their `total_cost`. Unset for a warehouse.
 	CreatedTotal *float64 `protobuf:"fixed64,2,opt,name=created_total,json=createdTotal,proto3,oneof" json:"created_total,omitempty"`
-	// Σ their `platform_total`. Unset for a warehouse.
+	// Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+	// (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
 	MpTotal       *float64 `protobuf:"fixed64,3,opt,name=mp_total,json=mpTotal,proto3,oneof" json:"mp_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -185,7 +186,8 @@ type OrderCancelMetric struct {
 	CancelCount int64 `protobuf:"varint,1,opt,name=cancel_count,json=cancelCount,proto3" json:"cancel_count,omitempty"`
 	// Σ their `total_cost`. Unset for a warehouse.
 	CancelTotal *float64 `protobuf:"fixed64,2,opt,name=cancel_total,json=cancelTotal,proto3,oneof" json:"cancel_total,omitempty"`
-	// Σ their `platform_total`. Unset for a warehouse.
+	// Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+	// (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
 	MpTotal       *float64 `protobuf:"fixed64,3,opt,name=mp_total,json=mpTotal,proto3,oneof" json:"mp_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -339,7 +341,8 @@ type OrderReturnCreatedMetric struct {
 	ReturnCreatedCount int64 `protobuf:"varint,1,opt,name=return_created_count,json=returnCreatedCount,proto3" json:"return_created_count,omitempty"`
 	// Σ their `total_cost`. Unset for a warehouse.
 	ReturnCreatedTotal *float64 `protobuf:"fixed64,2,opt,name=return_created_total,json=returnCreatedTotal,proto3,oneof" json:"return_created_total,omitempty"`
-	// Σ their `platform_total`. Unset for a warehouse.
+	// Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+	// (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
 	ReturnCreatedMpTotal *float64 `protobuf:"fixed64,3,opt,name=return_created_mp_total,json=returnCreatedMpTotal,proto3,oneof" json:"return_created_mp_total,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -493,7 +496,8 @@ type OrderReturnArrivedMetric struct {
 	ReturnArrivedCount int64 `protobuf:"varint,1,opt,name=return_arrived_count,json=returnArrivedCount,proto3" json:"return_arrived_count,omitempty"`
 	// Σ their `total_cost`. Unset for a warehouse.
 	ReturnArrivedTotal *float64 `protobuf:"fixed64,2,opt,name=return_arrived_total,json=returnArrivedTotal,proto3,oneof" json:"return_arrived_total,omitempty"`
-	// Σ their `platform_total`. Unset for a warehouse.
+	// Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+	// (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
 	ReturnArrivedMpTotal *float64 `protobuf:"fixed64,3,opt,name=return_arrived_mp_total,json=returnArrivedMpTotal,proto3,oneof" json:"return_arrived_mp_total,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -647,7 +651,8 @@ type OrderLostCreatedMetric struct {
 	LostCreatedCount int64 `protobuf:"varint,1,opt,name=lost_created_count,json=lostCreatedCount,proto3" json:"lost_created_count,omitempty"`
 	// Σ their `total_cost`. Unset for a warehouse.
 	LostCreatedTotal *float64 `protobuf:"fixed64,2,opt,name=lost_created_total,json=lostCreatedTotal,proto3,oneof" json:"lost_created_total,omitempty"`
-	// Σ their `platform_total`. Unset for a warehouse.
+	// Σ each order's Harga jual — `sub_total` where it carries its breakdown, else `platform_total`
+	// (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Unset for a warehouse.
 	LostCreatedMpTotal *float64 `protobuf:"fixed64,3,opt,name=lost_created_mp_total,json=lostCreatedMpTotal,proto3,oneof" json:"lost_created_mp_total,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache

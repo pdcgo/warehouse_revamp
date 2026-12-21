@@ -4277,6 +4277,8 @@ The two are never mixed ([the-total-is-ours-the-platform-total-is-theirs](#the-t
 
 ✅ Built 2026-11-05 — `ORDER_ROW_SORT_TOTAL` → `total_cost`, new `ORDER_ROW_SORT_PLATFORM_TOTAL` → `platform_total`, each with `id` as the tie-break in the same direction (`selling_v1/list_slices.go` `orderOrderClause`); tests `order_list_sort_test.go`; perf [OrderList.md](../../../audits/services/selling_service/performances/OrderList.md) finding 3 (root 37 ms, unchanged). No screen offers sorting orders today, so nothing on screen changed.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): for an order that carries its marketplace breakdown, *Platform total* (`ORDER_ROW_SORT_PLATFORM_TOTAL`) sorts by its Harga jual, `sub_total`; an order without one still sorts by `platform_total`. Built by #495 (`selling_v1/list_slices.go` through `orderSale`). *Total* is unchanged.
+
 ---
 
 ## every-ledger-moves-to-double-rounded-when-frozen

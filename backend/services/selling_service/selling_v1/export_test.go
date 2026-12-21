@@ -46,3 +46,22 @@ var (
 // UnboxingWarning is the one sentence OrderLabels stamps with `unboxing_warning` on — read by the tests from the one
 // constant that holds it (the-unboxing-warning-is-one-sentence-on-each-label), never typed again.
 const UnboxingWarning = unboxingWarning
+
+// SetOrderSaleSQL swaps the order's sale expression (orderSaleSQL, `%[1]s` = the orders row's qualifier) until the test
+// ends — the perf audit times OrderStat, the PLATFORM_TOTAL sort and the re-fold under the previous `platform_total`
+// on the same seed. "" puts the built one back.
+func SetOrderSaleSQL(t interface{ Cleanup(func()) }, sql string) {
+	was := orderSaleSQL
+
+	orderSaleSQL = builtOrderSaleSQL
+	if sql != "" {
+		orderSaleSQL = sql
+	}
+
+	t.Cleanup(func() {
+		orderSaleSQL = was
+	})
+}
+
+// builtOrderSaleSQL is orderSaleSQL as built, kept before any test swaps it.
+var builtOrderSaleSQL = orderSaleSQL

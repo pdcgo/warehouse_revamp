@@ -589,6 +589,9 @@ func (s *Service) placeOrder(
 				// The key the order and its take are filed under, and the take's inventory transaction.
 				IdempotencyKey: order.IdempotencyKey,
 				TransactionId:  take.TransactionID,
+				// What the marketplace says it will pay out, as the order keeps it from its draft; unset = none
+				// (an-order-carries-its-marketplace-deductions). Settlement opens the account on its sub_total.
+				IncomeBreakdown: incomeToEvent(&order),
 			},
 		},
 	})

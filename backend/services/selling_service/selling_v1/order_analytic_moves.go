@@ -101,14 +101,16 @@ func isMoveReport(report string) bool {
 	return moveStatusOf(report) != ""
 }
 
-// moveFigures is what ONE move adds to its row: the order, and — on the five — its frozen `total_cost` and its
-// `platform_total` (a-total-is-the-total-cost). A status move is a count alone.
-func moveFigures(report string, totalCost, platformTotal float64) selling_service_models.OrderMetricColumns {
+// moveFigures is what ONE move adds to its row: the order, and — on the five — its frozen `total_cost` and its sale, its
+// Harga jual (Order.Sale / orderSale: the breakdown's `sub_total`, else `platform_total`;
+// harga-jual-is-the-subtotal-when-the-order-has-its-deductions, a-total-is-the-total-cost). A status move is a count
+// alone.
+func moveFigures(report string, totalCost, sale float64) selling_service_models.OrderMetricColumns {
 	if isMoveReport(report) {
 		return selling_service_models.OrderMetricColumns{OrderCount: 1}
 	}
 
-	return selling_service_models.OrderMetricColumns{OrderCount: 1, Total: totalCost, MpTotal: platformTotal}
+	return selling_service_models.OrderMetricColumns{OrderCount: 1, Total: totalCost, MpTotal: sale}
 }
 
 // afterThePlacementSQL is true of a timeline row (alias %[1]s) that is NOT the order's first status row. The

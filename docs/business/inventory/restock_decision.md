@@ -1656,6 +1656,8 @@ flowchart LR
 
 🔄 *(2026-11-20)* **The restock's history keeps every settle and reopen** — owner *"A"* ([the-restock-resolutions-prototype-is-accepted](../../technical/frontend/restock_decision.md#the-restock-resolutions-prototype-is-accepted) 🔄): each resolution, each *Tandai Selesai* and each reopen by a short or broken reshipping is written into the restock's history as it happens, so a restock settled, reopened and settled again shows all three.
 
+🔄 *(2026-12-21)* **The ⚠ on the checklist's row is closed.** Owner *"A"*, as recommended (backlog #502 — keep the decisions, reword the rows that go against them): the then *"restock stays listed with 2 missing left"* (row 37 above, given 82 of [inventory/restock.md](../../acceptances/inventory/restock.md#resolve) today) now reads *⛔ replaced by this rule: restock stays on the problem list with its 5 missing until the seller marks it settled*, ⬜ until the tester's spec checks the new words; the given keeps its *2 not settled yet*. The section's 📝 note no longer says a restock leaves the problem list once every unit is covered.
+
 ---
 
 ## the-supplier-popup-points-to-create-supplier-when-none-exists

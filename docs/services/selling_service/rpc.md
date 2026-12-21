@@ -865,6 +865,31 @@ with the frozen money — `goods_cost` (`cogs` until 2026-10-23, same field numb
 (`marketplace_total`, same number); `revenue` (the dropped `total`) and `shipping_cost` are reserved, neither had a
 consumer. `liability_service` consumes it and charges the order's fees; settlement opens the sale from `platform_total`.
 
+**It carries the order's marketplace income breakdown** (`OrderPlacedIncome income_breakdown = 16` — `sub_total`,
+`deductions[]` of `OrderPlacedIncomeDeduction {name, code, amount}`, `total`; selling `00065`,
+[an-order-carries-its-marketplace-deductions](../../business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)):
+set from the order when it has one — the figures and the order of lines its row holds, kept from its draft —, unset when
+it has none. `OrderSaleEventsOn`'s replay body carries it from the row the same way. `event.proto` imports no service's
+proto, so the two messages copy selling's `OrderIncomeBreakdown` / `OrderIncomeDeduction`. supplier_service's sales fold
+values the order at its `sub_total` when it carries one
+([Penjualan](../supplier_service/rpc.md#penjualan--a-fold-of-order-placed-and-order-cancelled)); settlement opening the
+account on `sub_total` and posting each deduction as its own row is a later card
+([the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)).
+
+**Harga jual where the server sums or sorts an order**
+([harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions),
+#495): an order's sale is its `income_sub_total` when it carries a breakdown, else its `platform_total` —
+`selling_service_models.Order.Sale()` in Go, and ONE SQL expression, `orderSaleSQL` (`selling_v1/order_sale.go`,
+`COALESCE(income_sub_total, platform_total)`), never re-typed per query. Read by `OrderStat` (`value`, `mp_value`,
+`revenue_30d` and the margin's measurable test), the `OrderList` sort `ORDER_ROW_SORT_PLATFORM_TOTAL` (name and number
+kept), the order metrics' `mp_total` (the fold, a shop fix's rows, the day re-fold's two reads) and supplier_service's
+Penjualan (`orderSaleOf`, off `OrderPlaced`). A per-row figure — `Order.platform_total` on the wire, the export's
+Platform total column — stays what the buyer paid; an order without a breakdown reads exactly as before. Cost
+(`TestPerf_OrderSale_*`, one process, `platform_total` vs the expression, old → new → new → old): OrderStat team 50k
+126 / 121 → 131 / 129 ms, root 271 / 267 → 316 / 320 ms (JIT compiling the extra expressions —
+[OrderStat.md](../../../audits/services/selling_service/performances/OrderStat.md) finding 2), the sort and the re-fold
+within noise.
+
 **`platform_total` is a double, frozen exact at placement** (selling 00041, 2026-11-06,
 [every-ledger-moves-to-double-rounded-when-frozen](../../business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)):
 `orders.platform_total`, `order_drafts.platform_total` and `order_daily_reports.mp_total` are `double precision`; the wire's
@@ -948,7 +973,7 @@ sequenceDiagram
 | --- | --- |
 | the subscriptions | `selling-order-fold-placed` (order-placed), `selling-order-fold-cancelled` (order-cancelled), `selling-order-fold-moved` (order-status-changed), `selling-order-fold-return-accepted` (order-return-accepted — Return Arrived, since `return_completed` is the accept's own event), `selling-order-fold-shop-changed` (order-shop-changed — a fix of the order's shop, [below](#an-orders-shop-is-fixed--ordershopupdate-2026-11-18)) — each its OWN subscription on a topic liability and settlement also read |
 | the day | the event's `occurred_at` as a Jakarta date — the placement, the cancel, the move's timeline row ([a-fact-counts-on-the-day-it-happened](../../business/order/order_statistic_metric_decision.md#a-fact-counts-on-the-day-it-happened)) |
-| the row | (day, metric, seller, shop, warehouse, creator) += 1 order, its `total_cost`, its `platform_total`, read off the order — the shop being the one the order was in AT the move (`shopAsOf`: the from-shop of the first `order_shop_changes` row after the move's timeline row, else the order's shop now), so a late event or a re-fold never files a past move under a shop the order only moved to later |
+| the row | (day, metric, seller, shop, warehouse, creator) += 1 order, its `total_cost`, its sale — Harga jual: `income_sub_total` when the order carries its breakdown, else `platform_total` (`Order.Sale`, [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions)) — read off the order — the shop being the one the order was in AT the move (`shopAsOf`: the from-shop of the first `order_shop_changes` row after the move's timeline row, else the order's shop now), so a late event or a re-fold never files a past move under a shop the order only moved to later |
 | Warehouse Fee | a sixth `metric` value, `warehouse_fee` (00038), written by the SAME claim: a placement adds +1 and the order's frozen `warehouse_fee` to the placement day's fee row, a cancel −1 and the fee to the CANCEL day's row ([a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day](../../business/analytic/rpc_provide_decision.md#a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day)) — an earlier day is never re-folded, so a period can read negative. `order_count` = Fee transactions, `total` = Fee amount, `mp_total` 0. An order with no fee writes no fee row. The keys and filters are the order metrics' ([warehouse-fee-groups-like-the-order-metrics](../../business/analytic/rpc_provide_decision.md#warehouse-fee-groups-like-the-order-metrics)); `amount` is set for a warehouse ([a-warehouse-sees-its-own-fee-amount](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-its-own-fee-amount), `orderMetric.warehouseMoney`). Why a metric row and not a column: the signed row reuses every read (search, fill, summary, sort) unchanged, where a column on `created`/`cancelled` would need a cross-row net in each. The fee row is always the transaction's second report lock, so a placement and a cancel meeting on it queue (raced ×10, 0 deadlocks) |
 | Order status moves | ONE metric, eight COUNTS, each its own `metric` value (00052, 00053): a move INTO processed → `moves_confirmed`, INTO pending → `moves_back_to_pending` (only from processed or packed — the placement publishes OrderPlaced, never this), packed → `moves_packed` (was `moves_picked` until selling 00057, [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)), shipping → `moves_handed_over`, shipped → `moves_shipped`, problem → `moves_problem`, completed → `moves_completed` (a resolve from problem too) — named by where the order went ([the-order-metric-ids-name-what-moved](../../business/order/order_statistic_metric_decision.md#the-order-metric-ids-name-what-moved)) — and **Disputes resolved** (2026-11-20, [the-order-status-moves-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-order-status-moves-prototype-is-accepted)'s 🔄 line): a resolve, problem → completed, ALSO +1 `moves_disputes_resolved` (00053) on the same day under the same keys, its `moves_completed` counted as before. A resolve is told from the order's TIMELINE — a row into completed whose previous status row is problem (`resolveSQL`) — by the fold (`addTheResolve`, one indexed read, rows into completed only, its second row after the Completed one in `metricLockRank`), the re-fold (`dayMoves`' `resolve` column, its claim kept as `problem → completed`) and a shop fix's counts alike. Folded from `OrderStatusChanged` by the same claim and row as the five, on the move's own day, under the order's creator, never the person who moved it; `order_count` +1, `total` and `mp_total` 0 — no money field (`selling_v1/order_analytic_moves.go`, `moveFigures`). The reads serve it with the five's machinery: `orderMetric.reports` lists its eight values, each proto field reads its own value's `order_count` (`metricField`), the search ranks by the sorted count's rows (`sumSQL`, a `FILTER (WHERE r.metric = …)`) over every key with any move, and the headline is the sum of its rows. A warehouse reads every count of the orders it ships ([a-warehouse-reads-the-orders-it-ships](../../business/order/order_statistic_metric_decision.md#a-warehouse-reads-the-orders-it-ships)) — pinned on the Go response (`TestOrderMovesData_EachReaderReadsItsOwn`); another team none. Counted from the fold onward ([the-order-metrics-count-from-the-fold-onward](../../business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward)): a move made before 00052 has no row Cost (`order_analytic_perf_test.go`, `-tags perfaudit`, 2026-11-19): the seed widened from 120 450 to 260 975 report rows (a year × 13 metric values); every read stays 1–2 queries, the moves' search over a warehouse's year 25.8 ms (48 545 rows by `order_daily_reports_warehouse_idx`), the heaviest read root's summary of all seven metrics 49.5 ms (was 33.5 ms for six over 120 450) — not heavy, no index added. The re-fold dry run over 20 000 orders, 40 000 moves and 2 000 fixes: 15.4 s, 42 012 queries — unchanged per order. After Disputes resolved (2026-11-20): the seed 281 050 rows (14 values), every read 1–2 queries, root's summary × 7 47.8 ms (49.6 ms before, same machine), the new rank of a seller's shops by disputes resolved over a year 8.2 ms; the re-fold of a day with no completes 13.49 → 13.65 s (42 012 queries both — the `CASE` keeps the lookup off other rows); a day of 20 000 completes, 15 000 of them resolves (`TestPerf_OrderMovesResolve_DayRefold`): 25.2 s, 75 013 queries (the dry run's per-move claim, as before), the resolve lookup an index scan of `order_timeline_logs_order_idx` ≈ 0.003 ms × 20 000 inside a 1.03 s day read — not heavy, no index added |
 | a redelivery | the claim is the write: a second claim finds the row and folds nothing. Raced 40/40 |
@@ -1042,6 +1067,9 @@ sequenceDiagram
     participant DB as order_drafts
 
     App->>D: OrderDraftPush — source, external_id, scraped text
+    opt income_breakdown sent
+        D->>D: sub_total + Σ amount = total? (san_money.Equal) — else InvalidArgument naming the three, nothing written
+    end
     D->>DB: SELECT ... FOR UPDATE on (team_id, source, external_id)
     alt no such draft
         D->>DB: INSERT — nothing is touched yet, so every field is taken
@@ -1087,6 +1115,22 @@ person's edit — no touched mark, and `OrderDraftUpdate` does not take it — s
 yield to. Push, `OrderDraftUpdate`, Detail and List answer it (`UNSPECIFIED` = not known). The order form opened from a
 draft starts its Marketplace filter with it; when the draft names a shop, with that shop's (read off the shop lists
 ShopSelect reads), so a seeded shop is never cleared by a marketplace that disagrees with it.
+
+**The marketplace's income breakdown** (`OrderIncomeBreakdown income_breakdown = 20` on the push, JSON
+`incomeBreakdown`; `OrderDraft.income_breakdown` 29; selling `00065`,
+[an-order-carries-its-marketplace-deductions](../../business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)):
+what the marketplace says it will pay out for the order — `subTotal` (Shopee's *Subtotal Pesanan*), `deductions[]`
+(`name` — the marketplace's own words, `code` — its own code, `""` when none, `amount` SIGNED as given: a fee −, a voucher
+or shipping line +) and `total` (*(Estimasi) Total Penghasilan*). Validation: `sub_total > 0`, every figure finite, at
+most 50 lines, a name 1–200 characters, a code up to 64. The handler then checks **`sub_total + Σ amount = total`** with
+`san_money.Equal` (never `==`, never rounded): a breakdown that does not add up — or a line whose name is only spaces —
+refuses the WHOLE push (`InvalidArgument`, its words naming the subtotal, the deductions' sum, what they make and the
+total) and writes nothing; the extension runs the same check first and pushes without the breakdown when it fails.
+⚠ **By presence, as the marketplace:** left out = the draft keeps its breakdown (a new draft starts with none); sent =
+written WHOLE — subtotal, total and every line from that one push, in the same UPDATE as the draft's other fields, names
+and codes trimmed, the lines in the marketplace's order. The marketplace's read, never a person's edit: no touched mark,
+and `OrderDraftUpdate` does not take it. Push, `OrderDraftUpdate`, Detail and List answer it (unset = none). The order
+created from the draft keeps it — see [A draft becomes an order](#a-draft-becomes-an-order--ordercreate-with-order_draft_id).
 
 > ⚠ **Changed 2026-10-23** (selling `00026`/`00027`). `marketplaceTotal` was renamed **`platformTotal`** (same field
 > number 15, so a binary-protobuf client is unaffected) and `shippingCost` (10) was **dropped** — a draft carries no
@@ -1256,7 +1300,10 @@ sequenceDiagram
     rect rgb(240, 240, 240)
         Note over S,I: one transaction
         S->>S: INSERT the order header
-        S->>S: DELETE the draft — nothing deleted means another Promote won, so roll back
+        S->>S: DELETE the draft RETURNING its income breakdown — nothing deleted means another Promote won, so roll back
+        opt the deleted row carried a breakdown
+            S->>S: UPDATE the order with it — the three columns, as the row stood when deleted
+        end
         S->>I: OrderTransactionCreate — the order's lines leave the warehouse
         I-->>S: each line's cost, cost with markup, markup and total
         S->>S: INSERT the lines with that money only
@@ -1276,6 +1323,16 @@ Promote sends them. The marketplace REF is the draft's `external_id`, seeded the
 `external_id` is a minted `form-…` id, so its ref is typed
 ([an-order-ref-is-required-by-the-rpc](../../business/order/context_decision.md#an-order-ref-is-required-by-the-rpc)).
 The catalogue label (`product_code`, `name`) is the page's, from the products it mapped.
+
+**The one exception: the marketplace's income breakdown comes from the draft's ROW** (selling `00065`,
+[an-order-carries-its-marketplace-deductions](../../business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions);
+`OrderCreateRequest.order_draft_id`'s comment names it). It is the marketplace's read and sits on no form, so the
+draft's `DELETE … RETURNING income_sub_total, income_total, income_deductions` hands it to the order, which writes the
+three columns in the same transaction (`keepDraftIncome`, `order_create.go`) and carries it in its answer and its Order
+Placed. It is read **as the row stands when deleted**: a re-push landing between the page's read and the commit is the
+one kept — a push holding the row makes the DELETE wait and then return the pushed set; a DELETE first makes the push
+wait, find no draft and start a new one (`TestInterleave_OrderIncome_TheCreateTakesTheRowAsItStandsWhenDeleted`). A draft
+without one, a typed order and a file import leave the order with none (the three columns NULL).
 
 **One transaction, and one order per draft.** `orders` and `order_drafts` are the same service in the same database,
 so the order is written and the draft deleted together (`placeOrder`'s `inTx`). A refused order — no stock, no fee
@@ -1894,7 +1951,7 @@ a list with no tag picked pays one more statement for the page's tags.
 
 | | |
 | --- | --- |
-| **the two sorts** ([the-total-sort-is-ours-and-the-platform-total-sorts-apart](../../business/order/context_decision.md#the-total-sort-is-ours-and-the-platform-total-sorts-apart)) | `ORDER_ROW_SORT_TOTAL` orders by `total_cost` (goods cost + warehouse fee — what the order cost the seller); the new `ORDER_ROW_SORT_PLATFORM_TOTAL` by `platform_total` (what the buyer paid). Each `… <dir>, id <dir>`, so equal figures keep one stable order across pages. The column comes from a closed set in `orderOrderClause` (`list_slices.go`), never from input. Before this the TOTAL sort named a `total` column that 00027 had replaced. No screen offers sorting today |
+| **the two sorts** ([the-total-sort-is-ours-and-the-platform-total-sorts-apart](../../business/order/context_decision.md#the-total-sort-is-ours-and-the-platform-total-sorts-apart)) | `ORDER_ROW_SORT_TOTAL` orders by `total_cost` (goods cost + warehouse fee — what the order cost the seller); the new `ORDER_ROW_SORT_PLATFORM_TOTAL` by the order's sale, its Harga jual — `income_sub_total` when the order carries its breakdown, else `platform_total`, what the buyer paid (`orderSaleSQL`, since #495: [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions); name and number kept). Each `… <dir>, id <dir>`, so equal figures keep one stable order across pages. The column comes from a closed set in `orderOrderClause` (`list_slices.go`), never from input. Before this the TOTAL sort named a `total` column that 00027 had replaced. No screen offers sorting today |
 | **settlement not opened** ([a-missing-account-is-found-by-its-opened-at](../../business/settlement/context_decision.md#a-missing-account-is-found-by-its-opened-at)) | `OrderListFilter.settlement_not_opened` → `settlement_opened_at IS NULL` in `scopedOrders`, so OrderStat (`OrderStatFilter.settlement_not_opened`) and OrderExport read the same set. Served by the partial index `orders_settlement_not_opened_idx` (00040). Each row carries `settlement_opened_at_unix` (0 = not yet). The screen's filter and badge are a Storybook prototype awaiting the owner (`SellerOrdersPage settlementMissingPrototype`) |
 | **who stamps it** | settlement, in-process, after a committed `initial_total` — `selling_v1.SettlementOpened(order, at)`: one `UPDATE … WHERE settlement_opened_at IS NULL`, so the first opening wins and an unknown order is no error. Not an RPC: no browser may claim an account opened. Seam and flow: [settlement rpc.md](../settlement_service/rpc.md#order_service--settlement_service-cross-service-by-event) |
 

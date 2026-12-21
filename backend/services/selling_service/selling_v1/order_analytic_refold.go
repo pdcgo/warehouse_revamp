@@ -128,8 +128,10 @@ type refoldMove struct {
 	WarehouseID uint64
 	UserID      uint64
 	TotalCost   float64
-	MpTotal     float64
-	Fee         *float64
+	// The order's sale, its Harga jual (orderSale — harga-jual-is-the-subtotal-when-the-order-has-its-deductions), read
+	// as `mp_total`: the figure the fold adds (Order.Sale).
+	MpTotal float64
+	Fee     *float64
 	// Resolve is a move into completed straight from problem (resolveSQL): counted as a Completed AND a Disputes resolved.
 	Resolve bool
 	Claimed bool
@@ -288,7 +290,7 @@ func refoldOrderDay(tx *gorm.DB, in OrderDayRefoldInput, start time.Time) (Order
 
 		key := refoldKey{Metric: move.Metric, ShopID: move.ShopID, WarehouseID: move.WarehouseID, UserID: move.UserID}
 
-		// The fold's own sum: one order, its total_cost and its platform_total — a status move its count alone…
+		// The fold's own sum: one order, its total_cost and its sale (MpTotal, orderSale) — a status move its count alone…
 		add(key, moveFigures(move.Metric, move.TotalCost, move.MpTotal))
 
 		// …a resolve's second count beside its Completed, by the fold's own rule (addTheResolve)…
@@ -317,6 +319,8 @@ func refoldOrderDay(tx *gorm.DB, in OrderDayRefoldInput, start time.Time) (Order
 
 		result.Counted++
 
+		// The fix's MpTotal is already the order's sale (orderSale), so it stands in for what the buyer paid here and
+		// Order.Sale — no breakdown on this copy — reads it straight back: the fold's own figure.
 		order := selling_service_models.Order{TotalCost: fix.TotalCost, PlatformTotal: fix.MpTotal, WarehouseFee: fix.Fee}
 		counts := shopMoveCounts{
 			Cancelled: fix.Cancelled, ReturnCreated: fix.ReturnCreated, ReturnArrived: fix.ReturnArrived,
@@ -455,7 +459,7 @@ SELECT m.event_id, m.metric, m.order_id, m.log_id, m.at, m.resolve,
        COALESCE((SELECT c.from_shop_id FROM order_shop_changes c
                  WHERE c.order_id = m.order_id AND c.timeline_log_id > m.log_id
                  ORDER BY c.timeline_log_id LIMIT 1), o.shop_id) AS shop_id,
-       o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, o.platform_total AS mp_total,
+       o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, `+orderSale("o")+` AS mp_total,
        o.warehouse_fee AS fee,
        EXISTS (SELECT 1 FROM order_event_logs e WHERE e.id = m.event_id) AS claimed,
        m.at < NOW() - CAST(@inflight AS interval) AS old
@@ -487,7 +491,7 @@ type refoldShopFix struct {
 	WarehouseID   uint64
 	UserID        uint64
 	TotalCost     float64
-	MpTotal       float64
+	MpTotal       float64 // the order's sale, its Harga jual (orderSale), as refoldMove's
 	Fee           *float64
 	Cancelled     int64
 	ReturnCreated int64
@@ -516,7 +520,7 @@ func dayShopFixes(tx *gorm.DB, teamID uint64, start time.Time) ([]refoldShopFix,
 		Raw(`
 SELECT 'order-shop-changed:' || c.id AS event_id, c.id AS change_id, c.order_id, c.timeline_log_id AS log_id,
        c.created_at AS at, c.from_shop_id, c.to_shop_id, c.actor_id, c.is_override,
-       o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, o.platform_total AS mp_total,
+       o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, `+orderSale("o")+` AS mp_total,
        o.warehouse_fee AS fee,
        before.cancelled, before.return_created, before.return_arrived, before.lost_created,
        before.confirmed, before.back_to_pending, before.packed, before.handed_over, before.shipped, before.problem,

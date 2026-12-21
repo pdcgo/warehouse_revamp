@@ -54,6 +54,15 @@ type OrderDraft struct {
 	// what the buyer paid. A draft carries no shipping money (00027, an-order-records-no-shipping-cost).
 	PlatformTotal float64
 
+	// WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for this order (00065, an-order-carries-its-marketplace-deductions), as
+	// the app read it at its last push that sent one: the subtotal, each line (IncomeDeductions, order_income.go) and
+	// the total. All three nil = none (the CHECK order_drafts_income_breakdown_whole holds them together). Written by
+	// OrderDraftPush only, whole — the marketplace's read, never a person's edit, so never touched. The order created
+	// from the draft keeps it.
+	IncomeSubTotal   *float64
+	IncomeTotal      *float64
+	IncomeDeductions IncomeDeductions `gorm:"type:jsonb"`
+
 	// THE PLATFORM'S TWO DATES (00020), as the app pushed them or a person corrected them. Either may be nil on a draft:
 	// Promote refuses a missing order date (platform-created-at-is-required-at-finalize), never a missing deadline.
 	PlatformCreatedAt        *time.Time

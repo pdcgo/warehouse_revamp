@@ -196,6 +196,12 @@ message OrderDraft {
   // The order form opened from the draft starts its Marketplace filter with it — the draft's shop's marketplace wins
   // when the two disagree, so a seeded shop is never cleared. Not the order's: an order's marketplace is its shop's.
   warehouse.marketplace.v1.Marketplace marketplace = 28;
+
+  // WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for this order (an-order-carries-its-marketplace-deductions) — as the app
+  // read it at its last push that sent one. UNSET = none: a draft pushed without it, a marketplace not read yet. The
+  // marketplace's read, never a person's edit: OrderDraftUpdate does not take it and nothing marks it touched. The order
+  // created from the draft keeps it (Order.income_breakdown).
+  OrderIncomeBreakdown income_breakdown = 29;
 }
 
 message OrderDraftListRequest {
@@ -571,6 +577,18 @@ message OrderDraftPushRequest {
   // re-push alike. ⚠ It is the tab's fact, not a person's edit: never marked touched, and OrderDraftUpdate does not take
   // it — so no person's value exists for the push to yield to.
   warehouse.marketplace.v1.Marketplace marketplace = 19 [(buf.validate.field).enum.defined_only = true];
+
+  // WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for this order, as the app read it off the marketplace's own income
+  // breakdown (an-order-carries-its-marketplace-deductions) — on Shopee its Subtotal Pesanan, each other top line with
+  // its words and code, and the (Estimasi) Total Penghasilan. ⚠ PRESENCE, the marketplace's rule: UNSET leaves the
+  // draft's breakdown as stored (a new draft starts with none); SET writes it WHOLE, replacing the stored one, on a new
+  // draft and on a re-push alike. The marketplace's read, never a person's edit: never marked touched, and
+  // OrderDraftUpdate does not take it.
+  //
+  // The handler checks `sub_total + Σ amount = total` (san_money.Equal): a breakdown that does not add up refuses the
+  // WHOLE push (InvalidArgument naming the three figures) and writes nothing — the app runs the same check first and
+  // pushes without the breakdown when it fails, so no draft is lost to it.
+  OrderIncomeBreakdown income_breakdown = 20;
 }
 
 message OrderDraftPushResponse {

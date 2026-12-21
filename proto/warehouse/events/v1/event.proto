@@ -302,6 +302,32 @@ message OrderPlaced {
   // The inventory transaction the take wrote — `orders.transaction_id`, what the placement page reads the racks by
   // (the-placement-page-reads-racks-by-transaction-id). 0 = none recorded.
   uint64 transaction_id = 15;
+
+  // WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for the order (an-order-carries-its-marketplace-deductions) — the order's
+  // own, as its row holds it (selling's Order.income_breakdown, kept from its draft). Unset = the order has none:
+  // settlement opens it on `platform_total` as today. Set: settlement opens it on `sub_total` and posts each deduction
+  // as its own row (the-create-deductions-are-sourced-order-create-deduction) — a later card.
+  OrderPlacedIncome income_breakdown = 16;
+}
+
+// One line of OrderPlaced.income_breakdown — the marketplace's own words and code for it, and its SIGNED amount as the
+// marketplace gave it (a fee −, a voucher or shipping line +), exact (the-backend-never-rounds-money). Selling's
+// OrderIncomeDeduction, copied: this file imports no service's proto.
+message OrderPlacedIncomeDeduction {
+  string name = 1;
+  // "" = the marketplace gives none.
+  string code = 2;
+  double amount = 3;
+}
+
+// What the marketplace says it will pay out for a placed order (an-order-carries-its-marketplace-deductions): its
+// subtotal — the order's Harga jual (harga-jual-is-the-subtotal-when-the-order-has-its-deductions) and settlement's
+// Estimasi —, its deductions in the marketplace's order, and the total. sub_total + Σ amount = total, checked when the
+// draft was pushed. Selling's OrderIncomeBreakdown, copied.
+message OrderPlacedIncome {
+  double sub_total = 1;
+  repeated OrderPlacedIncomeDeduction deductions = 2;
+  double total = 3;
 }
 
 // One line of a placed order, as liability_service needs it (#186).

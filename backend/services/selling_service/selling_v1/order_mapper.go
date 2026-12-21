@@ -232,6 +232,9 @@ func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
 		// the label was last printed, 0 = never (a-changed-label-asks-the-warehouse-to-reprint).
 		ReprintLabel:       needsReprint(o),
 		LabelPrintedAtUnix: unixOrZero(o.LabelPrintedAt),
+		// What the marketplace says it will pay out, kept from the draft; unset = none
+		// (an-order-carries-its-marketplace-deductions). Sent wherever platform_total is.
+		IncomeBreakdown: incomeToProto(o.IncomeSubTotal, o.IncomeTotal, o.IncomeDeductions),
 	}
 }
 
