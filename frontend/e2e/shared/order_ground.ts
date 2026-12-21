@@ -409,8 +409,11 @@ export async function pickByScan(page: Page, g: OrderGround, orderId: string) {
   await expect(page.getByTestId("pick-progress")).toBeVisible();
   // No plain advance button for it (once Mark Picked, now Mark Packed — #183): Mark Packed stays off until the order's
   // box is ticked, and the box until every unit is counted.
+  // The button says its act and counts in a circle (a-button-says-its-act-and-counts-in-a-circle, #489): *Packed*, and
+  // no circle while nothing is ticked.
   const setPacked = page.getByTestId("pick-order-set-packed");
-  await expect(setPacked).toHaveText("Mark Packed");
+  await expect(setPacked).toHaveText("Packed");
+  await expect(page.getByTestId("pick-order-set-count")).toHaveCount(0);
   await expect(setPacked).toBeDisabled();
   const box = page.getByTestId(`pick-order-check-${orderId}`);
   await expect(box.locator("input")).toBeDisabled();
@@ -440,7 +443,8 @@ export async function pickByScan(page: Page, g: OrderGround, orderId: string) {
   // "Set Picked" is the custom shipment's own.
   await expect(box.locator("input")).toBeEnabled();
   await box.locator('[data-part="control"]').click();
-  await expect(setPacked).toHaveText("Mark 1 Order Packed");
+  await expect(setPacked).toContainText("Packed");
+  await expect(page.getByTestId("pick-order-set-count")).toHaveText("1");
   await setPacked.click();
   // Moved: the re-read lists it on, out of the walk — it is no longer Dikemas.
   await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();

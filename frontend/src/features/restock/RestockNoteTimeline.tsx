@@ -31,6 +31,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { useIsMobile } from "../../layouts/shell";
 import { useCanWrite } from "../team/TeamContext";
 import { RESTOCK_NOTES_PAGE, useAddRestockNote, useNoteWriters, useRestockNotes } from "./queries";
@@ -94,6 +95,7 @@ export function RestockNoteTimeline({
   inPlace = false,
   addBelow = false,
   fill = false,
+  atFoot = false,
   onDraftChange,
 }: {
   /** The reader's team — the restock's raising selling team or its receiving warehouse. */
@@ -116,6 +118,8 @@ export function RestockNoteTimeline({
    * (a-phones-tab-button-sits-at-the-foot) — over the tab bar while the notes are few, after them once they fill it.
    */
   fill?: boolean;
+  /** With `fill`, on a page with no tab bar: Tambah Catatan a size up and held at the foot of the screen (PhoneFoot). */
+  atFoot?: boolean;
   /** Told whether something is typed in the box — the popup keeps itself open over typed text. */
   onDraftChange?: (typed: boolean) => void;
 }) {
@@ -130,6 +134,7 @@ export function RestockNoteTimeline({
       inPlace={inPlace}
       addBelow={addBelow}
       fill={fill}
+      atFoot={atFoot}
       onDraftChange={onDraftChange}
     />
   );
@@ -142,6 +147,7 @@ function NoteTimeline({
   inPlace,
   addBelow,
   fill,
+  atFoot,
   onDraftChange,
 }: {
   teamId: bigint | undefined;
@@ -150,6 +156,7 @@ function NoteTimeline({
   inPlace: boolean;
   addBelow: boolean;
   fill: boolean;
+  atFoot: boolean;
   onDraftChange?: (typed: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -196,6 +203,7 @@ function NoteTimeline({
       requestId={requestId}
       inPlace={inPlace}
       fill={fill}
+      atFoot={atFoot}
       onDraftChange={onDraftChange}
       // The added note is the newest: back to the first page, where it sits on top — on a restock page, at the foot.
       onAdded={() => setPage(1)}
@@ -337,6 +345,7 @@ function NoteAddBox({
   requestId,
   inPlace,
   fill,
+  atFoot,
   onDraftChange,
   onAdded,
 }: {
@@ -345,6 +354,8 @@ function NoteAddBox({
   inPlace: boolean;
   /** At the foot of a phone's tab, filled in the main tone. */
   fill: boolean;
+  /** A size up, held at the foot of the screen. */
+  atFoot: boolean;
   onDraftChange?: (typed: boolean) => void;
   onAdded: () => void;
 }) {
@@ -420,17 +431,24 @@ function NoteAddBox({
 
   return (
     <>
-      <Button
-        variant={fill ? "solid" : "outline"}
-        colorPalette={fill ? "brand" : undefined}
-        w="full"
-        mt={fill ? "auto" : undefined}
-        data-testid="restock-note-add-open"
-        onClick={() => setSheetOpen(true)}
-      >
-        <Icon as={Plus} boxSize="4" />
-        {t("restock.notes.add")}
-      </Button>
+      {(() => {
+        const open = (
+          <Button
+            variant={fill ? "solid" : "outline"}
+            colorPalette={fill ? "brand" : undefined}
+            size={atFoot ? "md" : undefined}
+            w="full"
+            mt={fill && !atFoot ? "auto" : undefined}
+            data-testid="restock-note-add-open"
+            onClick={() => setSheetOpen(true)}
+          >
+            <Icon as={Plus} boxSize="4" />
+            {t("restock.notes.add")}
+          </Button>
+        );
+
+        return atFoot ? <PhoneFoot testId="restock-note-foot">{open}</PhoneFoot> : open;
+      })()}
 
       {/* A tap outside does not throw a typed note away — Batal or × do. */}
       <Drawer.Root

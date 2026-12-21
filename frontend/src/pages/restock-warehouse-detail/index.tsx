@@ -25,7 +25,7 @@ import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { Section } from "../../components/chrome/DetailSection";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
+import { FILLS_PHONE, useHoldsPhoneFoot, useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
@@ -127,6 +127,8 @@ export function RestockWarehouseDetailPage() {
   const keys = WAREHOUSE_ORDER;
   // The phone's tab — the box first, as the page leads with it.
   const [tab, setTab] = useState<RestockSectionKey>(WAREHOUSE_ORDER[0]!);
+  // No tab bar on a phone, on any of its tabs (a-phone-detail-page-has-no-tab-bar).
+  useHoldsPhoneFoot(isMobile);
   // The info on the right only where the PAGE AREA holds it beside the products (owner,
   // the-delivery-card-stacks-when-the-page-is-narrow) — measured on the main column, never the viewport's `xl`, which
   // ignores the sidebar: at 1440 with the sidebar open the products would get 521px for a table of ≈660.
@@ -188,8 +190,9 @@ export function RestockWarehouseDetailPage() {
       stuck={stuck}
       request={request}
       withOrderId={false}
-      // On a phone the status and the marks sit under the resi (the-phones-restock-badges-sit-under-the-resi).
-      badgesUnder={isMobile}
+      // One or two badges sit beside the title, a phone's too — its acts are at the foot now, so the row has the room
+      // (a-phone-titles-badges-sit-beside-it); they wrap under it when the title is long.
+      badgesUnder={false}
       backLabel={t("restock.detail.back")}
       onBack={back}
       titleRef={stick.title}
@@ -208,7 +211,8 @@ export function RestockWarehouseDetailPage() {
       actions={
         // Labelled buttons on a desktop; on a phone their icons (a-phone-header-action-is-an-icon). The bar's copy is
         // always the compact one, its test ids suffixed `-sticky`, so a test finds each of the page's once.
-        stuck ? (
+        // A phone's are at the foot of the screen, on the Produk tab (a-phone-pages-main-act-is-the-big-button-at-the-foot).
+        isMobile ? null : stuck ? (
           <Box data-testid="restock-detail-sticky-actions">
             <WarehouseRestockActions request={request} teamId={teamId} variant="compact" idSuffix="-sticky" />
           </Box>
@@ -282,21 +286,24 @@ export function RestockWarehouseDetailPage() {
   );
   const products = section(
     "products",
-    <LinesCard request={request} brokenPhotos={doorPhotos.broken} />,
+    <>
+      <LinesCard request={request} brokenPhotos={doorPhotos.broken} />
+      {isMobile && <WarehouseRestockActions request={request} teamId={teamId} variant="foot" />}
+    </>,
     "restock-detail-products",
   );
   // THE RESTOCK'S TAGS (#87), the same set the selling team's screen shows, and the warehouse tags it too
   // (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps). Under Kiriman where there is room, else before the note.
   const tags = section(
     "tags",
-    <RestockTagsBox requestId={request.id} tags={tagsOfRequest(request)} api={tagsApi} fill={isMobile} />,
+    <RestockTagsBox requestId={request.id} tags={tagsOfRequest(request)} api={tagsApi} fill={isMobile} atFoot={isMobile} />,
     "restock-detail-tags-section",
   );
   // THE NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last added on
   // top; this warehouse ADDS its own, badged Gudang by the server, and edits none.
   const note = section(
     "note",
-    <RestockNotes request={request} teamId={teamId} fill={isMobile} />,
+    <RestockNotes request={request} teamId={teamId} fill={isMobile} atFoot={isMobile} />,
     "restock-detail-note-section",
   );
   // The trail, and under an edit what it changed (edits-are-in-the-same-trail) — the box's side only: no price, total,

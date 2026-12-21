@@ -246,6 +246,12 @@ export const RootTakesASystemTagOff: Story = {
     await waitFor(() => expect(create).toBeVisible(), { timeout: 5000 });
     await expect(screen.queryByTestId("restock-tag-add-create-system")).toBeNull();
     await userEvent.clear(within(dialog).getByTestId("restock-tag-add-input"));
+    // The emptied box shows its whole list: shut it here, or it can still be open at the Esc below, which is then the
+    // list's and leaves the dialog standing.
+    const options = screen.getByTestId("restock-tag-add-options");
+    await comboboxListTakesAClick(options);
+    await userEvent.keyboard("{Escape}");
+    await comboboxPickSettled(options);
     await withTheListReReadHeld(async () => {
       await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.audit}-remove`));
       await waitFor(() => expect(rowTags(canvas, "501")).toEqual(["Lebaran 2026", "Prioritas"]));

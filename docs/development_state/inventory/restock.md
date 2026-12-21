@@ -1,5 +1,13 @@
 # Development state — inventory / restock
 
+✅ **2026-12-19: the warehouse's restock page, Terima and Cetak on a phone** — screens only, no backend. The acts are at the
+foot of the screen (`restock-detail-foot`, Produk tab only), each tab's own button too, and the page has no tab bar; the
+badges are beside the resi; Terima's confirm is a drawer. The rules are every screen's
+([context_decision.md](../../technical/frontend/context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)),
+the label page's is [the-label-page-counts-its-records-in-a-badge](../../technical/frontend/restock_decision.md#the-label-page-counts-its-records-in-a-badge);
+the shared pieces and the test ids that moved are in [custom_shipment_warehouse.md](custom_shipment_warehouse.md).
+The selling team's restock page is not reworked.
+
 🔨 **2026-11-18: restock tags are live** (backlog #87, `the-restock-tags-prototype-is-accepted`; the rules
 `a-restock-tag-is-system-or-custom`, `custom-tags-are-shared-system-tags-are-the-admins-and-the-apps`,
 `a-restock-problem-is-a-system-tag`) — uncommitted. Both owner points are settled (🔄 under the accept): a tag goes on

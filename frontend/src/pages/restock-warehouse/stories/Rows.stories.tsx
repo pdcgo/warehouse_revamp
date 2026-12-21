@@ -292,3 +292,38 @@ export const AnOldRestockGivesItsClockOnHover: Story = {
     await expect(recent).not.toHaveAttribute("title");
   },
 };
+
+// THE PRODUCTS DIALOG NAMES ITS RESTOCK (a-product-dialog-names-its-record) — the restock's identity card over the lines:
+// its resi to copy, its courier, its status.
+export const TheProductsDialogNamesItsRestock: Story = {
+  name: "Products dialog — names its restock",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(within(canvas.getByTestId("restock-row-501")).getByTestId("restock-items-more"));
+    const dialog = await screen.findByTestId("restock-items-dialog", {}, { timeout: 3000 });
+    await waitFor(() => expect(dialog).toBeVisible());
+
+    const identity = within(dialog).getByTestId("restock-items-identity-501");
+    await expect(within(identity).getByTestId("restock-items-identity-501-status")).toBeVisible();
+    const list = within(dialog).getByTestId("restock-items");
+    await expect(identity.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};
+
+const EveryDate = routedPage([{ path: "/inventories/restock", element: <RestockWarehousePage /> }], "/inventories/restock?range=all");
+
+// WHAT THE WAREHOUSE PAID AT THE DOOR sits under the status, grey — "COD" and the amount, its hover saying the warehouse
+// paid it; a restock with no such charge draws nothing there (the-door-charge-is-a-grey-badge-under-the-status).
+export const TheDoorChargeUnderTheStatus: Story = {
+  name: "The door charge under the status",
+  render: () => <EveryDate />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const badge = await canvas.findByTestId("restock-door-charge-503", {}, { timeout: 4000 });
+
+    await expect(badge).toHaveTextContent(/^COD Rp 5\.000$/);
+    await userEvent.hover(badge);
+    await waitFor(() => expect(screen.getByText("Paid by the warehouse")).toBeVisible());
+    await expect(canvas.queryByTestId("restock-door-charge-502")).toBeNull();
+  },
+};

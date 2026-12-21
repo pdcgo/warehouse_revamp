@@ -1817,7 +1817,9 @@
       "total": "Total",
       "created": "Created",
       "invoiceLabel": "Order ID",
-      "receiptLabel": "Tracking"
+      "receiptLabel": "Tracking",
+      "doorCharge": "COD {{amount}}",
+      "doorChargeHint": "Paid by the warehouse"
     },
     "form": {
       "warehouse": "Warehouse",
@@ -1964,7 +1966,8 @@
       "arrivedNote": "This restock has only Arrived — its labels carry no placement, and the counts are what was ordered. Once accepted, its labels are per placement.",
       "printShortcut": "Print (Ctrl+P)",
       "nothingToPrint": "No labels to print — every count is 0.",
-      "headingMany": "Labels · {{count}} Restocks",
+      "headingMany": "{{count}} Restocks",
+      "titleMany": "Labels",
       "backAny": "Back",
       "restocks": {
         "title": "Restocks",
@@ -3711,8 +3714,8 @@
       "unknown": "Not on this order: {{code}}",
       "over": "{{name}} — more than ordered",
       "complete": "Every item is exact",
-      "setPicked": "Set Picked",
-      "setPacked": "Mark Packed"
+      "setPicked": "Picked",
+      "setPacked": "Packed"
     },
     "pending": {
       "barcode": {}
@@ -5572,7 +5575,10 @@
       "outgoing": "Outgoing",
       "incoming": "Incoming",
       "outgoingNote": "To process outgoing stock transfers",
-      "incomingNote": "To receive incoming stock transfers"
+      "incomingNote": "To receive incoming stock transfers",
+      "scan": "Scan Boxes",
+      "scanShort": "Scan",
+      "scanNote": "To act on many at once from their scanned labels"
     },
     "status": {
       "unspecified": "Unknown",
@@ -5633,8 +5639,7 @@
       "arrive": "Set Arrived",
       "accept": "Accept",
       "pick": "Pick",
-      "pickSeveral": "Select Several",
-      "unpick": "Unselect"
+      "print": "Print"
     },
     "cost": {
       "title": "Shipping Cost for Transfer #{{id}}",
@@ -5778,40 +5783,31 @@
       "good": "Good",
       "statProducts": "Products",
       "statSent": "{{count}} pcs sent",
+      "noNote": "The team wrote no note.",
       "statRacks": "Racks to visit",
       "statOfSent": "of {{count}} sent",
-      "statIntoStock": "into stock"
+      "statIntoStock": "into stock",
+      "noteFromTeam": "Note from the team"
     },
     "accept": {
-      "back": "Back to Transfer",
-      "title": "Accept Transfer #{{id}}",
       "heading": "Accept Transfer",
-      "notAcceptable": "This transfer is not waiting to be counted at this warehouse.",
-      "sent": "{{count}} sent",
-      "lineOk": "Counted",
-      "arrived": "Arrived",
-      "arrivedHint": "What is in the box, broken units included.",
-      "overSent": "More than was sent.",
-      "broken": "Broken",
-      "brokenOverArrived": "More broken than arrived.",
-      "brokenNote": "Broken note",
-      "missingNote": "Missing note ({{count}} missing)",
-      "putAway": "Put {{count}} good units away",
-      "placed": "{{placed}} of {{good}} placed",
-      "rackPlaceholder": "Select a rack",
-      "removeRack": "Remove rack",
-      "addRack": "Add Rack",
-      "charge": "Courier's Charge at the Door",
-      "chargeHint": "If the courier asked for money on delivery: your warehouse pays it, and the selling team owes it back.",
-      "chargeAmount": "Amount",
-      "chargeNote": "What it was for",
-      "summarySent": "Sent",
-      "summaryArrived": "Arrived",
-      "summaryGood": "Good",
-      "summaryUncounted": "Lines not counted",
+      "back": "Back to Transfer",
       "confirmTitle": "Accept Transfer #{{id}}",
-      "confirmMessage": "{{good}} of {{sent}} units go onto your racks. This cannot be undone.",
-      "keepCounting": "Keep Counting"
+      "warehouseOnly": "Only the warehouse a transfer was sent to can accept it.",
+      "notFound": "That transfer is not coming to this warehouse.",
+      "overTitle": "{{n}} more than was sent",
+      "overHint": "Count the box again: no more than what was sent can be received.",
+      "notAcceptable": {
+        "title": "Transfer #{{id}} cannot be counted in",
+        "description": "Only a shipped or arrived transfer can be counted in, so there is nothing to accept here."
+      },
+      "open": "Open the Transfer",
+      "pending": {
+        "photos": {
+          "label": "Photos of the broken units and the courier's slip",
+          "reason": "A photo is picked and shown here but not sent: accepting a transfer keeps no photo yet, as a restock's does."
+        }
+      }
     },
     "subtitle": "Stock moving between warehouses: pack and ship what leaves, sign for and count what comes in.",
     "statusNav": "Transfer status",
@@ -5838,12 +5834,15 @@
         "reason": "Each card counts through the transfer list: one call per card, and only its total is read. The summary needs an RPC of its own that counts per status, not the table's."
       },
       "shipEach": {
-        "label": "Shipping several transfers from Scan to Ship",
+        "label": "Shipping several transfers from Scan Boxes",
         "reason": "Each transfer ships on its own: one call per transfer. It needs an RPC that ships several in one call."
+      },
+      "scanEach": {
+        "label": "Looking up, reading and setting arrived several transfers from Scan Boxes",
+        "reason": "Each transfer is looked up, read again and set arrived on its own: one call per transfer. It needs an RPC that looks up many tracking numbers, one that reads, and one that sets arrived, several in one call."
       }
     },
-    "holdHint": "Hold a card to open its actions.",
-    "holdNoActions": "Transfer #{{id}} has no action for this warehouse yet.",
+    "holdHint": "Hold a card to select it.",
     "products": {
       "title": "Products of Transfer #{{id}}",
       "intro": {
@@ -5855,13 +5854,48 @@
     "bulk": {
       "title": "Select transfers to pick at once",
       "hint": "Tick the transfers just opened to take their goods together.",
-      "hintHold": "Hold the card of a transfer just opened, then Select Several.",
+      "hintHold": "Hold the transfers just opened to select them, then take their goods together.",
       "ofMax": "of at most {{max}}",
       "pickAll": "Select every transfer on this page that can be picked",
       "pickOne": "Select transfer #{{id}} to pick",
       "tapHint": "Tap a card to select it or let it go.",
       "notPickable": "Only transfers just opened can be selected to pick.",
       "full": "At most {{max}} transfers a pick."
+    },
+    "bulkPrint": {
+      "title": "Select transfers to print at once",
+      "hint": "Tick the transfers that have Arrived or been Accepted to print their labels together.",
+      "hintHold": "Hold the transfers that have Arrived or been Accepted to select them, then print their labels together.",
+      "pickAll": "Select every transfer on this page that can be printed",
+      "pickOne": "Select transfer #{{id}} to print",
+      "notPickable": "Only transfers that have Arrived or been Accepted can be selected to print.",
+      "full": "At most {{max}} transfers a print."
+    },
+    "labels": {
+      "heading": "Labels · Transfer #{{id}}",
+      "headingMany": "{{count}} Transfers",
+      "back": "Back to Transfer #{{id}}",
+      "warehouseOnly": "Only the warehouse that receives a transfer can print its labels.",
+      "notPrintableTitle": "Transfer #{{id}} has no labels yet",
+      "notPrintable": "Labels print once a transfer has Arrived or been Accepted.",
+      "open": "Open the Transfer",
+      "arrivedNote": "This transfer has only Arrived — its labels carry no placement, and the counts are what was sent. Once accepted, its labels are per placement.",
+      "sent": "Sent {{count}} pcs",
+      "list": {
+        "title": "Transfers",
+        "add": "Add a transfer — no., tracking, product code",
+        "addLabel": "Add a transfer",
+        "noMatch": "No Arrived or Accepted transfer matches",
+        "remove": "Remove transfer #{{id}}",
+        "jump": "Go to transfer #{{id}}'s labels",
+        "full": "At most {{max}} transfers a print — take one off to add another."
+      },
+      "pending": {
+        "oneByOne": {
+          "label": "Reading several transfers' labels",
+          "reason": "Each transfer is read on its own: one call per transfer. It needs an RPC that reads several transfers with their labels in one call, as the restock's does."
+        }
+      }
     },
     "pick": {
       "warehouseOnly": "The pick list is for the sending warehouse. Switch to a warehouse team to see it.",
@@ -5874,8 +5908,6 @@
       "check": "Tick transfer {{id}}",
       "open": "Open transfer {{id}}",
       "leftOut": "Not picked here",
-      "setProcessed_one": "Mark {{count}} Transfer Processed",
-      "setProcessed_other": "Mark {{count}} Transfers Processed",
       "setNote": "Once marked, the selling team can no longer cancel it.",
       "processed_one": "{{count}} transfer processed",
       "processed_other": "{{count}} transfers processed",
@@ -5894,25 +5926,65 @@
           "reason": "Each transfer is read and marked on its own: one call per transfer. It needs an RPC that reads and marks several in one call."
         }
       },
-      "set": "Mark Processed"
+      "set": "Processed"
     },
     "shipScan": {
-      "title": "Scan to Ship",
-      "subtitle": "A scanned tracking number fills the transfer that is up.",
-      "hint": "Scan the box's label — its number fills in by itself, then the next transfer is up.",
       "courierHint": "Optional, and for every transfer shipped here.",
-      "waiting_one": "{{count}} transfer waiting to ship",
-      "waiting_other": "{{count}} transfers waiting to ship",
-      "up": "Scan this box's label",
       "noNumber": "No number yet",
-      "clear": "Clear the number of transfer #{{id}}",
-      "allFilled": "Every transfer has a number. Ship them first, or clear one.",
-      "submit_one": "Ship {{count}} Transfer",
-      "submit_other": "Ship {{count}} Transfers",
+      "numbers": "Enter each box's tracking number",
+      "sameAs": "The same number as #{{id}}.",
+      "becomesLine": "The transfers are set shipped.",
+      "noteTitle": "Check the numbers first",
+      "note": "Make sure each tracking number is its own box's. Leave it empty when the warehouse's own vehicle takes the box.",
       "done_one": "{{count}} transfer shipped",
-      "done_other": "{{count}} transfers shipped",
-      "emptyTitle": "Nothing is waiting to ship",
-      "emptyHint": "A transfer shows here once it is processed."
+      "done_other": "{{count}} transfers shipped"
+    },
+    "scanTab": {
+      "total": "Total",
+      "totalNote": "transfers scanned so far",
+      "outgoingNote": "sent from this warehouse",
+      "incomingNote": "coming to this warehouse",
+      "hint": "Add by scanning a label",
+      "hintEmpty": "Scan the boxes' labels. Each transfer joins the list and is grouped by itself, outgoing or incoming, then by status.",
+      "manual": "Manual Input",
+      "manualLabel": "Tracking numbers or #transfers",
+      "manualHint": "One tracking number or #transfer a line. Shift + Enter adds them at once.",
+      "manualHintShort": "One tracking number or #transfer a line.",
+      "manualAdd": "Add",
+      "manualAdded_one": "{{count}} transfer added. What is left below is not:",
+      "manualAdded_other": "{{count}} transfers added. What is left below is not:",
+      "manualNone_one": "{{count}} line is none of this warehouse's transfers.",
+      "manualNone_other": "{{count}} lines are none of this warehouse's transfers.",
+      "already": "{{ids}} already in the list.",
+      "none": "{{code}} is none of this warehouse's transfers.",
+      "failed": "The transfer could not be looked up.",
+      "full": "The list is full, at most {{max}} transfers.",
+      "clear": "Empty the List",
+      "clearMessage": "The scanned list is emptied. The transfers' statuses do not change.",
+      "count_one": "{{count}} transfer",
+      "count_other": "{{count}} transfers",
+      "filter": "Filter by status",
+      "pickAll": "Select every transfer in {{group}}",
+      "pickAllShort": "Select all",
+      "pickOne": "Select transfer #{{id}}",
+      "shipmentFrom": "Shipment from {{name}}",
+      "noAction": "Nothing to do at this status.",
+      "noActionChip": "No action",
+      "ship_one": "Ship {{count}} Transfer",
+      "ship_other": "Ship {{count}} Transfers",
+      "arrive_one": "Set {{count}} Transfer Arrived",
+      "arrive_other": "Set {{count}} Transfers Arrived",
+      "accept_one": "Accept {{count}} Transfer",
+      "accept_other": "Accept {{count}} Transfers",
+      "arrived_one": "{{count}} transfer set arrived",
+      "arrived_other": "{{count}} transfers set arrived",
+      "acceptIntro": "Each transfer is counted and put on its racks one at a time. Its form opens in a new tab.",
+      "step": {
+        "waiting": "Waiting",
+        "running": "Working",
+        "done": "Done",
+        "failed": "Failed"
+      }
     }
   },
   "emptyHint": {
@@ -6946,7 +7018,7 @@
     },
     "kind": {
       "sample": "Sample",
-      "reship": "Back to supplier"
+      "reship": "Supplier Return"
     },
     "payer": {
       "team": "We pay",
@@ -6959,7 +7031,9 @@
       "rowMenuTitle": "Parcel #{{id}}",
       "editCost": "Edit Shipping Cost",
       "cancel": "Cancel",
-      "handover": "Hand Over to Courier"
+      "handover": "Hand Over to Courier",
+      "pick": "Pick",
+      "handoverShort": "Hand Over"
     },
     "table": {
       "parcel": "Parcel",
@@ -6987,7 +7061,13 @@
       "rack": "Rack",
       "brokenNote": "Broken note",
       "kind": "Kind",
-      "created": "Created"
+      "created": "Created",
+      "from": "From",
+      "status": "Status",
+      "pickFrom": "Pick from",
+      "firstAndMore": "{{productCode}} +{{count}} more",
+      "addTag": "Add tag",
+      "freight": "Freight"
     },
     "form": {
       "back": "Back",
@@ -7086,15 +7166,40 @@
       "owedByTeam": "{{amount}} — billed to {{team}}",
       "lines": "Goods",
       "brokenHint": "Broken units of restock #{{id}} — never on a rack.",
+      "info": "Info",
+      "noNote": "The team wrote no note.",
+      "statProducts": "Products",
+      "statRacks": "Racks to visit",
       "noteFromTeam": "Note from the team"
     },
     "pick": {
       "title": "Pick list",
-      "noRack": "No recorded rack"
+      "noRack": "No recorded rack",
+      "rowLine": "To {{to}} · {{owner}}",
+      "forParcels_one": "for {{count}} parcel",
+      "forParcels_other": "for {{count}} parcels",
+      "group": "Per Parcel",
+      "groupLine": "Each parcel’s goods, grouped by parcel",
+      "listLine": "Tick the parcels that are fulfilled, then mark them picked",
+      "check": "Tick parcel {{id}}",
+      "open": "Open parcel {{id}}",
+      "leftOut": "Not in this pick",
+      "set": "Picked",
+      "picked_one": "{{count}} parcel picked",
+      "picked_other": "{{count}} parcels picked",
+      "empty": {
+        "title": "No parcel selected yet",
+        "hint": "Tick the parcels just requested on the list, then Pick."
+      },
+      "notFound": {
+        "title": "No parcel to pick",
+        "hint": "None of these parcels ships from this warehouse."
+      },
+      "nothingHint": "No parcel just requested here — nothing is waiting to be picked."
     },
     "timeline": {
       "title": "Timeline",
-      "created": "Requested",
+      "created": "Created",
       "picked": "Picked",
       "handedOver": "Handed over to the courier",
       "cancelled": "Cancelled",
@@ -7120,13 +7225,17 @@
       "messageReship": "Its broken units can go on another parcel."
     },
     "handover": {
-      "title": "Hand over #{{id}} to the courier",
+      "title": "Hand Over #{{id}}",
       "confirm": "Hand Over",
       "cost": "Shipping cost the warehouse paid",
       "costHint": "Billed to {{team}} through Team Balance. 0 is allowed.",
       "teamPays": "{{team}} pays this courier — the warehouse does not pay.",
       "resi": "Receipt number",
-      "resiPlaceholder": "e.g. JNE0123456789"
+      "resiPlaceholder": "e.g. JNE0123456789",
+      "paidTitle": "The team has paid the freight",
+      "paidHint": "Enter the tracking number for the handover.",
+      "unpaidTitle": "The freight is not paid yet",
+      "unpaidHint": "Any freight the warehouse pays is billed to {{team}} later."
     },
     "toast": {
       "created": "Parcel created",
@@ -7143,34 +7252,30 @@
       "badgeHint_one": "{{count}} unit the warehouse cannot find — yours to decide",
       "badgeHint_other": "{{count}} units the warehouse cannot find — yours to decide",
       "title": "Goods Missing · Parcel #{{id}}",
-      "warning": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel, and no stock moves: a stock count finds the shortfall.",
-      "warningReship": "The parcel stays Requested — {{team}} decides: cancel it, or wait. The warehouse does not cancel; no rack stock moves.",
-      "otherRack": "On another rack? Take it from there — the next stock count puts the racks right. Write here only what is on no rack.",
-      "brokenHint": "Broken units of restock #{{id}} — never on a rack. Write the units that cannot be found or were already thrown away.",
+      "warning": "Tell the team that the goods they asked for were not found; they will decide to cancel, or to wait for the warehouse to find them again.",
+      "warningShort": "Tell the team that the goods it asked for were not found.",
       "ofBroken": "×{{count}} broken",
-      "missing": "Missing",
       "missingOf": "Missing — {{name}}",
       "note": "Note for the team",
       "notePlaceholder": "e.g. checked A-01-1 and the racks beside it",
       "total_one": "{{count}} unit missing",
       "total_other": "{{count}} units missing",
       "waiting": "Type how many are missing",
-      "confirm": "Record Goods Missing",
+      "confirm": "Record",
       "toast": "Goods missing recorded",
       "toastDetail": "{{team}} sees it on this parcel and decides.",
       "lineRack": "{{name}} ×{{count}} · rack {{rack}}",
       "lineNoRack": "{{name}} ×{{count}} · no rack recorded",
       "lineBroken": "{{name}} ×{{count}} · broken, never on a rack",
       "trailTitle": "Goods missing",
-      "trailWarehouse": "The parcel stays Requested — {{team}} decides: cancel, or wait.",
-      "trailSelling": "From {{warehouse}} · the parcel stays Requested — cancel it, or wait.",
       "notice": {
         "sellingTitle": "{{warehouse}} cannot find the goods",
         "sellingSample": "The parcel stays Requested. Cancel it if it cannot wait — its units go back on the book of the racks they left, and the warehouse's stock count finds the shortfall.",
         "sellingReship": "The parcel stays Requested. Cancel it if it cannot wait — no rack stock moves.",
-        "warehouseTitle": "Goods missing recorded · {{when}}",
-        "warehouse": "Waiting for {{team}} to decide — cancel, or wait. Found after all? Scan it as usual."
-      }
+        "warehouseTitle": "Goods not found, recorded on {{date}}"
+      },
+      "enter": "Enter how many were not found.",
+      "rowBadge": "{{count}} not found"
     },
     "tags": {
       "title": "Tags",
@@ -7209,6 +7314,67 @@
         "deleteMessage_other": "It comes off the {{count}} parcels that carry it, for every team. This cannot be undone.",
         "deleteMessageNone": "No parcel carries it. It leaves the list for every team.",
         "deleteConfirm": "Delete tag"
+      }
+    },
+    "bulk": {
+      "title": "Select parcels to pick together",
+      "hint": "Tick the parcels just requested to pick their goods in one walk.",
+      "hintHold": "Hold a parcel just requested to select it, then pick their goods in one walk.",
+      "pickAll": "Select every parcel on this page that can be picked",
+      "pickOne": "Select parcel #{{id}} to pick",
+      "notPickable": "Only a parcel just requested can be selected to pick.",
+      "full": "At most {{max}} parcels in one pick."
+    },
+    "subtitleWarehouse": "Parcels outside orders that a team asked for: picked from the racks, then handed to the courier.",
+    "fromAll": "From every team",
+    "stat": {
+      "toPick": "Waiting to be picked",
+      "toPickNote": "Parcels in Requested",
+      "toHandOver": "Waiting for handover",
+      "toHandOverNote": "Parcels in Picked",
+      "unit": "parcels",
+      "toProcess": "Parcels to process",
+      "toProcessNote": "Requested and Picked"
+    },
+    "identity": {
+      "noResi": "No tracking number yet",
+      "noResiFinal": "No tracking number"
+    },
+    "pending": {
+      "teamFilter": {
+        "label": "Team filter",
+        "reason": "Picking a team does not narrow the list yet — the parcel list cannot be read by its owner team."
+      },
+      "stats": {
+        "label": "Statistics",
+        "reason": "There is no read of its own for these figures — each card counts one status's rows, one call per card."
+      },
+      "handoverCost": {
+        "label": "Freight at the handover",
+        "reason": "The freight may be left empty — an empty field is sent as 0.",
+        "conflict": "The written business rule: freight the warehouse pays must be typed at the handover (0 allowed), an empty field is refused."
+      }
+    },
+    "freight": {
+      "warehouse": "Warehouse pays",
+      "team": "Team pays",
+      "notYet": "No freight yet",
+      "none": "No freight"
+    },
+    "accept": {
+      "pending": {
+        "racks": {
+          "label": "A second rack",
+          "reason": "An inbound parcel keeps one rack per product — units put on a second rack go to the first."
+        },
+        "notes": {
+          "label": "Broken and missing notes",
+          "reason": "A note typed here is not sent."
+        },
+        "photos": {
+          "label": "Photos",
+          "reason": "Photos are shown, not kept."
+        }
       }
     }
   },
@@ -7447,9 +7613,7 @@
       "leftOut": "Not on this pick — not in Packing",
       "checkAll": "Tick every fulfilled order",
       "check": "Tick order {{id}}",
-      "open": "Open order {{id}}",
-      "setPacked_one": "Mark {{count}} Order Packed",
-      "setPacked_other": "Mark {{count}} Orders Packed"
+      "open": "Open order {{id}}"
     },
     "nothing": {
       "title": "Nothing to pick",
@@ -7732,5 +7896,10 @@
     "owes": "owes {{amount}}",
     "rowActions": "Limit actions",
     "empty": "You have set no limit — every team is unlimited."
+  },
+  "fromCard": {
+    "open": "See the team and who made it",
+    "team": "Team",
+    "by": "Made by"
   }
 }

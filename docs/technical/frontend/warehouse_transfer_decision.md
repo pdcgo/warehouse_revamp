@@ -1,7 +1,8 @@
 # Decisions — the warehouse's stock transfers
 
-The owner's decisions about **the warehouse's transfer screens** — `/inventories/transfer` (Keluar · Masuk), its detail and
-its pick list `/inventories/transfer/pick` (`pages/warehouse-transfer-warehouse`, `-warehouse-detail`, `-pick`).
+The owner's decisions about **the warehouse's transfer screens** — `/inventories/transfer` (Keluar · Masuk · Pindai Paket), its detail and
+its pick list `/inventories/transfer/pick`, its accept page `/inventories/transfer/:id/accept` and its labels
+`/inventories/transfer/labels` (`pages/warehouse-transfer-warehouse`, `-warehouse-detail`, `-pick`, `-accept`, `-labels`).
 **Append-only** (RULE 12): a reversed decision is renamed and its references grepped.
 
 The rules every screen follows are in [context_decision.md](context_decision.md). What a transfer is, who may do what and its
@@ -12,8 +13,15 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | --- | --- |
 | [the-transfers-are-picked-on-the-orders-page](#the-transfers-are-picked-on-the-orders-page) | a transfer has the orders' pick list, only its data differs; a transfer just opened has ONE act, *Ambil*, which opens it — no dialog — and it is marked *Selesai Diproses* there |
 | [several-transfers-are-picked-in-one-walk](#several-transfers-are-picked-in-one-walk) | boxes on Keluar and the bulk card open one pick list for up to 50; read and marked one call each until an RPC takes several |
-| [boxes-are-shipped-by-scanning-their-labels](#boxes-are-shipped-by-scanning-their-labels) | *Pindai untuk Dikirim* on Keluar: each scanned label fills the number of the box that is up, one button ships them all |
+| [boxes-are-shipped-by-scanning-their-labels](#boxes-are-shipped-by-scanning-their-labels) | 🔄 replaced the same day by the next one — *Pindai untuk Dikirim* is gone |
+| [scanned-boxes-sort-themselves-by-status](#scanned-boxes-sort-themselves-by-status) | a third tab, *Pindai Paket*: scan any box, the list groups itself by direction and status, and each status has its act for what is ticked in it |
+| [a-bulk-act-answers-box-by-box](#a-bulk-act-answers-box-by-box) | bulk Kirim, Tandai Tiba and Terima show a card per box; each waits, is worked on, then is done or refused with its reason |
+| [the-phones-scan-tab-shows-one-status-at-a-time](#the-phones-scan-tab-shows-one-status-at-a-time) | on a phone no *Semua*: the first status, its cards on the page, its acts at the foot of the screen; last, *Tanpa aksi* |
+| [a-held-card-is-selected](#a-held-card-is-selected) | on a phone holding a card selects it, on Keluar and Masuk; its own acts are on the transfer's page |
+| [an-incoming-transfer-prints-its-labels](#an-incoming-transfer-prints-its-labels) | *Cetak* on a transfer at the door or counted in, one or up to 50, on the restocks' label page |
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
+| [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
+| [the-transfers-note-is-its-own-section](#the-transfers-note-is-its-own-section) | the team's note leaves Kiriman for a section of its own; on a phone it is an alert over the products |
 
 ---
 
@@ -47,7 +55,7 @@ Produk                              (Produk | Per Transfer)      ┌ Transfer   
 flowchart LR
   C["Dibuat"] -->|"Ambil"| P["Daftar Ambil: counted by scan or by hand"]
   P -->|"ticked, then marked"| D["Selesai Diproses"]
-  D -->|"Kirim, or Pindai untuk Dikirim"| S["Dikirim"]
+  D -->|"Kirim, for one or for several"| S["Dikirim"]
 ```
 
 **Kirim asks only for the label** (owner, 2026-12-18): the courier, the number and its photo. The products are not opened
@@ -60,14 +68,19 @@ from it any more — they are a click away on the row and on the transfer's page
 
 | | |
 | --- | --- |
-| where | Keluar only. A transfer is ticked while it is *Dibuat*; every other box is off. Masuk has none: what arrives is counted one transfer at a time |
+| where | Keluar. A transfer is ticked while it is *Dibuat*; every other box is off. 🔄 2026-12-18: Masuk has boxes too, for its labels ([an-incoming-transfer-prints-its-labels](#an-incoming-transfer-prints-its-labels)) — what arrives is still counted one transfer at a time |
 | the card | the shared `BulkBar` ([a-lists-ticked-rows-act-from-the-bulk-card](context_decision.md#a-lists-ticked-rows-act-from-the-bulk-card)): *Ambil* opens one pick list for them all, 50 at most |
-| on a phone | *Pilih Beberapa* in a held card's sheet, then a tap on another card puts it in or lets it go |
+| on a phone | 🔄 2026-12-18: a held card is selected, then a tap on another puts it in or lets it go ([a-held-card-is-selected](#a-held-card-is-selected)) — it was an item in the held card's sheet |
 | a monitor | no box, no card, no scan — as no button |
 | ⚠ the long way | each transfer is read and marked by its own call, and each answers for itself: a refused one is named with its reason and the others go on. Marked on both screens ([an-interim-read-is-marked](context_decision.md#an-interim-read-is-marked)) |
-| pinned by | *…/List/Bulk*; *…/List/Phone*: `Several picked, from the blocks`; *…/Pick List*: `One refused, the other marked` |
+| pinned by | *…/List/Bulk*; *…/List/Phone*: `Held, a card is selected`; *…/Pick List*: `One refused, the other marked` |
 
 ## boxes-are-shipped-by-scanning-their-labels
+
+> 🔄 **Replaced the same day** by [scanned-boxes-sort-themselves-by-status](#scanned-boxes-sort-themselves-by-status): the
+> scan is for every act, not for shipping alone, and *Pindai untuk Dikirim* is gone. What stays true is under the diagram's
+> ⚠ — a transfer has no number until it ships — so several are shipped by giving each its number in one dialog. Kept as the
+> record of the first build.
 
 > Owner, 2026-12-18 — as understood: transfers want the order list's scan to hand over, for shipping.
 
@@ -91,7 +104,132 @@ Kurir  [ Pilih kurir                              ⌄ ]        one for all, opti
 | how many | ✅ at most 50 waiting transfers (`ShipScanDialog.tsx` `WAITING_MAX`), like the pick list's 50 — a 51st joins once one ships. Owner A, 2026-12-19 (revamp_dev Telegram, #478's ⚠ 2) |
 | shipping | one button, one call per transfer (⚠ marked). A refused one keeps its number and says why on its own row; one that left stays listed as *Dikirim* |
 | who | the sender's crew, from Keluar's header |
-| pinned by | *…/List/Scan to ship* |
+| pinned by | nothing any more — the dialog and its stories are deleted |
+
+## scanned-boxes-sort-themselves-by-status
+
+> Owner, 2026-12-18 — as understood: beside Keluar and Masuk, a tab that starts from the boxes in hand. Scan a label and the
+> transfer it belongs to joins a list that groups itself, by direction and then by status, and every status has its own bulk
+> act. The separate scan for shipping is then not needed. Masuk's print belongs there too.
+
+```
+[↑ Keluar │ ↓ Masuk │ ▣ Pindai Paket]
+[Total 6] [Keluar 5] [Masuk 1]
+(((▣))) Tambah dengan scan resi                          [⌨ Input Manual] [✕ Kosongkan Daftar]
+(Semua ⑥) (↑ Keluar - Dibuat ②) (↑ Keluar - Selesai Diproses ①) (↓ Masuk - Dikirim ①)
+↑ Keluar ⑤
+┌ ☑ [Dibuat] 2 transfer                                                         [Ambil ② ↗] ┐
+│ ☑ [⌂]  #601 - Pengiriman dari Gudang Pusat                          (2 produk) (16 pcs) │
+│        Belum ada resi                                                                    │
+│        (Toko Melati) (Ke Gudang Cabang)                                                  │
+┌ [Dikirim] 1 transfer                                      Tidak ada aksi untuk status ini. ┐
+```
+
+| | |
+| --- | --- |
+| a scan | heard with nothing focused. It finds the transfer by its whole tracking number, else by the transfer's own (*602*, *#602*) for a box with no label yet — among this warehouse's, whichever way it runs. One that adds is heard and seen in the list; only one that does not is said, in a toast |
+| Input Manual | a dialog with one large field, a number a line. A line not found stays in the field, with why |
+| nothing scanned | the pulse alone, big, and Input Manual under it |
+| a status | a card of its own, always open, in the order of the list's tabs. A scanned transfer is ticked; a status with nothing to do says so and has no box |
+| the chips | *Keluar/Masuk - Status* with its count, only for a status that has an act; the rest show under *Semua*. A scan of another status brings *Semua* back, so what was just scanned is always on screen |
+| a transfer | the courier's logo, *#id - courier*, the resi to copy, then the team and the other warehouse as grey pills; with no courier yet, the warehouse it leaves. At the end its products in grey and its pieces in blue |
+| a row under the pointer | lights up, though it opens nothing: a click ticks it. It is the list's own exception to [a-row-that-opens-its-record-lights-up](context_decision.md#a-row-that-opens-its-record-lights-up) |
+| the acts | Ambil, Cetak Label and a single Terima are pages: a **new tab**, so the scanned list stays, and it is read again when the person comes back. Kirim, Tandai Tiba and several Terima are a dialog ([a-bulk-act-answers-box-by-box](#a-bulk-act-answers-box-by-box)) |
+| kept | while the page is open, across its tabs; at most 50. *Kosongkan Daftar* asks first |
+| a monitor | has no such tab: it only acts |
+| ⚠ the long way | a call per line typed, per transfer read and per act (marked, [an-interim-read-is-marked](context_decision.md#an-interim-read-is-marked)) |
+| pinned by | *…/List/Scan* |
+
+```mermaid
+flowchart LR
+  S["a label is scanned, or typed"] --> F{"whose transfer?"}
+  F -->|"none of this warehouse's"| T["a toast says so"]
+  F -->|"leaving here"| K["Keluar, under its status"]
+  F -->|"coming here"| M["Masuk, under its status"]
+  K --> A["the status's act, for what is ticked"]
+  M --> A
+  A --> N["each one moves to its next status by itself"]
+```
+
+## a-bulk-act-answers-box-by-box
+
+> Owner, 2026-12-18 — as understood: the dialog of a bulk act shows its boxes as cards, each with where it stands, and bulk
+> Kirim is the same dialog as bulk Tandai Tiba, not a scanner's screen.
+
+```
+Kirim 3 Transfer
+│ #601 (Menunggu)                       2 produk (16 pcs) │
+│ Ke Gudang Cabang          [ Contoh: JNE0123456789     ] │
+│ #602 (Gagal)                          1 produk (12 pcs) │
+│ Ke Gudang Cabang          [ JNE0002                   ] │
+│ sudah dikirim orang lain                                │
+Kurir  [ Pilih kurir                                   ⌄ ]
+                                   [ Nanti Saja ] [ Kirim ]
+```
+
+| | |
+| --- | --- |
+| a box | its number, where it stands, its products and pieces; the other warehouse and the resi to copy — in Kirim, the field its number is typed or scanned into |
+| the steps | Menunggu → Memproses → Berhasil or Gagal, one after another. One refused holds up no other: the dialog stays with the reason on its card, and the same button tries only what is left |
+| Kirim | the first field has the focus and Enter goes to the next, so a gun fills them in a row. One number on two boxes is refused. The number and the one courier for all are optional, as on one transfer |
+| Terima | not one confirmation: every line is counted and put on a rack. The dialog lists the boxes, each opening its own form in a new tab |
+| a phone | a sheet from the bottom; the sheet scrolls, never a list inside it |
+| pinned by | *…/List/Scan*: `Ship together`, `One refused, then tried again`, `Set arrived`, `Accept, each in its tab` |
+
+## the-phones-scan-tab-shows-one-status-at-a-time
+
+> Owner, 2026-12-18 — as understood: on a phone the tab is one status at a time, its acts always under the thumb, and nothing
+> drawn as a card around other cards.
+
+```
+(((▣))) Tambah dengan scan resi
+[⌨ Input Manual] [✕ Kosongkan Daftar]
+(↑ Keluar - Dibuat ②) (↓ Masuk - Dikirim ①)        as many rows as they need
+(↓ Masuk - Tiba ①) (Tanpa aksi ②)
+☑ Pilih semua                     [Dibuat] 2 transfer
+┌ ☑ [⌂] #601 - Pengiriman dari Gudang Pusat          ┐
+┌ ☑ [⌂] #609 - Pengiriman dari Gudang Pusat          ┐
+─────────────────────────────────────────────────────
+[                     Ambil ② ↗                      ]
+```
+
+| | |
+| --- | --- |
+| the chips | no *Semua*; the first status is picked to begin with. Last comes *Tanpa aksi*, for every status with nothing to do |
+| a status with an act | no *Keluar* or *Masuk* over it — the chip says so. Its line — *Pilih semua*, the status, how many — lies on the page, then a card per transfer |
+| *Tanpa aksi* | each status under its own name, *Keluar - Dikirim*, then its cards, then the next |
+| the acts | a bar at the foot of the screen, over the tab bar wherever the list is scrolled to; two acts share it, the next step on the right. The room under its buttons is the workspace bubble's |
+| what was just scanned | its own status's chip is picked; several of several statuses, the first |
+| Input Manual | a sheet from the bottom. Its field waits for a tap: a keyboard opened with the sheet would cover its buttons |
+| pinned by | *…/List/Scan on a phone* |
+
+## a-held-card-is-selected
+
+> Owner, 2026-12-18 — as understood: on a phone holding a card on Keluar or Masuk selects it, instead of opening its acts.
+
+The restock card's rule ([the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select)),
+on transfers.
+
+| | |
+| --- | --- |
+| held | selected for the card over the list — pale rose, a rose edge — or let go again. One that cannot be says why in a toast |
+| a tap | opens the transfer; once one is selected, a tap puts another in or lets it go |
+| its own acts | on the transfer's page. The sheet a held card opened is gone |
+| ⚠ still different from a restock's card | there a tap always opens the restock. Asked, not answered |
+| pinned by | *…/List/Phone*: `Held, a card is selected`, `One that cannot be selected says why`, `Let go, a tap opens again`; *…/List/Print*: `Held, on a phone` |
+
+## an-incoming-transfer-prints-its-labels
+
+> Owner, 2026-12-18 — as understood: what comes in by transfer has labels to print as a restock does, one or several at once.
+
+| | |
+| --- | --- |
+| when | from *Tiba* — a label per line, no placement — and from *Diterima*, a label per placement ([labels-print-from-arrived](restock_decision.md#labels-print-from-arrived)) |
+| where | Masuk's boxes and bulk card, a row's ⋯, the transfer's page, Pindai Paket |
+| the page | the restocks' own, `LabelsView` (`features/labels/`), which each gives its data and its words: `/inventories/transfer/labels?ids=604,605`, at most 50 |
+| a monitor | prints too: it changes nothing |
+| ⚠ the long way | a call per transfer, where the restocks' labels are one (marked) |
+| pinned by | *…/List/Print*; *Pages/Warehouse/Inventories/Transfers/Labels*; *…/Detail*: `Print`. What both label pages do alike: *Pages/Warehouse/Inventories/Restock/Labels* |
 
 ## the-dots-never-repeat-the-rows-button
 
@@ -103,11 +241,56 @@ Kurir  [ Pilih kurir                              ⌄ ]        one for all, opti
 | Dibuat | Ambil | — |
 | Selesai Diproses | Kirim | — |
 | Dikirim | Tandai Tiba | Terima |
-| Tiba | Terima | — |
+| Tiba | Terima | Cetak |
+| Diterima | — | Cetak |
 | Hilang | — | Tandai Tiba |
 
 | | |
 | --- | --- |
-| on a phone | a held card's sheet still lists every act: a card has no button |
-| not yet | the warehouse's restock list and its order list still repeat their button in the ⋯ — offered to the owner, unanswered |
+| on a phone | a card has no button and no ⋯: its acts are on the transfer's page ([a-held-card-is-selected](#a-held-card-is-selected)) |
+| not yet | the warehouse's restock list and its order list still repeat their button in the ⋯. They are to be made the same, later (owner, 2026-12-18) |
 | pinned by | *…/List/Rows*: `Incoming`, `Outgoing — one act, its button, no ⋯`; *…/List/Phone* |
+
+## terima-transfer-is-the-restocks-accept-page
+
+> Owner, 2026-12-18 — as understood: the transfer's accept page is to be like the restock's.
+
+```
+←  Terima Transfer  [Dikirim]                   Diterima [0 dari 8 pcs]  [Terima Transfer]
+[Produk 2] [Diterima —] [Baik —] [Rusak —] [Kurang —]
+┌ [img] Beras Pandan Wangi 5kg ┬ Yang tiba ──────┬ Taruh ke penempatan ┐   ┌ Ongkir COD      + Tambah ┐
+│ Dikirim [3 pcs]              │ Diterima        │ Pilih penempatan    │   ├ Transfer #608            ┤
+│ Baik · Rusak · Kurang        │ Rusak · Kurang  │ [ − 0 + ]  🗑       │   │ Tim · Dari gudang · Oleh │
+└──────────────────────────────┴─────────────────┴─────────────────────┘   ├ Paket · Catatan          ┘
+```
+
+| | |
+| --- | --- |
+| the page | ONE body for both, `ReceiveBoxView` (`features/receiving/`), which each page gives its record, its words and its request. Its rules are Terima's of the restock ([restock_decision.md](restock_decision.md)); a change to one is a change to both |
+| what a transfer has none of | **the expiry** — each unit keeps the one of the batch it left; **a problem's worth** — the warehouse is given no price for another team's goods; **an opening charge** — Tandai Tiba notes none on a transfer. One table says so, `features/receiving/source.ts` |
+| its words | *Dikirim* where a restock says *Dipesan*. More than was sent is refused too, but the hint is to count the box again: nobody edits a transfer's line at the door |
+| the info | the transfer — whose goods, which warehouse sent them, who opened it — then the parcel, then its note when it has one |
+| where it returns | where it was opened: the list with its filters, or the transfer's page ([a-form-returns-where-it-was-opened](context_decision.md#a-form-returns-where-it-was-opened)) |
+| nothing to accept | a transfer not coming here says so; one not shipped yet, or already counted in, shows its status, why, and *Buka Transfer* — never a form the server would refuse after a full count |
+| ⚠ the photos | the broken units' and the courier's slip are picked and shown, and **not kept**: accepting a transfer has no field for them. Marked on the page (`pending.ts`); nothing waits for them |
+| pinned by | *Pages/Warehouse/Inventories/Transfers/Accept* and its folders. What both pages do alike: *Pages/Warehouse/Inventories/Restock/Accept* |
+
+```mermaid
+flowchart TB
+  R["pages/restock-accept"] -->|"its record, its words, its request"| V["ReceiveBoxView — count, broken, missing, put-away, charge, Terima"]
+  T["pages/warehouse-transfer-accept"] -->|"its record, its words, its request"| V
+  V --> S["source.ts — what differs, in one table"]
+```
+
+## the-transfers-note-is-its-own-section
+
+> Owner, 2026-12-19 — as understood: the note on the transfer's page is split off too; on a phone, being one note nobody
+> adds to, it needs no tab and sits on the products tab.
+
+| | |
+| --- | --- |
+| a desktop | *Catatan*, in the nav and as a card; a transfer with no note says so. Kiriman no longer carries it |
+| a phone | three tabs — Produk, Kiriman, Riwayat — and the note a grey alert between the summary and the lines ([a-single-note-is-a-grey-alert-over-the-lines](context_decision.md#a-single-note-is-a-grey-alert-over-the-lines)) |
+| the acts on a phone | at the foot, on Produk only, with no tab bar ([a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)) |
+| not here | the selling team's transfer page: its note stays where it was |
+| pinned by | *Pages/Warehouse/Inventories/Transfers/Detail/Note*, `Mobile`, `Actions` |

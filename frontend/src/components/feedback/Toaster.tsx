@@ -26,7 +26,7 @@ export const toaster = createToaster({
 const plainCreate = toaster.create;
 
 //
-// EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — an × at its corner, set here once too: a toast lies over the
+// EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — an ×, set here once too: a toast lies over the
 // screen's lower corner, on a phone over the list's last card, and nobody should wait it out. A call site that names
 // `closable` itself keeps its word; a loading toast has no × — it ends when its work does.
 toaster.create = (options) => {
@@ -71,7 +71,19 @@ export function Toaster() {
               )}
               {typeof toast.meta?.traceId === "string" && <TraceCode traceId={toast.meta.traceId} />}
             </Stack>
-            {toast.closable && <Toast.CloseTrigger />}
+            {/* ON A PHONE the × is a thumb's size, in the middle of the toast's right side — the corner's small one is a
+                pointer's. The negative margins keep its 44px from making a one-line toast taller. */}
+            {toast.closable && (
+              <Toast.CloseTrigger
+                position={{ mdDown: "static" }}
+                alignSelf={{ mdDown: "center" }}
+                flexShrink="0"
+                boxSize={{ mdDown: "11" }}
+                my={{ mdDown: "-3" }}
+                me={{ mdDown: "-4" }}
+                fontSize={{ mdDown: "2xl" }}
+              />
+            )}
           </Toast.Root>
         )}
       </ChakraToaster>

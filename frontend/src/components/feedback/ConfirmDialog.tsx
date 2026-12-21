@@ -37,6 +37,11 @@ interface ConfirmDialogProps {
    * Koreksi Jumlah Terima's (the-tandai-tiba-dialog-is-a-sheet-on-a-phone: Tandai Tiba first). A desktop keeps the dialog.
    */
   sheetOnPhone?: boolean;
+  /**
+   * The field that has the focus on opening — for a body that is typed or scanned into. Without it the dismiss button has
+   * it, where a scanner gun's Enter would close the dialog. Not on a sheet: a phone's keyboard would cover it.
+   */
+  initialFocusEl?: () => HTMLElement | null;
 }
 
 // Every destructive action goes through this. It is not decoration: delete and suspend are the
@@ -55,6 +60,7 @@ export function ConfirmDialog({
   open: openProp,
   onOpenChange,
   sheetOnPhone = false,
+  initialFocusEl,
 }: ConfirmDialogProps) {
   // The defaults speak the screen's language — a hard-coded English "Cancel" sat on every Indonesian dialog that
   // named no dismiss of its own (the restock accept's confirm among them).
@@ -159,7 +165,7 @@ export function ConfirmDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} role="alertdialog">
+    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} role="alertdialog" initialFocusEl={initialFocusEl}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
 
       <Portal>

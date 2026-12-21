@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Flex, Stack, Table, Text } from "@chakra-ui/react";
 import { Boxes, MapPin, Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "lucide-react";
@@ -37,10 +38,13 @@ export function LinesCard({
   transfer,
   teamId,
   showPicks,
+  underStats,
 }: {
   transfer: WarehouseTransfer;
   teamId: bigint;
   showPicks: boolean;
+  /** Between the summary and the lines — a phone's note from the selling team. */
+  underStats?: ReactNode;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -95,6 +99,8 @@ export function LinesCard({
   return (
     <Stack gap="card" minW="0">
       <BoxCards transfer={transfer} counted={counted} showPicks={showPicks} small={isMobile} />
+
+      {underStats}
 
       {showPicks && (
         <Text fontSize="sm" color="fg.muted" data-testid="transfer-detail-pick-hint">

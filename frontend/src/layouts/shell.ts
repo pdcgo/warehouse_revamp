@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 // The fact BOTH shells need, and neither owns: `useIsMobile` decides which one mounts. It lives out here because a copy
 // in each shell is a copy that drifts — and the second one drifting is invisible, since you only ever see one shell at a
@@ -38,6 +38,44 @@ export const FILLS_PHONE = { "data-fills-phone": "" } as const;
 export const fillsPhoneCss = (minHeight: string) => ({
   "&:has(> [data-fills-phone])": { display: "flex", flexDirection: "column", minHeight },
 });
+
+// A PAGE'S ACT AT THE FOOT TAKES THE TAB BAR'S PLACE (a-foot-button-takes-the-tab-bars-place) — a page that keeps a
+// button at the foot of a phone's screen (components/chrome/PhoneFoot) holds the foot while it is mounted, and
+// MobileLayout draws no tab bar meanwhile. Counted, so two holders and one leaving still hold it.
+let footHolders = 0;
+const footListeners = new Set<() => void>();
+const footChanged = () => footListeners.forEach((l) => l());
+
+/** Hold the phone's foot; the answer lets go — an effect's body and its cleanup. */
+export function holdPhoneFoot(): () => void {
+  footHolders += 1;
+  footChanged();
+
+  return () => {
+    footHolders -= 1;
+    footChanged();
+  };
+}
+
+/**
+ * A PAGE WITH NO TAB BAR ON A PHONE, on every one of its tabs (a-phone-detail-page-has-no-tab-bar) — its acts are at the
+ * foot on one tab, and the bar must not come and go as the tabs are switched.
+ */
+export function useHoldsPhoneFoot(active: boolean): void {
+  useEffect(() => (active ? holdPhoneFoot() : undefined), [active]);
+}
+
+/** True while a page holds the foot of the phone's screen. */
+export function usePhoneFootHeld(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      footListeners.add(listener);
+
+      return () => footListeners.delete(listener);
+    },
+    () => footHolders > 0,
+  );
+}
 
 // A screen 1440px wide or more — 90em (owner, on the warehouse order list, a-rows-button-shows-only-from-1440). Not a
 // Chakra breakpoint

@@ -26,7 +26,8 @@ export const SeveralRestocks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await sheet(canvasElement);
 
-    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent("Labels · 2 Restocks");
+    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent(/^Labels$/);
+    await expect(canvas.getByTestId("labels-heading-count")).toHaveTextContent("2 Restocks");
     await expect(canvas.getByTestId("labels-restock-503-count")).toHaveTextContent("27 labels");
     await expect(canvas.getByTestId("labels-restock-502-count")).toHaveTextContent("17 labels");
 
@@ -43,6 +44,7 @@ export const SeveralRestocks: Story = {
     await userEvent.click(canvas.getByTestId("labels-restock-502-remove"));
     await waitFor(() => expect(canvas.queryByTestId("labels-restock-502")).toBeNull());
     await expect(canvas.getByTestId("labels-heading")).toHaveTextContent("Labels · Restock #503");
+    await expect(canvas.queryByTestId("labels-heading-count")).toBeNull();
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=503"));
     await expect(canvas.getByTestId("labels-restock-503-remove")).toBeDisabled();
     await expect(printedLabels()).toBe(27);
@@ -76,7 +78,8 @@ export const AddARestock: Story = {
     await canvas.findByTestId("labels-restock-502", {}, { timeout: 4000 });
     await waitFor(() => expect(canvas.getByTestId("labels-restock-502-count")).toHaveTextContent("17 labels"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=503,502"));
-    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent("Labels · 2 Restocks");
+    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent(/^Labels$/);
+    await expect(canvas.getByTestId("labels-heading-count")).toHaveTextContent("2 Restocks");
     await expect(canvas.getByTestId("labels-count-0")).toHaveValue("3");
     await expect(canvas.getByTestId("labels-to-print-total")).toHaveTextContent("42 labels of 5 kinds");
 
@@ -119,7 +122,8 @@ export const AtMostFifty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await sheet(canvasElement);
 
-    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent("Labels · 50 Restocks");
+    await expect(canvas.getByTestId("labels-heading")).toHaveTextContent(/^Labels$/);
+    await expect(canvas.getByTestId("labels-heading-count")).toHaveTextContent("50 Restocks");
     await expect(canvas.getByTestId("labels-restock-942")).toBeInTheDocument();
     await expect(canvas.queryByTestId("labels-restock-943")).toBeNull();
     await expect(canvas.getByTestId("labels-restocks-full")).toHaveTextContent("At most 50 restocks a print");

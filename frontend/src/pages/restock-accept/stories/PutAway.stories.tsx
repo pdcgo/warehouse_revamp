@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { escapeList } from "../../../components/chrome/layerStory";
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
-import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, rackListOpen, typeCount } from "./kit";
+import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, rackListOpen, steppersAtTheEnds, typeCount } from "./kit";
 
 // RESTOCK ACCEPT — a line's third column: the good units onto placements, adding up to exactly what is good.
 // The page's stories are grouped by the part of the screen they are about
@@ -157,5 +157,29 @@ export const PlacedBeforeAndTheRowAtMd: Story = {
     await expect(getComputedStyle(add).color).not.toBe(getComputedStyle(line.getByTestId(`accept-putaway-${pid}`)).color);
     await expect(getComputedStyle(add).borderTopColor).not.toBe(getComputedStyle(line.getByTestId(`accept-putaway-${pid}`)).borderTopColor);
     await expect(Math.abs(add.getBoundingClientRect().width - card.getBoundingClientRect().width)).toBeLessThan(1);
+  },
+};
+
+/**
+ * A PHONE'S QUANTITY FILLS ITS ROW (the-put-away-quantity-fills-its-row-on-a-phone) — the picker on a line of its own, then
+ * the quantity from the picker's left edge up to the trash, its − and + at the two ends.
+ */
+export const ThePhoneQuantityFillsItsRow: Story = {
+  name: "Phone · the quantity fills its row",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const pid = COFFEE.productId;
+    await count(canvasElement, pid, "12");
+    const line = await lineOf(canvasElement, pid);
+
+    const testId = `accept-placement-qty-${pid}-0`;
+    const row = line.getByTestId(`accept-placement-${pid}-0`).getBoundingClientRect();
+    const box = line.getByTestId(testId).closest<HTMLElement>("[data-qty-box]")!.getBoundingClientRect();
+    const trash = line.getByTestId(`accept-remove-placement-${pid}-0`).getBoundingClientRect();
+    await expect(box.top).toBeGreaterThanOrEqual(row.bottom);
+    await expect(Math.abs(box.left - row.left)).toBeLessThan(1);
+    await expect(trash.left - box.right).toBeLessThanOrEqual(9);
+    await expect(Math.abs(trash.right - row.right)).toBeLessThan(1);
+    await steppersAtTheEnds(canvasElement, testId);
   },
 };

@@ -406,25 +406,42 @@ test.describe(`${GIVEN} (${C14})`, () => {
 // ── 37 · Warehouse 1, two processed, a label scanned for each ───────────────────────────────────────────────────────
 //
 // docs/acceptances/inventory/warehouse_transfer.md, section *send several*, given 37 (when *ship transfer*), as its ONE
-// role warehouse:owner. boxes-are-shipped-by-scanning-their-labels (docs/technical/frontend/warehouse_transfer_decision.md):
-// *Pindai untuk Dikirim* (Scan to Ship) from Keluar's header lists the boxes waiting to ship; a transfer has no number
-// before it ships, so each scanned label FILLS the box that is up — the first with no number (the list reads newest
-// first, so the newer of the two), then the next; the courier is picked once for all; one button, one ship call per
-// transfer. Seed words: Warehouse 1 = warehouse A, Warehouse 2 = warehouse B; the given's own product of S's (its own
-// restock, 2 onto A's rack) and its own two transfers of 1 unit A → B, processed by A.
-//   then: both transfers status shipped — Ship 2 Transfers sends one ship call per transfer, both OK; the dialog keeps
-//         both listed as Shipped; on Keluar each row reads Shipped; each transfer's own record is shipped and its page
+// role warehouse:owner, through the transfer list's scan tab (docs/technical/frontend/warehouse_transfer_decision.md —
+// it was Keluar's *Scan to Ship* dialog, boxes-are-shipped-by-scanning-their-labels, 🔄 replaced):
+// - scanned-boxes-sort-themselves-by-status: *Scan Boxes* (Pindai Paket), the list's third tab, takes the boxes in hand.
+//   A scan (a burst of keys and Enter, no field) finds its transfer by its tracking number, else by the transfer's own
+//   number — a transfer has no label before it ships, so each box goes in by its #number; the list groups itself by
+//   direction and status, a scanned one ticked, and each status acts on what is ticked in it.
+// - a-bulk-act-answers-box-by-box: the status's Ship is a DIALOG with a card per box — each box's tracking number typed
+//   or scanned into its own field (the first has the focus and Enter moves on to the next, so a gun fills them in a
+//   row), one courier for all, one ship call per transfer; with every box done the dialog closes.
+// Seed words: Warehouse 1 = warehouse A, Warehouse 2 = warehouse B; the given's own product of S's (its own restock, 2
+// onto A's rack) and its own two transfers of 1 unit A → B, processed by A.
+//   then: both transfers status shipped — the dialog's Ship sends one ship call per transfer, both OK; every box done,
+//         the dialog closes (*2 transfers shipped*); on the scan tab both moved by themselves to Outgoing - Shipped,
+//         nothing left to ship; on Keluar each row reads Shipped; each transfer's own record is shipped and its page
 //         reads Shipped, the trail's step Processed → Shipped by the role's person.
-//   then: each transfer with the tracking number scanned for it — each call carried its own box's label; Keluar's row,
-//         the transfer's own record and its page each name that label, the other's nowhere.
-//   then: courier on both — both calls carried the one courier picked (JNE); each record holds it, and each transfer's
-//         page and Keluar row show the JNE badge.
+//   then: each transfer with the tracking number scanned for it — each call carried its own box's label; the scan tab's
+//         row, Keluar's row, the transfer's own record and its page each name that label, the other's nowhere.
+//   then: courier on both — both calls carried the one courier picked (JNE); each record holds it; the scan tab names
+//         each box by it (*#id - JNE*, where it named the warehouse it leaves), and each transfer's page and Keluar row
+//         show the JNE badge.
 
 const C37 = "Warehouse 1 · status: process · 2 transfers · courier · a label scanned for each";
-// Two labels, different, unique to the run — the first scan's and the second's.
+// Two labels, different, unique to the run — the first box's in the dialog and the second's.
 const LABELS_37 = [`JXS37A${SUFFIX}`, `JXS37B${SUFFIX}`] as const;
 
 const g37 = { transfers: [] as string[] };
+
+// A HANDHELD SCANNER on the scan tab — no field (useScannerEvents): the code as a burst of keys and Enter, heard by the
+// whole window from whatever is focused. Sent in one go from the page, so a busy runner's gap between two keys (over
+// 100 ms starts the code again) can never split the burst (order_warehouse_wants_to_confirm.spec.ts's scanItem).
+async function scanLabel(page: Page, code: string) {
+  await page.evaluate((c) => {
+    const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+    for (const key of [...c, "Enter"]) target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  }, code);
+}
 
 test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => {
   const r = WAREHOUSE[0];
@@ -462,12 +479,16 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
     }
   });
 
-  test(`warehouse:owner ship transfer (${C37})`, async ({ page }) => {
+  test(`warehouse:owner ship transfer (${C37})`, async ({ page, browser }) => {
     const token = await login(username(r), PASSWORD);
-    // The waiting boxes read newest first (WarehouseTransferList, id DESC): the newer is up first, the older next.
-    const order = [...g37.transfers].sort((a, b) => Number(b) - Number(a));
-    const scanned: Record<string, string> = { [order[0]!]: LABELS_37[0], [order[1]!]: LABELS_37[1] };
-    const both = [...order];
+    const both = [...g37.transfers];
+    // The label given to each box, by transfer — in the dialog's own order of its cards.
+    const scanned: Record<string, string> = {};
+
+    // Keluar and each transfer's page are read on a second page of the same person: the scan tab keeps what was scanned
+    // only while its page stays open (scanned-boxes-sort-themselves-by-status — *kept while the page is open*).
+    const look = await browser.newPage();
+    await signInAs(look, username(r), PASSWORD, ground.whA);
 
     // The given: A's person on Keluar — both rows processed, waiting to ship.
     await signInAs(page, username(r), PASSWORD, ground.whA);
@@ -477,25 +498,48 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
       await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Processed");
     }
 
-    // THE WHEN — Scan to Ship from Keluar's header: the courier once for all, a label scanned for each, one button.
-    await page.getByTestId("transfer-ship-scan").click();
-    const dialog = page.getByTestId("ship-scan-dialog");
+    // THE WHEN — the Scan Boxes tab: each box scanned in by its transfer's own number (no label yet). Both land under
+    // Outgoing - Processed, ticked, with no number; the status's Ship counts them in its circle.
+    await page.getByTestId("transfer-direction-scan").click();
+    await expect(page.getByTestId("transfer-scan")).toBeVisible();
+    await expect(page.getByTestId("transfer-scan-hint")).toBeVisible();
+    const waiting = page.getByTestId("transfer-scan-group-outgoing-process");
+    for (const id of both) {
+      const row = waiting.getByTestId(`transfer-scan-row-${id}`);
+      // A scan sent before the tab's ear is on is lost; one sent again for a box already in only says so.
+      await expect(async () => {
+        await scanLabel(page, `#${id}`);
+        await expect(row).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 20_000 });
+      await expect(row).toHaveAttribute("data-ticked", "true");
+      await expect(row).toContainText("No number yet");
+    }
+    const act = waiting.getByTestId("transfer-scan-act-outgoing-process");
+    await expect(act).toHaveText(/^Ship\s*2$/);
+    await act.click();
+
+    // Bulk Ship: a card per box, each waiting, each with its tracking number's field, the first field focused. A gun
+    // scans each label into the focused field and ends with Enter, which moves on to the next box's; one courier for all.
+    const dialog = page.getByRole("alertdialog", { name: "Ship 2 Transfers" });
     await expect(dialog).toBeVisible();
-    for (const id of both) await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "waiting");
+    const cards = dialog.getByTestId(/^scanned-box-\d+$/);
+    await expect(cards).toHaveCount(2);
+    const order = await cards.evaluateAll((els) => els.map((el) => (el.getAttribute("data-testid") ?? "").replace("scanned-box-", "")));
+    expect([...order].sort()).toEqual([...both].sort());
+    for (const id of order) await expect(dialog.getByTestId(`scanned-box-step-${id}`)).toHaveAttribute("data-step", "waiting");
+    for (const [i, id] of order.entries()) {
+      scanned[id] = LABELS_37[i]!;
+      const field = dialog.getByTestId(`ship-scan-number-${id}`);
+      await expect(field).toBeFocused();
+      await field.fill(scanned[id]!);
+      await field.press("Enter");
+    }
+    await expect(dialog.getByTestId(/^ship-scan-same-/)).toHaveCount(0);
     await dialog.getByTestId("ship-scan-courier").getByRole("combobox").click();
     await page.getByTestId(`shipment-channel-option-${COURIER}`).click();
-    const up = dialog.locator("[data-testid^='ship-scan-row-'][data-up]");
-    for (const id of order) {
-      // The first with no number is up; the scan fills it.
-      await expect(up).toHaveAttribute("data-testid", `ship-scan-row-${id}`);
-      const input = dialog.getByTestId("ship-scan-input");
-      await input.fill(scanned[id]!);
-      await input.press("Enter");
-      await expect(dialog.getByTestId(`ship-scan-code-${id}`)).toHaveText(scanned[id]!);
-      await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "ready");
-    }
-    const submit = dialog.getByTestId("ship-scan-submit");
-    await expect(submit).toHaveText("Ship 2 Transfers");
+    const submit = dialog.getByTestId("confirm-action");
+    await expect(submit).toHaveText("Ship");
+    await expect(submit).toBeEnabled();
     const answers: PwResponse[] = [];
     page.on("response", (res) => {
       if (res.url().endsWith(`/warehouse.${T}WarehouseTransferShip`)) answers.push(res);
@@ -512,22 +556,25 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
     await test.step("then: both transfers status shipped", async () => {
       for (const res of answers) expect(res.ok(), `WarehouseTransferShip: ${res.status()}`).toBe(true);
       expect(Object.keys(sent).sort()).toEqual([...both].sort());
-      // The dialog keeps both listed — left, Shipped.
-      for (const id of both) {
-        await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toHaveAttribute("data-state", "sent");
-        await expect(dialog.getByTestId(`ship-scan-row-${id}`)).toContainText("Shipped");
-      }
-      await page.keyboard.press("Escape");
+      // Every box done, the dialog closes and says how many left (a-bulk-act-answers-box-by-box).
       await expect(dialog).toBeHidden();
+      await expect(page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "2 transfers shipped" })).toBeVisible();
+      // The scan tab: each moved on to its next status by itself — both under Outgoing - Shipped, nothing left to ship.
+      const gone = page.getByTestId("transfer-scan-group-outgoing-shipped");
+      for (const id of both) await expect(gone.getByTestId(`transfer-scan-row-${id}`)).toBeVisible();
+      await expect(page.getByTestId("transfer-scan-group-outgoing-process")).toHaveCount(0);
+      await expect(page.getByTestId("transfer-scan-no-act-outgoing-shipped")).toBeVisible();
 
       // Keluar: each row Shipped.
+      await look.goto("/inventories/transfer?direction=outgoing");
+      await expect(look.getByTestId("transfer-page")).toBeVisible();
       for (const id of both) {
-        await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Shipped");
+        await expect(look.getByTestId(`transfer-row-${id}`).getByTestId(/^transfer-status-/)).toHaveText("Shipped");
       }
       // Each transfer's own record and page: shipped, the trail's step Processed → Shipped by the role's person.
       for (const id of both) {
-        await openTransfer(page, id, "Shipped");
-        await shippedStep(page, token, id, r);
+        await openTransfer(look, id, "Shipped");
+        await shippedStep(look, token, id, r);
       }
     });
 
@@ -535,18 +582,24 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
       // Each call carried its own box's label.
       for (const id of both) expect(sent[id]!.receipt).toBe(scanned[id]);
 
-      await page.goto("/inventories/transfer?direction=outgoing");
-      await expect(page.getByTestId("transfer-page")).toBeVisible();
+      // The scan tab's row, then Keluar's, names its own label — not the other's.
       for (const id of both) {
         const other = both.find((x) => x !== id)!;
-        await expect(page.getByTestId(`transfer-receipt-${id}`)).toContainText(scanned[id]!);
-        await expect(page.getByTestId(`transfer-receipt-${id}`)).not.toContainText(scanned[other]!);
+        await expect(page.getByTestId(`transfer-scan-receipt-${id}`)).toContainText(scanned[id]!);
+        await expect(page.getByTestId(`transfer-scan-receipt-${id}`)).not.toContainText(scanned[other]!);
+      }
+      await look.goto("/inventories/transfer?direction=outgoing");
+      await expect(look.getByTestId("transfer-page")).toBeVisible();
+      for (const id of both) {
+        const other = both.find((x) => x !== id)!;
+        await expect(look.getByTestId(`transfer-receipt-${id}`)).toContainText(scanned[id]!);
+        await expect(look.getByTestId(`transfer-receipt-${id}`)).not.toContainText(scanned[other]!);
       }
       for (const id of both) {
         const t = await detail(token, ground.whA, id);
         expect(t.receipt).toBe(scanned[id]);
-        await openTransfer(page, id, "Shipped");
-        await expect(page.getByTestId("transfer-detail-tracking")).toContainText(scanned[id]!);
+        await openTransfer(look, id, "Shipped");
+        await expect(look.getByTestId("transfer-detail-tracking")).toContainText(scanned[id]!);
       }
     });
 
@@ -558,14 +611,18 @@ test.describe(`warehouse:owner wants to send several transfers (${C37})`, () => 
         expect(String(sent[id]!.shipmentId)).toBe(channel);
         const t = await detail(token, ground.whA, id);
         expect(String(t.shipmentId)).toBe(channel);
-        await openTransfer(page, id, "Shipped");
-        await expect(page.getByTestId("transfer-detail-courier").getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
+        // The scan tab names the box by its courier now — with none, it named the warehouse it leaves.
+        await expect(page.getByTestId(`transfer-scan-name-${id}`)).toHaveText(`#${id} - JNE`);
+        await openTransfer(look, id, "Shipped");
+        await expect(look.getByTestId("transfer-detail-courier").getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
       }
-      await page.goto("/inventories/transfer?direction=outgoing");
-      await expect(page.getByTestId("transfer-page")).toBeVisible();
+      await look.goto("/inventories/transfer?direction=outgoing");
+      await expect(look.getByTestId("transfer-page")).toBeVisible();
       for (const id of both) {
-        await expect(page.getByTestId(`transfer-row-${id}`).getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
+        await expect(look.getByTestId(`transfer-row-${id}`).getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
       }
     });
+
+    await look.close();
   });
 });

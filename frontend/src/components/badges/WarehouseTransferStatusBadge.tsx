@@ -1,4 +1,5 @@
 import { Badge } from "@chakra-ui/react";
+import type { BadgeProps } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 
@@ -31,12 +32,12 @@ export const description =
   "A warehouse transfer's status as a standard-coloured Chakra Badge — created=blue, process=purple, shipped=cyan, arrived=orange, accepted=green, lost=red, cancelled=gray. Labels are translated.";
 
 // THE way to show a transfer status — the lists, the tabs and the detail pages all render through it.
-export function WarehouseTransferStatusBadge({ status }: { status: WarehouseTransferStatus }) {
+export function WarehouseTransferStatusBadge({ status, size }: { status: WarehouseTransferStatus; size?: BadgeProps["size"] }) {
   const { t } = useTranslation();
   const { key, color } = statusMeta(status);
 
   return (
-    <Badge colorPalette={color} data-testid={`transfer-status-${status}`}>
+    <Badge colorPalette={color} size={size} data-testid={`transfer-status-${status}`}>
       {t(key)}
     </Badge>
   );

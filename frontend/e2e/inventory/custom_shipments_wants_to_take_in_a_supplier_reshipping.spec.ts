@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Locator, Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
+import { listLanded } from "../shared/pickers";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
 // THE SUPPLIER'S RESHIPPING COMES IN — an INBOUND custom shipment, end to end on the real server, Postgres and the Pub/Sub
@@ -43,6 +44,8 @@ const ORDERED = 10;
 const TOTAL = 100_000;
 const UNIT = TOTAL / ORDERED; // Rp 10.000 a unit — what the Kirim Ulang page opens its price on
 const OPENING = 1_000_000;
+// What the courier's charge at the door was for, noted at Tiba — Terima opens with it.
+const CHARGE_NOTE = `ongkir COD di pintu ${SUFFIX}`;
 
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
@@ -155,24 +158,39 @@ async function parcelFees(page: Page, parcel: string) {
 }
 
 // TERIMA from the warehouse's Restok Masuk (Tiba's tab): `received` of what was sent, the good ones onto `rack`.
-async function countIn(door: Page, parcel: string, received: number, rack: string, shortLine: string) {
+// an-incoming-parcel-is-counted-in-on-its-own-page (custom_shipment_warehouse_decision.md): the row's Count In opens
+// /inventories/custom-shipments/in/<id>/accept — the restock's accept body (features/receiving/ReceiveBoxView), its ids
+// keyed by the PRODUCT; what the old dialog's short line said is the line's worked-out pills (good · missing) and the
+// confirm's figures. It goes back to the list it was opened from.
+async function countIn(door: Page, parcel: string, received: number, rack: string, outcome: { good: number; short: number }) {
   const pid = ground.product;
   await door.goto("/inventories/restock?status=arrived");
   const row = door.getByTestId(`inbound-row-${parcel}`);
   await expect(row.getByTestId("inbound-status-arrived")).toBeVisible();
   await row.getByTestId(`inbound-action-receive-${parcel}`).click();
-  const dialog = door.getByTestId("inbound-receive-dialog");
-  await expect(dialog).toBeVisible();
-  await dialog.getByTestId(`inbound-received-${pid}`).fill(String(received));
-  await dialog.getByTestId(`inbound-rack-${pid}`).click();
-  await dialog.getByTestId(`rack-select-option-${rack}`).click();
-  await expect(dialog.getByTestId(`inbound-short-${pid}`)).toHaveText(shortLine);
+  await expect(door).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${parcel}/accept$`));
+  const body = door.getByTestId("inbound-accept-page");
+  await expect(body.getByTestId(`accept-line-${pid}`)).toBeVisible();
+  await door.getByTestId(`accept-received-${pid}`).fill(String(received));
+  const placement = door.getByTestId(`accept-placement-${pid}-0`);
+  await listLanded(placement.getByTestId(`rack-select-option-${rack}`));
+  await placement.getByTestId("rack-select").click();
+  await placement.getByTestId(`rack-select-option-${rack}`).click();
+  await expect(door.getByTestId(`accept-good-${pid}`)).toHaveText(String(outcome.good));
+  await expect(door.getByTestId(`accept-missing-${pid}`)).toHaveText(String(outcome.short));
+  await expect(door.getByTestId(`accept-balanced-${pid}`)).toBeVisible();
+  await expect(door.getByTestId("accept-submit")).toBeEnabled();
+  await door.getByTestId("accept-submit").click();
+  const confirm = door.getByRole("alertdialog", { name: `Count In Reshipping #${parcel}`, exact: true });
+  await expect(confirm.getByTestId("accept-confirm-good")).toHaveText(`${outcome.good} pcs`);
+  await expect(confirm.getByTestId("accept-confirm-missing")).toHaveText(`${outcome.short} pcs`);
   const [res] = await Promise.all([
     door.waitForResponse((r) => r.url().endsWith(`/warehouse.${PARCELS}/CustomShipmentReceive`)),
-    dialog.getByTestId("inbound-receive-confirm").click(),
+    door.getByTestId("confirm-action").click(),
   ]);
   expect(res.status(), await res.text()).toBe(200);
-  await expect(dialog).toHaveCount(0);
+  await expect(body).toHaveCount(0);
+  await expect(door).toHaveURL(/\/inventories\/restock(\?|$)/);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return res.request().postDataJSON() as any;
@@ -399,7 +417,6 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
   }) => {
     const parcel = ground.parcel;
     const pid = ground.product;
-    const CHARGE_NOTE = `ongkir COD di pintu ${SUFFIX}`;
     await as(page, WAWAN, ground.warehouse);
 
     // ── Restok Masuk, Ongoing: the parcel's row above the restock on its way ──────────────────────────────────────────
@@ -488,16 +505,28 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
     await as(page, WAWAN, ground.warehouse);
 
     // ── Terima: both units good, onto the empty rack; the door charge opens with Tiba's ───────────────────────────────
+    // Its own page (an-incoming-parcel-is-counted-in-on-its-own-page): the line says what was SENT, and the COD card opens
+    // on Tiba's charge and note (terima-starts-from-the-charge-noted-at-tiba) — Ubah's dialog holds them, nothing to retype.
     await page.goto("/inventories/restock?status=arrived");
     await page.getByTestId(`inbound-action-receive-${parcel}`).click();
-    await expect(page.getByTestId("inbound-receive-dialog").getByTestId(`inbound-count-${pid}`)).toContainText("Sent 2 pcs");
-    await expect(page.getByTestId("inbound-receive-courier-charge")).toHaveValue("8.000");
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("inbound-receive-dialog")).toHaveCount(0);
-    const sent = await countIn(page, parcel, 2, ground.inRack, "2 good to the rack · 0 short");
+    await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${parcel}/accept$`));
+    const opened = page.getByTestId("inbound-accept-page");
+    await expect(opened.getByTestId(`accept-ordered-${pid}`)).toContainText("Sent");
+    await expect(opened.getByTestId(`accept-ordered-${pid}-pcs`)).toHaveText("2 pcs");
+    await expect(opened.getByTestId("accept-courier-owed")).toHaveText(/^Rp\s?8\.000$/);
+    await expect(opened.getByTestId("accept-courier-paid-note")).toContainText(CHARGE_NOTE);
+    await opened.getByTestId("accept-courier-edit").click();
+    await expect(page.getByTestId("accept-courier-dialog")).toBeVisible();
+    await expect(page.getByTestId("accept-courier-charge")).toHaveValue("8.000");
+    await expect(page.getByTestId("accept-courier-note")).toHaveValue(CHARGE_NOTE);
+    await page.getByTestId("accept-courier-cancel").click();
+    await expect(page.getByTestId("accept-courier-dialog")).toHaveCount(0);
+    await expect(opened.getByTestId("accept-courier-owed")).toHaveText(/^Rp\s?8\.000$/);
+    const sent = await countIn(page, parcel, 2, ground.inRack, { good: 2, short: 0 });
     expect(String(sent.lines[0].received)).toBe("2");
     expect(String(sent.lines[0].rackId)).toBe(ground.inRack);
     expect(Number(sent.doorCharge)).toBe(8_000);
+    expect(sent.doorChargeNote).toBe(CHARGE_NOTE);
 
     // Received: the Accepted tab holds it now; its page counts 2 good, 0 short, on the rack (the warehouse's column).
     await page.goto("/inventories/restock?status=accepted");
@@ -587,7 +616,7 @@ test.describe("the reshipping parcel — settle and reopen, Hilang, the return, 
     // ── The warehouse signs for it (API) and counts it in SHORT on the screen: 1 of the 2 ────────────────────────────
     const door = await pageAs(browser, WAWAN, ground.warehouse);
     await api(door, `${PARCELS}/CustomShipmentArrive`, { teamId: ground.warehouse, id: parcel, doorCharge: 0 });
-    await countIn(door, parcel, 1, ground.shelf, "1 good to the rack · 1 short");
+    await countIn(door, parcel, 1, ground.shelf, { good: 1, short: 1 });
     await openParcel(door, parcel, "warehouse");
     await expect(door.getByTestId(`inbound-shortcount-${pid}`)).toHaveText("1");
     await door.close();

@@ -79,9 +79,7 @@ export const Default: Story = {
 
     await expect(kinds(canvasElement)).toEqual(["created", "goods-missing"]);
     await waitFor(() => expect(canvas.getByTestId(`${row}-by`)).toHaveTextContent("Budi Santoso"));
-    await expect(canvas.getByTestId(`${row}-stays`)).toHaveTextContent(
-      "From Gudang Pusat · the parcel stays Requested — cancel it, or wait.",
-    );
+    await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("Beras Pandan Wangi 5kg ×3 · rack A-01-1");
   },
 };
 

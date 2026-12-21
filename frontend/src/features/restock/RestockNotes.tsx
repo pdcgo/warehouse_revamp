@@ -13,6 +13,17 @@ import { RestockNoteTimeline } from "./RestockNoteTimeline";
 //
 // `fill` — a phone's Catatan tab: the notes in a card, Tambah Catatan at the foot of the screen
 // (a-phones-tab-button-sits-at-the-foot).
-export function RestockNotes({ request, teamId, fill }: { request: RestockRequest; teamId: bigint; fill?: boolean }) {
-  return <RestockNoteTimeline teamId={teamId} requestId={request.id} addBelow fill={fill} />;
+export function RestockNotes({
+  request,
+  teamId,
+  fill,
+  atFoot,
+}: {
+  request: RestockRequest;
+  teamId: bigint;
+  fill?: boolean;
+  /** With `fill`, on a page with no tab bar: the button a size up, held at the foot of the screen. */
+  atFoot?: boolean;
+}) {
+  return <RestockNoteTimeline teamId={teamId} requestId={request.id} addBelow fill={fill} atFoot={atFoot} />;
 }

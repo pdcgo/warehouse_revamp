@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { layerHears } from "../../components/chrome/layerStory";
+import { A_01_1, confirmAccept, countWhole } from "../../features/receiving/storyReceiving";
 import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingAt, typeInto, warehouseAt } from "../../features/restockResolution/storyKit";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 
@@ -114,8 +115,8 @@ export const MarkItLost: Story = {
 };
 
 /**
- * THE WAREHOUSE'S VIEW — #902 at its door: no seller price; the courier's charge noted at Tiba; Terima counts it in and the
- * lines read what came: good, broken, short, the rack.
+ * THE WAREHOUSE'S VIEW — #902 at its door: no seller price; the courier's charge noted at Tiba; Terima — its own page —
+ * counts it in and the lines read what came: good, broken, short, the rack.
  */
 export const TheWarehousesView: Story = {
   name: "Warehouse — at the door, then counted in",
@@ -131,22 +132,18 @@ export const TheWarehousesView: Story = {
     // A note given reads as it always did: the note, a dash, what it means.
     await expect(canvas.getByTestId("inbound-door-charge-line")).toHaveTextContent(/^Ongkir COD diminta kurir — noted at Tiba/);
 
+    // Terima is a page of its own (pages/custom-shipment-accept): the whole box counted to a rack, then back here.
     await userEvent.click(canvas.getByTestId("inbound-action-receive-902"));
-    const dialog = within(await screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 }));
-    await typeInto(dialog.getByTestId("inbound-received-73"), "15");
-    const trigger = dialog.getByTestId("inbound-rack-73");
-    await userEvent.click(trigger);
-    const option = await within(trigger.closest<HTMLElement>('[data-scope="select"][data-part="root"]')!).findByTestId("rack-select-option-41");
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
-    await waitFor(() => expect(dialog.getByTestId("inbound-receive-confirm")).toBeEnabled());
-    await userEvent.click(dialog.getByTestId("inbound-receive-confirm"));
+    await canvas.findByTestId("inbound-accept-page", {}, { timeout: 4000 });
+    await countWhole(canvasElement, 73n, A_01_1);
+    await confirmAccept(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("inbound-status-received")).toBeVisible());
-    await expect(canvas.getByTestId("inbound-good-73")).toHaveTextContent("15");
+    // The parcel is read again after the count — its lines answer a moment after its status does.
+    await waitFor(() => expect(canvas.getByTestId("inbound-good-73")).toHaveTextContent("15"));
     await expect(canvas.getByTestId("inbound-shortcount-73")).toHaveTextContent("0");
     await waitFor(() => expect(canvas.getByTestId("inbound-lines")).toHaveTextContent("A-01-1"));
-    await expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("owes it back");
+    await waitFor(() => expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("owes it back"));
   },
 };
 

@@ -85,6 +85,35 @@ export const WithoutAll: Story = {
   },
 };
 
+// HOW MANY ARE BEHIND EACH — a circle after the label, All's the whole list's (Pindai Paket's statuses).
+function WithCountsControlled() {
+  const [value, setValue] = useState("");
+
+  return (
+    <FilterChips
+      value={value}
+      onChange={setValue}
+      all=""
+      allLabel="All"
+      allCount={12}
+      options={OPTIONS.map((option, i) => ({ ...option, count: i + 1 }))}
+      ariaLabel="Store type"
+    />
+  );
+}
+
+export const WithCounts: Story = {
+  render: () => <WithCountsControlled />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByTestId("filter-chips-")).toHaveTextContent(/^All12$/);
+    await expect(canvas.getByTestId("filter-chips-lazada")).toHaveTextContent(/^Lazada3$/);
+    const { width, height } = canvas.getByText("3").getBoundingClientRect();
+    await expect(Math.abs(width - height)).toBeLessThan(2);
+  },
+};
+
 // AN OPTION MAY CARRY ITS ICON — the one the same thing carries elsewhere (Discover's division and lock, as on its cards).
 function WithIconsControlled() {
   const [value, setValue] = useState("");

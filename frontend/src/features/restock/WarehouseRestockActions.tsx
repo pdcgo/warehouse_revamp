@@ -47,6 +47,7 @@ import { RestockIdentityCard } from "./RestockIdentityCard";
 import { keptPhoto, photoUploading } from "./doorPhoto";
 import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -305,9 +306,10 @@ export interface WarehouseRestockActionsProps {
   /**
    * `buttons` — a desktop header. `menu` — one ⋯ trigger. `compact` — a phone header's, and a sticky bar's: each action
    * its icon, past two all of them under ⋯ (a-phone-header-action-is-an-icon, CompactActions). A LIST row is
-   * `useWarehouseRestockRow`'s.
+   * `useWarehouseRestockRow`'s. `foot` — a phone page's: the main act a big button at the foot of the screen, the rest
+   * small beside it (FootActions).
    */
-  variant: "buttons" | "menu" | "compact";
+  variant: "buttons" | "menu" | "compact" | "foot";
   /** Appended to every test id — the sticky bar's copy (`-sticky`), so a test finds each of the page's once. */
   idSuffix?: string;
 }
@@ -320,7 +322,7 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
   // KOREKSI JUMLAH TERIMA on the restock's own page (mayCorrectCount). The form's facts — each line's batch, what it still
   // holds, the racks — come with the detail for the receiving warehouse only; without them there is no form to open.
   const correctable =
-    (variant === "buttons" || variant === "compact") &&
+    variant !== "menu" &&
     mayCorrectCount(request, current) &&
     request.items.every((item) => item.correctionFacts !== undefined);
   // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only) — printing the
@@ -349,7 +351,21 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
 
   return (
     <>
-      {variant === "compact" ? (
+      {variant === "foot" ? (
+        <FootActions
+          menuLabel={t("restock.actions.menu")}
+          menuTestId={`restock-actions-${id}${idSuffix}`}
+          testId="restock-detail-foot"
+          actions={actions.map((action) => ({
+            id: action,
+            label: t(LOOK[action].labelKey),
+            icon: LOOK[action].icon,
+            primary: LOOK[action].primary,
+            testId: `restock-action-${LOOK[action].slug}-${id}${idSuffix}`,
+            onClick: () => run(action),
+          }))}
+        />
+      ) : variant === "compact" ? (
         <CompactActions
           menuLabel={t("restock.actions.menu")}
           menuTestId={`restock-actions-${id}${idSuffix}`}

@@ -157,9 +157,10 @@ function StoryProviders({
   // DesktopLayout's. A page story on a phone viewport used to get the desktop's 20px, and with a story's own
   // `layout: "padded"` (Storybook's 16px) on top it showed 36px a side where the app has 12 (owner). A page story never
   // sets `layout: "padded"`: the gutter is this.
+  // The phone's bottom is deeper, as MobileLayout's: what a page keeps at the foot of the screen (PhoneFoot) reckons with it.
   // A page that fills the phone's screen fills the story's window, as it fills <main> in the app (shell.ts).
   const content = pageGutter ? (
-    <Box p={{ base: "card", md: "page" }} css={fillsPhoneCss("100dvh")}>
+    <Box p={{ base: "card", md: "page" }} pb={{ base: "12", md: "page" }} css={fillsPhoneCss("100dvh")}>
       {marked}
     </Box>
   ) : (
@@ -569,7 +570,7 @@ const preview: Preview = {
                 "Restock",
                 ["List", "Detail", "Accept", "Labels", "*"],
                 "Transfers",
-                ["List", "Detail", "Accept", "*"],
+                ["List", "Detail", "Accept", "Pick List", "Labels", "*"],
                 "Custom Shipments",
                 ["List", "Pick", "*"],
                 "Returns",

@@ -4,7 +4,7 @@ import { Outlet } from "react-router-dom";
 import { NotMemberStrip } from "../NotMemberStrip";
 
 import { TeamSwitcher } from "../TeamSwitcher";
-import { fillsPhoneCss } from "../shell";
+import { fillsPhoneCss, usePhoneFootHeld } from "../shell";
 import { BottomNav } from "./BottomNav";
 import { MenuSheet } from "./MenuSheet";
 
@@ -36,6 +36,8 @@ export function MobileLayout() {
   // is in the tab bar, and the things that close it (a link, the backdrop, Escape) are in the sheet.
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // A page's own act at the foot takes the tab bar's place (a-foot-button-takes-the-tab-bars-place).
+  const footHeld = usePhoneFootHeld();
 
   return (
     <Flex direction="column" h="100dvh">
@@ -61,11 +63,13 @@ export function MobileLayout() {
 
       {/* The workspace bubble in the bar's centre, opening its drawer from the bottom
           (`the-phone-opens-its-panels-from-the-bottom`) — the ONE place a phone switches team. */}
-      <BottomNav
-        menuOpen={menuOpen}
-        onMenuOpen={() => setMenuOpen(true)}
-        center={<TeamSwitcher bubble panel="drawer" />}
-      />
+      {!footHeld && (
+        <BottomNav
+          menuOpen={menuOpen}
+          onMenuOpen={() => setMenuOpen(true)}
+          center={<TeamSwitcher bubble panel="drawer" />}
+        />
+      )}
       <MenuSheet open={menuOpen} onClose={closeMenu} />
     </Flex>
   );

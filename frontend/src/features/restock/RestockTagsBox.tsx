@@ -3,6 +3,7 @@ import { Box, Button, Card, Flex, HStack, Icon, Stack, Text } from "@chakra-ui/r
 import { Lock, Settings2, Tags } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { SectionEmpty } from "../../components/chrome/DetailSection";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { TagAdder, TagAddSheet } from "./RestockTagAdder";
@@ -43,6 +44,7 @@ export function RestockTagsBox({
   api,
   compact = false,
   fill = false,
+  atFoot = false,
 }: {
   requestId: bigint;
   tags: RestockTag[];
@@ -60,6 +62,11 @@ export function RestockTagsBox({
    * (a-phone-adds-a-tag-in-a-sheet), and the admins' *Kelola Tag* under it.
    */
   fill?: boolean;
+  /**
+   * With `fill`, on a page with no tab bar (a-phone-detail-page-has-no-tab-bar): the buttons a size up and held at the
+   * foot of the screen (PhoneFoot).
+   */
+  atFoot?: boolean;
 }) {
   const { t } = useTranslation();
   const [managing, setManaging] = useState(false);
@@ -113,17 +120,28 @@ export function RestockTagsBox({
           </Card.Body>
         </Card.Root>
 
-        {(api.writable || api.admin) && (
-          <Stack gap="2" mt="auto">
-            {api.writable && <TagAddSheet requestId={requestId} on={tags} api={api} />}
-            {api.admin && (
-              <Button variant="outline" w="full" onClick={() => setManaging(true)} data-testid="restock-tag-manage">
-                <Icon as={Settings2} boxSize="4" />
-                {t("restock.tags.manage.open")}
-              </Button>
-            )}
-          </Stack>
-        )}
+        {(api.writable || api.admin) &&
+          (() => {
+            const buttons = (
+              <Stack gap="2" mt={atFoot ? undefined : "auto"}>
+                {api.writable && <TagAddSheet requestId={requestId} on={tags} api={api} big={atFoot} />}
+                {api.admin && (
+                  <Button
+                    variant="outline"
+                    w="full"
+                    size={atFoot ? "md" : undefined}
+                    onClick={() => setManaging(true)}
+                    data-testid="restock-tag-manage"
+                  >
+                    <Icon as={Settings2} boxSize="4" />
+                    {t("restock.tags.manage.open")}
+                  </Button>
+                )}
+              </Stack>
+            );
+
+            return atFoot ? <PhoneFoot testId="restock-tags-foot">{buttons}</PhoneFoot> : buttons;
+          })()}
 
         {api.admin && <RestockTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
       </Stack>

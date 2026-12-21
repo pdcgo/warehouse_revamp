@@ -65,11 +65,6 @@ export function CustomShipmentSellingPage() {
   return <CustomShipmentList side="selling" />;
 }
 
-/** The warehouse's parcels to ship — the queue it picks, packs and hands over from. */
-export function CustomShipmentWarehousePage() {
-  return <CustomShipmentList side="warehouse" />;
-}
-
 // ONE LIST, TWO READERS — as the transfer's two lists are one shape (the-transfer-lists-read-as-blocks-on-a-phone):
 //
 //   the team        its own parcels: ＋ Paket Baru, the warehouse it ships from, the sample's value, its ongkir

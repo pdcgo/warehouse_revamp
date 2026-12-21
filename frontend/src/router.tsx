@@ -246,6 +246,9 @@ const WarehouseTransferWarehouseDetailPage = lazy(() =>
 const WarehouseTransferPickPage = lazy(() =>
   import("./pages/warehouse-transfer-pick").then((m) => ({ default: m.WarehouseTransferPickPage })),
 );
+const WarehouseTransferLabelsPage = lazy(() =>
+  import("./pages/warehouse-transfer-labels").then((m) => ({ default: m.WarehouseTransferLabelsPage })),
+);
 const WarehouseTransferAcceptPage = lazy(() =>
   import("./pages/warehouse-transfer-accept").then((m) => ({ default: m.WarehouseTransferAcceptPage })),
 );
@@ -255,13 +258,16 @@ const CustomShipmentSellingPage = lazy(() =>
   import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentSellingPage })),
 );
 const CustomShipmentWarehousePage = lazy(() =>
-  import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentWarehousePage })),
+  import("./pages/custom-shipment-warehouse").then((m) => ({ default: m.CustomShipmentWarehousePage })),
 );
 const CustomShipmentFormPage = lazy(() =>
   import("./pages/custom-shipment-form").then((m) => ({ default: m.CustomShipmentFormPage })),
 );
 const CustomShipmentDetailPage = lazy(() =>
   import("./pages/custom-shipment-detail").then((m) => ({ default: m.CustomShipmentDetailPage })),
+);
+const CustomShipmentWarehouseDetailPage = lazy(() =>
+  import("./pages/custom-shipment-warehouse-detail").then((m) => ({ default: m.CustomShipmentWarehouseDetailPage })),
 );
 const CustomShipmentPickPage = lazy(() =>
   import("./pages/custom-shipment-pick").then((m) => ({ default: m.CustomShipmentPickPage })),
@@ -273,6 +279,9 @@ const RestockReshippingFormPage = lazy(() =>
 );
 const CustomShipmentInboundPage = lazy(() =>
   import("./pages/custom-shipment-inbound").then((m) => ({ default: m.CustomShipmentInboundPage })),
+);
+const CustomShipmentAcceptPage = lazy(() =>
+  import("./pages/custom-shipment-accept").then((m) => ({ default: m.CustomShipmentAcceptPage })),
 );
 const UsersPage = lazy(() => import("./pages/users").then((m) => ({ default: m.UsersPage })));
 const UserDetailPage = lazy(() =>
@@ -403,7 +412,7 @@ function CustomShipmentRoute() {
 }
 
 function CustomShipmentDetailRoute() {
-  return <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />;
+  return <ByTeamType warehouse={<CustomShipmentWarehouseDetailPage />} other={<CustomShipmentDetailPage />} />;
 }
 
 // A SELLING TEAM'S BATCH LIST (the-selling-team-has-a-batch-list), under its Produk. A warehouse has its own, under
@@ -673,15 +682,21 @@ export const router = createBrowserRouter([
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
       // The sending warehouse's pick list for any number of transfers (?ids=) — static, above :transferId as `new` is.
       { path: "inventories/transfer/pick", element: <WarehouseTransferPickPage /> },
+      // The receiving warehouse's labels for any number of transfers (?ids=) — static too.
+      { path: "inventories/transfer/labels", element: <WarehouseTransferLabelsPage /> },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },
       // Warehouse B counts the box in — a page, not a dialog.
       { path: "inventories/transfer/:transferId/accept", element: write(<WarehouseTransferAcceptPage />) },
       // Custom shipments — one path, two screens (CustomShipmentRoute). `new` is static, so it ranks above :shipmentId.
       { path: "inventories/custom-shipments", element: <CustomShipmentRoute /> },
       { path: "inventories/custom-shipments/new", element: write(<CustomShipmentFormPage />) },
+      // The warehouse's pick list for any number of parcels (?ids=) — static, so it ranks above :shipmentId.
+      { path: "inventories/custom-shipments/pick", element: <CustomShipmentPickPage /> },
       { path: "inventories/custom-shipments/:shipmentId", element: <CustomShipmentDetailRoute /> },
       // #101 — an inbound reshipping parcel, one page for both sides (its acts by the reader's side).
       { path: "inventories/custom-shipments/in/:parcelId", element: <CustomShipmentInboundPage /> },
+      // The warehouse counts the inbound parcel in — a page, as a restock's accept.
+      { path: "inventories/custom-shipments/in/:parcelId/accept", element: write(<CustomShipmentAcceptPage />) },
       // The old Stock address FORWARDS — a warehouse to its Products, anyone else to /inventory (StockForward). Not a
       // loader redirect: where it goes depends on the current team, which only TeamProvider knows.
       { path: "inventories/stock", element: <StockForward /> },

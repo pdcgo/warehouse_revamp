@@ -385,7 +385,9 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(box.locator("input")).toBeEnabled();
   await box.click();
   await expect(setPicked).toBeEnabled();
-  await expect(setPicked).toHaveText("Mark 1 Order Packed");
+  // *Packed* and the count in a circle (a-button-says-its-act-and-counts-in-a-circle, #489).
+  await expect(setPicked).toContainText("Packed");
+  await expect(page.getByTestId("pick-order-set-count")).toHaveText("1");
   await setPicked.click();
 
   // Packed: the order leaves the walk (listed under its new step, no count), and the server says so too; on the list

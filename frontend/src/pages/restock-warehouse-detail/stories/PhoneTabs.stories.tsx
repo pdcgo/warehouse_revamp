@@ -5,8 +5,9 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { restockNotesForStory } from "../../../../.storybook/restockStub";
 import { PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
+import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { At502, At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
+import { At501, At502, At503, WAREHOUSE_DETAIL_META, actionsIn, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — A PHONE'S TABS (the-phones-warehouse-restock-is-in-tabs): what each tab but Produk draws
 // differently on a phone. Produk is the page's own Mobile story; the tabs themselves are there and in Layout.
@@ -35,14 +36,49 @@ async function inACard(card: HTMLElement) {
   await expect(Math.round(card.getBoundingClientRect().width)).toBe(window.innerWidth - 24);
 }
 
-/** Full width, the app's own button size, and at the foot of the screen — 12px of gutter under it. */
+/** Full width, a thumb's size, and at the foot of the screen — 12px of ground under it. */
 async function atTheFoot(button: HTMLElement) {
-  await waitFor(() => expect(Math.abs(window.innerHeight - button.getBoundingClientRect().bottom - 12)).toBeLessThanOrEqual(1));
-  await expect(button.offsetHeight).toBe(36);
+  await atThePhonesFoot(button);
   await expect(Math.round(button.getBoundingClientRect().width)).toBe(window.innerWidth - 24);
   // …without making a short tab scroll.
   await expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
 }
+
+// THE ACTS AT THE FOOT, ON PRODUK ONLY (a-phone-pages-main-act-is-the-big-button-at-the-foot) — a restock at the door:
+// Terima the big button, Cetak its icon beside it; no act in the title's row, and none on another tab.
+export const TheActsAreAtTheFoot: Story = {
+  name: "Products · arrived, Accept big and Print its icon",
+  render: () => <At502 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const accept = canvas.getByTestId("restock-action-accept-502");
+    await atThePhonesFoot(accept);
+    await expect(accept).toHaveTextContent("Accept");
+    const print = canvas.getByTestId("restock-action-labels-502");
+    await expect(print).toHaveAccessibleName("Print");
+    await expect(print).not.toHaveTextContent("Print");
+    await expect(print.getBoundingClientRect().right).toBeLessThan(accept.getBoundingClientRect().left);
+    await expect(canvas.getByTestId("restock-detail-foot")).toContainElement(print);
+    await expect(actionsIn(canvasElement)).toHaveLength(2);
+
+    await openTab(canvasElement, "delivery");
+    await expect(actionsIn(canvasElement)).toEqual([]);
+  },
+};
+
+// STILL ON ITS WAY — the same foot, Tandai Tiba the icon.
+export const TheActsOfAnOngoingOne: Story = {
+  name: "Products · ongoing, Accept big and Set Arrived its icon",
+  render: () => <At501 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await atThePhonesFoot(canvas.getByTestId("restock-action-accept-501"));
+    await expect(canvas.getByTestId("restock-action-sign-501")).toHaveAccessibleName("Set Arrived");
+    await expect(canvas.getByTestId("restock-action-sign-501")).not.toHaveTextContent("Set Arrived");
+  },
+};
 
 // KIRIMAN IS A LIST (the-phones-delivery-facts-are-a-list) — a fact a row: its icon, its name, its value under the name.
 export const TheDeliveryIsAListOfFacts: Story = {
@@ -200,9 +236,10 @@ export const AddNoteSitsAtTheFoot: Story = {
   },
 };
 
-// ONCE THE NOTES FILL THE SCREEN THE BUTTON FOLLOWS THEM — after the last one, never over them.
-export const ManyNotesPushTheButtonDown: Story = {
-  name: "Notes · many, the button after them",
+// WHILE THE NOTES RUN PAST THE SCREEN THE BUTTON STAYS AT ITS FOOT (a-foot-button-takes-the-tab-bars-place) — and at the
+// end of the scroll the last note is clear of it.
+export const ManyNotesKeepTheButton: Story = {
+  name: "Notes · many, the button stays at the foot",
   beforeEach: () =>
     restockNotesForStory(
       503n,
@@ -218,9 +255,11 @@ export const ManyNotesPushTheButtonDown: Story = {
     const list = await within(panel).findByTestId("restock-note-list");
     await waitFor(() => expect(list.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight));
 
-    await expect(within(panel).getByTestId("restock-note-add-open").getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      list.getBoundingClientRect().bottom,
-    );
+    const add = within(panel).getByTestId("restock-note-add-open");
+    await atThePhonesFoot(add);
+
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await waitFor(() => expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(add.getBoundingClientRect().top));
   },
 };
 

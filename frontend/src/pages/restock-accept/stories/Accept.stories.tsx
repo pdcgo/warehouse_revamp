@@ -18,7 +18,7 @@ import {
   RICE,
   acceptControl,
   askCharge,
-  saveCharge,
+  confirmAccept,
   count,
   countWhole,
   expectAccept,
@@ -28,6 +28,7 @@ import {
   openProblemNote,
   place,
   routedFrom,
+  saveCharge,
   saveProblemNote,
 } from "./kit";
 
@@ -46,13 +47,6 @@ type Story = StoryObj<typeof meta>;
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
 const FromTheList = routedFrom(502n, "/inventories/restock?status=arrived");
-
-async function confirmAccept(canvasElement: HTMLElement) {
-  await userEvent.click(acceptControl(canvasElement));
-  const confirm = await screen.findByTestId("confirm-action");
-  await waitFor(() => expect(confirm).toBeVisible());
-  await userEvent.click(confirm);
-}
 
 /**
  * WHAT TERIMA WAITS FOR IS ONE LINE (a-save-button-says-what-it-waits-for) — the first thing still missing, in the

@@ -6,7 +6,9 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { customShipmentScenario } from "../../../.storybook/customShipmentScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE_VIEWPORTS } from "../warehouseTransfer/storyPhone";
-import { CustomShipmentSellingPage, CustomShipmentWarehousePage } from "../../pages/custom-shipments";
+import { CustomShipmentSellingPage } from "../../pages/custom-shipments";
+import { CustomShipmentWarehousePage } from "../../pages/custom-shipment-warehouse";
+import { CustomShipmentWarehouseDetailPage } from "../../pages/custom-shipment-warehouse-detail";
 import { CustomShipmentFormPage } from "../../pages/custom-shipment-form";
 import { CustomShipmentDetailPage } from "../../pages/custom-shipment-detail";
 import { CustomShipmentPickPage } from "../../pages/custom-shipment-pick";
@@ -33,12 +35,13 @@ export function sellingAt(entry: string) {
   );
 }
 
-/** The warehouse's two screens, opened at `entry`. */
+/** The warehouse's three screens — the queue, the pick list, a parcel's page — opened at `entry`. */
 export function warehouseAt(entry: string) {
   return routedPage(
     [
       { path: CUSTOM_SHIPMENTS_PATH, element: <><CustomShipmentWarehousePage /><LocationProbe hidden /></> },
-      { path: `${CUSTOM_SHIPMENTS_PATH}/:shipmentId`, element: <CustomShipmentPickPage /> },
+      { path: `${CUSTOM_SHIPMENTS_PATH}/pick`, element: <><CustomShipmentPickPage /><LocationProbe hidden /></> },
+      { path: `${CUSTOM_SHIPMENTS_PATH}/:shipmentId`, element: <><CustomShipmentWarehouseDetailPage /><LocationProbe hidden /></> },
     ],
     entry,
   );

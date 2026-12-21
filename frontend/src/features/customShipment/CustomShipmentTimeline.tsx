@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Box, Card, Flex, HStack, Icon, Separator, Stack, Text, Timeline } from "@chakra-ui/react";
+import { Card, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import { ArrowRight, Ban, Clock, FilePlus2, PackageCheck, Pencil, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { useActors } from "../users/queries";
-import { UserItem } from "../../components/entity/UserItem";
-import { RootTeamBadge } from "../../components/entity/ActorName";
-import { formatUnixDateTime } from "../../lib/datetime";
+import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
+import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { formatRupiahNumber } from "../../lib/money";
+import { CENTRED, LAST_GAP, StepLines } from "../restock/RestockTimeline";
+import { useActors } from "../users/queries";
 import type { CustomShipment, CustomShipmentLog, CustomShipmentStatus } from "./customShipments";
 import { noteOfLog } from "./customShipments";
 import { CustomShipmentStatusBadge } from "./CustomShipmentBadges";
@@ -19,6 +19,9 @@ import { GoodsMissingStep } from "./GoodsMissing";
 // The steps are requested → picked → handed over (its end), or cancelled; the step not taken yet ends the trail, muted,
 // while it still can be. The warehouse's *Barang tidak ketemu* note (backlog #88 P6) is a row of its own kind — from = to
 // as a cost edit, so its `kind` (never its statuses) says what it is — drawn by GoodsMissingStep.
+//
+// DRAWN AS THE RESTOCK'S (every-history-is-drawn-as-the-restocks): when and who first, then what was done, then why,
+// small; the icon at the middle of its step, the line running icon to icon.
 
 type Kind = "created" | "edit" | "status";
 
@@ -39,50 +42,67 @@ const AWAITING: Partial<Record<CustomShipmentStatus, string>> = {
 export function CustomShipmentTimeline({
   shipment,
   side,
+  bare = false,
 }: {
   shipment: CustomShipment;
   side: "selling" | "warehouse";
+  /** Inside a section that is already a card — the steps alone, no card and no title (never a card inside a card). */
+  bare?: boolean;
 }) {
   const { t } = useTranslation();
   const actors = useActors(shipment.logs.map((log) => log.actorUserId));
+  const [measure, wide] = useWideTimeline<HTMLDivElement>();
   const awaitingKey = AWAITING[shipment.status] ?? "";
+
+  const steps = (
+    <Timeline.Root
+      ref={measure}
+      size="lg"
+      variant="subtle"
+      css={LAST_GAP}
+      data-testid={bare ? "custom-shipment-timeline" : undefined}
+    >
+      {shipment.logs.map((log, i) => {
+        const place = { first: i === 0, last: i === shipment.logs.length - 1 && !awaitingKey, wide };
+
+        return log.kind === "GOODS_MISSING" ? (
+          <GoodsMissingStep key={`missing-${log.id}`} note={noteOfLog(log)} shipment={shipment} {...place} />
+        ) : (
+          <Step
+            key={log.id.toString()}
+            log={log}
+            shipment={shipment}
+            side={side}
+            actor={actors.data?.get(log.actorUserId.toString())}
+            {...place}
+          />
+        );
+      })}
+
+      {awaitingKey && (
+        <Timeline.Item data-testid="custom-shipment-timeline-awaiting">
+          <Timeline.Connector {...CENTRED}>
+            <StepLines first={shipment.logs.length === 0} last />
+            <Timeline.Indicator color="fg.muted" opacity={0.6}>
+              <Icon as={Clock} boxSize="4" />
+            </Timeline.Indicator>
+          </Timeline.Connector>
+          <Timeline.Content>
+            <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
+          </Timeline.Content>
+        </Timeline.Item>
+      )}
+    </Timeline.Root>
+  );
+
+  if (bare) return steps;
 
   return (
     <Card.Root maxW="full" overflow="hidden" data-testid="custom-shipment-timeline">
       <Card.Header>
         <Card.Title>{t("customShipment.timeline.title")}</Card.Title>
       </Card.Header>
-      <Card.Body>
-        <Timeline.Root size="lg" variant="subtle">
-          {shipment.logs.map((log) =>
-            log.kind === "GOODS_MISSING" ? (
-              <GoodsMissingStep key={`missing-${log.id}`} note={noteOfLog(log)} shipment={shipment} side={side} />
-            ) : (
-              <Step
-                key={log.id.toString()}
-                log={log}
-                shipment={shipment}
-                side={side}
-                actor={actors.data?.get(log.actorUserId.toString())}
-              />
-            ),
-          )}
-
-          {awaitingKey && (
-            <Timeline.Item data-testid="custom-shipment-timeline-awaiting">
-              <Timeline.Connector>
-                <Timeline.Separator />
-                <Timeline.Indicator color="fg.muted" opacity={0.6}>
-                  <Icon as={Clock} boxSize="4" />
-                </Timeline.Indicator>
-              </Timeline.Connector>
-              <Timeline.Content>
-                <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
-              </Timeline.Content>
-            </Timeline.Item>
-          )}
-        </Timeline.Root>
-      </Card.Body>
+      <Card.Body>{steps}</Card.Body>
     </Card.Root>
   );
 }
@@ -92,11 +112,18 @@ function Step({
   shipment,
   side,
   actor,
+  first,
+  last,
+  wide,
 }: {
   log: CustomShipmentLog;
   shipment: CustomShipment;
   side: "selling" | "warehouse";
-  actor?: Parameters<typeof UserItem>[0]["user"];
+  actor?: PublicUser;
+  first: boolean;
+  last: boolean;
+  /** The timeline's width — the long date or the short one (TimelineHead). */
+  wide: boolean;
 }) {
   const { t } = useTranslation();
   const kind = kindOf(log);
@@ -123,54 +150,52 @@ function Step({
 
   return (
     <Timeline.Item data-testid={testId} data-kind={kind}>
-      <Timeline.Connector>
-        <Timeline.Separator />
+      <Timeline.Connector {...CENTRED}>
+        <StepLines first={first} last={last} />
         <Timeline.Indicator colorPalette={look.palette} color={look.palette ? "colorPalette.fg" : "fg.muted"}>
           <Icon as={look.icon} boxSize="4" />
         </Timeline.Indicator>
       </Timeline.Connector>
-      <Timeline.Content>
-        <Flex align="center" gap="card" wrap="wrap">
-          {actor ? (
-            <Box w="auto" maxW="72" flexShrink="0" data-testid={`${testId}-by`}>
-              <UserItem user={actor} />
-            </Box>
-          ) : (
-            fallback && (
-              <Text fontSize="sm" fontWeight="medium" flexShrink="0">
-                {fallback}
-              </Text>
-            )
-          )}
-          {(actor || fallback) && log.isOverride && <RootTeamBadge />}
-          {(actor || fallback) && <Separator orientation="vertical" height="auto" alignSelf="stretch" />}
-
-          <Stack gap="1" minW="0" flex="1">
-            <HStack gap="2" wrap="wrap">
-              <Timeline.Title>{t(look.titleKey)}</Timeline.Title>
-              {kind === "status" ? (
-                <HStack gap="1" data-testid={`${testId}-move`}>
-                  <CustomShipmentStatusBadge status={log.fromStatus as CustomShipmentStatus} />
-                  <Icon as={ArrowRight} boxSize="3" color="fg.muted" />
-                  <CustomShipmentStatusBadge status={log.toStatus} />
-                </HStack>
-              ) : (
-                kind === "created" && <CustomShipmentStatusBadge status={log.toStatus} />
-              )}
-            </HStack>
-            {log.description && (
-              <Text fontSize="sm" wordBreak="break-word" data-testid={`${testId}-description`}>
-                {log.description}
-              </Text>
+      {/* minW="0" down the chain, so a narrow phone wraps a step instead of pushing it past the screen's edge. */}
+      <Timeline.Content flex="1" minW="0">
+        <Stack gap="1" minW="0">
+          <TimelineHead
+            at={log.atUnix}
+            user={actor}
+            name={actor ? undefined : fallback || undefined}
+            isOverride={log.isOverride}
+            wide={wide}
+            testId={testId}
+          />
+          <HStack gap="2" wrap="wrap">
+            <Timeline.Title>{t(look.titleKey)}</Timeline.Title>
+            {kind === "status" ? (
+              <HStack gap="1" wrap="wrap" data-testid={`${testId}-move`}>
+                <CustomShipmentStatusBadge status={log.fromStatus as CustomShipmentStatus} />
+                <Icon as={ArrowRight} boxSize="3" color="fg.muted" />
+                <CustomShipmentStatusBadge status={log.toStatus} />
+              </HStack>
+            ) : (
+              <CustomShipmentStatusBadge status={log.toStatus} />
             )}
-            {handoverFacts.map((fact) => (
-              <Text key={fact} fontSize="sm" data-testid={`${testId}-fact`}>
-                {fact}
-              </Text>
-            ))}
-            <Timeline.Description>{formatUnixDateTime(log.atUnix)}</Timeline.Description>
-          </Stack>
-        </Flex>
+          </HStack>
+          {log.description && (
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              whiteSpace="pre-wrap"
+              wordBreak="break-word"
+              data-testid={`${testId}-description`}
+            >
+              {log.description}
+            </Text>
+          )}
+          {handoverFacts.map((fact) => (
+            <Text key={fact} fontSize="xs" color="fg.muted" wordBreak="break-word" data-testid={`${testId}-fact`}>
+              {fact}
+            </Text>
+          ))}
+        </Stack>
       </Timeline.Content>
     </Timeline.Item>
   );

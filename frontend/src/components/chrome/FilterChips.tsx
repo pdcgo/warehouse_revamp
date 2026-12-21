@@ -1,5 +1,5 @@
 import type { ElementType, ReactNode } from "react";
-import { Button, HStack, Icon } from "@chakra-ui/react";
+import { Badge, Button, HStack, Icon } from "@chakra-ui/react";
 
 export const description =
   "A filter as a row of rounded chips — All first (or no All, for a set always narrowed to one option), then each option, with its icon (or a brand's logo) when it has one; one is chosen at a time, drawn in the main tone. For a small, fixed set a person narrows by often (a store type), where seeing every option at once beats opening a picker. Wraps on a desktop; one row that scrolls sideways on a phone. Emits the chosen value, and the `all` value for All. A chip may carry a hover title; the row may end with a control of its own (a \"+3 more\"). `FilterChipSet` is the same row choosing SEVERAL — each chip toggles, All is chosen while none is and empties the pick.";
@@ -13,6 +13,8 @@ export interface FilterChipOption<V extends string | number> {
   icon?: ElementType;
   /** A leading picture in the icon's place — a marketplace's or a courier's logo (BrandLogo), as its badge carries it. */
   leading?: ReactNode;
+  /** How many are behind it, in a circle after the label. */
+  count?: number;
 }
 
 export interface FilterChipsProps<V extends string | number> {
@@ -25,6 +27,8 @@ export interface FilterChipsProps<V extends string | number> {
    */
   all?: V;
   allLabel?: string;
+  /** How many there are in all, on the All chip — where the options carry their counts. */
+  allCount?: number;
   options: FilterChipOption<V>[];
   /** Spoken name of the group. */
   ariaLabel: string;
@@ -48,6 +52,7 @@ export function FilterChips<V extends string | number>({
   onChange,
   all,
   allLabel,
+  allCount,
   options,
   ariaLabel,
   scroll = false,
@@ -55,7 +60,7 @@ export function FilterChips<V extends string | number>({
   testId = "filter-chips",
 }: FilterChipsProps<V>) {
   const chips: FilterChipOption<V>[] =
-    all !== undefined && allLabel !== undefined ? [{ value: all, label: allLabel }, ...options] : options;
+    all !== undefined && allLabel !== undefined ? [{ value: all, label: allLabel, count: allCount }, ...options] : options;
 
   return (
     <HStack
@@ -114,6 +119,21 @@ function Chip<V extends string | number>({
     >
       {chip.leading ?? (chip.icon && <Icon as={chip.icon} boxSize="3.5" />)}
       {chip.label}
+      {chip.count !== undefined && (
+        <Badge
+          size="xs"
+          variant={chosen ? "solid" : "subtle"}
+          colorPalette={chosen ? "brand" : "gray"}
+          rounded="full"
+          minW="5"
+          h="5"
+          me="-1.5"
+          justifyContent="center"
+          fontWeight="bold"
+        >
+          {chip.count}
+        </Badge>
+      )}
     </Button>
   );
 }

@@ -8,14 +8,14 @@ import {
   Button,
   CloseButton,
   Dialog,
+  Drawer,
   Field,
   Flex,
   HStack,
   Icon,
   Portal,
-  Separator,
-  Spacer,
   Stack,
+  StackSeparator,
   Text,
   Textarea,
   Timeline,
@@ -26,13 +26,16 @@ import { rpcError } from "../../api/clients";
 import { canWrite, useTeam } from "../team/TeamContext";
 import { useTeamsByIds } from "../teams/queries";
 import { useActors } from "../users/queries";
-import { UserItem } from "../../components/entity/UserItem";
-import { RootTeamBadge } from "../../components/entity/ActorName";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { TimelineHead } from "../../components/chrome/TimelineHead";
 import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
+import { ProductListItem } from "../../components/products/ProductListItem";
+import { RackPill } from "../inventory/RackPill";
+import { CENTRED, StepLines } from "../restock/RestockTimeline";
+import { useProductsByIds } from "../products/queries";
 import { toaster } from "../../components/feedback/Toaster";
-import { formatUnixDateTime } from "../../lib/datetime";
+import { formatUnixDateTimeLong } from "../../lib/datetime";
 import { useIsMobile } from "../../layouts/shell";
 import type { CustomShipment, CustomShipmentPick, GoodsMissingLine, GoodsMissingNote } from "./customShipments";
 import { CustomShipmentStatusBadge } from "./CustomShipmentBadges";
@@ -44,14 +47,14 @@ import { useReportGoodsMissing } from "./queries";
 // missing-reship-units-are-not-offered-again, and the drawing accepted as the-goods-missing-prototype-is-accepted —
 // the order's road (*"A"*, as an order: missing-goods-send-the-order-back-to-pending), on a parcel:
 //
-//   the warehouse  on the pick page, while Diminta: *Barang Tidak Ketemu* (a header button; on a phone the header's icon —
-//                  a-phone-header-action-is-an-icon). Its dialog is the order's StepBackDialog shape (an alert dialog, a
-//                  warning, the facts, a warning-coloured confirm — pages/pick-queue/components/StepBackDialog.tsx): which
-//                  lines, how many, from which rack — the racks PREFILLED from the sample's take (StockPickLocations, the
-//                  pick list's own; the server checks each against the same take rows); a reship's broken units were never
-//                  on a rack, so a reship line names none — and an optional note (the lines already say what and where).
+//   the warehouse  on the parcel's page, while Diminta: *Barang Tidak Ketemu* (a header button; on a phone an icon at the
+//                  foot of the screen). Its dialog — a drawer on a phone — asks which lines, how many, from which rack: the
+//                  racks PREFILLED from the sample's take (StockPickLocations, the pick list's own; the server checks each
+//                  against the same take rows); a reship's broken units were never on a rack, so a reship line names none —
+//                  and an optional note. After it the page says it in one dated line, and how many on the product's row
+//                  (goods-missing-is-a-dated-line-and-a-count-on-the-row).
 //   the trail      one row of its own kind (`kind` GOODS_MISSING): who, when, the lines and racks, the note — and the
-//                  parcel still Diminta. The warehouse reads that the team decides; the team that it may cancel or wait.
+//                  parcel still Diminta.
 //   the team       a *Barang tidak ketemu* badge beside the status on its list row (the order list's *No settlement
 //                  account* badge's place and look — the-settlement-missing-badge-is-accepted), and a notice on the
 //                  detail page above the parcel; Batalkan stays in the header while Diminta
@@ -137,7 +140,18 @@ function useLineText() {
         : t("customShipment.goodsMissing.lineNoRack", { name: line.name, count: Number(line.quantity) });
 }
 
-function MissingLines({ note, reship, testId }: { note: GoodsMissingNote; reship: boolean; testId: string }) {
+function MissingLines({
+  note,
+  reship,
+  testId,
+  small = false,
+}: {
+  note: GoodsMissingNote;
+  reship: boolean;
+  testId: string;
+  /** The small, quiet line under a trail's step — the notice reads them at the text's own size. */
+  small?: boolean;
+}) {
   const lineText = useLineText();
 
   return (
@@ -145,7 +159,8 @@ function MissingLines({ note, reship, testId }: { note: GoodsMissingNote; reship
       {note.lines.map((line) => (
         <Text
           key={`${line.itemId}-${line.rackId}`}
-          fontSize="sm"
+          fontSize={small ? "xs" : "sm"}
+          color={small ? "fg.muted" : undefined}
           wordBreak="break-word"
           data-testid={`${testId}-line-${line.productId}-${line.rackId}`}
         >
@@ -160,8 +175,8 @@ function MissingLines({ note, reship, testId }: { note: GoodsMissingNote; reship
 
 /**
  * The open note at the top of the page. The TEAM reads that the warehouse cannot find the goods and that the parcel
- * waits on it — cancel (the header's Batalkan) or wait. The WAREHOUSE reads that it is recorded and waits on the team —
- * and that the scan is still there if the goods turn up. Nothing without an open note.
+ * waits on it — cancel (the header's Batalkan) or wait. The WAREHOUSE reads that it is recorded, and when. Nothing
+ * without an open note.
  */
 export function GoodsMissingNotice({ shipment, side }: { shipment: CustomShipment; side: "selling" | "warehouse" }) {
   const { t } = useTranslation();
@@ -182,23 +197,26 @@ export function GoodsMissingNotice({ shipment, side }: { shipment: CustomShipmen
         <Alert.Title fontWeight="bold" data-testid={`${testId}-title`}>
           {side === "selling"
             ? t("customShipment.goodsMissing.notice.sellingTitle", { warehouse: name(shipment.warehouseId) })
-            : t("customShipment.goodsMissing.notice.warehouseTitle", { when: formatUnixDateTime(open.atUnix) })}
+            : t("customShipment.goodsMissing.notice.warehouseTitle", { date: formatUnixDateTimeLong(open.atUnix) })}
         </Alert.Title>
-        <Alert.Description>
-          <Stack gap="1.5" mt="1">
-            <MissingLines note={open} reship={reship} testId={testId} />
-            {open.note && (
-              <Text fontSize="sm" fontStyle="italic" wordBreak="break-word" data-testid={`${testId}-note`}>
-                “{open.note}”
+        {/* THE WAREHOUSE'S IS ITS TITLE ALONE, with when it was recorded — how many of each is on the product's own row
+            (ParcelLines), and its note and who wrote it are in the trail. The selling team reads the lines, the note and
+            what it may do. */}
+        {side === "selling" && (
+          <Alert.Description>
+            <Stack gap="1.5" mt="1">
+              <MissingLines note={open} reship={reship} testId={testId} />
+              {open.note && (
+                <Text fontSize="sm" fontStyle="italic" wordBreak="break-word" data-testid={`${testId}-note`}>
+                  “{open.note}”
+                </Text>
+              )}
+              <Text fontSize="sm" data-testid={`${testId}-next`}>
+                {t(reship ? "customShipment.goodsMissing.notice.sellingReship" : "customShipment.goodsMissing.notice.sellingSample")}
               </Text>
-            )}
-            <Text fontSize="sm" data-testid={`${testId}-next`}>
-              {side === "selling"
-                ? t(reship ? "customShipment.goodsMissing.notice.sellingReship" : "customShipment.goodsMissing.notice.sellingSample")
-                : t("customShipment.goodsMissing.notice.warehouse", { team: name(shipment.teamId) })}
-            </Text>
-          </Stack>
-        </Alert.Description>
+            </Stack>
+          </Alert.Description>
+        )}
       </Alert.Content>
     </Alert.Root>
   );
@@ -210,65 +228,59 @@ export function GoodsMissingNotice({ shipment, side }: { shipment: CustomShipmen
 export function GoodsMissingStep({
   note,
   shipment,
-  side,
+  first,
+  last,
+  wide,
 }: {
   note: GoodsMissingNote;
   shipment: CustomShipment;
-  side: "selling" | "warehouse";
+  first: boolean;
+  last: boolean;
+  /** The timeline's width — the long date or the short one (TimelineHead). */
+  wide: boolean;
 }) {
   const { t } = useTranslation();
   const actors = useActors([note.actorUserId]);
-  const teams = useTeamsByIds({ ids: [shipment.teamId, shipment.warehouseId] });
   const actor = actors.data?.get(note.actorUserId.toString());
-  const name = (id: bigint) => teams.data?.[id.toString()]?.name ?? t("customShipment.teamRef", { id: id.toString() });
   const testId = `custom-shipment-timeline-missing-${note.id}`;
   const fallback = note.actorUserId > 0n ? t("customShipment.userRef", { id: note.actorUserId.toString() }) : "";
 
   return (
     <Timeline.Item data-testid={testId} data-kind="goods-missing">
-      <Timeline.Connector>
-        <Timeline.Separator />
+      <Timeline.Connector {...CENTRED}>
+        <StepLines first={first} last={last} />
         <Timeline.Indicator colorPalette="warning" color="colorPalette.fg">
           <Icon as={PackageX} boxSize="4" />
         </Timeline.Indicator>
       </Timeline.Connector>
-      <Timeline.Content>
-        <Flex align="center" gap="card" wrap="wrap">
-          {actor ? (
-            <Box w="auto" maxW="72" flexShrink="0" data-testid={`${testId}-by`}>
-              <UserItem user={actor} />
-            </Box>
-          ) : (
-            fallback && (
-              <Text fontSize="sm" fontWeight="medium" flexShrink="0">
-                {fallback}
-              </Text>
-            )
-          )}
-          {/* The "by Root team" badge every trail row draws for an override (an-override-shows-a-platform-badge). */}
-          {(actor || fallback) && note.isOverride && <RootTeamBadge />}
-          {(actor || fallback) && <Separator orientation="vertical" height="auto" alignSelf="stretch" />}
-
-          <Stack gap="1" minW="0" flex="1">
-            {/* Its title, and the status it LEFT the parcel in — still Diminta: nothing moved. */}
-            <HStack gap="2" wrap="wrap">
-              <Timeline.Title>{t("customShipment.goodsMissing.trailTitle")}</Timeline.Title>
-              <CustomShipmentStatusBadge status="REQUESTED" />
-            </HStack>
-            <MissingLines note={note} reship={shipment.kind === "RESTOCK_RESHIP"} testId={testId} />
-            {note.note && (
-              <Text fontSize="sm" fontStyle="italic" wordBreak="break-word" data-testid={`${testId}-note`}>
-                “{note.note}”
-              </Text>
-            )}
-            <Text fontSize="sm" color="fg.muted" data-testid={`${testId}-stays`}>
-              {side === "selling"
-                ? t("customShipment.goodsMissing.trailSelling", { warehouse: name(shipment.warehouseId) })
-                : t("customShipment.goodsMissing.trailWarehouse", { team: name(shipment.teamId) })}
+      <Timeline.Content flex="1" minW="0">
+        <Stack gap="1" minW="0">
+          <TimelineHead
+            at={note.atUnix}
+            user={actor}
+            name={actor ? undefined : fallback || undefined}
+            isOverride={note.isOverride}
+            wide={wide}
+            testId={testId}
+          />
+          {/* Its title, and the status it LEFT the parcel in — still Diminta: nothing moved. */}
+          <HStack gap="2" wrap="wrap">
+            <Timeline.Title>{t("customShipment.goodsMissing.trailTitle")}</Timeline.Title>
+            <CustomShipmentStatusBadge status="REQUESTED" />
+          </HStack>
+          <MissingLines note={note} reship={shipment.kind === "RESTOCK_RESHIP"} testId={testId} small />
+          {note.note && (
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              whiteSpace="pre-wrap"
+              wordBreak="break-word"
+              data-testid={`${testId}-note`}
+            >
+              “{note.note}”
             </Text>
-            <Timeline.Description>{formatUnixDateTime(note.atUnix)}</Timeline.Description>
-          </Stack>
-        </Flex>
+          )}
+        </Stack>
       </Timeline.Content>
     </Timeline.Item>
   );
@@ -353,10 +365,9 @@ function rowsOf(shipment: CustomShipment, picks: CustomShipmentPick[]): Row[] {
 // warning-coloured confirm. The order's facts are one typed reason; a parcel's are its lines — how many of each are
 // missing and from which rack, the racks already known from the take — so the note is only what the lines cannot say.
 //
-// A unit found on ANOTHER rack is simply taken (a-wrong-rack-pick-waits-for-the-count): the dialog says so, so only
-// what is on no rack is written here. A refusal (the parcel was picked or cancelled meanwhile) says the server's
+// A refusal (the parcel was picked or cancelled meanwhile) says the server's
 // sentence, and the page re-reads the parcel as it is now.
-function GoodsMissingDialog({
+export function GoodsMissingDialog({
   shipment,
   picks,
   onClose,
@@ -372,6 +383,11 @@ function GoodsMissingDialog({
   const team = teams.data?.[shipment.teamId.toString()]?.name ?? t("customShipment.teamRef", { id: shipment.teamId.toString() });
   const rows = useMemo(() => rowsOf(shipment, picks), [shipment, picks]);
   const reship = shipment.kind === "RESTOCK_RESHIP";
+  // The pictures, from the warehouse's reading of the catalogue.
+  const covers = useProductsByIds({
+    teamId: shipment.warehouseId,
+    productIds: useMemo(() => shipment.items.map((item) => item.productId), [shipment.items]),
+  });
 
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
@@ -407,124 +423,175 @@ function GoodsMissingDialog({
     onClose();
   }
 
+  const productOf = (row: Row) => {
+    const cover = covers.data?.get(row.productId.toString());
+
+    return (
+      <ProductListItem
+        product={{
+          id: row.productId,
+          productCode: row.productCode,
+          name: row.name,
+          defaultImageUrl: cover?.defaultImageUrl,
+          defaultImageThumbnailUrl: cover?.defaultImageThumbnailUrl,
+        }}
+      />
+    );
+  };
+
+  const title = t("customShipment.goodsMissing.title", { id: shipment.id.toString() });
+  const body = (
+    <Stack gap="card">
+      <Alert.Root status="warning" data-testid="custom-shipment-goods-missing-warning">
+        <Alert.Indicator />
+        {/* A phone's says only what to do — a short line, so the products stay on the screen. */}
+        <Alert.Description>
+          {t(isMobile ? "customShipment.goodsMissing.warningShort" : "customShipment.goodsMissing.warning")}
+        </Alert.Description>
+      </Alert.Root>
+
+      <Text fontSize="sm" color="fg.muted" data-testid="custom-shipment-goods-missing-where">
+        {t("customShipment.goodsMissing.enter")}
+      </Text>
+
+      {/* EACH PRODUCT AS A PRODUCT IS DRAWN EVERYWHERE — its picture, name and SKU — then a row per rack its units were
+          taken from: the rack and how many, and how many of those were not found. */}
+      <Stack gap="card" separator={<StackSeparator />} data-testid="custom-shipment-goods-missing-rows">
+        {rows.map((row, i) => {
+          const firstOfLine = i === 0 || rows[i - 1]!.itemId !== row.itemId;
+          if (!firstOfLine) return null;
+
+          return (
+            <Stack key={row.itemId.toString()} gap="2" minW="0">
+              {productOf(row)}
+              {reship && row.brokenNote && (
+                <Text fontSize="xs" color="fg.muted">
+                  {t("customShipment.form.brokenNote", { note: row.brokenNote })}
+                </Text>
+              )}
+              {rows
+                .filter((own) => own.itemId === row.itemId)
+                .map((own) => {
+                  const rowId = `${own.productId}-${own.rackId}`;
+
+                  return (
+                    <Flex key={own.key} align="center" gap="2" data-testid={`custom-shipment-goods-missing-row-${rowId}`}>
+                      <Box flex="1" minW="0" data-testid={`custom-shipment-goods-missing-rack-${rowId}`}>
+                        {reship ? (
+                          <Text fontSize="sm" color="fg.muted">
+                            {t("customShipment.goodsMissing.ofBroken", { count: Number(own.max) })}
+                          </Text>
+                        ) : own.rackId > 0n ? (
+                          <RackPill label={own.rackCode} quantity={own.max} tone="primary" />
+                        ) : (
+                          <HStack gap="1" color="fg.muted">
+                            <Icon as={TriangleAlert} boxSize="4" />
+                            <Text fontSize="sm">{t("customShipment.pick.noRack")}</Text>
+                          </HStack>
+                        )}
+                      </Box>
+                      <Field.Root invalid={amount(own) > own.max} w="auto">
+                        <QuantityInput
+                          boxed
+                          size="sm"
+                          min={0}
+                          max={Number(own.max)}
+                          value={counts[own.key] ?? ""}
+                          onChange={(value) => setCounts((all) => ({ ...all, [own.key]: value }))}
+                          aria-label={t("customShipment.goodsMissing.missingOf", { name: own.name })}
+                          testId={`custom-shipment-goods-missing-qty-${rowId}`}
+                        />
+                      </Field.Root>
+                    </Flex>
+                  );
+                })}
+            </Stack>
+          );
+        })}
+      </Stack>
+
+      <Field.Root>
+        <Field.Label>{t("customShipment.goodsMissing.note")}</Field.Label>
+        <Textarea
+          rows={2}
+          value={note}
+          maxLength={NOTE_MAX}
+          placeholder={t("customShipment.goodsMissing.notePlaceholder")}
+          data-testid="custom-shipment-goods-missing-note"
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <CharCount value={note} max={NOTE_MAX} testId="custom-shipment-goods-missing-note-count" />
+      </Field.Root>
+    </Stack>
+  );
+  const count = (
+    <Text fontSize="sm" color="fg.muted" me="auto" w={isMobile ? "full" : undefined} data-testid="custom-shipment-goods-missing-total">
+      {total > 0n ? t("customShipment.goodsMissing.total", { count: Number(total) }) : t("customShipment.goodsMissing.waiting")}
+    </Text>
+  );
+  const half = isMobile ? "1" : undefined;
+  const buttons = (
+    <>
+      <Button variant={isMobile ? "outline" : "ghost"} flex={half} data-testid="custom-shipment-goods-missing-dismiss" onClick={onClose}>
+        {t("common.cancel")}
+      </Button>
+      <Button
+        colorPalette="warning"
+        flex={half}
+        disabled={!ready}
+        loading={report.isPending}
+        data-testid="custom-shipment-goods-missing-confirm"
+        onClick={confirm}
+      >
+        {t("customShipment.goodsMissing.confirm")}
+      </Button>
+    </>
+  );
+
+  // ON A PHONE, A DRAWER FROM THE BOTTOM (a-phones-dialog-is-a-drawer) — the same body, the count over two half buttons.
+  if (isMobile) {
+    return (
+      <Drawer.Root open onOpenChange={(e) => !e.open && onClose()} placement="bottom" role="alertdialog">
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="custom-shipment-goods-missing-dialog">
+              <Drawer.Header>
+                <Drawer.Title>{title}</Drawer.Title>
+              </Drawer.Header>
+              <Drawer.CloseTrigger asChild>
+                <CloseButton size="sm" />
+              </Drawer.CloseTrigger>
+              <Drawer.Body>{body}</Drawer.Body>
+              <Drawer.Footer flexWrap="wrap">
+                {count}
+                <HStack gap="2" w="full">
+                  {buttons}
+                </HStack>
+              </Drawer.Footer>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
+    );
+  }
+
   return (
-    <Dialog.Root open onOpenChange={(e) => !e.open && onClose()} role="alertdialog" size={isMobile ? "full" : "lg"}>
+    <Dialog.Root open onOpenChange={(e) => !e.open && onClose()} role="alertdialog" size="lg">
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
           <Dialog.Content data-testid="custom-shipment-goods-missing-dialog">
             <Dialog.Header>
-              <Dialog.Title>{t("customShipment.goodsMissing.title", { id: shipment.id.toString() })}</Dialog.Title>
+              <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
-
-            <Dialog.Body>
-              <Stack gap="card">
-                <Alert.Root status="warning" data-testid="custom-shipment-goods-missing-warning">
-                  <Alert.Indicator />
-                  {/* A reship moves no rack stock and no count can find broken units (never on a rack) — its own words. */}
-                  <Alert.Description>
-                    {t(reship ? "customShipment.goodsMissing.warningReship" : "customShipment.goodsMissing.warning", { team })}
-                  </Alert.Description>
-                </Alert.Root>
-
-                <Text fontSize="sm" color="fg.muted" data-testid="custom-shipment-goods-missing-where">
-                  {reship
-                    ? t("customShipment.goodsMissing.brokenHint", { id: shipment.restockId.toString() })
-                    : t("customShipment.goodsMissing.otherRack")}
-                </Text>
-
-                <Stack gap="3" data-testid="custom-shipment-goods-missing-rows">
-                  {rows.map((row, i) => {
-                    const firstOfLine = i === 0 || rows[i - 1]!.itemId !== row.itemId;
-                    const invalid = amount(row) > row.max;
-                    const rowId = `${row.productId}-${row.rackId}`;
-
-                    return (
-                      <Stack key={row.key} gap="1.5" data-testid={`custom-shipment-goods-missing-row-${rowId}`}>
-                        {firstOfLine && (
-                          <Stack gap="0">
-                            <Text fontWeight="medium" wordBreak="break-word">
-                              {row.name}
-                            </Text>
-                            <Text fontSize="xs" color="fg.muted">
-                              {row.productCode}
-                              {reship && row.brokenNote ? ` · ${t("customShipment.form.brokenNote", { note: row.brokenNote })}` : ""}
-                            </Text>
-                          </Stack>
-                        )}
-                        <Flex align="center" gap="2" wrap="wrap">
-                          {reship ? (
-                            <Text fontSize="sm" color="fg.muted" data-testid={`custom-shipment-goods-missing-rack-${rowId}`}>
-                              {t("customShipment.goodsMissing.ofBroken", { count: Number(row.max) })}
-                            </Text>
-                          ) : row.rackId > 0n ? (
-                            <HStack gap="2" data-testid={`custom-shipment-goods-missing-rack-${rowId}`}>
-                              <Badge colorPalette="brand">{row.rackCode}</Badge>
-                              <Text fontSize="sm">×{row.max.toString()}</Text>
-                            </HStack>
-                          ) : (
-                            <HStack gap="1" color="fg.muted" data-testid={`custom-shipment-goods-missing-rack-${rowId}`}>
-                              <Icon as={TriangleAlert} boxSize="4" />
-                              <Text fontSize="sm">{t("customShipment.pick.noRack")}</Text>
-                            </HStack>
-                          )}
-                          <Spacer />
-                          <Field.Root invalid={invalid} w="auto" flexDirection="row" alignItems="center" gap="2">
-                            <Field.Label fontSize="sm" mb="0">
-                              {t("customShipment.goodsMissing.missing")}
-                            </Field.Label>
-                            <QuantityInput
-                              min={0}
-                              max={Number(row.max)}
-                              value={counts[row.key] ?? ""}
-                              onChange={(value) => setCounts((all) => ({ ...all, [row.key]: value }))}
-                              aria-label={t("customShipment.goodsMissing.missingOf", { name: row.name })}
-                              testId={`custom-shipment-goods-missing-qty-${rowId}`}
-                            />
-                          </Field.Root>
-                        </Flex>
-                      </Stack>
-                    );
-                  })}
-                </Stack>
-
-                <Field.Root>
-                  <Field.Label>{t("customShipment.goodsMissing.note")}</Field.Label>
-                  <Textarea
-                    rows={2}
-                    value={note}
-                    maxLength={NOTE_MAX}
-                    placeholder={t("customShipment.goodsMissing.notePlaceholder")}
-                    data-testid="custom-shipment-goods-missing-note"
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                  <CharCount value={note} max={NOTE_MAX} testId="custom-shipment-goods-missing-note-count" />
-                </Field.Root>
-              </Stack>
-            </Dialog.Body>
-
-            {/* On a phone the count is a line of its own above the two buttons — beside them it was squeezed to three. */}
+            <Dialog.Body>{body}</Dialog.Body>
             <Dialog.Footer flexWrap="wrap">
-              <Text fontSize="sm" color="fg.muted" me="auto" w={isMobile ? "full" : undefined} data-testid="custom-shipment-goods-missing-total">
-                {total > 0n
-                  ? t("customShipment.goodsMissing.total", { count: Number(total) })
-                  : t("customShipment.goodsMissing.waiting")}
-              </Text>
-              <Button variant="ghost" data-testid="custom-shipment-goods-missing-dismiss" onClick={onClose}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                colorPalette="warning"
-                disabled={!ready}
-                loading={report.isPending}
-                data-testid="custom-shipment-goods-missing-confirm"
-                onClick={confirm}
-              >
-                {t("customShipment.goodsMissing.confirm")}
-              </Button>
+              {count}
+              {buttons}
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

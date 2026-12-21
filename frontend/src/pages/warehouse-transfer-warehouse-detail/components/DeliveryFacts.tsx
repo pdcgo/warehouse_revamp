@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, SimpleGrid, Span, Stack, StackSeparator, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarPlus, HandCoins, ImageIcon, NotebookText, PackageOpen, Send, Store, Truck, Warehouse } from "lucide-react";
+import { CalendarPlus, HandCoins, ImageIcon, PackageOpen, Send, Store, Truck, Warehouse } from "lucide-react";
 
 import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferStatus as S } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
@@ -22,8 +22,8 @@ interface DeliveryFact {
   value?: ReactNode;
 }
 
-// PENGIRIMAN — the other warehouse (where it goes, or comes from), whose goods, how it travels, when, and the selling team's
-// note. The courier's charge at the door is warehouse B's own money, so only the incoming side reads it, once it has
+// PENGIRIMAN — the other warehouse (where it goes, or comes from), whose goods, how it travels and when. The selling team's
+// note is a section of its own, the page's. The courier's charge at the door is warehouse B's own money, so only the incoming side reads it, once it has
 // counted the box in. No other money: the goods and the shipping cost are the selling team's.
 export function DeliveryFacts({
   transfer,
@@ -115,19 +115,6 @@ export function DeliveryFacts({
     { key: "arrived", label: t("warehouseTransfer.detail.arrivedAt"), icon: PackageOpen, value: when(transfer.arrivedAtUnix) },
   );
 
-  if (transfer.note) {
-    facts.push({
-      key: "note",
-      label: t("warehouseTransfer.detail.note"),
-      icon: NotebookText,
-      value: (
-        <Text fontWeight="normal" whiteSpace="pre-wrap" wordBreak="break-word">
-          {transfer.note}
-        </Text>
-      ),
-    });
-  }
-
   const valueOf = (fact: DeliveryFact) =>
     fact.value === undefined ? undefined : <Box data-testid={`transfer-detail-${fact.key}`}>{fact.value}</Box>;
 
@@ -146,7 +133,7 @@ export function DeliveryFacts({
   return (
     <SimpleGrid columns={narrow ? 1 : { base: 1, sm: 2 }} gap="card">
       {facts.map((fact) => (
-        <Fact key={fact.key} label={fact.label} full={fact.key === "note"}>
+        <Fact key={fact.key} label={fact.label}>
           {valueOf(fact)}
         </Fact>
       ))}

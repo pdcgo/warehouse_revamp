@@ -154,6 +154,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md) | Terima's put-away row — the rack picker, the quantity (Diterima's box, `boxed`), the bin — and *Pisah ke Penempatan Lain* (across the panel, primary) are `md`; `RackSelect` gains `size` |
 | [the-accept-notes-are-a-card-of-their-own](#the-accept-notes-are-a-card-of-their-own) | Terima's notes leave Paket for a *Catatan* card of their own, the restock pages' notes icon |
 | [an-info-blocks-action-lights-up](#an-info-blocks-action-lights-up) | Terima's Tambah / Ubah on the COD charge and the problem notes take a pale primary ground under the pointer |
+| [the-put-away-quantity-fills-its-row-on-a-phone](#the-put-away-quantity-fills-its-row-on-a-phone) | on a phone Terima's put-away quantity takes the whole line under the rack picker, up to the bin |
 | [the-ubah-tag-popup-shows-the-restock](#the-ubah-tag-popup-shows-the-restock) | the restock list's *Ubah Tag* (both sides) opens with the restock's **identity card** — a tile with the Restok icon, the **resi** bold and copyable as its title, the courier under it, the status at its right; the chips in a card of their own (at least 6rem), a size up, a custom one with a tag icon as a system one has its lock; a note that no system tag is made here |
 | [a-system-tag-is-not-made-from-a-selling-or-warehouse-team](#a-system-tag-is-not-made-from-a-selling-or-warehouse-team) | the restock tag box offers *Buat tag sistem* to nobody inside a selling or warehouse team — Root and the Administrator acting there included; they still put one on, take it off and manage tags. ⚠ against the business decision that admins make system tags — recorded in the section |
 | [a-line-notes-icon-opens-a-popover](#a-line-notes-icon-opens-a-popover) | on both restock pages a product line's note icon opens a **popover** on a click — *Catatan* and the words, readable, selectable, on a touch screen too — and its **tooltip** still says it on hover; the tooltip shuts while the popover is open |
@@ -166,11 +167,11 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [a-lines-problems-are-a-note-row-under-it](#a-lines-problems-are-a-note-row-under-it) | on the warehouse's restock page Rusak / Kurang are their counts alone; a line with either gets a row under it, no line between, a note-like card per problem — the photo (or an icon) on its left, the note (or *Tidak ada catatan*, muted), *Rusak 2* / *Kurang 1* and the worth under it; the table's last row draws no line |
 | [the-restock-pages-box-cards-say-their-share](#the-restock-pages-box-cards-say-their-share) | on both restock pages Datang / Baik / Rusak / Kurang say *96,7% dari 30 dipesan* under their figure once counted |
 | [a-phones-counts-are-pills](#a-phones-counts-are-pills) | on the warehouse's restock page on a phone a line's Dipesan / Datang / Baik are pills, the figure in a circle — as the racks are |
-| [the-phones-restock-badges-sit-under-the-resi](#the-phones-restock-badges-sit-under-the-resi) | on the warehouse's restock page on a phone the status and the marks are a line under the resi — the page's title and the sticky bar alike; no section nav ([a-phone-detail-page-has-no-section-chips](context_decision.md#a-phone-detail-page-has-no-section-chips)) |
+| [the-phones-restock-badges-sit-under-the-resi](#the-phones-restock-badges-sit-under-the-resi) | on the warehouse's restock page on a phone the status and the marks are a line under the resi — the page's title and the sticky bar alike; no section nav ([a-phone-detail-page-has-no-section-chips](context_decision.md#a-phone-detail-page-has-no-section-chips)). 🔄 2026-12-19: beside the resi again, now the acts are at the foot — [a-phone-titles-badges-sit-beside-it](context_decision.md#a-phone-titles-badges-sit-beside-it) |
 | [the-phones-warehouse-restock-is-in-tabs](#the-phones-warehouse-restock-is-in-tabs) | on a phone the warehouse's restock page is five tabs — Produk, Kiriman, Tag, Catatan, Riwayat — as pills on as many rows as they need, one section shown at a time; a desktop stays one page of sections |
 | [the-phones-delivery-facts-are-a-list](#the-phones-delivery-facts-are-a-list) | on a phone Kiriman is a list: each fact its icon, its name, its value under the name in bold, a thin line between two |
 | [a-phones-text-is-a-size-up](#a-phones-text-is-a-size-up) | on the warehouse's restock page on a phone names and values are 14px and what is small 13 — over the desktop's 12 for the small, under its 16 for the names; the summary's figures 16px, their words 12 |
-| [a-phones-tab-button-sits-at-the-foot](#a-phones-tab-button-sits-at-the-foot) | on a phone a tab's button (Tambah Tag, Kelola Tag, Tambah Catatan) is full width at the foot of the screen, over the tab bar, while the content is short — after the content once it fills the screen |
+| [a-phones-tab-button-sits-at-the-foot](#a-phones-tab-button-sits-at-the-foot) | on a phone a tab's button (Tambah Tag, Kelola Tag, Tambah Catatan) is full width at the foot of the screen, over the tab bar, while the content is short — after the content once it fills the screen. 🔄 2026-12-19: 40px, always at the foot of the screen, and no tab bar under it — [a-foot-button-takes-the-tab-bars-place](context_decision.md#a-foot-button-takes-the-tab-bars-place) |
 | [a-phone-adds-a-tag-in-a-sheet](#a-phone-adds-a-tag-in-a-sheet) | on a phone a tag is added from a *Tambah Tag* button at the foot, in a sheet from the bottom: the search, then the tags as rows; a tap puts it on and closes the sheet. An admin's *Kelola Tag* opens one too |
 | [a-problems-count-is-a-pill](#a-problems-count-is-a-pill) | on the warehouse's restock page *Rusak* / *Kurang* under a line are pills, the count in a filled circle at the end — as the racks are |
 | [the-restock-tag-cell-offers-a-plus-and-darkens](#the-restock-tag-cell-offers-a-plus-and-darkens) | on the warehouse's restock list an empty Tag cell holds a round grey +, and the cell goes a step darker under the pointer — where its click opens Ubah Tag |
@@ -185,6 +186,9 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so |
 | [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need |
 | [the-phones-restock-filters-say-what-is-set](#the-phones-restock-filters-say-what-is-set) | on a phone the filters set in the sheet are chips under the search; the date opens a drawer of its own; the people list is as wide as the whole *Dibuat oleh* control |
+| [the-door-charge-is-a-grey-cod-badge-under-the-status](#the-door-charge-is-a-grey-cod-badge-under-the-status) | on the warehouse's list a restock whose door charge the warehouse paid shows a grey *COD {amount}* under its status, *Dibayar oleh gudang* on hover; nothing otherwise |
+| [the-restock-product-dialog-names-its-restock](#the-restock-product-dialog-names-its-restock) | both restock lists' product dialog is headed by the restock's identity card |
+| [the-label-page-counts-its-records-in-a-badge](#the-label-page-counts-its-records-in-a-badge) | several records on the label page: the title is *Label*, how many a grey badge beside it; the title sticks, and on a phone Cetak is at the foot |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -2408,6 +2412,7 @@ What it replaces: the preview at 3× loose on the page beside settings that scro
 | --- | --- |
 | Pratinjau | on top: **one paper**, the run's first, filled as it will print, as large as the card holds (up to 3×) — to see the settings on a sticker, not to count |
 | Yang Dicetak | under it: **every label of the restock once** — a product on a placement — its sticker, its name, *A-01-1 · 5 pcs di rak*, and **its count to print**, a `QuantityInput` typed over. *27 label dari 3 jenis* says the whole. A label at 0 is greyed and prints none |
+| on a phone | 🔄 2026-12-19: the labels are not cards in the card — one under another, a line across the card between two ([a-phones-card-holds-no-cards](context_decision.md#a-phones-card-holds-no-cards)) |
 | the count | starts from *Satu label per*: **Pcs** — the units on that placement; **Rak** — 1. Choosing it again starts every count over from it. Typed counts are this visit's, never stored |
 | what prints | exactly the counts — each label that many times — then the limit and page cut the run, and the papers follow (`labels-print-root`) |
 | replaces | the wall of every sticker of the run (27 for 503), which was both the preview and the list |
@@ -4118,6 +4123,7 @@ Rusak                       Kurang
 | --- | --- |
 | the box | `QuantityInput`'s new `fill`: ONE box the field's width — kept so over a box sized to *n* (owner's pick, 2026-12-16: *"Tetap selebar section"*); its edge reacts as a field does (`border.fieldHover`, `brand.focusRing`), red when invalid, muted when off |
 | − n + | the − and + are ghost buttons drawn as **36px circles** inside the 40px box (*"ukuran md saja"*; *"- + juga ada hover effect bg lingkaran"* — the hover is a circle), their glyph the put-away row's **14px** (*"icon - dan + nya kelihatan kebesaran, ukuran idealnya seperti yang di penempatan"*), **4px off the figure** (*"cuma gap sedikit dari nilainya"*, *"gapnya tambah sedikit"*) — the figure's box exactly its digits wide, so the three grow with *n*. The figure 16px bold |
+| on a phone | 🔄 2026-12-19: the − and + sit at the box's two ends, the figure in the middle ([the-steppers-sit-at-the-ends-on-a-phone](context_decision.md#the-steppers-sit-at-the-ends-on-a-phone)) |
 | in a row | `boxed` — the same box as wide as what it holds, for a quantity beside other controls: the put-away row's (*"di penempatan -+ juga sama seperti itu"*, [the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md)) |
 | ⚠ the cause | Chakra's NumberInput gives its triggers `flex: 1` — made for its stacked chevrons — so the ghost buttons were each stretched across half the box, their glyphs in the middle of that. Tightening the gap could not help; `flex="none"` does |
 | Diterima | the section's width; *Semua Tiba* on its label's line (⚠ my placement — the picture had no button) |
@@ -4242,6 +4248,7 @@ Ubah's dialog   [🗑 Hapus Catatan]                    [Batal] [Simpan]
 | | |
 | --- | --- |
 | the row | the rack picker, the quantity and the bin at `md`. `RackSelect` gains a `size` (the theme's `sm` when left out); `PlacementSelect` passes `md`. The quantity is Diterima's box (`QuantityInput boxed`, [a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form)) — as wide as what it holds, no longer the joined `[−][9][+]` |
+| on a phone | 🔄 2026-12-19: the quantity fills its line ([the-put-away-quantity-fills-its-row-on-a-phone](#the-put-away-quantity-fills-its-row-on-a-phone)) |
 | the split | *Pisah ke Penempatan Lain* `md`, across the panel, its words and edge in the **primary** tone (outline) — ⚠ the tone is my pick: this page's other add actions (Tambah) are primary |
 | the chips | `sm`, not `md` — ⚠ my reading: they are suggestions inside the card, not the row's controls |
 | pinned by | *PutAway*: `Placed before · the row at md` (one 40px height, the quantity's box under 130px, the split's ink and edge coloured) |
@@ -4278,7 +4285,7 @@ Ongkir COD                     + Tambah          under the pointer   ░+ Tambah
 | | |
 | --- | --- |
 | the action | Tambah / Ubah on the COD charge and on the broken and missing units' notes — the primary tone's plain link, 28px tall, `primary.subtle` under the pointer |
-| one source | `INFO_ACTION` (`pages/restock-accept/components/infoAction.ts`), spread on all three, so the blocks cannot drift |
+| one source | `INFO_ACTION` (`features/receiving/infoAction.ts` — 🔄 2026-12-19, shared with the stock transfer's Terima), spread on all three, so the blocks cannot drift |
 | pinned by | *Charge*: `Above the restock's card`; *Count*: `Note · Hapus` — driven by `data-hover`, which Chakra's `_hover` also matches (a synthetic hover puts nothing in `:hover`) |
 
 ## the-received-count-form-sums-the-change-above-the-restock
@@ -4422,7 +4429,7 @@ Produk                      Dipesan Datang Baik Rusak Kurang Penempatan
 | the last row | no line under it — the table ends with the card, whether that row is a line or its problems |
 | the table's narrowest | ≈532px → the page floor 582 ([the-delivery-card-stacks-when-the-page-is-narrow](#the-delivery-card-stacks-when-the-page-is-narrow)) |
 | not here | ⚠ mine: the selling team's page — asked about the warehouse's page only |
-| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Broken and missing · a note row under the line`, `No photo kept`, `Broken photo`, `Broken and missing · a long note, whole` (1600 beside the sidebar, no sideways scroll) and `… on a phone`, `Last row · no line under it`; *Features/ReceivedCount* `Phone — the icon, then a sheet` reads a correction's *Kurang* in its card |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Broken and missing · a note row under the line`, `No photo kept`, `Broken photo`, `Broken and missing · a long note, whole` (1600 beside the sidebar, no sideways scroll) and `… on a phone`, `Last row · no line under it`; *Features/ReceivedCount* `Phone — the foot, then a sheet` reads a correction's *Kurang* in its card |
 
 🔄 **2026-12-17** — the kind is a pill, its count in a circle: [a-problems-count-is-a-pill](#a-problems-count-is-a-pill).
 
@@ -4482,6 +4489,7 @@ Penempatan (A-01-1 ⑤) (B-02-1 ②)
 | what it changes | [the-phone-header-is-one-row](context_decision.md#the-phone-header-is-one-row) put the status in the header's one row; on this page it is the first line under it |
 | not here | ⚠ mine: the selling team's page — asked about the warehouse's page only |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail*: `Mobile` |
+| 🔄 2026-12-19 | the acts left the title's row for the foot, so there is room: the badges are beside the resi again ([a-phone-titles-badges-sit-beside-it](context_decision.md#a-phone-titles-badges-sit-beside-it)) |
 
 ## the-restock-tag-cell-offers-a-plus-and-darkens
 
@@ -4597,6 +4605,7 @@ flowchart LR
 | an admin's Tag tab | two: *Tambah Tag* filled, *Kelola Tag* outlined under it. Whoever is no admin has *Tambah Tag* alone — *Kelola Tag* stays the admins' |
 | how | the page marks itself `FILLS_PHONE` (layouts/shell.ts) and the phone shell's gutter then gives it the screen's height |
 | pinned by | *… /PhoneTabs*: `Tags · …`, `Notes · …`; *Layouts/Mobile*: `APageMayFillTheScreen` |
+| 🔄 2026-12-19 | as understood, from the owner: the other tabs' buttons larger, and no tab bar on this page. The button is 40px and stays at the foot of the screen however long the content is (`PhoneFoot`), the last note scrolling clear of it. *The button follows the content* and *36px* above no longer hold |
 
 No note yet is said with its icon and what a note is for (`EmptyHint`, [an-empty-list-shows-a-hint](context_decision.md#an-empty-list-shows-a-hint)) — wherever the restock's notes are drawn, the selling page, the list's popup and Terima included (⚠ mine: one shared timeline).
 
@@ -4660,7 +4669,7 @@ No note yet is said with its icon and what a note is for (`EmptyHint`, [an-empty
 | the lines | the name, then the figure — no third line on any of the three cards. A desktop keeps *sebelumnya n pcs*, *masuk ke batch* and *Kurang (koreksi)* |
 | the icon | ⚠ mine: on the figure's row, at its right end — beside the name, a name wrapped in a third of a phone's width and the card was three lines again. `SummaryCard`'s `compact` does it on a phone (Koreksi is the only `compact` caller) |
 | a narrow phone | at 320px a long name (*Units received*) still wraps; two lines hold from about 390px |
-| pinned by | *Features/ReceivedCount/CorrectReceivedCount*: `Phone — the summary, two lines a card` (414px: the name one line, the figure the card's last); `Phone — the icon, then a sheet` (no line under any figure, the icon on the figure's row) |
+| pinned by | *Features/ReceivedCount/CorrectReceivedCount*: `Phone — the summary, two lines a card` (414px: the name one line, the figure the card's last); `Phone — the foot, then a sheet` (no line under any figure, the icon on the figure's row) |
 
 ## the-tandai-tiba-dialog-is-a-sheet-on-a-phone
 
@@ -4873,3 +4882,68 @@ says the action sits in the header of the restock's page, *never in list rows*. 
 well; who may correct, the form, the confirm and the result are that decision's, unchanged.
 
 ✅ **Built 2026-12-19 (backlog #479) — the row's *N missing* counts the correction too.** [restock.md given 86](../../acceptances/inventory/restock.md#correct-from-the-list) (*missing items shown on its row*) was red: after 10 → 8 from the ⋯ the list read again but the row showed no missing, since only the detail carried `missing_by_correction`. `RestockRequestList` now fills it on an accepted row's lines — units only, one grouped statement per page ([rpc.md](../../services/inventory_service/rpc.md#restockrequestlist--a-corrected-lines-units-under-the-rows-kurang-built-2026-12-19-backlog-479)) — so the row's *kurang N* adds them to the door's, as [a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction) puts them under the restock's existing *Kurang*. Pinned by `Corrected from the list` (*1 missing* → *3 missing*) and `TestRestockRequestList_ACorrectedRowCountsTheUnitsUnderKurang`.
+
+## the-put-away-quantity-fills-its-row-on-a-phone
+
+> Owner, 2026-12-18 — as understood: on a phone the put-away's number stretches across its row.
+
+```
+[A-01-1 ▾                              ]
+[ −               9               + ]  🗑
+```
+
+| | |
+| --- | --- |
+| the row | on a phone the rack picker has a line of its own, and the quantity the one under it: from the picker's left edge to the bin, its − and + at the two ends ([the-steppers-sit-at-the-ends-on-a-phone](context_decision.md#the-steppers-sit-at-the-ends-on-a-phone)) |
+| which width | the line card's own (`layout === "stack"`), not the window's — the same switch as its sections ([a-phones-card-holds-no-cards](context_decision.md#a-phones-card-holds-no-cards)) |
+| side by side | unchanged: `boxed`, as wide as what it holds ([the-terima-put-away-row-is-md](#the-terima-put-away-row-is-md)) |
+| where | Terima of a restock and of a stock transfer, one component (`features/receiving/PlacementPanel`) |
+| ⚠ asked, not answered | whether the quantity also fills its row on a desktop; whether *Terima Retur*'s product card takes the phone's sections |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Accept/PutAway*: `Phone · the quantity fills its row` |
+
+## the-door-charge-is-a-grey-cod-badge-under-the-status
+
+> Owner, 2026-12-19 — as understood, while the custom shipment list got its freight: on the warehouse's restock list the
+> freight shows only when the warehouse paid it — the amount alone, a tooltip saying the warehouse paid — as a grey badge
+> named COD.
+
+```
+ Status
+ [Tiba]
+ [COD Rp 5.000]   ← hover: Dibayar oleh gudang
+```
+
+| | |
+| --- | --- |
+| when | the restock's door charge paid by the warehouse is above 0; otherwise no badge, and no "no charge" wording |
+| the badge | grey, *COD {amount}* — not *Ongkir COD* — under the status badge, inside `IconHint` |
+| where | the warehouse's restock list only |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: the door charge under the status |
+
+## the-restock-product-dialog-names-its-restock
+
+> Owner, 2026-12-19 — as understood: the product dialog carries its record's identity, on the restock lists too.
+
+| | |
+| --- | --- |
+| what | `RestockItemsCell` passes `RestockIdentityCard` as the dialog's `identity` — the selling team's list and the warehouse's |
+| the rule | [a-product-dialog-names-its-record](context_decision.md#a-product-dialog-names-its-record) |
+| pinned by | *Pages/Warehouse/Inventories/Restock/List/Rows*: `Products dialog — names its restock` |
+
+## the-label-page-counts-its-records-in-a-badge
+
+> Owner, 2026-12-19 — as understood: the label page is like the accept page — its act at the foot of the screen, its
+> heading sticky — and the number of transactions becomes a badge.
+
+```
+ ‹ Label  [3 Restok]                          27 label · 27 kertas  [🖨 Cetak]     ← sticks at the top
+```
+
+| | |
+| --- | --- |
+| several records | the title is *Label*; *3 Restok* / *3 Transfer* is a grey badge. One record keeps its own title, *Label · Restok #503*, and its status |
+| the title's row | sticks at the top of the scroll, as Terima's |
+| on a phone | Cetak across the foot of the screen, how many will print over it ([a-foot-button-takes-the-tab-bars-place](context_decision.md#a-foot-button-takes-the-tab-bars-place)) |
+| ⚠ my reading | *the number of transactions* is the one in the title, not a count on the Cetak button |
+| where | the restocks' and the stock transfers' label pages — one body, `features/labels/LabelsView` |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Labels*: `Mobile`, `Restocks`; *…/Transfers/Labels* |

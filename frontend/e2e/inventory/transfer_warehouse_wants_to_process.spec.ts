@@ -9,7 +9,7 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 // warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in
 // as a person of that role in warehouse A, processing as a person does: the
 // transfer's page › Pick (its one act, no dialog) › its pick list — the product counted (Fill), the transfer ticked once
-// fulfilled, the button under the list, Mark 1 Transfer Processed — › Back to the transfer's page
+// fulfilled, the button under the list, *Processed ①* — › Back to the transfer's page
 // (the-transfers-are-picked-on-the-orders-page; it was the page's Process and a dialog's Process). The then the SELLING
 // team sees is read by one role there (selling:owner, on a page of its own).
 // transfer_selling_wants_to_create / _edit_cost / _cancel / _mark_lost.spec.ts are the selling team's acts;
@@ -229,9 +229,13 @@ async function processIt(page: Page, transfer: string, product: string, takes: T
 
   await page.getByTestId(`pick-line-fill-${product}`).click();
   await expect(row).toHaveAttribute("data-fulfilled", "true");
-  await page.getByTestId(`pick-order-check-${transfer}`).click();
+  // a-button-says-its-act-and-counts-in-a-circle: the button reads its act, *Processed*, and how many it marks in a
+  // circle after it — none before a tick, 1 once ticked (it read *Mark 1 Transfer Processed*).
   const mark = page.getByTestId("pick-order-set-packed");
-  await expect(mark).toHaveText("Mark 1 Transfer Processed");
+  await expect(mark.getByTestId("pick-order-set-count")).toHaveCount(0);
+  await page.getByTestId(`pick-order-check-${transfer}`).click();
+  await expect(mark).toContainText("Processed");
+  await expect(mark.getByTestId("pick-order-set-count")).toHaveText("1");
   await expect(page.getByTestId("pick-order-set-note")).toContainText("can no longer cancel");
 
   const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferProcess`));
@@ -377,7 +381,8 @@ test.describe(`${GIVEN} (${C12})`, () => {
 //         2 transfers over 2 racks; Product (the view it opens on) has Product 1 once, for 2 transfers, a pill per rack
 //         with both transfers' units summed; Per Transfer gives each transfer's card exactly the racks its own picks
 //         carry (WarehouseTransferDetail).
-//   then: both transfers status process — Mark 2 Transfers Processed sends one process call per transfer, both OK; on the
+//   then: both transfers status process — the button under the list (*Processed ②*) sends one process call per
+//         transfer, both OK; on the
 //         list each is left out, Processed; back on Keluar each row reads Processed and its box is off; each transfer's
 //         own record is in process and its page reads Processed, the trail's step by the role's person.
 
@@ -505,14 +510,17 @@ test.describe(`warehouse:owner wants to send several transfers (${C36})`, () => 
     });
 
     // THE WHEN, on: the product counted by hand once for both (Fill), each transfer ticked once fulfilled, and the button
-    // under the list — one process call per transfer, each answering for itself.
+    // under the list — one process call per transfer, each answering for itself. The button reads its act and counts the
+    // ticked ones in a circle (a-button-says-its-act-and-counts-in-a-circle — it read *Mark 2 Transfers Processed*).
     await page.getByTestId(`pick-line-fill-${pid}`).click();
+    const mark = page.getByTestId("pick-order-set-packed");
+    await expect(mark.getByTestId("pick-order-set-count")).toHaveCount(0);
     for (const id of both) {
       await expect(page.getByTestId(`pick-order-row-${id}`)).toHaveAttribute("data-fulfilled", "true");
       await page.getByTestId(`pick-order-check-${id}`).click();
     }
-    const mark = page.getByTestId("pick-order-set-packed");
-    await expect(mark).toHaveText("Mark 2 Transfers Processed");
+    await expect(mark).toContainText("Processed");
+    await expect(mark.getByTestId("pick-order-set-count")).toHaveText("2");
     await expect(page.getByTestId("pick-order-set-note")).toContainText("can no longer cancel");
     const answers: PwResponse[] = [];
     page.on("response", (res) => {

@@ -450,31 +450,56 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     const pid = ground.product;
     await as(page, STAFF, PASSWORD, ground.wh);
 
-    const dialog = page.getByTestId("inbound-receive-dialog");
+    // an-incoming-parcel-is-counted-in-on-its-own-page (custom_shipment_warehouse_decision.md): the row's Count In no longer
+    // opens a dialog — it goes to /inventories/custom-shipments/in/<id>/accept, the restock's accept body (ReceiveBoxView),
+    // its ids keyed by the PRODUCT; the charge is its COD card's Tambah → dialog (the-accept-cod-is-its-info-and-a-button —
+    // no Ada / Tidak ada pills).
+    const accept = page.getByTestId("inbound-accept-page");
     await test.step("regression: Count In — the unit onto the rack, then Ada, the amount, the note left empty: optional, no error", async () => {
       await page.goto("/inventories/restock?status=arrived");
       const row = page.getByTestId(`inbound-row-${parcel}`);
       await expect(row.getByTestId("inbound-status-arrived")).toBeVisible();
       await row.getByTestId(`inbound-action-receive-${parcel}`).click();
-      await expect(dialog).toBeVisible();
-      await dialog.getByTestId(`inbound-received-${pid}`).fill("1");
-      await listLanded(dialog.getByTestId(`rack-select-option-${ground.rack}`));
-      await dialog.getByTestId(`inbound-rack-${pid}`).click();
-      await dialog.getByTestId(`rack-select-option-${ground.rack}`).click();
-      await expect(dialog.getByTestId(`inbound-short-${pid}`)).toHaveText("1 good to the rack · 0 short");
+      await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${parcel}/accept$`));
+      await expect(accept.getByTestId(`accept-line-${pid}`)).toBeVisible();
+      // Set arrived with no charge, so the page opens on none.
+      await expect(page.getByTestId("accept-courier-none")).toBeVisible();
+      await page.getByTestId(`accept-received-${pid}`).fill("1");
+      await pickRack(page.getByTestId(`accept-placement-${pid}-0`), ground.rack);
+      // 1 good to the rack, 0 short — the line's worked-out pills.
+      await expect(page.getByTestId(`accept-good-${pid}`)).toHaveText("1");
+      await expect(page.getByTestId(`accept-missing-${pid}`)).toHaveText("0");
+      await expect(page.getByTestId(`accept-balanced-${pid}`)).toBeVisible();
 
-      await dialog.getByTestId("inbound-receive-courier-asked-yes").click();
-      await dialog.getByTestId("inbound-receive-courier-charge").fill(String(RECEIVE_CHARGE));
-      await noteLeftEmpty(page, "inbound-receive-courier");
-      await expect(dialog.getByTestId("inbound-receive-confirm")).toBeEnabled();
+      await page.getByTestId("accept-courier-add").click();
+      const charge = page.getByTestId("accept-courier-dialog");
+      await expect(charge).toBeVisible();
+      await page.getByTestId("accept-courier-charge").fill(String(RECEIVE_CHARGE));
+      await noteLeftEmpty(page, "accept-courier");
+      await expect(page.getByTestId("accept-courier-note")).not.toHaveAttribute("aria-invalid", "true");
+      // Nothing waits for the note — the dialog's Simpan saves the amount alone, and Count In is enabled with it.
+      await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+      await page.getByTestId("accept-courier-save").click();
+      await expect(charge).toHaveCount(0);
+      await expect(page.getByTestId("accept-courier-owed")).toHaveText(new RegExp(`^${rpText(RECEIVE_CHARGE)}$`));
+      await expect(page.getByTestId("accept-courier-paid-note")).toHaveCount(0);
+      await expect(page.getByTestId("accept-submit")).toContainText("Count In");
+      await expect(page.getByTestId("accept-submit")).toBeEnabled();
     });
 
     await test.step("regression: it saves — received with the charge and no note", async () => {
-      const res = await saved(page, `${PARCELS}/CustomShipmentReceive`, () => dialog.getByTestId("inbound-receive-confirm").click());
+      await page.getByTestId("accept-submit").click();
+      const confirm = page.getByRole("alertdialog", { name: `Count In Reshipping #${parcel}`, exact: true });
+      await expect(confirm.getByTestId("accept-confirm-charge")).toContainText(rp(RECEIVE_CHARGE));
+      const res = await saved(page, `${PARCELS}/CustomShipmentReceive`, () => page.getByTestId("confirm-action").click());
       const sent = sentOf(res);
       expect(Number(sent.doorCharge)).toBe(RECEIVE_CHARGE);
       expect(sent.doorChargeNote ?? "").toBe("");
-      await expect(dialog).toHaveCount(0);
+      expect(String(sent.lines[0].received)).toBe("1");
+      expect(String(sent.lines[0].rackId)).toBe(ground.rack);
+      // Back where it was opened from — Restok Masuk.
+      await expect(accept).toHaveCount(0);
+      await expect(page).toHaveURL(/\/inventories\/restock(\?|$)/);
 
       const kept = await parcelDetail(page, parcel);
       expect(kept.status).toBe("CUSTOM_SHIPMENT_STATUS_RECEIVED");
@@ -497,32 +522,53 @@ test.describe("the courier's charge with no note saves at every site (the-courie
 
   test("warehouse transfer accept: Rp 15.000 with no note — Accept enabled, counted in and kept; the page shows the amount alone", async ({ page }) => {
     const id = ground.transfer;
+    const pid = ground.product;
     await as(page, ROOT_USERNAME, ROOT_PASSWORD, ground.wh);
     const item = String(
       ((await api(page, `${TRANSFERS}/WarehouseTransferDetail`, { teamId: ground.wh, transferId: id })).transfer.items as { id: string }[])[0]!.id,
     );
 
     await test.step("regression: both units counted onto W's rack, the charge typed, the note left empty — no error, Accept enabled", async () => {
+      // terima-transfer-is-the-restocks-accept-page (warehouse_transfer_decision.md): the transfer is counted in on the
+      // restock's accept body (ReceiveBoxView) — its ids keyed by the PRODUCT, the charge its COD card's Tambah → dialog.
       await page.goto(`/inventories/transfer/${id}/accept`);
       await expect(page.getByTestId("accept-page")).toBeVisible();
-      await page.getByTestId(`accept-line-${item}-arrived`).fill("2");
-      await pickRack(page.getByTestId(`accept-line-${item}-placements`), ground.rack);
-      await page.getByTestId(`accept-line-${item}-placement-0-qty`).fill("2");
+      await expect(page.getByTestId(`accept-line-${pid}`)).toBeVisible();
+      await expect(page.getByTestId("accept-courier-none")).toBeVisible();
+      await page.getByTestId(`accept-all-arrived-${pid}`).click();
+      await expect(page.getByTestId(`accept-received-${pid}`)).toHaveValue("2");
+      await pickRack(page.getByTestId(`accept-placement-${pid}-0`), ground.rack);
+      await expect(page.getByTestId(`accept-placement-qty-${pid}-0`)).toHaveValue("2");
+      await expect(page.getByTestId(`accept-balanced-${pid}`)).toBeVisible();
 
-      await page.getByTestId("accept-charge-amount").fill(String(TRANSFER_CHARGE));
-      const note = page.getByTestId("accept-charge-note");
+      await page.getByTestId("accept-courier-add").click();
+      const dialog = page.getByTestId("accept-courier-dialog");
+      await expect(dialog).toBeVisible();
+      await page.getByTestId("accept-courier-charge").fill(String(TRANSFER_CHARGE));
+      await noteLeftEmpty(page, "accept-courier");
+      const note = page.getByTestId("accept-courier-note");
       await expect(note).toHaveValue("");
-      // Its field no longer turns invalid (the-couriers-charge-note-is-optional) — the page has no error id of its own.
+      // Its field never turns invalid (the-couriers-charge-note-is-optional), and the dialog's Simpan saves the amount alone.
       await expect(note).not.toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+      await page.getByTestId("accept-courier-save").click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("accept-courier-owed")).toHaveText(new RegExp(`^${rpText(TRANSFER_CHARGE)}$`));
+      await expect(page.getByTestId("accept-courier-paid-note")).toHaveCount(0);
+      await expect(page.getByTestId("accept-submit")).toContainText("Accept Transfer");
       await expect(page.getByTestId("accept-submit")).toBeEnabled();
     });
 
     await test.step("regression: it saves — accepted with the charge and no note", async () => {
       await page.getByTestId("accept-submit").click();
+      const confirm = page.getByRole("alertdialog", { name: `Accept Transfer #${id}`, exact: true });
+      await expect(confirm.getByTestId("accept-confirm-charge")).toContainText(rp(TRANSFER_CHARGE));
       const res = await saved(page, `${TRANSFERS}/WarehouseTransferAccept`, () => page.getByTestId("confirm-action").click());
       const sent = sentOf(res);
       expect(Number(sent.warehouseAdditionalCost)).toBe(TRANSFER_CHARGE);
       expect(sent.warehouseAdditionalCostNote ?? "").toBe("");
+      expect(String(sent.lines[0].itemId)).toBe(item);
+      expect(String(sent.lines[0].arrivedCount)).toBe("2");
       await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${id}$`));
 
       const kept = (await api(page, `${TRANSFERS}/WarehouseTransferDetail`, { teamId: ground.wh, transferId: id })).transfer;

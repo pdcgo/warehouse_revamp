@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 
 import { restockClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
+import type { LabelSet } from "../../features/labels/labelSet";
 import type { RestockLabel, RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import {
   RestockLabelSchema,
@@ -11,24 +12,11 @@ import {
   RestockRequestStatus,
 } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 
-// ONE RESTOCK'S LABELS — what Cetak Label holds for each restock on it (labels-print-several-restocks).
-//
-//   loading       its restock is not in yet
-//   error         the read failed, or the restock is not this warehouse's to read (unknown, or another's)
-//   notPrintable  neither Tiba nor Diterima — it has no labels, and says so
-//   ready         its labels:
-//                   Diterima — the server's, one per placement, the product code in the QR
-//                   Tiba     — its own lines, one per product, as many as ordered, no placement, no batch
-//                            (labels-print-from-arrived)
-export interface LabelSet {
-  id: bigint;
-  state: "loading" | "error" | "notPrintable" | "ready";
+// ONE RESTOCK'S LABELS — what Cetak Label holds for each restock on it (labels-print-several-restocks): Diterima, the
+// server's, one per placement; Tiba, its own lines, one per product, as many as ordered, no placement and no batch
+// (labels-print-from-arrived).
+export interface RestockLabelSet extends LabelSet {
   restock: RestockRequest | null;
-  error: unknown;
-  arrived: boolean;
-  labels: RestockLabel[];
-  /** Broken and missing units of an accepted restock — they never became stock, so they have no label. */
-  excludedCount: bigint;
 }
 
 export const isPrintable = (status: RestockRequestStatus) =>
@@ -62,7 +50,7 @@ interface Answered {
  * 10 calls, 50 up to 100). A restock put on the print is a new set of ids, so the read runs again; the restocks already on
  * it keep their answer meanwhile (`listQuery` — the same print, refined) and the new one loads in its own row.
  */
-export function useLabelSets(teamId: bigint | undefined, ids: bigint[]): LabelSet[] {
+export function useLabelSets(teamId: bigint | undefined, ids: bigint[]): RestockLabelSet[] {
   const query = useQuery({
     ...listQuery,
     queryKey: key.restock(teamId, { labelSets: ids.join(",") }),
@@ -93,7 +81,7 @@ export function useLabelSets(teamId: bigint | undefined, ids: bigint[]): LabelSe
 
   return useMemo(
     () =>
-      ids.map((id): LabelSet => {
+      ids.map((id): RestockLabelSet => {
         const base = { id, restock: null, error: null, arrived: false, labels: [], excludedCount: 0n };
         const one = query.data?.get(id.toString());
 

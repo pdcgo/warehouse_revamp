@@ -132,6 +132,8 @@ export const ClearingLeavesItEmptyNotZero: Story = {
 // middle; the steppers still step, and an invalid field turns the box's edge red.
 export const AcrossTheForm: Story = {
   name: "Across the form (fill)",
+  // On a desktop the three hug the figure; a phone sets the steppers at the ends (below).
+  globals: { viewport: { value: "desktop1440" } },
   render: function Render(args) {
     const [value, setValue] = useState("");
 
@@ -188,6 +190,41 @@ export const AcrossTheForm: Story = {
     // Invalid: the box's edge is the error's.
     const bad = canvas.getByTestId("bad").closest<HTMLElement>("[data-qty-box]")!;
     await expect(getComputedStyle(bad).borderTopColor).not.toBe(getComputedStyle(box).borderTopColor);
+  },
+};
+
+/**
+ * ACROSS THE FORM, ON A PHONE (the-steppers-sit-at-the-ends-on-a-phone) — the − at the box's left end, the + at its right, the
+ * figure in the middle with all the room between them: the two stay under the thumb in one place whatever the number, and a
+ * tap anywhere between them types.
+ */
+export const AcrossTheFormOnAPhone: Story = {
+  name: "Across the form, phone",
+  globals: { viewport: { value: "mobile2" } },
+  render: function Render(args) {
+    const [value, setValue] = useState("9");
+
+    return <QuantityInput {...args} fill value={value} onChange={setValue} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!.getBoundingClientRect();
+    const rect = (id: string) => canvas.getByTestId(id).getBoundingClientRect();
+
+    await expect(rect("qty-minus").left - box.left).toBeLessThan(8);
+    await expect(box.right - rect("qty-plus").right).toBeLessThan(8);
+    await expect(Math.round(rect("qty").left - rect("qty-minus").right)).toBe(4);
+    await expect(Math.round(rect("qty-plus").left - rect("qty").right)).toBe(4);
+    await expect(getComputedStyle(input).textAlign).toBe("center");
+
+    // A second digit moves neither of them.
+    const minusAt = rect("qty-minus").left;
+    const plusAt = rect("qty-plus").left;
+    await userEvent.click(canvas.getByTestId("qty-plus"));
+    await waitFor(() => expect(input).toHaveValue("10"));
+    await expect(rect("qty-minus").left).toBe(minusAt);
+    await expect(rect("qty-plus").left).toBe(plusAt);
   },
 };
 

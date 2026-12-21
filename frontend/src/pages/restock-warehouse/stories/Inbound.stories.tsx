@@ -10,6 +10,7 @@ import { DESKTOP, PHONE, WAREHOUSE_META, resolutionCalls, typeInto, warehouseAt 
 import { formatUnixDateTime } from "../../../lib/datetime";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
+import { A_01_1, confirmAccept, count, place } from "../../../features/receiving/storyReceiving";
 
 // RESTOK MASUK · INBOUND RESHIPPING PARCELS (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A
 // supplier's reshipping is an INBOUND custom shipment the warehouse sees in its incoming list like a restock on its way
@@ -37,15 +38,6 @@ async function listed(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByTestId("inbound-row-901", {}, { timeout: 4000 });
   return canvas;
-}
-
-async function pickRack(productId: bigint, rackId: bigint) {
-  const trigger = await screen.findByTestId(`inbound-rack-${productId}`);
-  const root = trigger.closest<HTMLElement>('[data-scope="select"][data-part="root"]')!;
-  await userEvent.click(trigger);
-  const option = await within(root).findByTestId(`rack-select-option-${rackId}`, {}, { timeout: 3000 });
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
 }
 
 /**
@@ -135,25 +127,19 @@ export const SetArrivedWithAChargeAndNoNote: Story = {
 };
 
 /**
- * TERIMA — #902: the charge opens with Tiba's Rp 8.000; 14 in the box, 1 broken → 13 good to a rack, 1 short; the rack is
- * asked only for good units; counted, the row reads Diterima.
+ * TERIMA — #902, on its own page (pages/custom-shipment-accept): the charge opens with Tiba's Rp 8.000; 14 in the box, 1
+ * broken → 13 good to a rack, 1 short; counted, the page returns to the list and the row reads Diterima.
  */
 export const CountItIn: Story = {
   name: "Terima — good, broken, short; the charge final",
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-receive-902"));
-    const dialog = within(await heard(screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 })));
-    await expect(dialog.getByTestId("inbound-receive-courier-charge")).toHaveValue("8.000");
-    await expect(dialog.getByTestId("inbound-receive-confirm")).toBeDisabled();
-
-    await typeInto(dialog.getByTestId("inbound-received-73"), "14");
-    await typeInto(dialog.getByTestId("inbound-broken-73"), "1");
-    await expect(dialog.getByTestId("inbound-short-73")).toHaveTextContent("13 good to the rack · 1 short");
-    await expect(dialog.getByTestId("inbound-receive-confirm")).toBeDisabled();
-    await pickRack(73n, 41n);
-    await waitFor(() => expect(dialog.getByTestId("inbound-receive-confirm")).toBeEnabled());
-    await userEvent.click(dialog.getByTestId("inbound-receive-confirm"));
+    const accept = within(canvasElement);
+    await accept.findByTestId("inbound-accept-page", {}, { timeout: 4000 });
+    await count(canvasElement, 73n, "14", "1");
+    await place(canvasElement, 73n, 0, A_01_1);
+    await confirmAccept(canvasElement);
 
     await waitFor(() => expect(within(canvas.getByTestId("inbound-row-902")).getByTestId("inbound-status-received")).toBeVisible());
     await expect(resolutionCalls().map((c) => c.rpc)).toEqual(["CustomShipmentReceive"]);
@@ -185,11 +171,10 @@ export const AShortCountReopensTheRestock: Story = {
     const sign = within(await heard(screen.findByRole("alertdialog", {}, { timeout: 3000 })));
     await userEvent.click(sign.getByTestId("confirm-action"));
     await userEvent.click(await canvas.findByTestId("inbound-action-receive-901", {}, { timeout: 3000 }));
-    const dialog = within(await heard(screen.findByTestId("inbound-receive-dialog", {}, { timeout: 3000 })));
-    await typeInto(dialog.getByTestId("inbound-received-74"), "1");
-    await pickRack(74n, 41n);
-    await waitFor(() => expect(dialog.getByTestId("inbound-receive-confirm")).toBeEnabled());
-    await userEvent.click(dialog.getByTestId("inbound-receive-confirm"));
+    await within(canvasElement).findByTestId("inbound-accept-page", {}, { timeout: 4000 });
+    await count(canvasElement, 74n, "1");
+    await place(canvasElement, 74n, 0, A_01_1);
+    await confirmAccept(canvasElement);
 
     await waitFor(() => expect(within(canvas.getByTestId("inbound-row-901")).getByTestId("inbound-status-received")).toBeVisible());
     await expect(isSettled(503n)).toBe(false);
