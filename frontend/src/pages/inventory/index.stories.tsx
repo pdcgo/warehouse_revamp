@@ -166,7 +166,8 @@ export const SearchNarrows: Story = {
 
     await search(canvas, "tepung");
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-004", "SL-03-ANG-003"]));
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung");
+    // The address takes the word once it settles — written with the read, so it can land a beat after the rows (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung"));
 
     await search(canvas, "ang-001");
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001-L", "SL-03-ANG-001"]));

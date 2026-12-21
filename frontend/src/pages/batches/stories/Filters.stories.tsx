@@ -3,6 +3,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { batchListScenario } from "../../../../.storybook/batchStub";
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { inventoryClient } from "../../../api/clients";
 import { BATCHES_META, loaded } from "./kit";
 
 // BATCH LIST — the filter strip: the search filling it and Reset at its end, the search, expiring soon, whose goods, and
@@ -129,5 +131,21 @@ export const NothingMatches: Story = {
     const empty = await canvas.findByTestId("batches-empty", {}, { timeout: 4000 });
     await userEvent.click(within(empty).getByRole("button", { name: "Clear Filters" }));
     await expect(await canvas.findByTestId("batches-row-5031")).toBeInTheDocument();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "batches-search",
+      strip: "batches-filter",
+      word: "retu",
+      reads: [[inventoryClient, "batchList"]],
+    });
   },
 };

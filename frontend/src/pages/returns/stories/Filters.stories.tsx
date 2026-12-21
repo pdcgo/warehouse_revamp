@@ -3,6 +3,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { orderClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import {
   ACCEPTED_HERE,
@@ -265,5 +267,21 @@ export const TheMarketplaceAndCourierNarrow: Story = {
     await expect(canvas.getByTestId("return-list-tab-all")).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(listedIds(canvasElement)).toEqual(["104"]));
     await counts(canvasElement, 0, 1);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "return-list-search",
+      strip: "return-list-filters",
+      word: "joko",
+      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+    });
   },
 };

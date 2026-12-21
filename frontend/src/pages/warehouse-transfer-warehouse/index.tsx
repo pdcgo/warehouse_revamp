@@ -61,7 +61,7 @@ import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { personName } from "../../lib/users";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
@@ -70,7 +70,6 @@ import { RootTeamBadge } from "../../components/entity/ActorName";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { ROW_OPENS } from "../../lib/motion";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -188,8 +187,9 @@ export function WarehouseTransferWarehousePage() {
   // Ticked for one pick list, or one print, in the order they were ticked.
   const [ticked, setTicked] = useState<string[]>([]);
   const [scanned, setScanned] = useState<ScannedTransfer[]>([]);
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(search.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. The search box settles it itself
+  // (SettledSearch, #500), so a key draws the box alone, never this page.
+  const term = search.trim();
   const { fromUnix, toUnix } = resolveRange(range);
 
   const teamId = current?.teamId;
@@ -534,9 +534,9 @@ export function WarehouseTransferWarehousePage() {
         reset
         applied={phone ? applied : undefined}
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("warehouseTransfer.searchPlaceholder")}
           testId="transfer-search"
           fill

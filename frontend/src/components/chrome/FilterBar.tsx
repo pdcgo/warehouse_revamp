@@ -1,5 +1,5 @@
 import { Children, createContext, isValidElement, useContext, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Badge,
   Box,
@@ -22,8 +22,10 @@ import {
 import { useTranslation } from "react-i18next";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 
+import { useSettlingWord } from "../../lib/useSettlingWord";
+
 export const description =
-  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A strip with no panel gets the same Reset from `reset`. A search given `fill` takes all the room the strip leaves, so Reset ends the strip at its right.";
+  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A strip with no panel gets the same Reset from `reset`. A search given `fill` takes all the room the strip leaves, so Reset ends the strip at its right. A list's search is a `SettledSearch`: it holds what is typed and hands the page the word once typing pauses (250 ms), so a key draws the box alone, never the page and its rows.";
 
 /** One filter narrowing the list, as the active-filters line names it (active-filters-are-a-line-of-chips-under-the-strip). */
 export interface AppliedFilter {
@@ -145,10 +147,11 @@ export function FilterBar({
   const asReset = reset || applied !== undefined;
 
   if (phone) {
-    // The search is found by TYPE, so a caller writes one set of children for both layouts.
+    // The search is found by TYPE — FilterSearch, or a list's SettledSearch — so a caller writes one set of children for
+    // both layouts.
     const all = Children.toArray(children);
-    const search = all.filter((child) => isValidElement(child) && child.type === FilterSearch);
-    const rest = all.filter((child) => !(isValidElement(child) && child.type === FilterSearch));
+    const search = all.filter(isSearch);
+    const rest = all.filter((child) => !isSearch(child));
 
     const row = (
       <Flex
@@ -249,9 +252,7 @@ export function FilterBar({
   }
 
   // A search given `fill` takes the room the strip leaves, so nothing else may claim it.
-  const fills = Children.toArray(children).some(
-    (child) => isValidElement<FilterSearchProps>(child) && child.type === FilterSearch && child.props.fill === true,
-  );
+  const fills = Children.toArray(children).some((child) => isSearch(child) && child.props.fill === true);
 
   return (
     <Flex
@@ -411,7 +412,8 @@ export interface FilterSearchProps {
 
 // The free-text box, and the only control in the bar that flexes: it grows into whatever space is
 // left up to `sm`, and shrinks to 14rem before the row wraps. Debouncing belongs to the caller — the
-// bar lays controls out, it does not decide when a query runs.
+// bar lays controls out, it does not decide when a query runs. A list's search is the SettledSearch
+// below, which holds the word while it is typed and hands it on once typing pauses.
 //
 // IT SAYS IT SEARCHES, AND IT CLEARS (owner: *"search juga ada icon searchnya, ada clearablenya"*,
 // `every-filter-clears-from-its-own-x`):
@@ -459,6 +461,34 @@ export function FilterSearch({ value, onChange, placeholder, testId, full = fals
       />
     </InputGroup>
   );
+}
+
+export interface SettledSearchProps extends Omit<FilterSearchProps, "value" | "onChange"> {
+  /** The page's word — its `q`: the last word handed to it, or one the page set itself (Hapus Filter, Back). */
+  word: string;
+  /** A new word, once typing pauses — the page's new search: the address, back to page one, one read. */
+  onSearch: (word: string) => void;
+}
+
+// A LIST'S SEARCH, SETTLED IN THE BOX (#500, the-list-searches-settle-in-their-box-warehouse-first) — FilterSearch,
+// holding the word while it is typed and handing the page the word once typing pauses (250 ms, lib/useSettlingWord.ts):
+//
+//   key  key  key  key ─ 250 ms ─▶ onSearch("kopi") ─▶ ?q=kopi, page 1, one read
+//   (this box alone)                 (the page)
+//
+// A list page that held the typed word itself (`useUrlState("q")`) drew the whole page — every row, twice — on every key:
+// 0.7–1.8 s a key on a phone at 20 rows (#490). Here a key draws this box and nothing around it, the strip included —
+// the page's address, Hapus Filter and chips follow the word when it settles. The strip finds it by type, as it finds
+// FilterSearch, so on a phone it stays in the row. A word the page sets is shown at once and not handed back.
+export function SettledSearch({ word, onSearch, ...box }: SettledSearchProps) {
+  const [typed, setTyped] = useSettlingWord(word, onSearch);
+
+  return <FilterSearch {...box} value={typed} onChange={setTyped} />;
+}
+
+/** A strip's search, by TYPE — the plain box, or a list's settled one. */
+function isSearch(child: ReactNode): child is ReactElement<{ fill?: boolean }> {
+  return isValidElement(child) && (child.type === FilterSearch || child.type === SettledSearch);
 }
 
 export interface FilterFieldProps {

@@ -17,7 +17,7 @@ import { BatchExplainer } from "../../features/inventory/BatchExplainer";
 import { BatchSource } from "../../features/inventory/BatchSource";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { CopyText } from "../../components/chrome/CopyText";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -30,7 +30,6 @@ import { fromHere } from "../../lib/cameFrom";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { RackPill } from "../../features/inventory/RackPill";
 import { ExpiryLine, ExpiryMark } from "../../features/inventory/BatchExpiry";
@@ -82,8 +81,9 @@ export function BatchesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(search.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. The search box settles it itself
+  // (SettledSearch, #500), so a key draws the box alone, never this page.
+  const term = search.trim();
   const { fromUnix, toUnix } = resolveRange(dateRange);
   const query = useWarehouseBatches({
     warehouseId,
@@ -500,9 +500,9 @@ export function BatchesPage() {
 
             [⌕ Cari batch, resi, atau produk               ] [Semua tim ⌄] [Semua kedaluwarsa ⌄] [📅 Tiba ⌄] [↺ Reset] */}
       <FilterBar testId="batches-filter" active={filtering > 0} count={filtering} onClear={clearFilters} reset>
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("batches.searchPlaceholder")}
           testId="batches-search"
           fill

@@ -159,14 +159,14 @@ export const AKeyDrawsTheBoxAlone: Story = {
   },
 };
 
-// A PHONE: the box in the strip with the Filter button, the groups in its sheet. The keys draw the strip and the box — the
-// strip finds its search by type, so the box is its child — and nothing of the page under it.
-export const OnAPhoneAKeyDrawsTheStripAlone: Story = {
-  name: "On a phone, a key draws the strip alone",
+// A PHONE: the box in the strip with the Filter button, the groups in its sheet. The keys draw the box alone — the strip
+// finds its search by type, and the box holds its own word (SettledSearch, #500), so not even the strip is drawn again.
+export const OnAPhoneAKeyDrawsTheBoxAlone: Story = {
+  name: "On a phone, a key draws the box alone",
   globals: { viewport: { value: "mobile2" } },
   parameters: { dataRouter: true },
   render: () => <AtDiscover />,
   play: async ({ canvasElement }) => {
-    await typeAWord(canvasElement, ["strip", "box"]);
+    await typeAWord(canvasElement, ["box"]);
   },
 };

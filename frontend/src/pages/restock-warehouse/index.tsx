@@ -77,7 +77,7 @@ import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
 import { fromHere } from "../../lib/cameFrom";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -100,7 +100,6 @@ import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateT
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
 import { personName } from "../../lib/users";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 // Backlog #101 — the inbound reshipping parcels in the incoming list (a-suppliers-reshipping-comes-in-as-a-custom-shipment).
 import { WarehouseInboundRows, inboundStatusOfTab } from "../../features/restockResolution/InboundRows";
@@ -233,8 +232,9 @@ export function RestockWarehousePage() {
   const [range, setRange] = useUrlState<DateRange>("range", DEFAULT_RANGE, dateRangeCodec);
   const [dateField, setDateField] = useUrlState<RestockDateField>("date", RestockDateField.CREATED, DATE_FIELD_CODEC);
 
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(search.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. The search box settles it itself
+  // (SettledSearch, #500), so a key draws the box alone, never this page.
+  const term = search.trim();
 
   const teamId = current?.teamId;
 
@@ -976,9 +976,9 @@ export function RestockWarehousePage() {
         sheetOpen={sheetOpen}
         onSheetOpenChange={setSheetOpen}
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("restock.selling.searchPlaceholder")}
           testId="restock-inbound-search"
           fill

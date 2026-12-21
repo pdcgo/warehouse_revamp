@@ -5,6 +5,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { inventoryClient } from "../../api/clients";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
 import { warehouseStockScenario } from "../../../.storybook/warehouseStockListStub";
 import { WarehouseStockListDataType } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -290,5 +292,21 @@ export const TheReadAsksTheFigures: Story = {
     );
     await expect(last.filter?.ownerTeamId).toBe(0n);
     await expect(last.warehouseId).toBe(11n);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "inventory-search",
+      strip: "inventory-filter",
+      word: "bera",
+      reads: [[inventoryClient, "warehouseStockList"]],
+    });
   },
 };

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Badge, Box, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
 import { ArrowRightLeft, Boxes, Pencil, SearchX } from "lucide-react";
 import { rpcError } from "../../api/clients";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -16,7 +16,6 @@ import { ProductListItem } from "../../components/products/ProductListItem";
 import { useIsMobile } from "../../layouts/shell";
 import { PRESSABLE } from "../../lib/motion";
 import { idCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
 import { formatRupiah } from "../../lib/money";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -88,9 +87,9 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
   // address (`?owner=12`), narrowed on the server (`owner_team_id`) inside the list's one count, page and totals.
   const [ownerTeamId, setOwnerTeamId] = useUrlState("owner", 0n, idCodec);
 
-  // Asked of the server once typing pauses, and only from the second character — one letter matches most of a
-  // warehouse, and the server refuses it.
-  const typed = useDebounced(q.trim());
+  // Asked of the server once typing pauses — the search box hands `q` on settled (SettledSearch, #500), so a key draws
+  // the box alone — and only from the second character: one letter matches most of a warehouse, and the server refuses it.
+  const typed = q.trim();
   const term = [...typed].length >= MIN_TERM ? typed : "";
 
   // Another warehouse, another term or another page size is a new question, so it starts again at page one — the page is
@@ -408,10 +407,10 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
         onClear={clearSearch}
         reset
       >
-        <FilterSearch
-          value={q}
-          onChange={(value) => {
-            setQ(value);
+        <SettledSearch
+          word={q}
+          onSearch={(word) => {
+            setQ(word);
             setPage(1);
           }}
           placeholder={t("inventory.searchPlaceholder")}

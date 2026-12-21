@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Box, Button, Icon } from "@chakra-ui/react";
+import { Box, Button, Icon, Stack, Text } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -15,7 +15,8 @@ import { BrandLogo } from "../badges/BrandLogo";
 import { FilterChips } from "./FilterChips";
 import { FilterGroup } from "./FilterPanel";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { FilterBar, FilterField, FilterMore, FilterSearch, description } from "./FilterBar";
+import { fillIn } from "../inputs/fillInStory";
+import { FilterBar, FilterField, FilterMore, FilterSearch, SettledSearch, description } from "./FilterBar";
 
 // The bar as a list page actually uses it: the caller owns the filter state, the bar owns where the
 // controls sit. Every story drives this, because a filter strip with pinned values cannot be typed
@@ -464,5 +465,123 @@ export const TheSearchFillsAndResetEndsTheStrip: Story = {
     await userEvent.click(reset);
     await waitFor(() => expect(reset).toBeDisabled());
     await expect(canvas.getByTestId("bar-search")).toHaveValue("");
+  },
+};
+
+// ── The settled search (#500, the-list-searches-settle-in-their-box-warehouse-first) ─────────────────────────────────
+
+// A list page's settled search: `SettledSearch` holds what is typed and hands the page the word once typing pauses. The
+// page here holds its word as a list page does (its `q`), shows it, and logs every word handed to it; Hapus Filter and
+// *Back* are words the PAGE sets.
+function SettledFilters() {
+  const [q, setQ] = useState("");
+  const [handed, setHanded] = useState<string[]>([]);
+  const [teamId, setTeamId] = useState(0n);
+
+  return (
+    <Stack gap="3">
+      <FilterBar
+        active={q.trim() !== "" || teamId > 0n}
+        onClear={() => {
+          setQ("");
+          setTeamId(0n);
+        }}
+      >
+        <SettledSearch
+          word={q}
+          onSearch={(word) => {
+            setHanded((all) => [...all, word]);
+            setQ(word);
+          }}
+          placeholder="Search orders"
+          testId="bar-search"
+        />
+        <FilterField testId="bar-team">
+          <TeamSelect value={teamId > 0n ? teamId : undefined} onChange={setTeamId} placeholder="All teams" />
+        </FilterField>
+      </FilterBar>
+      <Text data-testid="bar-word">{q}</Text>
+      <Text data-testid="bar-handed">{handed.join("|")}</Text>
+      {/* An older address, as Back would bring it — a word the page sets. */}
+      <Button size="xs" variant="outline" alignSelf="start" data-testid="bar-back" onClick={() => setQ("teh")}>
+        Back
+      </Button>
+    </Stack>
+  );
+}
+
+/**
+ * THE BOX HOLDS THE WORD WHILE IT IS TYPED, AND HANDS IT ON ONCE TYPING PAUSES (#500): keys typed in one burst stay in the
+ * box — the page has not got them, so nothing narrows yet and there is no Clear — and 250 ms after the last key the page
+ * gets the word, ONCE, whole.
+ */
+export const SettledSearchHandsTheWordOncePaused: Story = {
+  name: "Settled search: the word goes to the page once typing pauses",
+  render: () => <SettledFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = canvas.getByTestId("bar-search");
+
+    await userEvent.type(search, "kopi", { delay: null });
+    await expect(search).toHaveValue("kopi");
+    // Held in the box: the page's word is still empty, and nothing narrows the list.
+    await expect(canvas.getByTestId("bar-word")).toHaveTextContent(/^$/);
+    await expect(canvas.getByTestId("filter-bar")).not.toHaveAttribute("data-filtering");
+
+    // Settled: the page has the word, once and whole — and it narrows.
+    await waitFor(() => expect(canvas.getByTestId("bar-word")).toHaveTextContent(/^kopi$/));
+    await expect(canvas.getByTestId("bar-handed")).toHaveTextContent(/^kopi$/);
+    await expect(canvas.getByTestId("filter-bar")).toHaveAttribute("data-filtering", "true");
+  },
+};
+
+/**
+ * A WORD THE PAGE SETS IS SHOWN, AND NEVER HANDED BACK (#487's guard, carried into the shared box): Clear right after a
+ * settled word empties the box at once, and past one more pause the old word has not gone back to the page; *Back* to an
+ * older address shows its word in the box, handed nowhere.
+ */
+export const SettledSearchShowsTheWordThePageSets: Story = {
+  name: "Settled search: a word the page sets is shown, not handed back",
+  render: () => <SettledFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = canvas.getByTestId("bar-search");
+
+    await fillIn(search, "zzz");
+    await waitFor(() => expect(canvas.getByTestId("bar-word")).toHaveTextContent(/^zzz$/));
+
+    await userEvent.click(canvas.getByTestId("filter-bar-clear"));
+    await expect(search).toHaveValue("");
+    // Past one more pause: where the old word, handed back, would have gone to the page again.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect(search).toHaveValue("");
+    await expect(canvas.getByTestId("bar-word")).toHaveTextContent(/^$/);
+    await expect(canvas.getByTestId("bar-handed")).toHaveTextContent(/^zzz$/);
+
+    await userEvent.click(canvas.getByTestId("bar-back"));
+    await expect(search).toHaveValue("teh");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect(canvas.getByTestId("bar-handed")).toHaveTextContent(/^zzz$/);
+  },
+};
+
+/**
+ * ON A PHONE THE SETTLED SEARCH STAYS IN THE ROW (a-phone-filters-from-a-sheet): the strip finds it by type as it finds
+ * FilterSearch, so it is beside the Filter button — the team field is in the sheet — and a word typed there settles.
+ */
+export const OnAPhoneTheSettledSearchStaysInTheRow: Story = {
+  name: "Settled search: on a phone it stays in the row",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <SettledFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByTestId("bar-search");
+
+    await expect(canvas.getByTestId("filter-bar")).toContainElement(search);
+    await expect(canvas.getByTestId("filter-bar-open")).toBeVisible();
+    await expect(canvas.queryByTestId("bar-team")).not.toBeInTheDocument();
+
+    await fillIn(search, "teh");
+    await waitFor(() => expect(canvas.getByTestId("bar-word")).toHaveTextContent(/^teh$/));
   },
 };

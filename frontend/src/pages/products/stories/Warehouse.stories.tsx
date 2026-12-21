@@ -139,7 +139,8 @@ export const AWarehouseSearchNarrows: Story = {
     // keys and a prefix's answer passed for the word's while the URL still read the prefix.
     await fillIn(canvas.getByTestId("inventory-search"), "tepung");
     await waitFor(() => expect(held(canvas)).toEqual(["SL-03-ANG-004", "SL-03-ANG-003"]));
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung");
+    // The address takes the word once it settles — written with the read, so it can land a beat after the rows (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung"));
   },
 };
 
@@ -156,7 +157,8 @@ export const AWarehouseSearchFindsAFormerCode: Story = {
 
     await userEvent.type(search, "Ta-Ang-001", { delay: 40 });
     await waitFor(() => expect(held(canvas)).toEqual(["SL-03-ANG-001"]), { timeout: 5000 });
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Ta-Ang-001");
+    // The address takes the word once it settles, a beat after the rows can (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Ta-Ang-001"));
 
     // A piece of the old code is no former code.
     await userEvent.type(search, "{Backspace}", { delay: 40 });

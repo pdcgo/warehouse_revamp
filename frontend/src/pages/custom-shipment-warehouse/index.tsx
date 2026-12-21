@@ -36,7 +36,7 @@ import { BulkBar } from "../../components/chrome/BulkBar";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { FromCell } from "../../components/entity/FromCell";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
@@ -52,7 +52,6 @@ import { CUSTOM_SHIPMENT_WAREHOUSE_PENDING as PENDING } from "./pending";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
 import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
 
 const STATUS_CODEC = oneOfCodec(STATUS_TABS.map((tab) => tab.value));
 const KIND_CODEC = optionalCodec(oneOfCodec<"sample" | "reship">(["sample", "reship"]));
@@ -90,7 +89,9 @@ export function CustomShipmentWarehousePage() {
   const [handing, setHanding] = useState<CustomShipment | null>(null);
 
   const active = statusTab(tab);
-  const q = useDebounced(search, 300);
+  // Settled by the search box itself (SettledSearch, #500): a word is one read, and a key draws the box alone, never
+  // this page.
+  const q = search;
   const query = useCustomShipments({
     teamId: isWarehouse ? current?.teamId : undefined,
     status: active.status,
@@ -250,9 +251,9 @@ export function CustomShipmentWarehousePage() {
         onClear={clear}
         reset
       >
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("customShipment.searchPlaceholder")}
           testId="custom-shipment-search"
           fill

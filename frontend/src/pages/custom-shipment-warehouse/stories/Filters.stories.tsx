@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { customShipmentClient } from "../../../api/clients";
 import { LIST_META, loaded, rowIds } from "./kit";
 
 // THE FILTER STRIP, as the warehouse's restock list has it: the search across the room the strip leaves, then the team,
@@ -80,5 +82,21 @@ export const TheTeamFilterIsMarked: Story = {
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("from=12"));
     await expect(rowIds(canvasElement)).toHaveLength(7);
     await expect(customShipmentScenario.calls.filter((c) => c.rpc === "CustomShipmentList").length).toBe(before);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "custom-shipment-search",
+      strip: "custom-shipment-filters",
+      word: "toko",
+      reads: [[customShipmentClient, "customShipmentList"]],
+    });
   },
 };

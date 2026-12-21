@@ -3,7 +3,8 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 
 import { LocationProbe, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { TAG } from "../../../../.storybook/restockTagKit";
-import { userClient } from "../../../api/clients";
+import { customShipmentClient, restockClient, userClient } from "../../../api/clients";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
@@ -355,5 +356,21 @@ export const ASearchBesideKeepsTheUsualHint: Story = {
 
     await expect(empty).toHaveTextContent("No restocks match.");
     await expect(within(empty).queryByTestId("restock-inbound-widen-dates")).toBeNull();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "restock-inbound-search",
+      strip: "restock-inbound-filter",
+      word: "toko",
+      reads: [[restockClient, "restockRequestList"], [customShipmentClient, "customShipmentList"]],
+    });
   },
 };

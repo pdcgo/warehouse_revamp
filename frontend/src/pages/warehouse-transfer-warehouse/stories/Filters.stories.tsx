@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { warehouseTransferClient } from "../../../api/clients";
 
 import { WAREHOUSE_META, loaded, warehouseAt } from "./kit";
 
@@ -125,5 +127,21 @@ export const ThePagerGrows: Story = {
     await expect(canvas.getByTestId("transfer-pager-next")).toBeDisabled();
     await expect(canvas.getByTestId("transfer-pager-size")).toBeVisible();
     await expect(canvas.queryByTestId("pagination-bar")).toBeNull();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "transfer-search",
+      strip: "transfer-filters",
+      word: "toko",
+      reads: [[warehouseTransferClient, "warehouseTransferList"]],
+    });
   },
 };

@@ -30,7 +30,7 @@ import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { PileSearchDialog } from "./components/PileSearchDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import { FilterChipSet, FilterChips } from "../../components/chrome/FilterChips";
 import { FilterGroup } from "../../components/chrome/FilterPanel";
 import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
@@ -69,7 +69,6 @@ import { ActorName, RootTeamBadge } from "../../components/entity/ActorName";
 import { NO_SHOPS, useShopsByIds, type ShopNames } from "../../features/shops/queries";
 import { useIsMobile, useIsWide } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover, formatUnixRelative } from "../../lib/datetime";
-import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
 import { allowsMove, bulkMoves, hasMove, isBack, moveIcon, stepLabelKey, stepOfStatus } from "./steps";
@@ -237,11 +236,13 @@ export function PickQueuePage() {
       setReprint(draft.reprint);
     });
 
-  const debouncedSearch = useDebounced(search.trim());
+  // Settled by the search box itself (SettledSearch, #500): a word is one read, and a key draws the box alone, never
+  // this page.
+  const settledSearch = search.trim();
   const filters: OrderFilters = useMemo(() => {
     const { fromUnix, toUnix } = resolveRange(range);
     return {
-      search: debouncedSearch,
+      search: settledSearch,
       shopId: 0n,
       fromUnix,
       toUnix,
@@ -251,7 +252,7 @@ export function PickQueuePage() {
       reprintLabel: reprint,
       tagIds,
     };
-  }, [debouncedSearch, range, sellerId, marketplace, courier, reprint, tagIds]);
+  }, [settledSearch, range, sellerId, marketplace, courier, reprint, tagIds]);
   const filterCount = [
     search.trim() !== "",
     !isAllDates(range),
@@ -597,9 +598,9 @@ export function PickQueuePage() {
         onClear={clearFilters}
       >
         {/* The search takes all the room the strip leaves (owner: *"search full"*, the-search-fills-the-strip). */}
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("orders.searchPlaceholder")}
           testId="warehouse-orders-search"
           fill
@@ -973,7 +974,7 @@ export function PickQueuePage() {
                 page={page}
                 onPageChange={setPage}
                 hasNext={query.isPlaceholderData ? undefined : page * pageSize < totalItems}
-                resetKey={[tab, debouncedSearch, JSON.stringify(range), sellerId, marketplace, courier, pageSize, tagIds.join(",")].join("|")}
+                resetKey={[tab, settledSearch, JSON.stringify(range), sellerId, marketplace, courier, pageSize, tagIds.join(",")].join("|")}
                 pageSize={pageSize}
                 pageSizeOptions={PAGE_SIZE_OPTIONS}
                 onPageSizeChange={(n) => {
