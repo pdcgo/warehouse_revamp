@@ -42,8 +42,9 @@ func (s *Service) ShopSettlementEntryList(
 
 	for _, kind := range filter.GetSettlementTypes() {
 		text, ok := settlementTypeText[kind]
-		// The sale and its cancel need an order — never a shop row (the proto refuses them; a direct caller too).
-		if !ok || isInitialType(text) {
+		// The sale and its cancel, and the order's create deductions, need an order — never a shop row (the proto refuses
+		// them; a direct caller too).
+		if !ok || isEstimateType(text) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errUnknownType)
 		}
 

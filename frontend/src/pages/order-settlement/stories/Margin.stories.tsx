@@ -36,6 +36,7 @@ function ledger(
     shopName: "Shop 1",
     teamName: "Selling 1",
     initialTotal: sale,
+    deductionTotal: 0,
     lastBalance: running,
     goodsCost: 30_000,
     entries,

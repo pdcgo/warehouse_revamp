@@ -81,7 +81,7 @@ func (s *Service) OrderCreate(
 		return nil, err
 	}
 
-	return connect.NewResponse(&sellingv1.OrderCreateResponse{Order: orderToProto(order)}), nil
+	return connect.NewResponse(&sellingv1.OrderCreateResponse{Order: orderToProto(order, teamID)}), nil
 }
 
 // draftToFinish checks the draft an order finishes and returns its deletion, to run inside the order's transaction —

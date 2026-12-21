@@ -229,6 +229,7 @@ const stubSettlementType: Record<string, WireSettlementType> = {
   affiliate_fee: WireSettlementType.AFFILIATE_FEE,
   marketplace_adjustment: WireSettlementType.MARKETPLACE_ADJUSTMENT,
   other: WireSettlementType.OTHER,
+  deduction: WireSettlementType.DEDUCTION,
 };
 
 const stubSourceType: Record<string, WireSourceType> = {
@@ -3013,6 +3014,7 @@ export const transport = createRouterTransport(({ service }) => {
         settlement: {
           orderId: found.orderId,
           initialTotal: found.initialTotal,
+          deductionTotal: found.deductionTotal,
           lastBalance: found.lastBalance,
           teamId: 1n,
           shopId: 1n,

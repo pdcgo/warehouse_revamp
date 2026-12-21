@@ -48,6 +48,7 @@ func orderOrderClause(sort *sellingv1.OrderListFilterSort) string {
 func orderListItems(
 	orders []selling_service_models.Order,
 	types []sellingv1.OrderListDataType,
+	reader uint64,
 ) ([]*sellingv1.OrderListResponseItem, []uint64) {
 	if len(types) == 0 {
 		types = []sellingv1.OrderListDataType{sellingv1.OrderListDataType_ORDER_LIST_DATA_TYPE_ORDER}
@@ -72,7 +73,8 @@ func orderListItems(
 		case sellingv1.OrderListDataType_ORDER_LIST_DATA_TYPE_ORDER:
 			m := make(map[uint64]*sellingv1.Order, len(orders))
 			for i := range orders {
-				m[orders[i].ID] = orderToProto(&orders[i])
+				// As the scoped team reads it — no seller money for a warehouse (a-warehouse-sees-no-seller-money).
+				m[orders[i].ID] = orderToProto(&orders[i], reader)
 			}
 			items = append(items, &sellingv1.OrderListResponseItem{
 				D: &sellingv1.OrderListResponseItem_Order{Order: &sellingv1.OrderRowMapItem{MapData: m}},

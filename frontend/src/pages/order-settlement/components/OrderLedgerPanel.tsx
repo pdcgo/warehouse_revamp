@@ -25,6 +25,7 @@ import { todayWibDateInput } from "../../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
 import {
   direction,
+  isEstimate,
   isLate,
   isReversed,
   loss,
@@ -415,17 +416,17 @@ function SettlementSummary({
 }
 
 /**
- * THE ENTRIES THAT MOVED THE MONEY — every row but the sale's own (`initial_total`, and its cancel).
+ * THE ENTRIES THAT MOVED THE MONEY — every row but the estimate's own (`initial_total`, its cancel, and the order's
+ * create deductions — `isEstimate`).
  *
- * The sale is the line the others are measured against, not a movement: Received is the sale plus every
- * other row, and the adjustment is those rows alone. So "from 3 entries" on both cards counts the same
+ * The sale is the line the others are measured against, not a movement: Received is every other row, and the
+ * adjustment is those rows against the estimate. So "from 3 entries" on both cards counts the same
  * three — a payout, a fee, a correction — and a reversal and the row it undid are two entries, as they
- * are two rows on the ledger.
+ * are two rows on the ledger. A create deduction is none of them: the marketplace named it at the order's creation,
+ * and no money moved (an-order-carries-its-marketplace-deductions).
  */
 function movingEntries(settlement: OrderSettlement): number {
-  return settlement.entries.filter(
-    (e) => e.settlementType !== "initial_total" && e.settlementType !== "initial_total_cancel",
-  ).length;
+  return settlement.entries.filter((e) => !isEstimate(e.settlementType)).length;
 }
 
 // ── One entry, on a phone ───────────────────────────────────────────────────────────────────────

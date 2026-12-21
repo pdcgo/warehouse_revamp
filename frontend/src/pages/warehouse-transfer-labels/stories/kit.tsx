@@ -5,6 +5,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { clearSettings } from "../../../features/labels/settings";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { drawn } from "../../../lib/drawnStory";
 import { WarehouseTransferLabelsPage } from "../index";
 
 // WHAT EVERY STORY FILE OF THE TRANSFERS' LABEL PAGE SHARES — `../index.stories.tsx` is what the page leads with (Default,
@@ -39,8 +40,12 @@ export const LABELS_META = {
   },
 };
 
+/**
+ * The page, once its labels are on screen. Waited with `drawn` (#484, #507): a `findBy…` that misses dumps the whole
+ * page into its error on every DOM change, and the labels page — a QR code on every label — is the step every story
+ * here waits on.
+ */
 export async function sheet(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("labels-sheet", {}, { timeout: 4000 });
-  return canvas;
+  await drawn(canvasElement, "labels-sheet");
+  return within(canvasElement);
 }

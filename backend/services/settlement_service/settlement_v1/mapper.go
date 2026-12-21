@@ -28,6 +28,12 @@ const (
 	typePlatformReimbursement = "platform_reimbursement"
 	typeMarketplaceProgram    = "marketplace_program"
 
+	// The fourteenth, *Potongan* (the-create-deductions-are-sourced-order-create-deduction): one line of what the
+	// marketplace says it keeps from an order's payout, posted by the order's placement. Part of the ESTIMATE
+	// (isEstimateType): its change is the marketplace's amount with the sign flipped, and it never moves the shop
+	// balance.
+	typeDeduction = "deduction"
+
 	// ⚠ Was "exporter" (#the-source-is-named-importer) — 00006 rewrote the rows a test or a local run
 	// had left behind, so no stored row carries the old spelling.
 	sourceImporter = "importer"
@@ -36,6 +42,9 @@ const (
 	// A platform's transaction posted one by one from the extension — the importer's ShopeeWalletSync
 	// (the-extension-syncs-shopee-wallet-transactions). Counted like an imported row.
 	sourceExtension = "extension"
+	// The order's placement posting the marketplace's deductions, and its cancel reversing them
+	// (the-create-deductions-are-sourced-order-create-deduction). The only source a deduction comes from.
+	sourceOrderCreateDeduction = "order_create_deduction"
 )
 
 var settlementTypeText = map[settlementv1.SettlementType]string{
@@ -52,15 +61,17 @@ var settlementTypeText = map[settlementv1.SettlementType]string{
 	settlementv1.SettlementType_SETTLEMENT_TYPE_LOGISTIC_REIMBURSEMENT: typeLogisticReimbursement,
 	settlementv1.SettlementType_SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT: typePlatformReimbursement,
 	settlementv1.SettlementType_SETTLEMENT_TYPE_MARKETPLACE_PROGRAM:    typeMarketplaceProgram,
+	settlementv1.SettlementType_SETTLEMENT_TYPE_DEDUCTION:              typeDeduction,
 }
 
 var settlementTypeEnum = reverseOf(settlementTypeText)
 
 var sourceTypeText = map[settlementv1.SourceType]string{
-	settlementv1.SourceType_SOURCE_TYPE_IMPORTER:  sourceImporter,
-	settlementv1.SourceType_SOURCE_TYPE_MANUAL:    sourceManual,
-	settlementv1.SourceType_SOURCE_TYPE_ORDER:     sourceOrder,
-	settlementv1.SourceType_SOURCE_TYPE_EXTENSION: sourceExtension,
+	settlementv1.SourceType_SOURCE_TYPE_IMPORTER:               sourceImporter,
+	settlementv1.SourceType_SOURCE_TYPE_MANUAL:                 sourceManual,
+	settlementv1.SourceType_SOURCE_TYPE_ORDER:                  sourceOrder,
+	settlementv1.SourceType_SOURCE_TYPE_EXTENSION:              sourceExtension,
+	settlementv1.SourceType_SOURCE_TYPE_ORDER_CREATE_DEDUCTION: sourceOrderCreateDeduction,
 }
 
 var sourceTypeEnum = reverseOf(sourceTypeText)
@@ -85,6 +96,14 @@ func reverseOf[E comparable](forward map[E]string) map[string]E {
 // column somebody maintains.
 func isInitialType(text string) bool {
 	return text == typeInitialTotal || text == typeInitialTotalCancel
+}
+
+// isEstimateType reports whether a row belongs to the ESTIMATE rather than the flow of money — the sale and its cancel,
+// and the order's create deductions (the-create-deductions-are-sourced-order-create-deduction): the payout that follows
+// is already net of a deduction, so like the sale it moves the order's position but leaves the shop balance unchanged
+// (the-log-keeps-an-order-balance-and-a-shop-balance). Only the two initial types move the live sale (isInitialType).
+func isEstimateType(text string) bool {
+	return isInitialType(text) || text == typeDeduction
 }
 
 // entryToProto carries both running balances (the-log-keeps-an-order-balance-and-a-shop-balance): the order's, unset on
@@ -127,6 +146,7 @@ func settlementToProto(
 	return &settlementv1.OrderSettlement{
 		OrderId:         state.OrderID,
 		InitialTotal:    state.InitialTotal,
+		DeductionTotal:  state.DeductionTotal,
 		LastBalance:     state.LastBalance,
 		TeamId:          state.TeamID,
 		ShopId:          state.ShopID,

@@ -15,8 +15,8 @@ import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { OrderSettlementPage, settlementTotalsOf, type OrderSettlementPageProps } from "./index";
 import { SETTLEMENT_PAGE_SIZE_OPTIONS } from "./SettlementListRoute";
-import { allOrders, awaiting, noEstimate, worked } from "./fixtures";
-import { hiddenCost, loss, type OrderSettlement } from "./model";
+import { allOrders, awaiting, noEstimate, shortNoBreakdown, withDeductions, worked } from "./fixtures";
+import { hiddenCost, loss, netReceived, type OrderSettlement } from "./model";
 import { SETTLEMENT_TABS, inSettlementTab, type SettlementTab } from "./settlementTab";
 
 // THE SETTLEMENT LIST — orders ranked by how much of what the buyer paid never reached us.
@@ -45,7 +45,8 @@ function lastMoved(order: OrderSettlementPageProps["orders"][number]): string {
 const MEASURE: Record<SettlementSortKey, (o: OrderSettlement) => number> = {
   orderId: (o) => Number(o.orderId),
   sold: (o) => o.initialTotal,
-  received: (o) => o.lastBalance + o.initialTotal,
+  // What reached us — the server's `last_balance + initial_total + deduction_total` (settlement_list.go).
+  received: (o) => netReceived(o),
   loss: (o) => -o.lastBalance,
 };
 
@@ -177,6 +178,7 @@ const exactMatch: OrderSettlement = {
   shopName: "Melati Official",
   teamName: "Selling A",
   initialTotal: 150_000,
+  deductionTotal: 0,
   lastBalance: 0,
   goodsCost: 90_000,
   entries: [
@@ -626,5 +628,59 @@ export const OnAPhoneEachOrderIsABlock: Story = {
     // The whole block opens the order.
     await userEvent.click(canvas.getByTestId("settlement-row-1"));
     await waitFor(() => expect(canvas.getByTestId("opened")).toHaveTextContent("1"));
+  },
+};
+
+// ── What reached us leaves the create deductions out (an-order-carries-its-marketplace-deductions — #497) ─────────────
+//
+// Order C (`withDeductions`): Harga jual Rp 100.000, its deductions −Rp 12.000, the payout Rp 88.000. Order B
+// (`shortNoBreakdown`): no breakdown, sold Rp 102.000, Rp 95.000 arrived. What reached C is its payout, Rp 88.000 —
+// never `lastBalance + initialTotal`, which reads Rp 100.000 — so B received MORE, and the Received sort says so.
+
+/**
+ * Order C's row reads Received Rp 88.000 and Penyesuaian Rp 0 (its payout matched the breakdown's total); the summary's
+ * Received is C's 88.000 + B's 95.000 = Rp 183.000; sorted by Received, most first, B (95.000) leads C (88.000) — and
+ * least first, C leads.
+ */
+export const DeductionsAreNotReceived: Story = {
+  name: "Deductions · Received is the payout",
+  args: { orders: [withDeductions, shortNoBreakdown] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rows = () => canvas.getAllByTestId(/^settlement-row-/).map((r) => r.getAttribute("data-testid"));
+
+    await expect(canvas.getByTestId("settlement-cell-received-9")).toHaveTextContent(formatRupiah(88_000));
+    await expect(canvas.getByTestId("settlement-cell-received-8")).toHaveTextContent(formatRupiah(95_000));
+    await expect(within(canvas.getByTestId("settlement-row-9")).getByText(formatSignedRupiah(0))).toBeInTheDocument();
+
+    await expect(canvas.getByTestId("settlement-stat-sold-value")).toHaveTextContent("202.000");
+    await expect(canvas.getByTestId("settlement-stat-received-value")).toHaveTextContent("183.000");
+    await expect(canvas.getByTestId("settlement-stat-lost-value")).toHaveTextContent(formatSignedRupiah(-7_000));
+
+    const received = canvas.getByTestId("settlement-sort-received");
+    await userEvent.click(received);
+    await waitFor(() => expect(received).toHaveAttribute("data-sort", "desc"));
+    await expect(rows()).toEqual(["settlement-row-8", "settlement-row-9"]);
+
+    await userEvent.click(received);
+    await waitFor(() => expect(received).toHaveAttribute("data-sort", "asc"));
+    await expect(rows()).toEqual(["settlement-row-9", "settlement-row-8"]);
+  },
+};
+
+/** On a phone, Order C's block reads its figures the same way: Harga jual Rp 100.000 · Received Rp 88.000. */
+export const DeductionsAreNotReceivedOnAPhone: Story = {
+  name: "Deductions · Received is the payout, on a phone",
+  args: { orders: [withDeductions, shortNoBreakdown] },
+  globals: { viewport: { value: "phone390" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(window.innerWidth).toBeLessThanOrEqual(390);
+
+    await expect(canvas.getByTestId("settlement-block-figures-9")).toHaveTextContent(
+      `${i18n.t("orderSettlement.col.estimate")} ${formatRupiah(100_000)} · ${i18n.t("orderSettlement.col.received")} ${formatRupiah(88_000)}`,
+    );
+    await expect(canvas.getByTestId("settlement-block-adjustment-9").textContent).toBe(formatSignedRupiah(0));
+    await expect(canvas.getByTestId("settlement-stat-received-value")).toHaveTextContent("183.000");
   },
 };

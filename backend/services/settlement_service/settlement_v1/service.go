@@ -129,6 +129,23 @@ var (
 		errors.New("initial_total_cancel may only be posted by order_service"),
 	)
 
+	// ⚠ A DEDUCTION AND ITS SOURCE GO TOGETHER (the-create-deductions-are-sourced-order-create-deduction): the order's
+	// placement posts the marketplace's deductions, one `deduction` row each under `order_create_deduction`, and its
+	// cancel reverses them under the same source. A deduction from any other source — a person, a file — would be a
+	// figure the marketplace never named at the order's creation; that source carrying any other type would hide a
+	// payout or a fee under the placement's name. Either is refused.
+	errDeductionNotOrderCreate = connect.NewError(
+		connect.CodePermissionDenied,
+		errors.New("deduction is posted only by the order's placement, source order_create_deduction, which posts nothing else"),
+	)
+
+	// The source itself is the placement's alone (an-order-carries-its-marketplace-deductions): SettlementPost refuses
+	// it from every caller, whatever the type — a deduction, its reversal, or anything else named under it.
+	errCreateDeductionNotOnTheWire = connect.NewError(
+		connect.CodePermissionDenied,
+		errors.New("order_create_deduction is posted only by the order's placement and its cancel, never through SettlementPost"),
+	)
+
 	errWrongTeam = connect.NewError(
 		connect.CodePermissionDenied,
 		errors.New("this order's settlement belongs to another team"),
@@ -171,6 +188,13 @@ var (
 	errInitialNeedsOrder = connect.NewError(
 		connect.CodeInvalidArgument,
 		errors.New("initial_total and initial_total_cancel must name an order"),
+	)
+
+	// A deduction is a line of ONE order's payout (an-order-carries-its-marketplace-deductions) — a shop row of it would
+	// have no estimate to narrow.
+	errDeductionNeedsOrder = connect.NewError(
+		connect.CodeInvalidArgument,
+		errors.New("deduction must name an order"),
 	)
 
 	errAdjustmentIsShopWide = connect.NewError(

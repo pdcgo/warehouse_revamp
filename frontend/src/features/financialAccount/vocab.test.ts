@@ -84,8 +84,9 @@ describe("the name field's example", () => {
 // source (a later third-party app) with no name here — the one line the decision says adding an app costs.
 describe("where an automatic row came from", () => {
   const SOURCES = Object.values(SourceType).filter((v): v is SourceType => typeof v === "number");
-  // MANUAL reads *Manual* (by hand); ORDER never posts a withdrawal; UNSPECIFIED is no source.
-  const UNNAMED = [SourceType.UNSPECIFIED, SourceType.MANUAL, SourceType.ORDER];
+  // MANUAL reads *Manual* (by hand); ORDER and ORDER_CREATE_DEDUCTION never post a withdrawal — the latter posts only the
+  // order's create deductions (the-create-deductions-are-sourced-order-create-deduction); UNSPECIFIED is no source.
+  const UNNAMED = [SourceType.UNSPECIFIED, SourceType.MANUAL, SourceType.ORDER, SourceType.ORDER_CREATE_DEDUCTION];
 
   it("names every automatic source of the contract, in both languages", () => {
     for (const source of SOURCES.filter((s) => !UNNAMED.includes(s))) {

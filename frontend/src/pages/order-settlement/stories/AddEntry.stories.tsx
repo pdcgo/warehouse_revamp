@@ -24,6 +24,7 @@ function order(withSale: boolean): OrderSettlement {
     shopName: "Shop 1",
     teamName: "Selling 1",
     initialTotal: withSale ? 100_000 : 0,
+    deductionTotal: 0,
     lastBalance: withSale ? -100_000 : 0,
     goodsCost: 30_000,
     entries: withSale

@@ -37,6 +37,7 @@ const settlementTypeOf: Record<number, SettlementType> = {
   [WireSettlementType.LOGISTIC_REIMBURSEMENT]: "logistic_reimbursement",
   [WireSettlementType.PLATFORM_REIMBURSEMENT]: "platform_reimbursement",
   [WireSettlementType.MARKETPLACE_PROGRAM]: "marketplace_program",
+  [WireSettlementType.DEDUCTION]: "deduction",
 };
 
 export const wireSettlementType: Record<SettlementType, WireSettlementType> = {
@@ -52,6 +53,7 @@ export const wireSettlementType: Record<SettlementType, WireSettlementType> = {
   logistic_reimbursement: WireSettlementType.LOGISTIC_REIMBURSEMENT,
   platform_reimbursement: WireSettlementType.PLATFORM_REIMBURSEMENT,
   marketplace_program: WireSettlementType.MARKETPLACE_PROGRAM,
+  deduction: WireSettlementType.DEDUCTION,
 };
 
 const sourceTypeOf: Record<number, SourceType> = {
@@ -124,6 +126,7 @@ export function settlementFromWire(
     shopName: known.shopName ?? "",
     teamName: known.teamName ?? "",
     initialTotal: wire.initialTotal,
+    deductionTotal: wire.deductionTotal,
     lastBalance: wire.lastBalance,
     goodsCost: known.goodsCost ?? 0,
     entries,

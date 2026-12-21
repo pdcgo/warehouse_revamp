@@ -146,7 +146,7 @@ func (s *Service) OrderCancel(
 		return nil, dbError(err)
 	}
 
-	return connect.NewResponse(&sellingv1.OrderCancelResponse{Order: orderToProto(&order)}), nil
+	return connect.NewResponse(&sellingv1.OrderCancelResponse{Order: orderToProto(&order, req.Msg.GetTeamId())}), nil
 }
 
 // refuseCounted refuses the cancel when a stock count holds a rack the order's take came from — asked of inventory in

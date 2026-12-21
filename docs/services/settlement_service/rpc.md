@@ -114,7 +114,7 @@ entry**) and gained **`shop_balance`** (field 18); `SettlementLogPosted` the sam
 | | |
 | --- | --- |
 | `order_balance` | the order's running position after the row — what the buyer paid minus what reached us (the gap in the profit). The order panel's running column; the old `balance`, same number |
-| `shop_balance` | the shop's running total after the row over EVERY row of the shop, order rows and shop entries alike, **leaving out the estimate** (`initial_total`, `initial_total_cancel`, which carry it unchanged) — the flow of money in the shop. Starts at 0 at the shop's first row |
+| `shop_balance` | the shop's running total after the row over EVERY row of the shop, order rows and shop entries alike, **leaving out the estimate** (`initial_total`, `initial_total_cancel` and, since #497, the order's create deductions, which carry it unchanged) — the flow of money in the shop. Starts at 0 at the shop's first row |
 | `shop_settlements.last_balance` | that shop balance now — one account for every shop with a row |
 | the lock | every post locks its shop's account too: an order row AFTER its order's account, a shop row as before; `MoveOrderShop` locks both shops' accounts after the order's, in shop-id order. Measured on a busy shop (`post_entry_busy_shop_perf_test.go`: one 1 500-row import beside 600 order placements from four callers): the import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms — the placements now queue on the shop's row behind the import's posts |
 | a shop move | its rows of the non-estimate types move the money out of the old shop's balance and into the new one's by themselves; the estimate's rows carry each shop's unchanged |
@@ -173,6 +173,8 @@ sequenceDiagram
 | rule | why |
 | --- | --- |
 | a second `initial_total` is **refused** while one is live — unless it carries `reverses_id` | a second sale ADDS rather than replaces, and manual posting is the repair path ([a-missing-account-is-fixed-by-hand](../../business/settlement/context_decision.md#a-missing-account-is-fixed-by-hand)). Reverse first, then repost |
+| a `deduction` comes only from `order_create_deduction`, which posts nothing else, and names an order | a figure the marketplace named at the order's creation — never typed, imported or synced |
+| `SettlementPost` refuses source `order_create_deduction` whatever the type — a deduction, its reversal, a payout — before anything is read (`PermissionDenied`) | only the order's placement posts that source, and its cancel reverses it, both in-process (`PostEntry`); a later change on the marketplace shows as the payout's gap, never as a hand edit of the deduction |
 | an `initial_total_cancel` may never exceed the live sale | the live sale would go negative and every screen would read a sale of less than nothing |
 | `CancelSale` takes its amount FROM the live sale | a person may have corrected the sale since placement — cancelling the order's original figure would cancel the wrong number |
 | the idempotency check runs BEFORE these rules | a retried cancel finds its own row, instead of being refused because the sale is now zero |
@@ -232,11 +234,16 @@ sequenceDiagram
 
   CS->>+O: OrderCreate
   O->>O: write the order — created_by_user_id from the TOKEN, COMMIT
-  O->>B: OrderPlaced — shop_id, platform_total, actor_id, occurred_at = created_at
+  O->>B: OrderPlaced — shop_id, platform_total, income_breakdown or none, actor_id, occurred_at = created_at
   O-->>-CS: order created, whatever settlement does
   B->>+S: push /event/settlement-order-placed/push
-  alt platform_total above 0
+  alt no breakdown, platform_total above 0
     S->>S: PostEntry — initial_total, change = minus platform_total, key order-placed:ID
+  else a breakdown, sub_total above 0
+    S->>S: PostEntry — initial_total, change = minus sub_total, key order-placed:ID
+    loop each non-zero line
+      S->>S: PostEntry — deduction, source order_create_deduction, change = minus the amount, key order-create-deduction:ID:line
+    end
   end
   S-->>-B: 200 — a redelivery finds its own row and returns it
 
@@ -246,6 +253,9 @@ sequenceDiagram
   O-->>-CS: order cancelled
   B->>+S: push /event/settlement-order-cancelled/push
   S->>S: CancelSale — key hash of order, Jakarta act date, cancel
+  loop each create deduction not yet reversed
+    S->>S: PostEntry — its opposite, same type and source, reverses_id = it
+  end
   S-->>-B: 200 — ErrNothingToCancel is an answer, not a failure
 ```
 
@@ -257,6 +267,7 @@ sequenceDiagram
 | **`platform_total = 0` opens nothing** | 0 means NOT RECORDED. Placement refuses a 0 on both doors since selling `00022` ([platform-total-is-required-at-finalize](../../business/order/context_decision.md#platform-total-is-required-at-finalize)), so a new order never arrives with one — the skip stays as the guard for orders placed before that |
 | **the cancel's key is the ACT's date** | [the-cancel-key-is-order-plus-act-date](../../business/settlement/context_decision.md#the-cancel-key-is-order-plus-act-date) — the event's `occurred_at`, the instant the cancel was written, so a redelivery after midnight produces the same key |
 | **the creator** | the event's `actor_id` — `orders.created_by_user_id`, from `san_auth.GetIdentity` at placement — copied onto the account by the opening post and never again |
+| **the deductions** | an order carrying the marketplace's breakdown opens on its `sub_total` and posts each non-zero line as a `deduction` row, source `order_create_deduction` (2026-12-21, #497, [the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)) — part of the ESTIMATE: the sign flipped as the Estimasi's, the shop balance unchanged, out of the metrics' `received` — and out of what reached the order: the account keeps their live sum, `deduction_total` (`00016`), so the list and the panel read `last_balance + initial_total + deduction_total`. Each line is its own post, so a delivery failing halfway is NACKed and the next writes only what is missing; a placement whose account was opened on `platform_total` before this build posts none. The cancel reverses each one not yet reversed, also when the sale was already taken down |
 | **the handler** | `OrderSaleHandler` in [order_sale.go](../../../backend/services/settlement_service/settlement_v1/order_sale.go), one handler behind both routes, switching on the variant |
 | **a late event after a shop fix** | both posts are ORDER EVENTS (`openSale` → `PostEntry` with source `order`, `cancelSale` → `CancelSale`) — the only event-driven posts into settlement that name a shop. One emitted before a fix of the order's shop and delivered after settlement applied the fix's move still names the old shop; it posts under the account's shop now when it names a shop the order was in before a recorded fix (2026-12-01, #217 — *A late order event lands on the moved account*, below — its proof selling's own move on the claims since #222). Its key is unchanged, so a redelivery finds its row |
 | **a fix before the placement** | a fix can reach settlement before the placement opens the account (the two topics arrive in any order): the placement then opens the account under the latest fix's shop, not the shop it names (2026-12-02, #222 — *A fix that comes before the account is kept*, below) |
@@ -470,7 +481,7 @@ page.
 | --- | --- |
 | `LOSS` | `(initial_total = 0), last_balance ASC, order_id DESC` — loss is `−last_balance`, so its DESC is the balance's ASC |
 | `INITIAL_TOTAL` | `(initial_total = 0), initial_total DESC, order_id DESC` |
-| `RECEIVED` | `(initial_total = 0), (last_balance + initial_total) DESC, order_id DESC` |
+| `RECEIVED` | `(initial_total = 0), (last_balance + initial_total + deduction_total) DESC, order_id DESC` — what reached the order, the create deductions left out (`00016`) |
 | `ORDER_ID` | `order_id DESC` — an id is real whether or not the sale was recorded |
 
 - The direction is the **named measure's**; `UNSPECIFIED` is `DESC`.

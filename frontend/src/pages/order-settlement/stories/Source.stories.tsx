@@ -26,6 +26,7 @@ const synced: OrderSettlement = {
   shopName: "Melati Official",
   teamName: "Toko Melati",
   initialTotal: 160_000,
+  deductionTotal: 0,
   lastBalance: -16_000,
   goodsCost: 0,
   entries: [

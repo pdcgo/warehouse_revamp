@@ -176,7 +176,8 @@ func (s *Service) OrderReturnAccept(
 	}
 
 	return connect.NewResponse(&sellingv1.OrderReturnAcceptResponse{
-		Order:  orderToProto(&accepted.order),
+		// As the accepting warehouse reads it — no seller money (a-warehouse-sees-no-seller-money).
+		Order:  orderToProto(&accepted.order, teamID),
 		Labels: soundLabels(order.Items, counted, relabels),
 	}), nil
 }

@@ -84,16 +84,21 @@ func (s *Service) OrderSettlementList(
 	// ⚠ AND THE SUMS SKIP AN UNRECORDED SALE. An account with `initial_total = 0` holds only payouts,
 	// so its balance is positive — summing it would shrink the loss by money that was never a gain.
 	// It is counted instead, so the screen can say how many it left out.
+	//
+	// The deductions' sum rides beside them, over the same accounts, so the summary's *Received* can leave the create
+	// deductions out exactly as each row's does (an-order-carries-its-marketplace-deductions).
 	var totals struct {
-		InitialTotal float64
-		LastBalance  float64
-		Unrecorded   int64
+		InitialTotal   float64
+		DeductionTotal float64
+		LastBalance    float64
+		Unrecorded     int64
 	}
 
 	err = query.
 		Session(&gorm.Session{}).
 		Select(
 			"COALESCE(SUM(initial_total) FILTER (WHERE " + recordedSale + "), 0) AS initial_total, " +
+				"COALESCE(SUM(deduction_total) FILTER (WHERE " + recordedSale + "), 0) AS deduction_total, " +
 				"COALESCE(SUM(last_balance) FILTER (WHERE " + recordedSale + "), 0) AS last_balance, " +
 				"COUNT(*) FILTER (WHERE NOT " + recordedSale + ") AS unrecorded",
 		).
@@ -161,9 +166,10 @@ func (s *Service) OrderSettlementList(
 			TotalPage:   totalPages(total, limit),
 			TotalItems:  uint64(total),
 		},
-		TotalInitialTotal: totals.InitialTotal,
-		TotalLastBalance:  totals.LastBalance,
-		TotalUnrecorded:   uint64(totals.Unrecorded),
+		TotalInitialTotal:   totals.InitialTotal,
+		TotalLastBalance:    totals.LastBalance,
+		TotalUnrecorded:     uint64(totals.Unrecorded),
+		TotalDeductionTotal: totals.DeductionTotal,
 	}), nil
 }
 
@@ -198,7 +204,9 @@ func sortClause(sort *settlementv1.OrderSettlementListFilterSort) string {
 	case settlementv1.OrderSettlementSort_ORDER_SETTLEMENT_SORT_INITIAL_TOTAL:
 		return unrecordedLast + "initial_total " + direction + tiebreak
 	case settlementv1.OrderSettlementSort_ORDER_SETTLEMENT_SORT_RECEIVED:
-		return unrecordedLast + "(last_balance + initial_total) " + direction + tiebreak
+		// What reached us — every row but the estimate: the sale's rows AND the create deductions
+		// (an-order-carries-its-marketplace-deductions), each kept beside the balance so this stays a one-row read.
+		return unrecordedLast + "(last_balance + initial_total + deduction_total) " + direction + tiebreak
 	default:
 		// Loss — `−last_balance`, so its direction is the balance's reversed. Unspecified lands here.
 		balance := "ASC"

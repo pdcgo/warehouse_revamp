@@ -258,8 +258,9 @@ async function expectOneHeaderRow(
 
 /**
  * THE LINES AS BLOCKS (a-phone-reads-each-line-as-a-block): no table on the Info tab — `order-detail-items` is the list
- * of blocks, each line `order-item-<sku>` as the desktop row is. Each reads its name and SKU, then harga beli × qty and
- * the line total, all inside the Items card; nothing scrolls sideways.
+ * of blocks, each line `order-item-<sku>` as the desktop row is. Each reads its name and SKU, then its quantity — and
+ * none of the seller's money: the warehouse reads no harga beli and no line total (a-warehouse-sees-no-seller-money,
+ * 🔄 2026-12-21) — all inside the Items card; nothing scrolls sideways.
  */
 async function expectLinesAsBlocks(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
@@ -277,10 +278,12 @@ async function expectLinesAsBlocks(canvasElement: HTMLElement) {
     await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
     await expectInside(block, card);
   }
-  // Kaos Polos Hitam — M: two at Rp 48.000 is Rp 96.000, read as a sentence.
+  // Kaos Polos Hitam — M: its two units, and no Rupiah anywhere on the block — the stub answers the seller's figures,
+  // and the warehouse's page still draws none of them.
   const first = within(list).getByTestId("order-item-KPH-M");
-  await expect(first).toHaveTextContent("Rp 48.000 × 2");
-  await expect(first).toHaveTextContent("Rp 96.000");
+  await expect(within(first).getByTestId("order-item-KPH-M-qty")).toHaveTextContent(/\s2$/);
+  await expect(first).not.toHaveTextContent("Rp");
+  await expect(list).not.toHaveTextContent("Rp");
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 }
 

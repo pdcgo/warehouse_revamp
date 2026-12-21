@@ -4384,7 +4384,8 @@
       "shipment_adjustment": "Penyesuaian pengiriman",
       "logistic_reimbursement": "Penggantian ongkir",
       "platform_reimbursement": "Penggantian platform",
-      "marketplace_program": "Program platform"
+      "marketplace_program": "Program platform",
+      "deduction": "Potongan"
     },
     "addDialogTitle": "Tambah Entri Settlement",
     "addDialogConfirm": "Buat Entri",

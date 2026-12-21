@@ -328,7 +328,7 @@ func printRefold(w io.Writer, target string, in settlement_v1.DayRefoldInput, re
 var refoldColumns = []string{
 	"initial_total", "initial_total_cancel", "other", "fund", "external_ads_fee", "affiliate_fee",
 	"marketplace_adjustment", "system_adjustment", "withdrawal", "shipment_adjustment", "logistic_reimbursement",
-	"platform_reimbursement", "marketplace_program", "change", "open_balance", "close_balance",
+	"platform_reimbursement", "marketplace_program", "deduction", "change", "open_balance", "close_balance",
 }
 
 func figuresOf(c *settlement_service_models.SettlementMetricColumns) []float64 {
@@ -339,7 +339,7 @@ func figuresOf(c *settlement_service_models.SettlementMetricColumns) []float64 {
 	return []float64{
 		c.InitialTotal, c.InitialTotalCancel, c.Other, c.Fund, c.ExternalAdsFee, c.AffiliateFee,
 		c.MarketplaceAdjustment, c.SystemAdjustment, c.Withdrawal, c.ShipmentAdjustment, c.LogisticReimbursement,
-		c.PlatformReimbursement, c.MarketplaceProgram, c.Change, c.OpenBalance, c.CloseBalance,
+		c.PlatformReimbursement, c.MarketplaceProgram, c.Deduction, c.Change, c.OpenBalance, c.CloseBalance,
 	}
 }
 

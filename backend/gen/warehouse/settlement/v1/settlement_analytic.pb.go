@@ -137,7 +137,9 @@ type SettlementMetric struct {
 	// follow, in key order (a-take-rate-ranks-above-one-million-of-sales, a-rate-ranks-only-above-its-minimum-sample).
 	TakeRate *float64 `protobuf:"fixed64,5,opt,name=take_rate,json=takeRate,proto3,oneof" json:"take_rate,omitempty"`
 	// THE POSITION at the period's END, as a positive number: −close_balance — what buyers paid, less everything the
-	// platform moved, withdrawals included (#the-report-headline-is-position-to-date). A balance: it adds up across keys,
+	// platform moved, withdrawals included, and less the deductions it named at the order's placement (the estimate's
+	// own rows, the-create-deductions-are-sourced-order-create-deduction) (#the-report-headline-is-position-to-date). A
+	// balance: it adds up across keys,
 	// never across periods (a-position-is-its-own-stat-type). Never "outstanding" — nobody is going to collect it.
 	PositionToDate float64 `protobuf:"fixed64,6,opt,name=position_to_date,json=positionToDate,proto3" json:"position_to_date,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -310,7 +312,9 @@ func (x *SettlementMetricByDay) GetItems() map[string]*SettlementMetric {
 // moved toward us is positive, a fee it kept is negative. Σ of these ten IS `received`, by construction.
 //
 // Not here: the sale (`initial_total`, `initial_total_cancel`) and `withdrawal` — they are Settlement's `sales` and
-// `withdrawn` — nor the running balance, which is its `position_to_date`.
+// `withdrawn` — nor the running balance, which is its `position_to_date`. Nor the order's create deductions
+// (`deduction`, *Potongan*): they are part of the estimate, kept before the payout — so they stay in `gap` and the take
+// rate, while the position nets them (the-create-deductions-are-sourced-order-create-deduction).
 type SettlementTypeMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What actually arrived from the platform.

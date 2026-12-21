@@ -50,7 +50,7 @@ import { SETTLEMENT_TABS, type SettlementTab } from "./settlementTab";
 
 /**
  * The summary of the WHOLE filtered set — the server's sums, never this page's
- * (`the-settlement-list-summary-is-the-order-lists-cards`). Both sums skip an unrecorded sale, which
+ * (`the-settlement-list-summary-is-the-order-lists-cards`). The sums skip an unrecorded sale, which
  * is counted instead.
  */
 export interface SettlementTotals {
@@ -58,7 +58,12 @@ export interface SettlementTotals {
   count: number;
   initialTotal: number;
   lastBalance: number;
-  /** Accounts with no recorded sale — in `count`, out of both sums. */
+  /**
+   * The create deductions' sum, in the marketplace's sign (−12.000 for an order whose marketplace keeps 12.000) — part
+   * of the estimate, so the Received card leaves it out (an-order-carries-its-marketplace-deductions).
+   */
+  deductionTotal: number;
+  /** Accounts with no recorded sale — in `count`, out of the sums. */
   unrecorded: number;
 }
 
@@ -69,6 +74,7 @@ export function settlementTotalsOf(orders: OrderSettlement[]): SettlementTotals 
     count: orders.length,
     initialTotal: recorded.reduce((sum, o) => sum + o.initialTotal, 0),
     lastBalance: recorded.reduce((sum, o) => sum + o.lastBalance, 0),
+    deductionTotal: recorded.reduce((sum, o) => sum + o.deductionTotal, 0),
     unrecorded: orders.length - recorded.length,
   };
 }
@@ -329,7 +335,8 @@ function SettlementSummary({ totals }: { totals: SettlementTotals }) {
   // The ADJUSTMENT (owner: *"untuk konteks order biasanya paling tepat adalah adjustment atau
   // penyesuaian"*) — what reached us less the selling price, signed: −10.000 is 10.000 short.
   const adjustment = totals.lastBalance;
-  const received = totals.initialTotal + totals.lastBalance;
+  // What reached us — every row but the estimate: the sale AND the create deductions (`netReceived`, summed).
+  const received = totals.initialTotal + totals.lastBalance + totals.deductionTotal;
 
   // Two decimals, ROUNDED — so a share under 1% does not read "0%", and Received and Lost, which are
   // the two halves of the same sales, add up to 100% instead of 99.99%.
@@ -453,7 +460,7 @@ function ListRow({
           <Table.Cell textAlign="end">
             <Text fontSize="sm">{formatRupiah(order.initialTotal)}</Text>
           </Table.Cell>
-          <Table.Cell textAlign="end">
+          <Table.Cell textAlign="end" data-testid={`settlement-cell-received-${order.orderId}`}>
             <Text fontSize="sm">{formatRupiah(netReceived(order))}</Text>
           </Table.Cell>
           <Table.Cell textAlign="end">

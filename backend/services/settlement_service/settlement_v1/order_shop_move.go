@@ -247,7 +247,7 @@ GROUP BY shop_id, settlement_type`, in.OrderID, to).
 			shopBalances[entry.ShopID] = shopBalanceAfter(shopBalances[entry.ShopID], entry.SettlementType, entry.Change)
 			entry.ShopBalance = shopBalances[entry.ShopID]
 
-			if !isInitialType(entry.SettlementType) {
+			if !isEstimateType(entry.SettlementType) {
 				movedShops[entry.ShopID] = true
 			}
 

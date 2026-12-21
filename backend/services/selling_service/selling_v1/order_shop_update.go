@@ -168,7 +168,7 @@ func (s *Service) OrderShopUpdate(
 		return nil, dbError(err)
 	}
 
-	return connect.NewResponse(&sellingv1.OrderShopUpdateResponse{Order: orderToProto(&order)}), nil
+	return connect.NewResponse(&sellingv1.OrderShopUpdateResponse{Order: orderToProto(&order, teamID)}), nil
 }
 
 // publishShopChange announces a committed fix as OrderShopChanged — after the commit and non-fatal, for

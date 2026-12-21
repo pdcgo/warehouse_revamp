@@ -26,6 +26,7 @@ export function InfoPanel({
   teamId,
   tags,
   notes,
+  sellerMoney = true,
 }: {
   order: Order;
   teamId: bigint | undefined;
@@ -33,6 +34,12 @@ export function InfoPanel({
   tags?: ReactNode;
   /** The order's notes and the box to add one (`NotesSection`) — absent where the screen does not write notes. */
   notes?: ReactNode;
+  /**
+   * Whether the reader sees the SELLER's money — false on the warehouse's page (a-warehouse-sees-no-seller-money,
+   * 🔄 2026-12-21): no harga beli or line total per line, no Total produk, Total sistem or platform total. Biaya lain
+   * stays — the fee is the warehouse's own charge. The server leaves the seller's figures unset for a warehouse anyway.
+   */
+  sellerMoney?: boolean;
 }) {
   const { t } = useTranslation();
   // THE RESI, AND THE COURIER'S TRACKING PAGE (the-tracking-link-prototype-is-accepted): the resi beside the courier —
@@ -185,6 +192,7 @@ export function InfoPanel({
                 productOf={(item) => lineProductOf(item, covers.data)}
                 testId="order-detail-items"
                 itemTestId={(item) => `order-item-${item.productCode}`}
+                money={sellerMoney}
               />
             ) : (
               // The table scrolls INSIDE its own box. A vertical Tabs.Root is a flex row and its panel
@@ -198,9 +206,12 @@ export function InfoPanel({
                       <Table.ColumnHeader>{t("orders.name")}</Table.ColumnHeader>
                       <Table.ColumnHeader textAlign="end">{t("orders.qty")}</Table.ColumnHeader>
                       {/* HARGA BELI — what one unit cost the seller (a borrowed line with its owner's markup). A line
-                          carries no selling price (an-order-line-carries-no-marketplace-price). */}
-                      <Table.ColumnHeader textAlign="end">{t("orderDetail.items.unitCost")}</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="end">{t("orders.lineTotal")}</Table.ColumnHeader>
+                          carries no selling price (an-order-line-carries-no-marketplace-price). The seller's money, so
+                          the warehouse's table has neither column (a-warehouse-sees-no-seller-money). */}
+                      {sellerMoney && (
+                        <Table.ColumnHeader textAlign="end">{t("orderDetail.items.unitCost")}</Table.ColumnHeader>
+                      )}
+                      {sellerMoney && <Table.ColumnHeader textAlign="end">{t("orders.lineTotal")}</Table.ColumnHeader>}
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
@@ -209,10 +220,14 @@ export function InfoPanel({
                         <Table.Cell>{it.productCode}</Table.Cell>
                         <Table.Cell>{it.name}</Table.Cell>
                         <Table.Cell textAlign="end">{it.quantity}</Table.Cell>
-                        <Table.Cell textAlign="end">{it.unitCost > 0 ? formatRupiah(lineUnitBeli(it)) : "—"}</Table.Cell>
-                        <Table.Cell textAlign="end">
-                          {it.unitCost > 0 ? formatRupiah(lineTotalBeli(it)) : "—"}
-                        </Table.Cell>
+                        {sellerMoney && (
+                          <Table.Cell textAlign="end">{it.unitCost > 0 ? formatRupiah(lineUnitBeli(it)) : "—"}</Table.Cell>
+                        )}
+                        {sellerMoney && (
+                          <Table.Cell textAlign="end">
+                            {it.unitCost > 0 ? formatRupiah(lineTotalBeli(it)) : "—"}
+                          </Table.Cell>
+                        )}
                       </Table.Row>
                     ))}
                   </Table.Body>
@@ -225,22 +240,27 @@ export function InfoPanel({
             <Stack gap="1" align="end">
               {/* THE ORDER'S THREE FROZEN FIGURES — the owner's `goods_cost`, `warehouse_fee` and `total_cost` (goods +
                   fee). No subtotal and no shipping: an order records no shipping (an-order-records-no-shipping-cost). A
-                  fee never priced (an order placed before fees were frozen) is a dash, never Rp 0. */}
-              <Text fontSize="sm" color="fg.muted" data-testid="order-detail-goods-cost">
-                {t("orderDetail.money.productTotal")}: {order.goodsCost > 0 ? formatRupiah(order.goodsCost) : "—"}
-              </Text>
+                  fee never priced (an order placed before fees were frozen) is a dash, never Rp 0. The warehouse reads
+                  only its own fee (a-warehouse-sees-no-seller-money). */}
+              {sellerMoney && (
+                <Text fontSize="sm" color="fg.muted" data-testid="order-detail-goods-cost">
+                  {t("orderDetail.money.productTotal")}: {order.goodsCost > 0 ? formatRupiah(order.goodsCost) : "—"}
+                </Text>
+              )}
               <Text fontSize="sm" color="fg.muted" data-testid="order-detail-fee">
                 {t("orderDetail.money.fees")}: {orderFee(order) === null ? "—" : formatRupiah(orderFee(order)!)}
               </Text>
-              <Text fontSize="md" fontWeight="semibold" data-testid="order-detail-total">
-                {t("orderDetail.money.systemTotal")}:{" "}
-                {order.goodsCost > 0 ? formatRupiah(order.totalCost) : "—"}
-              </Text>
+              {sellerMoney && (
+                <Text fontSize="md" fontWeight="semibold" data-testid="order-detail-total">
+                  {t("orderDetail.money.systemTotal")}:{" "}
+                  {order.goodsCost > 0 ? formatRupiah(order.totalCost) : "—"}
+                </Text>
+              )}
 
               {/* What the storefront took — shown BELOW our total and outside it, because it is the platform's figure,
                   not ours (the-total-is-ours-the-platform-total-is-theirs). Hidden at 0, which means "nobody wrote it
                   down": an order predating the rule is in that state, and "Rp 0" would read as a sale of nothing. */}
-              {order.platformTotal > 0 && (
+              {sellerMoney && order.platformTotal > 0 && (
                 <Text fontSize="sm" color="fg.muted" data-testid="order-detail-marketplace-total">
                   {t("orders.marketplaceTotal")}: {formatRupiah(order.platformTotal)}
                 </Text>

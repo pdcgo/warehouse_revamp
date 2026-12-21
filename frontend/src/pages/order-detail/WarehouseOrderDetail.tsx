@@ -386,6 +386,9 @@ export function WarehouseOrderDetailPage() {
           <InfoPanel
             order={order}
             teamId={teamId}
+            // The seller's money is not the building's business (a-warehouse-sees-no-seller-money, 🔄 2026-12-21): Biaya
+            // lain only.
+            sellerMoney={false}
             tags={<OrderTagsBox orderId={order.id} tags={tagsOfOrder(order)} api={tagsApi} />}
             notes={
               <NotesSection

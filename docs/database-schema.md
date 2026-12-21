@@ -3241,11 +3241,11 @@ erDiagram
     bigint actor_id "the human accountable, even on machine rows"
     boolean is_override "posted by Root or the Administrator, not a member (00007). An order event's row takes the event's actor_is_override"
     bigint user_id "who the per-user report counts it for, when not the actor — an imported shop row's primary CS (00006). 0 otherwise"
-    text source_type "importer, manual or order"
-    text settlement_type "one of thirteen"
+    text source_type "importer, manual, order, extension, or order_create_deduction since #497"
+    text settlement_type "one of fourteen - deduction since #497"
     double change "signed. POSITIVE IS MONEY TOWARD US. Exact as posted, never rounded (00010)"
     double order_balance "the ORDER's running position after this row - the gap in the profit. NULL on a shop row (00014, was balance)"
-    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total and its cancel carry it unchanged (00014)"
+    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total, its cancel and the order create deductions carry it unchanged (00014, #497)"
     text unique_id "caller-generated. UNIQUE across the whole log"
     date occurred_on "the Jakarta day the money belongs to"
     date posted_on "the Jakarta day we learned it — CURRENT_DATE on a session pinned to Asia/Jakarta (00009)"
@@ -3257,6 +3257,7 @@ erDiagram
   order_settlements {
     bigint order_id PK "the row a writer LOCKS"
     double initial_total "the LIVE sale, stored POSITIVE. 0 means NOT RECORDED"
+    double deduction_total "the LIVE create deductions in the marketplace sign - 0 without a breakdown (00016)"
     double last_balance "the current position"
     bigint team_id
     bigint shop_id
@@ -3325,15 +3326,26 @@ rows got an account too.
 | --- | --- |
 | `settlement_logs.change` | **positive is money toward us** — so `initial_total` is NEGATIVE (the platform owes us the sale) and `fund` is POSITIVE |
 | `order_settlements.initial_total` | the sale as a **person** says it, **POSITIVE** |
+| `order_settlements.deduction_total` | the order's create deductions as the **marketplace** states them — *Biaya Platform* −8.000 is −8.000 here, +8.000 on its row (`00016`) |
 | where they meet | the projection, and nowhere else — no screen negates by hand |
 
-Both state figures are recomputable from the log alone, which is what makes the ledger auditable:
+Every state figure is recomputable from the log alone, which is what makes the ledger auditable:
 
 ```
-order  last_balance  =  SUM(change) over the order's rows
-order  initial_total = −SUM(change) over { initial_total, initial_total_cancel }
-shop   last_balance  =  SUM(change) over the shop's rows but { initial_total, initial_total_cancel }
+order  last_balance    =  SUM(change) over the order's rows
+order  initial_total   = −SUM(change) over { initial_total, initial_total_cancel }
+order  deduction_total = −SUM(change) over { deduction }                                (00016)
+shop   last_balance    =  SUM(change) over the shop's rows but the estimate
+                          { initial_total, initial_total_cancel, deduction }
+
+what reached the order = last_balance + initial_total + deduction_total
 ```
+
+⚠ **What reached the order leaves the create deductions out** (`00016`,
+[an-order-carries-its-marketplace-deductions](business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)):
+a deduction is part of the estimate — it moves `last_balance` and never `initial_total` — so `last_balance + initial_total`
+alone would count it as received (Dana cair 88.000 read as 100.000). `00016` added the column and filled it from the
+log; the post keeps it, and the cancel's opposite rows bring it back to 0.
 
 The second line is why a **cancel needs no special case**: its `change` is the exact opposite of the
 sale's, so the running sum returns to zero on its own.
@@ -3374,6 +3386,7 @@ erDiagram
     double initial_total "one column per settlement_type, the log's sign"
     double fund "and eleven more tracked movements"
     double withdrawal "one of the five of 00006 — counts in the position like every column"
+    double deduction "the order create deductions (00015) — part of the estimate, in the position"
     double change "the day's net movement"
     double open_balance "STORED carry — the position before the day"
     double close_balance "the position after it"
@@ -3423,7 +3436,7 @@ erDiagram
 
 | | |
 | --- | --- |
-| **the tracked columns** | `initial_total`, `initial_total_cancel`, `other`, `fund`, `external_ads_fee`, `affiliate_fee`, `marketplace_adjustment`, `system_adjustment`, and since `00006` `withdrawal`, `shipment_adjustment`, `logistic_reimbursement`, `platform_reimbursement`, `marketplace_program` — the settlement_type TEXT is the column name — plus `change`. ⚠ **Widened WITH `SettlementPost`, never after**: the fold refuses a type it has no column for |
+| **the tracked columns** | `initial_total`, `initial_total_cancel`, `other`, `fund`, `external_ads_fee`, `affiliate_fee`, `marketplace_adjustment`, `system_adjustment`, and since `00006` `withdrawal`, `shipment_adjustment`, `logistic_reimbursement`, `platform_reimbursement`, `marketplace_program`, and since `00015` `deduction` (the order create deductions, part of the estimate — not a field of SettlementTypeMetric, so out of `received`) — the settlement_type TEXT is the column name — plus `change`. ⚠ **Widened WITH `SettlementPost`, never after**: the fold refuses a type it has no column for |
 | **`withdrawal` is in the position** | summed into `change` and the carry like every column ([withdrawal-counts-in-the-position](business/settlement/context_decision.md#withdrawal-counts-in-the-position)) — so `close_balance` is the shortfall PLUS what was withdrawn, and the report calls it *Position to date* |
 | **who a shop row counts for** | the user grain folds an order row for its creator, and a shop row for its `settlement_logs.user_id` when set — an imported shop row's primary CS, carried on the event — else for its actor ([settlement-asks-the-shop-for-its-primary-cs](business/settlement/settlement_importer_decision.md#settlement-asks-the-shop-for-its-primary-cs)) |
 | **the carry** | `open(D) = Σ change before D`, `close(D) = Σ change up to D` ([the-carry-materialises-the-day-boundary-position](business/settlement/context_decision.md#the-carry-materialises-the-day-boundary-position)). Maintained by increment: a late event shifts every later day |

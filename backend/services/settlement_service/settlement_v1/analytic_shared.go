@@ -29,6 +29,10 @@ var trackedColumns = []string{
 	typeLogisticReimbursement,
 	typePlatformReimbursement,
 	typeMarketplaceProgram,
+	// The fourteenth (00015), the order's create deductions — part of the estimate: it moves the position like every
+	// column, and is NOT one of SettlementTypeMetric's fields, so it stays out of `received`
+	// (the-create-deductions-are-sourced-order-create-deduction).
+	typeDeduction,
 }
 
 // columnOfType is the report column a settlement_type folds into.

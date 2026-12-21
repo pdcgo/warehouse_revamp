@@ -25,6 +25,10 @@ type SettlementMetricColumns struct {
 	PlatformReimbursement float64
 	MarketplaceProgram    float64
 
+	// The order's create deductions (00015, the-create-deductions-are-sourced-order-create-deduction) — part of the
+	// estimate, in the log's sign: a fee the marketplace names is POSITIVE here, the estimate shrinking toward the payout.
+	Deduction float64
+
 	// The day's net movement — the sum of every column above.
 	Change float64
 

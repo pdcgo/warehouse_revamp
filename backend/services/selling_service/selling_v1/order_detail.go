@@ -65,7 +65,9 @@ func (s *Service) OrderDetail(
 		return nil, dbError(err)
 	}
 
-	res := &sellingv1.OrderDetailResponse{Order: orderToProto(&order)}
+	// As the scoped team reads it: the warehouse that ships it, or its return warehouse, gets no seller money
+	// (a-warehouse-sees-no-seller-money).
+	res := &sellingv1.OrderDetailResponse{Order: orderToProto(&order, req.Msg.GetTeamId())}
 
 	// Its tags (orders-have-their-own-tag-list) — the seller's Tag box, the warehouse's Tag card and the pick page's.
 	err = withOrderTags(s.db.WithContext(ctx), res.Order)

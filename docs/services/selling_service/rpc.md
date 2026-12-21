@@ -304,6 +304,26 @@ flowchart LR
 | the index | `orders_return_team_idx` (selling `00034`) — `(team_id) WHERE status IN ('return','return_completed')`. Without it the third arm read every order of the configured teams and the planner chose a sequential scan of the table (9 ms over 50 000); with it the three arms are one BitmapOr, 2–4 ms — the two-arm scope's own figure (`TestPerf_OrderList_ReturnWarehouse`) |
 | the stale label | a third warehouse reads nothing of the order; it can accept it by id, and after the accept it still reads nothing — a gap, above |
 
+### A warehouse reads no seller money — `orderToProto(o, reader)` (2026-12-21, #503)
+
+Every answer carrying an order is mapped AS ITS READER READS IT ([a-warehouse-sees-no-seller-money](../../business/order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)): the root team and the order's own selling team get its money, anyone else — the warehouse shipping it, its return warehouse — gets it unset. Decided per order (`readsSellerMoney`, `order_seller_money.go`), so no team type is asked of team_service.
+
+```mermaid
+flowchart LR
+  o["an order of team 2"] --> q{"the reader"}
+  q -->|"root or team 2"| m["goods_cost, total_cost, platform_total, income_breakdown, the lines' money - sent"]
+  q -->|"its warehouse, its return warehouse"| n["all of it unset - warehouse_fee still sent"]
+```
+
+| read | for a warehouse |
+| --- | --- |
+| `OrderList`, `OrderDetail`, `OrderCancel`, `OrderReceiptUpdate`, `OrderShopUpdate`, `OrderCreate`, `OrderReturnAccept` | `orderToProto(o, reader)`: `goods_cost`, `total_cost`, `platform_total` 0, `income_breakdown` absent; each line's `unit_cost` 0 and `total`, `unit_cost_with_markup`, `markup_total` absent. `warehouse_fee`, the lines and their quantities stay |
+| `OrderList` sorted by TOTAL or PLATFORM TOTAL | `InvalidArgument` when the page holds an order whose money the reader does not read (`refuseMoneySortOfOthers`) |
+| `OrderStat` | the counts and units as before; `value`, `mp_value`, `goods_cost`, `fees`, `margin_unknown` and `revenue_30d` sum only the reader's own orders (`FILTER (WHERE sellerMoneyRows)`) — 0 for a warehouse |
+| `OrderExport`, seller view | Goods cost and Platform total empty on a row the reader did not sell; Warehouse fee written |
+
+Pinned by `order_seller_money_test.go`; OrderStat's FILTER timed old vs new in one process — noise (team 50k 151.4 → 153.1 ms).
+
 ### Which order a return's batch came back from — `OrderIDsByReturnTransactions` (2026-11-16)
 
 Inventory's batch screens name a batch a return minted *Retur · order #<id>* and open `/warehouse-orders/:id`

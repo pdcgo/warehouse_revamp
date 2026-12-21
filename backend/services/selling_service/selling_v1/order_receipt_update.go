@@ -152,7 +152,7 @@ func (s *Service) OrderReceiptUpdate(
 		return nil, dbError(err)
 	}
 
-	return connect.NewResponse(&sellingv1.OrderReceiptUpdateResponse{Order: orderToProto(&order)}), nil
+	return connect.NewResponse(&sellingv1.OrderReceiptUpdateResponse{Order: orderToProto(&order, req.Msg.GetTeamId())}), nil
 }
 
 // orBlank is how an empty value reads in a note: a dash, so "— → JNE123" says it was added.

@@ -64,17 +64,23 @@ func (s *Service) OrderStat(
 	sale := orderSale("")
 	measurable := orderMeasurable()
 
+	// THE SELLER'S MONEY, summed over the orders whose money this reader reads (sellerMoneyRows,
+	// a-warehouse-sees-no-seller-money): every one for a selling team, which reads only its own, and for the root team;
+	// none for a warehouse, whose census and units stay while every money figure — the sale, the margin's three inputs
+	// and the count of what they leave out — answers 0, unset on the wire.
+	own := sellerMoneyRows(req.Msg.GetTeamId())
+
 	err := query.
 		Select(`status,
 		        COUNT(*) AS count,
-		        COALESCE(SUM(`+sale+`), 0) AS value,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+`), 0) AS value,
 		        COALESCE(SUM((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = orders.id)), 0) AS item_count,
-		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+measurable+`), 0) AS mp_value,
-		        COALESCE(SUM(goods_cost) FILTER (WHERE `+measurable+`), 0) AS goods_cost,
-		        COALESCE(SUM(warehouse_fee) FILTER (WHERE `+measurable+`), 0) AS fees,
-		        COUNT(*) FILTER (WHERE NOT (`+measurable+`)) AS margin_unknown,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS mp_value,
+		        COALESCE(SUM(goods_cost) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS goods_cost,
+		        COALESCE(SUM(warehouse_fee) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS fees,
+		        COUNT(*) FILTER (WHERE `+own+` AND NOT (`+measurable+`)) AS margin_unknown,
 		        COUNT(*) FILTER (WHERE created_at >= ?) AS count30_d,
-		        COALESCE(SUM(`+sale+`) FILTER (WHERE created_at >= ?), 0) AS value30_d`,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+` AND created_at >= ?), 0) AS value30_d`,
 			since, since).
 		Group("status").
 		Scan(&rows).

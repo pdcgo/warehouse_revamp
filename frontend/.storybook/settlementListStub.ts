@@ -135,6 +135,8 @@ export function orderSettlementList(req: OrderSettlementListRequest) {
     // The sums leave an unrecorded sale out, and count it apart (the-settlement-list-summary-is-the-order-lists-cards).
     totalInitialTotal: recorded.reduce((sum, a) => sum + a.initialTotal, 0),
     totalLastBalance: recorded.reduce((sum, a) => sum + a.lastBalance, 0),
+    // No fixture order carries the marketplace's breakdown, so no account holds a create deduction.
+    totalDeductionTotal: 0,
     totalUnrecorded: BigInt(rows.length - recorded.length),
   };
 }

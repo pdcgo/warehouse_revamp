@@ -50,7 +50,11 @@ export type SettlementType =
   | "shipment_adjustment"
   | "logistic_reimbursement"
   | "platform_reimbursement"
-  | "marketplace_program";
+  | "marketplace_program"
+  // The fourteenth, *Potongan* (the-create-deductions-are-sourced-order-create-deduction): one line of what the
+  // marketplace said, at the order's creation, it will keep — part of the ESTIMATE, like `initial_total`, so it never
+  // counts as money that reached us (`netReceived`). Posted only by the order's placement, never offered on a form.
+  | "deduction";
 
 /**
  * How the row arrived (§Shapes 3, widened by `the-third-source-is-order`). THREE write paths, and the
@@ -185,6 +189,13 @@ export interface OrderSettlement {
    * read as an addition and matches what the field is named after.
    */
   initialTotal: number;
+  /**
+   * The order's live create deductions, summed in the MARKETPLACE's sign — *Biaya Platform* −8.000, *Biaya Layanan*
+   * −6.000, *Voucher & Subsidi* +2.000 → −12.000 (`OrderSettlement.deduction_total`). 0 for an order without the
+   * marketplace's breakdown, and after a cancel. `initialTotal + deductionTotal` is what the marketplace said it would
+   * pay (an-order-carries-its-marketplace-deductions).
+   */
+  deductionTotal: number;
   /** The current position. Negative means part of what the buyer paid never reached us. */
   lastBalance: number;
   /**
@@ -199,13 +210,27 @@ export interface OrderSettlement {
 // ── The four numbers a person actually reads ────────────────────────────────────────────────────
 
 /**
- * What actually reached us, net of everything: `lastBalance + initialTotal`.
+ * What actually reached us, net of everything: `lastBalance + initialTotal + deductionTotal`.
  *
  * A SINGLE-ROW READ, which is the whole reason `order_settlements` keeps the estimate beside the
- * balance. On the worked example: `−10.000 + 120.000 = 110.000`, which is `100 − 10 + 20`.
+ * balance. On the worked example: `−10.000 + 120.000 + 0 = 110.000`, which is `100 − 10 + 20`.
+ *
+ * ⚠ THE DEDUCTIONS ARE THE ESTIMATE, NOT MONEY (an-order-carries-its-marketplace-deductions). An order placed with the
+ * marketplace's breakdown opens on its subtotal 100.000 and posts its deductions (−12.000) as rows of their own, which
+ * move the balance and never the sale — so once the payout of 88.000 arrives, `lastBalance + initialTotal` reads
+ * 100.000. Adding the deductions' sum back reads what arrived: `0 + 100.000 − 12.000 = 88.000`.
  */
 export function netReceived(s: OrderSettlement): number {
-  return s.lastBalance + s.initialTotal;
+  return s.lastBalance + s.initialTotal + s.deductionTotal;
+}
+
+/**
+ * The ESTIMATE's own rows — the sale, its cancel and the order's create deductions
+ * (an-order-carries-its-marketplace-deductions): what the order was expected to pay, never money that moved.
+ * `netReceived` is the sum of every OTHER row.
+ */
+export function isEstimate(type: SettlementType): boolean {
+  return type === "initial_total" || type === "initial_total_cancel" || type === "deduction";
 }
 
 /**

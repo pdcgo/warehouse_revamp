@@ -133,6 +133,8 @@ stateDiagram-v2
   loss; now `DESC` is the biggest loss and `UNSPECIFIED` is `DESC`.
 - **On a phone** the sheet carries a *Sort* control with each heading's two directions.
 
+🔄 *(2026-12-21, #497's rework)* Received reads `last_balance + initial_total + deduction_total` — an order's create deductions are the estimate, never money that reached us ([the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)); 0 for an order without the marketplace's breakdown, so every other row sorts as before.
+
 ## the-settlement-list-summary-is-the-order-lists-cards
 
 *Applies [a-list-summary-is-the-order-lists-card-strip](context_decision.md#a-list-summary-is-the-order-lists-card-strip).*
@@ -528,8 +530,6 @@ until decided*: `initial_total` has ONE name.
 | the settlement report | Terjual | **Harga jual** — the same field, summed over the window |
 
 Still open: the entry types *Estimasi* and *Estimasi dibatalkan* name the same figure a third way.
-
-🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): for an order carrying its marketplace deductions, Harga jual is `sub_total`; what the buyer paid shows as a smaller line. Orders without them read as above.
 
 ## the-margin-breakdown-opens-from-rincian
 
