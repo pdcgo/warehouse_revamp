@@ -534,8 +534,9 @@ message OrderSettlementListResponse {
 // ── *Belum cair* AS OF A DAY (#450) ──────────────────────────────────────────────────────────────
 //
 // The financial report's Neraca stands at a period's LAST day, and the list's *Belum cair* tab answers only NOW (it
-// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` as the tab would have
-// shown it at the END of a past day, from the log alone — the projection is recomputable from it:
+// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` and
+// `total_deduction_total` as the tab would have shown them at the END of a past day, from the log alone — the
+// projection is recomputable from it:
 //
 //   sold by then       the order's sale as of the day, −Σ `change` of its `initial_total` / `initial_total_cancel`
 //                      rows posted by then — exactly how the projection keeps `initial_total` — recorded when not zero
@@ -548,7 +549,7 @@ message OrderSettlementListResponse {
 // order in *Belum cair* until the day it was posted, as the tab showed it. A day not yet over reads the log as it
 // stands, which is the tab's own figure.
 //
-// Not paginated: one number, whatever the log's length.
+// Not paginated: two numbers, whatever the log's length.
 message OrderSettlementAwaitingAsOfRequest {
   // Read: the list's roles — the people who read the *Belum cair* tab.
   option (warehouse.role_base.v1.request_policy) = {
@@ -574,6 +575,14 @@ message OrderSettlementAwaitingAsOfResponse {
   // Σ of the sale of every order in *Belum cair* at the day's end, POSITIVE (#initial-total-is-stored-positive) — as
   // OrderSettlementListResponse.total_initial_total under ORDER_SETTLEMENT_LIST_TAB_AWAITING.
   double total_initial_total = 1;
+  // Σ of the same orders' create deductions as they stood at the day's end, in the MARKETPLACE's own sign (−12.000 for
+  // *Biaya Platform* −8.000 and *Biaya Layanan* −4.000) — −Σ `change` of each order's `deduction` rows posted by then,
+  // exactly how the projection keeps `deduction_total` — as OrderSettlementListResponse.total_deduction_total under
+  // ORDER_SETTLEMENT_LIST_TAB_AWAITING. 0 for orders without the marketplace's breakdown.
+  //
+  // `total_initial_total + total_deduction_total` is what the marketplace said it would pay for the awaiting orders —
+  // the Neraca's *Piutang marketplace* (an-order-carries-its-marketplace-deductions, 🔄 #505: Order C reads 88.000).
+  double total_deduction_total = 2;
 }
 
 // ⚠ THE LOG IS NOT PAGINATED, and that is a bounded choice rather than an oversight. Its length is

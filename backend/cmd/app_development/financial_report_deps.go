@@ -180,7 +180,10 @@ func (a *financialReportSettlement) OrderSettlementAwaitingAsOf(
 		return financial_report_v1.SettlementAwaiting{}, err
 	}
 
-	return financial_report_v1.SettlementAwaiting{TotalInitialTotal: res.Msg.GetTotalInitialTotal()}, nil
+	return financial_report_v1.SettlementAwaiting{
+		TotalInitialTotal:   res.Msg.GetTotalInitialTotal(),
+		TotalDeductionTotal: res.Msg.GetTotalDeductionTotal(),
+	}, nil
 }
 
 // ── expense_service ──────────────────────────────────────────────────────────────────────────────────────────────────

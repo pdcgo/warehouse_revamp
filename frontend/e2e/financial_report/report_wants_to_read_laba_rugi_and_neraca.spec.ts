@@ -372,8 +372,17 @@ test.describe("financial_report_service: Laba Rugi and Neraca, each line read fr
 //   C — breakdown 100.000 · Voucher & Subsidi +2.000 · Biaya Platform −8.000 · Biaya Gratis Ongkir XTRA 0 · Biaya
 //       Layanan −6.000 (total 88.000).
 //   B — no breakdown; the buyer paid 102.000.
-// ⚠ Not read here: the Neraca's Selisih — until #505 an awaiting order with its breakdown sits in Piutang marketplace at
-// its subtotal, so its deductions show as Selisih until its payout (the hand-off's ⚠, expected).
+//   then C paid out (Dana cair 88.000), and Z — breakdown 100.000 · Voucher & Subsidi +2.000 · Biaya Layanan −2.000
+//       (total 100.000: its deductions NET to nothing).
+//
+// #505 (owner "A", 2026-12-21 — the same decision's 🔄 and financial_report#the-financial-report-prototype-is-accepted's
+// 🔄): the Neraca's Piutang marketplace counts what the marketplace WILL PAY for an order not paid out — its subtotal
+// plus the signed deductions (C: 88.000, not 100.000); an order without a breakdown at its sale, as before. With #504
+// the Neraca then meets for such an order: Piutang marketplace = Utang antar tim (the warehouse's fee) + Laba periode
+// ini, Selisih 0 (the FD seat has no Kas, no stock value, nothing else). Settlement serves it as
+// SettlementService.OrderSettlementAwaitingAsOf's second sum `total_deduction_total` — the Belum cair tab's own
+// `total_deduction_total` at today, its twin (settlement.proto) — so each read is compared with the tab's totals too;
+// a net-zero breakdown must read as the tab does: 0, never −0. Steps of #505 are tagged (#505).
 test.describe("regression: Laba Rugi's Biaya marketplace takes an order's marketplace deductions (#504)", () => {
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
@@ -402,7 +411,16 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
     ],
     total: 88_000,
   };
-  const PAID = { d: 105_000, c: 105_000, b: 102_000 };
+  const PAID = { d: 105_000, c: 105_000, b: 102_000, z: 100_000 };
+  // Z's breakdown nets to nothing: the marketplace pays its subtotal, and its two deduction rows sum to 0 (#505).
+  const BREAKDOWN_Z: Breakdown = {
+    subTotal: SUB_TOTAL,
+    deductions: [
+      { name: "Voucher & Subsidi", code: "VOUCHER_SUBSIDY", amount: 2_000 },
+      { name: "Biaya Layanan", code: "SERVICE_FEES", amount: -2_000 },
+    ],
+    total: SUB_TOTAL,
+  };
   // The ground's warehouse floor — what the team owes its warehouse per order: Biaya gudang.
   const FEE = 1_500;
   /** What the marketplace keeps of a breakdown, in its own sign: −12.000 for C. */
@@ -422,7 +440,7 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
   const NOTHING = amountsOf(SELLING_LABA_RUGI, {});
 
   let g: OrderGround;
-  const ground = { username: "", csUsername: "", whUsername: "", courier: "", d: "", c: "", b: "" };
+  const ground = { username: "", csUsername: "", whUsername: "", courier: "", d: "", c: "", b: "", z: "" };
   const token = { owner: "", cs: "", whAdmin: "" };
   const ref = (k: string) => `E2E-FD-${k.toUpperCase()}-${g.suffix}`;
 
@@ -463,7 +481,7 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
 
   // What the extension's Kirim pushes, then the order placed FROM that draft by its author — the order takes the
   // breakdown from the draft (#495), and Order Placed carries it to settlement (#497).
-  async function place(key: "d" | "c" | "b", breakdown?: Breakdown): Promise<string> {
+  async function place(key: keyof typeof PAID, breakdown?: Breakdown): Promise<string> {
     const externalId = ref(key);
     const createdAt = String(Math.floor(Date.now() / 1000) - 60);
     const pushed = await ok(token.owner, "selling.v1.OrderDraftService/OrderDraftPush", {
@@ -515,6 +533,76 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
   }
   const figure = (json: Record<string, unknown>) => Number(json.deductionTotal ?? 0);
 
+  // ── #505: the Neraca, and the Belum cair read behind its Piutang marketplace ──
+  const AWAITING = "settlement.v1.SettlementService/OrderSettlementAwaitingAsOf";
+  const NO_NERACA = amountsOf(SELLING_NERACA, {});
+  /**
+   * S's Neraca when the orders not paid out will bring `piutang`, the team owes its warehouse `fees` and the period's
+   * Laba bersih is `laba` — no Kas, no stock value, nothing else booked on the FD seat. The sides meet: Selisih 0.
+   */
+  const neraca = (piutang: number, fees: number, laba: number) =>
+    amountsOf(SELLING_NERACA, {
+      PIUTANG_MARKETPLACE: piutang,
+      JUMLAH_ASET: piutang,
+      UTANG_ANTAR_TIM: fees,
+      JUMLAH_KEWAJIBAN: fees,
+      LABA_PERIODE_INI: laba,
+      JUMLAH_EKUITAS: laba,
+      SELISIH: 0,
+      JUMLAH_KEWAJIBAN_EKUITAS: fees + laba,
+    });
+  /** S's Neraca at this month's end, once it stands as `current` (last month's end: the team did not exist). */
+  const thisMonthsNeraca = (current: Record<string, number>) =>
+    settled(token.owner, BALANCE, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from, { current, previous: NO_NERACA });
+
+  /** OrderSettlementAwaitingAsOf of S at `day`'s end, polled until its RAW JSON body is `want` (the events carry it in). */
+  async function awaitingAt(day: string, want: Record<string, number>) {
+    await expect
+      .poll(
+        async () => {
+          const res = await send(token.owner, AWAITING, { teamId: g.sellerId, day });
+          return { status: res.status, body: res.json };
+        },
+        { timeout: 60_000, intervals: [1_000, 2_000, 3_000], message: `${AWAITING} as of ${day}` },
+      )
+      .toEqual({ status: 200, body: want });
+  }
+  /** The Belum cair tab's own two totals, now — the as-of read's twin at today; a +0 is left out, as on the wire. */
+  async function awaitingTab(): Promise<Record<string, number>> {
+    const json = await ok(token.owner, "settlement.v1.SettlementService/OrderSettlementList", {
+      teamId: g.sellerId,
+      filter: { tab: "ORDER_SETTLEMENT_LIST_TAB_AWAITING" },
+      dataRequest: ["ORDER_SETTLEMENT_LIST_DATA_TYPE_SETTLEMENT"],
+      page: { page: 1, limit: 50 },
+    });
+    const twin: Record<string, number> = {};
+    for (const key of ["totalInitialTotal", "totalDeductionTotal"]) if (key in json) twin[key] = json[key];
+
+    return twin;
+  }
+
+  /**
+   * Waits until the order's own settlement rows hold its `want` create deductions. Settlement posts each line of the
+   * breakdown as its own row, one post after another (#497's OrderSaleHandler), so for a moment an order can hold
+   * only some of them; a breakdown that nets to nothing (Z) leaves no figure to poll on — the Neraca reads the same
+   * before its deductions land and after — so a read of the tab right after it could catch one line in and not the
+   * other (a 6-worker full run did: the tab answered `"totalDeductionTotal": 2000`).
+   */
+  async function deductionRowsPosted(orderId: string, want: number) {
+    await expect
+      .poll(
+        async () => {
+          // 404 not_found until the sale's own row opens the order's account (the event is still on its way).
+          const res = await send(token.owner, "settlement.v1.SettlementService/OrderSettlementDetail", { teamId: g.sellerId, orderId });
+          if (res.status !== 200) return `${res.status} ${JSON.stringify(res.json)}`;
+
+          return ((res.json.entries ?? []) as { settlementType?: string }[]).filter((e) => e.settlementType === "SETTLEMENT_TYPE_DEDUCTION").length;
+        },
+        { timeout: 60_000, intervals: [500, 1_000, 2_000], message: `order ${orderId}'s create deduction rows` },
+      )
+      .toBe(want);
+  }
+
   test("selling:owner places D carrying its breakdown — Penjualan takes its subtotal and Biaya marketplace the Rp 12.000,5 the marketplace keeps", async () => {
     ground.d = await place("d", BREAKDOWN_D);
     const s = await thisMonth(after(SUB_TOTAL, -kept(BREAKDOWN_D), FEE));
@@ -527,6 +615,19 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
 
     await test.step("regression: settlement serves the take as one figure in the marketplace's sign — SettlementDeductionTotal −Rp 12.000,5 this month (#504)", async () => {
       expect(figure(await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to))).toBe(kept(BREAKDOWN_D));
+    });
+
+    await test.step("regression: the Neraca's Piutang marketplace is what the marketplace will pay for D — Rp 87.999,5, never its subtotal — and the sides meet: Utang antar tim Rp 1.500 + Laba periode ini Rp 86.499,5, Selisih 0 (#505)", async () => {
+      const n = await thisMonthsNeraca(neraca(BREAKDOWN_D.total, FEE, BREAKDOWN_D.total - FEE));
+      expect(n.current.amounts.PIUTANG_MARKETPLACE).toBe(87_999.5);
+      expect(n.current.amounts.SELISIH).toBe(0);
+    });
+
+    await test.step("regression: the Belum cair read as of today carries both sums — Rp 100.000 sold, −Rp 12.000,5 deducted — the tab's own totals; as of yesterday, nothing (#505)", async () => {
+      const both = { totalInitialTotal: SUB_TOTAL, totalDeductionTotal: kept(BREAKDOWN_D) };
+      await awaitingAt(TODAY, both);
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual(both);
+      await awaitingAt(YESTERDAY, {});
     });
   });
 
@@ -544,6 +645,12 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
       // proto3 JSON leaves a +0 out; a −0 would be written `"deductionTotal": -0` (and drawn "-0").
       expect(json).toEqual({});
       expect(Object.is(Number(json.deductionTotal ?? 0), -0)).toBe(false);
+    });
+
+    await test.step("regression: with D cancelled nothing awaits — the Neraca holds nothing, and the Belum cair read and its tab answer nothing as of today (#505)", async () => {
+      await thisMonthsNeraca(NO_NERACA);
+      await awaitingAt(TODAY, {});
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual({});
     });
   });
 
@@ -583,6 +690,31 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
       expect(figure(await deductions(token.owner, TODAY, TODAY))).toBe(kept(BREAKDOWN_C));
       expect(await deductions(token.owner, LAST_MONTH.from, YESTERDAY)).toEqual({});
     });
+
+    const meets = neraca(BREAKDOWN_C.total, FEE, BREAKDOWN_C.total - FEE);
+    await test.step("regression: the Neraca meets for C — Piutang marketplace Rp 88.000 (what the marketplace will pay, not the Rp 100.000 subtotal) = Utang antar tim Rp 1.500 + Laba periode ini Rp 86.500; Selisih 0 (#505)", async () => {
+      const n = await thisMonthsNeraca(meets);
+      expect(n.current.amounts.PIUTANG_MARKETPLACE).toBe(88_000);
+      expect(n.current.amounts.SELISIH).toBe(0);
+    });
+
+    await test.step("regression: by DAY and by YEAR the Neraca at today's end is the same; yesterday's end and last year's end hold nothing (#505)", async () => {
+      for (const [groupBy, from] of [
+        ["GROUP_TYPE_DAILY", TODAY],
+        ["GROUP_TYPE_YEARLY", `${Y}-01-01`],
+      ] as const) {
+        const n = await read(token.owner, BALANCE, g.sellerId, groupBy, from);
+        expect(n.current.amounts, `${groupBy} — the period's end`).toEqual(meets);
+        expect(n.previous.amounts, `${groupBy} — the period before`).toEqual(NO_NERACA);
+      }
+    });
+
+    await test.step("regression: the Belum cair read as of today — Rp 100.000 sold, −Rp 12.000 deducted (the zero line adds nothing) — the tab's own totals; as of yesterday, nothing (#505)", async () => {
+      const both = { totalInitialTotal: SUB_TOTAL, totalDeductionTotal: kept(BREAKDOWN_C) };
+      await awaitingAt(TODAY, both);
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual(both);
+      await awaitingAt(YESTERDAY, {});
+    });
   });
 
   test("selling:owner places B with no breakdown — Penjualan takes what the buyer paid, Biaya marketplace keeps C's take alone", async () => {
@@ -591,6 +723,18 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
 
     await test.step("regression: an order without a breakdown posts no deduction — SettlementDeductionTotal still −Rp 12.000 (#504)", async () => {
       expect(figure(await deductions(token.owner, THIS_MONTH.from, THIS_MONTH.to))).toBe(kept(BREAKDOWN_C));
+    });
+
+    await test.step("regression: an order without a breakdown counts at its sale, as before — Piutang marketplace Rp 88.000 + Rp 102.000 = Rp 190.000 = Utang antar tim Rp 3.000 + Laba periode ini Rp 187.000; Selisih 0 (#505)", async () => {
+      const piutang = BREAKDOWN_C.total + PAID.b;
+      const n = await thisMonthsNeraca(neraca(piutang, 2 * FEE, piutang - 2 * FEE));
+      expect(n.current.amounts.PIUTANG_MARKETPLACE).toBe(190_000);
+    });
+
+    await test.step("regression: the Belum cair read as of today — Rp 202.000 sold, C's −Rp 12.000 deducted and nothing for B — the tab's own totals (#505)", async () => {
+      const both = { totalInitialTotal: SUB_TOTAL + PAID.b, totalDeductionTotal: kept(BREAKDOWN_C) };
+      await awaitingAt(TODAY, both);
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual(both);
     });
   });
 
@@ -637,6 +781,74 @@ test.describe("regression: Laba Rugi's Biaya marketplace takes an order's market
       await expect(page.getByTestId("statement-biayaMarketplace-current")).toHaveText("12.000");
       await expect(page.getByTestId("statement-biayaGudang-current")).toHaveText("3.000");
       await expect(page.getByTestId("statement-labaBersih-current")).toHaveText("187.000");
+    });
+
+    await test.step("regression: the Neraca tab — Piutang marketplace 190.000 (C at the Rp 88.000 it will bring), Laba periode ini 187.000; no Selisih line, the sides meet (#505)", async () => {
+      await page.getByTestId("financial-report-tab-neraca").click();
+      await expect(page.getByTestId("statement-neraca")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("statement-piutangMarketplace-current")).toHaveText("190.000", { timeout: 15_000 });
+      await expect(page.getByTestId("statement-utangAntarTim-current")).toHaveText("3.000");
+      await expect(page.getByTestId("statement-labaPeriodeIni-current")).toHaveText("187.000");
+      await expect(page.getByTestId("statement-jumlahAset-current")).toHaveText("190.000");
+      await expect(page.getByTestId("statement-row-selisih")).toHaveCount(0);
+    });
+  });
+
+  test("selling:owner records C's payout — C leaves Belum cair, and its deductions leave Piutang marketplace with it", async () => {
+    await ok(token.owner, "settlement.v1.SettlementWriteService/SettlementPost", {
+      teamId: g.sellerId,
+      orderId: ground.c,
+      shopId: g.shopId,
+      uniqueId: `e2e-fd-payout-c-${g.suffix}`,
+      settlementType: "SETTLEMENT_TYPE_FUND",
+      sourceType: "SOURCE_TYPE_MANUAL",
+      change: BREAKDOWN_C.total,
+      occurredOn: TODAY,
+      note: "Dana cair",
+    });
+
+    await test.step("regression: only B awaits — the Belum cair read as of today answers its Rp 102.000 and no deduction, the tab's own totals (#505)", async () => {
+      await awaitingAt(TODAY, { totalInitialTotal: PAID.b });
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual({ totalInitialTotal: PAID.b });
+    });
+
+    await test.step("regression: the Neraca's Piutang marketplace is B's Rp 102.000 alone (#505)", async () => {
+      await expect
+        .poll(async () => (await read(token.owner, BALANCE, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from)).current.amounts.PIUTANG_MARKETPLACE, {
+          timeout: 60_000,
+          message: "Piutang marketplace at this month's end",
+        })
+        .toBe(PAID.b);
+    });
+  });
+
+  test("selling:owner places Z, whose breakdown nets to nothing — Piutang marketplace takes it at its subtotal, and the Belum cair tab leaves its deductions out", async () => {
+    ground.z = await place("z", BREAKDOWN_Z);
+    await deductionRowsPosted(ground.z, BREAKDOWN_Z.deductions.length);
+
+    await test.step("regression: the Neraca's Piutang marketplace takes Z at its Rp 100.000 — B's Rp 102.000 + Z's = Rp 202.000 (#505)", async () => {
+      await expect
+        .poll(async () => (await read(token.owner, BALANCE, g.sellerId, "GROUP_TYPE_MONTHLY", THIS_MONTH.from)).current.amounts.PIUTANG_MARKETPLACE, {
+          timeout: 60_000,
+          message: "Piutang marketplace at this month's end",
+        })
+        .toBe(PAID.b + SUB_TOTAL);
+    });
+
+    await test.step("regression: the Belum cair tab now — Rp 202.000 sold, its deductions' total left out: +0 (#505)", async () => {
+      expect(await awaitingTab(), "the Belum cair tab's totals, now").toEqual({ totalInitialTotal: PAID.b + SUB_TOTAL });
+    });
+  });
+
+  // With B (no breakdown) and Z (deductions netting to nothing) awaiting, the as-of read once answered
+  // `"totalDeductionTotal": -0` while the tab it is the twin of leaves it out: its per-order lookup wrote
+  // `-SUM(ded.change)`, and in Postgres −(+0) is −0 for a double — B's lookup is NULL, so the outer SUM kept Z's −0
+  // (backend/services/settlement_service/settlement_v1/settlement_awaiting_as_of.go, `awaitingDeductionsAsOf`). #505's
+  // rework writes `0 - SUM(ded.change)`, as the projection's own column (settlement migration 00016).
+  test("selling:owner reads the Belum cair read as of today with B and Z awaiting — Rp 202.000 sold and no deduction: 0, never −0, as the tab", async () => {
+    await test.step("regression: B and Z await — the Belum cair read as of today answers Rp 202.000 sold and leaves the deductions out (+0, never −0), as the tab does (#505)", async () => {
+      // proto3 JSON leaves a +0 out; a −0 would be written `"totalDeductionTotal": -0`.
+      await awaitingAt(TODAY, { totalInitialTotal: PAID.b + SUB_TOTAL });
     });
   });
 });

@@ -55,7 +55,8 @@ type SettlementSummary struct {
 
 // SettlementAwaiting is OrderSettlementAwaitingAsOfResponse.
 type SettlementAwaiting struct {
-	TotalInitialTotal float64 // total_initial_total — POSITIVE, the sale of every order not paid out by the day's end
+	TotalInitialTotal   float64 // total_initial_total — POSITIVE, the sale of every order not paid out by the day's end
+	TotalDeductionTotal float64 // total_deduction_total — the same orders' create deductions, the marketplace's sign (−)
 }
 
 // ExpenseReader is expense_service.

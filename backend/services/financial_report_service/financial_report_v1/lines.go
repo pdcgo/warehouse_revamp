@@ -108,12 +108,15 @@ func incomeFigures(src incomeSources) map[line]float64 {
 }
 
 // positionFigures is each Neraca line's figure as of the day. Laba ditahan and Laba periode ini are the Laba Rugi's,
-// computed by the read (the accept's ⚠ row), never by the page.
+// computed by the read (the accept's ⚠ row), never by the page. Piutang marketplace is what the marketplace will pay
+// for the orders not paid out by the day: their sale + their create deductions in the marketplace's sign — Order C
+// 100.000 − 12.000 = 88.000; an order without the breakdown, its sale alone (an-order-carries-its-marketplace-deductions,
+// 🔄 #505).
 func positionFigures(src positionSources, ditahan, periodeIni float64) map[line]float64 {
 	return map[line]float64{
 		kasBank:            src.accounts.ClosingBalance,
 		piutangAntarTim:    src.positions.TotalReceivable,
-		piutangMarketplace: src.awaiting.TotalInitialTotal,
+		piutangMarketplace: src.awaiting.TotalInitialTotal + src.awaiting.TotalDeductionTotal,
 		persediaan:         src.stock.OnHandValue + src.stock.InTransitValue,
 		// Both teams' Utang antar tim is what the team owes — a selling team's for fees and goods, a warehouse's (and
 		// the root team's) for the goods it broke or lost.

@@ -195,7 +195,7 @@ func (f *frsSettlement) OrderSettlementAwaitingAsOf(_ context.Context, req *conn
 		return nil, f.err
 	}
 
-	return connect.NewResponse(&settlementv1.OrderSettlementAwaitingAsOfResponse{TotalInitialTotal: 42_000}), nil
+	return connect.NewResponse(&settlementv1.OrderSettlementAwaitingAsOfResponse{TotalInitialTotal: 42_000, TotalDeductionTotal: -5_000}), nil
 }
 
 func TestFinancialReportDeps_Settlement(t *testing.T) {
@@ -241,13 +241,14 @@ func TestFinancialReportDeps_Settlement(t *testing.T) {
 		}
 	})
 
-	t.Run("Belum cair: the day and the team carried, the total as answered", func(t *testing.T) {
+	t.Run("Belum cair: the day and the team carried, both totals as answered", func(t *testing.T) {
 		fake := &frsSettlement{t: t}
 		adapter := &financialReportSettlement{settlement: fake}
 
+		// The deductions carried in settlement's sign, never netted here — lines.go sums them (#505).
 		got, err := adapter.OrderSettlementAwaitingAsOf(ctx, frsTeam, "2026-11-30")
-		if err != nil || got.TotalInitialTotal != 42_000 {
-			t.Fatalf("awaiting = %+v, %v — want 42000", got, err)
+		if err != nil || got.TotalInitialTotal != 42_000 || got.TotalDeductionTotal != -5_000 {
+			t.Fatalf("awaiting = %+v, %v — want 42000 and −5000", got, err)
 		}
 
 		if req := fake.awaiting[0]; req.GetTeamId() != frsTeam || req.GetDay() != "2026-11-30" {

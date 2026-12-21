@@ -1504,8 +1504,9 @@ func (x *OrderSettlementListResponse) GetTotalDeductionTotal() float64 {
 // ── *Belum cair* AS OF A DAY (#450) ──────────────────────────────────────────────────────────────
 //
 // The financial report's Neraca stands at a period's LAST day, and the list's *Belum cair* tab answers only NOW (it
-// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` as the tab would have
-// shown it at the END of a past day, from the log alone — the projection is recomputable from it:
+// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` and
+// `total_deduction_total` as the tab would have shown them at the END of a past day, from the log alone — the
+// projection is recomputable from it:
 //
 //	sold by then       the order's sale as of the day, −Σ `change` of its `initial_total` / `initial_total_cancel`
 //	                   rows posted by then — exactly how the projection keeps `initial_total` — recorded when not zero
@@ -1518,7 +1519,7 @@ func (x *OrderSettlementListResponse) GetTotalDeductionTotal() float64 {
 // order in *Belum cair* until the day it was posted, as the tab showed it. A day not yet over reads the log as it
 // stands, which is the tab's own figure.
 //
-// Not paginated: one number, whatever the log's length.
+// Not paginated: two numbers, whatever the log's length.
 type OrderSettlementAwaitingAsOfRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -1577,8 +1578,16 @@ type OrderSettlementAwaitingAsOfResponse struct {
 	// Σ of the sale of every order in *Belum cair* at the day's end, POSITIVE (#initial-total-is-stored-positive) — as
 	// OrderSettlementListResponse.total_initial_total under ORDER_SETTLEMENT_LIST_TAB_AWAITING.
 	TotalInitialTotal float64 `protobuf:"fixed64,1,opt,name=total_initial_total,json=totalInitialTotal,proto3" json:"total_initial_total,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Σ of the same orders' create deductions as they stood at the day's end, in the MARKETPLACE's own sign (−12.000 for
+	// *Biaya Platform* −8.000 and *Biaya Layanan* −4.000) — −Σ `change` of each order's `deduction` rows posted by then,
+	// exactly how the projection keeps `deduction_total` — as OrderSettlementListResponse.total_deduction_total under
+	// ORDER_SETTLEMENT_LIST_TAB_AWAITING. 0 for orders without the marketplace's breakdown.
+	//
+	// `total_initial_total + total_deduction_total` is what the marketplace said it would pay for the awaiting orders —
+	// the Neraca's *Piutang marketplace* (an-order-carries-its-marketplace-deductions, 🔄 #505: Order C reads 88.000).
+	TotalDeductionTotal float64 `protobuf:"fixed64,2,opt,name=total_deduction_total,json=totalDeductionTotal,proto3" json:"total_deduction_total,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *OrderSettlementAwaitingAsOfResponse) Reset() {
@@ -1614,6 +1623,13 @@ func (*OrderSettlementAwaitingAsOfResponse) Descriptor() ([]byte, []int) {
 func (x *OrderSettlementAwaitingAsOfResponse) GetTotalInitialTotal() float64 {
 	if x != nil {
 		return x.TotalInitialTotal
+	}
+	return 0
+}
+
+func (x *OrderSettlementAwaitingAsOfResponse) GetTotalDeductionTotal() float64 {
+	if x != nil {
+		return x.TotalDeductionTotal
 	}
 	return 0
 }
@@ -2607,9 +2623,10 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\"OrderSettlementAwaitingAsOfRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x125\n" +
 	"\x03day\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x03day:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"U\n" +
+	"\x05\x01\x02\x03\x04\x05\"\x89\x01\n" +
 	"#OrderSettlementAwaitingAsOfResponse\x12.\n" +
-	"\x13total_initial_total\x18\x01 \x01(\x01R\x11totalInitialTotal\"u\n" +
+	"\x13total_initial_total\x18\x01 \x01(\x01R\x11totalInitialTotal\x122\n" +
+	"\x15total_deduction_total\x18\x02 \x01(\x01R\x13totalDeductionTotal\"u\n" +
 	"\x1cOrderSettlementDetailRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId:\v\x92\xb5\x18\a\n" +

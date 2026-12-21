@@ -101,6 +101,39 @@ payout index, with every writer of `settlement_logs` (post_entry.go's `PostEntry
 order_shop_move.go's moved entries) timed with and without them in one process — `settlement_type` and `reverses_id` sit in partial-index predicates, so no
 update of those rows is HOT.
 
+### 3. #505 — each awaiting order's create deductions, looked up after the anti join 🟡
+
+Since #505 the read answers a second sum, `total_deduction_total`: the create deductions of every order still awaiting
+at the day (an-order-carries-its-marketplace-deductions), so the Neraca's Piutang marketplace is what the marketplace
+will pay. The seed gained them — three sold orders in five placed with Shopee's breakdown, six non-zero lines each, on
+the sale's day: **566 624 log rows a team** (217 352 before). Two shapes, both timed against the read before #505 (its
+GORM chain verbatim in the test, `awaitingAsOfOld`) on ONE seed in one process, interleaved, 2 passes × 5 runs; the
+machine was shared with other cards' builds, so the absolute figures run 2–3× the quiet audit above — compare within a
+run:
+
+| run | day | before #505 | **built** — per-order LATERAL lookup | grouped — a FILTER per column in the stand-in |
+| --- | --- | --- | --- | --- |
+| 3 | 2026-12-31 | 767 / 749 ms | 811 / 860 ms (+6–15%) | 1 002 / 1 001 ms (+31–34%) |
+| 3 | 2026-06-30 | 693 / 736 ms | 706 / 868 ms | 735 / 878 ms |
+| 4 | 2026-12-31 | 875 / 825 ms | 1 016 / 1 089 ms (+16–32%) | 1 746 / 1 037 ms |
+| 4 | 2026-06-30 | 647 / 843 ms | 850 / 788 ms | 951 / 879 ms |
+
+(Run 2, on a box three times as loaded, put the lookup behind the grouping at the year-end — 3.1 s against 1.9–2.3 s —
+and level mid-year; runs 3 and 4 are the quieter ones. Logs `perf3.log`, `perf4.log` in the card's scratch.)
+
+EXPLAIN at the year-end (run 4): before 821 ms; built 1 145 ms — the sale's grouping and the payout's anti join exactly
+as before (parallel), then a Nested Loop of **19 889 index scans on `settlement_logs_order_idx`** (≈ 4 deduction rows
+each, 12 µs a lookup on the loaded box, 240 ms in all); grouped 1 749 ms — the deduction rows joined the grouping
+(446 296 rows into 97 024 groups), which lost its parallel plan and spilled 11.6 MB. So the deductions are looked up
+per AWAITING order: the cost follows the orders still unpaid, not every deduction row of the year. Twin at volume:
+the read at the fixture's last day equals the tab's `total_initial_total` (1 697 500 000) and `total_deduction_total`
+(−121 968 000).
+
+**→ Built as measured** (#505, `settlement_awaiting_as_of.go`): + ≈ 0.05–0.25 s per Neraca column on a busy seller's
+year-end where most orders carry a breakdown, one query as before. A partial index `(order_id) INCLUDE (posted_on,
+change) WHERE settlement_type = 'deduction'` would make the lookups index-only — not measured, not built (the gain is
+at most the 240 ms above, and every placement with a breakdown would write six more index entries).
+
 ---
 
 ## Proposed migration
@@ -143,3 +176,4 @@ Cost: two more index inserts on every sale and payout row the importer posts —
 | Date | Median (2026-12-31) | Queries | Change |
 | --- | --- | --- | --- |
 | 2026-12-14 | 343 ms (399 ms in the first run) | 1 | first audit (#450); three index candidates timed, none built |
+| 2026-12-21 | 1 016 / 1 089 ms built, 875 / 825 ms before, same seed and run (a shared, loaded machine) | 1 | #505: + the awaiting orders' create deductions, looked up per order (finding 3); seed + six deduction rows on 3 sold orders in 5 |

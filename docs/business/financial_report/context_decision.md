@@ -183,6 +183,8 @@ components/StatementTable + PeriodPicker, sample.ts with `statementTotals`, peri
 | Unduh | written in the browser by `lib/xlsxFile.ts`, as drawn — it stores nothing, so a monitoring reader keeps it |
 | the BEFORE picture and HELD B/C | not carried into the live stories; the decision picked A |
 
+🔄 *(2026-12-21, #505)* The *a past day's … Piutang marketplace* rows above: for an order not paid out that carries the marketplace's breakdown, *Piutang marketplace* is what the marketplace will pay — the subtotal + its signed deductions (Order C Rp 88.000, not Rp 100.000), read as settlement `OrderSettlementAwaitingAsOf`'s `total_initial_total + total_deduction_total`; an order without the breakdown counts its sale as before — owner *"A"*, [an-order-carries-its-marketplace-deductions](../settlement/context_decision.md#an-order-carries-its-marketplace-deductions).
+
 ---
 
 ## the-financial-report-has-a-harian-tab

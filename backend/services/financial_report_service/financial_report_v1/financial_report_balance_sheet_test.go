@@ -70,6 +70,12 @@ func TestBalanceSheet_EachLineFromItsSource(t *testing.T) {
 			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalReceivable: 1000} }, piutangAntarTim, 1000},
 		{"Piutang marketplace is Belum cair at the day", sellingTeam,
 			func(b *fakeBook, g grainCase) { b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 1000} }, piutangMarketplace, 1000},
+		// #505 (an-order-carries-its-marketplace-deductions): what the marketplace will pay — Order C, its subtotal
+		// 100.000 and its deductions −12.000 in the marketplace's sign, reads 88.000.
+		{"…less the awaiting orders' create deductions", sellingTeam,
+			func(b *fakeBook, g grainCase) {
+				b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 100_000, TotalDeductionTotal: -12_000}
+			}, piutangMarketplace, 88_000},
 		{"Persediaan is the stock on hand", sellingTeam,
 			func(b *fakeBook, g grainCase) { b.stock[g.end] = fr.InventoryValue{OnHandValue: 1000} }, persediaan, 1000},
 		{"…and the stock in transit", sellingTeam,
@@ -87,7 +93,7 @@ func TestBalanceSheet_EachLineFromItsSource(t *testing.T) {
 		{"a warehouse reads no stock and no Belum cair", warehouseTeam,
 			func(b *fakeBook, g grainCase) {
 				b.stock[g.end] = fr.InventoryValue{OnHandValue: 1000}
-				b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 1000}
+				b.awaiting[g.end] = fr.SettlementAwaiting{TotalInitialTotal: 1000, TotalDeductionTotal: -100}
 			}, kasBank, 0},
 		{"the root team's Utang antar tim (barang)", rootTeam,
 			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
