@@ -49,6 +49,7 @@ func TestTeamDetail_DeletedIsNotFound(t *testing.T) {
 	db.Model(&team_service_models.Team{}).Where("id = ?", id).Update("deleted", true)
 
 	_, err := svc.TeamDetail(ctx, connect.NewRequest(&teamv1.TeamDetailRequest{TeamId: id}))
+	wantRefusal(t, err, "team_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound for a deleted team", connect.CodeOf(err))
 	}

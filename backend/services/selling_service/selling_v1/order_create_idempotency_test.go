@@ -171,6 +171,13 @@ func TestOrderCreate_AnEmptyOrReservedKeyIsRefused(t *testing.T) {
 				t.Fatalf("code = %v, want InvalidArgument: %v", connect.CodeOf(err), err)
 			}
 
+			want := "order_key_reserved"
+			if tc.key == "" {
+				want = "order_key_missing"
+			}
+
+			wantRefusal(t, err, want)
+
 			if len(picker.picked) != 0 || catalog.calls != 0 {
 				t.Fatalf("a refused key reached the take (%d) or the owner lookup (%d)", len(picker.picked), catalog.calls)
 			}

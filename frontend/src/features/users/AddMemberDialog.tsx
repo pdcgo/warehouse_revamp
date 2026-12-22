@@ -17,6 +17,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { rpcError } from "../../api/clients";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { UserServiceErrorSchema } from "../../gen/warehouse/user/v1/user_error_pb";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { useAuth } from "../auth/AuthContext";
 import { useTeam } from "../team/TeamContext";
@@ -189,10 +190,10 @@ export function AddMemberDialog({
           onError: (err) => {
             setError(rpcError(err));
 
-            // The server names the field it refused — the phone is checked first.
+            // The server names the field it refused — its UserServiceError case; the phone is checked first.
             if (ConnectError.from(err).code === Code.AlreadyExists) {
-              const message = rpcError(err);
-              setTaken(message.includes("phone number") ? draft.phone.trim() : message.includes("email") ? draft.email.trim() : "");
+              const contact = takenContactOf(err);
+              setTaken(contact === "phone" ? draft.phone.trim() : contact === "email" ? draft.email.trim() : "");
             }
           },
         },
@@ -457,4 +458,21 @@ export function AddMemberDialog({
       </Portal>
     </Dialog.Root>
   );
+}
+
+/**
+ * Which contact a create was refused for as already another account's (a-phone-or-email-belongs-to-one-account) — read
+ * from its UserServiceError case, never from the sentence, which rpcError says in id / en. Undefined for any other error.
+ */
+function takenContactOf(err: unknown): "phone" | "email" | undefined {
+  const [refusal] = ConnectError.from(err).findDetails(UserServiceErrorSchema);
+
+  switch (refusal?.err.case) {
+    case "phoneTaken":
+      return "phone";
+    case "emailTaken":
+      return "email";
+    default:
+      return undefined;
+  }
 }

@@ -183,6 +183,7 @@ func TestOrderCancel_ACountRefusesItBeforeAnythingChanges(t *testing.T) {
 
 	picker.lock = &selling_v1.StockLock{
 		SessionID: 12,
+		RackCode:  "rak-a",
 		Reason:    "product 7 on rack rak-a is being counted — count #12, started by user #3 at 2026-11-03 09:00 WIB",
 	}
 
@@ -191,6 +192,13 @@ func TestOrderCancel_ACountRefusesItBeforeAnythingChanges(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "count #12") {
 		t.Fatalf("cancel under a count: err = %v, want FailedPrecondition naming count #12", err)
+	}
+	wantRefusal(t, err, "order_stock_counted")
+
+	// The case names the count and the rack it holds — what the screen says.
+	counted := refusalOf(t, err).GetOrderStockCounted()
+	if counted.GetCountId() != 12 || counted.GetRackCode() != "rak-a" {
+		t.Fatalf("order_stock_counted = %v, want count 12 on rak-a", counted)
 	}
 
 	var order selling_service_models.Order

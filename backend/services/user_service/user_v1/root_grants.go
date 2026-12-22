@@ -41,8 +41,7 @@ func (s *Service) GrantRoot(ctx context.Context, userID uint64, agent string) (b
 		}
 
 		if locked.erased || locked.suspended {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("a suspended or erased account is never made Root (a-suspended-user-is-never-picked)"))
+			return rootNeedsActiveAccount()
 		}
 
 		err = tx.
@@ -99,7 +98,7 @@ func (s *Service) RevokeRoot(ctx context.Context, userID uint64, agent string) e
 		}
 
 		if locked.role != role_basev1.Role_ROLE_ROOT {
-			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this account is not a Root"))
+			return notARoot()
 		}
 
 		var roots []uint64
@@ -116,8 +115,7 @@ func (s *Service) RevokeRoot(ctx context.Context, userID uint64, agent string) e
 		}
 
 		if len(roots) <= 1 {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("the last Root is never removed — add another first (root-can-be-several)"))
+			return lastRoot()
 		}
 
 		err = tx.

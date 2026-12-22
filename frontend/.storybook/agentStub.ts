@@ -18,6 +18,7 @@ import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { AgentConnection, AgentService } from "../src/gen/warehouse/user/v1/agent_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { users } from "./fixtures";
+import { userRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 /** The agents that registered — ChatGPT and Claude (chatgpt-and-claude-are-the-agents-for-now). */
@@ -93,12 +94,19 @@ export function membersMayConnect(teamId: bigint): boolean {
 /** The signed-in identity, as AuthService's CheckAccess stub names it. */
 const me = () => users[0]!.id;
 
+const connectionNotFound = () => userRefusal("connection not found", Code.NotFound, { case: "connectionNotFound", value: {} });
+
 function clientOf(clientId: string, redirectUri: string) {
   const client = Object.values(agentClients).find((c) => c.id === clientId);
 
-  if (!client) throw new ConnectError(`unknown agent client "${clientId}"`, Code.NotFound);
+  if (!client) {
+    throw userRefusal(`unknown agent client "${clientId}"`, Code.NotFound, { case: "agentNotRegistered", value: {} });
+  }
   if (client.redirectUri !== redirectUri) {
-    throw new ConnectError("the redirect is not one this agent registered", Code.InvalidArgument);
+    throw userRefusal("the redirect is not one this agent registered", Code.InvalidArgument, {
+      case: "agentRedirectNotRegistered",
+      value: {},
+    });
   }
 
   return client;
@@ -157,7 +165,7 @@ export const agentService: Partial<ServiceImpl<typeof AgentService>> = {
 
   agentConnectionRevoke: (req) => {
     const row = table.find((c) => c.id === req.connectionId);
-    if (!row || row.userId !== me()) throw new ConnectError("connection not found", Code.NotFound);
+    if (!row || row.userId !== me()) throw connectionNotFound();
 
     table = table.filter((c) => c.id !== req.connectionId);
     return {};
@@ -168,7 +176,7 @@ export const agentService: Partial<ServiceImpl<typeof AgentService>> = {
 
   agentConnectionTeamRevoke: (req) => {
     const row = table.find((c) => c.id === req.connectionId);
-    if (!row || row.teamId !== req.teamId) throw new ConnectError("connection not found", Code.NotFound);
+    if (!row || row.teamId !== req.teamId) throw connectionNotFound();
 
     table = table.filter((c) => c.id !== req.connectionId);
     return {};

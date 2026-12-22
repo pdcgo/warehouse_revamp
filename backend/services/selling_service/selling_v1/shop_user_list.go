@@ -27,7 +27,7 @@ func (s *Service) ShopUserList(
 	}
 
 	if !exists {
-		return nil, notFound()
+		return nil, shopNotFound()
 	}
 
 	query := s.db.

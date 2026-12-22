@@ -221,6 +221,7 @@ func TestTeamCodePreview_TheWritesRefusals(t *testing.T) {
 
 		_, err := previewCode(t, svc, id, "TCP-NEW"+kind[:1])
 		wantCode(t, err, connect.CodeFailedPrecondition)
+		wantRefusal(t, err, "code_not_selling")
 	}
 
 	deleted := newTeam(t, db, "selling", "TCP-DEL")
@@ -232,14 +233,17 @@ func TestTeamCodePreview_TheWritesRefusals(t *testing.T) {
 
 	_, err = previewCode(t, svc, deleted, "TCP-DEL2")
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "team_not_found")
 
 	_, err = previewCode(t, svc, 987654321, "TCP-NONE")
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "team_not_found")
 
 	selling := newTeam(t, db, "selling", "TCP-BLANK")
 
 	_, err = previewCode(t, svc, selling, "   ")
 	wantCode(t, err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "code_blank")
 
 	_, err = previewCode(t, codeService(db, nil), selling, "TCP-NOREC")
 	wantCode(t, err, connect.CodeInternal)

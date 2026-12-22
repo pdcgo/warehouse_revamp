@@ -1,0 +1,413 @@
+syntax = "proto3";
+
+package warehouse.selling.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1";
+
+// HOW selling_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from the order, draft, order tag, shop, return map and order analytic RPCs — answers
+// with its Connect code as before AND one SellingServiceError as the error's detail, set by selling_v1/refusals.go — one
+// helper per case. The frontend says the case in id / en from `serviceError.selling.<case>`
+// (frontend/src/api/serviceError/selling.ts); the error's own message stays the English sentence, for logs and for a
+// reader that does not know the case. A case carries the facts its sentence uses — a name beside an id when the sentence
+// names the thing, never a bare id.
+//
+// Not here: a used order key (AlreadyExists) and the take's own refusals still carry inventory's OrderTransactionRefusal
+// — the inventory sweep (#527) owns them; a warehouse fee refusal passes through as warehouse_service sent it.
+message SellingServiceError {
+  oneof err {
+    // ── orders ──
+    OrderNotFoundError order_not_found = 1;
+    OrderAlreadyCancelledError order_already_cancelled = 2;
+    OrderOnlyPendingCancelsError order_only_pending_cancels = 3;
+    OrderStockCountedError order_stock_counted = 4;
+    OrderKeyMissingError order_key_missing = 5;
+    OrderKeyReservedError order_key_reserved = 6;
+    OrderNoShopError order_no_shop = 7;
+    OrderNoWarehouseError order_no_warehouse = 8;
+    OrderNoCustomerError order_no_customer = 9;
+    OrderNoCourierError order_no_courier = 10;
+    OrderNoPlatformDateError order_no_platform_date = 11;
+    OrderNoPlatformTotalError order_no_platform_total = 12;
+    OrderNoLinesError order_no_lines = 13;
+    OrderLineIncompleteError order_line_incomplete = 14;
+    OrderLinesDisagreeError order_lines_disagree = 15;
+    OrderLineTooManyError order_line_too_many = 16;
+    CreditLimitReachedError credit_limit_reached = 17;
+    OrderNoReturnWarehouseError order_no_return_warehouse = 18;
+    ReturnMapMissingError return_map_missing = 19;
+    OrderShopOtherMarketplaceError order_shop_other_marketplace = 20;
+    MoneySortForAWarehouseError money_sort_for_a_warehouse = 21;
+    NoteBlankError note_blank = 22;
+    ReceiptNothingAskedError receipt_nothing_asked = 23;
+    ReceiptFrozenError receipt_frozen = 24;
+
+    // ── drafts ──
+    DraftNotFoundError draft_not_found = 25;
+    DraftAlreadyPlacedError draft_already_placed = 26;
+    DraftLineForeignError draft_line_foreign = 27;
+    IncomeNameBlankError income_name_blank = 28;
+    IncomeUnbalancedError income_unbalanced = 29;
+
+    // ── the return accept ──
+    ReturnAcceptedByRootError return_accepted_by_root = 30;
+    ReturnUnmappedError return_unmapped = 31;
+    ReturnNoTakeError return_no_take = 32;
+    ReturnNoReturnWarehouseError return_no_return_warehouse = 33;
+    ReturnElsewhereError return_elsewhere = 34;
+    ReturnLineCountedTwiceError return_line_counted_twice = 35;
+    ReturnLineNotCountedError return_line_not_counted = 36;
+    ReturnLineOverError return_line_over = 37;
+    ReturnRackTwiceError return_rack_twice = 38;
+    ReturnSoundOffRackError return_sound_off_rack = 39;
+    ReturnLineForeignError return_line_foreign = 40;
+    ReturnAlreadyAcceptedError return_already_accepted = 41;
+    ReturnNotClaimedError return_not_claimed = 42;
+
+    // ── order tags ──
+    OrderTagNotFoundError order_tag_not_found = 43;
+    OrderTagNameEmptyError order_tag_name_empty = 44;
+    OrderTagNameTakenError order_tag_name_taken = 45;
+    OrderTagNotSystemError order_tag_not_system = 46;
+
+    // ── return maps ──
+    ReturnMapProductNotFoundError return_map_product_not_found = 47;
+    ReturnMapOwnProductError return_map_own_product = 48;
+    ReturnMapNotOwnError return_map_not_own = 49;
+
+    // ── shops ──
+    ShopNotFoundError shop_not_found = 50;
+    ShopCodeTakenError shop_code_taken = 51;
+    ShopPrimaryFiltersClashError shop_primary_filters_clash = 52;
+    ShopCodeHeldOnReopenError shop_code_held_on_reopen = 53;
+    ShopClosedForEditError shop_closed_for_edit = 54;
+    ShopUrlTooLongError shop_url_too_long = 55;
+    ShopUrlNotALinkError shop_url_not_a_link = 56;
+    ShopUserNotGrantedError shop_user_not_granted = 57;
+    ShopClosedError shop_closed = 58;
+    GrantNotMemberError grant_not_member = 59;
+    GrantSuspendedError grant_suspended = 60;
+
+    // ── the order analytic ──
+    MetricMoneyHiddenError metric_money_hidden = 61;
+    MetricFieldUnknownError metric_field_unknown = 62;
+    WindowFromNotADayError window_from_not_a_day = 63;
+    WindowToNotADayError window_to_not_a_day = 64;
+    WindowBackwardsError window_backwards = 65;
+  }
+}
+
+// ── orders ──
+
+// NotFound — the order asked for is not there, or is not this team's to read or move.
+message OrderNotFoundError {}
+
+// FailedPrecondition — a cancel of an order that is already cancelled.
+message OrderAlreadyCancelledError {}
+
+// FailedPrecondition — a cancel of an order past pending (who-may-cancel-a-pending-order): the warehouse hands a
+// processed or packed order back to pending first.
+message OrderOnlyPendingCancelsError {}
+
+// FailedPrecondition — a cancel while a stock count holds a rack the order's stock came from
+// (a-cancel-still-meets-the-count-first).
+message OrderStockCountedError {
+  // The count (stock opname session) holding the rack.
+  uint64 count_id = 1;
+  // The rack it holds, by its code.
+  string rack_code = 2;
+}
+
+// InvalidArgument — an order with no idempotency key (the-order-refuses-a-used-key): the form mints one per submit.
+message OrderKeyMissingError {}
+
+// InvalidArgument — an idempotency key in the shape reserved for the app's own keys ("order:…").
+message OrderKeyReservedError {}
+
+// InvalidArgument — an order that does not say which shop it came through.
+message OrderNoShopError {}
+
+// InvalidArgument — an order that does not say which warehouse fulfils it.
+message OrderNoWarehouseError {}
+
+// InvalidArgument — an order with no customer name.
+message OrderNoCustomerError {}
+
+// InvalidArgument — an order with no courier (no-order-without-a-courier).
+message OrderNoCourierError {}
+
+// InvalidArgument — an order without the day its buyer ordered it on the marketplace
+// (platform-created-at-is-required-at-finalize).
+message OrderNoPlatformDateError {}
+
+// InvalidArgument — an order without what its buyer paid on the marketplace (platform-total-is-required-at-finalize).
+message OrderNoPlatformTotalError {}
+
+// InvalidArgument — an order with no line.
+message OrderNoLinesError {}
+
+// InvalidArgument — a line with no product or a quantity of 0.
+message OrderLineIncompleteError {}
+
+// InvalidArgument — one product on two lines that name it differently (the-order-keeps-only-product-lines).
+message OrderLinesDisagreeError {
+  uint64 product_id = 1;
+  // The product as the lines name it — its code, else its name.
+  string product = 2;
+}
+
+// InvalidArgument — one product's lines adding up past what one order line holds.
+message OrderLineTooManyError {
+  uint64 product_id = 1;
+  // The product as the lines name it — its code, else its name.
+  string product = 2;
+}
+
+// FailedPrecondition — the order's warehouse is owed its limit (over-the-limit-refuses-the-create): settle first.
+message CreditLimitReachedError {
+  uint64 creditor_team_id = 1;
+  // The creditor team's name — "team #<id>" when it could not be named.
+  string creditor_name = 2;
+  // What the team owes it, and the limit it set — exact, never rounded (the-backend-never-rounds-money).
+  double debt = 3;
+  double limit = 4;
+}
+
+// FailedPrecondition — an order for a team with no return warehouse set
+// (create-refuses-a-team-with-no-return-warehouse).
+message OrderNoReturnWarehouseError {
+  uint64 team_id = 1;
+  // The ordering team's name — "team #<id>" when it could not be named.
+  string team_name = 2;
+}
+
+// FailedPrecondition — an order with borrowed lines the team has not mapped for returns
+// (a-borrowed-line-needs-its-map-at-create), every one named.
+message ReturnMapMissingError {
+  repeated uint64 product_ids = 1;
+  // The same products, each by its code, else its name — in product_ids' order.
+  repeated string products = 2;
+}
+
+// FailedPrecondition — an order's shop fixed to a shop of another marketplace (an-orders-shop-is-fixed-and-counted-on-the-day).
+message OrderShopOtherMarketplaceError {}
+
+// InvalidArgument — a warehouse sorting the orders it ships by total or platform total (a-warehouse-sees-no-seller-money).
+message MoneySortForAWarehouseError {}
+
+// InvalidArgument — a note of only spaces.
+message NoteBlankError {}
+
+// InvalidArgument — an Edit Resi naming neither the tracking number nor the label file.
+message ReceiptNothingAskedError {}
+
+// FailedPrecondition — an Edit Resi once the courier has the parcel (the-seller-edits-the-resi-until-handover).
+message ReceiptFrozenError {}
+
+// ── drafts ──
+
+// NotFound — the draft is not there: placed, deleted, or not this person's.
+message DraftNotFoundError {}
+
+// Aborted — two Promotes of one draft at once: the other one placed it.
+message DraftAlreadyPlacedError {}
+
+// InvalidArgument — a draft edit naming a line of another draft.
+message DraftLineForeignError {}
+
+// InvalidArgument — a line of the marketplace's income breakdown with no name (an-order-carries-its-marketplace-deductions).
+message IncomeNameBlankError {}
+
+// InvalidArgument — a marketplace income breakdown whose subtotal and deductions do not make its total.
+message IncomeUnbalancedError {
+  double sub_total = 1;
+  // The deductions' sum.
+  double deductions = 2;
+  double total = 3;
+}
+
+// ── the return accept ──
+
+// InvalidArgument — an accept scoped on the root team: the accept names the warehouse holding the parcel.
+message ReturnAcceptedByRootError {}
+
+// FailedPrecondition — borrowed lines the selling team has not mapped for returns (a-return-never-clones-a-product).
+message ReturnUnmappedError {
+  // Each product by its code, else its name.
+  repeated string products = 1;
+}
+
+// FailedPrecondition — an order with no stock take recorded: nothing to put back on a shelf.
+message ReturnNoTakeError {}
+
+// FailedPrecondition — the selling team has no return warehouse (only-the-return-warehouse-accepts-a-return).
+message ReturnNoReturnWarehouseError {}
+
+// FailedPrecondition — an accept anywhere but the selling team's return warehouse, naming where the parcel goes.
+message ReturnElsewhereError {
+  uint64 warehouse_id = 1;
+  // The return warehouse's name — "warehouse #<id>" when it could not be named.
+  string warehouse_name = 2;
+}
+
+// InvalidArgument — an order line counted twice in one accept (the-return-accept-page-is-accepted).
+message ReturnLineCountedTwiceError {
+  uint64 order_item_id = 1;
+}
+
+// InvalidArgument — an order line left out of the count.
+message ReturnLineNotCountedError {
+  uint64 order_item_id = 1;
+  // The line's product — its code and name.
+  string product = 2;
+}
+
+// InvalidArgument — broken and missing above the line's quantity.
+message ReturnLineOverError {
+  uint64 order_item_id = 1;
+  string product = 2;
+  uint32 broken = 3;
+  uint32 missing = 4;
+  // The line's quantity.
+  uint32 quantity = 5;
+}
+
+// InvalidArgument — one line putting units on the same rack twice.
+message ReturnRackTwiceError {
+  uint64 order_item_id = 1;
+  string product = 2;
+  uint64 rack_id = 3;
+}
+
+// InvalidArgument — a line whose sound units are not all on racks.
+message ReturnSoundOffRackError {
+  uint64 order_item_id = 1;
+  string product = 2;
+  // The sound units, and how many the request put on racks.
+  uint32 sound = 3;
+  uint64 placed = 4;
+}
+
+// InvalidArgument — a counted line that is not one of the order's.
+message ReturnLineForeignError {
+  uint64 order_item_id = 1;
+}
+
+// FailedPrecondition — the return was accepted already.
+message ReturnAlreadyAcceptedError {}
+
+// FailedPrecondition — an order not in return (a-forced-return-follows-the-status-move).
+message ReturnNotClaimedError {
+  // The order's status as stored ("packed", "shipping", …).
+  string status = 1;
+}
+
+// ── order tags ──
+
+// NotFound — the order tag is not there, or was deleted.
+message OrderTagNotFoundError {}
+
+// InvalidArgument — an order tag name of only spaces.
+message OrderTagNameEmptyError {}
+
+// AlreadyExists — another order tag carries this name, in any case.
+message OrderTagNameTakenError {}
+
+// InvalidArgument — the system-tag RPCs asked for a custom tag.
+message OrderTagNotSystemError {}
+
+// ── return maps ──
+
+// NotFound — the borrowed product resolves to nothing.
+message ReturnMapProductNotFoundError {
+  uint64 product_id = 1;
+}
+
+// FailedPrecondition — the "borrowed" product is the team's own (an-own-line-never-touches-the-map).
+message ReturnMapOwnProductError {
+  uint64 product_id = 1;
+  // The product by its code, else its name.
+  string product = 2;
+}
+
+// FailedPrecondition — the product it maps to is not the team's own (a-return-never-clones-a-product).
+message ReturnMapNotOwnError {
+  uint64 product_id = 1;
+  // The product by its code, else its name — "product <id>" when it resolves to nothing.
+  string product = 2;
+}
+
+// ── shops ──
+
+// NotFound — the shop is not this team's, or not there.
+message ShopNotFoundError {}
+
+// AlreadyExists — another shop of the team holds this code.
+message ShopCodeTakenError {}
+
+// InvalidArgument — the shop list asked for a primary CS and for shops with none at once.
+message ShopPrimaryFiltersClashError {}
+
+// FailedPrecondition — a reopen while an open shop of the team holds the closed shop's code.
+message ShopCodeHeldOnReopenError {
+  string shop_name = 1;
+  string shop_code = 2;
+  // The open shop holding the code — "" when it could not be read.
+  string holder_name = 3;
+}
+
+// FailedPrecondition — an edit of a closed shop: reopen it first (a-closed-shop-locks-all-but-its-grants).
+message ShopClosedForEditError {}
+
+// InvalidArgument — a shop link past 500 characters (a-shop-has-an-optional-url).
+message ShopUrlTooLongError {}
+
+// InvalidArgument — a shop link that is not a full http:// or https:// address.
+message ShopUrlNotALinkError {}
+
+// FailedPrecondition — Make primary for a person with no grant on the shop.
+message ShopUserNotGrantedError {}
+
+// FailedPrecondition — new selling on a closed shop (a-closed-shop-refuses-only-new-selling).
+message ShopClosedError {
+  uint64 shop_id = 1;
+  string shop_name = 2;
+}
+
+// FailedPrecondition — a grant or Make primary for a person outside the shop's team (a-grant-goes-only-to-a-team-member).
+message GrantNotMemberError {
+  uint64 user_id = 1;
+}
+
+// FailedPrecondition — a grant or Make primary for a suspended person (a-suspended-user-is-never-picked).
+message GrantSuspendedError {
+  uint64 user_id = 1;
+}
+
+// ── the order analytic ──
+
+// InvalidArgument — a warehouse sorting an order metric by a money figure it does not read (a-warehouse-sees-no-seller-money).
+message MetricMoneyHiddenError {
+  // The metric field asked for.
+  string field = 1;
+}
+
+// InvalidArgument — a metric field no report column holds.
+message MetricFieldUnknownError {
+  string field = 1;
+}
+
+// InvalidArgument — a window whose from is not a day (YYYY-MM-DD).
+message WindowFromNotADayError {
+  string value = 1;
+}
+
+// InvalidArgument — a window whose to is not a day (YYYY-MM-DD).
+message WindowToNotADayError {
+  string value = 1;
+}
+
+// InvalidArgument — a window whose from is after its to.
+message WindowBackwardsError {}

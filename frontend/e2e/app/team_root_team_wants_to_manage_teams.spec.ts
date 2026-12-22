@@ -44,6 +44,45 @@ test("CreateTeam: a new team appears in the list", async ({ page }) => {
   await expect(page.getByTestId(`team-row-${CODE}`)).toContainText(NAME);
 });
 
+// #529 (each-service-declares-its-refusals-as-one-error-oneof): a code another team holds is refused TYPED — on the wire
+// AlreadyExists + the server's English as before, plus ONE TeamServiceError detail whose case `codeTaken` names the
+// code and its holder; the form says the case's own sentence (serviceError.team.codeTaken — the words Settings' *Kode
+// tim* and Edit Team say for the same refusal), never the server's English. Nothing is created.
+test("regression: CreateTeam with a code another team holds is refused — TeamServiceError.codeTaken names the holder", async ({
+  page,
+}) => {
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+  await gotoTeams(page);
+
+  await page.getByTestId("open-create-team").click();
+  await page.getByTestId("new-team-name").fill(`${NAME} twin`);
+  await page.getByTestId("new-team-code").fill(CODE);
+  await page.getByTestId("new-team-owner").getByRole("combobox").fill(ROOT_USERNAME);
+  await page.getByTestId(`user-select-option-${ROOT_USERNAME}`).click();
+  const [refused] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/warehouse.team.v1.TeamService/TeamCreate")),
+    page.getByTestId("submit-create-team").click(),
+  ]);
+
+  const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+  expect(refused.status(), JSON.stringify(body)).toBe(409);
+  expect(body.code).toBe("already_exists");
+  expect(body.message).toBe(`team_code already exists — ${CODE} is ${NAME}'s code`);
+  const details = (body.details ?? []).filter((d) => d.type === "warehouse.team.v1.TeamServiceError");
+  expect(details, `one TeamServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug, "its case is codeTaken, naming the code and its holder").toEqual({
+    codeTaken: { teamCode: CODE, teamName: NAME },
+  });
+
+  await expect(page.getByTestId("create-team-error")).toHaveText(`${CODE} already exists — ${NAME} uses it.`);
+  await expect(page.getByTestId("create-team-error")).not.toContainText("team_code already exists");
+  // Nothing created: the code still names the one team.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`team-row-${CODE}`)).toHaveCount(1);
+  await expect(page.getByTestId(`team-row-${CODE}`)).toContainText(NAME);
+  await expect(page.getByTestId("teams-table")).not.toContainText(`${NAME} twin`);
+});
+
 // the-pass-1-prototype-is-accepted: the person the form names — here made on the form itself — becomes the
 // Owner, and the person who pressed Create is NOT made a member.
 test("CreateTeam: an Owner made on the form owns the team, and the creator is not a member", async ({ page }) => {

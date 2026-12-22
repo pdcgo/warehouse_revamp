@@ -43,6 +43,7 @@ func TestShopDetail_CrossTeamIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team detail code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 // A CLOSED shop's page still reads — its status, its close date, its primary CS (a-closed-shop-locks-all-but-its-grants).

@@ -28,6 +28,7 @@ func TestOrderCreate_RefusesAnOrderWithNoPlatformOrderDate(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "when the buyer ordered") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing order date", err)
 	}
+	wantRefusal(t, err, "order_no_platform_date")
 
 	if n := countOrders(t, db); n != 0 || len(picker.picked) != 0 {
 		t.Fatalf("%d orders written, picked %v — a refused order takes nothing", n, picker.picked)

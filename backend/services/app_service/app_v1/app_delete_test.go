@@ -93,6 +93,7 @@ func TestAppDelete_Refusals(t *testing.T) {
 
 	_, err = w.svc.AppDelete(root(), connect.NewRequest(&appv1.AppDeleteRequest{AppId: 9_999_999}))
 	wantCode(t, "an unknown app", err, connect.CodeNotFound)
+	wantRefusal(t, err, "app_not_found")
 
 	if len(w.files.deletes()) != 0 || len(w.list(t, root(), "").GetItems()) != 1 {
 		t.Fatalf("a refused delete touched something: files %v", w.files.deletes())

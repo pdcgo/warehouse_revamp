@@ -125,6 +125,7 @@ func TestAgentConnect_RefusesAnUnnamedOrMisdirected(t *testing.T) {
 	unnamed.Msg.Name = "   "
 
 	_, err := svc.AgentConnect(ctx, unnamed)
+	wantRefusal(t, err, "connection_name_empty")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an unnamed connection = %v, want InvalidArgument", err)
 	}
@@ -133,6 +134,7 @@ func TestAgentConnect_RefusesAnUnnamedOrMisdirected(t *testing.T) {
 	elsewhere.Msg.RedirectUri = "https://evil.example.com/cb"
 
 	_, err = svc.AgentConnect(ctx, elsewhere)
+	wantRefusal(t, err, "agent_redirect_not_registered")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an unregistered redirect = %v, want InvalidArgument", err)
 	}

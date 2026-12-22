@@ -37,8 +37,9 @@ func (r *productCodeRecomposer) RecomposeTeamCodes(
 		IsOverride: change.IsOverride,
 	})
 	if errors.Is(err, product_v1.ErrTeamRecomposeClash) {
-		// team_service answers its own sentinel (AlreadyExists); the message keeps product_service's words, naming the product.
-		return team_v1.RecomposedProducts{}, fmt.Errorf("%w — %s", team_v1.ErrProductCodeClash, err.Error())
+		// team_service answers its own sentinel (AlreadyExists); the message keeps product_service's words, naming the product,
+		// and wraps its error too, so the refusal's case can name the codes (product_v1.TeamRecomposeClash's ClashCodes).
+		return team_v1.RecomposedProducts{}, fmt.Errorf("%w — %w", team_v1.ErrProductCodeClash, err)
 	}
 
 	if err != nil {

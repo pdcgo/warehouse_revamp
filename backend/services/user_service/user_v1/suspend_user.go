@@ -2,7 +2,6 @@ package user_v1
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -49,8 +48,7 @@ func (s *Service) SuspendUser(
 		// Erased has no way out (an-erased-account-is-final). The users_erased_is_suspended CHECK refuses it too;
 		// this says why.
 		if target.erased && !req.Msg.GetSuspended() {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("an erased account is never unsuspended (an-erased-account-is-final)"))
+			return erasedNeverUnsuspended()
 		}
 
 		err = tx.

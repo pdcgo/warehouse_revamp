@@ -137,10 +137,6 @@ func newWarehouseFeeMetric() *orderMetric {
 	return metric
 }
 
-func invalidMetric(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
-}
-
 // metricReader is WHO is reading, from the request's scope (a-warehouse-reads-the-orders-it-ships): the root team every
 // order, a warehouse the orders it ships, anyone else the orders it sold. `money` is false for a warehouse
 // (a-warehouse-sees-no-seller-money).

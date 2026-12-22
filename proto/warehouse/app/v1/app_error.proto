@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package warehouse.app.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1;appv1";
+
+// HOW app_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one AppServiceError as the error's detail,
+// set by app_v1/refusals.go — one helper per case. The frontend says the case in id / en from `serviceError.app.<case>`
+// (frontend/src/api/serviceError/app.ts); the error's own message stays the English sentence, for logs and for a reader
+// that does not know the case. A case carries the facts its sentence uses.
+message AppServiceError {
+  oneof err {
+    // ── an app ──
+    AppNotFoundError app_not_found = 1;
+    AppNameEmptyError name_empty = 2;
+    AppNameTakenError name_taken = 3;
+    AppNoTickError no_tick = 4;
+    AppIconNotConfirmedError icon_not_confirmed = 5;
+    AppIconTakenError icon_taken = 6;
+    AppIconBothWaysError icon_both_ways = 7;
+    ConnectorKeptError connector_kept = 8;
+
+    // ── a version ──
+    AppVersionNotFoundError version_not_found = 9;
+    AppVersionEmptyError version_empty = 10;
+    AppFileNotConfirmedError file_not_confirmed = 11;
+    AppVersionTakenError version_taken = 12;
+    AppFileTakenError file_taken = 13;
+    ConnectorNoVersionsError connector_no_versions = 14;
+  }
+}
+
+// NotFound — the app asked for is not there (or is not shown to the asking team).
+message AppNotFoundError {}
+
+// InvalidArgument — an app is saved without a name.
+message AppNameEmptyError {}
+
+// AlreadyExists — another app already has this name, whatever the case.
+message AppNameTakenError {}
+
+// InvalidArgument — an app is shown to none of Root, Selling, Warehouse.
+message AppNoTickError {}
+
+// InvalidArgument — the icon named is not a confirmed app icon of the root team (a pending upload, another file).
+message AppIconNotConfirmedError {}
+
+// AlreadyExists — the icon named is already another app's.
+message AppIconTakenError {}
+
+// InvalidArgument — an update both replaces the icon and removes it.
+message AppIconBothWaysError {}
+
+// FailedPrecondition — a built-in app (the-mcp-is-a-built-in-app) is never deleted.
+message ConnectorKeptError {}
+
+// NotFound — the version asked for is not there.
+message AppVersionNotFoundError {}
+
+// InvalidArgument — a version is uploaded without its version text.
+message AppVersionEmptyError {}
+
+// InvalidArgument — the file named is not a confirmed app file of the root team.
+message AppFileNotConfirmedError {}
+
+// AlreadyExists — the app already has this version text.
+message AppVersionTakenError {}
+
+// AlreadyExists — the file named is already another version's.
+message AppFileTakenError {}
+
+// FailedPrecondition — a built-in app has no versions: none is uploaded or deleted.
+message ConnectorNoVersionsError {}

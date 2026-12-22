@@ -117,6 +117,7 @@ func TestShopUserSetPrimary_RefusesAUserWithNoGrant(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_user_not_granted")
 
 	if got := primaryOf(t, svc, 2, shopID); got != 10 {
 		t.Fatalf("a refused Make primary moved the primary to %d", got)
@@ -136,6 +137,7 @@ func TestShopUserSetPrimary_AnotherTeamsShopIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 // The list carries each shop's primary too — the /shops warning badge reads it.
@@ -196,6 +198,14 @@ func TestShopUserSetPrimary_OnlyAnActiveMemberOfTheShopsTeam(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("Make primary %d: code = %v, want FailedPrecondition", user, connect.CodeOf(err))
 		}
+
+		// 11 is suspended, 12 left the team.
+		want := "grant_not_member"
+		if user == 11 {
+			want = "grant_suspended"
+		}
+
+		wantRefusal(t, err, want)
 	}
 
 	if got := primaryOf(t, svc, 2, shopID); got != 10 {

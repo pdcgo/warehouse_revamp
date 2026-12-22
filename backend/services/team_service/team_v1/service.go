@@ -61,14 +61,10 @@ func isUniqueViolation(err error) bool {
 
 func dbError(err error) error {
 	if isUniqueViolation(err) {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("team_code already exists"))
+		return codeExists()
 	}
 
 	return connect.NewError(connect.CodeInternal, err)
-}
-
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errors.New("team not found"))
 }
 
 var errTeamMissing = errors.New("team not found")

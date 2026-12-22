@@ -34,7 +34,7 @@ func (s *Service) TeamCodePreview(
 
 	code := strings.TrimSpace(req.Msg.GetTeamCode())
 	if code == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errBlankTeamCode)
+		return nil, codeBlank()
 	}
 
 	if s.recomposer == nil {
@@ -50,7 +50,7 @@ func (s *Service) TeamCodePreview(
 		Take(&team).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound()
+		return nil, teamNotFound()
 	}
 
 	if err != nil {
@@ -58,7 +58,7 @@ func (s *Service) TeamCodePreview(
 	}
 
 	if team.Type != typeSelling {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errNotSellingTeam)
+		return nil, codeNotSelling(errNotSellingTeam)
 	}
 
 	resp := &teamv1.TeamCodePreviewResponse{}

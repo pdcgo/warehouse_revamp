@@ -2,7 +2,6 @@ package selling_v1
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -10,8 +9,6 @@ import (
 
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 )
-
-var errGoodsWindowBackwards = connect.NewError(connect.CodeInvalidArgument, errors.New("the window's from must not be after its to"))
 
 // OrderGoodsCostTotal is the GOODS COST of the team's own orders that moved in a window — placed, cancelled, return
 // arrived — as three POSITIVE sums of their frozen `goods_cost`: the financial report's HPP (#450). Never the warehouse
@@ -36,17 +33,17 @@ func (a *Analytic) OrderGoodsCostTotal(
 	// A pattern is not validity ("2026-02-31" matches), and a handler called in-process gets no validation interceptor.
 	from, err := time.ParseInLocation(metricDateLayout, msg.GetFrom(), wib)
 	if err != nil {
-		return nil, invalidMetric("from is not a day: %q", msg.GetFrom())
+		return nil, windowFromNotADay(msg.GetFrom())
 	}
 
 	to, err := time.ParseInLocation(metricDateLayout, msg.GetTo(), wib)
 	if err != nil {
-		return nil, invalidMetric("to is not a day: %q", msg.GetTo())
+		return nil, windowToNotADay(msg.GetTo())
 	}
 
 	// Refused rather than swapped: a reversed window is the caller's bug.
 	if to.Before(from) {
-		return nil, errGoodsWindowBackwards
+		return nil, windowBackwards()
 	}
 
 	var goods struct {

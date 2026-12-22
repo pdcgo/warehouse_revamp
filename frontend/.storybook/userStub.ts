@@ -16,6 +16,7 @@ import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { TeamMemberLogAction, UserListDataType } from "../src/gen/warehouse/user/v1/user_pb";
 import { formerUsers, teams, users as userFixtures } from "./fixtures";
+import { userRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 // ── The tables ──────────────────────────────────────────────────────────────────────────────────
@@ -153,6 +154,13 @@ function refuse(code: Code, decision: string, what: string): never {
   throw new ConnectError(`${what} (${decision})`, code);
 }
 
+// A refusal user_service types (each-service-declares-its-refusals-as-one-error-oneof): the same sentence, its
+// UserServiceError case as the detail — what rpcError says on the live screen. A member rule's PermissionDenied stays
+// `refuse`.
+function refuseAs(code: Code, decision: string, what: string, err: Parameters<typeof userRefusal>[2]): never {
+  throw userRefusal(`${what} (${decision})`, code, err);
+}
+
 // May `caller` move someone holding `target` to `next` (undefined = remove them)?
 function checkMemberWrite(teamId: bigint, userId: bigint, next: Role | undefined) {
   const caller = sessionScenario.role;
@@ -233,19 +241,19 @@ function storedPhone(typed: string): string {
   if (t === "") return "";
 
   if (!/^\+?[0-9 ().-]+$/.test(t)) {
-    refuse(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone is digits, with spaces, dashes, dots or brackets, and a + only at the start");
+    refuseAs(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone is digits, with spaces, dashes, dots or brackets, and a + only at the start", { case: "phoneCharacters", value: {} });
   }
 
   const d = t.replace(/\D/g, "");
-  if (d.length < 8 || d.length > 15) refuse(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone has 8 to 15 digits");
+  if (d.length < 8 || d.length > 15) refuseAs(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone has 8 to 15 digits", { case: "phoneDigitCount", value: {} });
 
   let out = "";
   if (t.startsWith("+") && !d.startsWith("0")) out = "+" + d;
   else if (!t.startsWith("+") && d.startsWith("0")) out = "+62" + d.slice(1);
   else if (!t.startsWith("+") && d.startsWith("62")) out = "+" + d;
-  else refuse(Code.InvalidArgument, "a-phone-starts-with-0-or-a-country-code", "start with 0, or with + and the country code");
+  else refuseAs(Code.InvalidArgument, "a-phone-starts-with-0-or-a-country-code", "start with 0, or with + and the country code", { case: "phoneStart", value: {} });
 
-  if (out.length - 1 > 15) refuse(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone has 8 to 15 digits with its country code");
+  if (out.length - 1 > 15) refuseAs(Code.InvalidArgument, "a-phone-has-8-to-15-digits", "a phone has 8 to 15 digits with its country code", { case: "phoneTooLong", value: {} });
 
   return out;
 }
@@ -255,10 +263,16 @@ function refuseTaken(phone: string, email: string, self?: bigint) {
   const others = people.filter((u) => u.id !== self);
 
   if (phone !== "" && others.some((u) => u.phoneNumber !== "" && normalisePhone(u.phoneNumber) === normalisePhone(phone))) {
-    refuse(Code.AlreadyExists, "a-phone-or-email-belongs-to-one-account", "that phone number is already another account's — add that person instead");
+    refuseAs(Code.AlreadyExists, "a-phone-or-email-belongs-to-one-account", "that phone number is already another account's — add that person instead", {
+      case: "phoneTaken",
+      value: {},
+    });
   }
   if (email !== "" && others.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
-    refuse(Code.AlreadyExists, "a-phone-or-email-belongs-to-one-account", "that email is already another account's — add that person instead");
+    refuseAs(Code.AlreadyExists, "a-phone-or-email-belongs-to-one-account", "that email is already another account's — add that person instead", {
+      case: "emailTaken",
+      value: {},
+    });
   }
 }
 
@@ -381,7 +395,7 @@ export const userStub = {
     action: { case: "add"; value: { userId: bigint; role: Role } } | { case: "remove"; value: { userId: bigint } } | { case: undefined };
   }) => {
     const { teamId, action } = req;
-    if (action.case === undefined) refuse(Code.InvalidArgument, "an-existing-member-gets-change-role", "no action");
+    if (action.case === undefined) refuseAs(Code.InvalidArgument, "an-existing-member-gets-change-role", "no action", { case: "memberActionMissing", value: {} });
 
     const before = rolesIn(teamId).get(action.value.userId);
 
@@ -419,7 +433,7 @@ export const userStub = {
     role: Role;
   }) => {
     if (people.some((u) => u.username === req.username)) {
-      refuse(Code.AlreadyExists, "the-username-is-editable", `the username ${req.username} is taken`);
+      refuseAs(Code.AlreadyExists, "the-username-is-editable", `the username ${req.username} is taken`, { case: "accountTaken", value: {} });
     }
     const phone = storedPhone(req.phoneNumber);
     refuseTaken(phone, req.email);
@@ -446,12 +460,12 @@ export const userStub = {
 
   updateUser: (req: { userId: bigint; username?: string; name?: string; email?: string; phoneNumber?: string }) => {
     const u = people.find((p) => p.id === req.userId);
-    if (!u) refuse(Code.NotFound, "a-user-is-never-deleted", "no such user");
+    if (!u) refuseAs(Code.NotFound, "a-user-is-never-deleted", "no such user", { case: "userNotFound", value: {} });
 
     if (req.username !== undefined && req.username !== u.username) {
       // the-username-is-editable — a taken one is refused
       if (people.some((p) => p.username === req.username)) {
-        refuse(Code.AlreadyExists, "the-username-is-editable", `the username ${req.username} is taken`);
+        refuseAs(Code.AlreadyExists, "the-username-is-editable", `the username ${req.username} is taken`, { case: "accountTaken", value: {} });
       }
       u.username = req.username;
     }
@@ -483,8 +497,8 @@ export const userStub = {
   userErase: (req: { userId: bigint }) => {
     checkAccountWrite(req.userId);
     const u = people.find((p) => p.id === req.userId);
-    if (!u) refuse(Code.NotFound, "erase-keeps-the-row", "no such user");
-    if (!u.isSuspended) refuse(Code.FailedPrecondition, "erase-keeps-the-row", "suspend the account first");
+    if (!u) refuseAs(Code.NotFound, "erase-keeps-the-row", "no such user", { case: "userNotFound", value: {} });
+    if (!u.isSuspended) refuseAs(Code.FailedPrecondition, "erase-keeps-the-row", "suspend the account first", { case: "eraseNeedsSuspend", value: {} });
 
     Object.assign(u, { username: `erased${u.id}`, name: "", email: "", phoneNumber: "", avatarUrl: "" });
 

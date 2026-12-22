@@ -137,12 +137,14 @@ func TestOrderCreate_AClosedShopOrAnotherTeamsIsRefused(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Gone Store") {
 			t.Errorf("user %d on a closed shop: %v, want FailedPrecondition naming it", user, err)
 		}
+		wantRefusal(t, err, "shop_closed")
 	}
 
 	err = gateCreate(svc, gateOwner, foreign)
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("another team's shop: %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "shop_not_found")
 
 	if picker.calls != 0 {
 		t.Errorf("a refused order took stock %d times", picker.calls)
@@ -318,6 +320,7 @@ func TestOrderCreate_AShopClosedDuringTheTakeIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "the shop is closed") {
 		t.Fatalf("an order on a shop closed mid-take: %v, want FailedPrecondition, the shop is closed", err)
 	}
+	wantRefusal(t, err, "shop_closed")
 
 	var orders int64
 

@@ -32,7 +32,7 @@ func (s *Service) TeamList(
 	if teamType := req.Msg.GetFilter().GetTeamType(); teamType != teamv1.TeamType_TEAM_TYPE_UNSPECIFIED {
 		text, err := teamTypeToText(teamType)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+			return nil, teamTypeUnknown(err)
 		}
 
 		query = query.Where("type = ?", text)

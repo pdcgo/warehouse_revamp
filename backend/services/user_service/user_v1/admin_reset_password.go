@@ -32,7 +32,7 @@ func (s *Service) AdminResetPassword(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
+			return nil, userNotFound()
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)

@@ -1,11 +1,9 @@
 package user_v1
 
 import (
-	"errors"
 	"regexp"
 	"strings"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_service_models"
@@ -35,7 +33,7 @@ func normalizePhone(typed string) (string, error) {
 	}
 
 	if !phoneShape.MatchString(typed) {
-		return "", phoneRefused("a phone is digits, with spaces, dashes, dots or brackets, and a + only at the start (a-phone-has-8-to-15-digits)")
+		return "", phoneCharacters()
 	}
 
 	var digits strings.Builder
@@ -48,7 +46,7 @@ func normalizePhone(typed string) (string, error) {
 
 	d := digits.String()
 	if len(d) < 8 || len(d) > 15 {
-		return "", phoneRefused("a phone has 8 to 15 digits (a-phone-has-8-to-15-digits)")
+		return "", phoneDigitCount()
 	}
 
 	var out string
@@ -57,24 +55,20 @@ func normalizePhone(typed string) (string, error) {
 	case strings.HasPrefix(typed, "+") && !strings.HasPrefix(d, "0"):
 		out = "+" + d
 	case strings.HasPrefix(typed, "+"):
-		return "", phoneRefused("no country code starts with 0 — start with 0, or with + and the country code (a-phone-starts-with-0-or-a-country-code)")
+		return "", phoneCountryCodeZero()
 	case strings.HasPrefix(d, "0"):
 		out = "+62" + d[1:]
 	case strings.HasPrefix(d, "62"):
 		out = "+" + d
 	default:
-		return "", phoneRefused("start with 0, or with + and the country code (a-phone-starts-with-0-or-a-country-code)")
+		return "", phoneStart()
 	}
 
 	if len(out)-1 > 15 {
-		return "", phoneRefused("a phone has 8 to 15 digits with its country code (a-phone-has-8-to-15-digits)")
+		return "", phoneTooLong()
 	}
 
 	return out, nil
-}
-
-func phoneRefused(why string) error {
-	return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 }
 
 // refuseTakenContact refuses a phone or an email already on ANOTHER account (a-phone-or-email-belongs-to-one-account),
@@ -95,8 +89,7 @@ func refuseTakenContact(tx *gorm.DB, exceptUserID uint64, email, phone string) e
 		}
 
 		if count > 0 {
-			return connect.NewError(connect.CodeAlreadyExists,
-				errors.New("that phone number is already another account's — add that person instead (a-phone-or-email-belongs-to-one-account)"))
+			return phoneTaken()
 		}
 	}
 
@@ -113,8 +106,7 @@ func refuseTakenContact(tx *gorm.DB, exceptUserID uint64, email, phone string) e
 		}
 
 		if count > 0 {
-			return connect.NewError(connect.CodeAlreadyExists,
-				errors.New("that email is already another account's — add that person instead (a-phone-or-email-belongs-to-one-account)"))
+			return emailTaken()
 		}
 	}
 

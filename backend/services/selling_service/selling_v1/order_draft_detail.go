@@ -60,7 +60,7 @@ func (s *Service) OrderDraftDetail(
 		Take(&draft).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, errDraftMissing)
+		return nil, draftNotFound()
 	}
 
 	if err != nil {

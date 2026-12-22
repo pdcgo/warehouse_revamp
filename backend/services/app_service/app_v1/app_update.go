@@ -43,7 +43,7 @@ func (s *Service) AppUpdate(
 
 	replace := msg.IconDocumentId != nil
 	if replace && msg.GetRemoveIcon() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errIconBothWays)
+		return nil, iconBothWays()
 	}
 
 	var newIcon icon

@@ -505,7 +505,7 @@ type TeamCreateRequest struct {
 	Type  TeamType               `protobuf:"varint,1,opt,name=type,proto3,enum=warehouse.team.v1.TeamType" json:"type,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// A code another team holds — or held once, a former code being never given to another team
-	// (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, a TeamCodeTaken detail naming that team.
+	// (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, TeamServiceError.code_taken naming that team.
 	TeamCode    string `protobuf:"bytes,3,opt,name=team_code,json=teamCode,proto3" json:"team_code,omitempty"`
 	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// The person who becomes the team's first Owner, picked or created on the Create Team form, and granted
@@ -1046,70 +1046,6 @@ func (x *TeamCodePreviewResponse) GetWarehouseNames() []string {
 	return nil
 }
 
-// TeamCodeTaken rides the AlreadyExists of a TeamCodeUpdate — and of a TeamCreate — whose code another team holds now, or
-// held once (a former code is never given to another team). It names that team for the refusal's words
-// (*SL-01 sudah ada — dipakai Toko Melati*).
-type TeamCodeTaken struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	TeamCode string                 `protobuf:"bytes,1,opt,name=team_code,json=teamCode,proto3" json:"team_code,omitempty"`
-	TeamName string                 `protobuf:"bytes,2,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
-	// true: the team held it once and has another code now.
-	Former        bool `protobuf:"varint,3,opt,name=former,proto3" json:"former,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TeamCodeTaken) Reset() {
-	*x = TeamCodeTaken{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TeamCodeTaken) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TeamCodeTaken) ProtoMessage() {}
-
-func (x *TeamCodeTaken) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TeamCodeTaken.ProtoReflect.Descriptor instead.
-func (*TeamCodeTaken) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *TeamCodeTaken) GetTeamCode() string {
-	if x != nil {
-		return x.TeamCode
-	}
-	return ""
-}
-
-func (x *TeamCodeTaken) GetTeamName() string {
-	if x != nil {
-		return x.TeamName
-	}
-	return ""
-}
-
-func (x *TeamCodeTaken) GetFormer() bool {
-	if x != nil {
-		return x.Former
-	}
-	return false
-}
-
 type TeamDeleteRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -1119,7 +1055,7 @@ type TeamDeleteRequest struct {
 
 func (x *TeamDeleteRequest) Reset() {
 	*x = TeamDeleteRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[11]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1067,7 @@ func (x *TeamDeleteRequest) String() string {
 func (*TeamDeleteRequest) ProtoMessage() {}
 
 func (x *TeamDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[11]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1080,7 @@ func (x *TeamDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamDeleteRequest.ProtoReflect.Descriptor instead.
 func (*TeamDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TeamDeleteRequest) GetTeamId() uint64 {
@@ -1162,7 +1098,7 @@ type TeamDeleteResponse struct {
 
 func (x *TeamDeleteResponse) Reset() {
 	*x = TeamDeleteResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[12]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1110,7 @@ func (x *TeamDeleteResponse) String() string {
 func (*TeamDeleteResponse) ProtoMessage() {}
 
 func (x *TeamDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[12]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1123,7 @@ func (x *TeamDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamDeleteResponse.ProtoReflect.Descriptor instead.
 func (*TeamDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{11}
 }
 
 // TeamListFilter holds the filters. TeamList is UNSCOPED (the roster is the same for every caller),
@@ -1214,7 +1150,7 @@ type TeamListFilter struct {
 
 func (x *TeamListFilter) Reset() {
 	*x = TeamListFilter{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[13]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1162,7 @@ func (x *TeamListFilter) String() string {
 func (*TeamListFilter) ProtoMessage() {}
 
 func (x *TeamListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[13]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1175,7 @@ func (x *TeamListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamListFilter.ProtoReflect.Descriptor instead.
 func (*TeamListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TeamListFilter) GetQ() string {
@@ -1284,7 +1220,7 @@ type TeamListFilterSort struct {
 
 func (x *TeamListFilterSort) Reset() {
 	*x = TeamListFilterSort{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[14]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +1232,7 @@ func (x *TeamListFilterSort) String() string {
 func (*TeamListFilterSort) ProtoMessage() {}
 
 func (x *TeamListFilterSort) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[14]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1309,7 +1245,7 @@ func (x *TeamListFilterSort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamListFilterSort.ProtoReflect.Descriptor instead.
 func (*TeamListFilterSort) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TeamListFilterSort) GetSortType() v1.CommonSortType {
@@ -1372,7 +1308,7 @@ type TeamListRequest struct {
 
 func (x *TeamListRequest) Reset() {
 	*x = TeamListRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[15]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1384,7 +1320,7 @@ func (x *TeamListRequest) String() string {
 func (*TeamListRequest) ProtoMessage() {}
 
 func (x *TeamListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[15]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1397,7 +1333,7 @@ func (x *TeamListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamListRequest.ProtoReflect.Descriptor instead.
 func (*TeamListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TeamListRequest) GetFilter() *TeamListFilter {
@@ -1450,7 +1386,7 @@ type TeamRowItem struct {
 
 func (x *TeamRowItem) Reset() {
 	*x = TeamRowItem{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[16]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1462,7 +1398,7 @@ func (x *TeamRowItem) String() string {
 func (*TeamRowItem) ProtoMessage() {}
 
 func (x *TeamRowItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[16]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1475,7 +1411,7 @@ func (x *TeamRowItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamRowItem.ProtoReflect.Descriptor instead.
 func (*TeamRowItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TeamRowItem) GetId() uint64 {
@@ -1550,7 +1486,7 @@ type TeamRowMapItem struct {
 
 func (x *TeamRowMapItem) Reset() {
 	*x = TeamRowMapItem{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[17]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1498,7 @@ func (x *TeamRowMapItem) String() string {
 func (*TeamRowMapItem) ProtoMessage() {}
 
 func (x *TeamRowMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[17]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1511,7 @@ func (x *TeamRowMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamRowMapItem.ProtoReflect.Descriptor instead.
 func (*TeamRowMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TeamRowMapItem) GetMapData() map[uint64]*TeamRowItem {
@@ -1598,7 +1534,7 @@ type TeamListResponseItem struct {
 
 func (x *TeamListResponseItem) Reset() {
 	*x = TeamListResponseItem{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[18]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1610,7 +1546,7 @@ func (x *TeamListResponseItem) String() string {
 func (*TeamListResponseItem) ProtoMessage() {}
 
 func (x *TeamListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[18]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1623,7 +1559,7 @@ func (x *TeamListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamListResponseItem.ProtoReflect.Descriptor instead.
 func (*TeamListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TeamListResponseItem) GetD() isTeamListResponseItem_D {
@@ -1678,7 +1614,7 @@ type TeamListResponse struct {
 
 func (x *TeamListResponse) Reset() {
 	*x = TeamListResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[19]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1690,7 +1626,7 @@ func (x *TeamListResponse) String() string {
 func (*TeamListResponse) ProtoMessage() {}
 
 func (x *TeamListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[19]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1703,7 +1639,7 @@ func (x *TeamListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamListResponse.ProtoReflect.Descriptor instead.
 func (*TeamListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TeamListResponse) GetItems() []*TeamListResponseItem {
@@ -1736,7 +1672,7 @@ type TeamDetailRequest struct {
 
 func (x *TeamDetailRequest) Reset() {
 	*x = TeamDetailRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[20]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1748,7 +1684,7 @@ func (x *TeamDetailRequest) String() string {
 func (*TeamDetailRequest) ProtoMessage() {}
 
 func (x *TeamDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[20]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1761,7 +1697,7 @@ func (x *TeamDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamDetailRequest.ProtoReflect.Descriptor instead.
 func (*TeamDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TeamDetailRequest) GetTeamId() uint64 {
@@ -1780,7 +1716,7 @@ type TeamDetailResponse struct {
 
 func (x *TeamDetailResponse) Reset() {
 	*x = TeamDetailResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[21]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1728,7 @@ func (x *TeamDetailResponse) String() string {
 func (*TeamDetailResponse) ProtoMessage() {}
 
 func (x *TeamDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[21]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1741,7 @@ func (x *TeamDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamDetailResponse.ProtoReflect.Descriptor instead.
 func (*TeamDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *TeamDetailResponse) GetTeam() *Team {
@@ -1826,7 +1762,7 @@ type TeamByIdsFilter struct {
 
 func (x *TeamByIdsFilter) Reset() {
 	*x = TeamByIdsFilter{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[22]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1838,7 +1774,7 @@ func (x *TeamByIdsFilter) String() string {
 func (*TeamByIdsFilter) ProtoMessage() {}
 
 func (x *TeamByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[22]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1851,7 +1787,7 @@ func (x *TeamByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamByIdsFilter.ProtoReflect.Descriptor instead.
 func (*TeamByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TeamByIdsFilter) GetIds() []uint64 {
@@ -1872,7 +1808,7 @@ type TeamByIdsRequest struct {
 
 func (x *TeamByIdsRequest) Reset() {
 	*x = TeamByIdsRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[23]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1884,7 +1820,7 @@ func (x *TeamByIdsRequest) String() string {
 func (*TeamByIdsRequest) ProtoMessage() {}
 
 func (x *TeamByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[23]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1897,7 +1833,7 @@ func (x *TeamByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamByIdsRequest.ProtoReflect.Descriptor instead.
 func (*TeamByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TeamByIdsRequest) GetFilter() *TeamByIdsFilter {
@@ -1927,7 +1863,7 @@ type TeamByIdsResponseItem struct {
 
 func (x *TeamByIdsResponseItem) Reset() {
 	*x = TeamByIdsResponseItem{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[24]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +1875,7 @@ func (x *TeamByIdsResponseItem) String() string {
 func (*TeamByIdsResponseItem) ProtoMessage() {}
 
 func (x *TeamByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[24]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +1888,7 @@ func (x *TeamByIdsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*TeamByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TeamByIdsResponseItem) GetD() isTeamByIdsResponseItem_D {
@@ -2005,7 +1941,7 @@ type TeamByIdsResponseList struct {
 
 func (x *TeamByIdsResponseList) Reset() {
 	*x = TeamByIdsResponseList{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[25]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2017,7 +1953,7 @@ func (x *TeamByIdsResponseList) String() string {
 func (*TeamByIdsResponseList) ProtoMessage() {}
 
 func (x *TeamByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[25]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2030,7 +1966,7 @@ func (x *TeamByIdsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*TeamByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TeamByIdsResponseList) GetItems() []*TeamByIdsResponseItem {
@@ -2051,7 +1987,7 @@ type TeamByIdsResponse struct {
 
 func (x *TeamByIdsResponse) Reset() {
 	*x = TeamByIdsResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[26]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +1999,7 @@ func (x *TeamByIdsResponse) String() string {
 func (*TeamByIdsResponse) ProtoMessage() {}
 
 func (x *TeamByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[26]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2012,7 @@ func (x *TeamByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamByIdsResponse.ProtoReflect.Descriptor instead.
 func (*TeamByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TeamByIdsResponse) GetItems() map[uint64]*TeamByIdsResponseList {
@@ -2100,7 +2036,7 @@ type TeamInfoUpdateRequest struct {
 
 func (x *TeamInfoUpdateRequest) Reset() {
 	*x = TeamInfoUpdateRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[27]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2112,7 +2048,7 @@ func (x *TeamInfoUpdateRequest) String() string {
 func (*TeamInfoUpdateRequest) ProtoMessage() {}
 
 func (x *TeamInfoUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[27]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2125,7 +2061,7 @@ func (x *TeamInfoUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamInfoUpdateRequest.ProtoReflect.Descriptor instead.
 func (*TeamInfoUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{27}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TeamInfoUpdateRequest) GetTeamId() uint64 {
@@ -2158,7 +2094,7 @@ type TeamInfoUpdateResponse struct {
 
 func (x *TeamInfoUpdateResponse) Reset() {
 	*x = TeamInfoUpdateResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[28]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2106,7 @@ func (x *TeamInfoUpdateResponse) String() string {
 func (*TeamInfoUpdateResponse) ProtoMessage() {}
 
 func (x *TeamInfoUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[28]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2119,7 @@ func (x *TeamInfoUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamInfoUpdateResponse.ProtoReflect.Descriptor instead.
 func (*TeamInfoUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{28}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *TeamInfoUpdateResponse) GetInfo() *TeamInfo {
@@ -2209,7 +2145,7 @@ type TeamPrioritySetRequest struct {
 
 func (x *TeamPrioritySetRequest) Reset() {
 	*x = TeamPrioritySetRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2221,7 +2157,7 @@ func (x *TeamPrioritySetRequest) String() string {
 func (*TeamPrioritySetRequest) ProtoMessage() {}
 
 func (x *TeamPrioritySetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2234,7 +2170,7 @@ func (x *TeamPrioritySetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamPrioritySetRequest.ProtoReflect.Descriptor instead.
 func (*TeamPrioritySetRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{29}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *TeamPrioritySetRequest) GetTeamId() uint64 {
@@ -2262,7 +2198,7 @@ type TeamPrioritySetResponse struct {
 
 func (x *TeamPrioritySetResponse) Reset() {
 	*x = TeamPrioritySetResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2274,7 +2210,7 @@ func (x *TeamPrioritySetResponse) String() string {
 func (*TeamPrioritySetResponse) ProtoMessage() {}
 
 func (x *TeamPrioritySetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2287,7 +2223,7 @@ func (x *TeamPrioritySetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamPrioritySetResponse.ProtoReflect.Descriptor instead.
 func (*TeamPrioritySetResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{30}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *TeamPrioritySetResponse) GetTeam() *Team {
@@ -2319,7 +2255,7 @@ type TeamResearchSetRequest struct {
 
 func (x *TeamResearchSetRequest) Reset() {
 	*x = TeamResearchSetRequest{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2331,7 +2267,7 @@ func (x *TeamResearchSetRequest) String() string {
 func (*TeamResearchSetRequest) ProtoMessage() {}
 
 func (x *TeamResearchSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2344,7 +2280,7 @@ func (x *TeamResearchSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamResearchSetRequest.ProtoReflect.Descriptor instead.
 func (*TeamResearchSetRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{31}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *TeamResearchSetRequest) GetTeamId() uint64 {
@@ -2372,7 +2308,7 @@ type TeamResearchSetResponse struct {
 
 func (x *TeamResearchSetResponse) Reset() {
 	*x = TeamResearchSetResponse{}
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[32]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2384,7 +2320,7 @@ func (x *TeamResearchSetResponse) String() string {
 func (*TeamResearchSetResponse) ProtoMessage() {}
 
 func (x *TeamResearchSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_team_v1_team_proto_msgTypes[32]
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2397,7 +2333,7 @@ func (x *TeamResearchSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamResearchSetResponse.ProtoReflect.Descriptor instead.
 func (*TeamResearchSetResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{32}
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *TeamResearchSetResponse) GetTeam() *Team {
@@ -2485,11 +2421,7 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\bproducts\x18\x03 \x01(\rR\bproducts\x12(\n" +
 	"\x10example_old_code\x18\x04 \x01(\tR\x0eexampleOldCode\x12(\n" +
 	"\x10example_new_code\x18\x05 \x01(\tR\x0eexampleNewCode\x12'\n" +
-	"\x0fwarehouse_names\x18\x06 \x03(\tR\x0ewarehouseNames\"a\n" +
-	"\rTeamCodeTaken\x12\x1b\n" +
-	"\tteam_code\x18\x01 \x01(\tR\bteamCode\x12\x1b\n" +
-	"\tteam_name\x18\x02 \x01(\tR\bteamName\x12\x16\n" +
-	"\x06former\x18\x03 \x01(\bR\x06former\"?\n" +
+	"\x0fwarehouse_names\x18\x06 \x03(\tR\x0ewarehouseNames\"?\n" +
 	"\x11TeamDeleteRequest\x12 \n" +
 	"\ateam_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06teamId:\b\x92\xb5\x18\x04\n" +
 	"\x02\x01\x02\"\x14\n" +
@@ -2632,7 +2564,7 @@ func file_warehouse_team_v1_team_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_team_v1_team_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_warehouse_team_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_warehouse_team_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_warehouse_team_v1_team_proto_goTypes = []any{
 	(TeamType)(0),                   // 0: warehouse.team.v1.TeamType
 	(TeamCodePreviewVerdict)(0),     // 1: warehouse.team.v1.TeamCodePreviewVerdict
@@ -2649,36 +2581,35 @@ var file_warehouse_team_v1_team_proto_goTypes = []any{
 	(*TeamCodeUpdateResponse)(nil),  // 12: warehouse.team.v1.TeamCodeUpdateResponse
 	(*TeamCodePreviewRequest)(nil),  // 13: warehouse.team.v1.TeamCodePreviewRequest
 	(*TeamCodePreviewResponse)(nil), // 14: warehouse.team.v1.TeamCodePreviewResponse
-	(*TeamCodeTaken)(nil),           // 15: warehouse.team.v1.TeamCodeTaken
-	(*TeamDeleteRequest)(nil),       // 16: warehouse.team.v1.TeamDeleteRequest
-	(*TeamDeleteResponse)(nil),      // 17: warehouse.team.v1.TeamDeleteResponse
-	(*TeamListFilter)(nil),          // 18: warehouse.team.v1.TeamListFilter
-	(*TeamListFilterSort)(nil),      // 19: warehouse.team.v1.TeamListFilterSort
-	(*TeamListRequest)(nil),         // 20: warehouse.team.v1.TeamListRequest
-	(*TeamRowItem)(nil),             // 21: warehouse.team.v1.TeamRowItem
-	(*TeamRowMapItem)(nil),          // 22: warehouse.team.v1.TeamRowMapItem
-	(*TeamListResponseItem)(nil),    // 23: warehouse.team.v1.TeamListResponseItem
-	(*TeamListResponse)(nil),        // 24: warehouse.team.v1.TeamListResponse
-	(*TeamDetailRequest)(nil),       // 25: warehouse.team.v1.TeamDetailRequest
-	(*TeamDetailResponse)(nil),      // 26: warehouse.team.v1.TeamDetailResponse
-	(*TeamByIdsFilter)(nil),         // 27: warehouse.team.v1.TeamByIdsFilter
-	(*TeamByIdsRequest)(nil),        // 28: warehouse.team.v1.TeamByIdsRequest
-	(*TeamByIdsResponseItem)(nil),   // 29: warehouse.team.v1.TeamByIdsResponseItem
-	(*TeamByIdsResponseList)(nil),   // 30: warehouse.team.v1.TeamByIdsResponseList
-	(*TeamByIdsResponse)(nil),       // 31: warehouse.team.v1.TeamByIdsResponse
-	(*TeamInfoUpdateRequest)(nil),   // 32: warehouse.team.v1.TeamInfoUpdateRequest
-	(*TeamInfoUpdateResponse)(nil),  // 33: warehouse.team.v1.TeamInfoUpdateResponse
-	(*TeamPrioritySetRequest)(nil),  // 34: warehouse.team.v1.TeamPrioritySetRequest
-	(*TeamPrioritySetResponse)(nil), // 35: warehouse.team.v1.TeamPrioritySetResponse
-	(*TeamResearchSetRequest)(nil),  // 36: warehouse.team.v1.TeamResearchSetRequest
-	(*TeamResearchSetResponse)(nil), // 37: warehouse.team.v1.TeamResearchSetResponse
-	nil,                             // 38: warehouse.team.v1.TeamRowMapItem.MapDataEntry
-	nil,                             // 39: warehouse.team.v1.TeamByIdsResponse.ItemsEntry
-	(v1.CommonSortType)(0),          // 40: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),             // 41: warehouse.common.v1.GeneralSort
-	(*v1.CommonPagination)(nil),     // 42: warehouse.common.v1.CommonPagination
-	(*v1.GeneralMapItem)(nil),       // 43: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),             // 44: warehouse.common.v1.PageInfo
+	(*TeamDeleteRequest)(nil),       // 15: warehouse.team.v1.TeamDeleteRequest
+	(*TeamDeleteResponse)(nil),      // 16: warehouse.team.v1.TeamDeleteResponse
+	(*TeamListFilter)(nil),          // 17: warehouse.team.v1.TeamListFilter
+	(*TeamListFilterSort)(nil),      // 18: warehouse.team.v1.TeamListFilterSort
+	(*TeamListRequest)(nil),         // 19: warehouse.team.v1.TeamListRequest
+	(*TeamRowItem)(nil),             // 20: warehouse.team.v1.TeamRowItem
+	(*TeamRowMapItem)(nil),          // 21: warehouse.team.v1.TeamRowMapItem
+	(*TeamListResponseItem)(nil),    // 22: warehouse.team.v1.TeamListResponseItem
+	(*TeamListResponse)(nil),        // 23: warehouse.team.v1.TeamListResponse
+	(*TeamDetailRequest)(nil),       // 24: warehouse.team.v1.TeamDetailRequest
+	(*TeamDetailResponse)(nil),      // 25: warehouse.team.v1.TeamDetailResponse
+	(*TeamByIdsFilter)(nil),         // 26: warehouse.team.v1.TeamByIdsFilter
+	(*TeamByIdsRequest)(nil),        // 27: warehouse.team.v1.TeamByIdsRequest
+	(*TeamByIdsResponseItem)(nil),   // 28: warehouse.team.v1.TeamByIdsResponseItem
+	(*TeamByIdsResponseList)(nil),   // 29: warehouse.team.v1.TeamByIdsResponseList
+	(*TeamByIdsResponse)(nil),       // 30: warehouse.team.v1.TeamByIdsResponse
+	(*TeamInfoUpdateRequest)(nil),   // 31: warehouse.team.v1.TeamInfoUpdateRequest
+	(*TeamInfoUpdateResponse)(nil),  // 32: warehouse.team.v1.TeamInfoUpdateResponse
+	(*TeamPrioritySetRequest)(nil),  // 33: warehouse.team.v1.TeamPrioritySetRequest
+	(*TeamPrioritySetResponse)(nil), // 34: warehouse.team.v1.TeamPrioritySetResponse
+	(*TeamResearchSetRequest)(nil),  // 35: warehouse.team.v1.TeamResearchSetRequest
+	(*TeamResearchSetResponse)(nil), // 36: warehouse.team.v1.TeamResearchSetResponse
+	nil,                             // 37: warehouse.team.v1.TeamRowMapItem.MapDataEntry
+	nil,                             // 38: warehouse.team.v1.TeamByIdsResponse.ItemsEntry
+	(v1.CommonSortType)(0),          // 39: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),             // 40: warehouse.common.v1.GeneralSort
+	(*v1.CommonPagination)(nil),     // 41: warehouse.common.v1.CommonPagination
+	(*v1.GeneralMapItem)(nil),       // 42: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),             // 43: warehouse.common.v1.PageInfo
 }
 var file_warehouse_team_v1_team_proto_depIdxs = []int32{
 	0,  // 0: warehouse.team.v1.Team.type:type_name -> warehouse.team.v1.TeamType
@@ -2689,53 +2620,53 @@ var file_warehouse_team_v1_team_proto_depIdxs = []int32{
 	6,  // 5: warehouse.team.v1.TeamCodeUpdateResponse.team:type_name -> warehouse.team.v1.Team
 	1,  // 6: warehouse.team.v1.TeamCodePreviewResponse.verdict:type_name -> warehouse.team.v1.TeamCodePreviewVerdict
 	0,  // 7: warehouse.team.v1.TeamListFilter.team_type:type_name -> warehouse.team.v1.TeamType
-	40, // 8: warehouse.team.v1.TeamListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	41, // 9: warehouse.team.v1.TeamListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	39, // 8: warehouse.team.v1.TeamListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	40, // 9: warehouse.team.v1.TeamListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	3,  // 10: warehouse.team.v1.TeamListFilterSort.team:type_name -> warehouse.team.v1.TeamRowSort
-	18, // 11: warehouse.team.v1.TeamListRequest.filter:type_name -> warehouse.team.v1.TeamListFilter
-	19, // 12: warehouse.team.v1.TeamListRequest.sort:type_name -> warehouse.team.v1.TeamListFilterSort
+	17, // 11: warehouse.team.v1.TeamListRequest.filter:type_name -> warehouse.team.v1.TeamListFilter
+	18, // 12: warehouse.team.v1.TeamListRequest.sort:type_name -> warehouse.team.v1.TeamListFilterSort
 	2,  // 13: warehouse.team.v1.TeamListRequest.data_request:type_name -> warehouse.team.v1.TeamListDataType
-	42, // 14: warehouse.team.v1.TeamListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	41, // 14: warehouse.team.v1.TeamListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,  // 15: warehouse.team.v1.TeamRowItem.type:type_name -> warehouse.team.v1.TeamType
-	38, // 16: warehouse.team.v1.TeamRowMapItem.map_data:type_name -> warehouse.team.v1.TeamRowMapItem.MapDataEntry
-	43, // 17: warehouse.team.v1.TeamListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	22, // 18: warehouse.team.v1.TeamListResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
-	23, // 19: warehouse.team.v1.TeamListResponse.items:type_name -> warehouse.team.v1.TeamListResponseItem
-	44, // 20: warehouse.team.v1.TeamListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	37, // 16: warehouse.team.v1.TeamRowMapItem.map_data:type_name -> warehouse.team.v1.TeamRowMapItem.MapDataEntry
+	42, // 17: warehouse.team.v1.TeamListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	21, // 18: warehouse.team.v1.TeamListResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
+	22, // 19: warehouse.team.v1.TeamListResponse.items:type_name -> warehouse.team.v1.TeamListResponseItem
+	43, // 20: warehouse.team.v1.TeamListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	6,  // 21: warehouse.team.v1.TeamDetailResponse.team:type_name -> warehouse.team.v1.Team
-	27, // 22: warehouse.team.v1.TeamByIdsRequest.filter:type_name -> warehouse.team.v1.TeamByIdsFilter
+	26, // 22: warehouse.team.v1.TeamByIdsRequest.filter:type_name -> warehouse.team.v1.TeamByIdsFilter
 	4,  // 23: warehouse.team.v1.TeamByIdsRequest.data_request:type_name -> warehouse.team.v1.TeamByIdsDataType
-	43, // 24: warehouse.team.v1.TeamByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	22, // 25: warehouse.team.v1.TeamByIdsResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
-	29, // 26: warehouse.team.v1.TeamByIdsResponseList.items:type_name -> warehouse.team.v1.TeamByIdsResponseItem
-	39, // 27: warehouse.team.v1.TeamByIdsResponse.items:type_name -> warehouse.team.v1.TeamByIdsResponse.ItemsEntry
+	42, // 24: warehouse.team.v1.TeamByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	21, // 25: warehouse.team.v1.TeamByIdsResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
+	28, // 26: warehouse.team.v1.TeamByIdsResponseList.items:type_name -> warehouse.team.v1.TeamByIdsResponseItem
+	38, // 27: warehouse.team.v1.TeamByIdsResponse.items:type_name -> warehouse.team.v1.TeamByIdsResponse.ItemsEntry
 	5,  // 28: warehouse.team.v1.TeamInfoUpdateResponse.info:type_name -> warehouse.team.v1.TeamInfo
 	6,  // 29: warehouse.team.v1.TeamPrioritySetResponse.team:type_name -> warehouse.team.v1.Team
 	6,  // 30: warehouse.team.v1.TeamResearchSetResponse.team:type_name -> warehouse.team.v1.Team
-	21, // 31: warehouse.team.v1.TeamRowMapItem.MapDataEntry.value:type_name -> warehouse.team.v1.TeamRowItem
-	30, // 32: warehouse.team.v1.TeamByIdsResponse.ItemsEntry.value:type_name -> warehouse.team.v1.TeamByIdsResponseList
+	20, // 31: warehouse.team.v1.TeamRowMapItem.MapDataEntry.value:type_name -> warehouse.team.v1.TeamRowItem
+	29, // 32: warehouse.team.v1.TeamByIdsResponse.ItemsEntry.value:type_name -> warehouse.team.v1.TeamByIdsResponseList
 	7,  // 33: warehouse.team.v1.TeamService.TeamCreate:input_type -> warehouse.team.v1.TeamCreateRequest
 	9,  // 34: warehouse.team.v1.TeamService.TeamUpdate:input_type -> warehouse.team.v1.TeamUpdateRequest
 	11, // 35: warehouse.team.v1.TeamService.TeamCodeUpdate:input_type -> warehouse.team.v1.TeamCodeUpdateRequest
 	13, // 36: warehouse.team.v1.TeamService.TeamCodePreview:input_type -> warehouse.team.v1.TeamCodePreviewRequest
-	16, // 37: warehouse.team.v1.TeamService.TeamDelete:input_type -> warehouse.team.v1.TeamDeleteRequest
-	20, // 38: warehouse.team.v1.TeamService.TeamList:input_type -> warehouse.team.v1.TeamListRequest
-	25, // 39: warehouse.team.v1.TeamService.TeamDetail:input_type -> warehouse.team.v1.TeamDetailRequest
-	28, // 40: warehouse.team.v1.TeamService.TeamByIds:input_type -> warehouse.team.v1.TeamByIdsRequest
-	32, // 41: warehouse.team.v1.TeamService.TeamInfoUpdate:input_type -> warehouse.team.v1.TeamInfoUpdateRequest
-	34, // 42: warehouse.team.v1.TeamService.TeamPrioritySet:input_type -> warehouse.team.v1.TeamPrioritySetRequest
-	36, // 43: warehouse.team.v1.TeamService.TeamResearchSet:input_type -> warehouse.team.v1.TeamResearchSetRequest
+	15, // 37: warehouse.team.v1.TeamService.TeamDelete:input_type -> warehouse.team.v1.TeamDeleteRequest
+	19, // 38: warehouse.team.v1.TeamService.TeamList:input_type -> warehouse.team.v1.TeamListRequest
+	24, // 39: warehouse.team.v1.TeamService.TeamDetail:input_type -> warehouse.team.v1.TeamDetailRequest
+	27, // 40: warehouse.team.v1.TeamService.TeamByIds:input_type -> warehouse.team.v1.TeamByIdsRequest
+	31, // 41: warehouse.team.v1.TeamService.TeamInfoUpdate:input_type -> warehouse.team.v1.TeamInfoUpdateRequest
+	33, // 42: warehouse.team.v1.TeamService.TeamPrioritySet:input_type -> warehouse.team.v1.TeamPrioritySetRequest
+	35, // 43: warehouse.team.v1.TeamService.TeamResearchSet:input_type -> warehouse.team.v1.TeamResearchSetRequest
 	8,  // 44: warehouse.team.v1.TeamService.TeamCreate:output_type -> warehouse.team.v1.TeamCreateResponse
 	10, // 45: warehouse.team.v1.TeamService.TeamUpdate:output_type -> warehouse.team.v1.TeamUpdateResponse
 	12, // 46: warehouse.team.v1.TeamService.TeamCodeUpdate:output_type -> warehouse.team.v1.TeamCodeUpdateResponse
 	14, // 47: warehouse.team.v1.TeamService.TeamCodePreview:output_type -> warehouse.team.v1.TeamCodePreviewResponse
-	17, // 48: warehouse.team.v1.TeamService.TeamDelete:output_type -> warehouse.team.v1.TeamDeleteResponse
-	24, // 49: warehouse.team.v1.TeamService.TeamList:output_type -> warehouse.team.v1.TeamListResponse
-	26, // 50: warehouse.team.v1.TeamService.TeamDetail:output_type -> warehouse.team.v1.TeamDetailResponse
-	31, // 51: warehouse.team.v1.TeamService.TeamByIds:output_type -> warehouse.team.v1.TeamByIdsResponse
-	33, // 52: warehouse.team.v1.TeamService.TeamInfoUpdate:output_type -> warehouse.team.v1.TeamInfoUpdateResponse
-	35, // 53: warehouse.team.v1.TeamService.TeamPrioritySet:output_type -> warehouse.team.v1.TeamPrioritySetResponse
-	37, // 54: warehouse.team.v1.TeamService.TeamResearchSet:output_type -> warehouse.team.v1.TeamResearchSetResponse
+	16, // 48: warehouse.team.v1.TeamService.TeamDelete:output_type -> warehouse.team.v1.TeamDeleteResponse
+	23, // 49: warehouse.team.v1.TeamService.TeamList:output_type -> warehouse.team.v1.TeamListResponse
+	25, // 50: warehouse.team.v1.TeamService.TeamDetail:output_type -> warehouse.team.v1.TeamDetailResponse
+	30, // 51: warehouse.team.v1.TeamService.TeamByIds:output_type -> warehouse.team.v1.TeamByIdsResponse
+	32, // 52: warehouse.team.v1.TeamService.TeamInfoUpdate:output_type -> warehouse.team.v1.TeamInfoUpdateResponse
+	34, // 53: warehouse.team.v1.TeamService.TeamPrioritySet:output_type -> warehouse.team.v1.TeamPrioritySetResponse
+	36, // 54: warehouse.team.v1.TeamService.TeamResearchSet:output_type -> warehouse.team.v1.TeamResearchSetResponse
 	44, // [44:55] is the sub-list for method output_type
 	33, // [33:44] is the sub-list for method input_type
 	33, // [33:33] is the sub-list for extension type_name
@@ -2749,26 +2680,26 @@ func file_warehouse_team_v1_team_proto_init() {
 		return
 	}
 	file_warehouse_team_v1_team_proto_msgTypes[4].OneofWrappers = []any{}
-	file_warehouse_team_v1_team_proto_msgTypes[14].OneofWrappers = []any{
+	file_warehouse_team_v1_team_proto_msgTypes[13].OneofWrappers = []any{
 		(*TeamListFilterSort_General)(nil),
 		(*TeamListFilterSort_Team)(nil),
 	}
-	file_warehouse_team_v1_team_proto_msgTypes[18].OneofWrappers = []any{
+	file_warehouse_team_v1_team_proto_msgTypes[17].OneofWrappers = []any{
 		(*TeamListResponseItem_General)(nil),
 		(*TeamListResponseItem_Team)(nil),
 	}
-	file_warehouse_team_v1_team_proto_msgTypes[24].OneofWrappers = []any{
+	file_warehouse_team_v1_team_proto_msgTypes[23].OneofWrappers = []any{
 		(*TeamByIdsResponseItem_General)(nil),
 		(*TeamByIdsResponseItem_Team)(nil),
 	}
-	file_warehouse_team_v1_team_proto_msgTypes[27].OneofWrappers = []any{}
+	file_warehouse_team_v1_team_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_team_v1_team_proto_rawDesc), len(file_warehouse_team_v1_team_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   35,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

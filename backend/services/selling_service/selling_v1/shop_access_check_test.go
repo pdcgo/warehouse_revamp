@@ -135,6 +135,7 @@ func TestShopAccessCheck_AnotherTeamsShopIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s: code = %v, want NotFound", name, connect.CodeOf(err))
 		}
+		wantRefusal(t, err, "shop_not_found")
 	}
 }
 

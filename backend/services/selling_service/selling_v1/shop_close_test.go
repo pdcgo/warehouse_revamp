@@ -155,6 +155,7 @@ func TestShopClose_AnotherTeamsShopIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s: code = %v, want NotFound", tc.name, connect.CodeOf(err))
 		}
+		wantRefusal(t, err, "shop_not_found")
 	}
 
 	if storedShop(t, db, id).Status != selling_service_models.ShopOpen {
@@ -181,6 +182,7 @@ func TestShopClose_FreesTheCode(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("a second open shop on the code: %v, want AlreadyExists", err)
 	}
+	wantRefusal(t, err, "shop_code_taken")
 
 	err = db.Exec(`ROLLBACK TO SAVEPOINT clash`).Error
 	if err != nil {
@@ -222,6 +224,7 @@ func TestShopClose_LeavesTheDraftsWaitingUntilTheShopReopens(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "the shop is closed") {
 		t.Fatalf("promote on a closed shop: %v, want FailedPrecondition, the shop is closed", err)
 	}
+	wantRefusal(t, err, "shop_closed")
 
 	if picker.calls != 0 || draftsWithID(t, db, draftID) != 1 {
 		t.Fatalf("a refused promote took stock (%d) or used the draft (%d left)", picker.calls, draftsWithID(t, db, draftID))

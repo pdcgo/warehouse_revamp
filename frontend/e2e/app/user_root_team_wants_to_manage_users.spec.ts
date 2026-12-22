@@ -456,9 +456,24 @@ test("CreateUser: a phone already on an account is refused, and that person is o
   await page.getByTestId("add-member-new-name").fill("E2E Duplicate");
   await page.getByTestId("add-member-new-phone").fill(`+62 813 77${SUFFIX.slice(0, 2)} ${SUFFIX.slice(2)}`);
   await pickRole(page, ROLE_ADMINISTRATOR, "Administrator");
-  await page.getByTestId("submit-add-member").click();
+  const [refused] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/warehouse.user.v1.UserService/CreateUser")),
+    page.getByTestId("submit-add-member").click(),
+  ]);
 
-  await expect(page.getByTestId("add-member-error")).toContainText("already another account's");
+  // Since #529 (each-service-declares-its-refusals-as-one-error-oneof): on the wire the code and the server's English as
+  // before plus ONE UserServiceError detail, case `phoneTaken` — the case Find That Person reads; on screen the case's
+  // own sentence (serviceError.user.phoneTaken), never the server's English.
+  const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+  expect(body.code, JSON.stringify(body)).toBe("already_exists");
+  expect(String(body.message)).toContain("that phone number is already another account's");
+  const details = (body.details ?? []).filter((d) => d.type === "warehouse.user.v1.UserServiceError");
+  expect(details, `one UserServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug, "its case is phoneTaken").toEqual({ phoneTaken: {} });
+  await expect(page.getByTestId("add-member-error")).toHaveText(
+    "This phone number is already another account's — add that person instead.",
+  );
+  await expect(page.getByTestId("add-member-error")).not.toContainText("a-phone-or-email-belongs-to-one-account");
 
   await page.getByTestId("add-member-find-taken").click();
   await expect(page.getByTestId(`add-member-result-${target}`)).toBeVisible();

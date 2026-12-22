@@ -38,7 +38,7 @@ func (s *Service) ProfileDetail(
 	}
 
 	if len(users) == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errUserMissing)
+		return nil, userNotFound()
 	}
 
 	return connect.NewResponse(&userv1.ProfileDetailResponse{User: userToProto(&users[0])}), nil

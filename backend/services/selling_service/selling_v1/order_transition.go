@@ -198,9 +198,11 @@ func setOrdersStatus(
 func mapOrderErr(err error) error {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		return connect.NewError(connect.CodeNotFound, errOrderMissing)
-	case errors.Is(err, errAlreadyCancelled), errors.Is(err, errOnlyPendingCancels):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return orderNotFound()
+	case errors.Is(err, errAlreadyCancelled):
+		return orderAlreadyCancelled(err)
+	case errors.Is(err, errOnlyPendingCancels):
+		return orderOnlyPendingCancels(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

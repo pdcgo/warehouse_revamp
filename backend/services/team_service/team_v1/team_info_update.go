@@ -86,7 +86,7 @@ func (s *Service) TeamInfoUpdate(
 	})
 	if err != nil {
 		if err == errTeamMissing {
-			return nil, notFound()
+			return nil, teamNotFound()
 		}
 
 		return nil, dbError(err)

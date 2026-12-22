@@ -22,11 +22,12 @@ import type {
   TeamCodePreviewRequest,
   TeamCodeUpdateRequest,
 } from "../src/gen/warehouse/team/v1/team_pb";
-import { TeamCodePreviewVerdict, TeamCodeTakenSchema, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
+import { TeamCodePreviewVerdict, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import type { ProductLogListRequest } from "../src/gen/warehouse/product/v1/product_log_pb";
 import { ProductLogField, ProductLogKind } from "../src/gen/warehouse/product/v1/product_log_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { teams, users } from "./fixtures";
+import { teamRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 const DAY = 24n * 3600n;
@@ -263,9 +264,9 @@ function holderOf(code: string, teamId: bigint): { name: string; former: boolean
 
 function sellingTeam(teamId: bigint) {
   const team = teams.find((t) => t.id === teamId && !t.deleted);
-  if (!team) throw new ConnectError("team not found", Code.NotFound);
+  if (!team) throw teamRefusal("team not found", Code.NotFound, { case: "teamNotFound", value: {} });
   if (team.type !== TeamType.SELLING) {
-    throw new ConnectError("only a selling team's code can be changed", Code.FailedPrecondition);
+    throw teamRefusal("only a selling team's code can be changed", Code.FailedPrecondition, { case: "codeNotSelling", value: {} });
   }
 
   return team;
@@ -277,7 +278,7 @@ export const teamCodeService = {
     teamCodeScenario.previews.push({ teamId: req.teamId, teamCode: code });
 
     if (failPreview) throw new ConnectError("the team service is unavailable", Code.Unavailable);
-    if (code === "") throw new ConnectError("the team code is blank", Code.InvalidArgument);
+    if (code === "") throw teamRefusal("the team code is blank", Code.InvalidArgument, { case: "codeBlank", value: {} });
 
     const team = sellingTeam(req.teamId);
     if (team.teamCode === code) return { verdict: TeamCodePreviewVerdict.SAME };
@@ -307,16 +308,17 @@ export const teamCodeService = {
     const code = req.teamCode.trim();
     teamCodeScenario.updates.push({ teamId: req.teamId, teamCode: code });
 
-    if (code === "") throw new ConnectError("the team code is blank", Code.InvalidArgument);
+    if (code === "") throw teamRefusal("the team code is blank", Code.InvalidArgument, { case: "codeBlank", value: {} });
 
     const team = sellingTeam(req.teamId);
     if (team.teamCode === code) return { team: { ...team }, changed: false };
 
     const holder = takenInBetween && takenInBetween.code === code ? { name: takenInBetween.holder, former: false } : holderOf(code, req.teamId);
     if (holder) {
-      throw new ConnectError(`team_code already exists — ${code} is ${holder.name}'s code`, Code.AlreadyExists, undefined, [
-        { desc: TeamCodeTakenSchema, value: { teamCode: code, teamName: holder.name, former: holder.former } },
-      ]);
+      throw teamRefusal(`team_code already exists — ${code} is ${holder.name}'s code`, Code.AlreadyExists, {
+        case: "codeTaken",
+        value: { teamCode: code, teamName: holder.name, former: holder.former },
+      });
     }
 
     formerCodes = [...formerCodes.filter((f) => !(f.teamId === team.id && f.code === code)), { teamId: team.id, code: team.teamCode }];

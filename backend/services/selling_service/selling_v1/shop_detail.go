@@ -27,7 +27,7 @@ func (s *Service) ShopDetail(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, shopNotFound()
 		}
 
 		return nil, dbError(err)

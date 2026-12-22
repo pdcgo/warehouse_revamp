@@ -4,8 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"connectrpc.com/connect"
-
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
@@ -79,7 +77,7 @@ func refuseMoneySortOfOthers(
 
 	for i := range orders {
 		if !readsSellerMoney(reader, &orders[i]) {
-			return connect.NewError(connect.CodeInvalidArgument, errMoneySortForAWarehouse)
+			return moneySortForAWarehouse()
 		}
 	}
 

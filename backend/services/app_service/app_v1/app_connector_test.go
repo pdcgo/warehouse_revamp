@@ -182,6 +182,7 @@ func TestAppGet_AConnectorReadsLikeAnyAppItIsShown(t *testing.T) {
 		TeamId: warehouseTeam, AppId: link,
 	}))
 	wantCode(t, "a warehouse reading a Selling-only connector", err, connect.CodeNotFound)
+	wantRefusal(t, err, "app_not_found")
 
 	history, err := w.svc.AppVersionList(as(sellerCS, sellingTeam, role_basev1.Role_ROLE_SELLING_CS), connect.NewRequest(&appv1.AppVersionListRequest{
 		TeamId: sellingTeam, AppId: link, Page: &commonv1.CommonPagination{Page: 1, Limit: 20},
@@ -211,6 +212,7 @@ func TestAppDelete_AConnectorIsRefused(t *testing.T) {
 
 	_, err = w.svc.AppDelete(root(), connect.NewRequest(&appv1.AppDeleteRequest{AppId: mcp}))
 	wantCode(t, "AppDelete(connector)", err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "connector_kept")
 
 	var left int64
 
@@ -243,6 +245,7 @@ func TestAppVersionCreate_OnAConnectorIsRefused(t *testing.T) {
 		AppId: mcp, Version: "1.0.0", DocumentId: "doc-mcp",
 	}))
 	wantCode(t, "AppVersionCreate(connector)", err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "connector_no_versions")
 
 	latest, count := appRow(t, w.db, mcp)
 	if latest != nil || count != 0 {
@@ -281,6 +284,7 @@ func TestAppVersionDelete_OnAConnectorIsRefused(t *testing.T) {
 
 	_, err = w.svc.AppVersionDelete(root(), connect.NewRequest(&appv1.AppVersionDeleteRequest{VersionId: versionID}))
 	wantCode(t, "AppVersionDelete(a connector's version)", err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "connector_no_versions")
 
 	if !w.files.live("doc-stray") || len(w.files.deletes()) != 0 {
 		t.Fatalf("a refused version delete deleted files %v", w.files.deletes())

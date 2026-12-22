@@ -130,16 +130,11 @@ var errShopMissing = errors.New("shop not found")
 // so an order without one is an order the system cannot honour.
 var errOrderNoWarehouse = errors.New("an order must say which warehouse fulfils it")
 
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errShopMissing)
-}
-
 // dbError maps a duplicate shop code to AlreadyExists (a client error) and everything else to
 // Internal.
 func dbError(err error) error {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return connect.NewError(connect.CodeAlreadyExists,
-			errors.New("a shop with this code already exists in the team"))
+		return shopCodeTaken()
 	}
 
 	return connect.NewError(connect.CodeInternal, err)

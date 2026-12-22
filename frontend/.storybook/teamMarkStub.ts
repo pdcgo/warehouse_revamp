@@ -9,11 +9,12 @@
 //
 // Every call is recorded in `teamMarkScenario.calls` — what a story reads back to pin the team id and the on/off it sent.
 
-import { ConnectError, Code } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 
 import type { TeamPrioritySetRequest, TeamResearchSetRequest } from "../src/gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { teams } from "./fixtures";
+import { teamRefusal } from "./refusalStub";
 
 export interface TeamMarkCall {
   rpc: "TeamPrioritySet" | "TeamResearchSet";
@@ -51,9 +52,9 @@ export function marksForStory(teamId: bigint, marks: { priorityProduct?: boolean
 /** The team a mark is set on — the server's NotFound and FailedPrecondition, in its order. */
 function markable(teamId: bigint) {
   const team = teams.find((row) => row.id === teamId && !row.deleted);
-  if (!team) throw new ConnectError("team not found", Code.NotFound);
+  if (!team) throw teamRefusal("team not found", Code.NotFound, { case: "teamNotFound", value: {} });
   if (team.type !== TeamType.SELLING) {
-    throw new ConnectError("only a selling team can be marked", Code.FailedPrecondition);
+    throw teamRefusal("only a selling team can be marked", Code.FailedPrecondition, { case: "markNotSelling", value: {} });
   }
 
   return team;

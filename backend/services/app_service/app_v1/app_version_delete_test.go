@@ -101,6 +101,7 @@ func TestAppVersionDelete_Refusals(t *testing.T) {
 
 	_, err = w.svc.AppVersionDelete(root(), connect.NewRequest(&appv1.AppVersionDeleteRequest{VersionId: 9_999_999}))
 	wantCode(t, "an unknown version", err, connect.CodeNotFound)
+	wantRefusal(t, err, "version_not_found")
 
 	_, count := appRow(t, w.db, app.GetId())
 	if count != 1 || !w.files.live("doc-v5") {

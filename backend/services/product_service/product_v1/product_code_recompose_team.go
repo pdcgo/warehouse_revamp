@@ -39,6 +39,30 @@ const leftAloneNamed = 20
 // carries — possible only through a dash in a team code (AB + C-1 and AB-C + 1 compose alike). Nothing is written.
 var ErrTeamRecomposeClash = errors.New("a product would take a code another product already carries")
 
+// TeamRecomposeClash is ErrTeamRecomposeClash naming the clash: product ProductID (code Code now) would become NewCode,
+// which product OtherID already carries. ClashCodes gives the two codes to a caller that says the refusal
+// (team_service's TeamServiceError.product_code_clash, through cmd/app_development's recomposer).
+type TeamRecomposeClash struct {
+	ProductID uint64
+	Code      string
+	NewCode   string
+	OtherID   uint64
+}
+
+func (c *TeamRecomposeClash) Error() string {
+	return fmt.Sprintf("%v: product %d (%s) would become %s, which product %d already carries — change that product's code first",
+		ErrTeamRecomposeClash, c.ProductID, c.Code, c.NewCode, c.OtherID)
+}
+
+func (c *TeamRecomposeClash) Unwrap() error {
+	return ErrTeamRecomposeClash
+}
+
+// ClashCodes is the product's code now and the code it would take.
+func (c *TeamRecomposeClash) ClashCodes() (code, newCode string) {
+	return c.Code, c.NewCode
+}
+
 var errNoStockForReprint = errors.New("the shelves cannot be read, so the products to reprint cannot be told — the team code is left as it is")
 
 // parkPrefix is the placeholder a row being recomposed holds for a moment — `#recompose#<id>:<its code>`, unique by its
@@ -278,8 +302,7 @@ func refuseRecomposeClash(db *gorm.DB, teamID uint64, oldPrefix, newPrefix strin
 
 	c := clash[0]
 
-	return fmt.Errorf("%w: product %d (%s) would become %s, which product %d already carries — change that product's code first",
-		ErrTeamRecomposeClash, c.ID, c.Code, c.OtherCode, c.OtherID)
+	return &TeamRecomposeClash{ProductID: c.ID, Code: c.Code, NewCode: c.OtherCode, OtherID: c.OtherID}
 }
 
 // reprintTagID is `need_reprint_code`'s id — found by its app task, never its name (00010 seeds it).

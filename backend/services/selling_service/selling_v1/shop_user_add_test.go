@@ -70,6 +70,13 @@ func TestShopUserAdd_OnlyAnActiveMemberOfTheShopsTeam(t *testing.T) {
 			t.Fatalf("granting user %d: code = %v, want FailedPrecondition", refused.user, connect.CodeOf(err))
 		}
 
+		want := "grant_not_member"
+		if refused.says == "suspended" {
+			want = "grant_suspended"
+		}
+
+		wantRefusal(t, err, want)
+
 		if !strings.Contains(err.Error(), refused.says) {
 			t.Fatalf("granting user %d: %q, want it to say %q", refused.user, err.Error(), refused.says)
 		}

@@ -21,8 +21,7 @@ func (s *Service) TeamDelete(
 	// The root team is the super-admin scope. Deleting it would strand every root/admin bypass
 	// in the system — nothing else stops an admin doing exactly that with a stray click.
 	if teamID == rootTeamID {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			errors.New("the root team cannot be deleted"))
+		return nil, rootNotDeleted()
 	}
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -43,7 +42,7 @@ func (s *Service) TeamDelete(
 	})
 	if err != nil {
 		if errors.Is(err, errTeamMissing) {
-			return nil, notFound()
+			return nil, teamNotFound()
 		}
 
 		return nil, dbError(err)

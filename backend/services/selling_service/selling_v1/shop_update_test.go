@@ -44,6 +44,7 @@ func TestShopUpdate_UnknownIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 // A shop belongs to team 2; team 3 must not update it via its own scope.
@@ -59,6 +60,7 @@ func TestShopUpdate_CrossTeamIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team update code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 // A CLOSED shop is locked (a-closed-shop-locks-all-but-its-grants): an edit is refused — FailedPrecondition, "reopen
@@ -78,6 +80,7 @@ func TestShopUpdate_AClosedShopIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "reopen the shop first") {
 		t.Fatalf("edit of a closed shop: %v, want FailedPrecondition, reopen the shop first", err)
 	}
+	wantRefusal(t, err, "shop_closed_for_edit")
 
 	after := storedShop(t, db, id)
 	if after.Name != before.Name || after.ShopCode != before.ShopCode || !after.UpdatedAt.Equal(before.UpdatedAt) {

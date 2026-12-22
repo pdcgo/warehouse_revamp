@@ -58,6 +58,7 @@ func TestUpdateUser_MissingIsNotFound(t *testing.T) {
 		UserId: 9_999_999,
 		Name:   proto.String("ghost"),
 	}))
+	wantRefusal(t, err, "user_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
@@ -96,6 +97,7 @@ func TestUpdateUser_ATakenUsernameIsRefused(t *testing.T) {
 	taken := "budi"
 
 	_, err := svc.UpdateUser(context.Background(), connect.NewRequest(&userv1.UpdateUserRequest{UserId: uid, Username: &taken}))
+	wantRefusal(t, err, "account_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
@@ -109,6 +111,7 @@ func TestUpdateUser_UserOneKeepsRoot(t *testing.T) {
 	renamed := "notroot"
 
 	_, err := svc.UpdateUser(context.Background(), connect.NewRequest(&userv1.UpdateUserRequest{UserId: 1, Username: &renamed}))
+	wantRefusal(t, err, "root_username_kept")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}

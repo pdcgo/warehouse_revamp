@@ -801,6 +801,7 @@ func TestInventoryOrderAcceptance_34_ADeletedDraftLeavesTheDrafts(t *testing.T) 
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("the deleted draft's detail: %v, want NotFound", err)
 		}
+		wantRefusal(t, err, "draft_not_found")
 	})
 }
 

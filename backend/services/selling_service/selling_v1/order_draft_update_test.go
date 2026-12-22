@@ -276,6 +276,7 @@ func TestOrderDraftUpdate_RejectsALineFromAnotherDraft(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_line_foreign")
 }
 
 func TestOrderDraftUpdate_CannotEditAColleaguesDraft(t *testing.T) {
@@ -291,4 +292,5 @@ func TestOrderDraftUpdate_CannotEditAColleaguesDraft(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_not_found")
 }

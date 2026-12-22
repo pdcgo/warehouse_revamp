@@ -54,7 +54,7 @@ func (s *Service) OrderDetail(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, orderNotFound()
 		}
 
 		return nil, dbError(err)

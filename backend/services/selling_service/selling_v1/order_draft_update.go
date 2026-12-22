@@ -65,11 +65,11 @@ func (s *Service) OrderDraftUpdate(
 	})
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, errDraftMissing)
+		return nil, draftNotFound()
 	}
 
 	if errors.Is(err, errDraftLineForeign) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errDraftLineForeign)
+		return nil, draftLineForeign()
 	}
 
 	if err != nil {

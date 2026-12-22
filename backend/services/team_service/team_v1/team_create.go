@@ -3,7 +3,6 @@ package team_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"connectrpc.com/connect"
@@ -75,8 +74,7 @@ func (s *Service) undoTeam(ctx context.Context, teamID uint64, grantErr error) e
 			)
 		}
 
-		return connect.NewError(connect.CodeOf(grantErr),
-			fmt.Errorf("the team was not created — its Owner was refused: %s", connectMessage(grantErr)))
+		return ownerRefused(grantErr)
 	}
 
 	// Soft-delete, never hard-delete: see above.
@@ -138,13 +136,12 @@ func (s *Service) createTeam(ctx context.Context, msg *teamv1.TeamCreateRequest)
 
 	typeText, err := teamTypeToText(teamType)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, teamTypeUnknown(err)
 	}
 
 	// The CHECK constraint would catch this, but a clear error beats a constraint violation.
 	if teamType == teamv1.TeamType_TEAM_TYPE_ROOT {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			errors.New("the root team is seeded, it cannot be created"))
+		return nil, rootNotCreated()
 	}
 
 	team := &team_service_models.Team{
@@ -175,7 +172,7 @@ func (s *Service) createTeam(ctx context.Context, msg *teamv1.TeamCreateRequest)
 
 		switch {
 		case errors.As(err, &taken):
-			return nil, codeTakenAnswer(taken)
+			return nil, codeTaken(taken)
 		case isUniqueViolation(err):
 			return nil, s.codeRaceAnswer(ctx, team.TeamCode, 0)
 		}

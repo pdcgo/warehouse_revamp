@@ -164,7 +164,9 @@ type ReturnedProblem struct {
 // sentence naming it — the count, who started it and when — which the refused cancel hands to the person as it came.
 type StockLock struct {
 	SessionID uint64
-	Reason    string
+	// RackCode is the rack the count holds, by its code — what the refusal's case names.
+	RackCode string
+	Reason   string
 }
 
 // pickLines turns an order's lines into the picker's terms. Deliberately a translation rather than a

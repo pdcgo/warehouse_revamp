@@ -82,6 +82,7 @@ func TestGrantRoot_RefusesASuspendedAccount(t *testing.T) {
 	db.Model(&user_service_models.User{}).Where("id = ?", citra).Update("is_suspended", true)
 
 	_, err := svc.GrantRoot(context.Background(), citra, "san")
+	wantRefusal(t, err, "root_needs_active_account")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("GrantRoot of a suspended account: %v, want FailedPrecondition", err)
 	}
@@ -99,6 +100,7 @@ func TestRevokeRoot_NeverTheLast(t *testing.T) {
 		Delete(&user_service_models.UserTeamRole{})
 
 	err := svc.RevokeRoot(ctx, 1, "san")
+	wantRefusal(t, err, "last_root")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("removing the only Root: %v, want refused", err)
 	}
@@ -125,6 +127,7 @@ func TestRevokeRoot_NeverTheLast(t *testing.T) {
 
 	// Not a Root at all.
 	err = svc.RevokeRoot(ctx, fajar, "san")
+	wantRefusal(t, err, "not_a_root")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("removing a non-Root: %v, want refused", err)
 	}

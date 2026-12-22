@@ -36,7 +36,7 @@ func (s *Service) iconOf(ctx context.Context, documentID string) (icon, error) {
 	if err != nil {
 		code := connect.CodeOf(err)
 		if code == connect.CodeNotFound || code == connect.CodeInvalidArgument {
-			return icon{}, connect.NewError(connect.CodeInvalidArgument, errNotAppIcon)
+			return icon{}, iconNotConfirmed()
 		}
 
 		return icon{}, internal(err)
@@ -72,11 +72,11 @@ func (s *Service) alreadyExists(ctx context.Context, newIcon icon, appID uint64)
 		}
 
 		if taken {
-			return connect.NewError(connect.CodeAlreadyExists, errIconTaken)
+			return iconTaken()
 		}
 	}
 
-	return connect.NewError(connect.CodeAlreadyExists, errNameTaken)
+	return appNameTaken()
 }
 
 // dropReplacedIcon deletes an icon's file once the app row that held it has COMMITTED without it (a replace or a

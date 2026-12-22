@@ -302,6 +302,7 @@ func TestOrderDraftPush_ABreakdownThatDoesNotAddUpIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
 	}
+	wantRefusal(t, err, "income_unbalanced")
 
 	for _, figure := range []string{"Rp 100.000", "Rp -10.500,25", "Rp 89.499,75", "Rp 89.500"} {
 		if !strings.Contains(err.Error(), figure) {
@@ -330,6 +331,7 @@ func TestOrderDraftPush_ABreakdownThatDoesNotAddUpIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("re-push code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
 	}
+	wantRefusal(t, err, "income_unbalanced")
 
 	wantStored(t, db, "order_drafts", id, 250_000, 237_654.5, otherLines())
 
@@ -365,6 +367,7 @@ func TestOrderDraftPush_TheCheckToleratesFloatDustOnly(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument for a total 0,0002 off", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "income_unbalanced")
 }
 
 // A LINE WITH NO WORDS — only spaces, which trimming would store as nothing — is refused like one that does not add up.
@@ -379,6 +382,7 @@ func TestOrderDraftPush_RefusesALineOfSpaces(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
 	}
+	wantRefusal(t, err, "income_name_blank")
 }
 
 // THE REQUEST'S OWN RULES, refused at validation before any handler: a subtotal of 0, a NaN amount, 51 lines, a line

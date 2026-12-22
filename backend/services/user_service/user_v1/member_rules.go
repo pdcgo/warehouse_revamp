@@ -2,7 +2,6 @@ package user_v1
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -133,8 +132,7 @@ func checkMemberWrite(caller callerReach, w memberWrite) error {
 	}
 
 	if w.next != role_basev1.Role_ROLE_UNSPECIFIED && !roleBelongsTo(w.next, w.teamType) {
-		return connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("%s is not a role of a %s team (every-role-has-a-code-name)", w.next, w.teamType))
+		return roleNotOfTeamType(w.next, w.teamType)
 	}
 
 	// Nobody changes or removes their own membership. Adding yourself to a team you are not in is
@@ -206,8 +204,7 @@ func (s *Service) teamTypeOf(ctx context.Context, teamID uint64) (teamv1.TeamTyp
 
 	team, found := teams[teamID]
 	if !found {
-		return teamv1.TeamType_TEAM_TYPE_UNSPECIFIED, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("cannot check team %d's type: it does not exist, or team_service is unreachable", teamID))
+		return teamv1.TeamType_TEAM_TYPE_UNSPECIFIED, teamTypeUnchecked(teamID)
 	}
 
 	return teamv1.TeamType(team.Type), nil
@@ -237,7 +234,7 @@ func lockMembership(tx *gorm.DB, userID, teamID uint64) (lockedMember, error) {
 	}
 
 	if len(people) == 0 {
-		return lockedMember{}, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
+		return lockedMember{}, userNotFound()
 	}
 
 	var row roleRow
@@ -284,13 +281,11 @@ type roleRow struct {
 // A suspended MEMBER keeps their membership and may still be changed or removed.
 func refuseSuspendedNewcomer(locked lockedMember) error {
 	if locked.role == role_basev1.Role_ROLE_UNSPECIFIED && locked.erased {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("an erased account joins no team (an-erased-account-is-final)"))
+		return erasedJoinsNoTeam()
 	}
 
 	if locked.role == role_basev1.Role_ROLE_UNSPECIFIED && locked.suspended {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("a suspended user cannot be added to a team (a-suspended-user-is-never-picked)"))
+		return suspendedNotAdded()
 	}
 
 	return nil

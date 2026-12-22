@@ -68,7 +68,7 @@ func (s *Service) TeamUpdate(
 	})
 	if err != nil {
 		if errors.Is(err, errTeamMissing) {
-			return nil, notFound()
+			return nil, teamNotFound()
 		}
 
 		return nil, dbError(err)

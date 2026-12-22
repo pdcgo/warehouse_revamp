@@ -2,7 +2,6 @@ package selling_v1
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -29,10 +28,7 @@ func (s *Service) ShopList(
 	filter := req.Msg.GetFilter()
 
 	if filter.GetNoPrimary() && filter.GetPrimaryUserId() > 0 {
-		return nil, connect.NewError(
-			connect.CodeInvalidArgument,
-			errors.New("a shop cannot both have this primary cs and have none — pick one filter"),
-		)
+		return nil, shopPrimaryFiltersClash()
 	}
 
 	query := s.db.

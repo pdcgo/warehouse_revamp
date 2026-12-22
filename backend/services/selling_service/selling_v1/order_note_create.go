@@ -43,7 +43,7 @@ func (s *Service) OrderNoteCreate(
 
 	note := strings.TrimSpace(req.Msg.GetNote())
 	if note == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errNoteBlank)
+		return nil, noteBlank()
 	}
 
 	var order selling_service_models.Order

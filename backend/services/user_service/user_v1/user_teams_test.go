@@ -117,6 +117,7 @@ func TestUserTeams_UnknownUserIsNotFound(t *testing.T) {
 		t.Fatal("UserTeams(unknown id) = nil error, want NotFound")
 	}
 
+	wantRefusal(t, err, "user_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("code = %v, want NotFound", connect.CodeOf(err))
 	}

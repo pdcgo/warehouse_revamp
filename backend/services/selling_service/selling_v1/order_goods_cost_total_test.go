@@ -310,10 +310,10 @@ func TestOrderGoodsCostTotal_RefusesABadWindow(t *testing.T) {
 	db := san_testdb.DB(t)
 	analytic := selling_v1.NewAnalytic(db, fakeTeamTypes{})
 
-	for _, w := range []struct{ name, from, to string }{
-		{"a from that is no day", "2026-02-31", "2026-03-31"},
-		{"a to that is no day", "2026-03-01", "2026-13-01"},
-		{"to before from", "2026-10-31", "2026-10-01"},
+	for _, w := range []struct{ name, from, to, refusal string }{
+		{"a from that is no day", "2026-02-31", "2026-03-31", "window_from_not_a_day"},
+		{"a to that is no day", "2026-03-01", "2026-13-01", "window_to_not_a_day"},
+		{"to before from", "2026-10-31", "2026-10-01", "window_backwards"},
 	} {
 		_, err := analytic.OrderGoodsCostTotal(context.Background(), connect.NewRequest(&sellingv1.OrderGoodsCostTotalRequest{
 			TeamId: 2, From: w.from, To: w.to,
@@ -322,6 +322,10 @@ func TestOrderGoodsCostTotal_RefusesABadWindow(t *testing.T) {
 		var cerr *connect.Error
 		if !errors.As(err, &cerr) || cerr.Code() != connect.CodeInvalidArgument {
 			t.Errorf("%s: err = %v, want InvalidArgument", w.name, err)
+
+			continue
 		}
+
+		wantRefusal(t, err, w.refusal)
 	}
 }

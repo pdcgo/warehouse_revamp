@@ -18,6 +18,7 @@ import type { OrderReturnAcceptRequest, OrderStatusChangeRequest } from "../src/
 import { OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
 import { orderDetailFor, orders, racks, teams } from "./fixtures";
 import { reprintLabelOf } from "./reprintLabelScenario";
+import { sellingRefusal } from "./refusalStub";
 import { returnWarehouseOf } from "./returnConfigurationStub";
 import { returnAcceptScenario } from "./sessionScenario";
 
@@ -110,6 +111,9 @@ export function readsOrder(order: { teamId: bigint; warehouseId: bigint; status:
 
 const teamName = (id: bigint) => teams.find((t) => t.id === id)?.name ?? `#${id}`;
 
+/** An order line's product as the server's refusals name it (selling_v1 lineLabel): its code and its name. */
+const lineProduct = (item: { productCode: string; name: string }) => `${item.productCode} ${item.name}`.trim();
+
 // ONLY THE RETURN WAREHOUSE ACCEPTS A RETURN (only-the-return-warehouse-accepts-a-return) — with its stock half: per line
 // the broken and missing units and the sound units' racks (return_decision.md). The order's selling team is refused: it
 // claims a return, never accepts one.
@@ -132,7 +136,7 @@ export function orderReturnAccept(req: OrderReturnAcceptRequest) {
   const found = orderDetailFor(req.orderId);
   const order = found && scenarioStatus(found);
   if (!order || !readsOrder(order, req.teamId)) {
-    throw new ConnectError("order not found", Code.NotFound);
+    throw sellingRefusal("order not found", Code.NotFound, { case: "orderNotFound", value: {} });
   }
 
   if (order.teamId === req.teamId && order.warehouseId !== req.teamId) {
@@ -140,42 +144,85 @@ export function orderReturnAccept(req: OrderReturnAcceptRequest) {
   }
 
   if (order.status === OrderStatus.RETURN_COMPLETED) {
-    throw new ConnectError("this return is already accepted", Code.FailedPrecondition);
+    throw sellingRefusal("this return is already accepted", Code.FailedPrecondition, { case: "returnAlreadyAccepted", value: {} });
   }
   if (order.status !== OrderStatus.RETURN) {
-    throw new ConnectError("only an order in return can be accepted", Code.FailedPrecondition);
+    const status = OrderStatus[order.status].toLowerCase();
+    throw sellingRefusal(`only an order in return can be accepted — this order is ${status}`, Code.FailedPrecondition, {
+      case: "returnNotClaimed",
+      value: { status },
+    });
   }
 
   const goesTo = returnWarehouseOf(order.teamId);
   if (goesTo === 0n) {
-    throw new ConnectError(`${teamName(order.teamId)} has no return warehouse`, Code.FailedPrecondition);
+    throw sellingRefusal(`${teamName(order.teamId)} has no return warehouse`, Code.FailedPrecondition, {
+      case: "returnNoReturnWarehouse",
+      value: {},
+    });
   }
   if (goesTo !== req.teamId) {
-    throw new ConnectError(`this return goes to ${teamName(goesTo)}`, Code.FailedPrecondition);
+    throw sellingRefusal(`this return goes to ${teamName(goesTo)}`, Code.FailedPrecondition, {
+      case: "returnElsewhere",
+      value: { warehouseId: goesTo, warehouseName: teamName(goesTo) },
+    });
   }
 
+  // Every line of the order, once — each refused as the server refuses it (selling_v1 countedReturnLines).
   const ids = req.lines.map((l) => l.orderItemId.toString());
-  if (new Set(ids).size !== ids.length || ids.length !== order.items.length) {
-    throw new ConnectError("every line of the order, once", Code.InvalidArgument);
+  const twice = req.lines.find((l, i) => ids.indexOf(l.orderItemId.toString()) !== i);
+  if (twice) {
+    throw sellingRefusal(`count every line of the order, once — order line ${twice.orderItemId} is counted twice`, Code.InvalidArgument, {
+      case: "returnLineCountedTwice",
+      value: { orderItemId: twice.orderItemId },
+    });
+  }
+  const uncounted = order.items.find((i) => !ids.includes(i.id.toString()));
+  if (uncounted) {
+    const product = lineProduct(uncounted);
+    throw sellingRefusal(`count every line of the order, once — ${product} is not counted`, Code.InvalidArgument, {
+      case: "returnLineNotCounted",
+      value: { orderItemId: uncounted.id, product },
+    });
   }
 
   for (const line of req.lines) {
     const item = order.items.find((i) => i.id === line.orderItemId);
-    if (!item) throw new ConnectError("a line that is not the order's", Code.InvalidArgument);
+    if (!item) {
+      throw sellingRefusal(`order line ${line.orderItemId} is not one of this order's lines`, Code.InvalidArgument, {
+        case: "returnLineForeign",
+        value: { orderItemId: line.orderItemId },
+      });
+    }
 
+    const product = lineProduct(item);
     const sound = item.quantity - line.broken - line.missing;
     if (sound < 0) {
-      throw new ConnectError(`${item.productCode}: broken and missing are more than the line`, Code.InvalidArgument);
+      throw sellingRefusal(
+        `${line.broken} broken and ${line.missing} missing of ${product}, but the order has ${item.quantity}`,
+        Code.InvalidArgument,
+        {
+          case: "returnLineOver",
+          value: { orderItemId: item.id, product, broken: line.broken, missing: line.missing, quantity: item.quantity },
+        },
+      );
     }
 
     const placed = line.placements.reduce((sum, p) => sum + p.quantity, 0);
     if (placed !== sound) {
-      throw new ConnectError(`${item.productCode}: the racks hold ${placed}, ${sound} are sound`, Code.InvalidArgument);
+      throw sellingRefusal(`${sound} sound units of ${product}, ${placed} on racks — every sound unit goes on a rack`, Code.InvalidArgument, {
+        case: "returnSoundOffRack",
+        value: { orderItemId: item.id, product, sound, placed: BigInt(placed) },
+      });
     }
 
     const rackIds = line.placements.map((p) => p.rackId.toString());
-    if (new Set(rackIds).size !== rackIds.length) {
-      throw new ConnectError(`${item.productCode}: a rack twice`, Code.InvalidArgument);
+    const rackTwice = line.placements.find((p, i) => rackIds.indexOf(p.rackId.toString()) !== i);
+    if (rackTwice) {
+      throw sellingRefusal(`${product} names rack ${rackTwice.rackId} twice — put each rack once`, Code.InvalidArgument, {
+        case: "returnRackTwice",
+        value: { orderItemId: item.id, product, rackId: rackTwice.rackId },
+      });
     }
     if (line.placements.some((p) => !racks.some((r) => r.id === p.rackId && r.warehouseId === req.teamId))) {
       throw new ConnectError(`${item.productCode}: a rack of another warehouse`, Code.InvalidArgument);

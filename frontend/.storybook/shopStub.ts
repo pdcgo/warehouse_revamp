@@ -36,6 +36,7 @@ import { Marketplace } from "../src/gen/warehouse/marketplace/v1/marketplace_pb"
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { ShopListStatus, ShopRowSort, ShopStatus } from "../src/gen/warehouse/selling/v1/selling_pb";
 import { shops as shopFixtures } from "./fixtures";
+import { sellingRefusal } from "./refusalStub";
 
 interface ShopRow {
   id: bigint;
@@ -76,7 +77,10 @@ function stubShopUrl(raw: string | undefined): string {
   const link = (raw ?? "").trim();
   if (link === "") return "";
   if ([...link].length > 500) {
-    throw new ConnectError("the shop's link is too long — up to 500 characters", Code.InvalidArgument);
+    throw sellingRefusal("the shop's link is too long — up to 500 characters", Code.InvalidArgument, {
+      case: "shopUrlTooLong",
+      value: {},
+    });
   }
   let host = "";
   try {
@@ -85,7 +89,10 @@ function stubShopUrl(raw: string | undefined): string {
     host = "";
   }
   if (host === "") {
-    throw new ConnectError("the shop's link must be a full address starting with http:// or https://", Code.InvalidArgument);
+    throw sellingRefusal("the shop's link must be a full address starting with http:// or https://", Code.InvalidArgument, {
+      case: "shopUrlNotALink",
+      value: {},
+    });
   }
   return link;
 }
@@ -126,7 +133,7 @@ const nowUnix = () => BigInt(Math.floor(Date.now() / 1000));
 
 function find(teamId: bigint, shopId: bigint): ShopRow {
   const row = ofTeam(teamId).find((r) => r.id === shopId);
-  if (!row) throw new ConnectError("shop not found", Code.NotFound);
+  if (!row) throw sellingRefusal("shop not found", Code.NotFound, { case: "shopNotFound", value: {} });
   return row;
 }
 
@@ -179,7 +186,10 @@ function selectShops(req: ListReq, anyStatus = false): ShopRow[] {
   const status = anyStatus ? ShopListStatus.ALL : (f.status ?? ShopListStatus.UNSPECIFIED);
   // A person and nobody at once cannot both hold — the server answers InvalidArgument.
   if (f.noPrimary && (f.primaryUserId ?? 0n) > 0n) {
-    throw new ConnectError("a shop cannot both have this primary cs and have none", Code.InvalidArgument);
+    throw sellingRefusal("a shop cannot both have this primary cs and have none — pick one filter", Code.InvalidArgument, {
+      case: "shopPrimaryFiltersClash",
+      value: {},
+    });
   }
   const by = req.sort?.s?.case === "shop" ? (req.sort.s.value as ShopRowSort) : ShopRowSort.UNSPECIFIED;
   const dir = req.sort?.sortType === CommonSortType.ASC ? 1 : -1;
@@ -287,7 +297,9 @@ export const shopService = {
     const url = req.url === undefined ? undefined : stubShopUrl(req.url);
     const shop = find(req.teamId, req.shopId);
     // A closed shop is locked until it is reopened (a-closed-shop-locks-all-but-its-grants).
-    if (isClosed(shop)) throw new ConnectError("the shop is closed — reopen the shop first", Code.FailedPrecondition);
+    if (isClosed(shop)) {
+      throw sellingRefusal("the shop is closed — reopen the shop first", Code.FailedPrecondition, { case: "shopClosedForEdit", value: {} });
+    }
     Object.assign(shop, { name: req.name, shopCode: req.shopCode, marketplace: req.marketplace, description: req.description });
     if (url !== undefined) shop.url = url;
     return { shop };
@@ -306,9 +318,10 @@ export const shopService = {
     if (!isClosed(shop)) return { shop };
     const holder = ofTeam(req.teamId).find((r) => r.id !== shop.id && !isClosed(r) && r.shopCode === shop.shopCode);
     if (holder) {
-      throw new ConnectError(
+      throw sellingRefusal(
         `${shop.name} cannot reopen: the open shop ${holder.name} holds the code ${shop.shopCode} — rename one, then reopen`,
         Code.FailedPrecondition,
+        { case: "shopCodeHeldOnReopen", value: { shopName: shop.name, shopCode: shop.shopCode, holderName: holder.name } },
       );
     }
     Object.assign(shop, { status: ShopStatus.OPEN, closedAtUnix: 0n });
@@ -345,7 +358,10 @@ export const shopService = {
   shopUserSetPrimary: (req: { teamId: bigint; shopId: bigint; userId: bigint }) => {
     const shop = find(req.teamId, req.shopId);
     if (!(grants.get(shop.id.toString()) ?? []).includes(req.userId)) {
-      throw new ConnectError("not granted", Code.FailedPrecondition);
+      throw sellingRefusal("this user has no access to the shop — grant it first", Code.FailedPrecondition, {
+        case: "shopUserNotGranted",
+        value: {},
+      });
     }
     shop.primaryUserId = req.userId;
     return { shop };

@@ -84,6 +84,7 @@ func TestUserErase_OnlyASuspendedAccount(t *testing.T) {
 	budi := insertUser(t, db, "erasebudi", "pw12345678")
 
 	_, err := svc.UserErase(asRoot(t, db), erase(budi))
+	wantRefusal(t, err, "erase_needs_suspend")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
@@ -118,6 +119,7 @@ func TestUserErase_UnknownIsNotFound(t *testing.T) {
 	svc := newService(t, db)
 
 	_, err := svc.UserErase(asRoot(t, db), erase(9_999_999))
+	wantRefusal(t, err, "user_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
@@ -160,6 +162,7 @@ func TestUserErase_AnErasedAccountIsFinal(t *testing.T) {
 	_, refused["a team"] = svc.TeamUserUpdate(root, add(sellTeam, gone, role_basev1.Role_ROLE_SELLING_CS))
 
 	for what, err := range refused {
+		wantTyped(t, err)
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Errorf("%s for an erased account: code = %v, want FailedPrecondition", what, connect.CodeOf(err))
 		}
@@ -192,6 +195,7 @@ func TestUserErase_ErasedUsernamesAreReserved(t *testing.T) {
 	_, err := svc.CreateUser(root, connect.NewRequest(&userv1.CreateUserRequest{
 		Username: "erased57", Password: "pw12345678", Name: "Squatter",
 	}))
+	wantRefusal(t, err, "username_reserved")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("creating erased57: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
@@ -200,6 +204,7 @@ func TestUserErase_ErasedUsernamesAreReserved(t *testing.T) {
 	rename := "erased12"
 
 	_, err = svc.UpdateUser(root, connect.NewRequest(&userv1.UpdateUserRequest{UserId: ani, Username: &rename}))
+	wantRefusal(t, err, "username_reserved")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("renaming to erased12: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}

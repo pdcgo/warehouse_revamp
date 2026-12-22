@@ -134,6 +134,7 @@ func TestShopUpdate_AClosedShopsLinkIsRefused(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "reopen the shop first") {
 			t.Fatalf("the link %q on a closed shop: %v, want FailedPrecondition, reopen the shop first", link, err)
 		}
+		wantRefusal(t, err, "shop_closed_for_edit")
 
 		if stored := storedShop(t, db, shop.GetId()); stored.URL != melatiLink {
 			t.Fatalf("a refused edit wrote the link: %q", stored.URL)
@@ -173,9 +174,16 @@ func TestShopURL_BadLinksAreRefused(t *testing.T) {
 	for why, link := range bad {
 		n++
 
+		want := "shop_url_not_a_link"
+		if why == "too long" {
+			want = "shop_url_too_long"
+		}
+
 		_, err = createShopWithLink(svc, "BAD-"+strings.Repeat("X", n), link)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("create, %s (%q): %v, want InvalidArgument", why, link, err)
+		} else {
+			wantRefusal(t, err, want)
 		}
 
 		var made int64
@@ -192,6 +200,8 @@ func TestShopURL_BadLinksAreRefused(t *testing.T) {
 		_, err = updateShopLink(svc, id, &sellingv1.ShopUpdateRequest{Url: proto.String(link)})
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("update, %s (%q): %v, want InvalidArgument", why, link, err)
+		} else {
+			wantRefusal(t, err, want)
 		}
 
 		if stored := storedShop(t, db, id); stored.URL != melatiLink {

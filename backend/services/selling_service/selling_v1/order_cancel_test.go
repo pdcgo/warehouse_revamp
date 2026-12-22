@@ -43,6 +43,7 @@ func TestOrder_CancelOnlyFromPending(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("cancelling a processed order = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "order_only_pending_cancels")
 
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PENDING, "platform cancelled")
 
@@ -73,6 +74,7 @@ func TestOrder_CancelAlreadyCancelled(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("re-cancel code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "order_already_cancelled")
 }
 
 // You cannot cancel another team's order — it reads as not-found and stays unchanged.
@@ -88,6 +90,7 @@ func TestOrder_CancelCrossTeam(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team cancel code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "order_not_found")
 
 	got, err := svc.OrderDetail(ctx, connect.NewRequest(&sellingv1.OrderDetailRequest{TeamId: 2, OrderId: id}))
 	if err != nil {

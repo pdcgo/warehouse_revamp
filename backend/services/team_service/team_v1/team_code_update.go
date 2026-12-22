@@ -44,7 +44,7 @@ func (s *Service) TeamCodeUpdate(
 
 	code := strings.TrimSpace(req.Msg.GetTeamCode())
 	if code == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errBlankTeamCode)
+		return nil, codeBlank()
 	}
 
 	if s.recomposer == nil {
@@ -162,13 +162,13 @@ func (s *Service) teamCodeErr(ctx context.Context, err error, code string, teamI
 
 	switch {
 	case errors.As(err, &taken):
-		return codeTakenAnswer(taken)
+		return codeTaken(taken)
 	case errors.Is(err, errTeamMissing):
-		return notFound()
+		return teamNotFound()
 	case errors.Is(err, errNotSellingTeam):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return codeNotSelling(err)
 	case errors.Is(err, ErrProductCodeClash):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return productCodeClash(err)
 	case isUniqueViolation(err):
 		return s.codeRaceAnswer(ctx, code, teamID)
 	}

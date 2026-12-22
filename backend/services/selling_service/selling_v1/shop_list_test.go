@@ -137,6 +137,7 @@ func TestShopList_PrimaryAndNoPrimaryTogetherIsInvalid(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_primary_filters_clash")
 }
 
 // THE STATUS FILTER (a-shop-is-closed-never-deleted, the-close-shop-prototype-is-accepted): open by default, closed by

@@ -183,6 +183,7 @@ func TestOrderCreateFromDraft_TheSameDraftCannotBecomeTwoOrders(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("second OrderCreate code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_not_found")
 
 	if n := countOrders(t, db); n != 1 {
 		t.Fatalf("%d orders written from one draft, want 1", n)
@@ -305,6 +306,7 @@ func TestOrderCreateFromDraft_CannotFinishAColleaguesDraft(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_not_found")
 
 	if n := countOrders(t, db); n != 0 {
 		t.Fatalf("%d orders written for a colleague's draft, want none", n)

@@ -189,6 +189,7 @@ func TestTeamMarks_SellingTeamsOnly(t *testing.T) {
 			for kind, id := range targets {
 				for _, on := range []bool{true, false} {
 					_, _, err := mark.set(svc, id, on)
+					wantRefusal(t, err, "mark_not_selling")
 					if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 						t.Errorf("%s team, mark %v: %v, want FailedPrecondition", kind, on, err)
 					}
@@ -218,6 +219,7 @@ func TestTeamMarks_UnknownOrDeletedTeamIsNotFound(t *testing.T) {
 
 			for name, id := range map[string]uint64{"unknown": 987_654_321, "deleted": gone} {
 				_, _, err := mark.set(svc, id, true)
+				wantRefusal(t, err, "team_not_found")
 				if connect.CodeOf(err) != connect.CodeNotFound {
 					t.Errorf("%s team: %v, want NotFound", name, err)
 				}

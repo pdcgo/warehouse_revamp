@@ -71,11 +71,13 @@ func TestAppUpdate_ATickTakenOffHoldsFromTheNextRead(t *testing.T) {
 		TeamId: sellingTeam, AppId: app.GetId(), Page: &commonv1.CommonPagination{Page: 1, Limit: 20},
 	}))
 	wantCode(t, "the history after the tick went", err, connect.CodeNotFound)
+	wantRefusal(t, err, "app_not_found")
 
 	_, err = w.svc.AppVersionDownloadUrl(seller, connect.NewRequest(&appv1.AppVersionDownloadUrlRequest{
 		TeamId: sellingTeam, VersionId: version.GetId(),
 	}))
 	wantCode(t, "a new link after the tick went", err, connect.CodeNotFound)
+	wantRefusal(t, err, "version_not_found")
 
 	warehouse := as(241_021, warehouseTeam, role_basev1.Role_ROLE_WAREHOUSE_STAFF)
 	if len(w.list(t, warehouse, "").GetItems()) != 1 {

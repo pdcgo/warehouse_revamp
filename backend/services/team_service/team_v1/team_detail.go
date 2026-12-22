@@ -28,7 +28,7 @@ func (s *Service) TeamDetail(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, teamNotFound()
 		}
 
 		return nil, dbError(err)

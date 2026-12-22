@@ -4,7 +4,7 @@ import { Table } from "@chakra-ui/react";
 import { expect, within } from "storybook/test";
 
 import { rpcError } from "./rpcError";
-import { categoryRefusal, productRefusal } from "../../.storybook/refusalStub";
+import { categoryRefusal, productRefusal, sellingRefusal } from "../../.storybook/refusalStub";
 
 // HOW A SERVER ERROR READS (api/rpcError.ts) — the one function every screen says a failed call through. The Connect
 // code in brackets is never shown; a typed refusal (a `<Service>Error` detail) reads its case in the person's language;
@@ -57,6 +57,39 @@ const CASES: { id: string; err: unknown }[] = [
       case: "categoryDeleted",
       value: { categoryId: 7n },
     }),
+  },
+  // selling_service's: money said as the app says money, a team and a shop by their names, a count by its number.
+  {
+    id: "typed-credit-limit",
+    err: sellingRefusal(
+      "credit limit reached with Gudang Barat: Rp 100.000 owed of a Rp 100.000 limit — settle before ordering again",
+      Code.FailedPrecondition,
+      { case: "creditLimitReached", value: { creditorTeamId: 4n, creditorName: "Gudang Barat", debt: 100_000, limit: 100_000 } },
+    ),
+  },
+  {
+    id: "typed-code-held",
+    err: sellingRefusal(
+      "Toko Lama cannot reopen: the open shop Toko Baru holds the code TL1 — rename one, then reopen",
+      Code.FailedPrecondition,
+      { case: "shopCodeHeldOnReopen", value: { shopName: "Toko Lama", shopCode: "TL1", holderName: "Toko Baru" } },
+    ),
+  },
+  {
+    id: "typed-code-held-unnamed",
+    err: sellingRefusal(
+      "Toko Lama cannot reopen: an open shop of the team holds the code TL1 — rename one, then reopen",
+      Code.FailedPrecondition,
+      { case: "shopCodeHeldOnReopen", value: { shopName: "Toko Lama", shopCode: "TL1", holderName: "" } },
+    ),
+  },
+  {
+    id: "typed-stock-counted",
+    err: sellingRefusal(
+      "product 42 on rack A-01-03 is being counted — count #12, started by heri at 2026-12-22 10:15 WIB; it is released when the count is finalized or cancelled",
+      Code.FailedPrecondition,
+      { case: "orderStockCounted", value: { countId: 12n, rackCode: "A-01-03" } },
+    ),
   },
   // A wrapper with no case this app knows (a newer server): the server's sentence, as for an untyped refusal.
   {
@@ -128,6 +161,18 @@ export const EveryCode: Story = {
     await expect(said("typed-has-product")).toHaveTextContent(/^This category still holds 1 product — file it under another category first\.$/);
     await expect(said("typed-product-named")).toHaveTextContent(/^Gula Aren is locked by its owner and cannot be added\.$/);
     await expect(said("typed-category-deleted")).toHaveTextContent(/^This category was deleted — pick another\.$/);
+    await expect(said("typed-credit-limit")).toHaveTextContent(
+      /^Credit limit with Gudang Barat reached: Rp 100\.000 owed of a Rp 100\.000 limit — settle before ordering again\.$/,
+    );
+    await expect(said("typed-code-held")).toHaveTextContent(
+      /^Toko Lama cannot reopen: the open shop Toko Baru holds the code TL1 — rename one, then reopen\.$/,
+    );
+    await expect(said("typed-code-held-unnamed")).toHaveTextContent(
+      /^Toko Lama cannot reopen: an open shop of the team holds the code TL1 — rename one, then reopen\.$/,
+    );
+    await expect(said("typed-stock-counted")).toHaveTextContent(
+      /^Stock count #12 is counting this order's stock on A-01-03 — cancel it once the count is finalized or cancelled\.$/,
+    );
     await expect(said("typed-unknown-case")).toHaveTextContent(/^a newer refusal this app does not know yet$/);
 
     // No line anywhere carries a bracketed code.

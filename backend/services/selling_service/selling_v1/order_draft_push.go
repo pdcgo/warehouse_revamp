@@ -49,7 +49,7 @@ func (s *Service) OrderDraftPush(
 	// platform_total is. The app runs the same check first and pushes without it when it fails, so no draft is lost.
 	err = incomeBreakdownError(req.Msg.GetIncomeBreakdown())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	// A draft pushed onto a shop is a write on it (a-write-needs-a-grant-or-a-manager): the app's login needs a grant

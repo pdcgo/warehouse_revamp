@@ -208,12 +208,12 @@ func ticksOf(showTo []teamv1.TeamType) (root, selling, warehouse bool, err error
 		case teamv1.TeamType_TEAM_TYPE_WAREHOUSE:
 			warehouse = true
 		default:
-			return false, false, false, connect.NewError(connect.CodeInvalidArgument, errNoTick)
+			return false, false, false, appNoTick()
 		}
 	}
 
 	if !root && !selling && !warehouse {
-		return false, false, false, connect.NewError(connect.CodeInvalidArgument, errNoTick)
+		return false, false, false, appNoTick()
 	}
 
 	return root, selling, warehouse, nil

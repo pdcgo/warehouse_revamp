@@ -34,6 +34,7 @@ import { downloadName } from "../src/pages/apps/limits";
 import { appScenario, resetAppScenario } from "./appScenario";
 import type { AppFileUpload, AppIconUpload, AppSeed, AppSeedVersion, AppWriteAsk } from "./appScenario";
 import { teams } from "./fixtures";
+import { appRefusal } from "./refusalStub";
 import { ADMIN_TEAM, sessionScenario } from "./sessionScenario";
 
 const ROOT_TEAM = 1n;
@@ -66,7 +67,10 @@ const denied = () => new ConnectError("permission denied", Code.PermissionDenied
 
 /** A built-in connector — no versions, never deleted. */
 const builtIn = (app: AppSeed) => app.kind === AppKind.CONNECTOR;
-const notOnConnector = () => new ConnectError("a built-in app has no versions and is never deleted", Code.FailedPrecondition);
+// A refusal app_service types (each-service-declares-its-refusals-as-one-error-oneof): its sentence and case.
+const connectorKept = () => appRefusal("a built-in app is never deleted", Code.FailedPrecondition, { case: "connectorKept", value: {} });
+const connectorNoVersions = () =>
+  appRefusal("a built-in app has no versions", Code.FailedPrecondition, { case: "connectorNoVersions", value: {} });
 
 /**
  * What the scoped team sees: `all` (Root in the root team), else the apps ticked for its type that have a version — a
@@ -138,9 +142,14 @@ const storedUsage = (usage: string) => (usage.trim() === "" ? "" : usage);
 /** The icon a write names: a confirmed APP_ICON of the root team, not another app's. */
 function iconFor(documentId: string, self: bigint | undefined): AppIconUpload {
   const icon = appScenario.icons.find((i) => i.documentId === documentId && i.teamId === ROOT_TEAM);
-  if (!icon || appScenario.refuseIcon) throw invalid("the icon is not a confirmed app icon of the root team — upload it again");
+  if (!icon || appScenario.refuseIcon) {
+    throw appRefusal("the icon is not a confirmed app icon of the root team — upload it again", Code.InvalidArgument, {
+      case: "iconNotConfirmed",
+      value: {},
+    });
+  }
   if (appScenario.apps.some((a) => a.id !== self && a.iconDocumentId === documentId)) {
-    throw new ConnectError("another app already has this icon", Code.AlreadyExists);
+    throw appRefusal("this icon is already another app's", Code.AlreadyExists, { case: "iconTaken", value: {} });
   }
 
   return icon;
@@ -168,7 +177,8 @@ function paged<T>(rows: T[], page: { page: number; limit: number } | undefined) 
   };
 }
 
-const appNotFound = () => new ConnectError("app not found", Code.NotFound);
+const appNotFound = () => appRefusal("app not found", Code.NotFound, { case: "appNotFound", value: {} });
+const versionNotFound = () => appRefusal("app version not found", Code.NotFound, { case: "versionNotFound", value: {} });
 
 function shownApp(teamId: bigint, appId: bigint): AppSeed {
   const app = appScenario.apps.find((a) => a.id === appId);
@@ -217,7 +227,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
   appVersionDownloadUrl: (req) => {
     appScenario.downloadAsks.push(req.versionId);
     const found = findVersion(req.versionId);
-    if (!found || !viewOf(req.teamId)(found.app)) throw new ConnectError("version not found", Code.NotFound);
+    if (!found || !viewOf(req.teamId)(found.app)) throw versionNotFound();
     const name = downloadName(found.app.name, found.version.version, found.version.filename);
 
     return { url: `https://example.invalid/apps/${encodeURIComponent(name)}`, expiresAtUnix: now() + 15n * 60n };
@@ -229,7 +239,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     checkCaps(req);
     const name = req.name.trim();
     if (appScenario.apps.some((a) => same(a.name, name))) {
-      throw new ConnectError("another app already has this name", Code.AlreadyExists);
+      throw appRefusal("another app already has this name", Code.AlreadyExists, { case: "nameTaken", value: {} });
     }
     const icon = req.iconDocumentId === undefined ? undefined : iconFor(req.iconDocumentId, undefined);
     const app: AppSeed = {
@@ -252,12 +262,14 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     onlyRoot();
     appScenario.updates.push({ ...asked(req), appId: req.appId });
     checkCaps(req);
-    if (req.iconDocumentId !== undefined && req.removeIcon) throw invalid("icon_document_id and remove_icon together");
+    if (req.iconDocumentId !== undefined && req.removeIcon) {
+      throw appRefusal("an update either replaces the icon or removes it, not both", Code.InvalidArgument, { case: "iconBothWays", value: {} });
+    }
     const app = appScenario.apps.find((a) => a.id === req.appId);
     if (!app) throw appNotFound();
     const name = req.name.trim();
     if (appScenario.apps.some((a) => a.id !== app.id && same(a.name, name))) {
-      throw new ConnectError("another app already has this name", Code.AlreadyExists);
+      throw appRefusal("another app already has this name", Code.AlreadyExists, { case: "nameTaken", value: {} });
     }
     // The icon three ways — every check before anything is written.
     const icon =
@@ -282,7 +294,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     onlyRoot();
     const app = appScenario.apps.find((a) => a.id === req.appId);
     if (!app) throw appNotFound();
-    if (builtIn(app)) throw notOnConnector();
+    if (builtIn(app)) throw connectorKept();
     appScenario.apps = appScenario.apps.filter((a) => a.id !== req.appId);
 
     return {};
@@ -293,14 +305,17 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     appScenario.versionCreates.push({ appId: req.appId, version: req.version, note: req.note, documentId: req.documentId });
     const file = appScenario.files.find((f) => f.documentId === req.documentId && f.teamId === ROOT_TEAM);
     if (!file || appScenario.refuseFile) {
-      throw new ConnectError("the file is not a confirmed app file of the root team — upload it again", Code.InvalidArgument);
+      throw appRefusal("the file is not a confirmed app file of the root team — upload it again", Code.InvalidArgument, {
+        case: "fileNotConfirmed",
+        value: {},
+      });
     }
     const app = appScenario.apps.find((a) => a.id === req.appId);
     if (!app) throw appNotFound();
-    if (builtIn(app)) throw notOnConnector();
+    if (builtIn(app)) throw connectorNoVersions();
     const version = req.version.trim();
     if (app.versions.some((v) => same(v.version, version))) {
-      throw new ConnectError("the app already has this version", Code.AlreadyExists);
+      throw appRefusal("the app already has this version", Code.AlreadyExists, { case: "versionTaken", value: {} });
     }
     const row: AppSeedVersion = {
       id: seq++,
@@ -320,7 +335,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
   appVersionDelete: (req) => {
     onlyRoot();
     const found = findVersion(req.versionId);
-    if (!found) throw new ConnectError("version not found", Code.NotFound);
+    if (!found) throw versionNotFound();
     found.app.versions = found.app.versions.filter((v) => v.id !== req.versionId);
 
     return {};

@@ -73,11 +73,13 @@ const orderTagOrder = "(order_tags.type = 'system') DESC, lower(order_tags.name)
 func orderTagErr(err error) error {
 	switch {
 	case errors.Is(err, errOrderTagMissing):
-		return connect.NewError(connect.CodeNotFound, errOrderTagMissing)
-	case errors.Is(err, errOrderTagNameEmpty), errors.Is(err, errOrderTagNotSystem):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return orderTagNotFound()
+	case errors.Is(err, errOrderTagNameEmpty):
+		return orderTagNameEmpty(err)
+	case errors.Is(err, errOrderTagNotSystem):
+		return orderTagNotSystem(err)
 	case errors.Is(err, errOrderTagNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return orderTagNameTaken(err)
 	case errors.Is(err, errOrderTagSystemAdmin):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	default:

@@ -54,7 +54,7 @@ func (s *Service) OrderReceiptUpdate(
 	req *connect.Request[sellingv1.OrderReceiptUpdateRequest],
 ) (*connect.Response[sellingv1.OrderReceiptUpdateResponse], error) {
 	if req.Msg.ReceiptCode == nil && req.Msg.Receipt == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errReceiptNothingAsked)
+		return nil, receiptNothingAsked()
 	}
 
 	var order selling_service_models.Order
@@ -140,7 +140,7 @@ func (s *Service) OrderReceiptUpdate(
 	})
 	if err != nil {
 		if errors.Is(err, errReceiptFrozen) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, receiptFrozen(err)
 		}
 
 		return nil, mapOrderErr(err)

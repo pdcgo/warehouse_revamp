@@ -184,7 +184,9 @@ the code (`refusalOf(t, err).GetHasProducts()` in the service's `refusals_test.g
 
 **3. The guard** — [`san_refusal`'s guard test](../../backend/pkgs/san_refusal/guard_test.go) fails when a service in
 its `typed` list sends a refusal code as a bare `connect.NewError` (or with a code it cannot read). A service joins the
-list in the change that converts its last refusal. `go test ./backend/pkgs/san_refusal/` names each site.
+list in the change that converts its last refusal. `go test ./backend/pkgs/san_refusal/` names each site. A bare
+refusal another sweep card owns sits in the guard's `exempt` list (its file and function → that card); an exemption
+that matches no bare refusal fails, so the card that types the site drops its line.
 
 **4. The frontend** — [`rpcError`](../../frontend/src/api/rpcError.ts) asks the readers in
 [`api/serviceError/`](../../frontend/src/api/serviceError/index.ts): each finds its service's wrapper

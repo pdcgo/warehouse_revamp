@@ -258,6 +258,7 @@ func TestOrderMetricData_EachReaderReadsItsOwn(t *testing.T) {
 
 	_, err := metricSearch(analytic, testWarehouse, analytic_basev1.GroupType_GROUP_TYPE_SHOP, metricCreated, "created_total")
 	wantCode(t, err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "metric_money_hidden")
 
 	byCount, err := metricSearch(analytic, testWarehouse, analytic_basev1.GroupType_GROUP_TYPE_TEAM, metricCreated, "created_count")
 	if err != nil || len(byCount.GetKeys().GetIds().GetIds()) != 1 || byCount.GetKeys().GetIds().GetIds()[0] != 2 {

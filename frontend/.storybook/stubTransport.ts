@@ -25,6 +25,7 @@ import { ProductService, ProductStatus } from "../src/gen/warehouse/product/v1/p
 import { BundleService } from "../src/gen/warehouse/product/v1/bundle_pb";
 import { productsNow } from "./productScenario";
 import { bundleService } from "./bundleStub";
+import { sellingRefusal } from "./refusalStub";
 import { SupplierService } from "../src/gen/warehouse/supplier/v1/supplier_pb";
 import { SupplierChannelService } from "../src/gen/warehouse/supplier/v1/supplier_channel_pb";
 import { SupplierAnalyticService } from "../src/gen/warehouse/supplier/v1/supplier_analytic_pb";
@@ -487,11 +488,14 @@ export function resetOrderNotes() {
 
 // AN ORDER'S TWO SIDES — the selling team that placed it and the warehouse that ships it — are the ones that tag it
 // (the-order-tags-prototype-is-accepted); any other caller, a return warehouse that does not ship it included, is
+/** selling_service's order_not_found, as the server refuses a missing order (or one that is not the caller's). */
+const orderNotFound = () => sellingRefusal("order not found", Code.NotFound, { case: "orderNotFound", value: {} });
+
 // NotFound, as the server's `id = ? AND (team_id = ? OR warehouse_id = ?)`.
 function onOrderSide(teamId: bigint, orderId: bigint) {
   const order = orderDetailFor(orderId);
   if (!order || (order.teamId !== teamId && order.warehouseId !== teamId)) {
-    throw new ConnectError("order not found", Code.NotFound);
+    throw orderNotFound();
   }
 }
 
@@ -514,7 +518,10 @@ function refuseOrderKeyIfUsed(key: string) {
   }
 
   if (key.startsWith("order:")) {
-    throw new ConnectError('an idempotency key must not start with "order:" — that shape is reserved', Code.InvalidArgument);
+    throw sellingRefusal('an idempotency key must not start with "order:" — that shape is reserved', Code.InvalidArgument, {
+      case: "orderKeyReserved",
+      value: {},
+    });
   }
 
   if (orderKeyScenario.used.includes(key)) {
@@ -1999,10 +2006,10 @@ export const transport = createRouterTransport(({ service }) => {
     // they are picking.
     orderDetail: (req) => {
       const order = orderDetailFor(req.orderId);
-      if (!order) throw new ConnectError("order not found", Code.NotFound);
+      if (!order) throw orderNotFound();
 
       if (!readsOrder(scenarioStatus(order), req.teamId)) {
-        throw new ConnectError("order not found", Code.NotFound);
+        throw orderNotFound();
       }
 
       // Every row, the notes a story wrote included — the server returns them in one `timeline_logs`.
@@ -2112,7 +2119,7 @@ export const transport = createRouterTransport(({ service }) => {
             ? OrderTimelineFrom.WAREHOUSE
             : undefined;
 
-      if (!order || from === undefined) throw new ConnectError("order not found", Code.NotFound);
+      if (!order || from === undefined) throw orderNotFound();
 
       const note = req.note.trim();
       if (note.length < 1 || note.length > 500) {
@@ -2138,7 +2145,7 @@ export const transport = createRouterTransport(({ service }) => {
     // comes back as it was.
     orderReceiptUpdate: (req) => {
       const order = orderDetailFor(req.orderId);
-      if (!order || order.teamId !== req.teamId) throw new ConnectError("order not found", Code.NotFound);
+      if (!order || order.teamId !== req.teamId) throw orderNotFound();
 
       receiptUpdateScenario.last = { orderId: req.orderId, receiptCode: req.receiptCode, documentId: req.receipt?.documentId };
 
@@ -2394,7 +2401,7 @@ export const transport = createRouterTransport(({ service }) => {
     orderDraftDetail: (req) => {
       const draft = orderDraftDetailFor(req.draftId);
       if (!draft || draft.teamId !== req.teamId) {
-        throw new ConnectError("draft not found", Code.NotFound);
+        throw sellingRefusal("draft not found", Code.NotFound, { case: "draftNotFound", value: {} });
       }
 
       return { draft };

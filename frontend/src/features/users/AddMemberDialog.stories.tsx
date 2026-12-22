@@ -5,6 +5,7 @@ import { asTeam } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import i18n from "../../i18n/config";
 import { AddMemberDialog } from "./AddMemberDialog";
 
 // The Add Member search popup — docs/business/user/context_decision.md#a-member-is-found-in-a-search-popup.
@@ -191,7 +192,7 @@ export const APhoneAlreadyTakenOffersThatPerson: Story = {
     await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "+62 812 3456 7890", { delay: 20 });
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
 
-    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("already another account's"));
+    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent(i18n.t("serviceError.user.phoneTaken")));
 
     await userEvent.click(within(dialog).getByTestId("add-member-find-taken"));
     await waitFor(() => expect(within(dialog).getByTestId("add-member-result-dewi")).toBeInTheDocument(), { timeout: 4000 });
@@ -209,7 +210,7 @@ export const WhatIsNotAPhoneIsRefused: Story = {
     await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0811", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
 
-    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("8 to 15 digits"));
+    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent(i18n.t("serviceError.user.phoneDigitCount")));
     await expect(within(dialog).queryByTestId("add-member-find-taken")).toBeNull();
   },
 };
@@ -321,7 +322,7 @@ export const ASellingOwnerIsOfferedFindThatPerson: Story = {
     await userEvent.type(within(dialog).getByTestId("add-member-new-phone"), "0812 9876 1234", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-add-member"));
 
-    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("already another account's"));
+    await waitFor(() => expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent(i18n.t("serviceError.user.phoneTaken")));
     await expect(within(dialog).getByTestId("add-member-find-taken")).toHaveTextContent("Find That Person");
   },
 };

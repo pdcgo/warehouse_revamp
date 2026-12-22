@@ -53,6 +53,7 @@ func TestShopCreate_DuplicateCodeRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_code_taken")
 }
 
 // The same code is fine in a DIFFERENT team.

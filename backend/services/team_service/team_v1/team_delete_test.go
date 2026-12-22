@@ -36,6 +36,7 @@ func TestTeamDelete_RootRefused(t *testing.T) {
 	svc := newService(db)
 
 	_, err := svc.TeamDelete(context.Background(), connect.NewRequest(&teamv1.TeamDeleteRequest{TeamId: 1}))
+	wantRefusal(t, err, "root_not_deleted")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument — the root team cannot be deleted", connect.CodeOf(err))
 	}
@@ -46,6 +47,7 @@ func TestTeamDelete_MissingIsNotFound(t *testing.T) {
 	svc := newService(db)
 
 	_, err := svc.TeamDelete(context.Background(), connect.NewRequest(&teamv1.TeamDeleteRequest{TeamId: 9_999_999}))
+	wantRefusal(t, err, "team_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}

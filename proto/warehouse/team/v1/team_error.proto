@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package warehouse.team.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1;teamv1";
+
+// HOW team_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one TeamServiceError as the error's detail,
+// set by team_v1/refusals.go — one helper per case. The frontend says the case in id / en from `serviceError.team.<case>`
+// (frontend/src/api/serviceError/team.ts); the error's own message stays the English sentence, for logs and for a reader
+// that does not know the case. A case carries the facts its sentence uses — a name beside an id when the sentence names
+// the thing, never a bare id.
+message TeamServiceError {
+  oneof err {
+    TeamNotFoundError team_not_found = 1;
+    // A code another team holds now, or held once (a team code once used is never given to another team) — the
+    // standalone TeamCodeTaken detail of before, folded in. Settings' *Kode tim* and Edit Team say it in place.
+    TeamCodeTakenError code_taken = 2;
+    // A code the unique index refused when the team holding it could not be named.
+    TeamCodeExistsError code_exists = 3;
+    TeamCodeBlankError code_blank = 4;
+    TeamCodeNotSellingError code_not_selling = 5;
+    ProductCodeClashError product_code_clash = 6;
+    TeamTypeUnknownError team_type_unknown = 7;
+    RootTeamNotCreatedError root_not_created = 8;
+    RootTeamNotDeletedError root_not_deleted = 9;
+    TeamMarkNotSellingError mark_not_selling = 10;
+    // TeamCreate's Owner refused by user_service: the team is not created. The error also carries user_service's own
+    // UserServiceError detail when that refusal was typed — the screen says it as the reason.
+    TeamOwnerRefusedError owner_refused = 11;
+  }
+}
+
+// NotFound — the team asked for is not there, or was deleted.
+message TeamNotFoundError {}
+
+// AlreadyExists — a TeamCodeUpdate or TeamCreate whose code another team holds now, or held once. It names that team for
+// the refusal's words (*SL-01 sudah ada — dipakai Toko Melati*).
+message TeamCodeTakenError {
+  string team_code = 1;
+  string team_name = 2;
+  // true: the team held it once and has another code now.
+  bool former = 3;
+}
+
+// AlreadyExists — the code is taken (a unique index refused the write), its holder not read.
+message TeamCodeExistsError {}
+
+// InvalidArgument — the team code is blank.
+message TeamCodeBlankError {}
+
+// FailedPrecondition — only a selling team's code is changed: no product is composed from any other team's code.
+message TeamCodeNotSellingError {}
+
+// AlreadyExists — the code change would give one of the team's products a code another product already carries (a team
+// code with a dash: AB + C-1 and AB-C + 1 compose alike). The whole change is refused.
+message ProductCodeClashError {
+  // The product's code now, and the code it would take — empty when another product took a new code while the change ran.
+  string product_code = 1;
+  string new_code = 2;
+}
+
+// InvalidArgument — a team type that is not one of the four.
+message TeamTypeUnknownError {}
+
+// InvalidArgument — the root team is seeded, never created.
+message RootTeamNotCreatedError {}
+
+// InvalidArgument — the root team is never deleted.
+message RootTeamNotDeletedError {}
+
+// FailedPrecondition — only a selling team carries this mark: it owns the products the mark is about.
+message TeamMarkNotSellingError {}
+
+// The code user_service refused the Owner with (InvalidArgument, NotFound, FailedPrecondition, PermissionDenied,
+// Unauthenticated) — the team was not created.
+message TeamOwnerRefusedError {
+  // user_service's own sentence, for a refusal it did not type (a permission refusal): the screen's reason then.
+  string reason = 1;
+}

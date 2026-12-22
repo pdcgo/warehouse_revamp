@@ -56,13 +56,14 @@ func mergeOrderLines(items []*sellingv1.OrderItem) ([]*sellingv1.OrderItem, erro
 
 		disagreement := lineDisagreement(line, item)
 		if disagreement != "" {
-			return nil, fmt.Errorf("%w — product %d: %s; an order keeps one line per product, so they must agree",
-				errOrderLinesDisagree, item.GetProductId(), disagreement)
+			return nil, orderLinesDisagree(item, fmt.Errorf(
+				"%w — product %d: %s; an order keeps one line per product, so they must agree",
+				errOrderLinesDisagree, item.GetProductId(), disagreement))
 		}
 
 		quantity := uint64(line.GetQuantity()) + uint64(item.GetQuantity())
 		if quantity > math.MaxUint32 {
-			return nil, fmt.Errorf("%w — product %d", errOrderLineTooMany, item.GetProductId())
+			return nil, orderLineTooMany(item, fmt.Errorf("%w — product %d", errOrderLineTooMany, item.GetProductId()))
 		}
 
 		line.Quantity = uint32(quantity)

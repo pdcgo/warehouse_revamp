@@ -2,7 +2,6 @@ package user_v1
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strconv"
 	"time"
@@ -61,7 +60,7 @@ func (s *Service) TeamUserUpdate(
 		}
 
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("no action given"))
+		return nil, memberActionMissing()
 	}
 
 	// INVALIDATE THE AFFECTED USER'S CACHED ROLES.

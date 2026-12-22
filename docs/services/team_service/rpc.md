@@ -61,8 +61,8 @@ sequenceDiagram
 
 Code: `backend/services/team_service/team_v1/team_create.go`.
 
-A code another team **once held** is refused like a held one (`team_former_codes`, below): AlreadyExists with a
-`TeamCodeTaken` detail naming that team.
+A code another team **once held** is refused like a held one (`team_former_codes`, below): AlreadyExists with
+`TeamServiceError.code_taken` as its detail, naming that team.
 
 ## TeamCodeUpdate — one transaction across team_service and product_service (built 2026-11-27, backlog #149)
 
@@ -76,7 +76,7 @@ and admin roles, and only a selling team's code composes product codes.
 | who (proto policy) | Root, Administrator, the team's Selling Owner and Selling Admin (`team_id` `use_scope`) |
 | a warehouse, admin or root team | FailedPrecondition — no product is composed from its code |
 | a blank code | InvalidArgument (trimmed first); the code it has → `changed` false, nothing written |
-| a code another team holds, or ever held | AlreadyExists with `TeamCodeTaken { team_code, team_name, former }` — the screen says *SL-01 sudah ada — dipakai Toko Melati*. The team's OWN former code may be taken back |
+| a code another team holds, or ever held | AlreadyExists with `TeamServiceError.code_taken { team_code, team_name, former }` — the screen says *SL-01 sudah ada — dipakai Toko Melati*. The team's OWN former code may be taken back |
 | the answer | the team, `changed`, `products_recomposed`, `products_tagged` (stock on a shelf somewhere), `products_left_alone` + the first 20 `left_alone_codes` (rows not under `<old>-`) |
 
 ```mermaid
@@ -136,7 +136,7 @@ The four-line confirm Settings' *Kode tim* card and root's Edit Team open before
 *the confirm* and *refused*) reads its figures here — when **Save** opens it, never on a page load. A `NO_SIDE_EFFECTS`
 read with `TeamCodeUpdate`'s policy and scope (whoever may change the code may ask first; a monitor passes it as a read).
 No transaction, no lock: a snapshot — another team may still take the code before Change Code, and then the write's
-`TeamCodeTaken` detail says so.
+`TeamServiceError.code_taken` says so.
 
 | | |
 | --- | --- |

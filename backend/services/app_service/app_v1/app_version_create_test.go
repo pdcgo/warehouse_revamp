@@ -60,6 +60,7 @@ func TestAppVersionCreate_ARefusalDeletesItsFile(t *testing.T) {
 		AppId: app.GetId(), Version: " V1.0", DocumentId: "doc-c4",
 	}))
 	wantCode(t, "a version text the app has", err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "version_taken")
 
 	if !strings.Contains(err.Error(), "already has this version") || w.files.live("doc-c4") {
 		t.Fatalf("%v — want the version refusal and its file deleted (live: %v)", err, w.files.live("doc-c4"))
@@ -71,6 +72,7 @@ func TestAppVersionCreate_ARefusalDeletesItsFile(t *testing.T) {
 		AppId: 9_999_999, Version: "1.0.0", DocumentId: "doc-c5",
 	}))
 	wantCode(t, "an app that is gone", err, connect.CodeNotFound)
+	wantRefusal(t, err, "app_not_found")
 
 	if w.files.live("doc-c5") {
 		t.Fatalf("the file of a create refused for a missing app was kept")
@@ -98,6 +100,7 @@ func TestAppVersionCreate_AHeldFileIsKept(t *testing.T) {
 	} {
 		_, err := w.svc.AppVersionCreate(root(), connect.NewRequest(req))
 		wantCode(t, "a file already a version", err, connect.CodeAlreadyExists)
+		wantRefusal(t, err, "file_taken")
 
 		if !strings.Contains(err.Error(), "already another version") {
 			t.Fatalf("%v — want the file refusal", err)
@@ -126,11 +129,13 @@ func TestAppVersionCreate_RefusedUpFront(t *testing.T) {
 		AppId: app.GetId(), Version: "1.0.0", DocumentId: "a-receipt-or-pending-upload",
 	}))
 	wantCode(t, "not a confirmed app file", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "file_not_confirmed")
 
 	_, err = w.svc.AppVersionCreate(root(), connect.NewRequest(&appv1.AppVersionCreateRequest{
 		AppId: app.GetId(), Version: "   ", DocumentId: "doc-c7",
 	}))
 	wantCode(t, "a blank version", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "version_empty")
 
 	latest, count := appRow(t, w.db, app.GetId())
 	if latest != nil || count != 0 || !w.files.live("doc-c7") || slices.Contains(w.files.deletes(), "doc-c7") {

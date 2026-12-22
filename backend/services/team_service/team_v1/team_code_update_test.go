@@ -3,6 +3,7 @@ package team_v1_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -115,26 +116,24 @@ func wantCode(t *testing.T, err error, code connect.Code) *connect.Error {
 		t.Fatalf("err = %v, want %v", err, code)
 	}
 
+	// A refusal carries its TeamServiceError case — what the screen says (each-service-declares-its-refusals-as-one-error-oneof).
+	if isRefusalCode(code) && refusal(t, err).GetErr() == nil {
+		t.Fatalf("%v sets no TeamServiceError case", err)
+	}
+
 	return connectErr
 }
 
-func takenDetail(t *testing.T, err *connect.Error) *teamv1.TeamCodeTaken {
+// takenDetail is the refusal's TeamServiceError.code_taken — the team holding the code, named.
+func takenDetail(t *testing.T, err *connect.Error) *teamv1.TeamCodeTakenError {
 	t.Helper()
 
-	for _, d := range err.Details() {
-		msg, valueErr := d.Value()
-		if valueErr != nil {
-			continue
-		}
-
-		if taken, ok := msg.(*teamv1.TeamCodeTaken); ok {
-			return taken
-		}
+	taken := refusal(t, err).GetCodeTaken()
+	if taken == nil {
+		t.Fatalf("%v carries no TeamServiceError.code_taken", err)
 	}
 
-	t.Fatalf("%v carries no TeamCodeTaken detail", err)
-
-	return nil
+	return taken
 }
 
 // A SELLING team's code changes: the team takes the new code, the old one is kept among its former codes, and the
@@ -236,6 +235,7 @@ func TestTeamCodeUpdate_TrimsTheCode(t *testing.T) {
 
 	_, err = updateCode(t, svc, asEditor(), id, "   ")
 	wantCode(t, err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "code_blank")
 }
 
 // Only a SELLING team's code: no product is composed from a warehouse's or an admin team's — FailedPrecondition, nothing
@@ -250,6 +250,7 @@ func TestTeamCodeUpdate_OnlyASellingTeam(t *testing.T) {
 
 		_, err := updateCode(t, svc, asEditor(), id, "TCU-NEW"+kind[:1])
 		wantCode(t, err, connect.CodeFailedPrecondition)
+		wantRefusal(t, err, "code_not_selling")
 
 		if got := teamCodeOf(t, db, id); got != "TCU-"+kind[:3] {
 			t.Errorf("%s team's code = %q — it moved", kind, got)
@@ -265,9 +266,11 @@ func TestTeamCodeUpdate_OnlyASellingTeam(t *testing.T) {
 
 	_, err = updateCode(t, svc, asEditor(), deleted, "TCU-DEL2")
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "team_not_found")
 
 	_, err = updateCode(t, svc, asEditor(), 987654321, "TCU-NONE")
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "team_not_found")
 
 	if len(rec.calls) != 0 {
 		t.Errorf("recomposer called %d times", len(rec.calls))
@@ -378,6 +381,15 @@ func TestTeamCodeUpdate_ARefusedRecomposeLeavesTheCode(t *testing.T) {
 
 	_, err := updateCode(t, svc, asEditor(), id, "TCU-AB-C")
 	wantCode(t, err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "product_code_clash")
+
+	// A clash product_service NAMES (its ClashCodes) is said with the product's code and the code it would take.
+	rec.err = fmt.Errorf("%w — %w", team_v1.ErrProductCodeClash, namedClash{code: "TCU-Q-1", newCode: "TCU-AB-C-1"})
+
+	_, err = updateCode(t, svc, asEditor(), id, "TCU-AB-C")
+	if clash := refusal(t, err).GetProductCodeClash(); clash.GetProductCode() != "TCU-Q-1" || clash.GetNewCode() != "TCU-AB-C-1" {
+		t.Errorf("product_code_clash = %v, want TCU-Q-1 → TCU-AB-C-1", clash)
+	}
 
 	if got := teamCodeOf(t, db, id); got != "TCU-Q" || len(formerCodes(t, db, id)) != 0 {
 		t.Errorf("code %q, former %v — want the change rolled back", got, formerCodes(t, db, id))
@@ -471,3 +483,10 @@ func TestTeamCodeUpdate_Policy(t *testing.T) {
 		t.Error("TeamCodeUpdateRequest has no team_id scope")
 	}
 }
+
+// namedClash stands for product_service's clash, which names the product (product_v1.TeamRecomposeClash).
+type namedClash struct{ code, newCode string }
+
+func (c namedClash) Error() string { return "product 7 (" + c.code + ") would become " + c.newCode }
+
+func (c namedClash) ClashCodes() (string, string) { return c.code, c.newCode }

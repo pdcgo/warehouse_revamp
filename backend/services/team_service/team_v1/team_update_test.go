@@ -89,6 +89,7 @@ func TestTeamUpdate_MissingIsNotFound(t *testing.T) {
 		TeamId: 9_999_999,
 		Name:   proto.String("x"),
 	}))
+	wantRefusal(t, err, "team_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}

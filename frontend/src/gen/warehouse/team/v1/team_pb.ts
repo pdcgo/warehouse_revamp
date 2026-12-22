@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/team/v1/team.proto.
  */
 export const file_warehouse_team_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Chx3YXJlaG91c2UvdGVhbS92MS90ZWFtLnByb3RvEhF3YXJlaG91c2UudGVhbS52MSLFAQoIVGVhbUluZm8SDwoHdGVhbV9pZBgBIAEoBBIWCg5jb250YWN0X251bWJlchgCIAEoCRIcChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEoECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAcQCFIJYmFua190eXBlUg9iYW5rX293bmVyX25hbWVSE2JhbmtfYWNjb3VudF9udW1iZXJSE3JldHVybl93YXJlaG91c2VfaWRSDnJldHVybl91c2VyX2lkIu4BCgRUZWFtEgoKAmlkGAEgASgEEikKBHR5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIMCgRuYW1lGAMgASgJEhEKCXRlYW1fY29kZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIPCgdkZWxldGVkGAYgASgIEikKBGluZm8YByABKAsyGy53YXJlaG91c2UudGVhbS52MS5UZWFtSW5mbxIRCglpbWFnZV91cmwYCCABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgJIAEoCBIQCghyZXNlYXJjaBgKIAEoCCLNAQoRVGVhbUNyZWF0ZVJlcXVlc3QSNwoEdHlwZRgBIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlQgy6SAmCAQYQASAAIAESGAoEbmFtZRgCIAEoCUIKukgHcgUQBBiAARIcCgl0ZWFtX2NvZGUYAyABKAlCCbpIBnIEEAEYChIdCgtkZXNjcmlwdGlvbhgEIAEoCUIIukgFcgMYrAISHgoNb3duZXJfdXNlcl9pZBgFIAEoBEIHukgEMgIgADoIkrUYBAoCAQIiOwoSVGVhbUNyZWF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtIs0BChFUZWFtVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIdCgRuYW1lGAIgASgJQgq6SAdyBRAEGIABSACIAQESIgoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCSAGIAQESIAoJaW1hZ2VfdXJsGAQgASgJQgi6SAVyAxiACEgCiAEBOg6StRgKCggBAgMEBgkLDEIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb25CDAoKX2ltYWdlX3VybCI7ChJUZWFtVXBkYXRlUmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0iXwoVVGVhbUNvZGVVcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKCXRlYW1fY29kZRgCIAEoCUIJukgGcgQQARgKOgqStRgGCgQBAgMEIr0BChZUZWFtQ29kZVVwZGF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtEg8KB2NoYW5nZWQYAiABKAgSGwoTcHJvZHVjdHNfcmVjb21wb3NlZBgDIAEoDRIXCg9wcm9kdWN0c190YWdnZWQYBCABKA0SGwoTcHJvZHVjdHNfbGVmdF9hbG9uZRgFIAEoDRIYChBsZWZ0X2Fsb25lX2NvZGVzGAYgAygJImAKFlRlYW1Db2RlUHJldmlld1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoJdGVhbV9jb2RlGAIgASgJQgm6SAZyBBABGAo6CpK1GAYKBAECAwQizgEKF1RlYW1Db2RlUHJldmlld1Jlc3BvbnNlEjoKB3ZlcmRpY3QYASABKA4yKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdWZXJkaWN0EhgKEGhvbGRlcl90ZWFtX25hbWUYAiABKAkSEAoIcHJvZHVjdHMYAyABKA0SGAoQZXhhbXBsZV9vbGRfY29kZRgEIAEoCRIYChBleGFtcGxlX25ld19jb2RlGAUgASgJEhcKD3dhcmVob3VzZV9uYW1lcxgGIAMoCSJFCg1UZWFtQ29kZVRha2VuEhEKCXRlYW1fY29kZRgBIAEoCRIRCgl0ZWFtX25hbWUYAiABKAkSDgoGZm9ybWVyGAMgASgIIjcKEVRlYW1EZWxldGVSZXF1ZXN0EhgKB3RlYW1faWQYASABKARCB7pIBDICIAA6CJK1GAQKAgECIhQKElRlYW1EZWxldGVSZXNwb25zZSKKAQoOVGVhbUxpc3RGaWx0ZXISEgoBcRgBIAEoCUIHukgEcgIYZBIuCgl0ZWFtX3R5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIdChVwcmlvcml0eV9wcm9kdWN0X29ubHkYAyABKAgSFQoNcmVzZWFyY2hfb25seRgEIAEoCCK2AQoSVGVhbUxpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABIuCgR0ZWFtGAMgASgOMh4ud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd1NvcnRIAEIDCgFzIvkBCg9UZWFtTGlzdFJlcXVlc3QSMQoGZmlsdGVyGAEgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RGaWx0ZXISMwoEc29ydBgCIAEoCzIlLndhcmVob3VzZS50ZWFtLnYxLlRlYW1MaXN0RmlsdGVyU29ydBI5CgxkYXRhX3JlcXVlc3QYAyADKA4yIy53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToGkrUYAiABIsoBCgtUZWFtUm93SXRlbRIKCgJpZBgBIAEoBBIpCgR0eXBlGAIgASgOMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbVR5cGUSDAoEbmFtZRgDIAEoCRIRCgl0ZWFtX2NvZGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDwoHZGVsZXRlZBgGIAEoCBIRCglpbWFnZV91cmwYByABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgIIAEoCBIQCghyZXNlYXJjaBgJIAEoCCKiAQoOVGVhbVJvd01hcEl0ZW0SQAoIbWFwX2RhdGEYASADKAsyLi53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbS5NYXBEYXRhRW50cnkaTgoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBItCgV2YWx1ZRgCIAEoCzIeLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Sb3dJdGVtOgI4ASKGAQoUVGVhbUxpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABIxCgR0ZWFtGAIgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd01hcEl0ZW1IAEIDCgFkIokBChBUZWFtTGlzdFJlc3BvbnNlEjYKBWl0ZW1zGAEgAygLMicud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iNQoRVGVhbURldGFpbFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgADoGkrUYAiABIjsKElRlYW1EZXRhaWxSZXNwb25zZRIlCgR0ZWFtGAEgASgLMhcud2FyZWhvdXNlLnRlYW0udjEuVGVhbSIzCg9UZWFtQnlJZHNGaWx0ZXISIAoDaWRzGAEgAygEQhO6SBCSAQ0IARDIARgBIgQyAiAAIpIBChBUZWFtQnlJZHNSZXF1ZXN0EjoKBmZpbHRlchgBIAEoCzIiLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0ZpbHRlckIGukgDyAEBEjoKDGRhdGFfcmVxdWVzdBgCIAMoDjIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0RhdGFUeXBlOgaStRgCIAEihwEKFVRlYW1CeUlkc1Jlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEjEKBHRlYW0YAiABKAsyIS53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbUgAQgMKAWQiUAoVVGVhbUJ5SWRzUmVzcG9uc2VMaXN0EjcKBWl0ZW1zGAEgAygLMigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2VJdGVtIqsBChFUZWFtQnlJZHNSZXNwb25zZRI+CgVpdGVtcxgBIAMoCzIvLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaVgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSNwoFdmFsdWUYAiABKAsyKC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZUxpc3Q6AjgBIq4CChVUZWFtSW5mb1VwZGF0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESJAoOY29udGFjdF9udW1iZXIYAiABKAlCB7pIBHICGChIAIgBARIhChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEgBiAEBOg6StRgKCggBAgMEBgkLDEIRCg9fY29udGFjdF9udW1iZXJCFwoVX2RlZmF1bHRfd2FyZWhvdXNlX2lkSgQIAxAESgQIBBAFSgQIBRAGSgQIBhAHSgQIBxAIUgliYW5rX3R5cGVSD2Jhbmtfb3duZXJfbmFtZVITYmFua19hY2NvdW50X251bWJlclITcmV0dXJuX3dhcmVob3VzZV9pZFIOcmV0dXJuX3VzZXJfaWQiQwoWVGVhbUluZm9VcGRhdGVSZXNwb25zZRIpCgRpbmZvGAEgASgLMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm8iTgoWVGVhbVByaW9yaXR5U2V0UmVxdWVzdBIYCgd0ZWFtX2lkGAEgASgEQge6SAQyAiAAEhAKCHByaW9yaXR5GAIgASgIOgiStRgECgIBAiJRChdUZWFtUHJpb3JpdHlTZXRSZXNwb25zZRIlCgR0ZWFtGAEgASgLMhcud2FyZWhvdXNlLnRlYW0udjEuVGVhbRIPCgdjaGFuZ2VkGAIgASgIIk4KFlRlYW1SZXNlYXJjaFNldFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgABIQCghyZXNlYXJjaBgCIAEoCDoIkrUYBAoCAQIiUQoXVGVhbVJlc2VhcmNoU2V0UmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0SDwoHY2hhbmdlZBgCIAEoCCp+CghUZWFtVHlwZRIZChVURUFNX1RZUEVfVU5TUEVDSUZJRUQQABISCg5URUFNX1RZUEVfUk9PVBABEhMKD1RFQU1fVFlQRV9BRE1JThACEhcKE1RFQU1fVFlQRV9XQVJFSE9VU0UQAxIVChFURUFNX1RZUEVfU0VMTElORxAEKtkBChZUZWFtQ29kZVByZXZpZXdWZXJkaWN0EikKJVRFQU1fQ09ERV9QUkVWSUVXX1ZFUkRJQ1RfVU5TUEVDSUZJRUQQABIlCiFURUFNX0NPREVfUFJFVklFV19WRVJESUNUX0NIQU5HRVMQARIiCh5URUFNX0NPREVfUFJFVklFV19WRVJESUNUX1NBTUUQAhIjCh9URUFNX0NPREVfUFJFVklFV19WRVJESUNUX1RBS0VOEAMSJAogVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9GT1JNRVIQBCp2ChBUZWFtTGlzdERhdGFUeXBlEiMKH1RFQU1fTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIfChtURUFNX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIcChhURUFNX0xJU1RfREFUQV9UWVBFX1RFQU0QAip3CgtUZWFtUm93U29ydBIdChlURUFNX1JPV19TT1JUX1VOU1BFQ0lGSUVEEAASFgoSVEVBTV9ST1dfU09SVF9OQU1FEAESGwoXVEVBTV9ST1dfU09SVF9URUFNX0NPREUQAhIUChBURUFNX1JPV19TT1JUX0lEEAMqfQoRVGVhbUJ5SWRzRGF0YVR5cGUSJQohVEVBTV9CWV9JRFNfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASIQodVEVBTV9CWV9JRFNfREFUQV9UWVBFX0dFTkVSQUwQARIeChpURUFNX0JZX0lEU19EQVRBX1RZUEVfVEVBTRACMsEICgtUZWFtU2VydmljZRJZCgpUZWFtQ3JlYXRlEiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNyZWF0ZVJlcXVlc3QaJS53YXJlaG91c2UudGVhbS52MS5UZWFtQ3JlYXRlUmVzcG9uc2USWQoKVGVhbVVwZGF0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1VcGRhdGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbVVwZGF0ZVJlc3BvbnNlEmUKDlRlYW1Db2RlVXBkYXRlEigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVVcGRhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVVcGRhdGVSZXNwb25zZRJtCg9UZWFtQ29kZVByZXZpZXcSKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdSZXF1ZXN0Gioud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVQcmV2aWV3UmVzcG9uc2UiA5ACARJZCgpUZWFtRGVsZXRlEiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbURlbGV0ZVJlcXVlc3QaJS53YXJlaG91c2UudGVhbS52MS5UZWFtRGVsZXRlUmVzcG9uc2USWAoIVGVhbUxpc3QSIi53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdFJlcXVlc3QaIy53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdFJlc3BvbnNlIgOQAgESWQoKVGVhbURldGFpbBIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZXRhaWxSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbURldGFpbFJlc3BvbnNlElsKCVRlYW1CeUlkcxIjLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1JlcXVlc3QaJC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZSIDkAIBEmUKDlRlYW1JbmZvVXBkYXRlEigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm9VcGRhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm9VcGRhdGVSZXNwb25zZRJoCg9UZWFtUHJpb3JpdHlTZXQSKS53YXJlaG91c2UudGVhbS52MS5UZWFtUHJpb3JpdHlTZXRSZXF1ZXN0Gioud2FyZWhvdXNlLnRlYW0udjEuVGVhbVByaW9yaXR5U2V0UmVzcG9uc2USaAoPVGVhbVJlc2VhcmNoU2V0Eikud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJlc2VhcmNoU2V0UmVxdWVzdBoqLndhcmVob3VzZS50ZWFtLnYxLlRlYW1SZXNlYXJjaFNldFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2UvdGVhbS92MTt0ZWFtdjFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("Chx3YXJlaG91c2UvdGVhbS92MS90ZWFtLnByb3RvEhF3YXJlaG91c2UudGVhbS52MSLFAQoIVGVhbUluZm8SDwoHdGVhbV9pZBgBIAEoBBIWCg5jb250YWN0X251bWJlchgCIAEoCRIcChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEoECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAcQCFIJYmFua190eXBlUg9iYW5rX293bmVyX25hbWVSE2JhbmtfYWNjb3VudF9udW1iZXJSE3JldHVybl93YXJlaG91c2VfaWRSDnJldHVybl91c2VyX2lkIu4BCgRUZWFtEgoKAmlkGAEgASgEEikKBHR5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIMCgRuYW1lGAMgASgJEhEKCXRlYW1fY29kZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIPCgdkZWxldGVkGAYgASgIEikKBGluZm8YByABKAsyGy53YXJlaG91c2UudGVhbS52MS5UZWFtSW5mbxIRCglpbWFnZV91cmwYCCABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgJIAEoCBIQCghyZXNlYXJjaBgKIAEoCCLNAQoRVGVhbUNyZWF0ZVJlcXVlc3QSNwoEdHlwZRgBIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlQgy6SAmCAQYQASAAIAESGAoEbmFtZRgCIAEoCUIKukgHcgUQBBiAARIcCgl0ZWFtX2NvZGUYAyABKAlCCbpIBnIEEAEYChIdCgtkZXNjcmlwdGlvbhgEIAEoCUIIukgFcgMYrAISHgoNb3duZXJfdXNlcl9pZBgFIAEoBEIHukgEMgIgADoIkrUYBAoCAQIiOwoSVGVhbUNyZWF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtIs0BChFUZWFtVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIdCgRuYW1lGAIgASgJQgq6SAdyBRAEGIABSACIAQESIgoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCSAGIAQESIAoJaW1hZ2VfdXJsGAQgASgJQgi6SAVyAxiACEgCiAEBOg6StRgKCggBAgMEBgkLDEIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb25CDAoKX2ltYWdlX3VybCI7ChJUZWFtVXBkYXRlUmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0iXwoVVGVhbUNvZGVVcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKCXRlYW1fY29kZRgCIAEoCUIJukgGcgQQARgKOgqStRgGCgQBAgMEIr0BChZUZWFtQ29kZVVwZGF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtEg8KB2NoYW5nZWQYAiABKAgSGwoTcHJvZHVjdHNfcmVjb21wb3NlZBgDIAEoDRIXCg9wcm9kdWN0c190YWdnZWQYBCABKA0SGwoTcHJvZHVjdHNfbGVmdF9hbG9uZRgFIAEoDRIYChBsZWZ0X2Fsb25lX2NvZGVzGAYgAygJImAKFlRlYW1Db2RlUHJldmlld1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoJdGVhbV9jb2RlGAIgASgJQgm6SAZyBBABGAo6CpK1GAYKBAECAwQizgEKF1RlYW1Db2RlUHJldmlld1Jlc3BvbnNlEjoKB3ZlcmRpY3QYASABKA4yKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdWZXJkaWN0EhgKEGhvbGRlcl90ZWFtX25hbWUYAiABKAkSEAoIcHJvZHVjdHMYAyABKA0SGAoQZXhhbXBsZV9vbGRfY29kZRgEIAEoCRIYChBleGFtcGxlX25ld19jb2RlGAUgASgJEhcKD3dhcmVob3VzZV9uYW1lcxgGIAMoCSI3ChFUZWFtRGVsZXRlUmVxdWVzdBIYCgd0ZWFtX2lkGAEgASgEQge6SAQyAiAAOgiStRgECgIBAiIUChJUZWFtRGVsZXRlUmVzcG9uc2UiigEKDlRlYW1MaXN0RmlsdGVyEhIKAXEYASABKAlCB7pIBHICGGQSLgoJdGVhbV90eXBlGAIgASgOMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbVR5cGUSHQoVcHJpb3JpdHlfcHJvZHVjdF9vbmx5GAMgASgIEhUKDXJlc2VhcmNoX29ubHkYBCABKAgitgEKElRlYW1MaXN0RmlsdGVyU29ydBI2Cglzb3J0X3R5cGUYASABKA4yIy53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblNvcnRUeXBlEjMKB2dlbmVyYWwYAiABKA4yIC53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxTb3J0SAASLgoEdGVhbRgDIAEoDjIeLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Sb3dTb3J0SABCAwoBcyL5AQoPVGVhbUxpc3RSZXF1ZXN0EjEKBmZpbHRlchgBIAEoCzIhLndhcmVob3VzZS50ZWFtLnYxLlRlYW1MaXN0RmlsdGVyEjMKBHNvcnQYAiABKAsyJS53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdEZpbHRlclNvcnQSOQoMZGF0YV9yZXF1ZXN0GAMgAygOMiMud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3REYXRhVHlwZRI7CgRwYWdlGAQgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6BpK1GAIgASLKAQoLVGVhbVJvd0l0ZW0SCgoCaWQYASABKAQSKQoEdHlwZRgCIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlEgwKBG5hbWUYAyABKAkSEQoJdGVhbV9jb2RlGAQgASgJEhMKC2Rlc2NyaXB0aW9uGAUgASgJEg8KB2RlbGV0ZWQYBiABKAgSEQoJaW1hZ2VfdXJsGAcgASgJEhgKEHByaW9yaXR5X3Byb2R1Y3QYCCABKAgSEAoIcmVzZWFyY2gYCSABKAgiogEKDlRlYW1Sb3dNYXBJdGVtEkAKCG1hcF9kYXRhGAEgAygLMi4ud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd01hcEl0ZW0uTWFwRGF0YUVudHJ5Gk4KDE1hcERhdGFFbnRyeRILCgNrZXkYASABKAQSLQoFdmFsdWUYAiABKAsyHi53YXJlaG91c2UudGVhbS52MS5UZWFtUm93SXRlbToCOAEihgEKFFRlYW1MaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASMQoEdGVhbRgCIAEoCzIhLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Sb3dNYXBJdGVtSABCAwoBZCKJAQoQVGVhbUxpc3RSZXNwb25zZRI2CgVpdGVtcxgBIAMoCzInLndhcmVob3VzZS50ZWFtLnYxLlRlYW1MaXN0UmVzcG9uc2VJdGVtEgsKA2lkcxgCIAMoBBIwCglwYWdlX2luZm8YAyABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvIjUKEVRlYW1EZXRhaWxSZXF1ZXN0EhgKB3RlYW1faWQYASABKARCB7pIBDICIAA6BpK1GAIgASI7ChJUZWFtRGV0YWlsUmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0iMwoPVGVhbUJ5SWRzRmlsdGVyEiAKA2lkcxgBIAMoBEITukgQkgENCAEQyAEYASIEMgIgACKSAQoQVGVhbUJ5SWRzUmVxdWVzdBI6CgZmaWx0ZXIYASABKAsyIi53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNGaWx0ZXJCBrpIA8gBARI6CgxkYXRhX3JlcXVlc3QYAiADKA4yJC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNEYXRhVHlwZToGkrUYAiABIocBChVUZWFtQnlJZHNSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABIxCgR0ZWFtGAIgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd01hcEl0ZW1IAEIDCgFkIlAKFVRlYW1CeUlkc1Jlc3BvbnNlTGlzdBI3CgVpdGVtcxgBIAMoCzIoLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1Jlc3BvbnNlSXRlbSKrAQoRVGVhbUJ5SWRzUmVzcG9uc2USPgoFaXRlbXMYASADKAsyLy53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZS5JdGVtc0VudHJ5GlYKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEjcKBXZhbHVlGAIgASgLMigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2VMaXN0OgI4ASKuAgoVVGVhbUluZm9VcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEiQKDmNvbnRhY3RfbnVtYmVyGAIgASgJQge6SARyAhgoSACIAQESIQoUZGVmYXVsdF93YXJlaG91c2VfaWQYCCABKARIAYgBAToOkrUYCgoIAQIDBAYJCwxCEQoPX2NvbnRhY3RfbnVtYmVyQhcKFV9kZWZhdWx0X3dhcmVob3VzZV9pZEoECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAcQCFIJYmFua190eXBlUg9iYW5rX293bmVyX25hbWVSE2JhbmtfYWNjb3VudF9udW1iZXJSE3JldHVybl93YXJlaG91c2VfaWRSDnJldHVybl91c2VyX2lkIkMKFlRlYW1JbmZvVXBkYXRlUmVzcG9uc2USKQoEaW5mbxgBIAEoCzIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1JbmZvIk4KFlRlYW1Qcmlvcml0eVNldFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgABIQCghwcmlvcml0eRgCIAEoCDoIkrUYBAoCAQIiUQoXVGVhbVByaW9yaXR5U2V0UmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0SDwoHY2hhbmdlZBgCIAEoCCJOChZUZWFtUmVzZWFyY2hTZXRSZXF1ZXN0EhgKB3RlYW1faWQYASABKARCB7pIBDICIAASEAoIcmVzZWFyY2gYAiABKAg6CJK1GAQKAgECIlEKF1RlYW1SZXNlYXJjaFNldFJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtEg8KB2NoYW5nZWQYAiABKAgqfgoIVGVhbVR5cGUSGQoVVEVBTV9UWVBFX1VOU1BFQ0lGSUVEEAASEgoOVEVBTV9UWVBFX1JPT1QQARITCg9URUFNX1RZUEVfQURNSU4QAhIXChNURUFNX1RZUEVfV0FSRUhPVVNFEAMSFQoRVEVBTV9UWVBFX1NFTExJTkcQBCrZAQoWVGVhbUNvZGVQcmV2aWV3VmVyZGljdBIpCiVURUFNX0NPREVfUFJFVklFV19WRVJESUNUX1VOU1BFQ0lGSUVEEAASJQohVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9DSEFOR0VTEAESIgoeVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9TQU1FEAISIwofVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9UQUtFThADEiQKIFRFQU1fQ09ERV9QUkVWSUVXX1ZFUkRJQ1RfRk9STUVSEAQqdgoQVGVhbUxpc3REYXRhVHlwZRIjCh9URUFNX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASHwobVEVBTV9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESHAoYVEVBTV9MSVNUX0RBVEFfVFlQRV9URUFNEAIqdwoLVGVhbVJvd1NvcnQSHQoZVEVBTV9ST1dfU09SVF9VTlNQRUNJRklFRBAAEhYKElRFQU1fUk9XX1NPUlRfTkFNRRABEhsKF1RFQU1fUk9XX1NPUlRfVEVBTV9DT0RFEAISFAoQVEVBTV9ST1dfU09SVF9JRBADKn0KEVRlYW1CeUlkc0RhdGFUeXBlEiUKIVRFQU1fQllfSURTX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiEKHVRFQU1fQllfSURTX0RBVEFfVFlQRV9HRU5FUkFMEAESHgoaVEVBTV9CWV9JRFNfREFUQV9UWVBFX1RFQU0QAjLBCAoLVGVhbVNlcnZpY2USWQoKVGVhbUNyZWF0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1DcmVhdGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNyZWF0ZVJlc3BvbnNlElkKClRlYW1VcGRhdGUSJC53YXJlaG91c2UudGVhbS52MS5UZWFtVXBkYXRlUmVxdWVzdBolLndhcmVob3VzZS50ZWFtLnYxLlRlYW1VcGRhdGVSZXNwb25zZRJlCg5UZWFtQ29kZVVwZGF0ZRIoLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlVXBkYXRlUmVxdWVzdBopLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlVXBkYXRlUmVzcG9uc2USbQoPVGVhbUNvZGVQcmV2aWV3Eikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVQcmV2aWV3UmVxdWVzdBoqLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlUHJldmlld1Jlc3BvbnNlIgOQAgESWQoKVGVhbURlbGV0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZWxldGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbURlbGV0ZVJlc3BvbnNlElgKCFRlYW1MaXN0EiIud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXF1ZXN0GiMud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXNwb25zZSIDkAIBElkKClRlYW1EZXRhaWwSJC53YXJlaG91c2UudGVhbS52MS5UZWFtRGV0YWlsUmVxdWVzdBolLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZXRhaWxSZXNwb25zZRJbCglUZWFtQnlJZHMSIy53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXF1ZXN0GiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2UiA5ACARJlCg5UZWFtSW5mb1VwZGF0ZRIoLndhcmVob3VzZS50ZWFtLnYxLlRlYW1JbmZvVXBkYXRlUmVxdWVzdBopLndhcmVob3VzZS50ZWFtLnYxLlRlYW1JbmZvVXBkYXRlUmVzcG9uc2USaAoPVGVhbVByaW9yaXR5U2V0Eikud2FyZWhvdXNlLnRlYW0udjEuVGVhbVByaW9yaXR5U2V0UmVxdWVzdBoqLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Qcmlvcml0eVNldFJlc3BvbnNlEmgKD1RlYW1SZXNlYXJjaFNldBIpLndhcmVob3VzZS50ZWFtLnYxLlRlYW1SZXNlYXJjaFNldFJlcXVlc3QaKi53YXJlaG91c2UudGVhbS52MS5UZWFtUmVzZWFyY2hTZXRSZXNwb25zZUJIWkZnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3RlYW0vdjE7dGVhbXYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
 
 /**
  * @generated from message warehouse.team.v1.TeamInfo
@@ -153,7 +153,7 @@ export type TeamCreateRequest = Message<"warehouse.team.v1.TeamCreateRequest"> &
 
   /**
    * A code another team holds — or held once, a former code being never given to another team
-   * (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, a TeamCodeTaken detail naming that team.
+   * (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, TeamServiceError.code_taken naming that team.
    *
    * @generated from field: string team_code = 3;
    */
@@ -430,39 +430,6 @@ export const TeamCodePreviewResponseSchema: GenMessage<TeamCodePreviewResponse> 
   messageDesc(file_warehouse_team_v1_team, 9);
 
 /**
- * TeamCodeTaken rides the AlreadyExists of a TeamCodeUpdate — and of a TeamCreate — whose code another team holds now, or
- * held once (a former code is never given to another team). It names that team for the refusal's words
- * (*SL-01 sudah ada — dipakai Toko Melati*).
- *
- * @generated from message warehouse.team.v1.TeamCodeTaken
- */
-export type TeamCodeTaken = Message<"warehouse.team.v1.TeamCodeTaken"> & {
-  /**
-   * @generated from field: string team_code = 1;
-   */
-  teamCode: string;
-
-  /**
-   * @generated from field: string team_name = 2;
-   */
-  teamName: string;
-
-  /**
-   * true: the team held it once and has another code now.
-   *
-   * @generated from field: bool former = 3;
-   */
-  former: boolean;
-};
-
-/**
- * Describes the message warehouse.team.v1.TeamCodeTaken.
- * Use `create(TeamCodeTakenSchema)` to create a new message.
- */
-export const TeamCodeTakenSchema: GenMessage<TeamCodeTaken> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 10);
-
-/**
  * @generated from message warehouse.team.v1.TeamDeleteRequest
  */
 export type TeamDeleteRequest = Message<"warehouse.team.v1.TeamDeleteRequest"> & {
@@ -477,7 +444,7 @@ export type TeamDeleteRequest = Message<"warehouse.team.v1.TeamDeleteRequest"> &
  * Use `create(TeamDeleteRequestSchema)` to create a new message.
  */
 export const TeamDeleteRequestSchema: GenMessage<TeamDeleteRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 11);
+  messageDesc(file_warehouse_team_v1_team, 10);
 
 /**
  * @generated from message warehouse.team.v1.TeamDeleteResponse
@@ -490,7 +457,7 @@ export type TeamDeleteResponse = Message<"warehouse.team.v1.TeamDeleteResponse">
  * Use `create(TeamDeleteResponseSchema)` to create a new message.
  */
 export const TeamDeleteResponseSchema: GenMessage<TeamDeleteResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 12);
+  messageDesc(file_warehouse_team_v1_team, 11);
 
 /**
  * TeamListFilter holds the filters. TeamList is UNSCOPED (the roster is the same for every caller),
@@ -537,7 +504,7 @@ export type TeamListFilter = Message<"warehouse.team.v1.TeamListFilter"> & {
  * Use `create(TeamListFilterSchema)` to create a new message.
  */
 export const TeamListFilterSchema: GenMessage<TeamListFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 13);
+  messageDesc(file_warehouse_team_v1_team, 12);
 
 /**
  * @generated from message warehouse.team.v1.TeamListFilterSort
@@ -571,7 +538,7 @@ export type TeamListFilterSort = Message<"warehouse.team.v1.TeamListFilterSort">
  * Use `create(TeamListFilterSortSchema)` to create a new message.
  */
 export const TeamListFilterSortSchema: GenMessage<TeamListFilterSort> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 14);
+  messageDesc(file_warehouse_team_v1_team, 13);
 
 /**
  * @generated from message warehouse.team.v1.TeamListRequest
@@ -603,7 +570,7 @@ export type TeamListRequest = Message<"warehouse.team.v1.TeamListRequest"> & {
  * Use `create(TeamListRequestSchema)` to create a new message.
  */
 export const TeamListRequestSchema: GenMessage<TeamListRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 15);
+  messageDesc(file_warehouse_team_v1_team, 14);
 
 /**
  * TeamRowItem is the TEAM slice — the fields a list/picker renders (mirrors Team minus `info`).
@@ -668,7 +635,7 @@ export type TeamRowItem = Message<"warehouse.team.v1.TeamRowItem"> & {
  * Use `create(TeamRowItemSchema)` to create a new message.
  */
 export const TeamRowItemSchema: GenMessage<TeamRowItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 16);
+  messageDesc(file_warehouse_team_v1_team, 15);
 
 /**
  * @generated from message warehouse.team.v1.TeamRowMapItem
@@ -685,7 +652,7 @@ export type TeamRowMapItem = Message<"warehouse.team.v1.TeamRowMapItem"> & {
  * Use `create(TeamRowMapItemSchema)` to create a new message.
  */
 export const TeamRowMapItemSchema: GenMessage<TeamRowMapItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 17);
+  messageDesc(file_warehouse_team_v1_team, 16);
 
 /**
  * @generated from message warehouse.team.v1.TeamListResponseItem
@@ -714,7 +681,7 @@ export type TeamListResponseItem = Message<"warehouse.team.v1.TeamListResponseIt
  * Use `create(TeamListResponseItemSchema)` to create a new message.
  */
 export const TeamListResponseItemSchema: GenMessage<TeamListResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 18);
+  messageDesc(file_warehouse_team_v1_team, 17);
 
 /**
  * @generated from message warehouse.team.v1.TeamListResponse
@@ -741,7 +708,7 @@ export type TeamListResponse = Message<"warehouse.team.v1.TeamListResponse"> & {
  * Use `create(TeamListResponseSchema)` to create a new message.
  */
 export const TeamListResponseSchema: GenMessage<TeamListResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 19);
+  messageDesc(file_warehouse_team_v1_team, 18);
 
 /**
  * @generated from message warehouse.team.v1.TeamDetailRequest
@@ -758,7 +725,7 @@ export type TeamDetailRequest = Message<"warehouse.team.v1.TeamDetailRequest"> &
  * Use `create(TeamDetailRequestSchema)` to create a new message.
  */
 export const TeamDetailRequestSchema: GenMessage<TeamDetailRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 20);
+  messageDesc(file_warehouse_team_v1_team, 19);
 
 /**
  * @generated from message warehouse.team.v1.TeamDetailResponse
@@ -775,7 +742,7 @@ export type TeamDetailResponse = Message<"warehouse.team.v1.TeamDetailResponse">
  * Use `create(TeamDetailResponseSchema)` to create a new message.
  */
 export const TeamDetailResponseSchema: GenMessage<TeamDetailResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 21);
+  messageDesc(file_warehouse_team_v1_team, 20);
 
 /**
  * TeamByIdsFilter carries the ids to resolve. Deliberately UNSCOPED (cross-team bulk lookup), so no
@@ -795,7 +762,7 @@ export type TeamByIdsFilter = Message<"warehouse.team.v1.TeamByIdsFilter"> & {
  * Use `create(TeamByIdsFilterSchema)` to create a new message.
  */
 export const TeamByIdsFilterSchema: GenMessage<TeamByIdsFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 22);
+  messageDesc(file_warehouse_team_v1_team, 21);
 
 /**
  * @generated from message warehouse.team.v1.TeamByIdsRequest
@@ -819,7 +786,7 @@ export type TeamByIdsRequest = Message<"warehouse.team.v1.TeamByIdsRequest"> & {
  * Use `create(TeamByIdsRequestSchema)` to create a new message.
  */
 export const TeamByIdsRequestSchema: GenMessage<TeamByIdsRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 23);
+  messageDesc(file_warehouse_team_v1_team, 22);
 
 /**
  * @generated from message warehouse.team.v1.TeamByIdsResponseItem
@@ -848,7 +815,7 @@ export type TeamByIdsResponseItem = Message<"warehouse.team.v1.TeamByIdsResponse
  * Use `create(TeamByIdsResponseItemSchema)` to create a new message.
  */
 export const TeamByIdsResponseItemSchema: GenMessage<TeamByIdsResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 24);
+  messageDesc(file_warehouse_team_v1_team, 23);
 
 /**
  * @generated from message warehouse.team.v1.TeamByIdsResponseList
@@ -865,7 +832,7 @@ export type TeamByIdsResponseList = Message<"warehouse.team.v1.TeamByIdsResponse
  * Use `create(TeamByIdsResponseListSchema)` to create a new message.
  */
 export const TeamByIdsResponseListSchema: GenMessage<TeamByIdsResponseList> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 25);
+  messageDesc(file_warehouse_team_v1_team, 24);
 
 /**
  * @generated from message warehouse.team.v1.TeamByIdsResponse
@@ -885,7 +852,7 @@ export type TeamByIdsResponse = Message<"warehouse.team.v1.TeamByIdsResponse"> &
  * Use `create(TeamByIdsResponseSchema)` to create a new message.
  */
 export const TeamByIdsResponseSchema: GenMessage<TeamByIdsResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 26);
+  messageDesc(file_warehouse_team_v1_team, 25);
 
 /**
  * @generated from message warehouse.team.v1.TeamInfoUpdateRequest
@@ -918,7 +885,7 @@ export type TeamInfoUpdateRequest = Message<"warehouse.team.v1.TeamInfoUpdateReq
  * Use `create(TeamInfoUpdateRequestSchema)` to create a new message.
  */
 export const TeamInfoUpdateRequestSchema: GenMessage<TeamInfoUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 27);
+  messageDesc(file_warehouse_team_v1_team, 26);
 
 /**
  * @generated from message warehouse.team.v1.TeamInfoUpdateResponse
@@ -935,7 +902,7 @@ export type TeamInfoUpdateResponse = Message<"warehouse.team.v1.TeamInfoUpdateRe
  * Use `create(TeamInfoUpdateResponseSchema)` to create a new message.
  */
 export const TeamInfoUpdateResponseSchema: GenMessage<TeamInfoUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 28);
+  messageDesc(file_warehouse_team_v1_team, 27);
 
 /**
  * THE PRIORITY MARK (an-administrator-marks-a-team-prioritas). Root and the Administrator only — the platform's
@@ -965,7 +932,7 @@ export type TeamPrioritySetRequest = Message<"warehouse.team.v1.TeamPrioritySetR
  * Use `create(TeamPrioritySetRequestSchema)` to create a new message.
  */
 export const TeamPrioritySetRequestSchema: GenMessage<TeamPrioritySetRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 29);
+  messageDesc(file_warehouse_team_v1_team, 28);
 
 /**
  * @generated from message warehouse.team.v1.TeamPrioritySetResponse
@@ -989,7 +956,7 @@ export type TeamPrioritySetResponse = Message<"warehouse.team.v1.TeamPrioritySet
  * Use `create(TeamPrioritySetResponseSchema)` to create a new message.
  */
 export const TeamPrioritySetResponseSchema: GenMessage<TeamPrioritySetResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 30);
+  messageDesc(file_warehouse_team_v1_team, 29);
 
 /**
  * THE RESEARCH TEAM SWITCH (a-research-team-marks-its-research-products) — TeamPrioritySet's policy and rules: Root and
@@ -1018,7 +985,7 @@ export type TeamResearchSetRequest = Message<"warehouse.team.v1.TeamResearchSetR
  * Use `create(TeamResearchSetRequestSchema)` to create a new message.
  */
 export const TeamResearchSetRequestSchema: GenMessage<TeamResearchSetRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 31);
+  messageDesc(file_warehouse_team_v1_team, 30);
 
 /**
  * @generated from message warehouse.team.v1.TeamResearchSetResponse
@@ -1042,7 +1009,7 @@ export type TeamResearchSetResponse = Message<"warehouse.team.v1.TeamResearchSet
  * Use `create(TeamResearchSetResponseSchema)` to create a new message.
  */
 export const TeamResearchSetResponseSchema: GenMessage<TeamResearchSetResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_team_v1_team, 32);
+  messageDesc(file_warehouse_team_v1_team, 31);
 
 /**
  * THE canonical TeamType — declared ONCE, here, by the service that owns the teams table.

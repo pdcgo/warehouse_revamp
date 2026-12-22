@@ -3,7 +3,6 @@ package selling_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -102,9 +101,9 @@ func (s *Service) ShopReopen(
 	if err != nil {
 		switch {
 		case errors.Is(err, errShopMissing):
-			return nil, notFound()
+			return nil, shopNotFound()
 		case errors.Is(err, errCodeHeldOnReopen):
-			return nil, reopenCodeHeld(shop, holder)
+			return nil, shopCodeHeldOnReopen(shop, holder)
 		}
 
 		return nil, dbError(err)
@@ -116,17 +115,4 @@ func (s *Service) ShopReopen(
 	}
 
 	return connect.NewResponse(&sellingv1.ShopReopenResponse{Shop: out}), nil
-}
-
-// reopenCodeHeld is the refusal in the person's words: the code, and the open shop holding it when it is known.
-func reopenCodeHeld(shop, holder *selling_service_models.Shop) error {
-	if holder != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"%s cannot reopen: the open shop %s holds the code %s — rename one, then reopen",
-			shop.Name, holder.Name, shop.ShopCode))
-	}
-
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"%s cannot reopen: an open shop of the team holds the code %s — rename one, then reopen",
-		shop.Name, shop.ShopCode))
 }

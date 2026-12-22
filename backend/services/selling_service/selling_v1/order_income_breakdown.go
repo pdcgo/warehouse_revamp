@@ -2,7 +2,6 @@ package selling_v1
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
@@ -21,7 +20,8 @@ var errIncomeNameBlank = errors.New("a line of the marketplace's income breakdow
 
 // incomeBreakdownError is the push's check (an-order-carries-its-marketplace-deductions, *the check*): sub_total + Σ
 // amount = total, compared with san_money.Equal and never rounded (the-backend-never-rounds-money), else the breakdown —
-// and with it the WHOLE push — is refused, its words naming the three figures. nil = none sent, or it adds up.
+// and with it the WHOLE push — is refused (InvalidArgument), its words naming the three figures. nil = none sent, or it
+// adds up.
 func incomeBreakdownError(b *sellingv1.OrderIncomeBreakdown) error {
 	if b == nil {
 		return nil
@@ -31,7 +31,7 @@ func incomeBreakdownError(b *sellingv1.OrderIncomeBreakdown) error {
 
 	for _, d := range b.GetDeductions() {
 		if strings.TrimSpace(d.GetName()) == "" {
-			return errIncomeNameBlank
+			return incomeNameBlank()
 		}
 
 		sum += d.GetAmount()
@@ -41,10 +41,7 @@ func incomeBreakdownError(b *sellingv1.OrderIncomeBreakdown) error {
 		return nil
 	}
 
-	return fmt.Errorf("the marketplace's income breakdown does not add up: its subtotal %s and its deductions %s "+
-		"make %s, but its total is %s",
-		san_money.Text(b.GetSubTotal()), san_money.Text(sum), san_money.Text(b.GetSubTotal()+sum),
-		san_money.Text(b.GetTotal()))
+	return incomeUnbalanced(b.GetSubTotal(), sum, b.GetTotal())
 }
 
 // incomeColumns is a pushed breakdown as the row stores it: the subtotal, the total and the lines in the

@@ -339,6 +339,20 @@ test.describe("selling:owner wants to create an order (debt limit)", () => {
     const answer = await createAnswer(page);
     expect(answer.status()).not.toBe(200);
 
+    // Since #528 (each-service-declares-its-refusals-as-one-error-oneof) the refusal is TYPED: ONE SellingServiceError
+    // detail whose case is `creditLimitReached`, carrying the creditor (its id and name), the debt and the limit as
+    // exact figures — the form says the case's own sentence from them, never the server's English.
+    await test.step("regression: OrderCreate's refusal carries SellingServiceError.creditLimitReached — creditor, debt, limit", async () => {
+      const body = (await answer.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+      expect(body.code, JSON.stringify(body)).toBe("failed_precondition");
+      expect(String(body.message)).toContain(`credit limit reached with ${name}:`);
+      const details = (body.details ?? []).filter((d) => d.type === "warehouse.selling.v1.SellingServiceError");
+      expect(details, `one SellingServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+      expect(details[0]!.debug, "its case is creditLimitReached").toEqual({
+        creditLimitReached: { creditorTeamId: creditor, creditorName: name, debt: ground.debts[creditor], limit: CREDIT_LIMIT },
+      });
+    });
+
     await test.step("then: message names team, debt and limit", async () => {
       const message = page.getByTestId("order-create-error");
       await expect(message).toBeVisible();
@@ -347,6 +361,9 @@ test.describe("selling:owner wants to create an order (debt limit)", () => {
       // The debt and the limit — the same figure here, so it is said twice.
       const text = (await message.textContent()) ?? "";
       expect.soft(text.split(debt).length - 1).toBeGreaterThanOrEqual(2);
+      // The typed sentence (serviceError.selling.creditLimitReached), not the server's English.
+      await expect.soft(message).toContainText(`Credit limit with ${name} reached: Rp ${debt} owed of a Rp ${debt} limit`);
+      await expect.soft(message).not.toContainText("credit limit reached with");
     });
   });
 

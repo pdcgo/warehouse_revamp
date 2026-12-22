@@ -34,7 +34,7 @@ func (s *Service) shopAccess(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, false, notFound()
+			return nil, false, shopNotFound()
 		}
 
 		return nil, false, dbError(err)
@@ -97,7 +97,7 @@ func (s *Service) refuseShopWrite(ctx context.Context, teamID, shopID uint64) er
 	}
 
 	if shop.IsClosed() {
-		return shopClosedRefusal(shop.Name)
+		return shopClosed(shop.ID, shop.Name)
 	}
 
 	if !access {
@@ -106,10 +106,6 @@ func (s *Service) refuseShopWrite(ctx context.Context, teamID, shopID uint64) er
 	}
 
 	return nil
-}
-
-func shopClosedRefusal(name string) error {
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s: %w", name, errShopClosed))
 }
 
 // refuseClosedShopInTx is the gate's status half again, INSIDE the order's own transaction, with the shop's row held
@@ -137,7 +133,7 @@ func refuseClosedShopInTx(tx *gorm.DB, teamID, shopID uint64) error {
 	}
 
 	if shops[0].IsClosed() {
-		return shopClosedRefusal(shops[0].Name)
+		return shopClosed(shops[0].ID, shops[0].Name)
 	}
 
 	return nil

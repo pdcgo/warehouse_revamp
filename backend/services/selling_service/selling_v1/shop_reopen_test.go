@@ -98,6 +98,7 @@ func TestShopReopen_RefusedWhileAnOpenShopHoldsTheCode(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("reopen on a held code: %v, want FailedPrecondition", err)
 	}
+	wantRefusal(t, err, "shop_code_held_on_reopen")
 
 	for _, word := range []string{"Melati Baru", "MLT", "rename"} {
 		if !strings.Contains(err.Error(), word) {
@@ -141,6 +142,7 @@ func TestShopReopen_AnotherTeamsShopIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s: code = %v, want NotFound", tc.name, connect.CodeOf(err))
 		}
+		wantRefusal(t, err, "shop_not_found")
 	}
 
 	if storedShop(t, db, id).Status != selling_service_models.ShopClosed {

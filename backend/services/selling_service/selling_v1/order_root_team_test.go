@@ -330,11 +330,13 @@ func TestRootTeam_ItsOwnIdFindsNoOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a note scoped to the root team answered %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_not_found")
 
 	_, err = client.OrderCancel(ctx, rtAs(token, &sellingv1.OrderCancelRequest{TeamId: san_auth.RootTeamID, OrderId: id}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a cancel scoped to the root team answered %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_not_found")
 
 	if got := statusOf(t, db, id); got != "pending" {
 		t.Fatalf("the order is %s, want it untouched (pending)", got)

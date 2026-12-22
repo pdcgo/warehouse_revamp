@@ -98,35 +98,35 @@ var (
 // directly — a unit test, a CLI command — gets no validation interceptor. (It was load-bearing while OrderDraftPromote
 // existed: that request carried only a draft id, so none of the field rules ran.)
 func (p *orderPlacement) validate() error {
-	keyErr := keyShapeError(p.idempotencyKey)
+	keyErr := keyRefusal(p.idempotencyKey)
 	if keyErr != nil {
 		return keyErr
 	}
 
 	if p.shopID == 0 {
-		return errOrderNoShop
+		return orderNoShop()
 	}
 
 	// From #69 this id is what stock is deducted FROM, so an order that cannot say where its goods
 	// come from is not an order the system can honour.
 	if p.warehouseID == 0 {
-		return errOrderNoWarehouse
+		return orderNoWarehouse()
 	}
 
 	if p.customerName == "" {
-		return errOrderNoCustomer
+		return orderNoCustomer()
 	}
 
 	// Here, the one definition every order meets, so a promoted draft without a courier is refused exactly as a typed
 	// order is (no-order-without-a-courier). Only presence: the id is shipment_service's and opaque to this service.
 	if p.shipmentChannelID == 0 {
-		return errOrderNoCourier
+		return orderNoCourier()
 	}
 
 	// Checked HERE, the one definition every order meets, so a promoted draft cannot slip through without the date the
 	// typed form is refused for (platform-created-at-is-required-at-finalize). A draft may hold it empty; an order may not.
 	if p.platformCreatedAt <= 0 {
-		return errOrderNoPlatformDate
+		return orderNoPlatformDate()
 	}
 
 	// The same footing (platform-total-is-required-at-finalize): a draft's Promote sends the figure on its page, so a
@@ -135,16 +135,16 @@ func (p *orderPlacement) validate() error {
 	// places is as missing as 0. NaN and the infinities are refused too: the wire's double.finite does not reach a
 	// direct caller.
 	if !san_money.Positive(p.platformTotal) {
-		return errOrderNoPlatformTotal
+		return orderNoPlatformTotal()
 	}
 
 	if len(p.items) == 0 {
-		return errOrderNoItems
+		return orderNoLines()
 	}
 
 	for _, item := range p.items {
 		if item.GetProductId() == 0 || item.GetQuantity() == 0 {
-			return errOrderBadLine
+			return orderLineIncomplete()
 		}
 	}
 
@@ -162,9 +162,10 @@ func (s *Service) placeOrder(
 	ctx context.Context,
 	p *orderPlacement,
 ) (*selling_service_models.Order, error) {
+	// Each requirement refuses as its own case (InvalidArgument) — validate answers the refusal itself.
 	err := p.validate()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	// ONE LINE PER PRODUCT, from here on (the-order-keeps-only-product-lines). A product named on two lines — once by
@@ -176,7 +177,7 @@ func (s *Service) placeOrder(
 	// product codes or names are refused rather than merged — see mergeOrderLines.
 	p.items, err = mergeOrderLines(p.items)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	// The shop is checked BEFORE any stock moves. A bad shop is a rejected request, and rejecting it
@@ -527,7 +528,7 @@ func (s *Service) placeOrder(
 		}
 
 		if errors.Is(err, errShopMissing) {
-			return nil, notFound()
+			return nil, shopNotFound()
 		}
 
 		// A step's own answer — the draft already turned into an order (Aborted) — reaches the caller as it came.
@@ -641,7 +642,9 @@ func orderTotalCost(goodsCost float64, warehouseFee *float64) float64 {
 // was built without a pricer (see Service.fees).
 //
 // A REFUSAL PASSES THROUGH AS IT CAME: the pricer's FailedPrecondition already names the warehouse with no rate, which
-// is exactly what the order form shows (a-warehouse-with-no-rate-takes-no-orders). Anything else is the pricer being
+// is exactly what the order form shows (a-warehouse-with-no-rate-takes-no-orders) — its code, its message and its details,
+// so warehouse_service's own typed refusal reaches the form as that service sent it (each-service-declares-its-refusals-
+// as-one-error-oneof: a passed-through error keeps the origin service's wrapper). Anything else is the pricer being
 // unreachable, and an order is not placed at a fee nobody could compute.
 //
 // ⚠ A COST THE TAKE DID NOT ANSWER IS PRICED AS 0, so a percentage warehouse charges its floor on such an order. The
@@ -655,7 +658,7 @@ func (s *Service) priceWarehouseFee(ctx context.Context, teamID, warehouseID uin
 	if err != nil {
 		var refusal *connect.Error
 		if errors.As(err, &refusal) && refusal.Code() == connect.CodeFailedPrecondition {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(refusal.Message()))
+			return nil, refusal
 		}
 
 		return nil, connect.NewError(connect.CodeUnavailable,
@@ -843,10 +846,7 @@ func orderCreditors(
 // requireReturnWarehouseToOrder's refusal uses — "team #<id>" when it cannot be named: no namer, a
 // failed lookup, an unknown team. A refusal is never held up by the name it carries.
 func (s *Service) creditBlocked(ctx context.Context, block *CreditBlock) error {
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"credit limit reached with %s: %s owed of a %s limit — settle before ordering again",
-		s.teamName(ctx, block.CreditorTeamID, "team"), san_money.Text(block.Debt), san_money.Text(block.Limit),
-	))
+	return creditLimitReached(block, s.teamName(ctx, block.CreditorTeamID, "team"))
 }
 
 // errOrderNoReturnWarehouse is create-refuses-a-team-with-no-return-warehouse's refusal, after the team's name: the
@@ -874,6 +874,5 @@ func (s *Service) requireReturnWarehouseToOrder(ctx context.Context, teamID uint
 		return nil
 	}
 
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Errorf("%s %w", s.teamName(ctx, teamID, "team"), errOrderNoReturnWarehouse))
+	return orderNoReturnWarehouse(teamID, s.teamName(ctx, teamID, "team"))
 }

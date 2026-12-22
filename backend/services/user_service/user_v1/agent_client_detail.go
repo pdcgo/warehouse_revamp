@@ -29,9 +29,9 @@ func (s *AgentService) AgentClientDetail(
 func clientError(err error) error {
 	switch {
 	case errors.Is(err, agent_credentials.ErrUnknownClient):
-		return connect.NewError(connect.CodeNotFound, err)
+		return agentNotRegistered(err)
 	case errors.Is(err, agent_credentials.ErrBadRedirect):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return agentRedirectNotRegistered(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

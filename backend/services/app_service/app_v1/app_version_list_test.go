@@ -73,6 +73,7 @@ func TestAppVersionList_NotShownIsNotFound(t *testing.T) {
 			TeamId: c.scope, AppId: c.appID, Page: page,
 		}))
 		wantCode(t, c.who, err, connect.CodeNotFound)
+		wantRefusal(t, err, "app_not_found")
 	}
 
 	_, err := w.svc.AppVersionList(monitor(sellingTeam), connect.NewRequest(&appv1.AppVersionListRequest{

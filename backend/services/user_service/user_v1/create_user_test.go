@@ -105,6 +105,7 @@ func TestCreateUser_DuplicateUsername_AlreadyExists(t *testing.T) {
 	}
 
 	_, err = svc.CreateUser(asRoot(t, db), req())
+	wantRefusal(t, err, "account_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("second create code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
@@ -141,6 +142,7 @@ func TestCreateUser_GlobalRoleOutsideRoot_Rejected(t *testing.T) {
 	_, err := svc.CreateUser(asRoot(t, db), connect.NewRequest(&userv1.CreateUserRequest{
 		TeamId: 42, Username: "fakeadmin", Password: "fakeadmin1", Role: role_basev1.Role_ROLE_ADMINISTRATOR,
 	}))
+	wantRefusal(t, err, "role_not_of_team_type")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument for ADMIN outside the root team", connect.CodeOf(err))
 	}

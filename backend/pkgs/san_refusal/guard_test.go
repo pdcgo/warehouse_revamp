@@ -22,8 +22,22 @@ import (
 // a card adds its services here in the same change that converts their last refusal. Once the sweep is done, every
 // service is listed (and `cmd/app_development`).
 var typed = []string{
+	"services/app_service",
 	"services/category_service",
 	"services/product_service",
+	"services/selling_service",
+	"services/team_service",
+	"services/user_service",
+}
+
+// exempt are bare refusals in a typed service that ANOTHER sweep card converts, each keyed by its file (as a path under
+// backend/) and the function it sits in, with the card that owns it. An exemption that matches no bare refusal fails
+// the test, so the card that converts the site removes its line in the same change.
+var exempt = map[string]string{
+	// A used order key still carries inventory's OrderTransactionRefusal, so the order form says one *key already used*
+	// whichever service refused: the inventory sweep #527 (t_fe14f182) folds that detail into its InventoryServiceError
+	// and types this site.
+	"services/selling_service/selling_v1/order_idempotency_key.go keyUsed": "#527 inventory sweep",
 }
 
 // refusalCodes are the codes a person meets as a refusal. Each goes out through san_refusal.New.
@@ -40,6 +54,8 @@ var refusalCodes = map[string]bool{
 const connectPath = "connectrpc.com/connect"
 
 func TestNoBareRefusalInTypedServices(t *testing.T) {
+	used := map[string]bool{}
+
 	for _, dir := range typed {
 		root := filepath.Join("..", "..", dir)
 
@@ -54,8 +70,21 @@ func TestNoBareRefusalInTypedServices(t *testing.T) {
 		}
 
 		for _, s := range sites {
+			key := s.file + " " + s.fn
+			if exempt[key] != "" {
+				used[key] = true
+
+				continue
+			}
+
 			t.Errorf("%s — %s: send it through the service's refusal helper (san_refusal.New with its <Service>Error), "+
 				"docs/faq/contract.md#how-does-a-service-refuse-a-request", s.pos, s.why)
+		}
+	}
+
+	for key, card := range exempt {
+		if !used[key] {
+			t.Errorf("the exemption %q (%s) matches no bare refusal — the site is typed now: remove its line", key, card)
 		}
 	}
 }
@@ -84,6 +113,13 @@ func TestTheGuardSeesABareRefusal(t *testing.T) {
 		if len(got) != c.want {
 			t.Errorf("%s: the guard found %d sites, want %d: %v", c.name, len(got), c.want, got)
 		}
+	}
+
+	// A site names the function it sits in — what an exemption is keyed by; a package-level one names none.
+	placed := scan(t, "package p\n\nimport \"connectrpc.com/connect\"\n\nvar v = connect.NewError(connect.CodeNotFound, e)\n\n"+
+		"func (s *S) keyUsed() error { return connect.NewError(connect.CodeAlreadyExists, e) }\n")
+	if len(placed) != 2 || placed[0].fn != "" || placed[1].fn != "keyUsed" {
+		t.Errorf("the guard placed its sites in %v, want a package-level one then keyUsed", placed)
 	}
 
 	// An import under another name is still connect.
@@ -119,10 +155,13 @@ func scan(t *testing.T, src string) []site {
 type site struct {
 	pos string
 	why string
+	// file is the site's file as a path under backend/ ("" in a fixture), fn the function it sits in ("" at package level).
+	file string
+	fn   string
 }
 
 func (s site) String() string {
-	return s.pos + " " + s.why
+	return s.pos + " " + s.fn + " " + s.why
 }
 
 // bareRefusals reads every Go file under root, tests and generated code left out.
@@ -155,7 +194,17 @@ func bareRefusals(root string) (int, []site, error) {
 		}
 
 		files++
-		sites = append(sites, bareRefusalsIn(fset, file)...)
+
+		// The file as a path under backend/ — root is ../../<dir>, the same base `typed` and `exempt` name paths from.
+		under, err := filepath.Rel(filepath.Join("..", ".."), path)
+		if err != nil {
+			return err
+		}
+
+		for _, s := range bareRefusalsIn(fset, file) {
+			s.file = filepath.ToSlash(under)
+			sites = append(sites, s)
+		}
 
 		return nil
 	})
@@ -173,7 +222,26 @@ func bareRefusalsIn(fset *token.FileSet, file *ast.File) []site {
 
 	var sites []site
 
-	ast.Inspect(file, func(n ast.Node) bool {
+	// Each declaration on its own, so a site knows the function it sits in.
+	for _, decl := range file.Decls {
+		fn := ""
+
+		fd, ok := decl.(*ast.FuncDecl)
+		if ok {
+			fn = fd.Name.Name
+		}
+
+		sites = append(sites, bareRefusalsInDecl(fset, decl, name, fn)...)
+	}
+
+	return sites
+}
+
+// bareRefusalsInDecl is bareRefusalsIn for one declaration, its sites placed in `fn`.
+func bareRefusalsInDecl(fset *token.FileSet, decl ast.Decl, name, fn string) []site {
+	var sites []site
+
+	ast.Inspect(decl, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok || !isSelector(call.Fun, name, "NewError") || len(call.Args) == 0 {
 			return true
@@ -183,13 +251,13 @@ func bareRefusalsIn(fset *token.FileSet, file *ast.File) []site {
 
 		code, ok := call.Args[0].(*ast.SelectorExpr)
 		if !ok || !isSelector(code, name, code.Sel.Name) || !strings.HasPrefix(code.Sel.Name, "Code") {
-			sites = append(sites, site{pos, "a connect.NewError whose code the guard cannot read"})
+			sites = append(sites, site{pos: pos, why: "a connect.NewError whose code the guard cannot read", fn: fn})
 
 			return true
 		}
 
 		if refusalCodes[code.Sel.Name] {
-			sites = append(sites, site{pos, fmt.Sprintf("a bare %s.%s sentence", name, code.Sel.Name)})
+			sites = append(sites, site{pos: pos, why: fmt.Sprintf("a bare %s.%s sentence", name, code.Sel.Name), fn: fn})
 		}
 
 		return true

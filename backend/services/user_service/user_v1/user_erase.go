@@ -56,8 +56,7 @@ func (s *Service) UserErase(
 		}
 
 		if !target.suspended {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("only a suspended account is erased — suspend it first (erase-keeps-the-row)"))
+			return eraseNeedsSuspend()
 		}
 
 		now := time.Now()
@@ -78,8 +77,7 @@ func (s *Service) UserErase(
 			}).
 			Error
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return connect.NewError(connect.CodeAlreadyExists,
-				fmt.Errorf("another account already holds the username %s — rename it, then erase again", erasedUsername(userID)))
+			return erasedUsernameTaken(erasedUsername(userID))
 		}
 
 		if err != nil {
@@ -102,8 +100,7 @@ func (s *Service) UserErase(
 	// If it fails the account is erased all the same, and erasing it again comes straight here.
 	_, err = s.documents.ProfilePictureErase(ctx, connect.NewRequest(&documentv1.ProfilePictureEraseRequest{UserId: userID}))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeOf(err),
-			fmt.Errorf("the account is erased, but deleting its photos failed — erase it again to retry: %s", errorMessage(err)))
+		return nil, photoEraseFailed(err)
 	}
 
 	return connect.NewResponse(&userv1.UserEraseResponse{}), nil

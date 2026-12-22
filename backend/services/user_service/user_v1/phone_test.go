@@ -65,6 +65,7 @@ func TestCreateUser_RefusesWhatIsNotAPhone(t *testing.T) {
 
 	for _, phone := range []string{"0811", "abc", "812-3456-7890"} {
 		_, err := createWithPhone(t, svc, db, "x"+strings.NewReplacer("-", "", " ", "").Replace(phone), phone)
+		wantTyped(t, err)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("phone %q: %v, want InvalidArgument", phone, err)
 		}
@@ -83,6 +84,7 @@ func TestCreateUser_OneAccountPerPhoneAndEmail(t *testing.T) {
 	}
 
 	_, err = createWithPhone(t, svc, db, "anirahma", "+62 812 3456 7890")
+	wantRefusal(t, err, "phone_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists || !strings.Contains(err.Error(), "phone number") {
 		t.Fatalf("the same phone again: %v, want AlreadyExists naming the phone", err)
 	}
@@ -90,6 +92,7 @@ func TestCreateUser_OneAccountPerPhoneAndEmail(t *testing.T) {
 	_, err = svc.CreateUser(asRoot(t, db), connect.NewRequest(&userv1.CreateUserRequest{
 		Username: "anirahma", Password: "password123", Name: "Ani", Email: "AniLestari@X.local",
 	}))
+	wantRefusal(t, err, "email_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists || !strings.Contains(err.Error(), "email") {
 		t.Fatalf("the same email in other case: %v, want AlreadyExists naming the email", err)
 	}
@@ -122,11 +125,13 @@ func TestUpdate_OneAccountPerPhone(t *testing.T) {
 	taken := "62 812 3456 7890"
 
 	_, err = svc.UpdateUser(asRoot(t, db), connect.NewRequest(&userv1.UpdateUserRequest{UserId: budi.GetId(), PhoneNumber: &taken}))
+	wantRefusal(t, err, "phone_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("UpdateUser to Ani's number: %v, want AlreadyExists", err)
 	}
 
 	_, err = svc.UpdateProfile(ctxWithIdentity(budi.GetId(), "budisantoso"), connect.NewRequest(&userv1.UpdateProfileRequest{PhoneNumber: &taken}))
+	wantRefusal(t, err, "phone_taken")
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("UpdateProfile to Ani's number: %v, want AlreadyExists", err)
 	}
@@ -142,6 +147,7 @@ func TestUpdate_OneAccountPerPhone(t *testing.T) {
 	bad := "0811"
 
 	_, err = svc.UpdateUser(asRoot(t, db), connect.NewRequest(&userv1.UpdateUserRequest{UserId: ani.GetId(), PhoneNumber: &bad}))
+	wantRefusal(t, err, "phone_digit_count")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("UpdateUser to 0811: %v, want InvalidArgument", err)
 	}

@@ -5,8 +5,6 @@ import (
 	"net/url"
 	"strings"
 	"unicode/utf8"
-
-	"connectrpc.com/connect"
 )
 
 // shopURLMax is the longest link a shop may carry, in characters — the proto's max_len, held here too because the
@@ -29,22 +27,22 @@ func shopURL(raw string) (string, error) {
 	}
 
 	if utf8.RuneCountInString(link) > shopURLMax {
-		return "", connect.NewError(connect.CodeInvalidArgument, errShopURLTooLong)
+		return "", shopURLTooLong()
 	}
 
 	parsed, err := url.Parse(link)
 	if err != nil {
-		return "", connect.NewError(connect.CodeInvalidArgument, errShopURLNotALink)
+		return "", shopURLNotALink()
 	}
 
 	scheme := parsed.Scheme
 	if scheme != "http" && scheme != "https" {
-		return "", connect.NewError(connect.CodeInvalidArgument, errShopURLNotALink)
+		return "", shopURLNotALink()
 	}
 
 	// "https:shopee.co.id" parses as an opaque link with no host; "https://:80" has a port but no host.
 	if parsed.Hostname() == "" {
-		return "", connect.NewError(connect.CodeInvalidArgument, errShopURLNotALink)
+		return "", shopURLNotALink()
 	}
 
 	return link, nil

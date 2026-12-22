@@ -120,6 +120,7 @@ func TestOrderCreateFromDraft_ADraftConflictAfterTheTakeReleasesIt(t *testing.T)
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("err = %v, want Aborted — the draft was already turned into an order", err)
 	}
+	wantRefusal(t, err, "draft_already_placed")
 
 	if len(picker.picked) != 1 {
 		t.Fatalf("picked %v, want one take", picker.picked)

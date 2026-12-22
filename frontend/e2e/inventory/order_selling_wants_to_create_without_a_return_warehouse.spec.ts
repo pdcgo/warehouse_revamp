@@ -185,13 +185,29 @@ test("Return warehouse: the order form is refused naming the team, then places t
     .click();
   await page.keyboard.press("Escape");
 
-  // REFUSED — the server's sentence, under Create: the team named, the return warehouse not set, where to set it. The
-  // form stays as typed.
+  // REFUSED — under Create: the team named, the return warehouse not set, where to set it. The form stays as typed.
+  // Since #528 (each-service-declares-its-refusals-as-one-error-oneof) the refusal is TYPED: on the wire the code and
+  // the server's English are as before, plus ONE SellingServiceError detail whose case is `orderNoReturnWarehouse`
+  // naming the team; the form says the case's own sentence (serviceError.selling.orderNoReturnWarehouse), never the
+  // server's English.
   await expect(page.getByTestId("order-create-save")).toBeEnabled();
-  await page.getByTestId("order-create-save").click();
+  const [refused] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderCreate")),
+    page.getByTestId("order-create-save").click(),
+  ]);
+  const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+  expect(refused.status(), JSON.stringify(body)).toBe(400);
+  expect(body.code).toBe("failed_precondition");
+  expect(body.message).toBe(`${SELLER_NAME} has no return warehouse set — set it on Settings › Return Warehouse before creating an order`);
+  const details = (body.details ?? []).filter((d) => d.type === "warehouse.selling.v1.SellingServiceError");
+  expect(details, `one SellingServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug, "its case is orderNoReturnWarehouse, naming the team").toEqual({
+    orderNoReturnWarehouse: { teamId: state.seller, teamName: SELLER_NAME },
+  });
   await expect(page.getByTestId("order-create-error")).toHaveText(
-    `${SELLER_NAME} has no return warehouse set — set it on Settings › Return Warehouse before creating an order`,
+    `${SELLER_NAME} has no return warehouse — set one in Settings › Return Warehouse before creating an order.`,
   );
+  await expect(page.getByTestId("order-create-error")).not.toContainText("has no return warehouse set");
   await expect(page).toHaveURL(/\/orders\/new$/);
   await expect(page.getByTestId("order-create-customer-name")).toHaveValue(`E2E Return ${SUFFIX}`);
 

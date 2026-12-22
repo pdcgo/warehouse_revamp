@@ -61,6 +61,7 @@ func TestTeamUserUpdate_AddNonexistentUser(t *testing.T) {
 			Add: &userv1.AddTeamUser{UserId: 9_999_999, Role: role_basev1.Role_ROLE_WAREHOUSE_STAFF},
 		},
 	}))
+	wantRefusal(t, err, "user_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
@@ -146,6 +147,7 @@ func TestTeamUserUpdate_ARoleBelongsToItsTeamType(t *testing.T) {
 	uid := insertUser(t, db, "anyone", "pw12345678")
 
 	_, err := svc.TeamUserUpdate(asRoot(t, db), add(whTeam, uid, role_basev1.Role_ROLE_ADMIN_OWNER))
+	wantRefusal(t, err, "role_not_of_team_type")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an admin-team role in a warehouse team: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
@@ -164,6 +166,7 @@ func TestTeamUserUpdate_AnUncheckableTeamIsRefused(t *testing.T) {
 	uid := insertUser(t, db, "anyone", "pw12345678")
 
 	_, err := svc.TeamUserUpdate(asRoot(t, db), add(unknownTeam, uid, role_basev1.Role_ROLE_WAREHOUSE_STAFF))
+	wantRefusal(t, err, "team_type_unchecked")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
@@ -200,6 +203,7 @@ func TestTeamUserUpdate_ASuspendedUserIsNeverAdded(t *testing.T) {
 	markSuspended(t, db, uid)
 
 	_, err := svc.TeamUserUpdate(asRoot(t, db), add(sellTeam, uid, role_basev1.Role_ROLE_SELLING_OWNER))
+	wantRefusal(t, err, "suspended_not_added")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}

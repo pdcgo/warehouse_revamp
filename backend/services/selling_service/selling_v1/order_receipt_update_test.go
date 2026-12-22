@@ -164,6 +164,7 @@ func TestOrderReceiptUpdate_NothingNewWritesNothing(t *testing.T) {
 
 	_, err = editReceipt(svc, asUser(7), 2, orderID, nil, nil)
 	wantCode(t, err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "receipt_nothing_asked")
 }
 
 // Processed and packed still edit; from shipping on, and on a cancelled order, it is refused and nothing changes.
@@ -191,12 +192,14 @@ func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 
 	_, err = editReceipt(svc, asUser(7), 2, orderID, str("JNE-SHIPPING"), nil)
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "receipt_frozen")
 
 	cancelled := receiptOrder(t, svc, shopID)
 	cancel(t, svc, 2, cancelled)
 
 	_, err = editReceipt(svc, asUser(7), 2, cancelled, str("JNE-CANCEL"), nil)
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "receipt_frozen")
 
 	detail, err := svc.OrderDetail(context.Background(), connect.NewRequest(&sellingv1.OrderDetailRequest{
 		TeamId: 2, OrderId: orderID,
@@ -218,9 +221,11 @@ func TestOrderReceiptUpdate_OnlyTheSellingTeam(t *testing.T) {
 
 	_, err := editReceipt(svc, asUser(9), testWarehouse, orderID, str("JNE-CREW"), nil)
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "order_not_found")
 
 	_, err = editReceipt(svc, asUser(9), 3, orderID, str("JNE-OTHER"), nil)
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "order_not_found")
 
 	_, rows := lastLog(t, svc, orderID)
 	if rows != 1 {

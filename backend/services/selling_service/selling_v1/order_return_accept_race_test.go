@@ -229,6 +229,7 @@ func TestInterleave_OrderReturnAccept_SecondWaitsAndReReads(t *testing.T) {
 	if connect.CodeOf(bErr) != connect.CodeFailedPrecondition || !strings.Contains(bErr.Error(), "already accepted") {
 		t.Fatalf("B after the wait: %v — it acted on the status it read BEFORE the lock", bErr)
 	}
+	wantRefusal(t, bErr, "return_already_accepted")
 
 	if got := eventCount(t, h.DB(), orderID, "return_completed"); got != 1 {
 		t.Fatalf("%d return_completed rows — want one", got)

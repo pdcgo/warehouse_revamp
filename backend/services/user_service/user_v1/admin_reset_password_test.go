@@ -43,6 +43,7 @@ func TestAdminResetPassword_MissingIsNotFound(t *testing.T) {
 		UserId:      9_999_999,
 		NewPassword: "admin-set-1",
 	}))
+	wantRefusal(t, err, "user_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}

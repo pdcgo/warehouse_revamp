@@ -120,6 +120,7 @@ func TestAppCreate_AnIconMustBeAConfirmedAppIconOfItsOwn(t *testing.T) {
 			Name: "Refused", ShowTo: []teamv1.TeamType{showRoot}, IconDocumentId: &id,
 		}))
 		wantCode(t, what, err, connect.CodeInvalidArgument)
+		wantRefusal(t, err, "icon_not_confirmed")
 	}
 
 	if n := appCount(t, w.db); n != 0 {
@@ -134,6 +135,7 @@ func TestAppCreate_AnIconMustBeAConfirmedAppIconOfItsOwn(t *testing.T) {
 		Name: "Second", ShowTo: []teamv1.TeamType{showRoot}, IconDocumentId: &id,
 	}))
 	wantCode(t, "another app's icon", err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "icon_taken")
 
 	if !strings.Contains(err.Error(), "icon") {
 		t.Fatalf("another app's icon answered %v — want it to say the icon", err)
@@ -148,6 +150,7 @@ func TestAppCreate_AnIconMustBeAConfirmedAppIconOfItsOwn(t *testing.T) {
 		Name: "first", ShowTo: []teamv1.TeamType{showRoot}, IconDocumentId: &fresh,
 	}))
 	wantCode(t, "a taken name", err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "name_taken")
 
 	if !strings.Contains(err.Error(), "name") {
 		t.Fatalf("a taken name answered %v — want it to say the name", err)
@@ -194,6 +197,7 @@ func TestAppUpdate_TheIconThreeWays(t *testing.T) {
 
 	_, err = w.update(app, &newID, true)
 	wantCode(t, "replace and remove at once", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "icon_both_ways")
 
 	// NOT AN ICON → INVALID_ARGUMENT, the old icon kept.
 	w.files.upload("version-file", "ext.zip", 10)
@@ -202,6 +206,7 @@ func TestAppUpdate_TheIconThreeWays(t *testing.T) {
 
 	_, err = w.update(app, &versionFile, false)
 	wantCode(t, "an app file as the icon", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "icon_not_confirmed")
 
 	doc, _, _ := iconRow(t, w.db, app.GetId())
 	if doc == nil || *doc != "icon-old" || len(w.files.iconDeletes()) != 0 {
@@ -281,6 +286,7 @@ func TestAppUpdate_AnotherAppsIconIsAlreadyExists(t *testing.T) {
 
 	_, err := w.update(second, &taken, false)
 	wantCode(t, "another app's icon", err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "icon_taken")
 
 	doc, _, usage := iconRow(t, w.db, second.GetId())
 	if doc == nil || *doc != "second-icon" || usage == "kept" || len(w.files.iconDeletes()) != 0 {

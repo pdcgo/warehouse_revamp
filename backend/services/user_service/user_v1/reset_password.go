@@ -94,7 +94,7 @@ func (s *Service) setPassword(
 	// The account was just read, so no row means it is erased — and an erased account stays without a password
 	// (an-erased-account-is-final), whoever asks.
 	if res.RowsAffected == 0 {
-		return "", errErased("is never given a password")
+		return "", erasedNeverGivenPassword()
 	}
 
 	// The roles have not changed, but a password reset is a security event — drop the cached

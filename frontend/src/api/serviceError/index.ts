@@ -12,13 +12,19 @@
 
 import type { ConnectError } from "@connectrpc/connect";
 
+import { appRefusal } from "./app";
 import { categoryRefusal } from "./category";
 import { productRefusal } from "./product";
+import { sellingRefusal } from "./selling";
+import { teamRefusal } from "./team";
+import { userRefusal } from "./user";
 
 /** One service's reader: the sentence for its typed refusal, or undefined when `err` carries none of its cases. */
 type Reader = (err: ConnectError) => string | undefined;
 
-const READERS: Reader[] = [productRefusal, categoryRefusal];
+// teamRefusal before userRefusal: a TeamCreate whose Owner user_service refused carries both wrappers, and team's
+// owner_refused says the user case as its reason.
+const READERS: Reader[] = [productRefusal, categoryRefusal, sellingRefusal, teamRefusal, userRefusal, appRefusal];
 
 /** The sentence for the typed refusal `err` carries, or undefined when it carries none a reader knows. */
 export function typedRefusal(err: ConnectError): string | undefined {

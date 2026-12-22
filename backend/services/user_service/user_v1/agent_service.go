@@ -147,7 +147,7 @@ func (s *AgentService) revoke(ctx context.Context, scope *gorm.DB) error {
 	}
 
 	if result.RowsAffected == 0 {
-		return connect.NewError(connect.CodeNotFound, errConnectionMissing)
+		return connectionNotFound()
 	}
 
 	return nil

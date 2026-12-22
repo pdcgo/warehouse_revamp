@@ -23,6 +23,7 @@ import type { ServiceImpl } from "@connectrpc/connect";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import type { TeamReturnConfigurationService } from "../src/gen/warehouse/selling/v1/return_configuration_pb";
 import { products } from "./fixtures";
+import { sellingRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 const SEEDED_AT = 1_790_000_000n;
@@ -150,23 +151,26 @@ export const returnConfigurationService: Partial<ServiceImpl<typeof TeamReturnCo
   productReturnMapCreate: (req) => {
     const shared = productNamed(req.sharedProductId);
     if (!shared) {
-      throw new ConnectError(
-        `product ${req.sharedProductId} does not exist, so it cannot be mapped for returns`,
-        Code.NotFound,
-      );
+      throw sellingRefusal(`product ${req.sharedProductId} does not exist, so it cannot be mapped for returns`, Code.NotFound, {
+        case: "returnMapProductNotFound",
+        value: { productId: req.sharedProductId },
+      });
     }
     if (shared.teamId === req.teamId) {
-      throw new ConnectError(
+      throw sellingRefusal(
         `${shared.productCode} is this team's own product — only another team's product is mapped for returns`,
         Code.FailedPrecondition,
+        { case: "returnMapOwnProduct", value: { productId: req.sharedProductId, product: shared.productCode } },
       );
     }
 
     const own = productNamed(req.ownProductId);
     if (!own || own.teamId !== req.teamId) {
-      throw new ConnectError(
-        `${own?.productCode ?? `product ${req.ownProductId}`} is not one of this team's products — a return can only come back as your own`,
+      const label = own?.productCode ?? `product ${req.ownProductId}`;
+      throw sellingRefusal(
+        `${label} is not one of this team's products — a return can only come back as your own`,
         Code.FailedPrecondition,
+        { case: "returnMapNotOwn", value: { productId: req.ownProductId, product: label } },
       );
     }
 

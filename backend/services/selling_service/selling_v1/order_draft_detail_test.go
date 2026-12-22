@@ -81,6 +81,7 @@ func TestOrderDraftDetail_AColleaguesDraftIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_not_found")
 }
 
 // The team scope is checked in the query itself, so naming the right draft id under the wrong team
@@ -95,6 +96,7 @@ func TestOrderDraftDetail_AnotherTeamCannotReachItById(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "draft_not_found")
 }
 
 func TestOrderDraftDetail_RefusesWithoutAnIdentity(t *testing.T) {

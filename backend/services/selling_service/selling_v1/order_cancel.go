@@ -170,5 +170,5 @@ func (s *Service) refuseCounted(ctx context.Context, order *selling_service_mode
 		return nil
 	}
 
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New(lock.Reason))
+	return orderStockCounted(lock)
 }

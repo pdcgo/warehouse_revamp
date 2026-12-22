@@ -347,4 +347,9 @@ func wantCode(t *testing.T, what string, err error, code connect.Code) {
 	if connect.CodeOf(err) != code {
 		t.Fatalf("%s: %v, want %v", what, err, code)
 	}
+
+	// A refusal carries its AppServiceError case — what the screen says (each-service-declares-its-refusals-as-one-error-oneof).
+	if isRefusalCode(code) && refusal(t, err).GetErr() == nil {
+		t.Fatalf("%s: %v sets no AppServiceError case", what, err)
+	}
 }

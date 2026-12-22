@@ -50,6 +50,7 @@ func TestOrderCreate_RefusesABorrowedLineWithNoReturnMap(t *testing.T) {
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(borrowedOrderReq(shop, borrowedA)))
 
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_missing")
 	if !strings.Contains(cerr.Message(), "SKU501") || !strings.Contains(cerr.Message(), "for returns") {
 		t.Fatalf("message %q should ask for SKU501 to be mapped for returns", cerr.Message())
 	}
@@ -76,6 +77,7 @@ func TestOrderCreate_NamesEveryUnmappedBorrowedProduct(t *testing.T) {
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(borrowedOrderReq(shop, borrowedA, borrowedB)))
 
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_missing")
 	if !strings.Contains(cerr.Message(), "SKU501") || !strings.Contains(cerr.Message(), "SKU502") {
 		t.Fatalf("message %q should name both SKU501 and SKU502", cerr.Message())
 	}
@@ -85,6 +87,7 @@ func TestOrderCreate_NamesEveryUnmappedBorrowedProduct(t *testing.T) {
 	_, err = svc.OrderCreate(context.Background(), connect.NewRequest(borrowedOrderReq(shop, borrowedA, borrowedB)))
 
 	cerr = wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_missing")
 	if strings.Contains(cerr.Message(), "SKU501") || !strings.Contains(cerr.Message(), "SKU502") {
 		t.Fatalf("message %q should name only SKU502 once SKU501 is mapped", cerr.Message())
 	}
@@ -119,6 +122,7 @@ func TestOrderCreate_AnotherTeamsMapDoesNotCount(t *testing.T) {
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(borrowedOrderReq(shop, borrowedA)))
 
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_missing")
 }
 
 // AN OWN-ONLY ORDER NEEDS NO PAIR (an-own-line-never-touches-the-map): the team has mapped nothing, and its order of its
@@ -170,6 +174,7 @@ func TestOrderCreateFromDraft_RefusesABorrowedLineWithNoReturnMap(t *testing.T) 
 	_, err := promote(t, svc, 7, mapTeam, draftID)
 
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_missing")
 	if !strings.Contains(cerr.Message(), "SKU41") || strings.Contains(cerr.Message(), "SKU42") {
 		t.Fatalf("message %q should name SKU41 only — 42 is the team's own", cerr.Message())
 	}

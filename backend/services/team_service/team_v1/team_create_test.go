@@ -154,8 +154,7 @@ func TestTeamCreate_GrantsTheNamedOwner(t *testing.T) {
 // so the team is removed outright and its code is free: Create again with the same code works.
 func TestTeamCreate_ARefusedOwnerFreesTheCode(t *testing.T) {
 	db := san_testdb.DB(t)
-	grants := &fakeGrants{err: connect.NewError(connect.CodeFailedPrecondition,
-		errors.New("a suspended user cannot be added to a team"))}
+	grants := &fakeGrants{err: suspendedRefusal(t)}
 	s := NewService(db, grants, nil)
 
 	_, err := s.TeamCreate(context.Background(), createRequest("GDP", 57))
@@ -165,6 +164,17 @@ func TestTeamCreate_ARefusedOwnerFreesTheCode(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "suspended") {
 		t.Errorf("the error should say why the Owner was refused, got: %v", err)
+	}
+
+	// Typed (each-service-declares-its-refusals-as-one-error-oneof): team_service's owner_refused, its reason the
+	// grant's sentence — and user_service's own case passed on, which the screen says as the reason.
+	team, user := teamAndUserRefusal(t, err)
+	if team.GetOwnerRefused().GetReason() != "a suspended user cannot be added to a team" {
+		t.Errorf("TeamServiceError = %v, want owner_refused with the grant's sentence", team)
+	}
+
+	if user.GetSuspendedNotAdded() == nil {
+		t.Errorf("UserServiceError = %v, want user_service's suspended_not_added passed on", user)
 	}
 
 	all, _ := teamsWithCode(t, db, "GDP")
@@ -195,5 +205,87 @@ func TestTeamCreate_AnUnknownOutcomeOnlySoftDeletes(t *testing.T) {
 	all, live := teamsWithCode(t, db, "GDP")
 	if all != 1 || live != 0 {
 		t.Errorf("rows = %d, live = %d — want the team kept and soft-deleted", all, live)
+	}
+}
+
+// suspendedRefusal is user_service's typed refusal of a suspended newcomer, as TeamUserUpdate sends it.
+func suspendedRefusal(t *testing.T) error {
+	t.Helper()
+
+	out := connect.NewError(connect.CodeFailedPrecondition, errors.New("a suspended user cannot be added to a team"))
+
+	detail, err := connect.NewErrorDetail(&userv1.UserServiceError{
+		Err: &userv1.UserServiceError_SuspendedNotAdded{SuspendedNotAdded: &userv1.SuspendedNotAddedError{}},
+	})
+	if err != nil {
+		t.Fatalf("encode the detail: %v", err)
+	}
+
+	out.AddDetail(detail)
+
+	return out
+}
+
+// teamAndUserRefusal reads the TeamServiceError and the UserServiceError a refusal carries (nil when absent).
+func teamAndUserRefusal(t *testing.T, err error) (*teamv1.TeamServiceError, *userv1.UserServiceError) {
+	t.Helper()
+
+	var connectErr *connect.Error
+	if !errors.As(err, &connectErr) {
+		t.Fatalf("%v is not a Connect error", err)
+	}
+
+	var (
+		team *teamv1.TeamServiceError
+		user *userv1.UserServiceError
+	)
+
+	for _, detail := range connectErr.Details() {
+		msg, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+
+		switch typed := msg.(type) {
+		case *teamv1.TeamServiceError:
+			team = typed
+		case *userv1.UserServiceError:
+			user = typed
+		}
+	}
+
+	return team, user
+}
+
+// THE TEAM TYPE a create names: the root team is seeded, never created; a type that is not one of the four is refused —
+// each a typed refusal, before anything is written.
+func TestTeamCreate_ATypeRefusalIsTyped(t *testing.T) {
+	db := san_testdb.DB(t)
+	s := NewService(db, &fakeGrants{}, nil)
+
+	for _, c := range []struct {
+		teamType teamv1.TeamType
+		want     func(*teamv1.TeamServiceError) bool
+	}{
+		{teamv1.TeamType_TEAM_TYPE_ROOT, func(e *teamv1.TeamServiceError) bool { return e.GetRootNotCreated() != nil }},
+		{teamv1.TeamType(99), func(e *teamv1.TeamServiceError) bool { return e.GetTeamTypeUnknown() != nil }},
+	} {
+		req := createRequest("TYP", 57)
+		req.Msg.Type = c.teamType
+
+		_, err := s.TeamCreate(context.Background(), req)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("type %v: code = %v, want InvalidArgument", c.teamType, connect.CodeOf(err))
+		}
+
+		team, _ := teamAndUserRefusal(t, err)
+		if !c.want(team) {
+			t.Errorf("type %v: TeamServiceError = %v", c.teamType, team)
+		}
+	}
+
+	all, _ := teamsWithCode(t, db, "TYP")
+	if all != 0 {
+		t.Fatalf("rows with the code = %d, want 0", all)
 	}
 }

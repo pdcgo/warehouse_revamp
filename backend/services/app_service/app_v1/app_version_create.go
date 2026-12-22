@@ -52,13 +52,13 @@ func (s *Service) AppVersionCreate(
 
 	versionText := strings.TrimSpace(msg.GetVersion())
 	if versionText == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errVersionEmpty)
+		return nil, versionEmpty()
 	}
 
 	file, err := s.files.AppFile(ctx, documentID)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errNotAppFile)
+			return nil, fileNotConfirmed()
 		}
 
 		return nil, internal(err)
@@ -121,9 +121,9 @@ func (s *Service) refusedCreate(ctx context.Context, documentID string, cause er
 			return err
 		}
 
-		answer = connect.NewError(connect.CodeAlreadyExists, errVersionTaken)
+		answer = versionTaken()
 		if held {
-			answer = connect.NewError(connect.CodeAlreadyExists, errFileTaken)
+			answer = fileTaken()
 		}
 	case connect.CodeOf(cause) == connect.CodeNotFound, connect.CodeOf(cause) == connect.CodeFailedPrecondition:
 		answer = cause

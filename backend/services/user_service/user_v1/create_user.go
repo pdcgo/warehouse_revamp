@@ -33,8 +33,7 @@ func (s *Service) CreateUser(
 	role := req.Msg.GetRole()
 
 	if teamID > 0 && role == role_basev1.Role_ROLE_UNSPECIFIED {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			errors.New("a role is required when creating a user inside a team"))
+		return nil, roleRequired()
 	}
 
 	// The role is a GRANT, so it passes the same rules as Add Member: never Root, the Administrator
@@ -129,8 +128,7 @@ func (s *Service) CreateUser(
 		}
 
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, connect.NewError(connect.CodeAlreadyExists,
-				errors.New("username, email or phone already exists"))
+			return nil, accountTaken("username, email or phone already exists")
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)

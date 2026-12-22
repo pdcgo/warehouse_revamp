@@ -97,9 +97,9 @@ func (s *Service) setTeamMark(
 	if err != nil {
 		switch {
 		case errors.Is(err, errTeamMissing):
-			return nil, false, notFound()
+			return nil, false, teamNotFound()
 		case errors.Is(err, errNotASellingTeam):
-			return nil, false, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, false, markNotSelling(err)
 		}
 
 		return nil, false, dbError(err)

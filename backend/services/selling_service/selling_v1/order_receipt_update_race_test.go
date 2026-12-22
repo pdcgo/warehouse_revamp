@@ -208,6 +208,7 @@ func TestInterleave_OrderReceiptUpdate_WaitsForTheHandover(t *testing.T) {
 		t.Fatalf("B's edit: blocked=%v released=%v err=%v — want it to wait on the handover and then be refused",
 			step.Blocked, step.Released, step.Err)
 	}
+	wantRefusal(t, step.Err, "receipt_frozen")
 
 	if got := editNotes(t, h.DB(), orderID); len(got) != 0 {
 		t.Fatalf("notes after a refused edit: %v", got)

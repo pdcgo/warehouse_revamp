@@ -38,7 +38,7 @@ func appFieldsOf(name, description, usage string, show []teamv1.TeamType) (appFi
 	}
 
 	if fields.name == "" {
-		return appFields{}, connect.NewError(connect.CodeInvalidArgument, errNameEmpty)
+		return appFields{}, appNameEmpty()
 	}
 
 	root, selling, warehouse, err := ticksOf(show)

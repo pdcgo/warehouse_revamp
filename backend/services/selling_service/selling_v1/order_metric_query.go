@@ -273,9 +273,7 @@ func (q *orderQuery) Query() *gorm.DB {
 	for _, field := range fields {
 		if field.money && !shows {
 			if q.selected != nil {
-				return san_metric.Refuse(q.db,
-					invalidMetric("a warehouse reads the orders it ships without their money — %s cannot be sorted by",
-						field.name))
+				return san_metric.Refuse(q.db, metricMoneyHidden(field.name))
 			}
 
 			sums = append(sums, "NULL::float8 AS "+field.name)
@@ -313,7 +311,7 @@ func (q *orderQuery) fields() ([]metricField, error) {
 	for _, name := range q.selected {
 		field, ok := q.metric.field(name)
 		if !ok {
-			return nil, invalidMetric("%s is read from no report column", name)
+			return nil, metricFieldUnknown(name)
 		}
 
 		fields = append(fields, field)

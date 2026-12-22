@@ -361,6 +361,7 @@ func TestOrder_CreateShopNotInTeam(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team create code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 func TestOrder_ListScopedAndCrossTeamDetail(t *testing.T) {
@@ -407,6 +408,7 @@ func TestOrder_ListScopedAndCrossTeamDetail(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team detail code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "order_not_found")
 }
 
 // #72 — an order names the warehouse that fulfils it, chosen per order and stored rather than

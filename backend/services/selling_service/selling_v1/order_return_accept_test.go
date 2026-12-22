@@ -296,9 +296,11 @@ func TestOrderReturnAccept_AnOrderNotInReturnIsNotFoundToAnOutsider(t *testing.T
 
 	_, err := acceptReturn(svc, context.Background(), staleLabelWarehouse, pending, nil, nil)
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "order_not_found")
 
 	_, err = acceptReturn(svc, context.Background(), testWarehouse, pending, nil, nil)
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_not_claimed")
 }
 
 // ONLY THE RETURN WAREHOUSE ACCEPTS A RETURN (only-the-return-warehouse-accepts-a-return): team 2's return warehouse is
@@ -318,6 +320,7 @@ func TestOrderReturnAccept_OnlyTheReturnWarehouseAccepts(t *testing.T) {
 	for _, elsewhere := range []uint64{testWarehouse, staleLabelWarehouse} {
 		_, err := acceptReturn(svc, asUser(51), elsewhere, orderID, whole(items), nil)
 		cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+		wantRefusal(t, err, "return_elsewhere")
 
 		if !strings.Contains(cerr.Message(), "this return goes to Gudang Cabang") {
 			t.Fatalf("warehouse %d: message %q should say the return goes to Gudang Cabang", elsewhere, cerr.Message())
@@ -388,6 +391,7 @@ func TestOrderReturnAccept_ATeamWithNoReturnWarehouseIsRefused(t *testing.T) {
 
 	_, err := acceptReturn(svc, context.Background(), testWarehouse, orderID, whole(items), nil)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_no_return_warehouse")
 
 	if !strings.Contains(cerr.Message(), "no return warehouse") {
 		t.Fatalf("message %q should say the team has no return warehouse", cerr.Message())
@@ -411,6 +415,7 @@ func TestOrderReturnAccept_OnlyFromReturn(t *testing.T) {
 
 	_, err := acceptReturn(svc, context.Background(), testWarehouse, shipping, nil, nil)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_not_claimed")
 
 	if !strings.Contains(cerr.Message(), "only an order in return") || !strings.Contains(cerr.Message(), "shipping") {
 		t.Fatalf("message %q should say only a return is accepted, and that this one is shipping", cerr.Message())
@@ -427,6 +432,7 @@ func TestOrderReturnAccept_OnlyFromReturn(t *testing.T) {
 
 	_, err = acceptReturn(svc, context.Background(), testWarehouse, returned, whole(items), nil)
 	cerr = wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_already_accepted")
 
 	if !strings.Contains(cerr.Message(), "already accepted") {
 		t.Fatalf("message %q should say the return is already accepted", cerr.Message())
@@ -521,20 +527,26 @@ func TestOrderReturnAccept_RefusesACountThatDoesNotFit(t *testing.T) {
 	twice := counted(item, 0, 0, "")
 	twice.Placements = []*sellingv1.OrderReturnPlacement{{RackId: returnRack, Quantity: 1}, {RackId: returnRack, Quantity: 2}}
 
-	cases := map[string][]*sellingv1.OrderReturnAcceptLine{
-		"no line counted":           nil,
-		"another order's line":      {counted(item, 0, 0, ""), {OrderItemId: item.GetId() + 1000}},
-		"a line counted twice":      {counted(item, 0, 0, ""), counted(item, 0, 0, "")},
-		"more than ordered":         {{OrderItemId: item.GetId(), Broken: 2, Missing: 2}},
-		"sound units off a rack":    {short},
-		"the same rack named twice": {twice},
+	// Each with the case the screen says (each-service-declares-its-refusals-as-one-error-oneof).
+	cases := map[string]struct {
+		lines   []*sellingv1.OrderReturnAcceptLine
+		refusal string
+	}{
+		"no line counted":           {nil, "return_line_not_counted"},
+		"another order's line":      {[]*sellingv1.OrderReturnAcceptLine{counted(item, 0, 0, ""), {OrderItemId: item.GetId() + 1000}}, "return_line_foreign"},
+		"a line counted twice":      {[]*sellingv1.OrderReturnAcceptLine{counted(item, 0, 0, ""), counted(item, 0, 0, "")}, "return_line_counted_twice"},
+		"more than ordered":         {[]*sellingv1.OrderReturnAcceptLine{{OrderItemId: item.GetId(), Broken: 2, Missing: 2}}, "return_line_over"},
+		"sound units off a rack":    {[]*sellingv1.OrderReturnAcceptLine{short}, "return_sound_off_rack"},
+		"the same rack named twice": {[]*sellingv1.OrderReturnAcceptLine{twice}, "return_rack_twice"},
 	}
 
-	for name, lines := range cases {
-		_, err := acceptReturn(svc, context.Background(), testWarehouse, orderID, lines, nil)
+	for name, c := range cases {
+		_, err := acceptReturn(svc, context.Background(), testWarehouse, orderID, c.lines, nil)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s: err %v, want InvalidArgument", name, err)
 		}
+
+		wantRefusal(t, err, c.refusal)
 	}
 
 	stillReturn(t, svc, picker, rec, orderID, 0)
@@ -590,6 +602,7 @@ func TestOrderReturnAccept_AnOrderWithNoTakeIsRefused(t *testing.T) {
 
 	_, err = acceptReturn(svc, context.Background(), testWarehouse, orderID, whole(items), nil)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_no_take")
 
 	if !strings.Contains(cerr.Message(), "no stock take recorded") {
 		t.Fatalf("message %q should say the order has no take recorded", cerr.Message())
@@ -752,6 +765,7 @@ func TestOrderReturnAccept_AnUnmappedBorrowedLineRefuses(t *testing.T) {
 
 	_, err = acceptReturn(svc, context.Background(), testWarehouse, orderID, whole(items), nil)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_unmapped")
 
 	if !strings.Contains(cerr.Message(), "SKU501") || !strings.Contains(cerr.Message(), "mapped") {
 		t.Fatalf("message %q should name SKU501 as unmapped", cerr.Message())

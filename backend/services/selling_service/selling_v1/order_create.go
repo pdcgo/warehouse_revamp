@@ -34,9 +34,9 @@ func (s *Service) OrderCreate(
 	// recommended): its shape, then whether an order already holds it — before the draft, the owner lookup, the credit
 	// check and the take, so a used key costs one indexed read and moves nothing. The unique index is the backstop for
 	// two submits of one key in the same second (placeOrder).
-	err := keyShapeError(key)
+	err := keyRefusal(key)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	err = s.refuseUsedKey(ctx, key)
@@ -115,7 +115,7 @@ func (s *Service) draftToFinish(
 	}
 
 	if found == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errDraftMissing)
+		return nil, draftNotFound()
 	}
 
 	// INSIDE the order's transaction: a refused order (no stock, no fee rate) rolls this back too, and the draft is
@@ -141,7 +141,7 @@ func (s *Service) draftToFinish(
 		}
 
 		if res.RowsAffected == 0 || len(gone) == 0 {
-			return connect.NewError(connect.CodeAborted, errDraftAlreadyPlaced)
+			return draftAlreadyPlaced()
 		}
 
 		return keepDraftIncome(tx, order, &gone[0])

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { teamRefusal } from "../../../../.storybook/refusalStub";
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { teamMarkScenario } from "../../../../.storybook/teamMarkStub";
-import { rpcError, teamClient } from "../../../api/clients";
+import { teamClient } from "../../../api/clients";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
@@ -248,8 +249,11 @@ export const RemoveResearchTeamTakesTheBadge: Story = {
   },
 };
 
-/** A REFUSED MARK SAYS WHY — the server's refusal is an error toast with its words; no badge is drawn. */
-const REFUSAL = new ConnectError("only a selling team can be marked", Code.FailedPrecondition);
+/** A REFUSED MARK SAYS WHY — the server's typed refusal is an error toast in the app's words; no badge is drawn. */
+const REFUSAL = teamRefusal("only a selling team can carry this mark — it owns the products the mark is about", Code.FailedPrecondition, {
+  case: "markNotSelling",
+  value: {},
+});
 
 export const ARefusedMarkSaysWhy: Story = {
   name: "A refused mark says why",
@@ -263,7 +267,7 @@ export const ARefusedMarkSaysWhy: Story = {
     await pick(canvasElement, "SL-01", "priority");
 
     await toastSays(t("teams.marks.failed"));
-    await toastSays(rpcError(REFUSAL));
+    await toastSays(t("serviceError.team.markNotSelling"));
     await expect(teamClient.teamPrioritySet).toHaveBeenCalledWith(expect.objectContaining({ teamId: 12n, priority: true }));
     await expect(canvas.queryByTestId("team-priority-badge-SL-01")).toBeNull();
   },

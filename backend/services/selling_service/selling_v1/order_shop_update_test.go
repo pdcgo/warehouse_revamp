@@ -158,15 +158,18 @@ func TestOrderShopUpdate_TheSameTeamAndMarketplaceOnly(t *testing.T) {
 
 	_, err := fixShop(svc, asUser(7), 2, orderID, theirs)
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "shop_not_found")
 
 	_, err = fixShop(svc, asUser(7), 2, orderID, tiktok)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "order_shop_other_marketplace")
 	if cerr.Message() != "the order's shop can only be fixed to a shop of the same marketplace" {
 		t.Fatalf("refusal = %q", cerr.Message())
 	}
 
 	_, err = fixShop(svc, asUser(7), 2, orderID, 999_999)
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "shop_not_found")
 
 	if orderShop(t, db, orderID) != wrong || len(shopChanges(t, db, orderID)) != 0 || len(shopFixed(rec)) != 0 {
 		t.Fatal("a refused fix moved the order, wrote a change or announced one")
@@ -275,9 +278,11 @@ func TestOrderShopUpdate_InEveryStatus(t *testing.T) {
 
 			_, err = fixShop(svc, asUser(9), testWarehouse, id, warehouseShop)
 			wantCode(t, err, connect.CodeNotFound)
+			wantTypedRefusal(t, err)
 
 			_, err = fixShop(svc, asUser(7), 2, id, other)
 			wantCode(t, err, connect.CodeFailedPrecondition)
+			wantRefusal(t, err, "order_shop_other_marketplace")
 
 			if orderShop(t, db, id) != wrong {
 				t.Fatalf("a refused fix moved the %s order", status)
@@ -359,9 +364,11 @@ func TestOrderShopUpdate_OnlyTheSellingTeam(t *testing.T) {
 
 	_, err := fixShop(svc, asUser(9), testWarehouse, orderID, warehouseShop)
 	wantCode(t, err, connect.CodeNotFound)
+	wantTypedRefusal(t, err)
 
 	_, err = fixShop(svc, asUser(9), 3, orderID, theirs)
 	wantCode(t, err, connect.CodeNotFound)
+	wantTypedRefusal(t, err)
 
 	if orderShop(t, db, orderID) != wrong {
 		t.Fatal("another team moved the order")

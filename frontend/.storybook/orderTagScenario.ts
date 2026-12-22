@@ -33,6 +33,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanTagName, tagNameKey } from "../src/features/orders/tags/orderTags";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { OrderTagType } from "../src/gen/warehouse/selling/v1/order_tag_pb";
+import { sellingRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 // The viewports the tag stories are judged at — the restock tags' (restockTagKit.ts).
@@ -169,7 +170,7 @@ export function refuseUnlessRole(admin: boolean) {
 
 function tagById(tagId: bigint): TagRow {
   const tag = tags.find((t) => t.id === tagId);
-  if (!tag) throw new ConnectError("order tag not found", Code.NotFound);
+  if (!tag) throw sellingRefusal("order tag not found", Code.NotFound, { case: "orderTagNotFound", value: {} });
 
   return tag;
 }
@@ -177,7 +178,7 @@ function tagById(tagId: bigint): TagRow {
 /** Makes a tag — or answers the one that already carries the name, whatever its case (never a twin). */
 export function createTag(name: string, type: OrderTagType) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw sellingRefusal("a tag needs a name", Code.InvalidArgument, { case: "orderTagNameEmpty", value: {} });
 
   orderTagScenario.calls.push({ rpc: type === OrderTagType.SYSTEM ? "OrderTagSystemCreate" : "OrderTagCreate", name: clean });
 
@@ -192,13 +193,13 @@ export function createTag(name: string, type: OrderTagType) {
 
 export function renameTag(tagId: bigint, name: string) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw sellingRefusal("a tag needs a name", Code.InvalidArgument, { case: "orderTagNameEmpty", value: {} });
 
   orderTagScenario.calls.push({ rpc: "OrderTagRename", tagId, name: clean });
 
   const tag = tagById(tagId);
   if (tags.some((other) => other.id !== tagId && tagNameKey(other.name) === tagNameKey(clean))) {
-    throw new ConnectError("another order tag already carries this name", Code.AlreadyExists);
+    throw sellingRefusal("another order tag already carries this name", Code.AlreadyExists, { case: "orderTagNameTaken", value: {} });
   }
   tag.name = clean;
 
@@ -232,7 +233,10 @@ export function setTag(orderId: bigint, tagId: bigint, admin: boolean, on: boole
     throw new ConnectError("a system tag is put on and taken off only by an admin", Code.PermissionDenied);
   }
   if (admin && tag.type !== OrderTagType.SYSTEM) {
-    throw new ConnectError("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument);
+    throw sellingRefusal("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument, {
+      case: "orderTagNotSystem",
+      value: {},
+    });
   }
 
   const key = orderId.toString();

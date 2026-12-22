@@ -2,7 +2,6 @@ package user_v1
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -31,8 +30,7 @@ func (s *Service) UpdateUser(
 		username := strings.ToLower(strings.TrimSpace(req.Msg.GetUsername()))
 
 		if userID == rootUserID && username != "root" {
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("user 1 keeps the username root (the-username-is-editable)"))
+			return nil, rootUsernameKept()
 		}
 
 		err = refuseReservedUsername(username)

@@ -27,6 +27,7 @@ func TestAgentConnectionTeamRevoke(t *testing.T) {
 
 	for _, id := range []uint64{elsewhere.ID, roots.ID} {
 		_, err := svc.AgentConnectionTeamRevoke(ctx, connect.NewRequest(&userv1.AgentConnectionTeamRevokeRequest{TeamId: 5, ConnectionId: id}))
+		wantRefusal(t, err, "connection_not_found")
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team 5's owner revoking connection %d = %v, want NotFound", id, err)
 		}

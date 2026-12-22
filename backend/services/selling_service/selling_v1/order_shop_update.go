@@ -152,7 +152,7 @@ func (s *Service) OrderShopUpdate(
 	})
 	if err != nil {
 		if errors.Is(err, errShopFixMarketplace) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, orderShopOtherMarketplace(err)
 		}
 
 		return nil, mapOrderErr(err)

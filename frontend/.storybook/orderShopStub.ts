@@ -13,6 +13,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { OrderShopUpdateRequest } from "../src/gen/warehouse/selling/v1/order_pb";
 import { OrderStatus, OrderTimelineFrom } from "../src/gen/warehouse/selling/v1/order_pb";
 import { orderDetailFor, users } from "./fixtures";
+import { sellingRefusal } from "./refusalStub";
 import { scenarioStatus } from "./returnAcceptStub";
 import { shopForWrite } from "./shopStub";
 
@@ -53,18 +54,25 @@ export function orderShopUpdate(req: OrderShopUpdateRequest) {
   orderShopFixScenario.last = req;
 
   const fixture = orderDetailFor(req.orderId);
-  if (!fixture || fixture.teamId !== req.teamId) throw new ConnectError("order not found", Code.NotFound);
+  if (!fixture || fixture.teamId !== req.teamId) {
+    throw sellingRefusal("order not found", Code.NotFound, { case: "orderNotFound", value: {} });
+  }
 
   // Every status is fixed (selling_v1/order_shop_update.go refuses none — the owner's "C" of 2026-12-01), the
   // cancelled one included: no status refusal here either.
   const order = { ...scenarioStatus(fixture), shopId: shopOf(fixture) };
 
   const to = shopForWrite(req.shopId);
-  if (!to || to.shop.teamId !== order.teamId) throw new ConnectError("shop not found", Code.NotFound);
+  if (!to || to.shop.teamId !== order.teamId) {
+    throw sellingRefusal("shop not found", Code.NotFound, { case: "shopNotFound", value: {} });
+  }
 
   const from = shopForWrite(order.shopId);
   if (from && from.shop.marketplace !== to.shop.marketplace) {
-    throw new ConnectError("the order's shop can only be fixed to a shop of the same marketplace", Code.FailedPrecondition);
+    throw sellingRefusal("the order's shop can only be fixed to a shop of the same marketplace", Code.FailedPrecondition, {
+      case: "orderShopOtherMarketplace",
+      value: {},
+    });
   }
 
   if (!to.writable) {

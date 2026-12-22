@@ -3,7 +3,6 @@ package user_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"regexp"
 	"strings"
@@ -96,7 +95,7 @@ func (s *Service) applyUserUpdates(ctx context.Context, userID uint64, updates m
 			}
 
 			if res.RowsAffected == 0 {
-				return errErased("is never edited")
+				return erasedNeverEdited()
 			}
 		}
 
@@ -104,7 +103,7 @@ func (s *Service) applyUserUpdates(ctx context.Context, userID uint64, updates m
 	})
 	if err != nil {
 		if errors.Is(err, errUserMissing) {
-			return nil, connect.NewError(connect.CodeNotFound, errUserMissing)
+			return nil, userNotFound()
 		}
 
 		var connectErr *connect.Error
@@ -113,7 +112,7 @@ func (s *Service) applyUserUpdates(ctx context.Context, userID uint64, updates m
 		}
 
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("username, email or phone already in use"))
+			return nil, accountTaken("username, email or phone already in use")
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -185,7 +184,7 @@ func writePassword(
 
 	// The account was found by the caller, so no row means it is erased — and stays without a password.
 	if res.RowsAffected == 0 {
-		return errErased("is never given a password")
+		return erasedNeverGivenPassword()
 	}
 
 	// A password change is a security event — drop cached roles so nothing stale survives it.
@@ -194,20 +193,13 @@ func writePassword(
 	return nil
 }
 
-// errErased refuses an act on an erased account (an-erased-account-is-final), saying which.
-func errErased(what string) error {
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Errorf("an erased account %s (an-erased-account-is-final)", what))
-}
-
 // reservedUsername: `erased` and digits names an erased account and nothing else (erased-usernames-are-reserved), so
 // erasing user 57 can never collide with somebody already called erased57.
 var reservedUsernamePattern = regexp.MustCompile(`^erased[0-9]+$`)
 
 func refuseReservedUsername(username string) error {
 	if reservedUsernamePattern.MatchString(username) {
-		return connect.NewError(connect.CodeInvalidArgument,
-			errors.New("a username of erased and digits is kept for erased accounts (erased-usernames-are-reserved)"))
+		return usernameReserved()
 	}
 
 	return nil

@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package warehouse.user.v1;
+
+import "warehouse/role_base/v1/role.proto";
+import "warehouse/team/v1/team.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/user/v1;userv1";
+
+// HOW user_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from UserService, AuthService or AgentService — answers with its Connect code as
+// before AND one UserServiceError as the error's detail, set by user_v1/refusals.go — one helper per case. The frontend
+// says the case in id / en from `serviceError.user.<case>` (frontend/src/api/serviceError/user.ts); the error's own
+// message stays the English sentence, for logs and for a reader that does not know the case. A case carries the facts
+// its sentence uses.
+//
+// Not cases: sign-in's *invalid username or password*, *current password is incorrect* and the OTP reset's *invalid
+// username or code* are Unauthenticated, and a member rule's refusal is PermissionDenied — said as the server writes them
+// (frontend/src/api/rpcError.ts).
+message UserServiceError {
+  oneof err {
+    // ── an account ──
+    UserNotFoundError user_not_found = 1;
+    RoleRequiredError role_required = 2;
+    AccountTakenError account_taken = 3;
+    UsernameReservedError username_reserved = 4;
+    RootUsernameKeptError root_username_kept = 5;
+    PhoneCharactersError phone_characters = 6;
+    PhoneDigitCountError phone_digit_count = 7;
+    PhoneCountryCodeZeroError phone_country_code_zero = 8;
+    PhoneStartError phone_start = 9;
+    PhoneTooLongError phone_too_long = 10;
+    // A phone or email already on another account (a-phone-or-email-belongs-to-one-account): Add Member offers a search
+    // for that person instead.
+    PhoneTakenError phone_taken = 11;
+    EmailTakenError email_taken = 12;
+
+    // ── suspended and erased accounts ──
+    ErasedNeverEditedError erased_never_edited = 13;
+    ErasedNeverGivenPasswordError erased_never_given_password = 14;
+    ErasedNeverUnsuspendedError erased_never_unsuspended = 15;
+    ErasedJoinsNoTeamError erased_joins_no_team = 16;
+    SuspendedNotAddedError suspended_not_added = 17;
+    EraseNeedsSuspendError erase_needs_suspend = 18;
+    ErasedUsernameTakenError erased_username_taken = 19;
+    PhotoEraseFailedError photo_erase_failed = 20;
+
+    // ── memberships ──
+    MemberActionMissingError member_action_missing = 21;
+    RoleNotOfTeamTypeError role_not_of_team_type = 22;
+    TeamTypeUncheckedError team_type_unchecked = 23;
+
+    // ── Root (granted through san) ──
+    RootNeedsActiveAccountError root_needs_active_account = 24;
+    NotARootError not_a_root = 25;
+    LastRootError last_root = 26;
+
+    // ── agents ──
+    AgentNotRegisteredError agent_not_registered = 27;
+    AgentRedirectNotRegisteredError agent_redirect_not_registered = 28;
+    AgentRedirectUnreadableError agent_redirect_unreadable = 29;
+    ConnectionNameEmptyError connection_name_empty = 30;
+    ConnectionNotFoundError connection_not_found = 31;
+  }
+}
+
+// NotFound — the account asked for is not there.
+message UserNotFoundError {}
+
+// InvalidArgument — a user created inside a team needs a role there.
+message RoleRequiredError {}
+
+// AlreadyExists — the username, email or phone is already another account's (a unique index refused the write, the field
+// not named).
+message AccountTakenError {}
+
+// InvalidArgument — a username of `erased` and digits is kept for erased accounts (erased-usernames-are-reserved).
+message UsernameReservedError {}
+
+// FailedPrecondition — user 1 keeps the username root (the-username-is-editable).
+message RootUsernameKeptError {}
+
+// InvalidArgument — a phone is digits, with spaces, dashes, dots or brackets, and a + only at the start.
+message PhoneCharactersError {}
+
+// InvalidArgument — a phone has 8 to 15 digits (a-phone-has-8-to-15-digits).
+message PhoneDigitCountError {}
+
+// InvalidArgument — a + followed by 0: no country code starts with 0 (a-phone-starts-with-0-or-a-country-code).
+message PhoneCountryCodeZeroError {}
+
+// InvalidArgument — a phone starts with 0, or with + and the country code (a-phone-starts-with-0-or-a-country-code).
+message PhoneStartError {}
+
+// InvalidArgument — with its country code the phone has more than 15 digits (a-phone-has-8-to-15-digits).
+message PhoneTooLongError {}
+
+// AlreadyExists — the phone number is already another account's.
+message PhoneTakenError {}
+
+// AlreadyExists — the email is already another account's.
+message EmailTakenError {}
+
+// FailedPrecondition — an erased account is never edited (an-erased-account-is-final).
+message ErasedNeverEditedError {}
+
+// FailedPrecondition — an erased account is never given a password (an-erased-account-is-final).
+message ErasedNeverGivenPasswordError {}
+
+// FailedPrecondition — an erased account is never unsuspended (an-erased-account-is-final).
+message ErasedNeverUnsuspendedError {}
+
+// FailedPrecondition — an erased account joins no team (an-erased-account-is-final).
+message ErasedJoinsNoTeamError {}
+
+// FailedPrecondition — a suspended user is never added to a team (a-suspended-user-is-never-picked).
+message SuspendedNotAddedError {}
+
+// FailedPrecondition — only a suspended account is erased: suspend it first (erase-keeps-the-row).
+message EraseNeedsSuspendError {}
+
+// AlreadyExists — another account already holds the username an erase would give (`erased` and the id): rename it, then
+// erase again.
+message ErasedUsernameTakenError {
+  string username = 1;
+}
+
+// The account is erased, but deleting its photos failed — erase it again to retry (erase-deletes-the-photo-file). The
+// code is document_service's.
+message PhotoEraseFailedError {}
+
+// InvalidArgument — a membership change names no action.
+message MemberActionMissingError {}
+
+// InvalidArgument — the role is not one of the team's type (every-role-has-a-code-name).
+message RoleNotOfTeamTypeError {
+  warehouse.role_base.v1.Role role = 1;
+  warehouse.team.v1.TeamType team_type = 2;
+}
+
+// FailedPrecondition — the team's type could not be read: the team does not exist, or team_service did not answer.
+message TeamTypeUncheckedError {
+  uint64 team_id = 1;
+}
+
+// FailedPrecondition — a suspended or erased account is never made Root (a-suspended-user-is-never-picked).
+message RootNeedsActiveAccountError {}
+
+// FailedPrecondition — the account is not a Root.
+message NotARootError {}
+
+// FailedPrecondition — the last Root is never removed: add another first (root-can-be-several).
+message LastRootError {}
+
+// NotFound — the agent is not registered: connect it again from the agent.
+message AgentNotRegisteredError {}
+
+// InvalidArgument — the redirect is not one the agent registered.
+message AgentRedirectNotRegisteredError {}
+
+// InvalidArgument — the agent's redirect cannot carry the sign-in code (it does not read as an address).
+message AgentRedirectUnreadableError {}
+
+// InvalidArgument — a connection needs a name.
+message ConnectionNameEmptyError {}
+
+// NotFound — no such connection.
+message ConnectionNotFoundError {}

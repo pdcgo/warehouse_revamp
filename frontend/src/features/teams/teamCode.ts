@@ -6,7 +6,8 @@ import { teamClient, rpcError } from "../../api/clients";
 import { key } from "../../api/queryClient";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import type { TeamCodePreviewResponse, TeamCodeUpdateResponse } from "../../gen/warehouse/team/v1/team_pb";
-import { TeamCodePreviewVerdict, TeamCodeTakenSchema } from "../../gen/warehouse/team/v1/team_pb";
+import { TeamServiceErrorSchema } from "../../gen/warehouse/team/v1/team_error_pb";
+import { TeamCodePreviewVerdict } from "../../gen/warehouse/team/v1/team_pb";
 import { useInvalidateProducts } from "../products/queries";
 import { useInvalidateTeams } from "./queries";
 
@@ -18,7 +19,7 @@ import { useInvalidateTeams } from "./queries";
 //                                                                                             ├─ SAME → nothing to confirm
 //                                                                                             └─ CHANGES → the four-line
 //   confirm ── Change Code ── TeamCodeUpdate ──┬─ saved → every read that shows a code re-read                confirm
-//                                              └─ AlreadyExists + TeamCodeTaken (another team took it in between) → refused
+//                                              └─ AlreadyExists + TeamServiceError.code_taken (another team took it in between) → refused
 //
 // The preview is an ACT's read, not a screen's: it answers one Save, so it is fetched on the click (`fetchQuery`, keyed
 // `key.teams`, always fresh) rather than mounted as a query — a save's invalidation then has nothing left to re-read.
@@ -58,10 +59,12 @@ export function teamCodePreviewQuery(teamId: bigint, teamCode: string) {
   };
 }
 
-/** The refusal a write carries in its TeamCodeTaken detail — null for any other error. */
+/** The refusal a write carries as its TeamServiceError.code_taken — null for any other error. */
 export function teamCodeTakenOf(err: unknown, code: string): TeamCodeRefusal | null {
-  const [taken] = ConnectError.from(err).findDetails(TeamCodeTakenSchema);
-  if (!taken) return null;
+  const [refusal] = ConnectError.from(err).findDetails(TeamServiceErrorSchema);
+  if (refusal?.err.case !== "codeTaken") return null;
+
+  const taken = refusal.err.value;
 
   return { why: taken.former ? "former" : "taken", holder: taken.teamName, code };
 }

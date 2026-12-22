@@ -243,7 +243,7 @@ export const AnIconTheServerRefusesIsSaidInside: Story = {
     await userEvent.click(d.getByTestId("app-form-save"));
     const refusal = await d.findByTestId("app-form-refusal", {}, { timeout: 5000 });
     await expect(refusal).toHaveAttribute("data-reason", "icon-refused");
-    await expect(refusal).toHaveTextContent(/not a confirmed app icon/);
+    await expect(refusal).toHaveTextContent(tr("serviceError.app.iconNotConfirmed"));
     await expect(d.getByTestId("app-form-name")).toHaveValue("Stock Scanner");
     await expect(appScenario.apps.some((app) => app.name === "Stock Scanner")).toBe(false);
   },

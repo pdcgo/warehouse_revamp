@@ -86,9 +86,9 @@ func (s *Service) ShopUpdate(
 	if err != nil {
 		switch {
 		case errors.Is(err, errShopMissing):
-			return nil, notFound()
+			return nil, shopNotFound()
 		case errors.Is(err, errShopClosedForEdit):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errShopClosedForEdit)
+			return nil, shopClosedForEdit()
 		}
 
 		return nil, dbError(err)

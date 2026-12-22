@@ -160,7 +160,7 @@ message TeamCreateRequest {
     max_len: 128
   }];
   // A code another team holds — or held once, a former code being never given to another team
-  // (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, a TeamCodeTaken detail naming that team.
+  // (a-team-code-change-recomposes-its-product-codes) — is AlreadyExists, TeamServiceError.code_taken naming that team.
   string team_code = 3 [(buf.validate.field).string = {
     min_len: 1
     max_len: 10
@@ -315,16 +315,6 @@ message TeamCodePreviewResponse {
   // carry `need_reprint_code` until it does. By name, sorted; a product with nothing on a shelf is counted above and
   // names no warehouse.
   repeated string warehouse_names = 6;
-}
-
-// TeamCodeTaken rides the AlreadyExists of a TeamCodeUpdate — and of a TeamCreate — whose code another team holds now, or
-// held once (a former code is never given to another team). It names that team for the refusal's words
-// (*SL-01 sudah ada — dipakai Toko Melati*).
-message TeamCodeTaken {
-  string team_code = 1;
-  string team_name = 2;
-  // true: the team held it once and has another code now.
-  bool former = 3;
 }
 
 message TeamDeleteRequest {

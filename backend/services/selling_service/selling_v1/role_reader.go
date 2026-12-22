@@ -3,7 +3,6 @@ package selling_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -59,11 +58,11 @@ func (s *Service) refuseUngrantable(ctx context.Context, teamID, userID uint64) 
 	}
 
 	if member.Role == role_basev1.Role_ROLE_UNSPECIFIED {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("user %d %w", userID, errGrantNotMember))
+		return grantNotMember(userID)
 	}
 
 	if member.Suspended {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("user %d %w", userID, errGrantSuspended))
+		return grantSuspended(userID)
 	}
 
 	return nil

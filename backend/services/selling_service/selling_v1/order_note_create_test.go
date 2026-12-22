@@ -169,6 +169,7 @@ func TestOrderNoteCreate_AnotherTeamIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("%s: err = %v, want NotFound", c.name, err)
 		}
+		wantRefusal(t, err, "order_not_found")
 	}
 
 	rows := timeline(t, svc, seller, 2, orderID)
@@ -190,6 +191,7 @@ func TestOrderNoteCreate_BlankIsInvalid(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a blank note: err = %v, want InvalidArgument", err)
 	}
+	wantRefusal(t, err, "note_blank")
 
 	rows := timeline(t, svc, seller, 2, orderID)
 	if len(rows) != 1 {

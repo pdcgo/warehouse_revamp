@@ -26,11 +26,13 @@ func TestAgentClientDetail(t *testing.T) {
 	}
 
 	_, err = svc.AgentClientDetail(ctx, connect.NewRequest(&userv1.AgentClientDetailRequest{ClientId: clientID, RedirectUri: "https://evil.example.com/cb"}))
+	wantRefusal(t, err, "agent_redirect_not_registered")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an unregistered redirect = %v, want InvalidArgument", err)
 	}
 
 	_, err = svc.AgentClientDetail(ctx, connect.NewRequest(&userv1.AgentClientDetailRequest{ClientId: "agent_never", RedirectUri: agentRedirect}))
+	wantRefusal(t, err, "agent_not_registered")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown client = %v, want NotFound", err)
 	}

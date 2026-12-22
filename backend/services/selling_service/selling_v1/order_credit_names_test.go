@@ -40,6 +40,7 @@ func creditRefusal(t *testing.T, db *gorm.DB, names selling_v1.TeamNamer) string
 
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(orderReq(shop)))
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "credit_limit_reached")
 
 	return cerr.Message()
 }

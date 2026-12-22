@@ -31,6 +31,7 @@ func TestAgentConnectionRevoke(t *testing.T) {
 	ctx := ctxWithIdentity(me, "me")
 
 	_, err := svc.AgentConnectionRevoke(ctx, connect.NewRequest(&userv1.AgentConnectionRevokeRequest{ConnectionId: theirs.ID}))
+	wantRefusal(t, err, "connection_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("revoking somebody else's = %v, want NotFound", err)
 	}
@@ -46,6 +47,7 @@ func TestAgentConnectionRevoke(t *testing.T) {
 	}
 
 	_, err = svc.AgentConnectionRevoke(ctx, connect.NewRequest(&userv1.AgentConnectionRevokeRequest{ConnectionId: mine.ID}))
+	wantRefusal(t, err, "connection_not_found")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("revoking it twice = %v, want NotFound", err)
 	}

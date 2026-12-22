@@ -276,11 +276,13 @@ func TestOrderTagCreate_SpacesAreNoName(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantRefusal(t, err, "order_tag_name_empty")
 
 		_, err = otSystemCreate(svc, name)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("system create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantRefusal(t, err, "order_tag_name_empty")
 	}
 
 	db.Model(&selling_service_models.OrderTag{}).Count(&after)
@@ -550,11 +552,13 @@ func TestOrderTagAdd_AnotherTeamsOrderIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d's add: err = %v, want NotFound", team, err)
 		}
+		wantTypedRefusal(t, err)
 
 		_, err = otRemove(svc, otSeller, team, order, vip)
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d's remove: err = %v, want NotFound", team, err)
 		}
+		wantTypedRefusal(t, err)
 
 		_, err = svc.OrderSystemTagAdd(otCtx(otRoot), connect.NewRequest(&sellingv1.OrderSystemTagAddRequest{
 			TeamId: team, OrderId: order, TagId: audit,
@@ -562,6 +566,7 @@ func TestOrderTagAdd_AnotherTeamsOrderIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("an admin's system tag add naming team %d: err = %v, want NotFound", team, err)
 		}
+		wantTypedRefusal(t, err)
 	}
 
 	if n := otLinks(t, db, order); n != 0 {
@@ -573,11 +578,13 @@ func TestOrderTagAdd_AnotherTeamsOrderIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown order: err = %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_not_found")
 
 	_, err = otAdd(svc, otSeller, 2, order, vip+1_000_000)
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_tag_not_found")
 }
 
 // A SYSTEM TAG IS THE ADMINS': the team's add / remove refuses it (PermissionDenied), whoever calls — the seller, the
@@ -628,6 +635,7 @@ func TestOrderSystemTag_IsTheAdmins(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("the admins' RPC with a custom tag: err = %v, want InvalidArgument", err)
 	}
+	wantRefusal(t, err, "order_tag_not_system")
 
 	// System first, then by name, on every read.
 	otOn(t, db, order, vip)
@@ -674,6 +682,7 @@ func TestOrderTagRename(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("rename to another tag's name: err = %v, want AlreadyExists", err)
 	}
+	wantRefusal(t, err, "order_tag_name_taken")
 
 	got, err = rename(audit, "AUDIT admin")
 	if err != nil || got.GetName() != "AUDIT admin" || got.GetType() != otSystem {
@@ -684,11 +693,13 @@ func TestOrderTagRename(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_tag_not_found")
 
 	_, err = rename(vip, "   ")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a name of spaces: err = %v, want InvalidArgument", err)
 	}
+	wantRefusal(t, err, "order_tag_name_empty")
 }
 
 // DELETE, the admins': the tag leaves the list AND comes off every order that carries it — every team's — and says how
@@ -739,6 +750,7 @@ func TestOrderTagDelete_ComesOffEveryOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a second delete: err = %v, want NotFound", err)
 	}
+	wantRefusal(t, err, "order_tag_not_found")
 }
 
 // THE ORDERS' LIST: every team's tags, the system's first then by name (any case), paged, narrowed by `q` (any case,

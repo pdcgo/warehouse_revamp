@@ -207,6 +207,7 @@ func TestInterleave_ShopUserSetPrimary_GrantRemovedMeanwhile(t *testing.T) {
 	if connect.CodeOf(errB) != connect.CodeFailedPrecondition {
 		t.Fatalf("B got %v, want FailedPrecondition (no grant): %v", connect.CodeOf(errB), errB)
 	}
+	wantRefusal(t, errB, "shop_user_not_granted")
 
 	if len(primaries) != 1 || primaries[0] != 101 {
 		t.Fatalf("B was refused, but primaries are %v — 101 must keep its flag", primaries)

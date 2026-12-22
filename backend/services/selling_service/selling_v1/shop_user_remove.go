@@ -38,7 +38,7 @@ func (s *Service) ShopUserRemove(
 	})
 	if err != nil {
 		if errors.Is(err, errShopMissing) {
-			return nil, notFound()
+			return nil, shopNotFound()
 		}
 
 		return nil, dbError(err)

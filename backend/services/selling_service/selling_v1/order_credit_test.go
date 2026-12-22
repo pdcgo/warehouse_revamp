@@ -48,6 +48,7 @@ func TestOrderCreate_CreditLimitBlocksTheOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "credit_limit_reached")
 
 	// Read it back rather than trusting the error — nothing may survive a refused order.
 	if n := orderCount(t, svc); n != 0 {

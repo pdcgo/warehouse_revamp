@@ -194,10 +194,18 @@ test.describe("selling:owner wants to add a person to the team (nobody matches s
     await page.getByTestId("add-member-new-name").fill("User 3");
     await page.getByTestId("add-member-new-phone").fill(`0812 ${mid(3)} 7890`);
     await pickRole(page, dialog, CS);
-    await page.getByTestId("submit-add-member").click();
+    const [refused] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/warehouse.user.v1.UserService/CreateUser")),
+      page.getByTestId("submit-add-member").click(),
+    ]);
 
     await test.step("then: cannot create, message says the phone is another account's", async () => {
-      await expect(page.getByTestId("add-member-error")).toContainText("phone number is already another account's");
+      // Since #529 (each-service-declares-its-refusals-as-one-error-oneof) the popup says the TYPED case's sentence
+      // (serviceError.user.phoneTaken), never the server's English.
+      await expect(page.getByTestId("add-member-error")).toHaveText(
+        "This phone number is already another account's — add that person instead.",
+      );
+      await expect(page.getByTestId("add-member-error")).not.toContainText("that phone number");
       // Still on Create, nothing made: no User 3 account anywhere (Root searches by part).
       await expect(page.getByTestId("add-member-new-username")).toHaveValue(user3);
       const found = await asRoot<{ users?: { username: string }[] }>("user.v1.UserService/SearchUser", {
@@ -212,6 +220,16 @@ test.describe("selling:owner wants to add a person to the team (nobody matches s
       await page.getByTestId("add-member-find-taken").click();
       await expect(page.getByTestId(`add-member-result-${user1}`)).toBeVisible();
       await expect(page.getByTestId(`add-member-result-${user1}`)).toContainText("User 1");
+    });
+
+    await test.step("regression: CreateUser's refusal carries UserServiceError.phoneTaken — the case Find That Person reads", async () => {
+      const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+      expect(refused.status(), JSON.stringify(body)).toBe(409);
+      expect(body.code).toBe("already_exists");
+      expect(String(body.message)).toContain("that phone number is already another account's");
+      const details = (body.details ?? []).filter((d) => d.type === "warehouse.user.v1.UserServiceError");
+      expect(details, `one UserServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+      expect(details[0]!.debug, "its case is phoneTaken").toEqual({ phoneTaken: {} });
     });
   });
 });

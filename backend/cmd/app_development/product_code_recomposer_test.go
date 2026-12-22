@@ -264,6 +264,12 @@ func TestTeamCodeUpdate_AClashLeavesEverythingAsItWas(t *testing.T) {
 		t.Fatalf("err = %v, want AlreadyExists naming E149AB-C-1", err)
 	}
 
+	// Typed (each-service-declares-its-refusals-as-one-error-oneof): TeamServiceError.product_code_clash names the product's
+	// code and the code it would take — product_service's clash, passed through this root's recomposer.
+	if clash := teamRefusalOf(t, connectErr).GetProductCodeClash(); clash.GetProductCode() != "E149Q-1" || clash.GetNewCode() != "E149AB-C-1" {
+		t.Errorf("product_code_clash = %v, want E149Q-1 → E149AB-C-1", clash)
+	}
+
 	var codes []string
 
 	err = db.Raw("SELECT team_code FROM teams WHERE id = ? UNION ALL SELECT team_code FROM team_former_codes WHERE team_id = ?", team, team).
@@ -297,4 +303,25 @@ func (w codeEditWorld) reprintTag(t *testing.T) uint64 {
 	t.Fatal("need_reprint_code is not on the list")
 
 	return 0
+}
+
+// teamRefusalOf is the TeamServiceError a team_service refusal carries as its detail.
+func teamRefusalOf(t *testing.T, err *connect.Error) *teamv1.TeamServiceError {
+	t.Helper()
+
+	for _, detail := range err.Details() {
+		msg, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+
+		typed, ok := msg.(*teamv1.TeamServiceError)
+		if ok {
+			return typed
+		}
+	}
+
+	t.Fatalf("%v carries no TeamServiceError detail", err)
+
+	return nil
 }

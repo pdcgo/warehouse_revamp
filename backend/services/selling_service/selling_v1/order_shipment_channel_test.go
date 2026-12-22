@@ -27,6 +27,7 @@ func TestOrderCreate_RefusesAnOrderWithNoCourier(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "which courier carries it") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing courier", err)
 	}
+	wantRefusal(t, err, "order_no_courier")
 
 	if n := countOrders(t, db); n != 0 || len(picker.picked) != 0 {
 		t.Fatalf("%d orders written, picked %v — a refused order takes nothing", n, picker.picked)
@@ -132,6 +133,7 @@ func TestOrderCreateFromDraft_NeedsACourier(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "which courier carries it") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing courier", err)
 	}
+	wantRefusal(t, err, "order_no_courier")
 
 	if n := draftsWithID(t, db, draftID); n != 1 {
 		t.Fatalf("%d drafts — a refused promote leaves the draft as it was", n)

@@ -40,7 +40,7 @@ func (s *Service) UserTeams(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, errUserMissing)
+			return nil, userNotFound()
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)

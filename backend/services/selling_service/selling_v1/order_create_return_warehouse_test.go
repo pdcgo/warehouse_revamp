@@ -67,6 +67,7 @@ func TestOrderCreate_ATeamWithNoReturnWarehouseIsRefusedUntilItSetsOne(t *testin
 
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(returnWarehouseOrder(shop)))
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "order_no_return_warehouse")
 
 	if cerr.Message() != noReturnWarehouseMessage {
 		t.Fatalf("message %q, want %q — the team named, and the return warehouse said to be unset", cerr.Message(),
@@ -125,6 +126,7 @@ func TestOrderCreate_ADraftsPromoteIsRefusedTooAndTheDraftStays(t *testing.T) {
 
 	_, err := promote(t, svc, draftPusher, 2, draftID)
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "order_no_return_warehouse")
 
 	if cerr.Message() != noReturnWarehouseMessage {
 		t.Fatalf("message %q, want %q", cerr.Message(), noReturnWarehouseMessage)
@@ -159,6 +161,7 @@ func TestOrderCreate_ATeamWithNoReturnWarehouseIsNamedByIdWithoutANamer(t *testi
 
 	_, err := svc.OrderCreate(context.Background(), connect.NewRequest(returnWarehouseOrder(shop)))
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "order_no_return_warehouse")
 
 	want := "team #2 has no return warehouse set — set it on Settings › Return Warehouse before creating an order"
 	if cerr.Message() != want {

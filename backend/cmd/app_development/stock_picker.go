@@ -121,7 +121,7 @@ func (p *stockPicker) StockLockCheck(
 		return nil, nil
 	}
 
-	return &selling_v1.StockLock{SessionID: counted.SessionID, Reason: counted.Error()}, nil
+	return &selling_v1.StockLock{SessionID: counted.SessionID, RackCode: counted.PlacementCode, Reason: counted.Error()}, nil
 }
 
 // ReturnStock puts an accepted return back on the return warehouse's shelves through inventory's OrderTransactionReturn,

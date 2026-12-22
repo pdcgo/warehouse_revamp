@@ -47,6 +47,7 @@ func TestNormalizePhone(t *testing.T) {
 		got, err := normalizePhone(c.typed)
 
 		if c.refused {
+			_ = internalRefusalCase(t, err)
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Errorf("%q: stored %q, err %v — want it refused", c.typed, got, err)
 			}

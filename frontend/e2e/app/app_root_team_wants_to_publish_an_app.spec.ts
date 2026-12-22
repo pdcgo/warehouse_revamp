@@ -115,6 +115,19 @@ async function refused(token: string, method: string, body: unknown, code: strin
   expect(res.json.code, `${what}: ${res.status} ${JSON.stringify(res.json)}`).toBe(code);
 }
 
+/** A refusal app_service TYPES (#529, each-service-declares-its-refusals-as-one-error-oneof): `refused`'s code, plus ONE
+ *  `warehouse.app.v1.AppServiceError` detail whose case is `kase`, read from the detail's protojson `debug` — the case
+ *  the screen says in id / en (serviceError.app.<case>). */
+async function refusedAs(token: string, method: string, body: unknown, code: string, kase: string, what = method) {
+  const res = await send(token, method, body);
+  expect(res.json.code, `${what}: ${res.status} ${JSON.stringify(res.json)}`).toBe(code);
+  const details = ((res.json.details ?? []) as { type?: string; debug?: Record<string, unknown> }[]).filter(
+    (d) => d.type === "warehouse.app.v1.AppServiceError",
+  );
+  expect(details, `${what}: one AppServiceError detail — ${JSON.stringify(res.json)}`).toHaveLength(1);
+  expect(Object.keys(details[0]!.debug ?? {}), `${what}: its case`).toEqual([kase]);
+}
+
 // proto3 JSON leaves a zero out — read it as 0; an int64 arrives as a string.
 const num = (v: unknown) => Number(v ?? 0);
 const nowUnix = () => Math.floor(Date.now() / 1000);
@@ -391,7 +404,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
 
     await test.step("then: a name taken in another case is ALREADY_EXISTS", async () => {
       const foo = await publish(`Foo ${SUFFIX}`, [ROOT]);
-      await refused(await root(), `${APP}/AppCreate`, { name: `foo ${SUFFIX}`, showTo: [SELLING] }, "already_exists");
+      await refusedAs(await root(), `${APP}/AppCreate`, { name: `foo ${SUFFIX}`, showTo: [SELLING] }, "already_exists", "nameTaken");
 
       // Still the one app of that name.
       const { items } = await appList(await root(), ROOT_TEAM, `foo ${SUFFIX}`);
@@ -499,7 +512,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
       const receiptBytes = Buffer.from(`%PDF-1.4\n% receipt ${TOKEN}\n%%EOF\n`, "utf8");
       const receipt = await upload(ground.people.cs.token, ground.selling, ORDER_RECEIPT, "resi.pdf", "application/pdf", receiptBytes);
 
-      await refused(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "1.0", documentId: receipt.id }, "invalid_argument");
+      await refusedAs(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "1.0", documentId: receipt.id }, "invalid_argument", "fileNotConfirmed");
 
       // The receipt untouched: its team still opens it, the same bytes under its own name.
       const link = await ok(ground.people.cs.token, `${DOC}/GetDownloadUrl`, { teamId: ground.selling, documentId: receipt.id });
@@ -519,13 +532,13 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
       const second = await appFile(zipOf(`second ${TOKEN}`));
       const secondLink = await ok(await root(), `${DOC}/GetDownloadUrl`, { teamId: ROOT_TEAM, documentId: second.id });
       expect((await fetched(secondLink.url)).status, "the new upload before").toBe(200);
-      await refused(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "V1.0", documentId: second.id }, "already_exists", "V1.0");
+      await refusedAs(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "V1.0", documentId: second.id }, "already_exists", "versionTaken", "V1.0");
       const gone = await rootLink(second.id);
       expect(gone.json.code, `the new upload's document: ${JSON.stringify(gone.json)}`).toBe("not_found");
       expect((await fetched(secondLink.url)).status, "the new upload's bytes").toBe(404);
 
       // The file v1.0 holds, sent again under another text: refused, and that file stays.
-      await refused(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "2.0", documentId: first.documentId }, "already_exists", "the same file");
+      await refusedAs(await root(), `${APP}/AppVersionCreate`, { appId: rules, version: "2.0", documentId: first.documentId }, "already_exists", "fileTaken", "the same file");
       expect((await rootLink(first.documentId)).status, "v1.0's file").toBe(200);
       const link = await ok(await root(), `${APP}/AppVersionDownloadUrl`, { teamId: ROOT_TEAM, versionId: first.id });
       const got = await fetched(link.url);
@@ -706,7 +719,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
       // The deleted version's file is gone — its document and its bytes.
       expect((await rootLink(newest.documentId)).json.code, "the deleted version's document").toBe("not_found");
       expect((await fetched(newestLink)).status, "the deleted version's bytes").toBe(404);
-      await refused(await root(), `${APP}/AppVersionDownloadUrl`, { teamId: ROOT_TEAM, versionId: newest.id }, "not_found", "the deleted version's link");
+      await refusedAs(await root(), `${APP}/AppVersionDownloadUrl`, { teamId: ROOT_TEAM, versionId: newest.id }, "not_found", "versionNotFound", "the deleted version's link");
       // The selling team sees 1.0 as the newest now.
       expect(appIn((await appList(p.cs.token, ground.selling, TOKEN)).items, app)?.latestVersion?.version).toBe("1.0");
 
@@ -755,7 +768,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
         expect((await rootLink(v.documentId)).json.code, `version ${v.version}'s document`).toBe("not_found");
         expect((await fetched(links[i]!)).status, `version ${v.version}'s bytes`).toBe(404);
       }
-      await refused(await root(), `${APP}/AppDelete`, { appId: app }, "not_found", "deleting it again");
+      await refusedAs(await root(), `${APP}/AppDelete`, { appId: app }, "not_found", "appNotFound", "deleting it again");
     });
   });
 
@@ -770,13 +783,13 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
     const id = String(mcp!.id);
 
     await test.step("then: AppDelete on it is FAILED_PRECONDITION and it stays", async () => {
-      await refused(await root(), `${APP}/AppDelete`, { appId: id }, "failed_precondition", "AppDelete(Agen AI (MCP))");
+      await refusedAs(await root(), `${APP}/AppDelete`, { appId: id }, "failed_precondition", "connectorKept", "AppDelete(Agen AI (MCP))");
       expect((await appList(await root(), ROOT_TEAM)).items.filter((a) => String(a.id) === id)).toHaveLength(1);
     });
 
     await test.step("then: a version uploaded to it is FAILED_PRECONDITION, the upload's document deleted, its history empty", async () => {
       const doc = await appFile(zipOf(`mcp version ${SUFFIX}`));
-      await refused(await root(), `${APP}/AppVersionCreate`, { appId: id, version: "1.0", documentId: doc.id }, "failed_precondition", "AppVersionCreate(Agen AI (MCP))");
+      await refusedAs(await root(), `${APP}/AppVersionCreate`, { appId: id, version: "1.0", documentId: doc.id }, "failed_precondition", "connectorNoVersions", "AppVersionCreate(Agen AI (MCP))");
       const gone = await rootLink(doc.id);
       expect(gone.json.code, `the refused upload's document: ${JSON.stringify(gone.json)}`).toBe("not_found");
       const history = await ok(await root(), `${APP}/AppVersionList`, { teamId: ROOT_TEAM, appId: id, page: { page: 1, limit: 20 } });
@@ -966,7 +979,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
           ["an unknown id", `e2e-no-such-icon-${SUFFIX}`],
         ];
         for (const [what, id] of bad) {
-          await refused(await root(), `${APP}/AppCreate`, { name: `Refused Icon Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: id }, "invalid_argument", `AppCreate with ${what}`);
+          await refusedAs(await root(), `${APP}/AppCreate`, { name: `Refused Icon Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: id }, "invalid_argument", "iconNotConfirmed", `AppCreate with ${what}`);
           await refused(
             await root(),
             `${APP}/AppUpdate`,
@@ -987,7 +1000,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
         const holder = String((await createApp({ name: `Icon Holder Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: theirs.id })).id);
         const holderBefore = await rootGet(holder);
 
-        await refused(await root(), `${APP}/AppCreate`, { name: `Icon Copy Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: theirs.id }, "already_exists", "AppCreate with another app's icon");
+        await refusedAs(await root(), `${APP}/AppCreate`, { name: `Icon Copy Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: theirs.id }, "already_exists", "iconTaken", "AppCreate with another app's icon");
         await refused(
           await root(),
           `${APP}/AppUpdate`,
@@ -1005,7 +1018,7 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
 
       await test.step("then: a write refused for its name keeps the icon it sent, which can be sent again", async () => {
         const fresh = await appIcon(RED_PNG, "baru.png");
-        await refused(await root(), `${APP}/AppCreate`, { name: `icon rules kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: fresh.id }, "already_exists", "a taken name with a new icon");
+        await refusedAs(await root(), `${APP}/AppCreate`, { name: `icon rules kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: fresh.id }, "already_exists", "nameTaken", "a taken name with a new icon");
         await iconServes(fresh, RED_PNG, "the refused write's icon");
         const again = await createApp({ name: `Icon Retry Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: fresh.id });
         expect(again.iconUrl, "the icon sent again").toBe(fresh.publicUrl);
@@ -1060,11 +1073,12 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
 
       await test.step("then: remove_icon takes it off and its file is gone; both ways at once is INVALID_ARGUMENT", async () => {
         const spare = await appIcon(RED_PNG, "cadangan.png");
-        await refused(
+        await refusedAs(
           await root(),
           `${APP}/AppUpdate`,
           { appId, name, description: "Third.", showTo: [ROOT], iconDocumentId: spare.id, removeIcon: true },
           "invalid_argument",
+          "iconBothWays",
           "a new icon and remove_icon at once",
         );
         const after = await rootGet(appId);
@@ -1094,9 +1108,9 @@ test.describe("Root publishes apps and the teams download them (#241)", () => {
 
         await iconGone(icon, "the deleted app's icon");
         expect((await rootLink(version.documentId)).json.code, "the version's file").toBe("not_found");
-        await refused(await root(), `${APP}/AppGet`, { teamId: ROOT_TEAM, appId }, "not_found", "AppGet of the deleted app");
+        await refusedAs(await root(), `${APP}/AppGet`, { teamId: ROOT_TEAM, appId }, "not_found", "appNotFound", "AppGet of the deleted app");
         // The icon is no more: naming it again is INVALID_ARGUMENT.
-        await refused(await root(), `${APP}/AppCreate`, { name: `Icon Reborn Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: icon.id }, "invalid_argument", "the deleted icon named");
+        await refusedAs(await root(), `${APP}/AppCreate`, { name: `Icon Reborn Kit ${TOKEN}`, showTo: [ROOT], iconDocumentId: icon.id }, "invalid_argument", "iconNotConfirmed", "the deleted icon named");
       });
     });
 

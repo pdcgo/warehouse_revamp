@@ -102,9 +102,9 @@ func (s *Service) ShopUserSetPrimary(
 	if err != nil {
 		switch {
 		case errors.Is(err, errShopMissing):
-			return nil, notFound()
+			return nil, shopNotFound()
 		case errors.Is(err, errNotGranted):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errNotGranted)
+			return nil, shopUserNotGranted()
 		}
 
 		return nil, dbError(err)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -41,21 +40,16 @@ func (s *Service) checkReturnMapOwners(ctx context.Context, teamID, sharedID, ow
 
 	shared, found := owners[sharedID]
 	if !found {
-		return connect.NewError(connect.CodeNotFound,
-			fmt.Errorf("product %d does not exist, so it cannot be mapped for returns", sharedID))
+		return returnMapProductNotFound(sharedID)
 	}
 
 	if shared.TeamID == teamID {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%s is this team's own product — only another team's product is mapped for returns",
-				productLabel(sharedID, shared)))
+		return returnMapOwnProduct(sharedID, productLabel(sharedID, shared))
 	}
 
 	own, found := owners[ownID]
 	if !found || own.TeamID != teamID {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%s is not one of this team's products — a return can only come back as your own",
-				productLabel(ownID, own)))
+		return returnMapNotOwn(ownID, productLabel(ownID, own))
 	}
 
 	return nil
@@ -112,17 +106,20 @@ func (s *Service) requireReturnMaps(
 		has[id] = true
 	}
 
-	var missing []string
+	var (
+		missingIDs []uint64
+		missing    []string
+	)
 
 	for _, id := range borrowed {
 		if !has[id] {
+			missingIDs = append(missingIDs, id)
 			missing = append(missing, productLabel(id, owners[id]))
 		}
 	}
 
 	if len(missing) > 0 {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%w: %s", errReturnMapMissing, strings.Join(missing, ", ")))
+		return returnMapMissing(missingIDs, missing)
 	}
 
 	return nil

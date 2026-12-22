@@ -186,6 +186,7 @@ func TestOrderList_AWarehouseCannotSortBySellerMoney(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("the warehouse sorting by %v = %v, want InvalidArgument", by, err)
 		}
+		wantRefusal(t, err, "money_sort_for_a_warehouse")
 
 		for _, team := range []uint64{2, san_auth.RootTeamID} {
 			err = sortedList(svc, team, by)

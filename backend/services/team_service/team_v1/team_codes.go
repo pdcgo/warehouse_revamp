@@ -2,13 +2,9 @@ package team_v1
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
-
-	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
 )
 
 // THE CODE A TEAM HOLDS, AND THE CODES IT ONCE HELD (backlog #149, a-team-code-change-recomposes-its-product-codes and its
@@ -24,7 +20,7 @@ type codeHolder struct {
 	Former bool
 }
 
-// errCodeTaken carries the holder out of a transaction, to be answered as AlreadyExists with a TeamCodeTaken detail.
+// errCodeTaken carries the holder out of a transaction, to be answered as AlreadyExists naming it (codeTaken).
 type errCodeTaken struct {
 	code   string
 	holder codeHolder
@@ -80,32 +76,16 @@ func refuseTakenCode(tx *gorm.DB, code string, teamID uint64) error {
 	return nil
 }
 
-// codeTakenAnswer is the AlreadyExists a refused code answers, its TeamCodeTaken detail naming the team.
-func codeTakenAnswer(taken *errCodeTaken) error {
-	out := connect.NewError(connect.CodeAlreadyExists, errors.New(taken.Error()))
-
-	detail, detailErr := connect.NewErrorDetail(&teamv1.TeamCodeTaken{
-		TeamCode: taken.code,
-		TeamName: taken.holder.Name,
-		Former:   taken.holder.Former,
-	})
-	if detailErr == nil {
-		out.AddDetail(detail)
-	}
-
-	return out
-}
-
 // codeRaceAnswer answers a write that the unique index on teams.team_code refused: another team took the code between
 // this write's check and its update (two teams changing to one code at once — the index lets one win). Read AFTER the
 // failed transaction, so the winner is committed and can be named; a winner that cannot be read leaves the plain answer.
 func (s *Service) codeRaceAnswer(ctx context.Context, code string, teamID uint64) error {
 	holder, err := holderOf(s.db.WithContext(ctx), code, teamID)
 	if err != nil || holder == nil {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("team_code already exists"))
+		return codeExists()
 	}
 
-	return codeTakenAnswer(&errCodeTaken{code: code, holder: *holder})
+	return codeTaken(&errCodeTaken{code: code, holder: *holder})
 }
 
 // FormerCodesOf is each team's former codes — the codes it held once and moved on from, oldest first. A plain function

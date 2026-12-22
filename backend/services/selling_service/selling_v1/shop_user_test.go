@@ -79,6 +79,7 @@ func TestShopUser_CrossTeamIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team add code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 
 	_, err = svc.ShopUserList(ctx, connect.NewRequest(&sellingv1.ShopUserListRequest{
 		TeamId: 3,
@@ -88,6 +89,7 @@ func TestShopUser_CrossTeamIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team list code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "shop_not_found")
 }
 
 // A CLOSED shop keeps its grants and its primary CS EDITABLE (a-closed-shop-locks-all-but-its-grants) — so someone can

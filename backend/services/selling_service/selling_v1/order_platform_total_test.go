@@ -28,6 +28,7 @@ func TestOrderCreate_RefusesAnOrderWithNoPlatformTotal(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "what the buyer paid") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing platform total", err)
 	}
+	wantRefusal(t, err, "order_no_platform_total")
 
 	if n := countOrders(t, db); n != 0 || len(picker.picked) != 0 {
 		t.Fatalf("%d orders written, picked %v — a refused order takes nothing", n, picker.picked)
@@ -161,6 +162,7 @@ func TestOrderCreateFromDraft_RefusesADraftWithNoPlatformTotal(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "what the buyer paid") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing platform total", err)
 	}
+	wantRefusal(t, err, "order_no_platform_total")
 
 	if n := countOrders(t, db); n != 0 || len(picker.picked) != 0 {
 		t.Fatalf("%d orders written, picked %v — a refused promote takes nothing", n, picker.picked)
@@ -259,6 +261,7 @@ func TestOrderCreate_RefusesAPlatformTotalOfDustButPlacesAFraction(t *testing.T)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "what the buyer paid") {
 		t.Fatalf("err = %v — want InvalidArgument naming the missing platform total", err)
 	}
+	wantRefusal(t, err, "order_no_platform_total")
 
 	if n := countOrders(t, db); n != 0 || len(picker.picked) != 0 {
 		t.Fatalf("%d orders written, picked %v — a refused order takes nothing", n, picker.picked)

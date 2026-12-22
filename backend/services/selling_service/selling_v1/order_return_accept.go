@@ -83,7 +83,7 @@ func (s *Service) OrderReturnAccept(
 	chargeNote := strings.TrimSpace(req.Msg.GetCourierChargeNote())
 
 	if readsEveryTeam(teamID) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errReturnAcceptedByRoot)
+		return nil, returnAcceptedByRoot()
 	}
 
 	// THE ORDER — any order in return, or one this team may read (orderReaders): an outsider asking about an order in any
@@ -130,13 +130,12 @@ func (s *Service) OrderReturnAccept(
 	}
 
 	if len(unmapped) > 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%w: %s", errReturnUnmapped, strings.Join(unmapped, ", ")))
+		return nil, returnUnmapped(unmapped)
 	}
 
 	// THE STOCK HALF, before the move (the order_return.md flow). An order with no take recorded is refused plainly.
 	if order.TransactionID == nil || *order.TransactionID == 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errReturnNoTake)
+		return nil, returnNoTake()
 	}
 
 	if s.stock == nil {
@@ -192,13 +191,11 @@ func (s *Service) requireReturnWarehouse(ctx context.Context, sellingTeamID, acc
 	}
 
 	if returnWarehouse == 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, errReturnNoReturnWarehouse)
+		return returnNoReturnWarehouse()
 	}
 
 	if returnWarehouse != acceptingID {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"this return goes to %s — only the selling team's return warehouse accepts it; the parcel waits here until "+
-				"it is carried there", s.teamName(ctx, returnWarehouse, "warehouse")))
+		return returnElsewhere(returnWarehouse, s.teamName(ctx, returnWarehouse, "warehouse"))
 	}
 
 	return nil
@@ -394,8 +391,7 @@ func countedReturnLines(
 		id := line.GetOrderItemId()
 
 		if _, dup := byID[id]; dup {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("%w — order line %d is counted twice", errReturnCountEveryLine, id))
+			return nil, returnLineCountedTwice(id)
 		}
 
 		byID[id] = line
@@ -406,17 +402,14 @@ func countedReturnLines(
 	for _, item := range items {
 		line, ok := byID[item.ID]
 		if !ok {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("%w — %s is not counted", errReturnCountEveryLine, lineLabel(item)))
+			return nil, returnLineNotCounted(&item)
 		}
 
 		delete(byID, item.ID)
 
 		broken, missing := line.GetBroken(), line.GetMissing()
 		if uint64(broken)+uint64(missing) > uint64(item.Quantity) {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("%d broken and %d missing of %s, but the order has %d", broken, missing, lineLabel(item),
-					item.Quantity))
+			return nil, returnLineOver(&item, broken, missing)
 		}
 
 		c := countedLine{
@@ -438,8 +431,7 @@ func countedReturnLines(
 
 		for _, p := range c.placements {
 			if racks[p.GetRackId()] {
-				return nil, connect.NewError(connect.CodeInvalidArgument,
-					fmt.Errorf("%s names rack %d twice — put each rack once", lineLabel(item), p.GetRackId()))
+				return nil, returnRackTwice(&item, p.GetRackId())
 			}
 
 			racks[p.GetRackId()] = true
@@ -447,17 +439,14 @@ func countedReturnLines(
 		}
 
 		if placed != uint64(c.sound()) {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("%d sound units of %s, %d on racks — every sound unit goes on a rack", c.sound(),
-					lineLabel(item), placed))
+			return nil, returnSoundOffRack(&item, c.sound(), placed)
 		}
 
 		out = append(out, c)
 	}
 
 	for id := range byID {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("order line %d is not one of this order's lines", id))
+		return nil, returnLineForeign(id)
 	}
 
 	return out, nil
@@ -650,11 +639,10 @@ func soundLabels(
 // returnNotClaimed is the refusal of an order that is not in `return` — already accepted, or not claimed yet.
 func returnNotClaimed(status string) error {
 	if status == orderStatusReturnCompleted {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("this return is already accepted"))
+		return returnAlreadyAccepted()
 	}
 
-	return connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Errorf("%w — this order is %s", errReturnNotClaimed, status))
+	return returnUnclaimed(status)
 }
 
 // courierChargeText is the accept row's note: the courier's charge and what it was for — "Courier charge Rp 15.000:

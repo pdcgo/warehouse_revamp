@@ -154,6 +154,7 @@ func TestOrderCreate_OneProductUnderTwoNamesIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+	wantRefusal(t, err, "order_lines_disagree")
 
 	if !strings.Contains(err.Error(), "product 100") {
 		t.Fatalf("error %q does not name the product", err.Error())

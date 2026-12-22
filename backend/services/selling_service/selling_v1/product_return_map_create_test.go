@@ -186,6 +186,7 @@ func TestProductReturnMapCreate_RefusesTheTeamsOwnProductAsTheBorrowedOne(t *tes
 	_, err := createReturnMap(svc, mapTeam, ourOtherProduct, ourProduct)
 
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_own_product")
 	if !strings.Contains(cerr.Message(), "SKU602") || !strings.Contains(cerr.Message(), "own product") {
 		t.Fatalf("message %q should name SKU602 as this team's own product", cerr.Message())
 	}
@@ -203,6 +204,7 @@ func TestProductReturnMapCreate_RefusesAnotherTeamsProductAsOurs(t *testing.T) {
 	_, err := createReturnMap(svc, mapTeam, borrowedA, 701)
 
 	cerr := wantCode(t, err, connect.CodeFailedPrecondition)
+	wantRefusal(t, err, "return_map_not_own")
 	if !strings.Contains(cerr.Message(), "SKU701") || !strings.Contains(cerr.Message(), "not one of this team's products") {
 		t.Fatalf("message %q should name SKU701 as not this team's", cerr.Message())
 	}
@@ -220,6 +222,7 @@ func TestProductReturnMapCreate_RefusesAProductThatDoesNotExist(t *testing.T) {
 	_, err := createReturnMap(svc, mapTeam, 900, ourProduct)
 
 	wantCode(t, err, connect.CodeNotFound)
+	wantRefusal(t, err, "return_map_product_not_found")
 
 	if rows := returnMapRows(t, db, mapTeam); len(rows) != 0 {
 		t.Fatalf("a refused map wrote %d rows", len(rows))

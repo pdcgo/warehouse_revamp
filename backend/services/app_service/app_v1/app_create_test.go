@@ -82,17 +82,21 @@ func TestAppCreate_Refusals(t *testing.T) {
 
 	_, err := w.svc.AppCreate(root(), connect.NewRequest(&appv1.AppCreateRequest{Name: " foo ", ShowTo: []teamv1.TeamType{showSelling}}))
 	wantCode(t, "a taken name in another case", err, connect.CodeAlreadyExists)
+	wantRefusal(t, err, "name_taken")
 
 	_, err = w.svc.AppCreate(root(), connect.NewRequest(&appv1.AppCreateRequest{Name: "   ", ShowTo: []teamv1.TeamType{showRoot}}))
 	wantCode(t, "a blank name", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "name_empty")
 
 	_, err = w.svc.AppCreate(root(), connect.NewRequest(&appv1.AppCreateRequest{Name: "No tick"}))
 	wantCode(t, "no tick", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "no_tick")
 
 	_, err = w.svc.AppCreate(root(), connect.NewRequest(&appv1.AppCreateRequest{
 		Name: "Admin tick", ShowTo: []teamv1.TeamType{teamv1.TeamType_TEAM_TYPE_ADMIN},
 	}))
 	wantCode(t, "the admin team type", err, connect.CodeInvalidArgument)
+	wantRefusal(t, err, "no_tick")
 
 	// The table holds the same rule: no row may be shown to nobody.
 	err = w.db.Exec(`SAVEPOINT tick`).Error

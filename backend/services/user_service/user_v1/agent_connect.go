@@ -31,7 +31,7 @@ func (s *AgentService) AgentConnect(
 
 	name := strings.TrimSpace(msg.GetName())
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errConnectionNameEmpty)
+		return nil, connectionNameEmpty()
 	}
 
 	_, err = s.store.Client(ctx, msg.GetClientId(), msg.GetRedirectUri())
@@ -58,7 +58,7 @@ func (s *AgentService) AgentConnect(
 
 	redirect, err := withQuery(msg.GetRedirectUri(), url.Values{"code": {code}, "state": {msg.GetState()}})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, agentRedirectUnreadable(err)
 	}
 
 	return connect.NewResponse(&userv1.AgentConnectResponse{RedirectUrl: redirect}), nil
