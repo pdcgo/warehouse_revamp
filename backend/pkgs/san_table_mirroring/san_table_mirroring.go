@@ -217,6 +217,7 @@ func AckAll[T any](db *gorm.DB, changes []Change[T]) error {
 var (
 	// ErrStillRunning: the previous run for this table still holds its lock, so this run scanned,
 	// sent and acknowledged nothing (an-overlapping-run-skips-the-table). A scheduler logs it as a skip.
+	// TrackTableReset returns it too when a run holds the lock: nothing was emptied.
 	ErrStillRunning = errors.New("san_table_mirroring: the previous run for this table is still going")
 
 	// ErrUnsupportedTable: the table's primary key is not ONE integer column, or its name is too long

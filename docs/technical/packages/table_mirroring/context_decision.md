@@ -14,6 +14,13 @@ What the owner decided about [context.md](./context.md), recorded before it was 
 | [the-delete-guard-is-ten-percent-over-fifty](#the-delete-guard-is-ten-percent-over-fifty) | the run stops only when its deletions are over 50 AND over `max_delete_percent` (default 10) of the table's tracked rows; a purge goes through by raising the value |
 | [an-overlapping-run-skips-the-table](#an-overlapping-run-skips-the-table) | a per-table advisory lock; a run that finds it held scans nothing and returns `ErrStillRunning` |
 | [the-package-creates-its-track-schema](#the-package-creates-its-track-schema) | the first `TrackTable` call creates `<schema>_track` and its tables itself — no separate setup step |
+| [a-table-is-started-over-with-tracktablereset](#a-table-is-started-over-with-tracktablereset) | one table's tracking is started over with `TrackTableReset` under the run's per-table lock; the next run sends every row `new` |
+| [a-run-stays-one-transaction](#a-run-stays-one-transaction) | a run stays one transaction; the owner handles how it meets the old system's migrations with his own transactions |
+| [a-query-is-tracked-like-a-table](#a-query-is-tracked-like-a-table) | his proposal: tracked_tables gains name, type (table or view) and query_hash; TrackWithQuery / TrackWithQueryDrop track a named query's rows |
+| [a-tracked-query-is-a-stored-view](#a-tracked-query-is-a-stored-view) | TrackWithQuery stores its query as the view <schema>_track.<name>_view, so cleanup stays inside the track schema |
+| [a-tracked-query-has-a-several-column-identifier](#a-tracked-query-has-a-several-column-identifier) | a tracked query's identifier is one or more columns of any type; its changes carry Key []any; tables keep their one integer key |
+| [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh) | a tracked query whose hash differs is dropped and made again (view and track table); every row comes new on the next run |
+| [the-caller-keeps-a-query-identifier-unique](#the-caller-keeps-a-query-identifier-unique) | the package does not check a tracked query's identifier for repeats; the query's author keeps it unique |
 
 ---
 
@@ -215,6 +222,8 @@ concern, outside this package.
 
 ✅ **Built 2026-11-04.** `resolveTable` refuses a two-column key, a text or uuid key, no key, and a schema or table name too long for its `_track` name (Postgres cuts at 63 bytes), all with `ErrUnsupportedTable` and before anything is created; a `T` with no field for the key column is refused too. `TestUnsupportedTablesAreRefusedBeforeAnythingIsCreated`.
 
+🔄 *(2026-12-22)* **Tables unchanged; a query is not bound by it**: [a-tracked-query-has-a-several-column-identifier](#a-tracked-query-has-a-several-column-identifier) lets a tracked query carry a several-column identifier, so a join table can be tracked through a query.
+
 ---
 
 ## the-delete-guard-is-ten-percent-over-fifty
@@ -295,3 +304,233 @@ anything is created.
 ⛔ Not built.
 
 ✅ **Built 2026-11-04.** `ensureTrack` runs in its own committed transaction (an `Ack` on another connection must see the tables), serialised by an advisory lock per track schema, and seeds `max_delete_percent`. `TestFirstRunSendsEveryRowNewThenNothing` checks all four tables.
+
+---
+
+## a-table-is-started-over-with-tracktablereset
+
+> Owner (2026-12-22), asked as *"is there a function to reset tracking?"* — none (only the README's `DROP TABLE`
+> recipe) — then *"should the package have one — A: add `ResetTable(ctx, db, "public.users")`: it takes the same
+> per-table lock as a run (`ErrStillRunning` instead of resetting mid-run), empties `users_track`, and the next run
+> sends every row as `new`; B: A plus `StopTracking`, which also removes the table from `tracked_tables`; C: keep it
+> as SQL in the README"* — **"dont name ResetTable, TrackTableReset"**: A, as recommended, under his name.
+
+**The verdict.** The package gains `TrackTableReset(ctx, db, "schema.table")`, which starts one table's tracking over.
+It takes the per-table lock of [an-overlapping-run-skips-the-table](#an-overlapping-run-skips-the-table), so it never
+empties a table under a running run, and the next `TrackTable` sends every row as `new`.
+
+| | |
+| --- | --- |
+| Name | `TrackTableReset` (the owner's name; not `ResetTable`) |
+| Lock held by a run | nothing is emptied; returns `ErrStillRunning` |
+| What it empties | `<schema>_track.<table>_track` |
+| Next run | every row `new`, so the caller's writes must be upserts; nothing counts as deleted, so the delete guard does not trip |
+| Not in it | removing the table from `tracked_tables` (option B, not picked) |
+
+*(Not asked — the build's defaults: the same refusals as `TrackTable` before anything is touched; a table with no
+track table yet returns nil; the README's `DROP TABLE` recipe stays as the by-hand fallback.)*
+
+⛔ Not built — backlog #532 (card `t_378d03d2`).
+
+✅ **Built 2026-12-22** (#532). `TrackTableReset(ctx, db, tablename) error` in `track_table_reset.go`: `resolveTable` first (`ErrTableNotFound` / `ErrUnsupportedTable`, nothing touched), then ONE transaction that tries the run's lock — `tryRunLock`, now shared by `TrackTable` and the reset, so both take `pg_try_advisory_xact_lock(hashtext('san_table_mirroring/run'), hashtext('<schema>.<table>'))` — held → `ErrStillRunning` wrapped with the table, nothing emptied; then `DELETE FROM <schema>_track.<table>_track` (a build choice: `DELETE`, not `TRUNCATE`, which would wait for every open reader of the track table). No track table yet → nil, nothing created. The `tracked_tables` row stays. The README's *Start a table over* is now the call, with the `DROP TABLE` kept as the by-hand fallback and the warning that an `Ack` landing after the reset (a caller's final `AckAll` flush) writes its row back, so a reset is done while no job runs. `TestAResetSendsEveryRowNewAndTheGuardDoesNotTrip`, `TestAResetDuringARunReturnsErrStillRunningAndEmptiesNothing`, `TestAResetRefusesWhatTrackTableRefusesAndCreatesNothing`; mutation check 3 of 3 killed (the lock removed from the reset fails the lock test).
+
+---
+
+## a-run-stays-one-transaction
+
+> Owner (2026-12-22), asked as *"a run is one transaction and the handler runs inside it, so each tracked table's
+> read lock is held for the whole run; a schema change on that table (the old system's own `AutoMigrate` adding a
+> column) waits for the run, and the app's queries on that table queue behind it — A: each page of 1,000 rows its own
+> short transaction, the overlap lock on the connection; B: keep the code, a README rule to pause the mirror during
+> deploys that change a tracked table; C: leave it"* — **"leave it, im used that with manual transaction by me"**:
+> C, against my recommendation (A).
+
+**The verdict.** A run stays one transaction, as built in
+[an-overlapping-run-skips-the-table](#an-overlapping-run-skips-the-table). The package only ever `SELECT`s the watched
+schema; its own `CREATE` and writes stay in `<schema>_track`. Managing how a run meets the old system's migrations is
+the owner's, through the transactions he opens around it.
+
+| | |
+| --- | --- |
+| Lock on a tracked table | `ACCESS SHARE` (what any `SELECT` takes), held until the run ends, handler time included |
+| Blocks | only schema changes (`ALTER TABLE`, `DROP`, `TRUNCATE`, `VACUUM FULL`, `CLUSTER`, plain `REINDEX`) — and, once one waits, the queries queued behind it |
+| Does not block | the old app's `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| Measured (local Docker Postgres 17, a throwaway table, 2026-12-22) | a run held 10 s: with no migration, the app's `SELECT` and `UPDATE` finished in 0.2 s; with an `ALTER TABLE` at 1.1 s, the `ALTER` and the app's `SELECT` and `UPDATE` (started at 2.1 s) all finished only at the run's commit, 10.2 s |
+| Code change | none |
+
+---
+
+## a-query-is-tracked-like-a-table
+
+> Owner (2026-12-22), his proposal in chat, after the track tables' fields were shown — *"can tracked table have
+> this"*:
+>
+> ```
+> tracked_tables {
+>     id
+>     name
+>     type <-- can table and view
+>     query_hash
+> }
+> ```
+>
+> *"and we have new feature"*:
+>
+> ```go
+> type TrackedQuery struct {
+>     identifierField []string,
+>     query string
+>     name string
+> }
+>
+> TrackWithQuery(ctx context.Context, oldDB *gorm.DB, tracked *TrackedQuery, func(ctx context.Context, change san_table_mirroring.Change[T]) error)
+> TrackWithQueryDrop(ctx context.Context, oldDB *gorm.DB, name string)
+> ```
+>
+> *"so, the flow is 1. hash the query 2. get it in tracked table. - if not exist, create it with name type `view` and
+> fill query hash and create view in [schema]_track.[queryname]_view - if exist, but query hash different, create
+> view in [schema]_track.[queryname]_view 3. and in further, we can track from the view table that created."*
+
+**The proposal.** Besides a table, the package tracks the rows of a QUERY the caller names. `tracked_tables` becomes
+`id`, `name`, `type` (`table` or `view`) and `query_hash`. `TrackWithQuery` hashes the query, finds its row by name,
+creates it (type `view`, the hash) and the view `<schema>_track.<name>_view` when absent, re-creates the view when the
+hash differs, and then tracks that view's rows the way `TrackTable` tracks a table's. `TrackWithQueryDrop` removes a
+tracked query by name. The identifier may be several columns (`identifierField []string`).
+
+**Measured before asking (local Docker Postgres 17, throwaway schemas, 2026-12-22).** A view stored in
+`<schema>_track` over a watched table makes that table depend on it:
+
+| The old system's migration on a table the view reads | With the view | Without it |
+| --- | --- | --- |
+| `ADD COLUMN` | works; a `SELECT *` view keeps its old column list | works |
+| `RENAME COLUMN` | works; the view follows the new name | works |
+| `ALTER COLUMN … TYPE` (a column the view reads) | **fails**: *cannot alter type of a column used by a view or rule* | works |
+| `DROP COLUMN` (a column the view reads) | **fails**: *other objects depend on it* | works |
+| `DROP TABLE` | **fails**: *view … depends on table* | works |
+
+**What it does NOT settle** (asked one at a time):
+1. Whether the view is stored in `<schema>_track`, given the table above, or the query is run in place each run.
+2. A several-column identifier: `Change.ID` is one `uint64` and the track table is keyed on one `bigint`
+   ([only-single-column-keys-are-supported](#only-single-column-keys-are-supported) refused other keys for tables).
+3. What a changed query does to the rows already tracked under its name (kept, or started over), and whether a
+   changed `identifierField` counts as a changed query.
+4. A query whose result repeats an identifier.
+5. The cost of paging a query with joins or grouping (each page of 1,000 re-runs the query).
+
+⛔ Not built.
+
+🔄 *(2026-12-22)* **Point 1 settled by [a-tracked-query-is-a-stored-view](#a-tracked-query-is-a-stored-view)**: the view is stored, as drawn.
+
+🔄 *(2026-12-22)* **Point 2 settled by [a-tracked-query-has-a-several-column-identifier](#a-tracked-query-has-a-several-column-identifier)**: one or more columns of any type, `Change.Key []any`.
+
+🔄 *(2026-12-22)* **Point 3 settled by [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh)**: a changed query (text or `identifierField`) is cleaned up and started over; every row comes `new`.
+
+🔄 *(2026-12-22)* **Point 4 settled by [the-caller-keeps-a-query-identifier-unique](#the-caller-keeps-a-query-identifier-unique)**: no check; the query's author keeps the identifier unique.
+
+---
+
+## a-tracked-query-is-a-stored-view
+
+> Owner (2026-12-22), asked as *"Q1 of 5: store the view, or run the query in place? A: no stored view, the
+> `tracked_tables` row stays as drawn and each run runs the saved query in place (`SELECT … FROM (<query>) AS q`), so
+> the old tables get no dependency; B: store `public_track.<name>_view` as drawn, and the old system's
+> `ALTER COLUMN … TYPE`, `DROP COLUMN` and `DROP TABLE` on what it reads fail until `TrackWithQueryDrop` is called;
+> C: a view stored only while a run is going"* — **"i choose B, why not A, because later we cleanup track table
+> easily"**: B, against my recommendation (A).
+
+**The verdict.** [a-query-is-tracked-like-a-table](#a-query-is-tracked-like-a-table) keeps its view as drawn:
+`TrackWithQuery` stores `<schema>_track.<name>_view` and tracks that view's rows. Everything the package makes stays
+inside `<schema>_track`, so dropping that schema cleans it all up.
+
+| | |
+| --- | --- |
+| Where the query lives | a view, `<schema>_track.<name>_view` |
+| `tracked_tables` row | `name`, `type` = `view`, `query_hash` |
+| Query hash differs | the view is made again from the new query |
+| What is given up | the watched tables depend on the view: the old system's `ALTER COLUMN … TYPE` or `DROP COLUMN` of a column the view reads, and `DROP TABLE` of a table it reads, fail until `TrackWithQueryDrop` removes the view (measured in [a-query-is-tracked-like-a-table](#a-query-is-tracked-like-a-table)) |
+
+*(Not asked — the build's defaults: the view is made again with `DROP VIEW` + `CREATE VIEW` in one transaction,
+because `CREATE OR REPLACE VIEW` refuses a changed column list; a `SELECT *` view keeps the column list it had when
+made, so a column the old system adds later appears only once the query, and so its hash, changes; the README's
+Operations says to call `TrackWithQueryDrop` before such a migration.)*
+
+⛔ Not built.
+
+🔄 *(2026-12-22)* **When the hash differs, the track table goes too**: [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh) drops and makes again both the view and the query's track table.
+
+---
+
+## a-tracked-query-has-a-several-column-identifier
+
+> Owner (2026-12-22), asked as *"Q2 of 5: the identifier — A: several columns of any type, as drawn; the query's
+> track table is keyed on those columns with their real types, `Change` gains `Key []any` (the values in
+> `identifierField` order), `ID` stays for tables; it also lets a query cover the join tables the package refuses
+> (`SELECT user_id, team_id, role FROM user_teams`, `identifierField: {"user_id", "team_id"}`); B: one integer column
+> only, like tables; C: several columns folded into one text key (`"7|12"`), `Change` gains `Key string`"* —
+> **"A"**, as recommended.
+
+**The verdict.** A tracked query's identifier is the one or more columns `identifierField` names, of whatever type the
+query returns them as. Its track table is keyed on those columns, and each change carries their values.
+
+| | |
+| --- | --- |
+| `identifierField` | one or more column names of the query's result |
+| The query's track table | keyed on those columns, each with its type in the query's result; plus `last_hash`, `last_change` |
+| `Change` | gains `Key []any`, the identifier's values in `identifierField` order; `ID uint64` stays for tables |
+| Tables | unchanged: [only-single-column-keys-are-supported](#only-single-column-keys-are-supported) still refuses them |
+| What it opens | a join table (`user_teams`, keyed on `user_id, team_id`) can be tracked through a query |
+
+*(Not asked — the build's defaults: what `ID` holds on a query's change, the zero value; how `Ack` / `AckAll` /
+`TrackWithQueryDrop` find the query's track table, from the change itself, as for tables.)*
+
+⛔ Not built.
+
+---
+
+## a-changed-query-starts-over-fresh
+
+> Owner (2026-12-22), asked as *"Q3 of 5: when a query's text changes, what happens to the rows already tracked
+> under its name? A: keep them — the view is made again and each row meets its last hash as usual (a new column sends
+> every row `modified` once, a stricter `WHERE` sends the rows that fell out as `deleted`); a changed
+> `identifierField` starts the track table over; B: start over on any change — the track table is emptied, every row
+> arrives `new` on the next run, and rows the new query no longer returns are never sent as `deleted`; C: refuse,
+> `TrackWithQueryDrop` first"* — **"B, clean up and start over like fresh"**, against my recommendation (A).
+
+**The verdict.** When a tracked query's hash differs from its `tracked_tables` row, `TrackWithQuery` cleans that query
+up and starts it over as if it were new: its view and its track table are dropped and made again from the new query,
+and the row gets the new hash. The next run sends every row of the new query as `new`.
+
+| | |
+| --- | --- |
+| What counts as a change | the hash differs: the query text, or `identifierField` |
+| What is dropped and made again | the query's view and its track table |
+| Next run | every row `new`; the caller's writes must be upserts |
+| Delete guard | not involved: nothing is tracked, so nothing counts as deleted |
+| What is given up | rows the old query returned and the new one does not are never sent as `deleted`; a caller that must remove them clears its own copy for that query |
+
+*(Not asked — the build's defaults: the hash is taken over the query text exactly as given plus `identifierField`, so
+an edit of spacing alone also starts the query over; the clean-up runs under the query's per-name lock, so it never
+happens under a running run.)*
+
+⛔ Not built.
+
+---
+
+## the-caller-keeps-a-query-identifier-unique
+
+> Owner (2026-12-22), asked as *"Q4 of 5: a query that returns the same identifier twice — A: the run stops with an
+> error naming the query and the repeated identifier, checked while paging (rows come in identifier order, no extra
+> pass); B: checked before anything is sent, with one extra pass over the query; C: no check, the caller keeps the
+> identifier unique, and a repeat is sent as `modified` on every run"* — **"A"**, then at once **"sorry, C is enough"**
+> and **"i ensure query no duplicate in my own"**: C, against my recommendation (A). The first "A" was never recorded.
+
+**The verdict.** The package does not check that a tracked query's identifier is unique. Whoever writes the query
+makes sure each identifier appears once in its result (the owner does so in his own queries).
+
+| | |
+| --- | --- |
+| Check in the package | none |
+| Who keeps the identifier unique | the query's author |
+| If a query repeats one anyway | the repeated rows share one track row: that identifier is sent as `modified` on every run, and the caller's copy alternates between the rows. Paging by identifier can also skip a repeated row that falls on a page edge |
+
+⛔ Not built.

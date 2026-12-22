@@ -5,7 +5,7 @@ so a scheduled job can copy only those into another database. It is built to mir
 database into revamp during the migration.
 
 - **Spec:** [docs/technical/packages/table_mirroring/context.md](../../../docs/technical/packages/table_mirroring/context.md) (owner-written)
-- **Decisions:** [context_decision.md](../../../docs/technical/packages/table_mirroring/context_decision.md), 9 of them
+- **Decisions:** [context_decision.md](../../../docs/technical/packages/table_mirroring/context_decision.md), 10 of them
 - **State:** [docs/development_state/packages/table_mirroring.md](../../../docs/development_state/packages/table_mirroring.md)
 - **Runnable examples:** [examples/](examples/). `go build ./...` compiles them, and they run against the local docker Postgres
 
@@ -141,7 +141,7 @@ program is [examples/batched](examples/batched/main.go): 50,000 rows mirrored in
 | `TrackTable` returns | It means | The scheduler should |
 | --- | --- | --- |
 | `nil` | everything changed was sent | nothing |
-| `ErrStillRunning` | the previous run on this table hasn't finished (a slow run, or two instances or crons at once). Nothing was touched | **skip**: log it, the next tick picks it up. Not a failure |
+| `ErrStillRunning` | the previous run on this table hasn't finished (a slow run, or two instances or crons at once), or a `TrackTableReset` is emptying it. Nothing was touched | **skip**: log it, the next tick picks it up. Not a failure |
 | `*TooManyDeletesError` (matches `ErrTooManyDeletes`) | more than **50** rows AND more than **`max_delete_percent`** (default 10) of the tracked rows are gone. **Nothing at all was sent**, not even the new and modified rows | **alert a person**. Usually the table was caught half-empty (being truncated and refilled, or restored) and the next tick is fine. A real purge is let through by hand ([Operations](#operations)). The error has `Table`, `Deletions`, `Tracked`, `LimitPercent` and `ConfigTable` |
 | `ErrUnsupportedTable`, `ErrTableNotFound` | the table can never be tracked as listed (see [Which tables](#which-tables)). Nothing was created | **fix the job's table list**. Retrying won't help |
 | your handler's error (wrapped: `errors.Is` works) | your write failed. The run stopped at that change | log it. What was acked stays acked; the rest comes next tick |
@@ -215,6 +215,22 @@ SELECT count(*) AS tracked, max(last_change) AS last_ack FROM public_track.users
 
 **Start a table over** (every row is sent as `new` on the next run, so your writes must be upserts):
 
+```go
+err := san_table_mirroring.TrackTableReset(ctx, oldDB, "public.users")
+```
+
+It empties `public_track.users_track` under the same per-table lock a run takes, so it never empties a table under a
+running run. While a run holds the lock it returns `ErrStillRunning` and empties nothing: try again once the run has
+ended. On the next run nothing counts as deleted, so the delete guard doesn't stop it. The table keeps its
+`tracked_tables` row. It refuses the same tables `TrackTable` does (`ErrUnsupportedTable`, `ErrTableNotFound`), and a
+table that was never tracked has nothing to empty (`nil`).
+
+**Reset while no job runs on the table.** An `Ack` that lands after the reset writes its row back, and that row is
+then not sent as `new`. The usual case is a caller's final `AckAll` flush, which runs after `TrackTable` has returned
+and so after the lock is gone.
+
+By hand, when the job is stopped (this takes no lock; the next run creates the table again):
+
 ```sql
 DROP TABLE public_track.users_track;
 ```
@@ -262,7 +278,7 @@ which re-read the whole track table for every page.
 ## Tests
 
 ```bash
-go test ./backend/pkgs/san_table_mirroring/                       # 15 tests, real Postgres (skips without one)
+go test ./backend/pkgs/san_table_mirroring/                       # 18 tests, real Postgres (skips without one)
 go test -tags perfaudit -run TestPerf_ -v ./backend/pkgs/san_table_mirroring/
 go run ./backend/pkgs/san_table_mirroring/examples/basic           # and batched, scheduled
 ```

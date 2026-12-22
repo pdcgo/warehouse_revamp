@@ -41,7 +41,8 @@ const pinnedSettings = `SELECT
 //
 // One run, in order:
 //  1. the first call for a table creates its track tables (committed on their own);
-//  2. a per-table advisory lock: held by an earlier run → ErrStillRunning, nothing scanned;
+//  2. a per-table advisory lock: held by an earlier run (or a TrackTableReset) → ErrStillRunning,
+//     nothing scanned;
 //  3. the session settings that change how a row prints are pinned;
 //  4. the delete guard: more than 50 deletions AND more than max_delete_percent of the tracked rows →
 //     *TooManyDeletesError, and NOTHING is sent;
@@ -90,18 +91,9 @@ func run[T any](
 	idOf func(T) (int64, error),
 	handler func(ctx context.Context, change Change[T]) error,
 ) error {
-	var locked bool
-
-	err := tx.
-		Raw(`SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))`, lockSpaceRun, tb.label).
-		Scan(&locked).
-		Error
+	err := tryRunLock(tx, tb)
 	if err != nil {
-		return fmt.Errorf("san_table_mirroring: lock %s: %w", tb.label, err)
-	}
-
-	if !locked {
-		return fmt.Errorf("%w: %s", ErrStillRunning, tb.label)
+		return err
 	}
 
 	err = tx.
@@ -126,6 +118,28 @@ func run[T any](
 	}
 
 	return sendDeleted(ctx, tx, tb, handler)
+}
+
+// tryRunLock takes the per-table run lock in tx's transaction, without waiting
+// (an-overlapping-run-skips-the-table): held by another transaction → ErrStillRunning, wrapped with the
+// table. The lock goes with the transaction. TrackTable and TrackTableReset both take it, so a reset
+// never empties a track table under a running run.
+func tryRunLock(tx *gorm.DB, tb *table) error {
+	var locked bool
+
+	err := tx.
+		Raw(`SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))`, lockSpaceRun, tb.label).
+		Scan(&locked).
+		Error
+	if err != nil {
+		return fmt.Errorf("san_table_mirroring: lock %s: %w", tb.label, err)
+	}
+
+	if !locked {
+		return fmt.Errorf("%w: %s", ErrStillRunning, tb.label)
+	}
+
+	return nil
 }
 
 type deleteCount struct {
