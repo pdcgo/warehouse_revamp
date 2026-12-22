@@ -565,4 +565,96 @@ test.describe("regression: settlement opens an order on its sub_total and posts 
       ]);
     });
   });
+
+  // ── The screens (#498, live on the owner's accept: order_settlement_decision.md
+  //    the-order-deductions-screens-prototype-is-accepted) ──────────────────────────────────────────────────────────
+  // No acceptance row names them yet (the hand-off's *Acceptance thens: none*), so these are `regression:` steps too.
+  //   - each create deduction is its own ledger row: the badge *Rincian order* (en *Order breakdown*,
+  //     `source-badge-order_create_deduction`) then the marketplace's words — and NO Balikkan on it (settlement refuses
+  //     the source from every caller, the refusals above); the payout, typed by hand, still offers one (the control).
+  //   - the Harga jual card (`sold`) reads the subtotal, its quiet line *Dibayar pembeli Rp 105.000* (`sold-buyer-paid`)
+  //     instead of *dari marketplace* — ONLY while the account holds a live create-deduction row: B (no breakdown) and
+  //     D (cancelled, its deductions reversed) keep today's card.
+  test("selling:owner reads C's create deductions on its order page — rows badged Order breakdown with no Reverse, Harga jual Rp 100.000 with Paid by buyer Rp 105.000", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const c = (await detailOf(page, ground.orders.c))!;
+    const deductions = (c.entries ?? []).filter((e) => e.settlementType === DEDUCTION);
+    const payoutRow = (c.entries ?? []).find((e) => e.settlementType === FUND);
+    expect(deductions, "C's three non-zero lines").toHaveLength(3);
+    if (!payoutRow) throw new Error("C has no payout row (the payouts test runs before this one)");
+    const panel = await openPanel(page, ground.orders.c);
+
+    await test.step("regression: each create deduction is a row of its own, badged Order breakdown, the marketplace's words beside it (#498)", async () => {
+      for (const d of deductions) {
+        const row = panel.getByTestId(`entry-${d.id}`);
+        await expect(row, d.note).toBeVisible();
+        await expect(row.getByTestId("source-badge-order_create_deduction")).toContainText("Order breakdown");
+        await expect(row.getByTestId(`ledger-detail-${d.id}`)).toContainText(d.note ?? "");
+      }
+      // Only those three carry the badge on C's ledger — the Estimasi and the payout keep their own.
+      await expect(panel.getByTestId("source-badge-order_create_deduction")).toHaveCount(deductions.length);
+    });
+
+    await test.step("regression: no Reverse on a create deduction — the hand-typed payout beside them still offers one (#498)", async () => {
+      await expect(panel.getByTestId(`ledger-reverse-${payoutRow.id}`)).toBeVisible();
+      for (const d of deductions) {
+        await expect(panel.getByTestId(`ledger-reverse-${d.id}`), d.note).toHaveCount(0);
+      }
+    });
+
+    await test.step("regression: the Harga jual card reads the subtotal Rp 100.000, its quiet line Paid by buyer Rp 105.000 (#498)", async () => {
+      await expect(panel.getByTestId("sold-value")).toHaveText(rp(SUB_TOTAL));
+      await expect(panel.getByTestId("sold-buyer-paid")).toHaveText(/^Paid by buyer\s+Rp\s?105\.000$/);
+    });
+
+    await test.step("regression: B (no breakdown) keeps today's card — no Paid by buyer line (#498)", async () => {
+      const b = await openPanel(page, ground.orders.b);
+      await expect(b.getByTestId("sold-value")).toHaveText(rp(PAID.b));
+      await expect(b.getByTestId("sold-buyer-paid")).toHaveCount(0);
+    });
+
+    await test.step("regression: D (cancelled — every deduction reversed) has no live create deduction, so no Paid by buyer line (#498)", async () => {
+      const d = (await detailOf(page, ground.orders.d))!;
+      const first = (d.entries ?? [])[0];
+      await page.goto(`/orders/${ground.orders.d}`);
+      const dPanel = page.getByTestId("order-ledger-panel");
+      await expect(dPanel.getByTestId(`entry-${first.id}`)).toBeVisible({ timeout: 15_000 });
+      await settled(page);
+      // Its rows still carry the badge — reversed, not gone.
+      await expect(dPanel.getByTestId("source-badge-order_create_deduction")).toHaveCount(6);
+      await expect(dPanel.getByTestId("sold-buyer-paid")).toHaveCount(0);
+    });
+  });
+
+  // ── #513 (owner A, 2026-12-22 — order_settlement_decision.md the-order-deductions-screens-prototype-is-accepted, its
+  //    🔄): a CANCELLED order's panel says it was cancelled. Its Estimasi WAS recorded and the cancel took it back, so
+  //    `initialTotal` reads 0 exactly as a phone order's does; the live *Estimasi dibatalkan* row tells the two apart.
+  //    No acceptance row names it (the hand-off's *Acceptance thens: none*) → `regression:` steps. The control — an
+  //    order with no sale keeps `no-estimate-notice` — is settlement_selling_wants_to_add_settlement_entry.spec.ts's g9.
+  test("selling:owner opens cancelled D — its panel says the order was cancelled, never that no marketplace price was recorded", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const d = (await detailOf(page, ground.orders.d))!;
+    expect(num(d.settlement?.initialTotal), "the cancel took the sale back — the figure reads 0, as a phone order's").toBe(0);
+    const first = (d.entries ?? [])[0];
+    await page.goto(`/orders/${ground.orders.d}`);
+    const panel = page.getByTestId("order-ledger-panel");
+    await expect(panel.getByTestId(`entry-${first.id}`)).toBeVisible({ timeout: 15_000 });
+    await settled(page);
+
+    await test.step("regression: D's notice says the order was cancelled and its sale estimate reversed (#513)", async () => {
+      const notice = panel.getByTestId("cancelled-estimate-notice");
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText("Order cancelled — the sale estimate was reversed");
+      await expect(notice).toContainText("The rows below show the sale estimate and its reversal.");
+    });
+
+    await test.step("regression: never the not-recorded notice, and the cards stay hidden behind it (#513)", async () => {
+      await expect(panel.getByTestId("no-estimate-notice")).toHaveCount(0);
+      await expect(panel.getByTestId("sold-value")).toHaveCount(0);
+    });
+  });
 });

@@ -3065,6 +3065,13 @@ erDiagram
     (`LiabilityDaily`, `team_id = ? AND created_at` in a Jakarta window, at a day, month or year grain); the pair index
     cannot narrow by time. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
     a month's read 22.6 → 2.5 ms at 575 000 legs ([audit](../audits/services/liability_service/performances/LiabilityDaily.md)).
+  - **`liability_logs_pair_covering_idx (team_id, counterparty_id, id DESC) INCLUDE (created_at, balance_after)`**
+    (`00018`) — the position probe's index: a pair's position at a moment is its last leg (by id) before it
+    (`LiabilityPositionAsOf`, every Hutang & Piutang figure). On the pair index the probe fetched each newer leg's heap
+    row to test its `created_at`; with the two columns included it walks the index alone (an index-only scan, once
+    autovacuum has set the visibility map). The pair index stays. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    the root team's headline 2.9 s → 0.18 s at 1 096 000 legs, every writer within noise
+    ([audit](../audits/services/liability_service/performances/MetricData.md)).
 - **The override stamps** (`00013`, beside `liability_terms_logs.override` from `00008`) — each actor column says
   whether that actor was Root or the Administrator inside a team they hold no role in
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).

@@ -409,7 +409,7 @@ test.describe("selling:all wants to edit a restock", () => {
   }
 
   // The restock's notes timeline (#210) on the open restock page, its notes' words top to bottom — a restock PAGE reads
-  // them oldest first, the last added at the foot (the-restock-pages-notes-read-like-a-chat).
+  // them newest first by default, the last added on top (a-timeline-reads-newest-first).
   const noteTexts = (page: Page) =>
     page.getByTestId("restock-note-timeline").locator("[data-testid^='restock-note-item-'][data-testid$='-text']");
 
@@ -579,10 +579,10 @@ test.describe("selling:all wants to edit a restock", () => {
             break;
 
           case "nt":
-            // #210 — read from the notes timeline: the raise's note, untouched by the edit, and the added one at the foot
-            // (the-restock-pages-notes-read-like-a-chat: the page reads oldest first).
+            // #210 — read from the notes timeline: the added one on top, the raise's note, untouched by the edit, under it
+            // (a-timeline-reads-newest-first: the page reads newest first by default).
             await test.step("then: restock shows new note", async () => {
-              await expect.soft(noteTexts(page)).toHaveText([NOTE1, NOTE2]);
+              await expect.soft(noteTexts(page)).toHaveText([NOTE2, NOTE1]);
             });
             // The edit's one row, with no note change under it: the form sent the stored note back, and an added note
             // writes no trail row — the notes timeline is its own history (#210).
@@ -658,8 +658,8 @@ test.describe("selling:all wants to edit a restock", () => {
             await signIn(page, W1_USER, ground.w1);
             await test.step("then: target warehouse sees new note", async () => {
               await page.goto(`/inventories/restock/${id}`);
-              // the-restock-pages-notes-read-like-a-chat: the warehouse's page reads oldest first too.
-              await expect.soft(noteTexts(page)).toHaveText([NOTE1, NOTE2]);
+              // a-timeline-reads-newest-first: the warehouse's page reads newest first too.
+              await expect.soft(noteTexts(page)).toHaveText([NOTE2, NOTE1]);
             });
             break;
         }

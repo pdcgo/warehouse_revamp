@@ -319,8 +319,11 @@ export function shopEntriesLink(shopId: bigint, range: DateRange): string {
 
 /** The wire source, as the ledger's badge names it (the-source-is-a-badge). A transaction synced from the extension has
  *  its own badge, Ekstensi — only the badge: it is imported money everywhere else
- *  (the-extension-syncs-shopee-wallet-transactions). */
-export function sourceKey(source: SourceType): "importer" | "extension" | "manual" | "order" {
+ *  (the-extension-syncs-shopee-wallet-transactions). A create deduction names an order, so Entri Toko never lists one;
+ *  it has its case all the same, so it can never fall through to *Manual*. */
+export function sourceKey(
+  source: SourceType,
+): "importer" | "extension" | "manual" | "order" | "order_create_deduction" {
   switch (source) {
     case SourceType.IMPORTER:
       return "importer";
@@ -328,6 +331,8 @@ export function sourceKey(source: SourceType): "importer" | "extension" | "manua
       return "extension";
     case SourceType.ORDER:
       return "order";
+    case SourceType.ORDER_CREATE_DEDUCTION:
+      return "order_create_deduction";
     default:
       return "manual";
   }

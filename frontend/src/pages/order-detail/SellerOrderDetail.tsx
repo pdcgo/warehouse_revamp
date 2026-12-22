@@ -35,6 +35,7 @@ import { OrderSideBadge } from "../../features/orders/OrderSideBadge";
 import { statusLogs, timelineFromKey } from "../../features/orders/timelineLogs";
 import { SettlementTab } from "./components/SettlementTab";
 import { lineTotalBeli, lineUnitBeli, linesGoodsCost, orderFee, orderSpend } from "../../features/orders/margin";
+import { orderBuyerPaid, orderSale } from "../../features/orders/orderSale";
 import { ReceiptFile } from "../../features/orders/ReceiptCard";
 import type { OrderAddress, OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
 import { ProductListItem } from "../../components/products/ProductListItem";
@@ -426,7 +427,8 @@ export function SellerOrderDetailPage() {
         <MoneyBreakdown
           productCost={anyCostMissing ? 0 : productCost}
           fees={fees}
-          platformTotal={order.platformTotal}
+          sale={orderSale(order)}
+          buyerPaid={orderBuyerPaid(order)}
         />
       </Stack>
     </Section>
@@ -583,6 +585,9 @@ export function SellerOrderDetailPage() {
         orderRef={order.orderExternalRefId || String(order.id)}
         // The SAME total sistem the money section shows, so the ledger's margins and the page's agree.
         totalBeli={orderSpend(productCost, fees ?? 0, !anyCostMissing && fees !== null) ?? undefined}
+        // What the buyer paid, for the Harga jual card's *Dibayar pembeli* line — settlement opened the account on the
+        // marketplace's subtotal and never stored it (only for an order carrying its breakdown, #498).
+        buyerPaid={orderBuyerPaid(order)}
       />
     </Section>
   );
@@ -688,7 +693,8 @@ export function SellerOrderDetailPage() {
 
       {/* ② FOUR NUMBERS TO LAND ON — the answer before the working. */}
       <SummaryTiles
-        platformTotal={order.platformTotal}
+        sale={orderSale(order)}
+        buyerPaid={orderBuyerPaid(order)}
         productCost={anyCostMissing ? 0 : productCost}
         fees={fees}
         itemCount={order.items.reduce((sum, item) => sum + item.quantity, 0)}

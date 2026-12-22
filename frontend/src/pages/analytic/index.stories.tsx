@@ -170,8 +170,9 @@ export const AddMetricDrillsIntoACategory: Story = {
 };
 
 // THE LIVE PICKER — no prototype is drawn now (PROTOTYPE_METRICS is empty since Finance and Lost stock went live,
-// 2026-11-05), so the live catalogue is the whole picker: the owner's four categories and Finance last, Inventory's leaf
-// the served Lost stock, Finance's two metrics, and the financial-account groups offered.
+// 2026-11-05, and again since Hutang & Piutang did, 2026-12-21), so the live catalogue is the whole picker: the owner's
+// four categories, Finance, then Hutang & Piutang last (offered here: the stub's every-team role, a warehouse admin, reads
+// it), Inventory's leaf the served Lost stock, Finance's two metrics, and the financial-account groups offered.
 export const TheLivePickerShowsNoPrototype: Story = {
   render: () => <ByShop />,
   play: async ({ canvasElement }) => {
@@ -181,7 +182,7 @@ export const TheLivePickerShowsNoPrototype: Story = {
     const canvas = await loaded(canvasElement);
     const menu = await openMetricMenu(canvas, "inventory");
 
-    for (const c of ["order", "settlement", "inventory", "expense", "finance"]) {
+    for (const c of ["order", "settlement", "inventory", "expense", "finance", "liability"]) {
       await expect(menu.getByTestId(`analytic-category-${c}`)).toBeVisible();
     }
     await expect(menu.getByTestId("analytic-metric-metrics-inventory-lost")).toHaveTextContent("Lost stock");

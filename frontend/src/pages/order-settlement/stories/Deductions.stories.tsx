@@ -11,7 +11,7 @@ import { netReceived } from "../model";
 // deductions −Rp 12.000 (Voucher & Subsidi +2.000, Biaya Platform −8.000, Biaya Layanan −6.000), and the payout Rp
 // 88.000. The deductions are the ESTIMATE, never money: Diterima reads the payout, Rp 88.000 — never `lastBalance +
 // initialTotal`, which reads Rp 100.000 — and Margin riil = Diterima − Total beli (the-ledger-margins-need-the-hosts-
-// total-beli) follows it. How the Potongan rows themselves are drawn is #498's.
+// total-beli) follows it. How the Potongan rows themselves are drawn (#498) is DeductionRows.stories.tsx.
 
 const norm = (s: string) => s.replace(/\s/g, " ");
 
@@ -53,8 +53,9 @@ export const OrderCReceivesItsPayout: Story = {
 
 /**
  * Order C's margin breakdown: the lines above Diterima are the money after the sale — the payout alone, no Potongan
- * line (the deductions are the estimate) — and they add up to Diterima Rp 88.000; Margin riil Rp 28.000; against the
- * estimated margin Rp 40.000 the difference is −Rp 12.000, the deductions; deducted at payout Rp 12.000.
+ * line (the deductions are the estimate) — and they add up to Diterima Rp 88.000; Margin riil Rp 28.000. The footer
+ * (#498): against the estimated margin Rp 40.000 the difference is −Rp 12.000 = Potongan rincian order −Rp 12.000 +
+ * Penyesuaian Rp 0; *Potongan saat cair* is left out — it would repeat the itemised sum.
  */
 export const OrderCBreakdownAddsUpToThePayout: Story = {
   name: "Order C · the breakdown adds up to the payout",
@@ -67,10 +68,14 @@ export const OrderCBreakdownAddsUpToThePayout: Story = {
     await expect(body.getByTestId("breakdown-fund")).toHaveTextContent(norm(formatSignedRupiah(88_000)));
     await expect(body.queryByTestId("breakdown-deduction")).toBeNull();
     await expect(body.queryByTestId("breakdown-other")).toBeNull();
-    await expect(body.getAllByTestId(/^breakdown-(?!received|margin|difference|deducted)/)).toHaveLength(1);
+    await expect(
+      body.getAllByTestId(/^breakdown-(?!received|margin|difference|deducted|create-deductions|adjustment)/),
+    ).toHaveLength(1);
     await expect(body.getByTestId("breakdown-received")).toHaveTextContent(norm(formatRupiah(88_000)));
     await expect(body.getByTestId("breakdown-margin")).toHaveTextContent(norm(formatRupiah(28_000)));
     await expect(body.getByTestId("breakdown-difference")).toHaveTextContent(norm(formatSignedRupiah(-12_000)));
-    await expect(body.getByTestId("breakdown-deducted")).toHaveTextContent(norm(formatRupiah(12_000)));
+    await expect(body.getByTestId("breakdown-create-deductions")).toHaveTextContent(norm(formatSignedRupiah(-12_000)));
+    await expect(body.getByTestId("breakdown-adjustment")).toHaveTextContent(norm(formatSignedRupiah(0)));
+    await expect(body.queryByTestId("breakdown-deducted")).toBeNull();
   },
 };

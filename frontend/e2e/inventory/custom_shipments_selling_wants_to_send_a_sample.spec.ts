@@ -550,9 +550,11 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(trail.locator('[data-testid^="custom-shipment-timeline-"][data-kind="created"]')).toHaveCount(1);
     const steps = trail.locator('[data-testid^="custom-shipment-timeline-"][data-kind="status"]');
     await expect(steps).toHaveCount(2);
-    await expect(steps.nth(0).locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-picked")).toBeVisible();
-    const handedOver = steps.nth(1);
+    // a-timeline-reads-newest-first: the trail opens newest first — the handover on top, the pick under it.
+    await expect(page.getByTestId("custom-shipment-timeline-sort")).toHaveAttribute("data-order", "newest");
+    const handedOver = steps.nth(0);
     await expect(handedOver.locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-handed_over")).toBeVisible();
+    await expect(steps.nth(1).locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-picked")).toBeVisible();
     await expect(handedOver.locator('[data-testid$="-fact"]')).toHaveText([new RegExp(rp(COURIER).replace(".", "\\.")), new RegExp(g.resi)]);
     await expect(page.getByTestId("custom-shipment-timeline-awaiting")).toHaveCount(0);
   });

@@ -332,6 +332,28 @@ export const allOrders: OrderSettlement[] = [
 
 // ── The marketplace's breakdown (an-order-carries-its-marketplace-deductions) ──────────────────────────────────────────
 
+/** Order C's three non-zero lines, in Shopee's order, each with its sign as the LEDGER posts it — flipped. */
+const CREATE_DEDUCTION_LINES = [
+  { line: 1, note: "Voucher & Subsidi", change: -2_000 },
+  { line: 2, note: "Biaya Platform", change: 8_000 },
+  { line: 4, note: "Biaya Layanan", change: 6_000 },
+];
+
+/** The placement's Potongan rows for one order, each under `order_create_deduction`, id'd `ded-<order>-<line>`. */
+function createDeductionRows(orderId: number) {
+  return CREATE_DEDUCTION_LINES.map(({ line, note, change }) => ({
+    id: `ded-${orderId}-${line}`,
+    uniqueId: `order-create-deduction:${orderId}:${line}`,
+    settlementType: "deduction" as const,
+    change,
+    sourceType: "order_create_deduction" as const,
+    actorName: "Ani",
+    occurredOn: "2026-12-21",
+    postedOn: "2026-12-21",
+    note,
+  }));
+}
+
 /**
  * ORDER C — PLACED WITH THE MARKETPLACE'S BREAKDOWN, PAID ITS TOTAL. The buyer paid 105.000; Shopee's *Subtotal Pesanan*
  * 100.000 opens the account (harga-jual-is-the-subtotal-when-the-order-has-its-deductions), and the order's placement
@@ -340,8 +362,8 @@ export const allOrders: OrderSettlement[] = [
  * Layanan −6.000 — −12.000 in all, so Shopee will pay 88.000. Then the payout of exactly 88.000 arrives.
  *
  * ⚠ WHAT REACHED US IS 88.000, not 100.000: the deductions are the estimate, never money — `netReceived` adds their sum
- * back (`deductionTotal` −12.000). The position ends at 0: every rupiah explained. Until #498 draws them, a Potongan
- * row's source reads as the app adapts an unknown source today — `importer`.
+ * back (`deductionTotal` −12.000). The position ends at 0: every rupiah explained. Each Potongan row carries its own
+ * source, `order_create_deduction` — its badge *Rincian order* (#498).
  */
 export const withDeductions: OrderSettlement = {
   orderId: 9n,
@@ -363,20 +385,7 @@ export const withDeductions: OrderSettlement = {
       occurredOn: "2026-12-21",
       postedOn: "2026-12-21",
     },
-    ...[
-      { line: 1, note: "Voucher & Subsidi", change: -2_000 },
-      { line: 2, note: "Biaya Platform", change: 8_000 },
-      { line: 4, note: "Biaya Layanan", change: 6_000 },
-    ].map(({ line, note, change }) => ({
-      uniqueId: `order-create-deduction:9:${line}`,
-      settlementType: "deduction" as const,
-      change,
-      sourceType: "importer" as const,
-      actorName: "Ani",
-      occurredOn: "2026-12-21",
-      postedOn: "2026-12-21",
-      note,
-    })),
+    ...createDeductionRows(9),
     {
       uniqueId: "shopee:2026-12-28:payout:9",
       settlementType: "fund",
@@ -386,6 +395,74 @@ export const withDeductions: OrderSettlement = {
       occurredOn: "2026-12-28",
       postedOn: "2026-12-28",
     },
+  ]),
+};
+
+/**
+ * What the buyer paid for Order C, and for Order D — the order's `platform_total`, 105.000. Settlement never stores it
+ * once the order carries its breakdown (the account opens on the subtotal), so the host hands it to the panel.
+ */
+export const ORDER_C_BUYER_PAID = 105_000;
+
+/**
+ * ORDER C BEFORE ITS PAYOUT — the same placement, no Dana cair yet. The saldo ends at −88.000 = what is still to come,
+ * Shopee's own `total`; Diterima is 0 (`netReceived` −88.000 + 100.000 − 12.000).
+ */
+export const withDeductionsAwaiting: OrderSettlement = {
+  ...withDeductions,
+  lastBalance: -88_000,
+  entries: withDeductions.entries.filter((e) => e.settlementType !== "fund"),
+};
+
+/**
+ * ORDER D — PLACED WITH ITS BREAKDOWN, THEN CANCELLED. The cancel posts *Estimasi dibatalkan* +100.000 (source `order`)
+ * and then the opposite of each create deduction — the same type and source, `reversesId` naming it — so every account
+ * figure is back at 0: `lastBalance` 0, `deductionTotal` 0, and `initialTotal` 0 (the cancel takes the sale back,
+ * `−Σ change` over the two initial types), which the panel reads as *no estimate* — a cancelled order's look today.
+ */
+export const cancelledWithDeductions: OrderSettlement = {
+  orderId: 10n,
+  orderRef: "251221CANCL",
+  shopId: 22n,
+  shopName: "Melati Store",
+  teamName: "Selling A",
+  initialTotal: 0,
+  deductionTotal: 0,
+  lastBalance: 0,
+  goodsCost: 60_000,
+  entries: chain([
+    {
+      uniqueId: "order-placed:10",
+      settlementType: "initial_total",
+      change: -100_000,
+      sourceType: "order",
+      actorName: "Ani",
+      occurredOn: "2026-12-21",
+      postedOn: "2026-12-21",
+    },
+    ...createDeductionRows(10),
+    {
+      id: "d-cancel",
+      uniqueId: "order-cancelled:10:2026-12-22",
+      settlementType: "initial_total_cancel",
+      change: 100_000,
+      sourceType: "order",
+      actorName: "Ani",
+      occurredOn: "2026-12-22",
+      postedOn: "2026-12-22",
+    },
+    ...CREATE_DEDUCTION_LINES.map(({ line, note, change }) => ({
+      id: `d-undo-${line}`,
+      uniqueId: `order-cancelled:10:2026-12-22:order-create-deduction:10:${line}`,
+      settlementType: "deduction" as const,
+      change: -change,
+      sourceType: "order_create_deduction" as const,
+      actorName: "Ani",
+      occurredOn: "2026-12-22",
+      postedOn: "2026-12-22",
+      reversesId: `ded-10-${line}`,
+      note,
+    })),
   ]),
 };
 
@@ -421,6 +498,44 @@ export const shortNoBreakdown: OrderSettlement = {
       actorName: "Ani",
       occurredOn: "2026-12-28",
       postedOn: "2026-12-28",
+    },
+  ]),
+};
+
+/**
+ * ORDER B, CANCELLED (#513) — no breakdown: sold for 102.000, then cancelled before any payout. The cancel posts
+ * *Estimasi dibatalkan* +102.000 (source `order`, a-cancel-is-an-opposite-row), so the sale is taken back —
+ * `initialTotal` 0, `lastBalance` 0 — though it WAS recorded. The panel says the order was cancelled, never that its
+ * marketplace price was not recorded.
+ */
+export const cancelledNoBreakdown: OrderSettlement = {
+  orderId: 11n,
+  orderRef: "251222BATAL",
+  shopId: 21n,
+  shopName: "Melati Official",
+  teamName: "Selling A",
+  initialTotal: 0,
+  deductionTotal: 0,
+  lastBalance: 0,
+  goodsCost: 60_000,
+  entries: chain([
+    {
+      uniqueId: "order-placed:11",
+      settlementType: "initial_total",
+      change: -102_000,
+      sourceType: "order",
+      actorName: "Ani",
+      occurredOn: "2026-12-21",
+      postedOn: "2026-12-21",
+    },
+    {
+      uniqueId: "order-cancelled:11:2026-12-22",
+      settlementType: "initial_total_cancel",
+      change: 102_000,
+      sourceType: "order",
+      actorName: "Ani",
+      occurredOn: "2026-12-22",
+      postedOn: "2026-12-22",
     },
   ]),
 };

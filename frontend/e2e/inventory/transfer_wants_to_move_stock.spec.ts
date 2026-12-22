@@ -127,8 +127,6 @@ async function holdBlock(block: Locator, held: () => Promise<void>): Promise<voi
   const at = { button: 0, clientX: box!.x + 12, clientY: box!.y + 12 };
   await block.dispatchEvent("pointerdown", { ...at, isPrimary: true });
   await held();
-  await block.dispatchEvent("pointerup", at);
-  await block.dispatchEvent("click", at);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -440,11 +438,11 @@ test("Transfer: every side opens the label photo, a fourth team is refused", asy
 });
 
 // the-transfer-lists-read-as-blocks-on-a-phone — A's desktop row names who opened the transfer under the owning team; on a
-// 390px phone both lists draw a block per transfer. HELD, a block is selected for the card over the list, whose Pick
-// opens the transfers' pick list, where A marks it Processed (a-held-card-is-selected,
-// the-transfers-are-picked-on-the-orders-page — held, it opened a sheet of its acts); held again, a processed block says
-// it cannot be picked; a tap opens the transfer, whose next act, Ship, is at the foot of a phone's page. One unit, no
-// cost — it moves no money, so the account and balance checks above stay true.
+// 390px phone both lists draw a block per transfer. TAPPED, a block is selected for the card over the list, whose Pick
+// opens the transfers' pick list, where A marks it Processed (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open
+// — it replaces a-held-card-is-selected, where the hold picked; the-transfers-are-picked-on-the-orders-page); tapped
+// again, a processed block says it cannot be picked; HELD, it opens the transfer, whose next act, Ship, is at the foot of
+// a phone's page. One unit, no cost — it moves no money, so the account and balance checks above stay true.
 test("Transfer: on a phone the lists read as blocks, and A processes one from its block", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
@@ -477,10 +475,11 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
   await expect(block.getByTestId(`transfer-created-by-${transfer}`)).toContainText(opener);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-  // A HELD BLOCK IS SELECTED (a-held-card-is-selected) for the card over the list, whose Pick opens the pick list — a
-  // phone's card has no button and no ⋯ (the-dots-never-repeat-the-rows-button). Marked there, Back returns to the list.
-  // (Held, it opened a sheet of its acts, whose Pick opened the pick list.)
-  await holdBlock(block, () => expect(block).toHaveAttribute("data-picked", "true"));
+  // A TAPPED BLOCK IS SELECTED (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open — the tap and the hold
+  // swapped) for the card over the list, whose Pick opens the pick list — a phone's card has no button and no ⋯
+  // (the-dots-never-repeat-the-rows-button). Marked there, Back returns to the list.
+  await block.click({ position: { x: 12, y: 12 } });
+  await expect(block).toHaveAttribute("data-picked", "true");
   await expect(page.getByTestId("transfer-bulk-count")).toHaveText("1 selected");
   await page.getByTestId("transfer-bulk-pick").click();
   await markOnPickList(page, transfer);
@@ -490,17 +489,15 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
     transferId: transfer,
   });
   expect(detail.transfer.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
-  // Held again, the processed block is no longer one to pick — it says why, and nothing is selected.
-  await holdBlock(block, () =>
-    expect(page.getByText("Only transfers just opened can be selected to pick.", { exact: true }).first()).toBeVisible(),
-  );
+  // Tapped again, the processed block is no longer one to pick — it says why, and nothing is selected.
+  await block.click({ position: { x: 12, y: 12 } });
+  await expect(page.getByText("Only transfers just opened can be selected to pick.", { exact: true }).first()).toBeVisible();
   await expect(block).not.toHaveAttribute("data-picked", "true");
   await expect(page.getByTestId("transfer-bulk-pick")).toHaveCount(0);
 
-  // The block opens the transfer — where a phone's acts are, at the foot of its page: its next act, Ship, and Pick no
-  // more.
-  await block.getByTestId(`transfer-other-${transfer}`).click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${transfer}$`));
+  // HELD, the block opens the transfer (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) — where a phone's
+  // acts are, at the foot of its page: its next act, Ship, and Pick no more.
+  await holdBlock(block, () => expect(page).toHaveURL(new RegExp(`/inventories/transfer/${transfer}$`)));
   await expect(page.getByTestId("transfer-detail-foot").getByTestId(`transfer-action-ship-${transfer}`)).toBeVisible();
   await expect(page.getByTestId(`transfer-action-pick-${transfer}`)).toHaveCount(0);
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { DateRange } from "../../components/datetime/DateRangePicker";
+import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { type MetricDef, TABLE_GROUPS, groupOffered, offeredTo } from "./catalogue";
 import { DEFAULT_RANGE, formatReportState, parseReportState } from "./url";
 
 // THE PERIOD IN A REPORT'S LINK (the-report-lives-in-the-url, the-quick-ranges-are-days-then-months-then-years; backlog
@@ -40,5 +42,43 @@ describe("the period in the link", () => {
 
   it("a month is never read as the default's 30 days", () => {
     expect(rangeOf("1m")).not.toEqual(DEFAULT_RANGE);
+  });
+});
+
+// A METRIC THE READER'S ROLE MAY NOT READ (the-hutang-piutang-prototype-is-accepted, *a link a role may not read*): the
+// page passes offeredTo for the person's role, and a refused metric goes the way a metric the group cannot read goes —
+// dropped, its sort falling back with it. Without a reader, every metric is kept (the remembered report's own reading).
+describe("a metric the reader may not read", () => {
+  const PAYABLE = "metrics/liabilities/payable";
+  const CREATED = "metrics/orders/created";
+  const link = new URLSearchParams({ g: "daily", m: `${CREATED},${PAYABLE}`, r: "7d", s: `${PAYABLE}:payable_closing:desc` });
+  const forACs = (def: MetricDef) => offeredTo(def, Role.SELLING_CS);
+
+  it("is dropped from the link, and its sort with it", () => {
+    const state = parseReportState(link, forACs);
+
+    expect(state.metricIds).toEqual([CREATED]);
+    expect(state.sort).toBeNull();
+  });
+
+  it("is kept for a role its request admits, and without a reader", () => {
+    for (const state of [parseReportState(link, (def) => offeredTo(def, Role.SELLING_OWNER)), parseReportState(link)]) {
+      expect(state.metricIds).toEqual([CREATED, PAYABLE]);
+      expect(state.sort).toEqual({ by: "field", metricId: PAYABLE, field: "payable_closing", dir: "desc" });
+    }
+  });
+
+  // ⚠ My spec (#506): its group goes with it — Tim serves only Hutang and Piutang (groupOffered).
+  it("takes Tim with it: a CS's link grouped by Tim opens as an unknown group does", () => {
+    const byTim = new URLSearchParams({ g: "counterparty", m: PAYABLE, r: "7d" });
+
+    expect(parseReportState(byTim, forACs).groupBy).toBe("shop");
+    expect(parseReportState(byTim, (def) => offeredTo(def, Role.SELLING_OWNER)).groupBy).toBe("counterparty");
+    expect(parseReportState(byTim).groupBy).toBe("counterparty");
+  });
+
+  it("hides no other group from a CS, and none without a reader", () => {
+    expect(TABLE_GROUPS.filter((g) => !groupOffered(g, forACs))).toEqual(["counterparty"]);
+    expect(TABLE_GROUPS.filter((g) => !groupOffered(g, () => true))).toEqual([]);
   });
 });

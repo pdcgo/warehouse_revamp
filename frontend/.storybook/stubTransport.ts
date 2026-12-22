@@ -118,6 +118,8 @@ import { InventoryAnalyticService } from "../src/gen/warehouse/inventory/v1/inve
 import { inventoryAnalyticService } from "./inventoryAnalyticStub";
 import { ExpenseAnalyticService } from "../src/gen/warehouse/expense/v1/expense_analytic_pb";
 import { expenseAnalyticService } from "./expenseAnalyticStub";
+import { LiabilityAnalyticService } from "../src/gen/warehouse/liability/v1/liability_analytic_pb";
+import { liabilityAnalyticService } from "./liabilityAnalyticStub";
 import { settlementAnalyticService } from "./settlementAnalyticStub";
 import { shopService } from "./shopStub";
 import { categoryService } from "./categoryStub";
@@ -1428,6 +1430,9 @@ export const transport = createRouterTransport(({ service }) => {
   // Ads expense and Expenses — expenseAnalyticStub.ts answers them from the analytic sample's expense facts, each team
   // reading its own and root every team's, the headline following the table's group.
   service(ExpenseAnalyticService, expenseAnalyticService);
+  // Hutang & Piutang (the-hutang-piutang-prototype-is-accepted): liabilityAnalyticStub.ts answers from its own made-up
+  // pairs, split per pair at each edge, a team reading its own and root every team's (analytic-gains-a-hutang-and-piutang-category).
+  service(LiabilityAnalyticService, liabilityAnalyticService);
 
   // The rack registry (scoped by the warehouse, as the server is), Rack detail's reads and the two prototype writes —
   // rackStub.ts plays them, writeable, with the placement decisions.

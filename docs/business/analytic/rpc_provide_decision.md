@@ -70,6 +70,8 @@ flowchart LR
 | a service's metric RPCs | one `MetricSearch` / `MetricData` pair per service |
 | *"for now"* | a metric that must be hidden from a role later gets its own pair with the narrower policy — an added RPC, no change to the others |
 
+🔄 *(2026-12-21)* The first metric narrower than its team: Hutang & Piutang is read by the owners and admins only, so it is served by its own pair, `LiabilityAnalyticService`, as the *“for now”* row above foresees ([analytic-gains-a-hutang-and-piutang-category](#analytic-gains-a-hutang-and-piutang-category)).
+
 ---
 
 ## a-new-metric-removes-the-filters-it-cannot-use
@@ -2565,3 +2567,79 @@ own copy of the other part from events, so it is SQL again and fully sortable. O
 metric, but later, i think thats the pattern"**. ⚠ My reading — the owner may correct it: no composite metric is built
 or planned now; when one is needed, it follows this explanation (parts through RPC, filled per page in Go, one of the
 three ways picked by its size), and the choice among (1)–(3) is asked then.
+
+---
+
+## analytic-gains-a-hutang-and-piutang-category
+
+> In chat *(owner, 2026-12-21)* — his scenario, `revamp_dev`'s desktop chat: *"lets create new acceptance. we must have
+> metric category `Hutang & Piutang`. it have 2 metric: 1. Hutang — Hutang Awal, Hutang Akhir, Perubahan Hutang;
+> 2. Piutang — Piutang Awal, Piutang Akhir, Perubahan Piutang. it can be grouped: daily, monthly, yearly, team"*. Then,
+> `revamp_dev`'s Telegram chat: *"A"*, as recommended, to: *"grouped by team, which team is each row? A the OTHER team of
+> each pair, the same rows as Kewajiban ▸ Piutang & Hutang · B Analitik's existing split (Team = seller teams, Warehouse
+> its own group) · C your own team only, one row"*.
+
+**The verdict.** Analitik gains a sixth category, **Hutang & Piutang**, after *Finance*, with two metrics:
+**Hutang** (*Hutang Awal* · *Hutang Akhir* · *Perubahan Hutang*) and **Piutang** (*Piutang Awal* · *Piutang Akhir* ·
+*Perubahan Piutang*), groupable **daily · monthly · yearly · team**. Grouped by **team**, each row is the **other team of
+a pair** — the rows of *Kewajiban ▸ Piutang & Hutang*: a seller sees one row per warehouse, a warehouse one row per
+seller, each with what that team owes you (Piutang) and what you owe it (Hutang).
+
+Applied without asking (each already decided):
+- Piutang is what other teams owe you, Hutang what you owe them; a pair counts on ONE side only, by its net — as the
+  Piutang & Hutang page ([the-grain-is-the-team-pair](../balance/context_decision.md#the-grain-is-the-team-pair)).
+- *Awal* and *Akhir* are the position at the period's two edges and are never summed across periods; *Perubahan* =
+  *Akhir* − *Awal* — the shape of Finance's *Account changes*
+  ([financial-accounts-serve-their-changes-and-their-types](#financial-accounts-serve-their-changes-and-their-types)).
+- Days are Jakarta days ([the-liability-day-is-the-jakarta-day](../balance/context_decision.md#the-liability-day-is-the-jakarta-day)).
+- Who reads it: the owners and admins of selling and warehouse teams, as the Kewajiban menu
+  ([liability-is-its-own-menu-of-three](../../technical/frontend/liability_list_decision.md#liability-is-its-own-menu-of-three)).
+- The source: liability_service already works a team's position out at the end of any day (`LiabilityPositionAsOf`,
+  `backend/services/liability_service/liability_v1/position_as_of.go`), so history needs no backfill; the build is
+  liability_service's Analytic read, then a Storybook prototype for his accept, then live — as Finance came in
+  ([analytic-gains-a-finance-category](#analytic-gains-a-finance-category)).
+
+**(Not asked yet)** what the root team reads (it has no Kewajiban of its own: every team's, or none) — asked next.
+
+⛔ Not built — backlog #506. Acceptance: [liability_metric.md](../../acceptances/analytic/liability_metric.md) givens 1–13 (owner A to the candidate checks, 2026-12-21).
+
+🔄 *(2026-12-21)* **The root team reads every team's — owner B**, against my recommendation. `revamp_dev`'s Telegram chat: *"B"* — to: *"what the root team sees in Hutang & Piutang (it has no debts of its own and no Kewajiban menu): A nothing, the category not shown to root, as the Kewajiban menu and Finance · B every team's — grouped by team, one row per team with that team's total Hutang and Piutang; a different row shape from the teams' own view, more to build"*. So root's Hutang & Piutang reads **every team**: grouped by team, a row is **a team** (each selling team and warehouse) with its own total Hutang and Piutang — the pairs are not shown to root; grouped by day / month / year, the totals of every team. This matches root's global reach on liabilities ([terms-are-team-scoped-root-is-global](../balance/context_decision.md#terms-are-team-scoped-root-is-global)). The *(Not asked yet)* line above is answered by this.
+
+🔄 *(2026-12-21)* **Weekly too — owner.** `revamp_dev`'s Telegram chat, on the candidate checks (which had left *weekly* out as not in his list): *"Weekly too"*. The groups are **daily · weekly · monthly · yearly · team**; a week is Monday to Sunday, Jakarta ([a-week-is-monday-to-sunday-jakarta](#a-week-is-monday-to-sunday-jakarta)), its *Awal* the position at the end of the Sunday before.
+
+🔄 *(2026-12-21, backlog #506)* **Server and prototype built — awaiting the owner's accept.** liability_service serves `LiabilityAnalyticService` MetricSearch / MetricData (`proto/warehouse/liability/v1/liability_analytic.proto`): `metrics/liabilities/payable` (Hutang) and `metrics/liabilities/receivable` (Piutang), each Awal / Akhir (`FIELD_STAT_TYPE_POSITION`) and Perubahan, read from `liability_logs` as `LiabilityPositionAsOf` reads a position, split per pair at each edge; the two metrics of one call read in one snapshot. The Storybook prototype (`frontend/src/pages/analytic/liability.stories.tsx`, behind the prototype flag) draws the category after Finance; its pictures are in `accepts/506/`. ⚠ My spec — the owner may correct it: the team grouping is a new `GROUP_TYPE_COUNTERPARTY` labelled *Tim* / *Team*, not the `team` group (*Penjual*), because `TEAM` is the team whose fact it is on every metric ([the-warehouse-is-its-own-group](#the-warehouse-is-its-own-group)); the category is not offered to `selling:cs` or `warehouse:staff`, whom the RPC's policy refuses.
+
+🔄 *(2026-12-21)* **The prototype is accepted — owner A**, as recommended ([the-hutang-piutang-prototype-is-accepted](#the-hutang-piutang-prototype-is-accepted)): the team grouping stays its own group *Tim* / *Team* (the ⚠ my-spec point above is settled by it), with nothing chosen the sort is the first field, and the category goes live under backlog #506.
+
+✅ Built 2026-12-21 (backlog #506) — liability_service serves `LiabilityAnalyticService` MetricSearch / MetricData (`proto/warehouse/liability/v1/liability_analytic.proto`, `liability_v1/metric_query.go`): `metrics/liabilities/payable` and `metrics/liabilities/receivable`, Awal / Akhir (`FIELD_STAT_TYPE_POSITION`) at each Jakarta period edge as `LiabilityPositionAsOf` reads a position, Perubahan = Akhir − Awal, a pair on one side by its net; grouped summary · daily · weekly · monthly · yearly · `GROUP_TYPE_COUNTERPARTY` (*Tim*); the root team reads every team, a row per team; both metrics of one call in one read-only snapshot. Acceptance givens 2–5, 7–11, 13 are Go tests (`liability_metric_acceptance_test.go`), given 6 an app_development integration test. Liability `00018` adds the pure covering index `liability_logs_pair_covering_idx` (a-pure-index-is-added-without-asking — root headline 2.9 → 0.18 s, every writer within noise; [audit](../../../audits/services/liability_service/performances/MetricData.md)). Live on Analitik per [the-hutang-piutang-prototype-is-accepted](#the-hutang-piutang-prototype-is-accepted).
+
+🔄 *(2026-12-22, owner A)* Acceptance given 1 (`e2e`, [liability_metric.md](../../acceptances/analytic/liability_metric.md)) is reworded to a ground a run can make: no RPC or event back-dates a ledger leg (`liability_logs.created_at` is the insert time), so *Selling 1 owes Warehouse 1 Rp 1.000.000, posted today · a warehouse fee Rp 200.000 posts today* → Hutang Awal Rp 0 · Akhir Rp 1.200.000 · Perubahan +Rp 1.200.000. The yesterday-edge rule (Awal = the position at the day before's end) stays proven in Go by givens 2, 4, 5 and 13 (tester's report e2e_report/tester/20261222-063753-506-hutang-piutang-live.md).
+
+---
+
+## the-hutang-piutang-prototype-is-accepted
+
+> In chat *(owner, 2026-12-21)* — `revamp_dev`'s Telegram chat: *"A"*, as recommended, after the Storybook pictures of
+> the Hutang & Piutang category (the picker, daily, by Tim as a seller and as a warehouse, the root team by Tim, a phone),
+> to: *"Accept? A (recommended): accept as drawn, with these settings — handshake icon; Tim is its own group, not Penjual;
+> the default sort stays the first field; the rows line under Tim is reworded (today it says 'tim yang punya hutang',
+> which is wrong for settled pairs); a CS's link drops the metric; English reads 'Payable & Receivable'. B: change one of
+> these (say which). C: more pictures first."*
+
+**The verdict.** The prototype is the design for
+[analytic-gains-a-hutang-and-piutang-category](#analytic-gains-a-hutang-and-piutang-category), with the calls drawn in it:
+
+| | |
+| --- | --- |
+| place | Hutang & Piutang is the category after Finance, with the Kewajiban menu's handshake icon |
+| the team group | **Tim** / *Team*, its own entry in *Kelompokkan per*: a row is the other team of a pair (the root team: a team with its own totals) — not *Penjual*, the seller on every metric ([the-warehouse-is-its-own-group](#the-warehouse-is-its-own-group)) |
+| sort | with nothing chosen, the screen's own rule — the first field, *Hutang Awal*; not *Akhir*, though the pictures were sorted by it |
+| the rows line under Tim | worded for this group: a quiet or settled pair is a row too, so it does not say *the teams that owe* |
+| a link a role may not read | a CS or a warehouse's staff opening a link that carries Hutang or Piutang gets the report without that metric, as a hidden sort falls back — never the red error |
+| English | the category reads *Payable & Receivable*, its metrics *Payable* and *Receivable* |
+
+⛔ Not built — backlog #506 (the live step).
+
+✅ Built 2026-12-21 (backlog #506) — the category, its two metrics and the *Tim* group are live in `features/analytic/catalogue.ts` (the prototype lists empty again); with nothing chosen *Tim* sorts by the first field through the screen's own rule; a link, a remembered report or a team default carrying Hutang or Piutang opens without them for a CS or a warehouse's staff (`parseReportState` with `offeredTo`, no call to liability_service); stories `pages/analytic/stories/Liability*.stories.tsx` (given 12: *12 · After Finance, Hutang and Piutang*). ⚠ My spec: the rows line under *Tim* reads *"Baris: tim yang punya catatan hutang-piutang dengan tim Anda sampai akhir rentang ini"* (the root team: *"Baris: setiap tim yang punya catatan hutang-piutang sampai akhir rentang ini"*); and the *Tim* group goes with the category — a CS or a warehouse's staff is not offered it in *Kelompokkan per*, and their link grouped by *Tim* opens by shop as an unknown group does (`groupOffered`). ⚠ Not settled: the root team's year-long day and month series still read in 0.5–2.5 s after the pure index — asked of the owner.
+
+🔄 *(2026-12-22)* **The root team's slower series is accepted — owner A**, as recommended. `revamp_dev`'s Telegram chat: *"A"* — to: *"Reading a year day by day or month by month [as the root team] still takes 0.5–2.5 s after the new index … A (recommended): go live as it is. Root is one administrator who reads this now and then; I note a Later row (a daily position report) to build only if root finds it slow. B: also add a time index for root's day/month series … but every team's own Kewajiban statement over a year gets slower (0.02 → 0.17 s), so it is not a pure index and needs your yes. C: build a daily position report first (one row per pair per day, written with each posting) … before going live."* The pure covering index liability `00018_liability_logs_pair_covering_idx` stays ([a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)); no date index (it slows every team's own Kewajiban statement) and no daily position table now. On the one-year seed (40 sellers × 25 warehouses, 1 096 000 ledger legs) the root team's year read by day takes about 0.5 s a page and by month up to 2.5 s — accepted; a team's own read stays under 0.07 s ([MetricData.md](../../../audits/services/liability_service/performances/MetricData.md)). A daily pair-position table (one row per pair per day, written with each posting) is a *Later* row, built only if the root team finds the read slow. The ⚠ *Not settled* in the ✅ line above is settled by it.

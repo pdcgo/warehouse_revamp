@@ -10,9 +10,10 @@
 // A metric with a `schema` is SERVED: its service answers MetricSearch / MetricData over the wire — the five order
 // metrics, Order status moves and Warehouse Fee by selling_service, the two settlement metrics by settlement_service, the two Finance
 // metrics by financial_account_service, Lost stock and the four inventory metrics (Restock, Transfer, Returned stock,
-// Ready stock) by inventory_service, Ads expense and Expenses by expense_service.
-// Every live metric is served; a PROTOTYPE (catalogue.ts) is still a SAMPLE (sample.ts), answered here by the same two
-// steps, until its service ships. The steps do not change between the two.
+// Ready stock) by inventory_service, Ads expense and Expenses by expense_service, Hutang and Piutang by liability_service.
+// Every live metric is served; a PROTOTYPE (catalogue.ts) is a SAMPLE (sample.ts), answered here by the same two
+// steps, until its service ships — or, when its contract comes first (as Hutang & Piutang's did, liability_analytic.proto),
+// its service's client, which Storybook's stub answers. The steps do not change between the two.
 
 import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 
@@ -20,6 +21,7 @@ import {
   expenseAnalyticClient,
   financialAccountAnalyticClient,
   inventoryAnalyticClient,
+  liabilityAnalyticClient,
   orderAnalyticClient,
   settlementAnalyticClient,
 } from "../../api/clients";
@@ -276,6 +278,7 @@ const PB_GROUP: Record<TableGroup | "summary", PbGroupType> = {
   account: PbGroupType.ACCOUNT,
   provider: PbGroupType.PROVIDER,
   change_type: PbGroupType.CHANGE_TYPE,
+  counterparty: PbGroupType.COUNTERPARTY,
 };
 
 type Filter = MessageInitShape<typeof FilterItemSchema>;
@@ -383,6 +386,9 @@ function clientOf(def: MetricDef): MetricClient {
   if (def.service === "financial_account") return financialAccountAnalyticClient;
   if (def.service === "inventory") return inventoryAnalyticClient;
   if (def.service === "expense") return expenseAnalyticClient;
+  // Hutang & Piutang (the-hutang-piutang-prototype-is-accepted) — asked only for a role its request admits: the page
+  // drops the metrics from a link for any other (parseReportState with offeredTo).
+  if (def.service === "liability") return liabilityAnalyticClient;
 
   throw new Error(`no client for ${def.service}, which serves ${def.metricId}`);
 }

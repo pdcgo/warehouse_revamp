@@ -181,6 +181,11 @@ enum GroupType {
   GROUP_TYPE_ACCOUNT = 12;
   GROUP_TYPE_PROVIDER = 13;
   GROUP_TYPE_CHANGE_TYPE = 14;
+  // Hutang & Piutang's team (analytic-gains-a-hutang-and-piutang-category), keyed by team id: the OTHER team of each of
+  // the reader's pairs — a selling team's rows are warehouses, a warehouse's are selling teams, the rows of Kewajiban ▸
+  // Piutang & Hutang. The root team, a party to no pair, reads every team as a row, each with its own totals. Its own
+  // group because TEAM is the team whose fact it is, the same on every metric (the-warehouse-is-its-own-group).
+  GROUP_TYPE_COUNTERPARTY = 15;
 }
 
 // MetricOption — what a metric declares about itself. Checked at startup by san_metric.ValidateDescriptors.

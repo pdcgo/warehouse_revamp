@@ -81,6 +81,7 @@ import {
 } from "../../lib/urlState";
 import { OrderSummary } from "../../features/orders/OrderSummary";
 import { orderFee } from "../../features/orders/margin";
+import { orderBuyerPaid, orderSale } from "../../features/orders/orderSale";
 import { ImportOrdersDialog } from "./components/ImportOrdersDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -867,10 +868,13 @@ export function SellerOrdersPage() {
                                 </Table.Cell>
 
                                 {/* ⚠ THE MARGIN RIDES WITH THIS FIGURE (owner), because it is measured
-                                  against it — `harga MP − total beli`, as a share of the MP price. */}
+                                  against it — `harga MP − total beli`, as a share of the MP price. The figure is the
+                                  order's Harga jual (`orderSale` — the marketplace's subtotal when it carries its
+                                  breakdown), and what the buyer paid rides under it for such an order. */}
                                 <Table.Cell textAlign="end">
                                   <MpTotalCell
-                                    platformTotal={o.platformTotal}
+                                    sale={orderSale(o)}
+                                    buyerPaid={orderBuyerPaid(o)}
                                     goodsCost={o.goodsCost}
                                     fees={orderFee(o)}
                                   />

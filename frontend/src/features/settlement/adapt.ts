@@ -63,6 +63,9 @@ const sourceTypeOf: Record<number, SourceType> = {
   // Synced from the extension — imported money, one transaction at a time: never a hand-typed entry
   // (the-extension-syncs-shopee-wallet-transactions). Its own value for its own badge, Ekstensi (the-source-is-a-badge).
   [WireSourceType.EXTENSION]: "extension",
+  // One of the marketplace's deductions, posted by the order's placement (the-create-deductions-are-sourced-order-create-
+  // deduction). Its own value for its own badge, *Rincian order* — read as `importer` until #498, so it drew *Impor*.
+  [WireSourceType.ORDER_CREATE_DEDUCTION]: "order_create_deduction",
 };
 
 /** The slices a settlement list needs. */

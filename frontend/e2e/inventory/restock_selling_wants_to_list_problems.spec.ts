@@ -154,9 +154,16 @@ test.describe("selling:all wants to follow up restock problems", () => {
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team);
   }
 
-  // WHEN — one tag picked in the list's Tag filter: the list opened, the name typed to narrow it, the option clicked.
+  // The list's Filter panel, opened from the strip's Filter button — the Tag filter is its first field
+  // (the-selling-restock-list-reads-as-the-warehouses: Tag, Dibuat oleh and Diterima oleh behind Filter). A portal: `page`.
+  async function openFilterPanel(page: Page) {
+    await page.getByTestId("restock-filter-open").click();
+    await expect(page.getByTestId("restock-filter-sheet")).toBeVisible();
+  }
+
+  // WHEN — one tag picked in the open panel's Tag filter: the list opened, the name typed to narrow it, the option clicked.
   async function pickTag(page: Page, tagId: string, name: string) {
-    const input = page.getByTestId("restock-tag-filter-input");
+    const input = page.getByTestId("restock-filter-sheet").getByTestId("restock-tag-filter-input");
     const option = page.getByTestId(`restock-tag-filter-option-${tagId}`);
     await input.click();
     await expect(option).toBeVisible();
@@ -179,10 +186,14 @@ test.describe("selling:all wants to follow up restock problems", () => {
       await expect(row("N")).toBeVisible();
       await expect(row("O")).toBeVisible();
 
-      // WHEN — the problem list: Barang kurang + Barang rusak picked in the Tag filter.
+      // WHEN — the problem list: Barang kurang + Barang rusak picked in the Tag filter, behind the strip's Filter button
+      // (the-selling-restock-list-reads-as-the-warehouses); Esc closes the tag list, then the panel.
+      await openFilterPanel(page);
       await pickTag(page, ground.kurang, "Barang kurang");
       await pickTag(page, ground.rusak, "Barang rusak");
       await page.keyboard.press("Escape");
+      if (await page.getByTestId("restock-filter-sheet").isVisible()) await page.keyboard.press("Escape");
+      await expect(page.getByTestId("restock-filter-sheet")).toBeHidden();
       await expect.poll(() => new URL(page.url()).searchParams.get("tag")).toBe(`${ground.kurang},${ground.rusak}`);
 
       await test.step("then: restock listed with missing and broken count", async () => {

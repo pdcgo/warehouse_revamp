@@ -1143,6 +1143,8 @@ Belum terhubung ke supplier                    ┌──────────
 
 What it replaces: the line's own block — the supplier's name as a sentence beside a *Hubungkan Kanal Supplier* button.
 
+🔄 *(2026-12-22, wording)* The empty locked box's words are now *Supplier belum diset* (EN *Supplier not set*): hfrada's da22e44b reworded the key `restock.lineSupplier.none` (also the restock page's line) on the owner's word of 2026-12-21, so the sketch and the *closed* row above that still read *Belum terhubung ke supplier* show the old words; the behaviour is unchanged (seen by the tester in #510).
+
 ## a-line-note-is-two-rows
 
 > Owner, in chat (2026-11-04): *"catatan produk jadi textarea tingginya default 2"*.

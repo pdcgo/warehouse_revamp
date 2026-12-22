@@ -1059,3 +1059,84 @@ figure could never be posted later. The reconciliation report (#187) is what nam
 
 The full flow, with what is and is not charged, is in
 [inventory_service/rpc.md](../inventory_service/rpc.md).
+
+## Analitik's Hutang & Piutang — `LiabilityAnalyticService` (#506)
+
+`MetricSearch` / `MetricData` over two metrics — **Hutang** `metrics/liabilities/payable` (what the reader's team owes)
+and **Piutang** `metrics/liabilities/receivable` (what the other teams owe it), each *Awal* · *Akhir* · *Perubahan*
+([analytic-gains-a-hutang-and-piutang-category](../../business/analytic/rpc_provide_decision.md#analytic-gains-a-hutang-and-piutang-category)).
+The request checks, the sort, the page and the answer are generated (`liabilityv1metric`); the service writes the
+queries (`liability_v1/metric_query.go`), read straight from the ledger — no report table, no backfill.
+
+| | |
+| --- | --- |
+| a pair's position at a moment | the `balance_after` of its last leg (by id) posted before it — `LiabilityPositionAsOf`'s read, one backward probe of `liability_logs_pair_covering_idx` (liability `00018`: the pair index with `created_at` and `balance_after` included, so the probe walks the index alone) |
+| *Awal* · *Akhir* | the position at the key's first and last edge in the window — Jakarta midnights (00:00 WIB of its first day, 00:00 WIB after its last); a period cut by the range has its edges at the range |
+| the split | per pair at each edge, then summed — Hutang Σ max(−balance, 0), Piutang Σ max(balance, 0), the tiles' `sumPositions`; never netted across pairs, so a pair turning over leaves one side and enters the other |
+| *Perubahan* | *Akhir* − *Awal* |
+| COUNTERPARTY | a team's: the other team of each of its pairs with a leg before the window's end (a quiet or square pair too). The ROOT team's: each team, its own pairs summed |
+| time groups | daily · weekly (Monday–Sunday) · monthly · yearly — every period of the window, a quiet one carrying its positions |
+| SUMMARY | the window's two edges over every pair of the scope — the sum of the COUNTERPARTY rows by construction |
+| scope | `team_id = <team>` — the scope check itself; the root team (`san_auth.RootTeamID`) reads every row |
+| `as_of_unix` | the read's own time: each leg is written in its posting's own transaction |
+
+```mermaid
+sequenceDiagram
+    participant A as Analitik
+    participant L as LiabilityAnalyticService
+    participant DB as liability_logs and liability_balances
+    A->>L: MetricSearch — one metric, one field, a page
+    L->>DB: one statement — the keys ranked by the field, limit + 1
+    A->>L: MetricData — both metrics, the page's keys
+    L->>DB: BEGIN READ ONLY, REPEATABLE READ
+    L->>DB: Hutang — one statement
+    L->>DB: Piutang — one statement, the same snapshot
+    L->>DB: COMMIT
+    L-->>A: one answer per asked metric, as of the read
+```
+
+### A time group is one running sum, streamed
+
+- **carried** — the side's total at the read's first edge: each pair's position there (one backward probe per pair),
+  split, summed — read once;
+- **moved** — every leg of the read (one range of `liability_logs_team_created_idx` for a team), put in its period by its
+  Jakarta day (`san_metric.PeriodStart`), carrying the step it made to its own pair's side:
+  `part(balance_after) − part(balance_after − amount)`. A leg's balance before it is `balance_after − amount`
+  (`moveBalance` adds the amount under the pair's row lock and the leg keeps both), so within a pair a period's steps
+  telescope to part(its position at the period's end) − part(at its start) — *Akhir* − *Awal*, split per pair;
+- **running** — the periods' sums carried on top, in period order.
+
+A fill's asked days narrow the read to the stretch from the first asked period to the last (`san_metric.Asker`): a
+period's figures are its own edges', whatever else is read — a page of 20 days of a year reads 20 days of legs.
+
+The legs are summed per Jakarta DAY first (a hash of a few hundred days) and the days joined to their periods — joined
+leg by leg, the planner sorted every leg of the window by its day (a 27 MB spill for the root team's year). The first cut
+read each pair's last leg per period (`DISTINCT ON` + `LAG` per pair); on the perf seed the telescoped shape gave the
+same figures and was faster on every read (a warehouse's year by day 153 → 70 ms, the root team's page of 200 days
+4 990 → 1 670 ms).
+
+### One snapshot per answer
+
+Each metric is its own statement (one-interface-per-metric), and a statement sees the ledger as of its own start. Asked
+together, Hutang and Piutang were read at two moments: the race audit (`metric_data_race_test.go`, legs posting beside
+root reads) found every team's Hutang ≠ every team's Piutang on 88 of 160 reads — the identity of acceptance given 11. So
+`MetricData` runs its statements in one `READ ONLY, REPEATABLE READ` transaction: one snapshot, no lock taken, nothing a
+writer waits on. `MetricSearch` is one statement already.
+
+### Performance (`TestPerf_LiabilityMetric`)
+
+1 096 000 legs — 40 selling teams × 25 warehouses moving every day for a year and a half — every read the last year,
+both metrics per `MetricData` (two statements):
+
+| read | ms | statements |
+| --- | --- | --- |
+| a warehouse — daily page 20 · page 200 · all 366 | 5.3 · 36.8 · 58.7 | 2 |
+| a warehouse — weekly · monthly (all) · daily search | 51.4 · 49.9 · 28.4 | 2 · 2 · 1 |
+| a warehouse — COUNTERPARTY search · page 20 · SUMMARY | 1.3 · 8.9 · 15.5 | 1 · 2 · 2 |
+| a selling team — daily page 20 · SUMMARY | 4.8 · 6.2 | 2 |
+| the ROOT team — daily page 20 · page 200 · monthly (all) | 419 · 1 118 · 3 125 | 2 |
+| the ROOT team — daily search · COUNTERPARTY search · page 20 · SUMMARY | 1 539 · 14.8 · 235 · 1 954 | 1 · 1 · 2 · 2 |
+
+A team's reads are fast. The root team's year-wide reads are HEAVY — each pair's opening probe walks back a year of its
+legs, and a time group reads every team's legs — written up with its options in
+[audits/services/liability_service/performances/MetricData.md](../../../audits/services/liability_service/performances/MetricData.md).

@@ -1,0 +1,241 @@
+syntax = "proto3";
+
+package warehouse.liability.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/analytic_base/v1/analytic.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1;liabilityv1";
+
+// THE HUTANG & PIUTANG METRICS (analytic-gains-a-hutang-and-piutang-category), served through the analytic pattern
+// (docs/business/analytic/rpc_provide.md): `MetricSearch` ranks the keys, `MetricData` fills them.
+//
+//   Hutang    what the reader's team owes other teams — Hutang Awal · Hutang Akhir · Perubahan Hutang
+//   Piutang   what other teams owe the reader's team  — Piutang Awal · Piutang Akhir · Perubahan Piutang
+//
+// ⚠ EVERY NUMBER IS A PAIR'S POSITION READ FROM THE LEDGER (`liability_logs`), as LiabilityPositionAsOf reads it: a pair's
+// position at a moment is the `balance_after` of its last leg posted before it — no report table, no backfill. Each leg
+// is written in the posting's own transaction, so a figure is never behind its postings.
+//
+// ⚠ A PAIR COUNTS ON ONE SIDE ONLY, BY ITS NET (the-grain-is-the-team-pair): a pair the team is owed by is Piutang, a
+// pair it owes is Hutang — split per pair at each edge, then summed, never netted across pairs. So a pair that turns
+// over within a period leaves one side and enters the other.
+//
+// ⚠ AWAL AND AKHIR ARE POSITIONS (a-position-is-its-own-stat-type): the position at the period's two edges — Awal at
+// the start of its first day in the window (the end of the day before), Akhir at the end of its last — never summed
+// across periods. A period cut by the range has its edges at the range. Perubahan = Akhir − Awal. Days are Jakarta
+// days (the-liability-day-is-the-jakarta-day); a week runs Monday to Sunday (a-week-is-monday-to-sunday-jakarta).
+//
+// ⚠ WHO READS WHAT. The owners and admins of selling and warehouse teams read their OWN team's pairs (the Kewajiban
+// menu's readers, liability-is-its-own-menu-of-three); another team's debt is never theirs. The ROOT team — a party to
+// no pair — reads EVERY team: by COUNTERPARTY a row per team with that team's own totals, by time the totals of every
+// team (its 🔄 2026-12-21, owner B; terms-are-team-scoped-root-is-global).
+service LiabilityAnalyticService {
+  // The keys of a page of the table, ranked by one field of one Hutang & Piutang metric.
+  rpc MetricSearch(MetricSearchRequest) returns (MetricSearchResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The figures of the keys a search returned — or, grouped by SUMMARY, the headline.
+  rpc MetricData(MetricDataRequest) returns (MetricDataResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Both metrics have the same keys:
+//
+//   COUNTERPARTY  a team id — the OTHER team of each of the reader's pairs (a selling team's rows are warehouses, a
+//                 warehouse's selling teams). Every pair with a leg before the window's END is a key, a quiet or
+//                 square one included: it is shown with its position. For the root team: every team with a pair.
+//   a period      every period of the window is a row, a quiet one included: it still has its positions.
+
+// HUTANG — what the team owes (`metrics/liabilities/payable`). Positive amounts: a pair it owes Rp 300.000 is Hutang
+// Rp 300.000.
+message PayableMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/liabilities/payable"
+    supported_filters: [FILTER_TYPE_DATE_RANGE]
+    required_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_DAILY,
+      GROUP_TYPE_WEEKLY,
+      GROUP_TYPE_MONTHLY,
+      GROUP_TYPE_YEARLY,
+      GROUP_TYPE_COUNTERPARTY
+    ]
+  };
+
+  // Hutang Awal — owed at the key's FIRST edge in the window. A POSITION: it adds up across pairs, never across
+  // periods. The headline's is the window's start.
+  double payable_opening = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+  ];
+  // Hutang Akhir — owed at the key's LAST edge in the window. A POSITION. The headline's is the window's end.
+  double payable_closing = 2 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+  ];
+  // Perubahan Hutang — `payable_closing − payable_opening`: negative when the team owes less (a payment accepted).
+  double payable_change = 3 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+}
+
+// A page of keys' figures — keyed by team id. A key with no leg before the window's end is zero.
+message PayableMetricByID {
+  map<uint64, PayableMetric> items = 1;
+}
+
+// A page of periods' figures — keyed by the period's first day, YYYY-MM-DD. A quiet period carries its positions.
+message PayableMetricByDay {
+  map<string, PayableMetric> items = 1;
+}
+
+// PIUTANG — what the other teams owe the team (`metrics/liabilities/receivable`). Positive amounts.
+message ReceivableMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/liabilities/receivable"
+    supported_filters: [FILTER_TYPE_DATE_RANGE]
+    required_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_DAILY,
+      GROUP_TYPE_WEEKLY,
+      GROUP_TYPE_MONTHLY,
+      GROUP_TYPE_YEARLY,
+      GROUP_TYPE_COUNTERPARTY
+    ]
+  };
+
+  // Piutang Awal — owed to the team at the key's FIRST edge in the window. A POSITION.
+  double receivable_opening = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+  ];
+  // Piutang Akhir — owed to the team at the key's LAST edge in the window. A POSITION.
+  double receivable_closing = 2 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+  ];
+  // Perubahan Piutang — `receivable_closing − receivable_opening`.
+  double receivable_change = 3 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+}
+
+// A page of keys' figures — keyed by team id. A key with no leg before the window's end is zero.
+message ReceivableMetricByID {
+  map<uint64, ReceivableMetric> items = 1;
+}
+
+// A page of periods' figures — keyed by the period's first day, YYYY-MM-DD. A quiet period carries its positions.
+message ReceivableMetricByDay {
+  map<string, ReceivableMetric> items = 1;
+}
+
+message MetricSearchRequest {
+  // The Kewajiban menu's readers (liability-is-its-own-menu-of-three) — the owners and admins of selling and warehouse
+  // teams — and the root team, which reads every team.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The caller's scope — whose pairs are read: its own, never another team's; the root team's reads every team.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // Never SUMMARY — a headline is not searched.
+  warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0, 1]
+  }];
+
+  // The date range — the only filter.
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3 [(buf.validate.field).repeated.max_items = 1];
+
+  // Names ONE of this service's metrics and one of its sortable fields.
+  warehouse.analytic_base.v1.MetricSort sort = 4 [(buf.validate.field).required = true];
+
+  warehouse.analytic_base.v1.PaginationFilter page = 5 [(buf.validate.field).required = true];
+}
+
+message MetricSearchResponse {
+  // Ranked; the key DESC breaks a tie (the-key-breaks-every-tie).
+  warehouse.analytic_base.v1.MetricKeys keys = 1;
+  // Read as limit + 1 — no total (a-page-says-whether-another-follows).
+  bool has_next = 2;
+}
+
+message MetricDataRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The caller's scope — whose pairs are read: its own, never another team's; the root team's reads every team.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  warehouse.analytic_base.v1.GroupType group_by = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+
+  // The same as the search's — they scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters).
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3 [(buf.validate.field).repeated.max_items = 1];
+
+  // Team ids for COUNTERPARTY, days for a period; none for SUMMARY. At most a page.
+  warehouse.analytic_base.v1.MetricKeys keys = 4;
+
+  // Either metric or both, in any order; the answer keeps it.
+  repeated string metric_ids = 5 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 2
+    unique: true
+  }];
+}
+
+// One per asked metric, in the asked order (one-call-answers-every-asked-metric): the case says which metric and how
+// it is keyed.
+message MetricData {
+  oneof m {
+    PayableMetricByID payable_by_id = 1;
+    PayableMetricByDay payable_by_day = 2;
+    PayableMetric payable_summary = 3;
+    ReceivableMetricByID receivable_by_id = 4;
+    ReceivableMetricByDay receivable_by_day = 5;
+    ReceivableMetric receivable_summary = 6;
+  }
+}
+
+message MetricDataResponse {
+  repeated MetricData metric_datas = 1;
+  // AS OF WHEN (a-money-metric-says-as-of-when), unix seconds. The legs are written in the posting's own transaction,
+  // so a figure is never behind its postings: this is the moment the figures were read.
+  int64 as_of_unix = 2;
+}

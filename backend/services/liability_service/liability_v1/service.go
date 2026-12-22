@@ -119,6 +119,8 @@ var (
 	_ liabilityv1connect.LiabilityServiceHandler        = (*Service)(nil)
 	_ liabilityv1connect.LiabilityTermsServiceHandler   = (*Service)(nil)
 	_ liabilityv1connect.LiabilityPaymentServiceHandler = (*Service)(nil)
+	// Analitik's Hutang & Piutang (analytic-gains-a-hutang-and-piutang-category) — read from the same ledger.
+	_ liabilityv1connect.LiabilityAnalyticServiceHandler = (*Service)(nil)
 )
 
 func NewService(

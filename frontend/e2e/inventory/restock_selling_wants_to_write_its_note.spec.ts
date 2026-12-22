@@ -17,10 +17,11 @@ import { SUFFIX, api } from "../shared/restock_helpers";
 //   an-override-shows-a-platform-badge (docs/business/user/context_decision.md) — a note root adds from outside the team
 //     carries the "by Root team" badge; FIVE NOTES A PAGE (the same decision, 🔄 owner: "make note limit 5", 2026-12-02,
 //     #236) — past 5 the pager shows (‹ [1] [2] › on the restock page, one number in the list's popup); 5 or fewer, none;
-//   the-restock-pages-notes-sit-above-the-add-box, the-restock-pages-notes-read-like-a-chat
-//     (docs/technical/frontend/restock_decision.md) — on a restock PAGE the box is under the notes and each page of notes
-//     is drawn oldest first, the newest at the foot (page 1 is still the newest five); the server's list and the list's
-//     ⋯ Catatan popup keep the last added on top.
+//   the-restock-pages-notes-sit-above-the-add-box (docs/technical/frontend/restock_decision.md) — on a restock PAGE the
+//     box is under the notes; a-timeline-reads-newest-first (docs/technical/frontend/context_decision.md) — a page draws
+//     its notes newest first by default (page 1 is still the newest five), its section's toggle turns each page over,
+//     oldest first, as the chat of the-restock-pages-notes-read-like-a-chat; the-list-notes-dialog-adds-under-its-notes —
+//     the list's ⋯ Catatan popup reads OLDEST first with the box under them, and has no Tutup (its × closes it).
 //
 // The selling team is SARI's — root holds no role in it, so a note root adds there is an override. Every test seeds its
 // own ground: a scratch team of root's (where Sari's account is made), Sari's selling team, root's warehouse and rack, one
@@ -171,9 +172,13 @@ function wib(unix: string): RegExp {
   return new RegExp(`^${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}$`);
 }
 
-// the-restock-pages-notes-read-like-a-chat: a restock PAGE draws each page of notes OLDEST first (the server's page,
-// newest first, turned over); the list's ⋯ Catatan popup keeps the last added on top.
+// a-timeline-reads-newest-first: a restock PAGE draws each page of notes NEWEST first by default (the server's page as
+// it comes); its section's toggle turns it over — OLDEST first, as a chat, which is also the list's ⋯ Catatan popup's
+// order (the-list-notes-dialog-adds-under-its-notes).
 const chat = (newestFirst: string[]) => [...newestFirst].reverse();
+
+// The restock page's Catatan date toggle (DateSortToggle) — a desktop's one button, a tap turns the order over.
+const noteSort = (page: Page) => page.getByTestId("restock-detail-note-sort");
 
 // a-timeline-step-is-headed-by-its-date-and-person: each looked-up writer's name is a button opening their card — every
 // OTHER button of a timeline.
@@ -258,11 +263,15 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     });
     await submit.click();
 
-    // THEN — a toast, the box emptied, the new note at the foot, under the raise's (the-restock-pages-notes-read-like-a-chat:
-    // the page reads oldest first — the server still lists it first, below).
+    // THEN — a toast, the box emptied, the new note on top, the raise's under it (a-timeline-reads-newest-first: the page
+    // reads newest first by default — as the server lists it, below). The section's toggle turns it over: the oldest
+    // first, the new note at the foot, right over the box.
     await expect(toast(page, "Note added")).toBeVisible();
     await expect(input).toHaveValue("");
     await expect(count).toHaveText("0/1000");
+    await expect(timeline).toHaveAttribute("data-order", "newest-first");
+    await expect(texts(timeline)).toHaveText([N2, N1]);
+    await noteSort(page).click();
     await expect(timeline).toHaveAttribute("data-order", "oldest-first");
     await expect(texts(timeline)).toHaveText(chat([N2, N1]));
 
@@ -288,9 +297,10 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     await expect(n2.at).toHaveText(wib(added.createdAtUnix));
     await expect(n2.text).toHaveText(N2);
 
-    // …and kept: read back after a reload.
+    // …and kept: read back after a reload — newest first again (a-timeline-reads-newest-first: no order is remembered).
     await page.reload();
-    await expect(texts(timeline)).toHaveText(chat([N2, N1]));
+    await expect(timeline).toHaveAttribute("data-order", "newest-first");
+    await expect(texts(timeline)).toHaveText([N2, N1]);
 
     // THEN — the receiving warehouse's page (root, its owner — a member, not a monitor) reads the same timeline: Sari's
     // notes under the Selling badge, her name. It has the box too — it adds on its OWN side
@@ -298,7 +308,7 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     await asTeam(g.root, g.warehouse);
     await g.root.goto(`/inventories/restock/${id}`);
     const read = g.root.getByTestId("restock-note-timeline");
-    await expect(texts(read)).toHaveText(chat([N2, N1]));
+    await expect(texts(read)).toHaveText([N2, N1]);
     const seen = noteOn(read, added.id);
     await expect(seen.item).toHaveAttribute("data-side", "selling");
     await expect(seen.side).toHaveText("Selling");
@@ -331,7 +341,8 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     const byRoot = await addNote(g.root, g.seller, id, N2);
     expect(byRoot).toMatchObject({ note: N2, side: SELLING, createdByUserId: ROOT_USER_ID, isOverride: true });
 
-    // THEN — Sari's list, the row's ⋯ › Catatan: the restock's notes, root's on top, its writer carrying the
+    // THEN — Sari's list, the row's ⋯ › Catatan: the restock's notes, OLDEST first with the box under them
+    // (the-list-notes-dialog-adds-under-its-notes) — root's, the newest, at the foot — its writer carrying the
     // "by Root team" badge and not Sari's name.
     await page.goto("/inventories/restock");
     await page.getByTestId(`restock-actions-${id}`).click();
@@ -339,7 +350,9 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     const dialog = page.getByTestId("restock-notes-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("restock-notes-reference")).toHaveText(raised.receipt);
-    await expect(texts(dialog)).toHaveText([N2, N1]);
+    await expect(dialog.getByTestId("restock-note-timeline")).toHaveAttribute("data-order", "oldest-first");
+    await expect(dialog.getByTestId("restock-note-timeline")).toHaveAttribute("data-add-at", "bottom");
+    await expect(texts(dialog)).toHaveText(chat([N2, N1]));
     const root = noteOn(dialog, byRoot.id);
     await expect(root.item).toHaveAttribute("data-side", "selling");
     await expect(root.by.getByTestId("root-team-badge")).toHaveText("by Root team");
@@ -350,12 +363,13 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     await input.fill(N3);
     await dialog.getByTestId("restock-note-add-submit").click();
 
-    // THEN — added IN PLACE: a toast, the box empty, the dialog still open with her note on top — her name, no badge —
-    // and root's note unchanged under it.
+    // THEN — added IN PLACE: a toast, the box empty, the dialog still open with her note at the foot, right over the box
+    // (the-list-notes-dialog-adds-under-its-notes: the popup reads oldest first) — her name, no badge — and root's note
+    // unchanged over it.
     await expect(toast(page, "Note added")).toBeVisible();
     await expect(input).toHaveValue("");
     await expect(dialog).toBeVisible();
-    await expect(texts(dialog)).toHaveText([N3, N2, N1]);
+    await expect(texts(dialog)).toHaveText(chat([N3, N2, N1]));
     const hers = (await notesOf(page, g.seller, id))[0]!;
     expect(hers).toMatchObject({ note: N3, side: SELLING, createdByUserId: g.sari });
     const sari = noteOn(dialog, hers.id);
@@ -364,8 +378,9 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
     await expect(root.by.getByTestId("root-team-badge")).toBeVisible();
     expect((await detail(page, g, id)).status).toBe("RESTOCK_REQUEST_STATUS_ACCEPTED");
 
-    // Close closes it.
-    await dialog.getByTestId("restock-notes-close").click();
+    // Close closes it — its × (the-list-notes-dialog-adds-under-its-notes took the Tutup button away; the × is the door).
+    await expect(page.getByTestId("restock-notes-close")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(dialog).toBeHidden();
 
     await g.root.close();
@@ -455,7 +470,13 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
       expect((await notesOf(page, g.seller, id)).map((n) => n.note)).toEqual(newestFirst(5));
       await page.goto(`/inventories/restock/${id}`);
       const timeline = page.getByTestId("restock-note-timeline");
-      // the-restock-pages-notes-read-like-a-chat: the page turned over — oldest first.
+      // a-timeline-reads-newest-first: the page reads newest first by default — the server's page as it comes…
+      await expect(timeline).toHaveAttribute("data-order", "newest-first");
+      await expect(texts(timeline)).toHaveText(newestFirst(5));
+      await expect(timeline.getByTestId("restock-note-pager")).toHaveCount(0);
+      // …and its section's toggle turns it over: oldest first, the newest at the foot — still no pager.
+      await noteSort(page).click();
+      await expect(timeline).toHaveAttribute("data-order", "oldest-first");
       await expect(texts(timeline)).toHaveText(chat(newestFirst(5)));
       await expect(timeline.getByTestId("restock-note-pager")).toHaveCount(0);
     });
@@ -466,8 +487,10 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
       await page.reload();
       const timeline = page.getByTestId("restock-note-timeline");
       const pager = timeline.getByTestId("restock-note-pager");
-      // the-restock-pages-notes-read-like-a-chat: page 1 is still the newest five, each page drawn oldest first.
-      await expect(texts(timeline)).toHaveText(chat(top5));
+      // a-timeline-reads-newest-first: page 1 is the newest five, drawn newest first (the reload is back to the default —
+      // the order is not remembered).
+      await expect(timeline).toHaveAttribute("data-order", "newest-first");
+      await expect(texts(timeline)).toHaveText(top5);
       await expect(pager).toBeVisible();
       await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveAttribute("aria-current", "page");
       await expect(pager.getByTestId("restock-note-pager-page-2")).toBeVisible();
@@ -475,10 +498,22 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
       await expect(pager.getByTestId("restock-note-pager-prev")).toBeDisabled();
 
       await pager.getByTestId("restock-note-pager-next").click();
-      await expect(texts(timeline)).toHaveText(chat(rest));
+      await expect(texts(timeline)).toHaveText(rest);
       await expect(pager.getByTestId("restock-note-pager-page-2")).toHaveAttribute("aria-current", "page");
       await expect(pager.getByTestId("restock-note-pager-next")).toBeDisabled();
 
+      await pager.getByTestId("restock-note-pager-prev").click();
+      await expect(texts(timeline)).toHaveText(top5);
+      await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveAttribute("aria-current", "page");
+
+      // Turned over by the section's toggle, the pages are still the server's — page 1 the newest five, page 2 the other
+      // two — each drawn oldest first (a-timeline-reads-newest-first: each page drawn in the order picked).
+      await noteSort(page).click();
+      await expect(timeline).toHaveAttribute("data-order", "oldest-first");
+      await expect(texts(timeline)).toHaveText(chat(top5));
+      await pager.getByTestId("restock-note-pager-next").click();
+      await expect(texts(timeline)).toHaveText(chat(rest));
+      await expect(pager.getByTestId("restock-note-pager-page-2")).toHaveAttribute("aria-current", "page");
       await pager.getByTestId("restock-note-pager-prev").click();
       await expect(texts(timeline)).toHaveText(chat(top5));
       await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveAttribute("aria-current", "page");
@@ -491,17 +526,19 @@ test.describe("a restock's notes: the selling team adds to one timeline, and edi
       const dialog = page.getByTestId("restock-notes-dialog");
       await expect(dialog).toBeVisible();
       const pager = dialog.getByTestId("restock-note-pager");
-      await expect(texts(dialog)).toHaveText(top5);
+      // the-list-notes-dialog-adds-under-its-notes: the popup reads oldest first — each of the server's pages turned over.
+      await expect(dialog.getByTestId("restock-note-timeline")).toHaveAttribute("data-order", "oldest-first");
+      await expect(texts(dialog)).toHaveText(chat(top5));
       await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveAttribute("aria-current", "page");
       await expect(pager.getByTestId("restock-note-pager-page-2")).toHaveCount(0);
 
       await pager.getByTestId("restock-note-pager-next").click();
-      await expect(texts(dialog)).toHaveText(rest);
+      await expect(texts(dialog)).toHaveText(chat(rest));
       await expect(pager.getByTestId("restock-note-pager-page-2")).toHaveAttribute("aria-current", "page");
       await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveCount(0);
 
       await pager.getByTestId("restock-note-pager-prev").click();
-      await expect(texts(dialog)).toHaveText(top5);
+      await expect(texts(dialog)).toHaveText(chat(top5));
       await expect(pager.getByTestId("restock-note-pager-page-1")).toHaveAttribute("aria-current", "page");
     });
 

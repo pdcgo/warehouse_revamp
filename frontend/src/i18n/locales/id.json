@@ -1122,6 +1122,8 @@
     "cost": "Beli",
     "margin": "Margin",
     "totalMp": "MP {{amount}}",
+    "buyerPaid": "Dibayar pembeli",
+    "buyerPaidLine": "Dibayar pembeli {{amount}}",
     "shipping": "Pengiriman",
     "phone": "Telepon",
     "address": "Alamat",
@@ -4340,6 +4342,8 @@
     "trueMargin": "Margin riil",
     "noEstimateTitle": "Harga jual marketplace tidak tercatat untuk pesanan ini",
     "noEstimateBody": "Semua angka di sini membandingkan yang sampai ke kita dengan yang dibayar pembeli. Tanpa angka itu tidak ada pembanding — pesanan lewat telepon tidak punya harga jual marketplace.",
+    "cancelledEstimateTitle": "Pesanan dibatalkan — estimasi harga jual sudah dibalik",
+    "cancelledEstimateBody": "Baris di bawah menunjukkan estimasi harga jual dan pembalikannya.",
     "listTitle": "Settlement",
     "listSubtitle": "Pesanan diurutkan dari penyesuaiannya — berapa dari harga jual marketplace yang tidak sampai ke kita. Penyesuaian itu normal: platform memotong biaya yang tidak selalu dirinci.",
     "allShops": "Semua toko",
@@ -4355,6 +4359,7 @@
       "allRecorded": "semua harga jual tercatat",
       "soldLine": "dari {{count}} order",
       "soldDetailLine": "dari marketplace",
+      "buyerPaidLine": "Dibayar pembeli {{amount}}",
       "marginNote": "diterima − total beli",
       "entryCount_other": "dari {{count}} entri",
       "estimatedMarginNote": "harga jual − total beli"
@@ -4427,7 +4432,8 @@
       "importer": "Impor",
       "extension": "Ekstensi",
       "manual": "Manual",
-      "order": "Order"
+      "order": "Order",
+      "order_create_deduction": "Rincian order"
     },
     "reversalOf": "membalikkan {{amount}} tanggal {{date}}",
     "reversalOfUnknown": "membalikkan entri sebelumnya",
@@ -4437,7 +4443,9 @@
       "open": "Rincian",
       "totalBeli": "Total beli",
       "difference": "Selisih = penyesuaian",
-      "deducted": "Potongan saat cair"
+      "deducted": "Potongan saat cair",
+      "createDeductions": "Potongan rincian order",
+      "differenceWithDeductions": "Selisih = potongan + penyesuaian"
     },
     "listTab": {
       "all": "Semua",
@@ -6226,7 +6234,8 @@
       "yearly": "Tahunan",
       "account": "Akun",
       "provider": "Penyedia",
-      "change_type": "Jenis perubahan"
+      "change_type": "Jenis perubahan",
+      "counterparty": "Tim"
     },
     "groupPlural": {
       "shop": "toko",
@@ -6241,7 +6250,8 @@
       "yearly": "tahun",
       "account": "akun",
       "provider": "penyedia",
-      "change_type": "jenis perubahan"
+      "change_type": "jenis perubahan",
+      "counterparty": "tim"
     },
     "addMetric": "Tambah Metrik",
     "resetView": "Kembalikan default",
@@ -6261,7 +6271,8 @@
       "settlement": "Penyelesaian",
       "inventory": "Inventaris",
       "expense": "Biaya",
-      "finance": "Keuangan"
+      "finance": "Keuangan",
+      "liability": "Hutang & Piutang"
     },
     "metric": {
       "ordersCreated": "Pesanan dibuat",
@@ -6281,7 +6292,9 @@
       "inventoryRestock": "Restok",
       "inventoryTransfer": "Transfer",
       "inventoryReturn": "Stok retur",
-      "inventoryReady": "Stok siap"
+      "inventoryReady": "Stok siap",
+      "payable": "Hutang",
+      "receivable": "Piutang"
     },
     "field": {
       "created_count": "Pesanan dibuat",
@@ -6399,6 +6412,16 @@
       "inventoryReady": {
         "on_hand_count": "Unit siap",
         "on_hand_value": "Nilai stok"
+      },
+      "payable": {
+        "payable_opening": "Hutang Awal",
+        "payable_closing": "Hutang Akhir",
+        "payable_change": "Perubahan Hutang"
+      },
+      "receivable": {
+        "receivable_opening": "Piutang Awal",
+        "receivable_closing": "Piutang Akhir",
+        "receivable_change": "Perubahan Piutang"
       }
     },
     "fieldShort": {
@@ -6443,6 +6466,16 @@
       },
       "financialAccounts": {
         "change": "Bersih"
+      },
+      "payable": {
+        "payable_opening": "Awal",
+        "payable_closing": "Akhir",
+        "payable_change": "Perubahan"
+      },
+      "receivable": {
+        "receivable_opening": "Awal",
+        "receivable_closing": "Akhir",
+        "receivable_change": "Perubahan"
       }
     },
     "cannotGroup": "Tidak bisa dikelompokkan per {{group}}",
@@ -6478,6 +6511,10 @@
     "period": "Periode",
     "weekOf": "Minggu {{date}}",
     "rowsLine": "Baris: {{group}} yang punya {{metric}} di periode ini",
+    "rowsLineCounterparty": {
+      "team": "Baris: tim yang punya catatan hutang-piutang dengan tim Anda sampai akhir rentang ini",
+      "root": "Baris: setiap tim yang punya catatan hutang-piutang sampai akhir rentang ini"
+    },
     "graph": {
       "count": "Jumlah",
       "money": "Nilai (Rp)",

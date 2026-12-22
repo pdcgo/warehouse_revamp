@@ -1135,6 +1135,8 @@
     "cost": "Cost",
     "margin": "Margin",
     "totalMp": "MP {{amount}}",
+    "buyerPaid": "Paid by buyer",
+    "buyerPaidLine": "Paid by buyer {{amount}}",
     "shipping": "Shipping",
     "phone": "Phone",
     "address": "Address",
@@ -4370,6 +4372,8 @@
     "trueMargin": "True margin",
     "noEstimateTitle": "No marketplace selling price was recorded for this order",
     "noEstimateBody": "Every figure here measures what reached us against what the buyer paid. Without that figure there is nothing to measure against — an order taken by phone has no marketplace selling price.",
+    "cancelledEstimateTitle": "Order cancelled — the sale estimate was reversed",
+    "cancelledEstimateBody": "The rows below show the sale estimate and its reversal.",
     "listTitle": "Settlement",
     "listSubtitle": "Orders ranked by their adjustment — how much of the marketplace selling price never reached us. An adjustment is normal: the platform deducts costs it does not always itemise.",
     "allShops": "All shops",
@@ -4385,6 +4389,7 @@
       "allRecorded": "every selling price recorded",
       "soldLine": "over {{count}} orders",
       "soldDetailLine": "from the marketplace",
+      "buyerPaidLine": "Paid by buyer {{amount}}",
       "marginNote": "received − total cost",
       "entryCount_one": "from {{count}} entry",
       "entryCount_other": "from {{count}} entries",
@@ -4458,7 +4463,8 @@
       "importer": "Import",
       "extension": "Extension",
       "manual": "Manual",
-      "order": "Order"
+      "order": "Order",
+      "order_create_deduction": "Order breakdown"
     },
     "reversalOf": "reverses {{amount}} of {{date}}",
     "reversalOfUnknown": "reverses an earlier entry",
@@ -4468,7 +4474,9 @@
       "open": "Details",
       "totalBeli": "Total cost",
       "difference": "Difference = the adjustment",
-      "deducted": "Deducted at payout"
+      "deducted": "Deducted at payout",
+      "createDeductions": "Order breakdown deductions",
+      "differenceWithDeductions": "Difference = deductions + adjustment"
     },
     "listTab": {
       "all": "All",
@@ -6266,7 +6274,8 @@
       "yearly": "Yearly",
       "account": "Account",
       "provider": "Provider",
-      "change_type": "Change type"
+      "change_type": "Change type",
+      "counterparty": "Team"
     },
     "groupPlural": {
       "shop": "shops",
@@ -6281,7 +6290,8 @@
       "yearly": "years",
       "account": "accounts",
       "provider": "providers",
-      "change_type": "change types"
+      "change_type": "change types",
+      "counterparty": "teams"
     },
     "addMetric": "Add Metric",
     "resetView": "Reset to default",
@@ -6303,7 +6313,8 @@
       "settlement": "Settlement",
       "inventory": "Inventory",
       "expense": "Expense",
-      "finance": "Finance"
+      "finance": "Finance",
+      "liability": "Payable & Receivable"
     },
     "metric": {
       "ordersCreated": "Orders created",
@@ -6323,7 +6334,9 @@
       "inventoryRestock": "Restock",
       "inventoryTransfer": "Transfer",
       "inventoryReturn": "Returned stock",
-      "inventoryReady": "Ready stock"
+      "inventoryReady": "Ready stock",
+      "payable": "Payable",
+      "receivable": "Receivable"
     },
     "field": {
       "created_count": "Orders created",
@@ -6441,6 +6454,16 @@
       "inventoryReady": {
         "on_hand_count": "Units on hand",
         "on_hand_value": "Stock value"
+      },
+      "payable": {
+        "payable_opening": "Opening payable",
+        "payable_closing": "Closing payable",
+        "payable_change": "Payable change"
+      },
+      "receivable": {
+        "receivable_opening": "Opening receivable",
+        "receivable_closing": "Closing receivable",
+        "receivable_change": "Receivable change"
       }
     },
     "fieldShort": {
@@ -6485,6 +6508,16 @@
       },
       "financialAccounts": {
         "change": "Net"
+      },
+      "payable": {
+        "payable_opening": "Opening",
+        "payable_closing": "Closing",
+        "payable_change": "Change"
+      },
+      "receivable": {
+        "receivable_opening": "Opening",
+        "receivable_closing": "Closing",
+        "receivable_change": "Change"
       }
     },
     "cannotGroup": "Cannot be grouped by {{group}}",
@@ -6520,6 +6553,10 @@
     "period": "Period",
     "weekOf": "Week of {{date}}",
     "rowsLine": "Rows: {{group}} with {{metric}} in this period",
+    "rowsLineCounterparty": {
+      "team": "Rows: teams with a payable or receivable record with yours up to the end of this range",
+      "root": "Rows: every team with a payable or receivable record up to the end of this range"
+    },
     "graph": {
       "count": "Counts",
       "money": "Amounts (Rp)",

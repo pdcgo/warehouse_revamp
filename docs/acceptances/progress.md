@@ -415,3 +415,9 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `warehouse:owner` wants to send several transfers · [ship transfer](inventory/warehouse_transfer.md#send-several) (8 thens: ✅ 8)
 - `selling:owner` wants to add a restock note · [add restock note](inventory/restock.md#notes) (1 then: ✅ 1)
 - `warehouse:owner` wants to correct a received count · [correct received count transfer](inventory/warehouse_transfer.md#corrected-count-on-the-list) (1 then: ✅ 1)
+
+## 2026-12-21
+
+- `selling:owner` wants to see statistics · [add analytic metric](analytic/liability_metric.md) (5 thens: ⬜ 5)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` · `root:administrator` wants to see statistics · [call API `LiabilityAnalyticService/MetricData`](analytic/liability_metric.md) (14 thens: ⬜ 14)
+- `selling:owner` · `selling:admin` wants to see statistics · [call API `LiabilityPaymentService/LiabilityPaymentConfirm`](analytic/liability_metric.md) (1 then: ⬜ 1)

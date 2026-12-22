@@ -33,6 +33,12 @@ import {
   InventoryTransferMetricSchema,
 } from "../../gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { AdsExpenseMetricSchema, ExpensesMetricSchema } from "../../gen/warehouse/expense/v1/expense_analytic_pb";
+import {
+  MetricDataRequestSchema as LiabilityMetricDataRequestSchema,
+  PayableMetricSchema,
+  ReceivableMetricSchema,
+} from "../../gen/warehouse/liability/v1/liability_analytic_pb";
+import { type Role, request_policy } from "../../gen/warehouse/role_base/v1/role_pb";
 import { EXPENSE_TYPES, type ExpenseTypeDef } from "../expense/expenseTypes";
 
 // THE METRIC CATALOGUE. Every metric is SERVED and read off its generated descriptor with `getOption` — its id, its
@@ -40,9 +46,10 @@ import { EXPENSE_TYPES, type ExpenseTypeDef } from "../expense/expenseTypes";
 // five order metrics (order_statistic_metric.md), Order status moves (the-order-status-moves-prototype-is-accepted),
 // Warehouse Fee (the-warehouse-fee-prototype-is-accepted), the two
 // settlement metrics (settlement-serves-its-headline-and-its-breakdown), the two Finance metrics, Lost stock, the two
-// expense metrics (the-expense-prototype-is-accepted) and the four inventory metrics beside Lost stock
-// (the-inventory-metrics-prototype-is-accepted). A new metric is drawn first as a PROTOTYPE (below), backed by sample.ts,
-// until its service ships (HARD RULE 6 — the screen was built first).
+// expense metrics (the-expense-prototype-is-accepted), the four inventory metrics beside Lost stock
+// (the-inventory-metrics-prototype-is-accepted) and Hutang & Piutang's two (the-hutang-piutang-prototype-is-accepted). A
+// new metric is drawn first as a PROTOTYPE (below), backed by sample.ts, until its service ships (HARD RULE 6 — the
+// screen was built first).
 //
 // Every entry obeys the decisions in rpc_provide_decision.md:
 //   a metric is ONE measure and names the groups it can be read by   the-table-picks-one-group
@@ -66,7 +73,11 @@ export type GroupType =
   // The financial-account groups (the-group-enum-grows-with-the-reports) — GROUP_TYPE_ACCOUNT / PROVIDER / CHANGE_TYPE.
   | "account"
   | "provider"
-  | "change_type";
+  | "change_type"
+  // The Hutang & Piutang group, *Tim* (the-hutang-piutang-prototype-is-accepted): GROUP_TYPE_COUNTERPARTY, the OTHER team
+  // of each of the reader's pairs — a seller's rows are warehouses, a warehouse's sellers; for the root team a row is
+  // every team with its own totals. Not `team`: that one is the seller on every metric (the-warehouse-is-its-own-group).
+  | "counterparty";
 
 /** A group a TABLE can be read by — every GroupType but the headline's. */
 export type TableGroup = Exclude<GroupType, "summary">;
@@ -77,7 +88,8 @@ export type TimeGroup = "daily" | "weekly" | "monthly" | "yearly";
  * The groups this screen offers, ids before time. `team` is the SELLER and `warehouse` the warehouse that ships
  * (the-team-group-is-the-seller); `user` is whoever each metric books a fact to. The financial-account groups
  * (financial-accounts-serve-their-changes-and-their-types) — an account, its provider (keyed by the provider's enum
- * number) and a change type (keyed by its enum number) — follow the other id groups.
+ * number) and a change type (keyed by its enum number) — follow the other id groups, then Hutang & Piutang's *Tim*
+ * (`counterparty`, live since 2026-12-21 — the-hutang-piutang-prototype-is-accepted), the last before time.
  */
 export const TABLE_GROUPS: TableGroup[] = [
   "shop",
@@ -89,6 +101,7 @@ export const TABLE_GROUPS: TableGroup[] = [
   "account",
   "provider",
   "change_type",
+  "counterparty",
   "daily",
   "weekly",
   "monthly",
@@ -96,13 +109,24 @@ export const TABLE_GROUPS: TableGroup[] = [
 ];
 
 /**
- * ⚠ PROTOTYPE groups — offered only while a story shows the prototypes. Empty since the Finance groups went live
- * (2026-11-05); the mechanism stays for the next prototype.
+ * ⚠ PROTOTYPE groups — offered only while a story shows the prototypes (before time, after the live id groups). Empty
+ * since Hutang & Piutang's `counterparty` went live (2026-12-21, the-hutang-piutang-prototype-is-accepted) — as the
+ * Finance groups did on 2026-11-05; the mechanism stays for the next prototype.
  */
 export const PROTOTYPE_GROUPS: TableGroup[] = [];
 
 /** The id groups — a row is an entity, named by a lookup. */
-export type IdGroup = "shop" | "team" | "warehouse" | "user" | "product" | "supplier" | "account" | "provider" | "change_type";
+export type IdGroup =
+  | "shop"
+  | "team"
+  | "warehouse"
+  | "user"
+  | "product"
+  | "supplier"
+  | "account"
+  | "provider"
+  | "change_type"
+  | "counterparty";
 
 export function isTimeGroup(group: GroupType): group is TimeGroup {
   return group === "daily" || group === "weekly" || group === "monthly" || group === "yearly";
@@ -140,12 +164,19 @@ export interface MetricField {
 }
 
 /** The menu's categories — the owner's tree in rpc_provide.md §Metric That Exist in Analytic (the-picker-follows-the-metric-tree). */
-export type MetricCategory = "order" | "settlement" | "inventory" | "expense" | "finance";
+export type MetricCategory = "order" | "settlement" | "inventory" | "expense" | "finance" | "liability";
 
-/** Finance is last (analytic-gains-a-finance-category, the-finance-prototype-is-accepted). */
-export const METRIC_CATEGORIES: MetricCategory[] = ["order", "settlement", "inventory", "expense", "finance"];
+/**
+ * Finance, then Hutang & Piutang right after it (analytic-gains-a-finance-category, the-finance-prototype-is-accepted;
+ * analytic-gains-a-hutang-and-piutang-category, live since 2026-12-21 — the-hutang-piutang-prototype-is-accepted).
+ */
+export const METRIC_CATEGORIES: MetricCategory[] = ["order", "settlement", "inventory", "expense", "finance", "liability"];
 
-/** ⚠ PROTOTYPE categories — shown only while a story shows the prototypes. Empty since Finance went live (2026-11-05). */
+/**
+ * ⚠ PROTOTYPE categories — shown only while a story shows the prototypes, after the live ones. Empty since Hutang &
+ * Piutang went live (2026-12-21, the-hutang-piutang-prototype-is-accepted), as Finance did (2026-11-05); the mechanism
+ * stays for the next prototype.
+ */
 export const PROTOTYPE_CATEGORIES: MetricCategory[] = [];
 
 export interface MetricDef {
@@ -161,6 +192,13 @@ export interface MetricDef {
   fields: MetricField[];
   /** The generated message, when a service SERVES the metric — the provider asks that service. Absent: a sample. */
   schema?: DescMessage;
+  /**
+   * WHO MAY READ IT — the roles its service's request admits, read off the request's `request_policy`, when that is
+   * narrower than every member's (every-member-reads-every-metric-of-their-team, its *"for now"* row: a metric hidden
+   * from a role gets its own RPC pair with the narrower policy). Absent: every member of the team reads it. The picker
+   * offers the metric only to those roles (offeredTo); the server stays the authority.
+   */
+  readers?: Role[];
 }
 
 const FILTER_OF: Partial<Record<PbFilterType, FilterType>> = {
@@ -189,6 +227,7 @@ const GROUP_OF: Partial<Record<PbGroupType, GroupType>> = {
   [PbGroupType.ACCOUNT]: "account",
   [PbGroupType.PROVIDER]: "provider",
   [PbGroupType.CHANGE_TYPE]: "change_type",
+  [PbGroupType.COUNTERPARTY]: "counterparty",
 };
 
 const known = <T,>(values: (T | undefined)[]): T[] => values.filter((v): v is T => v !== undefined);
@@ -206,9 +245,16 @@ function kindOf(statType: FieldStatType): FieldKind {
 /**
  * A served metric, read off its message: the `metric` option names it, its filters and its groups; each number field's
  * `field_stat_type` says whether it is a count or money, and `metric_sort` whether a table may sort by it
- * (a-field-declares-its-stat-type). The label key and the menu category are the screen's own.
+ * (a-field-declares-its-stat-type). The label key and the menu category are the screen's own. Given its service's
+ * `request` message, its readers are that request's policy (MetricDef.readers) — for a metric a role may not read.
  */
-function servedMetric(schema: DescMessage, labelKey: string, service: string, category: MetricCategory): MetricDef {
+function servedMetric(
+  schema: DescMessage,
+  labelKey: string,
+  service: string,
+  category: MetricCategory,
+  request?: DescMessage,
+): MetricDef {
   const option = getOption(schema, metric);
 
   return {
@@ -232,6 +278,7 @@ function servedMetric(schema: DescMessage, labelKey: string, service: string, ca
         };
       }),
     schema,
+    ...(request ? { readers: getOption(request, request_policy).roles } : {}),
   };
 }
 
@@ -389,6 +436,24 @@ export const ORDER_MOVES_METRIC: MetricDef = servedMetric(OrderMovesMetricSchema
 /** Its eight counts, in the order an order moves — the proto's fields (Disputes resolved last, beside Completed). */
 export const ORDER_MOVE_FIELDS: string[] = ORDER_MOVES_METRIC.fields.map((f) => f.name);
 
+/**
+ * HUTANG & PIUTANG, served by liability_service (liability_analytic.proto) — its own category after Finance
+ * (analytic-gains-a-hutang-and-piutang-category), live since 2026-12-21 (the-hutang-piutang-prototype-is-accepted):
+ *   Hutang — `metrics/liabilities/payable`: what the reader's team owes other teams — Hutang Awal · Hutang Akhir
+ *     (POSITIONS, the period's two edges — a-position-is-its-own-stat-type) · Perubahan Hutang (Akhir − Awal).
+ *   Piutang — `metrics/liabilities/receivable`: what other teams owe it — Piutang Awal · Piutang Akhir · Perubahan Piutang.
+ * A pair counts on ONE side only, by its net at each edge (the-grain-is-the-team-pair). The date range is the only
+ * filter; grouped daily · weekly · monthly · yearly or by *Tim* (`counterparty` — the other team of each pair; the root
+ * team: a row per team with its own totals). With nothing chosen the sort is the screen's own rule, the first field —
+ * Hutang Awal when Hutang leads (defaultSort; the accept's *sort* row). Read by the Kewajiban menu's readers only
+ * (liability-is-its-own-menu-of-three) — the request's policy, so the picker does not offer it to a CS or a warehouse's
+ * staff, and a link carrying it opens for them without it (offeredTo, parseReportState).
+ */
+export const LIABILITY_METRICS: MetricDef[] = [
+  servedMetric(PayableMetricSchema, "payable", "liability", "liability", LiabilityMetricDataRequestSchema),
+  servedMetric(ReceivableMetricSchema, "receivable", "liability", "liability", LiabilityMetricDataRequestSchema),
+];
+
 export const METRICS: MetricDef[] = [
   ...ORDER_METRICS,
   ORDER_MOVES_METRIC,
@@ -399,6 +464,7 @@ export const METRICS: MetricDef[] = [
   WAREHOUSE_FEE_METRIC,
   EXPENSE_METRICS[1]!,
   ...FINANCE_METRICS,
+  ...LIABILITY_METRICS,
 ];
 
 /**
@@ -421,8 +487,9 @@ export function expenseTypeOfField(name: string): ExpenseTypeDef | undefined {
  * story turns them on (`showPrototypeMetrics`), and the live app never calls it. Each goes into METRICS once the owner
  * accepts it and decides what it counts — Warehouse Fee, then Finance's two metrics and Lost stock (all served
  * 2026-11-05), then Ads expense and Expenses (served 2026-11-06), then Restock, Transfer, Returned stock and Ready stock
- * (served 2026-11-12), then Order status moves and Restock before the accept (both served 2026-11-19). None is drawn now;
- * the mechanism stays for the next.
+ * (served 2026-11-12), then Order status moves and Restock before the accept (both served 2026-11-19), then Hutang and
+ * Piutang (LIABILITY_METRICS, live 2026-12-21 — the-hutang-piutang-prototype-is-accepted). None is drawn now; the
+ * mechanism stays for the next.
  */
 export const PROTOTYPE_METRICS: MetricDef[] = [];
 
@@ -446,12 +513,37 @@ export function catalogueMetrics(): MetricDef[] {
   return [...live, ...PROTOTYPE_METRICS.filter((m) => !METRICS.some((l) => l.metricId === m.metricId))];
 }
 
-/** The menu's categories — the live four, and Finance while a story shows the prototypes. */
+/** The menu's categories — the live ones, and the prototypes' (after them) while a story shows them. */
 export function metricCategories(): MetricCategory[] {
   return prototypesShown ? [...METRIC_CATEGORIES, ...PROTOTYPE_CATEGORIES] : METRIC_CATEGORIES;
 }
 
-/** The groups the table offers — the live ones, and the financial-account groups (before time) while the prototypes show. */
+/**
+ * IS THE METRIC OFFERED TO THIS ROLE — every metric to every member (every-member-reads-every-metric-of-their-team),
+ * but one whose request admits only some roles (MetricDef.readers — Hutang & Piutang: the owners and admins of selling
+ * and warehouse teams, and the root team) to those alone: a CS or a warehouse's staff is not offered what the server
+ * refuses them. A category none of whose metrics is offered is not offered either, and a link, a remembered report or a
+ * team default naming such a metric opens for that role without it (parseReportState — the accept's *a link a role
+ * may not read* row). UX only — the server decides.
+ */
+export function offeredTo(def: MetricDef, role: Role | undefined): boolean {
+  if (def.readers === undefined) return true;
+
+  return role !== undefined && def.readers.includes(role);
+}
+
+/**
+ * IS THE GROUP OFFERED TO THIS READER — when at least one metric it is offered can be grouped by it. Every group but
+ * one serves metrics every member reads; Hutang & Piutang's *Tim* (`counterparty`) serves only Hutang and Piutang, so
+ * a CS or a warehouse's staff, who are not offered the category, are not offered its group either — neither in *Kelompokkan
+ * per* nor from a link (parseReportState). ⚠ My spec (backlog #506), from the-hutang-piutang-prototype-is-accepted: the
+ * category is not theirs to meet, and a group no metric of theirs can fill would only ever draw greyed columns.
+ */
+export function groupOffered(group: TableGroup, offered: (def: MetricDef) => boolean): boolean {
+  return catalogueMetrics().some((def) => offered(def) && def.supportedGroupBy.includes(group));
+}
+
+/** The groups the table offers — the live ones, and the prototype groups (before time) while the prototypes show. */
 export function tableGroups(): TableGroup[] {
   if (!prototypesShown) return TABLE_GROUPS;
 

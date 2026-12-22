@@ -150,9 +150,27 @@ async function typeTag(page: Page, text: string) {
   await input.fill(text);
 }
 
-// Pick one tag in a list's Tag filter: the list opened, the name typed to narrow it, the option clicked.
+// The seller's list's Filter panel, opened from the strip's Filter button — the Tag filter is its first field
+// (the-selling-restock-list-reads-as-the-warehouses: Tag, Dibuat oleh and Diterima oleh behind Filter). A portal: `page`.
+async function openFilterPanel(page: Page) {
+  await page.getByTestId("restock-filter-open").click();
+  const panel = page.getByTestId("restock-filter-sheet");
+  await expect(panel).toBeVisible();
+
+  return panel;
+}
+
+// The panel closed again: Esc closes the tag list first, then the panel.
+async function closeFilterPanel(page: Page) {
+  const panel = page.getByTestId("restock-filter-sheet");
+  await page.keyboard.press("Escape");
+  if (await panel.isVisible()) await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+}
+
+// Pick one tag in the open panel's Tag filter: the list opened, the name typed to narrow it, the option clicked.
 async function pickTag(page: Page, tagId: string, name: string) {
-  const input = page.getByTestId("restock-tag-filter-input");
+  const input = page.getByTestId("restock-filter-sheet").getByTestId("restock-tag-filter-input");
   const option = page.getByTestId(`restock-tag-filter-option-${tagId}`);
   await input.click();
   await expect(option).toBeVisible();
@@ -640,9 +658,11 @@ test.describe("restock tags", () => {
     await page.goto("/inventories/restock");
     await expect(page.getByTestId(`restock-row-${f4}`)).toBeVisible();
 
+    // the-selling-restock-list-reads-as-the-warehouses: the Tag filter is behind the strip's Filter button.
+    await openFilterPanel(page);
     await pickTag(page, fa, nameA);
     await pickTag(page, fb, nameB);
-    await page.keyboard.press("Escape");
+    await closeFilterPanel(page);
 
     // Kept in the address, in the order picked.
     await expect.poll(() => tagParam(page)).toBe(`${fa},${fb}`);
@@ -657,8 +677,11 @@ test.describe("restock tags", () => {
     await page.getByTestId("restock-summary-toggle").click();
     const sent = JSON.parse((await statRead).postData() ?? "{}") as { filter?: { tagIds?: string[] } };
     expect([...(sent.filter?.tagIds ?? [])].sort()).toEqual([fa, fb].sort());
-    await expect(page.getByTestId("restock-summary-total-value")).toHaveText("3 transactions");
-    await expect(page.getByTestId("restock-summary-pile-ongoing-value")).toHaveText("3 transactions");
+    // a-restock-pile-card-reads-count-then-badges: the count alone, "transactions" small after it.
+    await expect(page.getByTestId("restock-summary-total-value")).toHaveText("3");
+    await expect(page.getByTestId("restock-summary-total-unit")).toHaveText("transactions");
+    await expect(page.getByTestId("restock-summary-pile-ongoing-value")).toHaveText("3");
+    await expect(page.getByTestId("restock-summary-pile-ongoing-unit")).toHaveText("transactions");
 
     // Ekspor writes the same three, newest first, each with its tags in the Tag column after Status.
     const file = (await exportFile(page)).get("Restok")!;
@@ -668,10 +691,15 @@ test.describe("restock tags", () => {
     expect(file.slice(1).map((r) => r[1])).toEqual([resiOf("f3"), resiOf("f2"), resiOf("f1")]);
     expect(file.slice(1).map((r) => r[tagCol])).toEqual([`${nameA}, ${nameB}`, nameB, nameA]);
 
-    // The address alone brings the filter back.
+    // The address alone brings the filter back — named as chips under the strip, and as picks in the panel's field
+    // (the-selling-restock-list-reads-as-the-warehouses).
     await page.reload();
+    await expect(page.getByTestId(`restock-filter-applied-tag-${fa}`)).toContainText(nameA);
+    await expect(page.getByTestId(`restock-filter-applied-tag-${fb}`)).toContainText(nameB);
+    await openFilterPanel(page);
     await expect(page.getByTestId(`restock-tag-filter-pick-${fa}`)).toBeVisible();
     await expect(page.getByTestId(`restock-tag-filter-pick-${fb}`)).toBeVisible();
+    await closeFilterPanel(page);
     await expect(rows).toHaveCount(3);
 
     // The list's RPC narrows by the same predicate: FA alone is f1 and f3.
@@ -683,13 +711,18 @@ test.describe("restock tags", () => {
     });
     expect(Number(byA.pageInfo?.totalItems ?? 0)).toBe(2);
 
-    // Past three picks the field says +N.
+    // Past three picks the panel's field still names every one — no +N (the-selling-restock-list-reads-as-the-warehouses:
+    // the tag filter shows every tag, the panel's width; it said +1 here before).
     await page.goto(`/inventories/restock?tag=${ground.kurang},${ground.rusak},${fa},${fb}`);
-    await expect(page.getByTestId("restock-tag-filter-more")).toHaveText("+1");
+    await openFilterPanel(page);
+    for (const tagId of [ground.kurang, ground.rusak, fa, fb]) await expect(page.getByTestId(`restock-tag-filter-pick-${tagId}`)).toBeVisible();
+    await expect(page.getByTestId("restock-tag-filter-more")).toHaveCount(0);
+    await closeFilterPanel(page);
 
     // × takes every pick back: the whole list again, f4 in it with its Tag cell drawn empty.
     await page.goto(`/inventories/restock?tag=${fa},${fb}`);
     await expect(rows).toHaveCount(3);
+    await openFilterPanel(page);
     await page.getByTestId("restock-tag-filter-clear").click();
     await expect.poll(() => tagParam(page) ?? "").toBe("");
     await expect(page.getByTestId(`restock-row-${f4}`)).toBeVisible();
@@ -920,13 +953,19 @@ test.describe("restock tags", () => {
       await expect(step).toHaveAttribute("data-testid", `restock-action-sign-${id}`);
       await expect(step).toHaveText("Set Arrived");
 
-      // The ⋯: Edit Tags first, then the door's moves — Set Arrived's own item and Accept.
+      // The ⋯: Edit Tags first, then Catatan (the-warehouse-list-opens-the-notes-too), then the door's moves — Set
+      // Arrived's own item and Accept.
       const dots = row.getByTestId(`restock-actions-${id}`);
       await dots.click();
       const menu = page.getByTestId(`restock-row-menu-${id}`);
       const item = menu.getByTestId(`restock-action-tags-${id}`);
       await expect(item).toHaveText("Edit Tags");
-      expect(await menuItems(menu)).toEqual([`restock-action-tags-${id}`, `restock-action-sign-${id}-menu`, `restock-action-accept-${id}`]);
+      expect(await menuItems(menu)).toEqual([
+        `restock-action-tags-${id}`,
+        `restock-action-notes-${id}`,
+        `restock-action-sign-${id}-menu`,
+        `restock-action-accept-${id}`,
+      ]);
 
       await item.click();
       const popup = page.getByTestId(`restock-list-tag-popup-${id}`);
@@ -1060,7 +1099,8 @@ test.describe("restock tags", () => {
       await expect(popup).toHaveCount(0);
       expect(ids(await tagsOn(page, ground.seller, id))).toEqual([tagId]);
 
-      // The warehouse's side: no step on a cancelled row, Edit Tags its ⋯'s only item — and it takes the tag off.
+      // The warehouse's side: no step on a cancelled row, Edit Tags its ⋯'s only act — Catatan after it, the notes there
+      // to read in every status (the-warehouse-list-opens-the-notes-too) — and it takes the tag off.
       const wira = await pageAs(page.context().browser()!, WIRA, PASSWORD, ground.warehouse);
       const inbound = await inboundRow(wira, "rowcx");
       await expect(inbound.getByTestId(`restock-tags-${id}-${tagId}`)).toHaveText(name);
@@ -1068,7 +1108,7 @@ test.describe("restock tags", () => {
       await inbound.getByTestId(`restock-actions-${id}`).click();
       const whMenu = wira.getByTestId(`restock-row-menu-${id}`);
       await expect(whMenu.getByTestId(`restock-action-tags-${id}`)).toHaveText("Edit Tags");
-      expect(await menuItems(whMenu)).toEqual([`restock-action-tags-${id}`]);
+      expect(await menuItems(whMenu)).toEqual([`restock-action-tags-${id}`, `restock-action-notes-${id}`]);
       await whMenu.getByTestId(`restock-action-tags-${id}`).click();
       const whPopup = wira.getByTestId(`restock-list-tag-popup-${id}`);
       await whPopup.getByTestId(`restock-tag-${tagId}-remove`).click();

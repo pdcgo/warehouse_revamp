@@ -67,6 +67,11 @@ test("Restock list: raised-by and accepted-by offer who did it, and narrow to th
   await expect(page.getByTestId(`restock-row-${requestId}`)).toBeVisible();
 
   for (const filter of ["restock-created-by-filter", "restock-accepted-by-filter"]) {
+    // the-selling-restock-list-reads-as-the-warehouses: Dibuat oleh and Diterima oleh sit behind the strip's Filter
+    // button — its panel is a popover in a portal, so the field is asked of the page once the panel is open.
+    const panel = page.getByTestId("restock-filter-sheet");
+    if (!(await panel.isVisible())) await page.getByTestId("restock-filter-open").click();
+    await expect(panel).toBeVisible();
     await page.getByTestId(filter).getByRole("combobox").click();
     // Both pickers keep their lists in the page once opened, so the option is the VISIBLE one.
     await page.getByTestId(`person-filter-option-${ROOT_USER_ID}`).filter({ visible: true }).click();
@@ -185,7 +190,9 @@ test("Restock create: tick two products in the picker and save (#165)", async ({
 
   // …and it really carries BOTH products, which is the only proof the picker's set reached the server
   // rather than just the screen.
-  await row.click();
+  // the-selling-restock-list-reads-as-the-warehouses: the row opens the restock from its number, the first column — the
+  // warehouse is a pill whose click opens its own card, never the restock, so the row is not clicked at its middle.
+  await row.locator('[data-testid^="restock-open-"]').click();
 
   // The lines live on the PRODUCT tab, so the tab gets clicked rather than the assertion reaching
   // through it: an unselected Chakra tab panel is hidden but still in the DOM, so a `toContainText`
@@ -438,11 +445,13 @@ test("Restock detail: the courier's charge shows on its own and stays out of the
   // ── THE HISTORY ──────────────────────────────────────────────────────────────────────────────
   await page.getByTestId("section-nav-timeline").click();
 
-  // Two steps, in order — raised, then counted in — and the charge is on the second, where it was paid.
+  // Two steps, in order — raised, then counted in — and the charge is on the counted-in one, where it was paid.
+  // a-timeline-reads-newest-first: by default the newest step is on top — counted in first, raised under it.
   const steps = page.locator("[data-testid^='restock-timeline-'][data-kind]");
   await expect(steps).toHaveCount(2);
-  await expect(steps.nth(0)).toHaveAttribute("data-kind", "created");
-  await expect(steps.nth(1)).toContainText("25.000");
+  await expect(steps.nth(0)).toContainText("25.000");
+  await expect(steps.nth(1)).toHaveAttribute("data-kind", "created");
+  await expect(steps.nth(1)).not.toContainText("25.000");
 });
 
 // #18 — A RESTOCK'S LABEL PHOTO OPENS. `receipt_file` is the DOCUMENT ID the form's ReceiptUpload stored, and the page

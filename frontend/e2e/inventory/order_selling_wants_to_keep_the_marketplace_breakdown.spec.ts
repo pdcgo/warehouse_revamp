@@ -23,7 +23,8 @@ import { addProducts, login, orderGround, workIn, type OrderGround } from "../sh
 //     `sub_total` wherever the server sums or sorts: the order list's summary (OrderStat value / mp_value / revenue_30d,
 //     the margin over it), the Harga jual sort (ORDER_ROW_SORT_PLATFORM_TOTAL), Analytic's order `mp_total` and — ⚠ the
 //     builder's spec — a supplier's Penjualan. `platform_total` stays stored as what the buyer paid; an order without the
-//     breakdown counts `platform_total` as before. No screen draws the breakdown or *Dibayar pembeli* yet (#498).
+//     breakdown counts `platform_total` as before. The screens (*Dibayar pembeli* under the Harga jual) came with #498 —
+//     the last test below.
 //
 // The ground: orderGround "IB" (root its owner — a selling team, a warehouse, a Shopee shop) plus a product of its own
 // bought from a supplier's store — 10 × Rp 10.000 on the ground's rack, so every order has a cost and its Penjualan has a
@@ -461,6 +462,73 @@ test.describe("regression: an order keeps its marketplace income breakdown, and 
         await expect(page.getByTestId("statistics-summary-sales-units")).toHaveText(/^2 units$/, { timeout: 3_000 });
         await expect(page.getByTestId("statistics-summary-sales-value")).toHaveText(/^Rp\s?202\.000$/, { timeout: 3_000 });
       }).toPass({ timeout: 45_000 });
+    });
+  });
+
+  // ── The screens (#498, live on the owner's accept: order_settlement_decision.md
+  //    the-order-deductions-screens-prototype-is-accepted) ──────────────────────────────────────────────────────────
+  // No acceptance row names them yet (the hand-off's *Acceptance thens: none*), so these are `regression:` steps too.
+  // One rule for the Harga jual (frontend/src/features/orders/orderSale.ts — the server's COALESCE(income_sub_total,
+  // platform_total)): an order carrying its breakdown reads the sub_total, with a smaller *Dibayar pembeli* line (en *Paid
+  // by buyer*) under it — on the order list's Total MP cell (`order-buyer-paid`, two rows under the margin), the page's
+  // tile (`tile-buyer-paid` inside `tile-mp`) and its money line (`money-buyer-paid` under `money-mp`); every margin is
+  // taken on the Harga jual. An order without one (B) reads exactly as before, with no such line.
+  test("selling:owner reads A and B on the order list and on their pages — A's Harga jual Rp 100.000 with Paid by buyer Rp 105.000 under it, B's as before", async ({
+    page,
+  }) => {
+    await signIn(page);
+    // A figure in rupiah — never the start of a bigger one (a further `.ddd`).
+    const rp = (n: number) => new RegExp(`Rp\\s?${n.toLocaleString("id-ID").replace(/\./g, "\\.")}(?!\\.\\d{3})`);
+    const amountIn = (text: string) => Number(/Rp\s?([\d.]+)/.exec(text)?.[1]?.replace(/\./g, "") ?? "NaN");
+
+    async function listRow(ref: string, orderId: string) {
+      await page.goto(`/orders?q=${encodeURIComponent(ref)}`, { timeout: 60_000 });
+      const row = page.getByTestId(`order-row-${orderId}`);
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      return row;
+    }
+    async function openOrder(orderId: string) {
+      await page.goto(`/orders/${orderId}`);
+      await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("tile-mp")).toBeVisible({ timeout: 15_000 });
+    }
+
+    await test.step("regression: the order list's Total MP cell — A reads Rp 100.000, with Paid by buyer / Rp 105.000 under it (#498)", async () => {
+      const row = await listRow(ground.refs.a, ground.orders.a);
+      await expect(row.getByTestId("order-total-mp")).toHaveText(rp(SUB_TOTAL));
+      const paid = row.getByTestId("order-buyer-paid");
+      await expect(paid).toContainText("Paid by buyer");
+      await expect(paid).toContainText(rp(PAID_A));
+    });
+
+    await test.step("regression: the order list's Total MP cell — B reads Rp 102.000 and no Paid by buyer line (#498)", async () => {
+      const row = await listRow(ground.refs.b, ground.orders.b);
+      await expect(row.getByTestId("order-total-mp")).toHaveText(rp(PAID_B));
+      await expect(row.getByTestId("order-buyer-paid")).toHaveCount(0);
+    });
+
+    await test.step("regression: A's page — the tile and the money line read Harga jual Rp 100.000, each with Paid by buyer Rp 105.000 (#498)", async () => {
+      await openOrder(ground.orders.a);
+      await expect(page.getByTestId("tile-mp")).toContainText(rp(SUB_TOTAL));
+      await expect(page.getByTestId("tile-buyer-paid")).toHaveText(/^Paid by buyer\s+Rp\s?105\.000$/);
+      await expect(page.getByTestId("money-mp")).toContainText(rp(SUB_TOTAL));
+      await expect(page.getByTestId("money-buyer-paid")).toContainText("Paid by buyer");
+      await expect(page.getByTestId("money-buyer-paid")).toContainText(rp(PAID_A));
+    });
+
+    await test.step("regression: A's margin tile is Harga jual − total beli: Rp 100.000 − the system total, never on what the buyer paid (#498)", async () => {
+      const spend = amountIn(await page.getByTestId("tile-system").innerText());
+      expect(spend, "the order has a cost and a fee").toBeGreaterThanOrEqual(UNIT_COST);
+      await expect(page.getByTestId("tile-margin")).toContainText(rp(SUB_TOTAL - spend));
+    });
+
+    await test.step("regression: B's page — Harga jual Rp 102.000, what the buyer paid, with no Paid by buyer line (#498)", async () => {
+      await openOrder(ground.orders.b);
+      await expect(page.getByTestId("tile-mp")).toContainText(rp(PAID_B));
+      await expect(page.getByTestId("tile-buyer-paid")).toHaveCount(0);
+      await expect(page.getByTestId("money-buyer-paid")).toHaveCount(0);
+      const spend = amountIn(await page.getByTestId("tile-system").innerText());
+      await expect(page.getByTestId("tile-margin")).toContainText(rp(PAID_B - spend));
     });
   });
 });

@@ -36,21 +36,31 @@ import { MarginBar } from "./MarginBar";
 export function MoneyBreakdown({
   productCost,
   fees,
-  platformTotal,
+  sale,
+  buyerPaid,
 }: {
   /** Σ line `unit_cost × quantity` — what the goods cost us. 0 = never recorded. */
   productCost: number;
   /** The warehouse's fee, frozen on the order (`orderFee`). `null` = never priced: placed before fees were frozen. */
   fees: number | null;
-  /** `platform_total` — what the buyer paid the platform, an exact double frozen at placement. 0 = not recorded. */
-  platformTotal: number;
+  /**
+   * The order's Harga jual — `orderSale(order)`: the marketplace's subtotal when the order carries its breakdown
+   * (harga-jual-is-the-subtotal-when-the-order-has-its-deductions), else `platform_total`, what the buyer paid. An exact
+   * double frozen at placement. 0 = not recorded.
+   */
+  sale: number;
+  /**
+   * What the buyer paid — `orderBuyerPaid(order)`, only for an order carrying its breakdown: a smaller *Dibayar pembeli*
+   * line under the sale. `undefined` = today's panel.
+   */
+  buyerPaid?: number;
 }) {
   const { t } = useTranslation();
 
   const known = productCost > 0;
   const spend = orderSpend(productCost, fees ?? 0, known && fees !== null);
-  const margin = orderMargin(platformTotal, spend);
-  const pct = formatMarginPct(orderMarginPct(platformTotal, spend));
+  const margin = orderMargin(sale, spend);
+  const pct = formatMarginPct(orderMarginPct(sale, spend));
 
   return (
     // ⚠ A FULL-WIDTH PANEL, NOT A NARROW COLUMN (owner: *"terlalu sempit"*, then *"perbesar
@@ -77,12 +87,20 @@ export function MoneyBreakdown({
       <Line label={t("orderDetail.money.systemTotal")} value={spend} strong testId="money-system" />
 
       {/* ⚠ 0 IS NOT RECORDED, not "sold for nothing" (`order.proto`) — an order taken over the phone
-          has no marketplace figure at all. */}
-      <Line
-        label={t("orderDetail.money.platformTotal")}
-        value={platformTotal > 0 ? platformTotal : null}
-        testId="money-mp"
-      />
+          has no marketplace figure at all.
+          What the buyer paid rides right under it, smaller and muted, for an order whose Harga jual is the
+          marketplace's subtotal — the figure is no longer the buyer's, so the buyer's stays in sight (#498). */}
+      <Stack gap="1">
+        <Line
+          label={t("orderDetail.money.platformTotal")}
+          value={sale > 0 ? sale : null}
+          testId="money-mp"
+        />
+
+        {buyerPaid !== undefined && (
+          <Line label={t("orders.buyerPaid")} value={buyerPaid} quiet testId="money-buyer-paid" />
+        )}
+      </Stack>
 
       <Separator />
 
@@ -105,7 +123,7 @@ export function MoneyBreakdown({
         </Flex>
       </Flex>
 
-      <MarginBar platformTotal={platformTotal} productCost={productCost} fees={fees} />
+      <MarginBar sale={sale} productCost={productCost} fees={fees} />
 
       <Text fontSize="xs" color="fg.muted" lineHeight="tall">
         {t("orderDetail.money.marginHelp")}
@@ -115,22 +133,24 @@ export function MoneyBreakdown({
   );
 }
 
-/** One row of the derivation. `null` is an em-dash — unknown, never a zero. */
+/** One row of the derivation. `null` is an em-dash — unknown, never a zero. `quiet`: a smaller, muted side line. */
 function Line({
   label,
   value,
   strong,
+  quiet,
   mark,
   testId,
 }: {
   label: string;
   value: number | null;
   strong?: boolean;
+  quiet?: boolean;
   mark?: React.ReactNode;
   testId?: string;
 }) {
   return (
-    <Flex justify="space-between" gap="4" align="baseline" data-testid={testId}>
+    <Flex justify="space-between" gap="4" align="baseline" data-testid={testId} fontSize={quiet ? "xs" : undefined}>
       <Flex gap="1" align="center" minW="0">
         <Text
           fontWeight={strong ? "bold" : undefined}
@@ -141,7 +161,12 @@ function Line({
         </Text>
         {mark}
       </Flex>
-      <Text fontWeight={strong ? "bold" : undefined} fontSize={strong ? "md" : undefined} whiteSpace="nowrap">
+      <Text
+        fontWeight={strong ? "bold" : undefined}
+        fontSize={strong ? "md" : undefined}
+        color={quiet ? "fg.muted" : undefined}
+        whiteSpace="nowrap"
+      >
         {value === null ? "—" : formatRupiah(value)}
       </Text>
     </Flex>

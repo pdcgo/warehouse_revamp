@@ -177,6 +177,11 @@ const (
 	GroupType_GROUP_TYPE_ACCOUNT     GroupType = 12
 	GroupType_GROUP_TYPE_PROVIDER    GroupType = 13
 	GroupType_GROUP_TYPE_CHANGE_TYPE GroupType = 14
+	// Hutang & Piutang's team (analytic-gains-a-hutang-and-piutang-category), keyed by team id: the OTHER team of each of
+	// the reader's pairs — a selling team's rows are warehouses, a warehouse's are selling teams, the rows of Kewajiban ▸
+	// Piutang & Hutang. The root team, a party to no pair, reads every team as a row, each with its own totals. Its own
+	// group because TEAM is the team whose fact it is, the same on every metric (the-warehouse-is-its-own-group).
+	GroupType_GROUP_TYPE_COUNTERPARTY GroupType = 15
 )
 
 // Enum value maps for GroupType.
@@ -197,23 +202,25 @@ var (
 		12: "GROUP_TYPE_ACCOUNT",
 		13: "GROUP_TYPE_PROVIDER",
 		14: "GROUP_TYPE_CHANGE_TYPE",
+		15: "GROUP_TYPE_COUNTERPARTY",
 	}
 	GroupType_value = map[string]int32{
-		"GROUP_TYPE_UNSPECIFIED": 0,
-		"GROUP_TYPE_SUMMARY":     1,
-		"GROUP_TYPE_DAILY":       2,
-		"GROUP_TYPE_WEEKLY":      3,
-		"GROUP_TYPE_MONTHLY":     4,
-		"GROUP_TYPE_YEARLY":      5,
-		"GROUP_TYPE_PRODUCT":     6,
-		"GROUP_TYPE_SHOP":        7,
-		"GROUP_TYPE_SUPPLIER":    8,
-		"GROUP_TYPE_TEAM":        9,
-		"GROUP_TYPE_USER":        10,
-		"GROUP_TYPE_WAREHOUSE":   11,
-		"GROUP_TYPE_ACCOUNT":     12,
-		"GROUP_TYPE_PROVIDER":    13,
-		"GROUP_TYPE_CHANGE_TYPE": 14,
+		"GROUP_TYPE_UNSPECIFIED":  0,
+		"GROUP_TYPE_SUMMARY":      1,
+		"GROUP_TYPE_DAILY":        2,
+		"GROUP_TYPE_WEEKLY":       3,
+		"GROUP_TYPE_MONTHLY":      4,
+		"GROUP_TYPE_YEARLY":       5,
+		"GROUP_TYPE_PRODUCT":      6,
+		"GROUP_TYPE_SHOP":         7,
+		"GROUP_TYPE_SUPPLIER":     8,
+		"GROUP_TYPE_TEAM":         9,
+		"GROUP_TYPE_USER":         10,
+		"GROUP_TYPE_WAREHOUSE":    11,
+		"GROUP_TYPE_ACCOUNT":      12,
+		"GROUP_TYPE_PROVIDER":     13,
+		"GROUP_TYPE_CHANGE_TYPE":  14,
+		"GROUP_TYPE_COUNTERPARTY": 15,
 	}
 )
 
@@ -1492,7 +1499,7 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x10FILTER_TYPE_USER\x10\b\x12 \n" +
 	"\x1cFILTER_TYPE_SUPPLIER_KEYWORD\x10\t\x12\x17\n" +
 	"\x13FILTER_TYPE_ACCOUNT\x10\n" +
-	"\"\x04\b\x02\x10\x02*\x13FILTER_TYPE_KEYWORD*\xf2\x02\n" +
+	"\"\x04\b\x02\x10\x02*\x13FILTER_TYPE_KEYWORD*\x8f\x03\n" +
 	"\tGroupType\x12\x1a\n" +
 	"\x16GROUP_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12GROUP_TYPE_SUMMARY\x10\x01\x12\x14\n" +
@@ -1509,7 +1516,8 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x14GROUP_TYPE_WAREHOUSE\x10\v\x12\x16\n" +
 	"\x12GROUP_TYPE_ACCOUNT\x10\f\x12\x17\n" +
 	"\x13GROUP_TYPE_PROVIDER\x10\r\x12\x1a\n" +
-	"\x16GROUP_TYPE_CHANGE_TYPE\x10\x0e*\xc2\x01\n" +
+	"\x16GROUP_TYPE_CHANGE_TYPE\x10\x0e\x12\x1b\n" +
+	"\x17GROUP_TYPE_COUNTERPARTY\x10\x0f*\xc2\x01\n" +
 	"\rFieldStatType\x12\x1f\n" +
 	"\x1bFIELD_STAT_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15FIELD_STAT_TYPE_RATIO\x10\x01\x12\x17\n" +

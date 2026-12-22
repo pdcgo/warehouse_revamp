@@ -266,9 +266,14 @@ test.describe("resolve restock problem", () => {
           await page.goto(`/inventories/restock/${id}`);
           await expect.soft(row(resolution)).toHaveAttribute("data-type", "REFUND");
           await expect.soft(row(resolution).getByTestId("resolution-type-refund")).toBeVisible();
-          await expect.soft(page.getByTestId(`resolution-row-${resolution}-refund`)).toHaveText(`${rupiah(REFUND)} into ${account.name}`);
+          // the-paying-account-is-an-identity, a-timelines-transaction-is-an-identity-card-under-its-note: the refund is the
+          // account's card under the note, the amount at its end.
+          await expect.soft(page.getByTestId(`resolution-row-${resolution}-refund-account`)).toHaveText(account.name);
+          await expect.soft(page.getByTestId(`resolution-row-${resolution}-refund-amount`)).toHaveText(rupiah(REFUND));
           await expect.soft(page.getByTestId(`resolution-row-${resolution}-note`)).toHaveText(note);
-          await expect.soft(page.getByTestId(`resolution-row-${resolution}-when`)).toContainText(username(r.key));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`resolution-row-${resolution}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`resolution-row-${resolution}-when-at`)).toHaveText(/\d{2}:\d{2}/);
           await expect.soft(resolutionRows(page)).toHaveCount(1);
         });
         await test.step("then: solution shown in restock timeline", async () => {
@@ -276,7 +281,9 @@ test.describe("resolve restock problem", () => {
           await expect.soft(rows).toHaveCount(1);
           const detail = rows.first().locator("[data-testid$='-detail']");
           await expect.soft(detail.getByTestId("resolution-type-refund")).toBeVisible();
-          await expect.soft(detail).toContainText(`${rupiah(REFUND)} into ${account.name}`);
+          // a-timelines-transaction-is-an-identity-card-under-its-note: the same refund, as the account's card.
+          await expect.soft(detail.locator("[data-testid$='-refund-account']")).toHaveText(account.name);
+          await expect.soft(detail.locator("[data-testid$='-refund-amount']")).toHaveText(rupiah(REFUND));
           await expect.soft(rows.first().locator("[data-testid$='-note']")).toHaveText(note);
           await expect.soft(rows.first().locator("[data-testid$='-by']")).toContainText(username(r.key));
         });
@@ -327,7 +334,9 @@ test.describe("resolve restock problem", () => {
           await expect.soft(page.getByTestId(`${prefix}-parcel`).getByTestId("inbound-status-on_the_way")).toBeVisible();
           await expect.soft(page.getByTestId(`${prefix}-parcel`)).toContainText(`${BROKEN} pcs`);
           await expect.soft(page.getByTestId(`${prefix}-note`)).toHaveText(note);
-          await expect.soft(page.getByTestId(`${prefix}-when`)).toContainText(username(r.key));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`${prefix}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`${prefix}-when-at`)).toHaveText(/\d{2}:\d{2}/);
           await expect.soft(resolutionRows(page)).toHaveCount(1);
         });
         // The goods sent again (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the parcel exists, the resolution

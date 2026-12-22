@@ -24,7 +24,10 @@ import { useIsMobile } from "../../../layouts/shell";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
 import {
+  canBeReversed,
   direction,
+  hasLiveCancel,
+  hasLiveCreateDeductions,
   isEstimate,
   isLate,
   isReversed,
@@ -82,6 +85,14 @@ export interface OrderLedgerPanelProps {
    * earned.
    */
   totalBeli?: number;
+  /**
+   * WHAT THE BUYER PAID — the order's `platform_total`, from the host (harga-jual-is-the-subtotal-when-the-order-has-its-
+   * deductions). Once the order carries the marketplace's breakdown its account opens on the SUBTOTAL, so Harga jual is
+   * no longer what the buyer paid, and the card says what was: its quiet line reads *Dibayar pembeli Rp 105.000* in
+   * place of *dari marketplace* — only while the account holds its create deductions (`hasLiveCreateDeductions`, the
+   * rows themselves, never `deductionTotal !== 0`). Otherwise, or not given: today's card.
+   */
+  buyerPaid?: number;
 }
 
 export function OrderLedgerPanel({
@@ -93,6 +104,7 @@ export function OrderLedgerPanel({
   today = todayWibDateInput(),
   bare = false,
   totalBeli,
+  buyerPaid,
 }: OrderLedgerPanelProps) {
   const { t } = useTranslation();
   const [reversing, setReversing] = useState<SettlementEntry | null>(null);
@@ -103,6 +115,9 @@ export function OrderLedgerPanel({
   // relative to the estimate, so with no estimate there is nothing to be relative to — the panel
   // says so instead of printing a loss of minus-everything, which would read as pure profit.
   const unknownEstimate = settlement.initialTotal === 0;
+  // ⚠ A CANCELLED order reads 0 too (#513): the cancel takes the sale back, so `initialTotal` is 0 although the price
+  // WAS recorded. A live *Estimasi dibatalkan* row on the ledger tells it apart — its own notice, never "not recorded".
+  const cancelled = unknownEstimate && hasLiveCancel(settlement);
   // An entry's original, by id — a reversal names what it undoes.
   const byId = new Map(settlement.entries.map((e) => [e.id, e]));
   // A PHONE READS EACH ENTRY AS A BLOCK (`a-phone-reads-each-line-as-a-block`) — a JS breakpoint, never
@@ -125,27 +140,25 @@ export function OrderLedgerPanel({
 
   const body = (
     <Stack gap="section">
-      {unknownEstimate ? (
-        <Box
-          borderWidth="1px"
-          borderRadius="md"
-          p="card"
-          borderColor="warning.border"
-          data-testid="no-estimate-notice"
-        >
-          <Text fontWeight="medium">
-            {t("orderSettlement.noEstimateTitle")}
-          </Text>
-          <Text fontSize="sm" color="fg.muted">
-            {t("orderSettlement.noEstimateBody")}
-          </Text>
-        </Box>
+      {cancelled ? (
+        <EstimateNotice
+          testId="cancelled-estimate-notice"
+          title={t("orderSettlement.cancelledEstimateTitle")}
+          body={t("orderSettlement.cancelledEstimateBody")}
+        />
+      ) : unknownEstimate ? (
+        <EstimateNotice
+          testId="no-estimate-notice"
+          title={t("orderSettlement.noEstimateTitle")}
+          body={t("orderSettlement.noEstimateBody")}
+        />
       ) : (
         <SettlementSummary
           estimate={settlement.initialTotal}
           received={netReceived(settlement)}
           lost={lost}
           totalBeli={totalBeli}
+          buyerPaid={buyerPaid !== undefined && hasLiveCreateDeductions(settlement) ? buyerPaid : undefined}
           movedBy={movingEntries(settlement)}
           leadWide={isMobile}
           onBreakdown={() => setBreakdownOpen(true)}
@@ -159,7 +172,7 @@ export function OrderLedgerPanel({
               key={entry.id}
               entry={entry}
               reversed={isReversed(settlement, entry)}
-              canPost={canPost}
+              canReverse={canPost && canBeReversed(settlement, entry)}
               reverses={entry.reversesId ? byId.get(entry.reversesId) : undefined}
               onReverse={() => setReversing(entry)}
             />
@@ -196,7 +209,7 @@ export function OrderLedgerPanel({
                 key={entry.id}
                 entry={entry}
                 reversed={isReversed(settlement, entry)}
-                canPost={canPost}
+                canReverse={canPost && canBeReversed(settlement, entry)}
                 reverses={entry.reversesId ? byId.get(entry.reversesId) : undefined}
                 onReverse={() => setReversing(entry)}
               />
@@ -308,6 +321,7 @@ function SettlementSummary({
   received,
   lost,
   totalBeli,
+  buyerPaid,
   movedBy,
   leadWide = false,
   onBreakdown,
@@ -317,6 +331,11 @@ function SettlementSummary({
   lost: number;
   /** The host's complete cost; undefined or 0 = not known, and both margins stay off. */
   totalBeli?: number;
+  /**
+   * What the buyer paid, given only when Harga jual is the order's SUBTOTAL — the account holds its create deductions
+   * (`OrderLedgerPanel`'s `buyerPaid`). It takes the card's quiet line; undefined keeps *dari marketplace*.
+   */
+  buyerPaid?: number;
   /** How many entries moved the money after the sale — see `movingEntries`. */
   movedBy: number;
   /** The lead card across the whole strip — a phone, where it would otherwise sit alone in half a row. */
@@ -330,6 +349,14 @@ function SettlementSummary({
   // The cost is an exact double (goods_cost frozen exact, the-backend-never-rounds-money), like the ledger's figures
   // since settlement 00010, so the two meet without conversion.
   const beli = totalBeli ?? 0;
+  // The Harga jual card's quiet line once Harga jual is the subtotal: what the buyer paid — its amount kept on one row
+  // (a no-break space), so a narrow card wraps it as *Dibayar pembeli / Rp 105.000*, never *… Rp / 105.000*.
+  const buyerPaidLine =
+    buyerPaid !== undefined ? (
+      <Text fontSize="xs" color="fg.muted" data-testid="sold-buyer-paid">
+        {t("orderSettlement.stat.buyerPaidLine", { amount: formatRupiah(buyerPaid).replace(/\s/g, "\u00a0") })}
+      </Text>
+    ) : undefined;
   // A share of the SALE, every one of them — the order list measures its margin against the marketplace
   // price too (`the-margin-is-mp-minus-total-beli`).
   const ofSale = (part: number) =>
@@ -342,7 +369,14 @@ function SettlementSummary({
       <SummaryCard
         label={t("orderSettlement.estimate")}
         value={formatRupiah(estimate)}
-        line={t("orderSettlement.stat.soldDetailLine")}
+        // HARGA JUAL IS THE SUBTOTAL once the order carries the marketplace's breakdown, so the quiet line says what the
+        // buyer paid (harga-jual-is-the-subtotal-when-the-order-has-its-deductions — ⚠ *Dibayar pembeli*, #498's
+        // default words). ⚠ NOT SummaryCard's `line`: that is clamped to one row, and a narrow card — a phone's half-width
+        // one, and the order page's own Settlement section at 1440 (#498's picture 12) — cut the amount (*Dibayar
+        // pembeli…*). So it goes in the card's `extra`, in the line's own size and colour, right where `line` would sit
+        // (this card has no note), where it may wrap.
+        line={buyerPaid !== undefined ? undefined : t("orderSettlement.stat.soldDetailLine")}
+        extra={buyerPaidLine}
         testId="sold"
       />
       <SummaryCard
@@ -416,6 +450,29 @@ function SettlementSummary({
 }
 
 /**
+ * THE PANEL'S NOTICE IN PLACE OF ITS CARDS — when `initialTotal` is 0 there is nothing to measure against. Two
+ * reasons, two notices (#513): an order whose marketplace price was never recorded (`no-estimate-notice`, a phone
+ * order — today's words) and a CANCELLED order, whose price was recorded and reversed by its cancel
+ * (`cancelled-estimate-notice`). The same box for both (⚠ my spec, #513: only the words were asked).
+ */
+function EstimateNotice({ testId, title, body }: { testId: string; title: string; body: string }) {
+  return (
+    <Box
+      borderWidth="1px"
+      borderRadius="md"
+      p="card"
+      borderColor="warning.border"
+      data-testid={testId}
+    >
+      <Text fontWeight="medium">{title}</Text>
+      <Text fontSize="sm" color="fg.muted">
+        {body}
+      </Text>
+    </Box>
+  );
+}
+
+/**
  * THE ENTRIES THAT MOVED THE MONEY — every row but the estimate's own (`initial_total`, its cancel, and the order's
  * create deductions — `isEstimate`).
  *
@@ -437,23 +494,26 @@ function movingEntries(settlement: OrderSettlement): number {
 //   Penyesuaian marketplace                −Rp 4.500
 //   2026-01-08 · [Manual · Budi]    saldo −Rp 30.500
 //   voucher clawback                      ↶ Balikkan
+//
+// A create deduction (#498) reads *Potongan* on line 1, its change uncoloured (the estimate — `direction`), its badge
+// *Rincian order* on line 2 and the marketplace's words on line 3, with no Balikkan (`canBeReversed`).
 function LedgerBlock({
   entry,
   reversed,
-  canPost,
+  canReverse,
   reverses,
   onReverse,
 }: {
   entry: SettlementEntry;
   reversed: boolean;
-  canPost: boolean;
+  /** Whether this viewer is offered Balikkan here — `canPost` and `canBeReversed`, resolved by the panel. */
+  canReverse: boolean;
   reverses?: SettlementEntry;
   onReverse: () => void;
 }) {
   const { t } = useTranslation();
   const dir = direction(entry);
   const late = isLate(entry);
-  const canReverse = canPost && !reversed && !entry.reversesId;
   const detail = entry.reversesId
     ? reverses
       ? t("orderSettlement.reversalOf", { amount: formatSignedRupiah(reverses.change), date: reverses.occurredOn })
@@ -475,6 +535,7 @@ function LedgerBlock({
           fontSize="sm"
           whiteSpace="nowrap"
           color={dir === "in" ? "fg.success" : dir === "out" ? "fg.error" : undefined}
+          data-testid={`ledger-change-${entry.id}`}
         >
           {formatSignedRupiah(entry.change)}
         </Text>
@@ -517,13 +578,17 @@ function LedgerBlock({
 function LedgerRow({
   entry,
   reversed,
-  canPost,
+  canReverse,
   reverses,
   onReverse,
 }: {
   entry: SettlementEntry;
   reversed: boolean;
-  canPost: boolean;
+  /**
+   * Whether this viewer is offered Balikkan here — `canPost` and `canBeReversed`: never on a row already reversed or
+   * itself a reversal, and never on a create deduction, whose source settlement refuses from every caller (#498).
+   */
+  canReverse: boolean;
   /** The row this one undoes, when it is a reversal. */
   reverses?: SettlementEntry;
   onReverse: () => void;
@@ -579,11 +644,14 @@ function LedgerRow({
       </Table.Cell>
 
       <Table.Cell textAlign="end" whiteSpace="nowrap">
+        {/* Coloured only when money moved: the Estimasi and the create deductions (the estimate — `direction`) stay the
+            text's own colour. */}
         <Text
           fontSize="sm"
           color={
             dir === "in" ? "fg.success" : dir === "out" ? "fg.error" : undefined
           }
+          data-testid={`ledger-change-${entry.id}`}
         >
           {entry.change >= 0 ? "+" : "−"}
           {formatRupiah(Math.abs(entry.change))}
@@ -603,7 +671,7 @@ function LedgerRow({
         {/* No Edit and no Delete, ever — `a-correction-is-a-new-row`. Reverse posts a further row.
             ONE action, so it is the button itself — a `⋯` menu holding a single item is a click for
             nothing (owner; CLAUDE.md keeps one or two actions inline). */}
-        {canPost && !reversed && !entry.reversesId && (
+        {canReverse && (
           <Button
             size="xs"
             variant="ghost"

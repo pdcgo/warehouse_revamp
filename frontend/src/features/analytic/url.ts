@@ -7,10 +7,11 @@
 //   ?g=account&m=metrics/financial_accounts&r=30d&acc=1301,1303
 //
 // Read forgivingly: a malformed value is ignored and the report opens without it — never an error page. A metric the
-// link names that no longer exists, or cannot be read by the link's group, is dropped.
+// link names that no longer exists, cannot be read by the link's group, or is not offered to the reader's role
+// (catalogue.ts offeredTo — Hutang & Piutang for a CS or a warehouse's staff) is dropped.
 
 import type { DateRange } from "../../components/datetime/DateRangePicker";
-import { type TableGroup, isTimeGroup, metricById, tableGroups } from "./catalogue";
+import { type MetricDef, type TableGroup, groupOffered, isTimeGroup, metricById, tableGroups } from "./catalogue";
 import type { ReportSort } from "./provider";
 
 export interface ReportState {
@@ -84,14 +85,26 @@ function formatSort(sort: ReportSort): string {
   return sort.by === "key" ? `key:${sort.dir}` : `${sort.metricId}:${sort.field}:${sort.dir}`;
 }
 
-export function parseReportState(params: URLSearchParams): ReportState {
+/**
+ * The report a link (or a remembered report, or a team's default) names. `offered` says which metrics the reader may
+ * read — the page passes catalogue.ts `offeredTo` for the person's role: a metric it refuses is DROPPED like one the
+ * group cannot read, and a sort by it falls back to the default sort with it, as a warehouse's hidden sort does — the
+ * report opens without it, never on the service's refusal (the-hutang-piutang-prototype-is-accepted, *a link a role may
+ * not read*). Without it, every metric is (the remembered report's own reading, before any role is known).
+ */
+export function parseReportState(params: URLSearchParams, offered: (def: MetricDef) => boolean = () => true): ReportState {
   const g = params.get("g");
-  const groupBy: TableGroup = tableGroups().includes(g as TableGroup) ? (g as TableGroup) : "shop";
+  // A group none of the reader's metrics can fill (Hutang & Piutang's Tim for a CS — groupOffered) opens as an
+  // unknown one does.
+  const groupBy: TableGroup =
+    tableGroups().includes(g as TableGroup) && groupOffered(g as TableGroup, offered) ? (g as TableGroup) : "shop";
 
-  // Unknown, repeated, or not readable by this group → dropped.
-  const metricIds = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))].filter((id) =>
-    metricById(id)?.supportedGroupBy.includes(groupBy),
-  );
+  // Unknown, repeated, not readable by this group or not offered to this reader → dropped.
+  const metricIds = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))].filter((id) => {
+    const def = metricById(id);
+
+    return def !== undefined && def.supportedGroupBy.includes(groupBy) && offered(def);
+  });
 
   const idOf = (name: string) => {
     const raw = params.get(name);
@@ -148,7 +161,8 @@ export function formatReportState(state: ReportState): URLSearchParams {
 /**
  * The sort a table falls back to: a time group reads newest first; an id group ranks by the first selected metric's first
  * sortable field the reader is given, largest first — a warehouse is never given a seller's money (`warehouseHidden`).
- * Unspecified reads DESC (the-key-breaks-every-tie).
+ * Hutang & Piutang's *Tim* is an id group like the others — Hutang Awal when Hutang leads, never a default of its own
+ * (the-hutang-piutang-prototype-is-accepted, its *sort* row). Unspecified reads DESC (the-key-breaks-every-tie).
  */
 export function defaultSort(groupBy: TableGroup, metricIds: string[], readerIsWarehouse = false): ReportSort | null {
   if (isTimeGroup(groupBy)) return { by: "key", dir: "desc" };

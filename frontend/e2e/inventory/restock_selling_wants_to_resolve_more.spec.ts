@@ -329,8 +329,13 @@ test.describe("resolve restock problem", () => {
           await expect.soft(page.getByTestId(`${prefix}-parcel`).getByTestId("inbound-status-on_the_way")).toBeVisible();
           await expect.soft(page.getByTestId(`${prefix}-parcel`)).toContainText(`${RESENT} pcs`);
           await expect.soft(page.getByTestId(`resolution-row-${refund}`)).toHaveAttribute("data-type", "REFUND");
-          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund`)).toHaveText(`${rupiah(REFUND)} into ${account.name}`);
-          await expect.soft(page.getByTestId(`resolution-row-${refund}-when`)).toContainText(username(r.key));
+          // the-paying-account-is-an-identity, a-timelines-transaction-is-an-identity-card-under-its-note: the refund is the
+          // account's card under the note, the amount at its end.
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-account`)).toHaveText(account.name);
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-amount`)).toHaveText(rupiah(REFUND));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-when-at`)).toHaveText(/\d{2}:\d{2}/);
           // Both are in the Riwayat too.
           await expect.soft(trail(page, "resolution")).toHaveCount(2);
         });
