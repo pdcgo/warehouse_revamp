@@ -7,6 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-23 · a parcel-list check proves its folded list opens
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **The warehouse's parcel list check *Marked as interim* now proves the list of unfinished parts really opens (#539)** | Nothing on the screen changes. The automatic check for the parcel list's strip of unfinished parts clicked its open button and then read the list's text — but the folded list stays in the page, only hidden, so the check passed even with the click taken out. It now checks the list is hidden when the page opens and shown after the click; with the click removed it fails, as it should. Built today; Tested. |
+
 ## 2026-12-22 · an order's Shopee fees on its page and in the order list
 
 | What shipped | What it means for a person |

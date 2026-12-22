@@ -51,8 +51,16 @@ export const TheCardsAreMarked: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("not-implemented-stats")).toBeVisible();
-    await clickAtOnce(canvas.getByTestId("not-implemented-toggle"));
-    await waitFor(() => expect(canvas.getByTestId("pending-row-stats")).toHaveTextContent("Statistics"));
+    // The strip's list is folded on arrival, its rows MOUNTED but hidden (Chakra's Collapsible keeps them in the
+    // page), so a text read passes with the list shut: only their visibility says the toggle opened it (#539).
+    const toggle = canvas.getByTestId("not-implemented-toggle");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.getByTestId("pending-row-stats")).not.toBeVisible();
+    await clickAtOnce(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"));
+    await waitFor(() => expect(canvas.getByTestId("pending-row-stats")).toBeVisible());
+    await expect(canvas.getByTestId("pending-row-stats")).toHaveTextContent("Statistics");
+    await waitFor(() => expect(canvas.getByTestId("pending-row-teamFilter")).toBeVisible());
     await expect(canvas.getByTestId("pending-row-teamFilter")).toHaveTextContent("Team filter");
   },
 };
