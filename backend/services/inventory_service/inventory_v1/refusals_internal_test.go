@@ -274,10 +274,17 @@ func refusalRows() []refusalRow {
 		},
 		{
 			name: "revalue_price_moved",
-			err:  revaluePriceMoved(namedRefusal(inventory_mutations.ErrRevaluePriceMoved, nil)),
+			err: revaluePriceMoved(&inventory_mutations.RevalueRefusal{
+				Kind:      inventory_mutations.ErrRevaluePriceMoved,
+				Text:      "batch #7's price changed to Rp 13.000 since the form opened — check it and correct again",
+				BatchID:   7,
+				PriceUnit: 13000,
+			}),
 			code: connect.CodeFailedPrecondition,
-			msg:  "the batch's price changed since the form opened",
-			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_RevaluePriceMoved{RevaluePriceMoved: &inventoryv1.RevaluePriceMovedError{}}},
+			msg:  "batch #7's price changed to Rp 13.000 since the form opened — check it and correct again",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_RevaluePriceMoved{
+				RevaluePriceMoved: &inventoryv1.RevaluePriceMovedError{BatchId: 7, PriceUnit: 13000},
+			}},
 		},
 		{
 			name: "revalue_same_price",

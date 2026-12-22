@@ -231,12 +231,14 @@ test("A stale form is refused: a correction lands while Dewi's form is open, and
   await page.getByTestId("correct-price-save").click();
   await page.getByRole("alertdialog").getByTestId("confirm-action").click();
 
-  // #527 (each-service-declares-its-refusals-as-one-error-oneof): the refusal is inventory's typed revaluePriceMoved,
-  // said in the form as its sentence. ⚠ That case carries no facts, so the sentence names neither the batch nor the price
-  // now — the server's English (`batch #N's price changed to Rp 13.000 since the form opened`) did, and this test's
-  // title still says so: flagged to revamp_dev in #537's report (the chat's call whether the case gains the price).
+  // The refusal is inventory's typed revaluePriceMoved (each-service-declares-its-refusals-as-one-error-oneof: a case
+  // carries its facts, #538): it names the batch and its unit price NOW — the form still shows the Rp 12.500 it opened
+  // with, so the sentence is where Dewi learns the Rp 13.000 the other correction landed, without a reload.
   const said = form.getByTestId("correct-price-error");
-  await expect(said).toContainText("The batch's price changed since the form opened — check it and correct again.");
+  await expect(said).toContainText(
+    `Batch #${state.batch}'s price changed to Rp 13.000 since the form opened — check it and correct again.`,
+  );
+  // Said from the case in the app's words, never the server's English (lower-case `batch`, no full stop).
   await expect(said).not.toContainText(`batch #${state.batch}'s price changed to`);
   // The form keeps what was typed; nothing was overwritten.
   await expect(form.getByTestId("correct-price-new")).toHaveValue("11.000");

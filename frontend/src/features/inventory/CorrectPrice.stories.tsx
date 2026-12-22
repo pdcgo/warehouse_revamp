@@ -377,10 +377,13 @@ export const AStaleFormIsRefused: Story = {
     await userEvent.click(screen.getByTestId("correct-price-save"));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByTestId("confirm-action"));
 
-    // The typed refusal (revalue_price_moved), said from the case — never the server's English.
+    // The typed refusal (revalue_price_moved), said from the case — the batch and its price NOW, since the form still
+    // shows the price it opened with (each-service-declares-its-refusals-as-one-error-oneof: a case carries its facts).
     const error = await form.findByTestId("correct-price-error");
-    await expect(error).toHaveTextContent("The batch's price changed since the form opened — check it and correct again.");
-    await expect(error).not.toHaveTextContent("batch #7001's price changed to Rp 46.000");
+    await expect(error).toHaveTextContent(
+      "Batch #7001's price changed to Rp 46.000 since the form opened — check it and correct again.",
+    );
+    await expect(error).not.toHaveTextContent("batch #7001's price changed to Rp 46.000 since the form opened — check it and correct again");
     await expect(batchPriceScenario.logs.map((l) => l.to)).toEqual([46_000]);
     await expect(form.getByTestId("correct-price-new")).toHaveValue("44.500");
   },

@@ -99,7 +99,7 @@ export function batchRevalue(req: {
     throw inventoryRefusal(
       `batch #${req.batchId}'s price changed to ${rupiah(b.price)} since the form opened — check it and correct again`,
       Code.FailedPrecondition,
-      { case: "revaluePriceMoved", value: {} },
+      { case: "revaluePriceMoved", value: { batchId: req.batchId, priceUnit: b.price } },
     );
   }
   if (Math.abs(req.newPriceUnit - b.price) < SAME) {

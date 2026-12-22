@@ -7,11 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
-## 2026-12-23 · a parcel-list check proves its folded list opens
+## 2026-12-23 · a parcel-list check proves its folded list opens · Koreksi Harga's stale form names the batch's new price again
 
 | What shipped | What it means for a person |
 | --- | --- |
 | **The warehouse's parcel list check *Marked as interim* now proves the list of unfinished parts really opens (#539)** | Nothing on the screen changes. The automatic check for the parcel list's strip of unfinished parts clicked its open button and then read the list's text — but the folded list stays in the page, only hidden, so the check passed even with the click taken out. It now checks the list is hidden when the page opens and shown after the click; with the click removed it fails, as it should. Built today; Tested. |
+| **Koreksi Harga's stale form says the batch's price now — *Batch #N's price changed to Rp 13.000 since the form opened* (#538)** | When someone corrects a batch's price while another person's Koreksi Harga form is still open, that person's save is refused as before — and the message names the batch and the price it has now again (since yesterday's refusal change it only said *the batch's price changed*), so she sees the new price without reloading the page. Built today: Tested. |
 
 ## 2026-12-22 · an order's Shopee fees on its page and in the order list
 

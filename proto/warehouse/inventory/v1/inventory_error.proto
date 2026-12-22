@@ -406,8 +406,13 @@ message RevaluePriceNotPositiveError {}
 // FailedPrecondition — the batch has no units left to correct.
 message RevalueNoUnitsError {}
 
-// FailedPrecondition — the batch's price changed since the form opened.
-message RevaluePriceMovedError {}
+// FailedPrecondition — the batch's price changed since the form opened: the batch, and its unit price now — read under
+// the batch's lock, so the stale form learns the price a correction landed meanwhile without a reload.
+message RevaluePriceMovedError {
+  uint64 batch_id = 1;
+  // Rupiah per unit, double (money-is-double-in-the-api-too).
+  double price_unit = 2;
+}
 
 // FailedPrecondition — the batch is already at that price.
 message RevalueSamePriceError {}

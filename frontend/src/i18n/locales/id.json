@@ -7198,7 +7198,7 @@
       "reasonTooLong": "Alasan paling banyak 200 karakter.",
       "revaluePriceNotPositive": "Harga satuan baru harus di atas Rp 0.",
       "revalueNoUnits": "Batch ini sudah tidak punya sisa unit — koreksi harga hanya mengubah unit yang tersisa.",
-      "revaluePriceMoved": "Harga batch berubah sejak formulir dibuka — periksa lalu koreksi lagi.",
+      "revaluePriceMoved": "Harga batch #{{batch}} berubah menjadi {{price}} sejak formulir dibuka — periksa lalu koreksi lagi.",
       "revalueSamePrice": "Batch ini sudah di harga tersebut.",
       "foundNotFound": "Laporan temuan ini tidak ditemukan.",
       "foundArgs": "Temuan harus menyebut produk, rak, dan jumlah di atas 0.",

@@ -416,6 +416,7 @@ func TestBatchRevalue_RefusesAStaleForm(t *testing.T) {
 		t.Fatalf("err = %v, want FailedPrecondition: the price changed to Rp 10.000", err)
 	}
 	wantCase(t, err, "revalue_price_moved")
+	wantPriceMoved(t, err, b.ID, 10000)
 
 	assertNothingWritten(t, db, b)
 
@@ -429,10 +430,23 @@ func TestBatchRevalue_RefusesAStaleForm(t *testing.T) {
 		t.Fatalf("the retry: err = %v, want FailedPrecondition", err)
 	}
 	wantCase(t, err, "revalue_price_moved")
+	wantPriceMoved(t, err, b.ID, 12000)
 
 	txs, _, _ := writtenRevaluations(t, db)
 	if txs != 1 {
 		t.Fatalf("%d corrections, want 1 — the retry wrote nothing", txs)
+	}
+}
+
+// wantPriceMoved fails the test unless the stale-form refusal's case names the batch and its unit price now — the facts
+// the form says, since it still shows the price it opened with (each-service-declares-its-refusals-as-one-error-oneof).
+func wantPriceMoved(t *testing.T, err error, batchID uint64, priceNow float64) {
+	t.Helper()
+
+	moved := refusalOf(t, err).GetRevaluePriceMoved()
+	if moved.GetBatchId() != batchID || moved.GetPriceUnit() != priceNow {
+		t.Fatalf("revalue_price_moved = batch %d at %v, want batch %d at %v",
+			moved.GetBatchId(), moved.GetPriceUnit(), batchID, priceNow)
 	}
 }
 

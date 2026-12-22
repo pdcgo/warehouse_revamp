@@ -26,10 +26,14 @@ var (
 )
 
 // RevalueRefusal is a refused correction: `Kind` is one of the ErrRevalue… sentinels, the text names the batch and the
-// figure, as the form shows it.
+// figure, as the form shows it. BatchID and PriceUnit are the batch the text names and its unit price under the lock —
+// the facts the service's typed case carries (each-service-declares-its-refusals-as-one-error-oneof); zero when the
+// text names no batch (ErrRevalueNotOwned — an id must not learn another team's batch).
 type RevalueRefusal struct {
-	Kind error
-	Text string
+	Kind      error
+	Text      string
+	BatchID   uint64
+	PriceUnit float64
 }
 
 func (e *RevalueRefusal) Error() string { return e.Text }
@@ -38,6 +42,11 @@ func (e *RevalueRefusal) Unwrap() error { return e.Kind }
 
 func refuse(kind error, format string, args ...any) error {
 	return &RevalueRefusal{Kind: kind, Text: fmt.Sprintf(format, args...)}
+}
+
+// refuseBatch is refuse for a batch the team owns: the refusal also carries the batch and its unit price now.
+func refuseBatch(kind error, b models.Batch, format string, args ...any) error {
+	return &RevalueRefusal{Kind: kind, Text: fmt.Sprintf(format, args...), BatchID: b.ID, PriceUnit: b.PriceUnit}
 }
 
 // Revaluation is a price correction as the owning team asks for it (the-owning-team-revalues-with-a-reason).
@@ -83,17 +92,17 @@ func PostRevaluation(tx *gorm.DB, r Revaluation) (Revalued, error) {
 	}
 
 	if b.StockCount <= 0 {
-		return Revalued{}, refuse(ErrRevalueNoUnits,
+		return Revalued{}, refuseBatch(ErrRevalueNoUnits, b,
 			"batch #%d has no units left — a price correction changes only the units left", b.ID)
 	}
 
 	if !san_money.Equal(b.PriceUnit, r.ExpectedPriceUnit) {
-		return Revalued{}, refuse(ErrRevaluePriceMoved,
+		return Revalued{}, refuseBatch(ErrRevaluePriceMoved, b,
 			"batch #%d's price changed to %s since the form opened — check it and correct again", b.ID, san_money.Text(b.PriceUnit))
 	}
 
 	if san_money.Equal(b.PriceUnit, r.NewPriceUnit) {
-		return Revalued{}, refuse(ErrRevalueSamePrice, "batch #%d is already at %s", b.ID, san_money.Text(b.PriceUnit))
+		return Revalued{}, refuseBatch(ErrRevalueSamePrice, b, "batch #%d is already at %s", b.ID, san_money.Text(b.PriceUnit))
 	}
 
 	t, err := inventory_ledgers.CreateTransaction(tx, inventory_ledgers.NewTransaction{

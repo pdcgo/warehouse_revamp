@@ -7241,7 +7241,7 @@
       "reasonTooLong": "The reason is at most 200 characters.",
       "revaluePriceNotPositive": "The new unit price must be above Rp 0.",
       "revalueNoUnits": "The batch has no units left — a price correction changes only the units left.",
-      "revaluePriceMoved": "The batch's price changed since the form opened — check it and correct again.",
+      "revaluePriceMoved": "Batch #{{batch}}'s price changed to {{price}} since the form opened — check it and correct again.",
       "revalueSamePrice": "The batch is already at that price.",
       "foundNotFound": "This found request was not found.",
       "foundArgs": "A found names a product, a rack and a quantity above 0.",

@@ -4512,9 +4512,13 @@ func (*RevalueNoUnitsError) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{31}
 }
 
-// FailedPrecondition — the batch's price changed since the form opened.
+// FailedPrecondition — the batch's price changed since the form opened: the batch, and its unit price now — read under
+// the batch's lock, so the stale form learns the price a correction landed meanwhile without a reload.
 type RevaluePriceMovedError struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	BatchId uint64                 `protobuf:"varint,1,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	// Rupiah per unit, double (money-is-double-in-the-api-too).
+	PriceUnit     float64 `protobuf:"fixed64,2,opt,name=price_unit,json=priceUnit,proto3" json:"price_unit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4547,6 +4551,20 @@ func (x *RevaluePriceMovedError) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RevaluePriceMovedError.ProtoReflect.Descriptor instead.
 func (*RevaluePriceMovedError) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RevaluePriceMovedError) GetBatchId() uint64 {
+	if x != nil {
+		return x.BatchId
+	}
+	return 0
+}
+
+func (x *RevaluePriceMovedError) GetPriceUnit() float64 {
+	if x != nil {
+		return x.PriceUnit
+	}
+	return 0
 }
 
 // FailedPrecondition — the batch is already at that price.
@@ -10872,8 +10890,11 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x19RevalueReasonMissingError\"\x14\n" +
 	"\x12ReasonTooLongError\"\x1e\n" +
 	"\x1cRevaluePriceNotPositiveError\"\x15\n" +
-	"\x13RevalueNoUnitsError\"\x18\n" +
-	"\x16RevaluePriceMovedError\"\x17\n" +
+	"\x13RevalueNoUnitsError\"R\n" +
+	"\x16RevaluePriceMovedError\x12\x19\n" +
+	"\bbatch_id\x18\x01 \x01(\x04R\abatchId\x12\x1d\n" +
+	"\n" +
+	"price_unit\x18\x02 \x01(\x01R\tpriceUnit\"\x17\n" +
 	"\x15RevalueSamePriceError\"\x14\n" +
 	"\x12FoundNotFoundError\"\x10\n" +
 	"\x0eFoundArgsError\"\x16\n" +

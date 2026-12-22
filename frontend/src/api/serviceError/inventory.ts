@@ -20,6 +20,7 @@ import {
 } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { formatRupiahNumber } from "../../lib/money";
 import { unhandledCase } from "./unhandledCase";
 
 // inventory_service's refusals — stock, racks, restocks, transfers, stock counts, custom shipments, the order's take
@@ -167,7 +168,11 @@ export function inventoryRefusal(err: ConnectError): string | undefined {
     case "revalueNoUnits":
       return i18next.t("serviceError.inventory.revalueNoUnits");
     case "revaluePriceMoved":
-      return i18next.t("serviceError.inventory.revaluePriceMoved");
+      // The batch and its unit price now — the form still shows the price it opened with. Money as the app writes it.
+      return i18next.t("serviceError.inventory.revaluePriceMoved", {
+        batch: e.value.batchId,
+        price: formatRupiahNumber(e.value.priceUnit),
+      });
     case "revalueSamePrice":
       return i18next.t("serviceError.inventory.revalueSamePrice");
     case "foundNotFound":

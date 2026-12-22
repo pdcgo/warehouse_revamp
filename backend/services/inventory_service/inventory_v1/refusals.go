@@ -564,11 +564,19 @@ func revalueNoUnits(sentence error) error {
 	})
 }
 
+// revaluePriceMoved is a stale form: the case carries the batch and its unit price now, read under the batch's lock
+// (inventory_mutations.RevalueRefusal) — zero when the sentence carries no refusal of the write.
 func revaluePriceMoved(sentence error) error {
+	out := &inventoryv1.RevaluePriceMovedError{}
+
+	var refusal *inventory_mutations.RevalueRefusal
+	if errors.As(sentence, &refusal) {
+		out.BatchId = refusal.BatchID
+		out.PriceUnit = refusal.PriceUnit
+	}
+
 	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
-		Err: &inventoryv1.InventoryServiceError_RevaluePriceMoved{
-			RevaluePriceMoved: &inventoryv1.RevaluePriceMovedError{},
-		},
+		Err: &inventoryv1.InventoryServiceError_RevaluePriceMoved{RevaluePriceMoved: out},
 	})
 }
 
