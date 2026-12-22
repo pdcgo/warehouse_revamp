@@ -26,7 +26,7 @@ func (s *Service) BundleUpdate(
 ) (*connect.Response[productv1.BundleUpdateResponse], error) {
 	name := strings.TrimSpace(req.Msg.GetName())
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a bundle needs a name"))
+		return nil, bundleNameEmpty()
 	}
 
 	var bundle product_service_models.Bundle

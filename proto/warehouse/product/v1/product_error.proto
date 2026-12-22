@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package warehouse.product.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1";
+
+// HOW product_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from ProductService, BundleService or the tag RPCs — answers with its Connect code as
+// before AND one ProductServiceError as the error's detail, set by product_v1/refusals.go — one helper per case. The
+// frontend says the case in id / en from `serviceError.product.<case>` (frontend/src/api/serviceError/product.ts); the
+// error's own message stays the English sentence, for logs and for a reader that does not know the case. A case carries
+// the facts its sentence uses — a name beside an id when the sentence names the thing, never a bare id.
+message ProductServiceError {
+  oneof err {
+    // ── products ──
+    ProductNotFoundError product_not_found = 1;
+    ProductCodeTakenError product_code_taken = 2;
+    ProductCodePartBlankError product_code_part_blank = 3;
+    TeamHasNoCodeError team_has_no_code = 4;
+    ProductCodeFixedError product_code_fixed = 5;
+    ProductHasHistoryError product_has_history = 6;
+    ProductInABundleError product_in_a_bundle = 7;
+    NotAResearchTeamError not_a_research_team = 8;
+    // A create, or an edit that MOVES the product, naming a category that is deleted or never existed
+    // (a-category-holding-products-is-not-deleted). The product form reads it and says it under Kategori.
+    CategoryDeletedError category_deleted = 9;
+
+    // ── the list and Discover filters ──
+    ListOnlyFilterError list_only_filter = 10;
+    DiscoverOnlyFilterError discover_only_filter = 11;
+    TagFilterListOnlyError tag_filter_list_only = 12;
+    UnknownLockFilterError unknown_lock_filter = 13;
+
+    // ── bundles ──
+    BundleNotFoundError bundle_not_found = 14;
+    BundleNameEmptyError bundle_name_empty = 15;
+    BundleProductTwiceError bundle_product_twice = 16;
+    BundleProductMissingError bundle_product_missing = 17;
+    BundleProductArchivedError bundle_product_archived = 18;
+    BundleProductLockedError bundle_product_locked = 19;
+
+    // ── product tags ──
+    ProductTagNotFoundError tag_not_found = 20;
+    ProductTagNameEmptyError tag_name_empty = 21;
+    ProductTagNameTakenError tag_name_taken = 22;
+    ProductTagNotSystemError tag_not_system = 23;
+    ProductTagAppOwnedError tag_app_owned = 24;
+  }
+}
+
+// NotFound — the product asked for is not this team's, or not there (another team's product reads as one that does not
+// exist).
+message ProductNotFoundError {}
+
+// AlreadyExists — another product, live or archived, already carries this product code.
+message ProductCodeTakenError {}
+
+// InvalidArgument — the product code's own part (after the team code) is blank.
+message ProductCodePartBlankError {}
+
+// FailedPrecondition — the team has no team code, so no product code can be composed.
+message TeamHasNoCodeError {
+  uint64 team_id = 1;
+}
+
+// FailedPrecondition — an edit of the code of a product with a history (a stock movement, an order line or a restock
+// line): a sticker may exist, so its code is fixed.
+message ProductCodeFixedError {
+  uint64 product_id = 1;
+}
+
+// FailedPrecondition — a delete of a product with a history: it is archived instead.
+message ProductHasHistoryError {
+  uint64 product_id = 1;
+}
+
+// FailedPrecondition — a delete of a product a bundle still names.
+message ProductInABundleError {
+  uint64 product_id = 1;
+  // How many bundle lines name it.
+  uint32 bundles = 2;
+}
+
+// FailedPrecondition — a Riset mark on a product of a team that is not a research team.
+message NotAResearchTeamError {
+  uint64 team_id = 1;
+}
+
+// FailedPrecondition — the category is deleted, or never existed.
+message CategoryDeletedError {
+  uint64 category_id = 1;
+}
+
+// InvalidArgument — Discover was sent a filter only a team's own product list has (the lock's ways, lock-now, stock age).
+message ListOnlyFilterError {}
+
+// InvalidArgument — the product list was sent Discover's own lock filter (closed, orderable).
+message DiscoverOnlyFilterError {}
+
+// InvalidArgument — Discover was sent the tag filter: other teams see no tags.
+message TagFilterListOnlyError {}
+
+// InvalidArgument — a lock filter value this server does not know.
+message UnknownLockFilterError {}
+
+// NotFound — the bundle asked for is not this team's, or not there.
+message BundleNotFoundError {}
+
+// InvalidArgument — a bundle saved with a blank name.
+message BundleNameEmptyError {}
+
+// InvalidArgument — one product on two lines of a bundle.
+message BundleProductTwiceError {
+  uint64 product_id = 1;
+  string product_name = 2;
+}
+
+// InvalidArgument — a bundle line adds a product that does not exist.
+message BundleProductMissingError {
+  uint64 product_id = 1;
+}
+
+// InvalidArgument — a bundle line adds an archived product.
+message BundleProductArchivedError {
+  uint64 product_id = 1;
+  string product_name = 2;
+}
+
+// InvalidArgument — a bundle line adds another team's product its owner has locked.
+message BundleProductLockedError {
+  uint64 product_id = 1;
+  string product_name = 2;
+}
+
+// NotFound — the product tag asked for is not there.
+message ProductTagNotFoundError {}
+
+// InvalidArgument — a tag saved with a blank name.
+message ProductTagNameEmptyError {}
+
+// AlreadyExists — another product tag carries this name.
+message ProductTagNameTakenError {}
+
+// InvalidArgument — a system-tag RPC was asked about a custom tag.
+message ProductTagNotSystemError {}
+
+// FailedPrecondition — the tag is the app's own (need_reprint_code): nobody puts it on, takes it off, renames or
+// deletes it by hand.
+message ProductTagAppOwnedError {}

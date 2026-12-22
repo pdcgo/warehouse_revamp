@@ -55,7 +55,7 @@ func (s *Service) ProductUnarchive(
 	})
 	if err != nil {
 		if errors.Is(err, errProductMissing) {
-			return nil, notFound()
+			return nil, productNotFound()
 		}
 
 		return nil, dbError(err)

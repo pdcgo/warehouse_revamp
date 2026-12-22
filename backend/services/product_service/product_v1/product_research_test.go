@@ -211,6 +211,8 @@ func TestProductResearch_OnlyInAResearchTeam(t *testing.T) {
 	_, err := run.mark(t, rsOwner, plain, true)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("marking Riset outside a research team: %v, want FailedPrecondition", err)
+	} else {
+		wantRefusal(t, err, "not_a_research_team")
 	}
 
 	if run.stored(t, plain) {

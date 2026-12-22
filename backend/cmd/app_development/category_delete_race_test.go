@@ -93,8 +93,8 @@ FROM categories c WHERE c.id = ?`, categoryID).Scan(&out).Error
 	return out
 }
 
-// raceCategoryGone fails unless err is the product write's refusal — FailedPrecondition with a ProductCategoryDeleted
-// detail naming the category.
+// raceCategoryGone fails unless err is the product write's refusal — FailedPrecondition with a ProductServiceError
+// detail (category_deleted) naming the category.
 func raceCategoryGone(t *testing.T, err error, categoryID uint64) {
 	t.Helper()
 
@@ -113,13 +113,13 @@ func raceCategoryGone(t *testing.T, err error, categoryID uint64) {
 			continue
 		}
 
-		gone, isGone := msg.(*productv1.ProductCategoryDeleted)
-		if isGone && gone.GetCategoryId() == categoryID {
+		typed, isTyped := msg.(*productv1.ProductServiceError)
+		if isTyped && typed.GetCategoryDeleted() != nil && typed.GetCategoryDeleted().GetCategoryId() == categoryID {
 			return
 		}
 	}
 
-	t.Fatalf("ProductCreate = %v, want a ProductCategoryDeleted detail naming category %d", err, categoryID)
+	t.Fatalf("ProductCreate = %v, want a ProductServiceError.category_deleted detail naming category %d", err, categoryID)
 }
 
 // SAFE: a product COMMITTED before the delete reads its count is seen — the delete is refused and the category stays.
@@ -185,7 +185,7 @@ func TestInterleave_CategoryDelete_AProductInFlightHoldsTheDelete(t *testing.T) 
 
 // SAFE (backlog #318), the other way round: a delete IN FLIGHT holds the category row FOR UPDATE, so the product write's
 // KEY SHARE BLOCKS until the delete commits, and then reads the category deleted — the create is refused with the
-// ProductCategoryDeleted detail the form says under Kategori. The category is gone and nothing was filed on it.
+// category_deleted detail the form says under Kategori. The category is gone and nothing was filed on it.
 func TestInterleave_CategoryDelete_ADeleteInFlightRefusesTheProduct(t *testing.T) {
 	h, cat := raceCategoryWorld(t, "Race Kategori Dihapus Dulu")
 

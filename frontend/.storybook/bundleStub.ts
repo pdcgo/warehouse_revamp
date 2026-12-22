@@ -27,6 +27,7 @@ import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { type BundleFixture, bundleFixtures } from "./bundleFixtures";
 import { users } from "./fixtures";
 import { productsNow } from "./productScenario";
+import { productRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 let bundles: BundleFixture[] = [];
@@ -65,7 +66,7 @@ function allowed() {
 function inTeam(teamId: bigint, bundleId: bigint): BundleFixture {
   const found = bundles.find((b) => b.id === bundleId && b.teamId === teamId);
   if (!found) {
-    throw new ConnectError("bundle not found", Code.NotFound);
+    throw productRefusal("bundle not found", Code.NotFound, { case: "bundleNotFound", value: {} });
   }
   return found;
 }
@@ -100,18 +101,34 @@ function checkLines(teamId: bigint, lines: LineIn[], kept: bigint[] = []) {
 
   for (const l of lines) {
     if (seen.has(l.productId.toString())) {
-      throw new ConnectError(`product ${l.productId} is in the bundle twice`, Code.InvalidArgument);
+      const twice = catalogue.find((p) => p.id === l.productId);
+      throw productRefusal(`product ${l.productId} is in the bundle twice`, Code.InvalidArgument, {
+        case: "bundleProductTwice",
+        value: { productId: l.productId, productName: twice?.name ?? "" },
+      });
     }
     seen.add(l.productId.toString());
 
     if (kept.includes(l.productId)) continue;
 
     const product = catalogue.find((p) => p.id === l.productId);
-    if (!product || product.archived) {
-      throw new ConnectError(`product ${l.productId} does not exist`, Code.InvalidArgument);
+    if (!product) {
+      throw productRefusal(`product ${l.productId} does not exist`, Code.InvalidArgument, {
+        case: "bundleProductMissing",
+        value: { productId: l.productId },
+      });
+    }
+    if (product.archived) {
+      throw productRefusal(`product ${l.productId} does not exist`, Code.InvalidArgument, {
+        case: "bundleProductArchived",
+        value: { productId: l.productId, productName: product.name },
+      });
     }
     if (product.teamId !== teamId && product.crossLocked) {
-      throw new ConnectError(`${product.name} is locked by its owner and cannot be added`, Code.InvalidArgument);
+      throw productRefusal(`${product.name} is locked by its owner and cannot be added`, Code.InvalidArgument, {
+        case: "bundleProductLocked",
+        value: { productId: l.productId, productName: product.name },
+      });
     }
   }
 }

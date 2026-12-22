@@ -35,7 +35,7 @@ second time will be slightly different. That drift is the actual cost.
 | [getting-started.md](getting-started.md) | first day — what to read, running it locally, logging in, ports |
 | [workflow.md](workflow.md) | branches, issues, the board, which docs a change must carry, serving the repo to an agent |
 | [backend.md](backend.md) | services, RPCs, Wire, tests, the audits, authorization, proto nil-safety, GORM timestamps |
-| [contract.md](contract.md) | the proto: generation, pagination, who may call what |
+| [contract.md](contract.md) | the proto: generation, pagination, who may call what, how a service refuses |
 | [database.md](database.md) | migrations, the local database, the test database, Redis |
 | [frontend.md](frontend.md) | where files go, the design system, freshness, Storybook, e2e |
 | [troubleshooting.md](troubleshooting.md) | symptoms and what they turned out to be |
@@ -93,6 +93,7 @@ second time will be slightly different. That drift is the actual cost.
 - [Does my list RPC need pagination?](contract.md#does-my-list-rpc-need-pagination)
 - [Where do I declare who may call an RPC?](contract.md#where-do-i-declare-who-may-call-an-rpc)
 - [What other behaviour is declared on a proto message?](contract.md#what-other-behaviour-is-declared-on-a-proto-message)
+- [How does a service refuse a request?](contract.md#how-does-a-service-refuse-a-request)
 - [What do I need installed to run `buf generate`?](contract.md#what-do-i-need-installed-to-run-buf-generate)
 - [`buf generate` emptied `backend/gen` and `frontend/src/gen`. What happened?](contract.md#buf-generate-emptied-backendgen-and-frontendsrcgen-what-happened)
 - [`protoc-gen-es` says "Cannot read properties of undefined (reading 'length')"](contract.md#protoc-gen-es-says-cannot-read-properties-of-undefined-reading-length)

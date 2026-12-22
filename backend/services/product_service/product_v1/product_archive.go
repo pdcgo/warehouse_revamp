@@ -39,7 +39,7 @@ func (s *Service) ProductArchive(
 	})
 	if err != nil {
 		if errors.Is(err, errProductMissing) {
-			return nil, notFound()
+			return nil, productNotFound()
 		}
 
 		return nil, dbError(err)

@@ -6778,6 +6778,46 @@
     "refused": "The server refused this request.",
     "traceCode": "Code: {{code}}"
   },
+  "serviceError": {
+    "product": {
+      "productNotFound": "This product was not found — it may have been deleted.",
+      "productCodeTaken": "This product code is already taken — by an active or an archived product. Change it to save.",
+      "productCodePartBlank": "Fill in the product code after the team code.",
+      "teamHasNoCode": "This team has no team code yet, so no product code can be made.",
+      "productCodeFixed": "This product has a history — a stock movement, an order or a restock — so its code can no longer change.",
+      "productHasHistory": "This product has a history — a stock movement, an order or a restock — so it cannot be deleted. Archive it instead.",
+      "productInABundle_one": "A bundle still uses this product — take it out of the bundle, or archive the product instead.",
+      "productInABundle_other": "{{count}} bundles still use this product — take it out of them, or archive the product instead.",
+      "notAResearchTeam": "This team is not a research team — only a research team's products can be marked Riset.",
+      "categoryDeleted": "This category was deleted — pick another.",
+      "listOnlyFilter": "This filter works only on your team's own product list.",
+      "discoverOnlyFilter": "This lock filter works only on Discover.",
+      "tagFilterListOnly": "The tag filter works only on your team's own product list — other teams see no tags.",
+      "unknownLockFilter": "This lock filter is not known — reload the page.",
+      "bundleNotFound": "This bundle was not found — it may have been deleted.",
+      "bundleNameEmpty": "A bundle needs a name.",
+      "bundleProductTwice": "{{product}} is in the bundle twice — set its quantity instead.",
+      "bundleProductMissing": "A product in the bundle no longer exists — take it out.",
+      "bundleProductArchived": "{{product}} is archived — take it out of the bundle.",
+      "bundleProductLocked": "{{product}} is locked by its owner and cannot be added.",
+      "tagNotFound": "This tag was not found — it may have been deleted.",
+      "tagNameEmpty": "A tag needs a name.",
+      "tagNameTaken": "Another product tag already has this name.",
+      "tagNotSystem": "A custom tag goes on and comes off like any tag — this is for system tags.",
+      "tagAppOwned": "The app puts this tag on — nobody puts it on, takes it off, renames or deletes it by hand."
+    },
+    "category": {
+      "categoryNotFound": "This category was not found — it may have been deleted.",
+      "nameTaken": "A category with this name already exists under that parent.",
+      "parentNotFound": "The parent category was not found — pick another.",
+      "parentDeleted": "The parent category was deleted — pick another.",
+      "selfParent": "A category cannot be its own parent.",
+      "hasChildren_one": "This category still has {{count}} sub-category — delete it first.",
+      "hasChildren_other": "This category still has {{count}} sub-categories — delete them first.",
+      "hasProducts_one": "This category still holds {{count}} product — file it under another category first.",
+      "hasProducts_other": "This category still holds {{count}} products — file them under another category first."
+    }
+  },
   "override": {
     "byRootTeam": "by Root team",
     "byRootTeamHint": "Root or the System Administrator did this inside this team — they are not one of its members."

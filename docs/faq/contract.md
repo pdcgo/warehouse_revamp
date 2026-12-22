@@ -129,6 +129,81 @@ returns false and the option appears absent.
 
 ---
 
+## How does a service refuse a request?
+
+With a **typed refusal**: its Connect code as always, the service's `<Service>Error` as the error's detail, and an
+English sentence as its message — for the logs, and for a reader that does not know the case. The screen says the
+case in id / en. The rule: [each-service-declares-its-refusals-as-one-error-oneof](../technical/architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof).
+A refusal is anything a person can meet and act on — InvalidArgument, FailedPrecondition, NotFound, AlreadyExists,
+Aborted, OutOfRange, ResourceExhausted. A **fault** (Internal, Unavailable, …) is not: it stays a bare
+`connect.NewError`, and the screen says a translated sentence with its *Kode*.
+
+**1. The proto** — one `<service>_error.proto` per service, beside its other protos
+([product_error.proto](../../proto/warehouse/product/v1/product_error.proto),
+[category_error.proto](../../proto/warehouse/category/v1/category_error.proto)): one wrapper, one message per error.
+
+```proto
+message CategoryServiceError {
+  oneof err {
+    CategoryHasProductsError has_products = 7;
+  }
+}
+
+// FailedPrecondition — a delete of a category that still holds live products.
+message CategoryHasProductsError {
+  uint64 category_id = 1;
+  uint32 products = 2;
+}
+```
+
+A case carries the facts its sentence uses — ids, counts, and a **name beside an id** when the sentence names the
+thing (`product_name`): `rpcError` says it in a toast with no screen at hand, so a sentence never shows a bare id. A
+case whose sentence needs nothing is an empty message. Adding a case = a new message + a new `oneof` line (the next
+number), then `buf generate`.
+
+**2. The helper** — one per case, in the service's `refusals.go`
+([product_v1](../../backend/services/product_service/product_v1/refusals.go),
+[category_v1](../../backend/services/category_service/category_v1/refusals.go)), through
+[`san_refusal.New`](../../backend/pkgs/san_refusal/refusal.go): today's code, the English sentence (keep a sentinel
+error so `errors.Is` still works), the case.
+
+```go
+func categoryHasProducts(categoryID uint64, products int64) error {
+	sentence := fmt.Errorf("%w (%d) — file them under another category first", errHasProducts, products)
+
+	return refuse(connect.CodeFailedPrecondition, sentence, &categoryv1.CategoryServiceError{
+		Err: &categoryv1.CategoryServiceError_HasProducts{
+			HasProducts: &categoryv1.CategoryHasProductsError{CategoryId: categoryID, Products: uint32(products)},
+		},
+	})
+}
+```
+
+The handler then reads `return nil, categoryHasProducts(categoryID, filed)`. Its Go test asserts the case, not only
+the code (`refusalOf(t, err).GetHasProducts()` in the service's `refusals_test.go`).
+
+**3. The guard** — [`san_refusal`'s guard test](../../backend/pkgs/san_refusal/guard_test.go) fails when a service in
+its `typed` list sends a refusal code as a bare `connect.NewError` (or with a code it cannot read). A service joins the
+list in the change that converts its last refusal. `go test ./backend/pkgs/san_refusal/` names each site.
+
+**4. The frontend** — [`rpcError`](../../frontend/src/api/rpcError.ts) asks the readers in
+[`api/serviceError/`](../../frontend/src/api/serviceError/index.ts): each finds its service's wrapper
+(`findDetails(<Service>ErrorSchema)`) and says the case with an exhaustive `switch` ending in
+`default: return unhandledCase(e)` — a case left out fails `npm run typecheck`. A new service adds a `<service>.ts`
+reader and one line in `READERS`. A refusal with no detail a reader knows still shows the server's text. A screen that
+**acts** on a case (says it under a field, re-reads a list) decodes the wrapper itself — `categoryDeletedOf` in
+[features/products/queries.ts](../../frontend/src/features/products/queries.ts) — and calls `rpcError` for the rest.
+
+**5. The words** — `serviceError.<service>.<case>` in `frontend/src/i18n/locales/en.json` and `id.json`, the case's
+field name in camelCase (`serviceError.category.hasProducts`), filled from its fields (`{{count}}`, `{{product}}`; a
+count gets `_one` / `_other`). Short, and naming what a person knows. The reader calls `i18next.t` with the literal key,
+so `keys.test.ts` catches one missing from a locale.
+
+**6. The stories** — a Storybook stub refuses as its service does, through
+[`.storybook/refusalStub.ts`](../../frontend/.storybook/refusalStub.ts), so a story reads the sentence a person reads.
+
+---
+
 ## What do I need installed to run `buf generate`?
 
 **Go, and `cd frontend && npm install`.** No Buf account, no BSR token.

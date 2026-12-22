@@ -90,17 +90,19 @@ const productTagOrder = "(product_tags.type = 'system') DESC, lower(product_tags
 func productTagErr(err error) error {
 	switch {
 	case errors.Is(err, errProductTagMissing):
-		return connect.NewError(connect.CodeNotFound, errProductTagMissing)
+		return productTagNotFound()
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		return notFound()
-	case errors.Is(err, errProductTagNameEmpty), errors.Is(err, errProductTagNotSystem):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return productNotFound()
+	case errors.Is(err, errProductTagNameEmpty):
+		return productTagNameEmpty()
+	case errors.Is(err, errProductTagNotSystem):
+		return productTagNotSystem()
 	case errors.Is(err, errProductTagNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return productTagNameTaken()
 	case errors.Is(err, errProductTagSystemAdmin):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, errProductTagAppOwned):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return productTagAppOwned()
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

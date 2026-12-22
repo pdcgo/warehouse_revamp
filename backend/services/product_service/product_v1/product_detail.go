@@ -42,7 +42,7 @@ func (s *Service) ProductDetail(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, productNotFound()
 		}
 
 		return nil, dbError(err)

@@ -52,6 +52,8 @@ func TestProductCreate_TrimsThePartAndRefusesABlankOne(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("blank part = %v, want InvalidArgument", codeOf(err))
 	}
+
+	wantRefusal(t, err, "product_code_part_blank")
 }
 
 // A team team_service does not know has no code, so nothing is composed for it — refused, nothing written.
@@ -64,6 +66,10 @@ func TestProductCreate_ATeamWithNoCodeIsRefused(t *testing.T) {
 	}))
 	if codeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("no team code = %v, want FailedPrecondition", codeOf(err))
+	}
+
+	if refusal(t, err).GetTeamHasNoCode().GetTeamId() != noCodeTeam {
+		t.Fatalf("refusal %v, want team_has_no_code naming team %d", refusal(t, err), noCodeTeam)
 	}
 
 	var count int64
@@ -134,6 +140,8 @@ func TestProductCreate_DuplicateCodeRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "product_code_taken")
 }
 
 // An ARCHIVED product keeps its code (a-used-product-is-archived-never-deleted), so its part cannot be re-used: the

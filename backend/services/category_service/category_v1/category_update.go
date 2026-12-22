@@ -24,7 +24,7 @@ func (s *Service) CategoryUpdate(
 
 	// Self-parent is an argument error — reject it before touching the database.
 	if req.Msg.ParentId != nil && req.Msg.GetParentId() == categoryID {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errSelfParent)
+		return nil, selfParent(categoryID)
 	}
 
 	updates := map[string]any{}
@@ -76,11 +76,11 @@ func (s *Service) CategoryUpdate(
 	if err != nil {
 		switch {
 		case errors.Is(err, errCategoryMissing):
-			return nil, notFound()
+			return nil, categoryNotFound()
 		case errors.Is(err, errParentMissing):
-			return nil, connect.NewError(connect.CodeInvalidArgument, errParentMissing)
+			return nil, parentNotFound(req.Msg.GetParentId())
 		case errors.Is(err, errParentDeleted):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errParentDeleted)
+			return nil, parentDeleted(req.Msg.GetParentId())
 		}
 
 		return nil, dbError(err)

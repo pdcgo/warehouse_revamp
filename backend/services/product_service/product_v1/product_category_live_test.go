@@ -17,7 +17,7 @@ import (
 
 // A PRODUCT IS NEVER FILED ON A DELETED CATEGORY (a-category-holding-products-is-not-deleted, backlog #318): a create, or
 // an edit that MOVES a product, asks the category reader and refuses a deleted (or unknown) category — FailedPrecondition
-// carrying a ProductCategoryDeleted detail the form recognises. The category the product already has is not a move, and
+// carrying ProductServiceError.category_deleted, which the form recognises. The category the product already has is not a move, and
 // is not asked. The real reader, its lock and the race with CategoryDelete are cmd/app_development's
 // (product_category_live_test.go, category_delete_race_test.go).
 
@@ -54,8 +54,13 @@ func requireCategoryGone(t *testing.T, err error, categoryID uint64) {
 			continue
 		}
 
-		gone, ok := msg.(*productv1.ProductCategoryDeleted)
+		typed, ok := msg.(*productv1.ProductServiceError)
 		if ok {
+			gone := typed.GetCategoryDeleted()
+			if gone == nil {
+				t.Fatalf("detail is %v, want category_deleted", typed)
+			}
+
 			if gone.GetCategoryId() != categoryID {
 				t.Fatalf("detail names category %d, want %d", gone.GetCategoryId(), categoryID)
 			}
@@ -64,7 +69,7 @@ func requireCategoryGone(t *testing.T, err error, categoryID uint64) {
 		}
 	}
 
-	t.Fatalf("err %v carries no ProductCategoryDeleted detail", err)
+	t.Fatalf("err %v carries no ProductServiceError detail", err)
 }
 
 func countProducts(t *testing.T, db *gorm.DB, teamID uint64) int64 {

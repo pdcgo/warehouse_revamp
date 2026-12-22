@@ -314,7 +314,7 @@ export const ARefusalAfterTheReadIsAToast: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
 
-    await toastSays(/still holds products \(2\)/);
+    await toastSays(/This category still holds 2 products — file them under another category first\./);
     await expect(canvas.getByTestId("category-row-86")).toBeVisible();
     await waitFor(() => expect(canvas.getByTestId("category-products-86")).toHaveTextContent("2"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

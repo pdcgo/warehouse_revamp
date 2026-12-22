@@ -1,0 +1,33 @@
+// WHAT A SERVICE'S TYPED REFUSAL SAYS (each-service-declares-its-refusals-as-one-error-oneof) — the readers `rpcError`
+// asks before it falls back to the server's own text. Each service declares its refusals as ONE `<Service>Error
+// { oneof err }` in its proto and sends it as the Connect error's detail; its reader here finds that detail and says the
+// case from `serviceError.<service>.<case>` in en.json / id.json, filled from the case's fields.
+//
+// Adding a service: a `<service>.ts` beside product.ts (its `findDetails(<Service>ErrorSchema)` and one `switch` arm
+// per case, ending `default: return unhandledCase(e)` so TypeScript refuses a case left out), and its reader in READERS.
+// The how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request.
+//
+// A screen that ACTS on a refusal (says it under a field, re-reads a list) decodes the wrapper itself — as
+// features/products/queries.ts `categoryDeletedOf` does — and still lets rpcError say every other case.
+
+import type { ConnectError } from "@connectrpc/connect";
+
+import { categoryRefusal } from "./category";
+import { productRefusal } from "./product";
+
+/** One service's reader: the sentence for its typed refusal, or undefined when `err` carries none of its cases. */
+type Reader = (err: ConnectError) => string | undefined;
+
+const READERS: Reader[] = [productRefusal, categoryRefusal];
+
+/** The sentence for the typed refusal `err` carries, or undefined when it carries none a reader knows. */
+export function typedRefusal(err: ConnectError): string | undefined {
+  for (const read of READERS) {
+    const said = read(err);
+    if (said !== undefined) {
+      return said;
+    }
+  }
+
+  return undefined;
+}

@@ -37,9 +37,9 @@ func (s *Service) CategoryCreate(
 	if err != nil {
 		switch {
 		case errors.Is(err, errParentMissing):
-			return nil, connect.NewError(connect.CodeInvalidArgument, errParentMissing)
+			return nil, parentNotFound(*category.ParentID)
 		case errors.Is(err, errParentDeleted):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errParentDeleted)
+			return nil, parentDeleted(*category.ParentID)
 		}
 
 		return nil, dbError(err)

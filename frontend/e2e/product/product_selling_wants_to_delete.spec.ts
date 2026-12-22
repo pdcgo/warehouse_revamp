@@ -203,6 +203,28 @@ test.describe(`selling:owner wants to remove a product made by mistake (${CASE})
       await expect.soft(page.getByTestId("product-detail-error"), "its page: not found").toBeVisible();
     });
 
+    // A typed refusal said in the person's language (each-service-declares-its-refusals-as-one-error-oneof, #526): the
+    // deleted product's ProductDetail answers ProductServiceError.productNotFound, and its page says that case from
+    // serviceError.product.productNotFound — in English, then in Indonesian — never the server's "product not found".
+    await test.step("regression: its page says the typed refusal in the person's words — English, then Indonesian", async () => {
+      const after = await detail(token, p.id);
+      const typed = ((after.json.details ?? []) as { type?: string; debug?: unknown }[]).filter(
+        (d) => d.type === "warehouse.product.v1.ProductServiceError",
+      );
+      expect(typed.map((d) => d.debug), JSON.stringify(after.json)).toEqual([{ productNotFound: {} }]);
+
+      const said = page.getByTestId("product-detail-error");
+      await expect(said).toHaveText("This product was not found — it may have been deleted.");
+
+      await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", "id");
+      await expect(said).toHaveText("Produk ini tidak ditemukan — mungkin sudah dihapus.");
+
+      // Back to English for the steps after (they read the English screen).
+      await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "en"));
+    });
+
     // Given 27's then (unittest, TestCatalogueAcceptance_27_ADeletedProductsCodeIsFree) — read here as well.
     await test.step("then: its code can be used again", async () => {
       // A new product on the form with the same part.

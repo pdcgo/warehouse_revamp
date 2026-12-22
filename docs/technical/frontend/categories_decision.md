@@ -255,3 +255,5 @@ sentence as it shows a duplicate name. Proved in
 `category_v1/parent_hold_race_test.go`, 2 lock mutations killed); tests `category_v1/parent_hold_test.go`, stories
 *Pages/Categories/Categories/Create* › *Parent deleted since the read* and *…/Actions* › *Move — target deleted since
 the read* (the re-read's mutation killed).
+
+🔄 *(2026-12-22, backlog #526)* The deleted-category refusal's detail is now `ProductServiceError`'s `category_deleted` case ([each-service-declares-its-refusals-as-one-error-oneof](../architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof)) — the standalone `ProductCategoryDeleted` message is folded in. The code, the sentence and what the product form says under Kategori are unchanged; `categoryDeletedOf` reads the new case.

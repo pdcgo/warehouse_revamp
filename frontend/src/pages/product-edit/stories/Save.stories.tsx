@@ -234,7 +234,7 @@ export const AUsedProductsCodeIsFixed: Story = {
     await retype(canvas.getByTestId("product-edit-sku"), "ANG-001-B");
     await userEvent.click(canvas.getByTestId("product-edit-save"));
 
-    await waitFor(() => expect(canvas.getByTestId("product-edit-error")).toHaveTextContent("its code is fixed"));
+    await waitFor(() => expect(canvas.getByTestId("product-edit-error")).toHaveTextContent("so its code can no longer change"));
     await expect(canvas.queryByTestId("at-products")).toBeNull();
     await expect(liveProducts().find((p) => p.id === 700n)!.productCode).toBe("SL-03-ANG-001");
   },

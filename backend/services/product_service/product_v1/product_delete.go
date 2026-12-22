@@ -43,6 +43,9 @@ func (s *Service) ProductDelete(
 		return nil, connect.NewError(connect.CodeInternal, errNoHistoryReader)
 	}
 
+	// How many bundle lines name the product — set inside the transaction, said in the refusal.
+	var bundled int64
+
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var product product_service_models.Product
 
@@ -69,8 +72,6 @@ func (s *Service) ProductDelete(
 			return errProductHasHistory
 		}
 
-		var bundled int64
-
 		err = tx.Table("bundle_products").Where("product_id = ?", productID).Count(&bundled).Error
 		if err != nil {
 			return err
@@ -85,9 +86,11 @@ func (s *Service) ProductDelete(
 	if err != nil {
 		switch {
 		case errors.Is(err, errProductMissing):
-			return nil, notFound()
-		case errors.Is(err, errProductHasHistory), errors.Is(err, errProductInABundle):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, productNotFound()
+		case errors.Is(err, errProductHasHistory):
+			return nil, productHasHistory(productID)
+		case errors.Is(err, errProductInABundle):
+			return nil, productInABundle(productID, bundled)
 		default:
 			return nil, dbError(err)
 		}

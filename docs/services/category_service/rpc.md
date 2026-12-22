@@ -50,7 +50,7 @@ before it counts, and a product create — or an edit that moves a product to an
 `FOR KEY SHARE` through `category_v1.LockLive` (asked by product_service through
 [product_categories.go](../../../backend/cmd/app_development/product_categories.go), on the write's own transaction).
 A save in flight is waited for and then counted (the delete is refused); a save arriving during the delete waits, then
-finds the category deleted and is refused itself — FailedPrecondition with a `ProductCategoryDeleted` detail, which the
+finds the category deleted and is refused itself — FailedPrecondition with `ProductServiceError.category_deleted` as its detail, which the
 product form says under its Kategori field. A form opened before a delete and saved after it meets the same refusal.
 Proved in [audits/services/category_service/concurrency/CategoryDelete.md](../../../audits/services/category_service/concurrency/CategoryDelete.md)
 (✅ fixed); the product side's flow is [product_service's rpc.md](../product_service/rpc.md#a-product-is-filed-only-on-a-live-category-built-2026-12-08-backlog-318).

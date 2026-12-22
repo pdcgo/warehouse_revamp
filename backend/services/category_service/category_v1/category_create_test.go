@@ -47,6 +47,10 @@ func TestCategoryCreate_BadParentRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad parent code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetParentNotFound().GetParentId() != 9999 {
+		t.Fatalf("refusal %v, want parent_not_found naming parent 9999", refusalOf(t, err))
+	}
 }
 
 // Name is unique among active categories under the same parent (top-level rows share the NULL
@@ -67,6 +71,10 @@ func TestCategoryCreate_DuplicateNameUnderSameParentRejected(t *testing.T) {
 	_, err = svc.CategoryCreate(context.Background(), req())
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate name code = %v, want AlreadyExists", connect.CodeOf(err))
+	}
+
+	if refusalOf(t, err).GetNameTaken() == nil {
+		t.Fatalf("refusal %v, want name_taken", refusalOf(t, err))
 	}
 }
 

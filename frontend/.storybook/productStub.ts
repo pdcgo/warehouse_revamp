@@ -9,7 +9,7 @@
 //   a correction needs no use  an edit may correct the part only of a product with no history; any other is
 //                              FailedPrecondition. Sending the part it already has is no correction.
 //   a live category only       a create, or an edit MOVING the product, naming a deleted category is FailedPrecondition
-//                              with a ProductCategoryDeleted detail (#318); the category it already has is no move.
+//                              with ProductServiceError.categoryDeleted (#318); the category it already has is no move.
 //   archive keeps the code     ProductArchive marks the row; ProductDetail still answers it (the page says
 //                              "archived" and offers Unarchive), ProductByIds resolves it; Unarchive cannot collide.
 //
@@ -28,7 +28,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { BatchOrigin, MovementKind, StockChangeType } from "../src/gen/warehouse/inventory/v1/inventory_pb";
-import { ProductByIdsDataType, ProductCategoryDeletedSchema, ProductDivision, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
+import { ProductByIdsDataType, ProductDivision, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { SAMPLE_LOST_WAREHOUSE, SAMPLE_PRODUCTS, SAMPLE_SELLER } from "../src/features/analytic/sample";
 import { divisionsOf } from "../src/features/products/division";
@@ -36,6 +36,7 @@ import { addDays, jakartaDayOfUnix } from "../src/lib/jakartaDay";
 import { productBatches, products as productFixtures, teams as teamFixtures, warehouseStock } from "./fixtures";
 import { isEmptied, priceLogsOf, priceNow } from "./batchPriceScenario";
 import { filedProductsFrom, isLiveCategory, subtreeOf } from "./categoryStub";
+import { productRefusal } from "./refusalStub";
 import {
   discoverHistoryCalls,
   discoverStockCalls,
@@ -337,7 +338,7 @@ const matches = (q: string | undefined, ...fields: string[]) => {
 
 function find(teamId: bigint, productId: bigint): ProductRow {
   const row = rows.find((r) => r.id === productId && r.teamId === teamId);
-  if (!row) throw new ConnectError("product not found", Code.NotFound);
+  if (!row) throw productRefusal("product not found", Code.NotFound, { case: "productNotFound", value: {} });
   return row;
 }
 
@@ -377,23 +378,22 @@ function composeCode(teamId: bigint, part: string): string {
 // One code per row, over EVERY row — an archived product keeps its code.
 function requireFreeCode(productCode: string, self?: bigint) {
   if (rows.some((r) => r.productCode === productCode && r.id !== self)) {
-    throw new ConnectError(
+    throw productRefusal(
       "a product with this product code already exists — an archived one keeps its code, so check the archive too",
       Code.AlreadyExists,
+      { case: "productCodeTaken", value: {} },
     );
   }
 }
 
 // A product is filed only on a LIVE category (a-category-holding-products-is-not-deleted, #318): a create, or an edit that
-// moves the product, naming a deleted one is refused with a ProductCategoryDeleted detail, as product_service refuses it.
+// moves the product, naming a deleted one is refused with ProductServiceError.categoryDeleted, as product_service refuses it.
 function requireLiveCategory(categoryId: bigint) {
   if (categoryId !== 0n && !isLiveCategory(categoryId)) {
-    throw new ConnectError(
-      `this category was deleted — pick another (category ${categoryId})`,
-      Code.FailedPrecondition,
-      undefined,
-      [{ desc: ProductCategoryDeletedSchema, value: { categoryId } }],
-    );
+    throw productRefusal(`this category was deleted — pick another (category ${categoryId})`, Code.FailedPrecondition, {
+      case: "categoryDeleted",
+      value: { categoryId },
+    });
   }
 }
 
@@ -532,7 +532,11 @@ export const productService = {
       (lock !== ProductLockFilter.UNSPECIFIED && lock !== ProductLockFilter.CLOSED && lock !== ProductLockFilter.ORDERABLE) ||
       (req.filter?.stockAgeMinDays ?? 0) > 0
     ) {
-      throw new ConnectError("the lock's ways, the lock-now and the stock-age filters narrow a team's own product list only", Code.InvalidArgument);
+      throw productRefusal(
+        "the lock's ways, the lock-now and the stock-age filters narrow a team's own product list only",
+        Code.InvalidArgument,
+        { case: "listOnlyFilter", value: {} },
+      );
     }
 
     return paged(
@@ -652,9 +656,10 @@ export const productService = {
     // THE RISET SWITCH (a-research-team-marks-its-research-products): a CHANGE is refused unless the product's team is a
     // research team now — the mark it has already asks nothing, as product_update.go. Refused before anything lands.
     if (req.research !== undefined && req.research !== (row.research ?? false) && !isResearchTeam(row.teamId)) {
-      throw new ConnectError(
+      throw productRefusal(
         "this team is not a research team — only a research team's products can be marked Riset",
         Code.FailedPrecondition,
+        { case: "notAResearchTeam", value: { teamId: row.teamId } },
       );
     }
     // A correction of the code: only while the product has no history, and refused before anything else lands.
@@ -665,9 +670,10 @@ export const productService = {
     if (req.categoryId !== undefined && req.categoryId !== row.categoryId) requireLiveCategory(req.categoryId);
     if (productCode !== row.productCode) {
       if (!neverUsed.has(row.id)) {
-        throw new ConnectError(
+        throw productRefusal(
           "this product has a history — a stock movement, an order line or a restock line — so its code is fixed",
           Code.FailedPrecondition,
+          { case: "productCodeFixed", value: { productId: row.id } },
         );
       }
       requireFreeCode(productCode, row.id);
@@ -698,9 +704,10 @@ export const productService = {
   productDelete: (req: { teamId: bigint; productId: bigint }) => {
     const row = find(req.teamId, req.productId);
     if (!neverUsed.has(row.id)) {
-      throw new ConnectError(
+      throw productRefusal(
         "this product has a history — a stock movement, an order line or a restock line — so it cannot be deleted: archive it instead",
         Code.FailedPrecondition,
+        { case: "productHasHistory", value: { productId: row.id } },
       );
     }
     rows = rows.filter((r) => r !== row);

@@ -636,6 +636,14 @@ command — no publish step in the middle of the design loop.
     stamp — exactly the drift CI checks for. **A generator and the runtime it generates against must
     be the same version**, which is what pinning them as dependencies enforces.
 
+**A refusal is typed** ([each-service-declares-its-refusals-as-one-error-oneof](docs/technical/architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof)).
+Every service declares the refusals a person can meet (InvalidArgument, FailedPrecondition, NotFound, AlreadyExists,
+Aborted, OutOfRange, ResourceExhausted) as one `<Service>Error { oneof err }` in its proto, and sends each through
+its error helper in `refusals.go` — `san_refusal.New`: the code as before, the English sentence as the message, the
+wrapper as the detail; the frontend says the case in id / en. A fault (Internal, Unavailable, …) stays a bare
+`connect.NewError`. `san_refusal`'s guard test fails a bare `connect.NewError` with a refusal code in every service on
+its list. How to add one: [How does a service refuse a request?](docs/faq/contract.md#how-does-a-service-refuse-a-request).
+
 `HelloService` is scaffolding — it exists only to prove the pipeline works end to end. Delete
 it once a real domain service replaces it.
 

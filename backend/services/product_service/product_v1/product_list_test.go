@@ -450,5 +450,7 @@ func TestProductList_RefusesDiscoversLockValues(t *testing.T) {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("ProductList with %v: %v, want InvalidArgument", lock, err)
 		}
+
+		wantRefusal(t, err, "discover_only_filter")
 	}
 }

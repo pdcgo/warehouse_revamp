@@ -12,8 +12,13 @@ import { asRoot, call, root } from "../shared/metric_ground";
 // write, and CategoryDelete takes that row FOR UPDATE before it counts its sub-categories — so a parent DELETED (before
 // the call, or by a delete it waited for) is refused with FailedPrecondition *the parent category was deleted — pick
 // another*; an id that never was a category stays InvalidArgument *parent category not found*. On Kategori
-// (/categories, root's) the dialogs show the server's sentence (create-category-error / move-category-error), and the
+// (/categories, root's) the dialogs say the refusal (create-category-error / move-category-error), and the
 // page re-reads the tree on a REFUSED save, so the deleted parent leaves the tree and the pickers.
+//
+// Since #526 (each-service-declares-its-refusals-as-one-error-oneof) every refusal also carries ONE CategoryServiceError
+// detail — its case and facts are checked on the wire — and the dialogs say the CASE in the person's language
+// (serviceError.category.parentDeleted, *The parent category was deleted — pick another.*), no longer the server's English
+// sentence, which stays the error's message for the logs.
 //
 // No acceptance row covers category create / move (docs/acceptances/product has no category givens), so every check is a
 // `regression:` step. The race itself (a create / move and a delete at the same second) is the Go raceaudit set in
@@ -37,6 +42,10 @@ const CREATE = "/warehouse.category.v1.CategoryService/CategoryCreate";
 const UPDATE = "/warehouse.category.v1.CategoryService/CategoryUpdate";
 
 const PARENT_DELETED = "the parent category was deleted — pick another";
+// What the dialog says for that case (en, the e2e browser's language) — capitalised and ended, so it cannot be the
+// server's sentence above.
+const PARENT_DELETED_SAID = "The parent category was deleted — pick another.";
+const DETAIL_TYPE = "warehouse.category.v1.CategoryServiceError";
 
 const name = (part: string) => `E2E CatUnder ${part} ${SUFFIX}`;
 
@@ -62,10 +71,23 @@ async function raw(token: string, method: string, body: unknown): Promise<{ stat
   return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
-function expectRefused(res: { status: number; body: Record<string, unknown> }, code: string, words: string, what: string) {
+// A refusal: its status, its code, the server's sentence (the message, for the logs), and ONE CategoryServiceError
+// detail whose case (read from the detail's protojson `debug`) is exactly `refusal` — the case and its facts.
+function expectRefused(
+  res: { status: number; body: Record<string, unknown> },
+  code: string,
+  words: string,
+  what: string,
+  refusal: Record<string, unknown>,
+) {
   expect(res.status, `${what}: ${JSON.stringify(res.body)}`).toBe(400);
   expect(res.body.code, what).toBe(code);
   expect(String(res.body.message), what).toContain(words);
+  const details = ((res.body.details ?? []) as { type?: string; debug?: Record<string, unknown> }[]).filter(
+    (d) => d.type === DETAIL_TYPE,
+  );
+  expect(details, `${what}: one CategoryServiceError detail — ${JSON.stringify(res.body)}`).toHaveLength(1);
+  expect(details[0].debug, `${what}: its case and facts`).toEqual(refusal);
 }
 
 const category = async (part: string, parentId = "0") =>
@@ -134,9 +156,12 @@ test("root: ＋ Sub-kategori under a parent deleted since the page read is refus
     await page.getByTestId("submit-create-category").filter({ visible: true }).click();
     const res = await answered;
     expect(String(res.request().postDataJSON().parentId), "the dialog sent INDUK as the parent").toBe(ground.induk);
-    expectRefused({ status: res.status(), body: await res.json() }, "failed_precondition", PARENT_DELETED, "CategoryCreate under INDUK");
+    expectRefused({ status: res.status(), body: await res.json() }, "failed_precondition", PARENT_DELETED, "CategoryCreate under INDUK", {
+      parentDeleted: { parentId: ground.induk },
+    });
 
-    await expect(page.getByTestId("create-category-error")).toContainText(PARENT_DELETED);
+    await expect(page.getByTestId("create-category-error")).toHaveText(PARENT_DELETED_SAID);
+    await expect(page.getByTestId("create-category-error"), "the server's English is for the logs").not.toContainText(PARENT_DELETED);
   });
 
   await test.step("regression: the page re-read after the refusal — INDUK's row is gone from the tree", async () => {
@@ -172,9 +197,12 @@ test("root: moving a category under a parent deleted since it was picked is refu
     const sent = res.request().postDataJSON();
     expect(String(sent.categoryId), "the move names PINDAH").toBe(ground.pindah);
     expect(String(sent.parentId), "under TUJUAN").toBe(ground.tujuan);
-    expectRefused({ status: res.status(), body: await res.json() }, "failed_precondition", PARENT_DELETED, "CategoryUpdate PINDAH under TUJUAN");
+    expectRefused({ status: res.status(), body: await res.json() }, "failed_precondition", PARENT_DELETED, "CategoryUpdate PINDAH under TUJUAN", {
+      parentDeleted: { parentId: ground.tujuan },
+    });
 
-    await expect(page.getByTestId("move-category-error")).toContainText(PARENT_DELETED);
+    await expect(page.getByTestId("move-category-error")).toHaveText(PARENT_DELETED_SAID);
+    await expect(page.getByTestId("move-category-error"), "the server's English is for the logs").not.toContainText(PARENT_DELETED);
   });
 
   await test.step("regression: the page re-read — TUJUAN's row is gone, PINDAH stays top-level", async () => {
@@ -189,18 +217,20 @@ test("the wire: create / move under a deleted parent is refused, an unknown pare
 
   await test.step("regression: CategoryCreate under the deleted HAPUS — failed_precondition, nothing written", async () => {
     const refused = await raw(token, "category.v1.CategoryService/CategoryCreate", { name: name("Wire anak"), parentId: ground.hapus });
-    expectRefused(refused, "failed_precondition", PARENT_DELETED, "CategoryCreate under HAPUS");
+    expectRefused(refused, "failed_precondition", PARENT_DELETED, "CategoryCreate under HAPUS", { parentDeleted: { parentId: ground.hapus } });
     expect((await categories()).filter((c) => c.name === name("Wire anak"))).toHaveLength(0);
   });
 
   await test.step("regression: CategoryCreate under an id that never was a category — invalid_argument, parent category not found", async () => {
     const refused = await raw(token, "category.v1.CategoryService/CategoryCreate", { name: name("Wire yatim"), parentId: "987654321987" });
-    expectRefused(refused, "invalid_argument", "parent category not found", "CategoryCreate under an unknown id");
+    expectRefused(refused, "invalid_argument", "parent category not found", "CategoryCreate under an unknown id", {
+      parentNotFound: { parentId: "987654321987" },
+    });
   });
 
   await test.step("regression: CategoryUpdate moving GESER under HAPUS — failed_precondition, it stays top-level; a rename of it still saves", async () => {
     const refused = await raw(token, "category.v1.CategoryService/CategoryUpdate", { categoryId: ground.geser, parentId: ground.hapus });
-    expectRefused(refused, "failed_precondition", PARENT_DELETED, "CategoryUpdate GESER under HAPUS");
+    expectRefused(refused, "failed_precondition", PARENT_DELETED, "CategoryUpdate GESER under HAPUS", { parentDeleted: { parentId: ground.hapus } });
     expect(await parentOf(ground.geser)).toBe("0");
 
     const renamed = await raw(token, "category.v1.CategoryService/CategoryUpdate", { categoryId: ground.geser, name: name("Geser baru") });
@@ -212,6 +242,8 @@ test("the wire: create / move under a deleted parent is refused, an unknown pare
     expect(String(child.category.parentId)).toBe(ground.hidup);
 
     const refused = await raw(token, "category.v1.CategoryService/CategoryDelete", { categoryId: ground.hidup });
-    expectRefused(refused, "failed_precondition", "cannot delete a category that has sub-categories", "CategoryDelete on HIDUP");
+    expectRefused(refused, "failed_precondition", "cannot delete a category that has sub-categories", "CategoryDelete on HIDUP", {
+      hasChildren: { categoryId: ground.hidup, children: 1 },
+    });
   });
 });

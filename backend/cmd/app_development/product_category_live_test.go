@@ -33,8 +33,8 @@ func pclCreate(db *gorm.DB, part string, categoryID uint64) (*productv1.Product,
 	return resp.Msg.GetProduct(), nil
 }
 
-// pclGone fails unless err is the refusal the form recognises: FailedPrecondition, its ProductCategoryDeleted detail
-// naming the category.
+// pclGone fails unless err is the refusal the form recognises: FailedPrecondition, its ProductServiceError detail
+// (category_deleted) naming the category.
 func pclGone(t *testing.T, what string, err error, categoryID uint64) {
 	t.Helper()
 
@@ -53,13 +53,13 @@ func pclGone(t *testing.T, what string, err error, categoryID uint64) {
 			continue
 		}
 
-		gone, isGone := msg.(*productv1.ProductCategoryDeleted)
-		if isGone && gone.GetCategoryId() == categoryID {
+		typed, isTyped := msg.(*productv1.ProductServiceError)
+		if isTyped && typed.GetCategoryDeleted() != nil && typed.GetCategoryDeleted().GetCategoryId() == categoryID {
 			return
 		}
 	}
 
-	t.Fatalf("%s = %v, want a ProductCategoryDeleted detail naming category %d", what, err, categoryID)
+	t.Fatalf("%s = %v, want a ProductServiceError.category_deleted detail naming category %d", what, err, categoryID)
 }
 
 func TestProductCategoryTree_AProductIsFiledOnlyOnALiveCategory(t *testing.T) {

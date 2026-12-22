@@ -2,7 +2,6 @@ package product_v1
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -27,7 +26,7 @@ func (s *Service) BundleCreate(
 
 	name := strings.TrimSpace(req.Msg.GetName())
 	if name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a bundle needs a name"))
+		return nil, bundleNameEmpty()
 	}
 
 	bundle := product_service_models.Bundle{

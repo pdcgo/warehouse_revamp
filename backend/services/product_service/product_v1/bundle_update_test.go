@@ -117,6 +117,12 @@ func TestBundleUpdate_RefusesAddingAnUnavailableProduct(t *testing.T) {
 		_, err := svc.BundleUpdate(ctx, update(b.GetId(), "Paket", ls))
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: err = %v, want InvalidArgument", name, err)
+
+			continue
+		}
+
+		if refusal(t, err).GetErr() == nil {
+			t.Errorf("%s: %v sets no case", name, err)
 		}
 	}
 
@@ -140,4 +146,6 @@ func TestBundleUpdate_AnotherTeamsIsNotFound(t *testing.T) {
 	if codeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v, want NotFound", err)
 	}
+
+	wantRefusal(t, err, "bundle_not_found")
 }

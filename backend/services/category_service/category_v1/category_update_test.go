@@ -65,6 +65,10 @@ func TestCategoryUpdate_SelfParentRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("self-parent code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetSelfParent().GetCategoryId() != id {
+		t.Fatalf("refusal %v, want self_parent naming category %d", refusalOf(t, err), id)
+	}
 }
 
 func TestCategoryUpdate_BadParentRejected(t *testing.T) {
@@ -79,6 +83,10 @@ func TestCategoryUpdate_BadParentRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad parent code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetParentNotFound().GetParentId() != 9999 {
+		t.Fatalf("refusal %v, want parent_not_found naming parent 9999", refusalOf(t, err))
+	}
 }
 
 func TestCategoryUpdate_UnknownIsNotFound(t *testing.T) {
@@ -90,5 +98,9 @@ func TestCategoryUpdate_UnknownIsNotFound(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
+	}
+
+	if refusalOf(t, err).GetCategoryNotFound() == nil {
+		t.Fatalf("refusal %v, want category_not_found", refusalOf(t, err))
 	}
 }

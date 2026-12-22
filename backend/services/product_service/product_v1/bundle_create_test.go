@@ -87,11 +87,37 @@ func TestBundleCreate_RefusesBadLines(t *testing.T) {
 		"a product that does not exist": lines(999999, 1),
 	}
 
+	// Each said as its own case; the twice and the archived name the product (the sentence has no form at hand).
+	wantCase := map[string]string{
+		"a product twice":               "bundle_product_twice",
+		"an archived product":           "bundle_product_archived",
+		"another team's locked product": "bundle_product_locked",
+		"a product that does not exist": "bundle_product_missing",
+	}
+
 	for name, ls := range cases {
 		_, err := svc.BundleCreate(ctx, connect.NewRequest(&productv1.BundleCreateRequest{TeamId: melati, Name: "X", Lines: ls}))
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: err = %v, want InvalidArgument", name, err)
+
+			continue
 		}
+
+		wantRefusal(t, err, wantCase[name])
+	}
+
+	_, err := svc.BundleCreate(ctx, connect.NewRequest(&productv1.BundleCreateRequest{TeamId: melati, Name: "X", Lines: cases["a product twice"]}))
+
+	twice := refusal(t, err).GetBundleProductTwice()
+	if twice.GetProductId() != beras || twice.GetProductName() != "Beras" {
+		t.Errorf("twice = %v, want Beras (%d) named", twice, beras)
+	}
+
+	_, err = svc.BundleCreate(ctx, connect.NewRequest(&productv1.BundleCreateRequest{TeamId: melati, Name: "X", Lines: cases["another team's locked product"]}))
+
+	locked := refusal(t, err).GetBundleProductLocked()
+	if locked.GetProductId() != theirsLocked || locked.GetProductName() != "Kenanga Locked" {
+		t.Errorf("locked = %v, want Kenanga Locked (%d) named", locked, theirsLocked)
 	}
 
 	var count int64
@@ -125,6 +151,8 @@ func TestBundleCreate_RefusesABlankName(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "bundle_name_empty")
 }
 
 // The creator is who may change a bundle later, so a create with nobody signed in is refused, not recorded as nobody's.

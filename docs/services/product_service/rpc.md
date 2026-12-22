@@ -606,7 +606,7 @@ a form opened before a category was deleted, or saved while the delete ran, can 
 | --- | --- |
 | asked | a create always; an edit only when `category_id` is sent AND differs from the product's — the category it already has is not a move (the form always sends it), so a product left on a category deleted before deletes were refused still saves its name |
 | the lock | `SELECT id FROM categories WHERE id = ? AND NOT deleted LIMIT 1 FOR KEY SHARE`, held until the write commits; `CategoryDelete` takes the row `FOR UPDATE` before it counts, so the two serialise ([audit](../../../audits/services/category_service/concurrency/CategoryDelete.md)). KEY SHARE never waits on a rename or a move of the category, nor on another product save |
-| refusal | FailedPrecondition — *this category was deleted — pick another (category N)* — with a `ProductCategoryDeleted` detail; the product form says it under Kategori (*Kategori ini sudah dihapus — pilih kategori lain*), holds Save until another category is picked, and re-reads the category list |
+| refusal | FailedPrecondition — *this category was deleted — pick another (category N)* — with `ProductServiceError.category_deleted` as its detail; the product form says it under Kategori (*Kategori ini sudah dihapus — pilih kategori lain*), holds Save until another category is picked, and re-reads the category list |
 | without the reader | Unavailable — a service built with no `CategoryTree` files nothing anywhere (an edit not touching the category still saves) |
 | category 0 | not asked: the request's validation refuses it on the wire |
 | tests | `product_v1/product_category_live_test.go` (refused create / move with the detail, nothing written; a live one asked; its own category not asked; no reader), `category_v1/lock_live_test.go` (live / deleted / unknown), `cmd/app_development/product_category_live_test.go` (the real seam), `category_delete_race_test.go` (`-tags raceaudit`, both orders — 2 mutations killed) |
@@ -622,7 +622,7 @@ sequenceDiagram
     P->>C: is the category live?
     C->>DB: SELECT … FOR KEY SHARE — waits while a delete of it is in flight
     alt deleted, or no such category
-        P-->>F: FailedPrecondition + ProductCategoryDeleted
+        P-->>F: FailedPrecondition + ProductServiceError.category_deleted
         Note over F: said under Kategori, Save held until another is picked
     else live
         P->>DB: INSERT or UPDATE products, COMMIT — the category stays held until here

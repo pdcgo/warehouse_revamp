@@ -203,13 +203,13 @@ func (s *Service) ProductUpdate(
 		case errors.As(err, &connectErr):
 			return nil, connectErr
 		case errors.Is(err, errProductMissing):
-			return nil, notFound()
+			return nil, productNotFound()
 		case errors.Is(err, errCodeFixedByHistory):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, productCodeFixed(productID)
 		case errors.Is(err, errNoHistoryReader):
 			return nil, connect.NewError(connect.CodeInternal, err)
 		case errors.Is(err, errNotAResearchTeam):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, notAResearchTeam(teamID)
 		case errors.Is(err, errNoTeamMarks):
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}

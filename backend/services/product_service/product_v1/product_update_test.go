@@ -148,6 +148,10 @@ func TestProductUpdate_RefusesACodeCorrectionOnceUsed(t *testing.T) {
 		t.Fatalf("correction of a used product = %v, want FailedPrecondition", codeOf(err))
 	}
 
+	if refusal(t, err).GetProductCodeFixed().GetProductId() != id {
+		t.Fatalf("refusal %v, want product_code_fixed naming product %d", refusal(t, err), id)
+	}
+
 	detail := productDetail(t, svc, 2, id)
 	if detail.GetProductCode() != "T2-SHOE-42" || detail.GetName() != "Widget" {
 		t.Fatalf("after a refused correction: code %q name %q, want T2-SHOE-42 / Widget", detail.GetProductCode(), detail.GetName())

@@ -58,6 +58,11 @@ func TestCategoryDelete_WithChildrenRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("delete-with-children code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	children := refusalOf(t, err).GetHasChildren()
+	if children.GetCategoryId() != parent || children.GetChildren() != 1 {
+		t.Fatalf("refusal %v, want has_children naming category %d and 1 sub-category", refusalOf(t, err), parent)
+	}
 }
 
 func TestCategoryDelete_UnknownIsNotFound(t *testing.T) {
@@ -69,6 +74,10 @@ func TestCategoryDelete_UnknownIsNotFound(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
+	}
+
+	if refusalOf(t, err).GetCategoryNotFound() == nil {
+		t.Fatalf("refusal %v, want category_not_found", refusalOf(t, err))
 	}
 }
 
@@ -105,6 +114,11 @@ func TestCategoryDelete_HoldingLiveProductsRefused(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition (%v)", connect.CodeOf(err), err)
+	}
+
+	holds := refusalOf(t, err).GetHasProducts()
+	if holds.GetCategoryId() != leaf || holds.GetProducts() != 3 {
+		t.Fatalf("refusal %v, want has_products naming category %d and 3 products", refusalOf(t, err), leaf)
 	}
 
 	if !strings.Contains(err.Error(), "still holds products (3)") {

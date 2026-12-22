@@ -16,7 +16,8 @@ import {
   type WarehouseProductSearchItem,
   type WarehouseProductSearchResponse,
 } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { ProductCategoryDeletedSchema, ProductListDataType, ProductLockFilter, ProductRowSort, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
+import { ProductListDataType, ProductLockFilter, ProductRowSort, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
+import { ProductServiceErrorSchema } from "../../gen/warehouse/product/v1/product_error_pb";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { teamsByIdsQuery } from "../teams/queries";
 import {
@@ -1036,7 +1037,7 @@ export function useProductDailyMoves(args: { teamId: bigint | undefined; product
 export const SAVE_PRODUCT = ["products", "write", "save"] as const;
 
 // A CATEGORY DELETED SINCE THE FORM OPENED (a-category-holding-products-is-not-deleted, #318): a create, or an edit that
-// moves the product, naming a category that was deleted meanwhile is refused with a ProductCategoryDeleted detail. The
+// moves the product, naming a category that was deleted meanwhile is refused with ProductServiceError.categoryDeleted. The
 // category tree is then re-read with the refusal, so every open picker drops the deleted node — the form says the
 // refusal under its Kategori field (`categoryDeletedOf`), and the person picks another from a list that no longer has it.
 export function useSaveProduct() {
@@ -1062,12 +1063,13 @@ export function useSaveProduct() {
   });
 }
 
-/** The category a product write was refused for, deleted (or never there) — from its ProductCategoryDeleted detail; null
- * for any other error. */
+/** The category a product write was refused for, deleted (or never there) — from its ProductServiceError's
+ * categoryDeleted case (each-service-declares-its-refusals-as-one-error-oneof); null for any other error. The form acts
+ * on it (says it under Kategori, re-reads the tree), so it decodes the wrapper itself rather than through rpcError. */
 export function categoryDeletedOf(err: unknown): bigint | null {
-  const [gone] = ConnectError.from(err).findDetails(ProductCategoryDeletedSchema);
+  const [refusal] = ConnectError.from(err).findDetails(ProductServiceErrorSchema);
 
-  return gone ? gone.categoryId : null;
+  return refusal?.err.case === "categoryDeleted" ? refusal.err.value.categoryId : null;
 }
 
 // ARCHIVE (a-used-product-is-archived-never-deleted) — any time, even with stock on a shelf: the row keeps its id, its

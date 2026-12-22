@@ -40,7 +40,7 @@ func (s *Service) ProductLogList(
 	}
 
 	if len(owner) == 0 {
-		return nil, notFound()
+		return nil, productNotFound()
 	}
 
 	query := db.

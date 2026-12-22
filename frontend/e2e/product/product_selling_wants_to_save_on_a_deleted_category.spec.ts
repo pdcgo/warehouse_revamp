@@ -7,7 +7,8 @@ import { asRoot, call, root, signInAs } from "../shared/metric_ground";
 // A PRODUCT CANNOT BE FILED ON A DELETED CATEGORY (backlog #318) — a-category-holding-products-is-not-deleted, its
 // 2026-12-08 🔄 ⚠ my-spec line (docs/technical/frontend/categories_decision.md): ProductCreate, and ProductUpdate when it
 // MOVES a product to another category, refuse a category that is deleted or never existed — FailedPrecondition with a
-// ProductCategoryDeleted detail. The product form (/products/new, /products/:id/edit) says it UNDER Kategori
+// ProductServiceError detail whose case is `categoryDeleted` (since #526, each-service-declares-its-refusals-as-one-
+// error-oneof — it was a standalone ProductCategoryDeleted). The product form (/products/new, /products/:id/edit) says it UNDER Kategori
 // (⚠ my spec, as a taken code is said under the code): product-edit-category-gone *This category was deleted — pick
 // another*, the field red, Save disabled, the ready line naming *a category that still exists*
 // (product-edit-missing-categoryGone) until another category is picked; the refusal re-reads the category tree, so the
@@ -38,7 +39,8 @@ const USER = `e2ekgn${SUFFIX}`;
 const PRODUCT_CREATE = "/warehouse.product.v1.ProductService/ProductCreate";
 const PRODUCT_UPDATE = "/warehouse.product.v1.ProductService/ProductUpdate";
 const CATEGORY_LIST = "/warehouse.category.v1.CategoryService/CategoryList";
-const DETAIL_TYPE = "warehouse.product.v1.ProductCategoryDeleted";
+// The service's ONE refusal wrapper (#526): the case rides inside it, read from the detail's `debug` (protojson).
+const DETAIL_TYPE = "warehouse.product.v1.ProductServiceError";
 
 const GONE_LINE = "This category was deleted — pick another";
 const GONE_READY = "a category that still exists";
@@ -70,16 +72,19 @@ async function raw(token: string, method: string, body: unknown): Promise<{ stat
   return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
-// A refusal for a deleted category: 400 failed_precondition, the server's sentence, and the ProductCategoryDeleted detail.
-function expectCategoryDeleted(res: { status: number; body: Record<string, unknown> }, what: string) {
+// A refusal for a deleted category: 400 failed_precondition, the server's sentence (kept for the logs), and ONE
+// ProductServiceError detail carrying the `categoryDeleted` case with the category the write named.
+function expectCategoryDeleted(res: { status: number; body: Record<string, unknown> }, what: string, categoryId: string) {
   expect(res.status, `${what}: ${JSON.stringify(res.body)}`).toBe(400);
   expect(res.body.code, what).toBe("failed_precondition");
   expect(String(res.body.message), what).toContain("this category was deleted — pick another");
-  const details = (res.body.details ?? []) as { type?: string }[];
-  expect(
-    details.map((d) => d.type),
-    `${what}: the ProductCategoryDeleted detail`,
-  ).toContain(DETAIL_TYPE);
+  const details = ((res.body.details ?? []) as { type?: string; debug?: Record<string, unknown> }[]).filter(
+    (d) => d.type === DETAIL_TYPE,
+  );
+  expect(details, `${what}: one ProductServiceError detail — ${JSON.stringify(res.body)}`).toHaveLength(1);
+  expect(details[0].debug, `${what}: its case is categoryDeleted, naming the category`).toEqual({
+    categoryDeleted: { categoryId },
+  });
 }
 
 const category = async (part: string) =>
@@ -187,13 +192,13 @@ test("selling:owner: a category deleted since the form opened is refused under K
   // Elsewhere, after the form read the tree: root deletes HILANG1 (it holds nothing).
   await asRoot("category.v1.CategoryService/CategoryDelete", { categoryId: ground.hilang1 });
 
-  await test.step("regression: Create on the deleted HILANG1 — ProductCreate refused (failed_precondition + ProductCategoryDeleted), said under Kategori, Save off", async () => {
+  await test.step("regression: Create on the deleted HILANG1 — ProductCreate refused (failed_precondition + ProductServiceError.categoryDeleted), said under Kategori, Save off", async () => {
     const answered = page.waitForResponse((r) => r.url().endsWith(PRODUCT_CREATE));
     const reread = page.waitForResponse((r) => r.url().endsWith(CATEGORY_LIST));
     await page.getByTestId("product-edit-save").click();
     const res = await answered;
     expect(res.request().postDataJSON().categoryId, "the form sent HILANG1").toBe(ground.hilang1);
-    expectCategoryDeleted({ status: res.status(), body: await res.json() }, "ProductCreate on HILANG1");
+    expectCategoryDeleted({ status: res.status(), body: await res.json() }, "ProductCreate on HILANG1", ground.hilang1);
     expect((await reread).status(), "the refusal re-reads the category tree").toBe(200);
 
     await expectSaidUnderKategori(page);
@@ -253,7 +258,7 @@ test("selling:owner: moving a product to a category deleted since the form opene
     await page.getByTestId("product-edit-save").click();
     const res = await answered;
     expect(res.request().postDataJSON().categoryId, "the form sent HILANG2").toBe(ground.hilang2);
-    expectCategoryDeleted({ status: res.status(), body: await res.json() }, "ProductUpdate moving to HILANG2");
+    expectCategoryDeleted({ status: res.status(), body: await res.json() }, "ProductUpdate moving to HILANG2", ground.hilang2);
 
     await expectSaidUnderKategori(page);
     await expect(page).toHaveURL(new RegExp(`/products/${p.id}/edit$`));
@@ -286,14 +291,14 @@ test("the wire: create and move onto a deleted or unknown category are refused w
   const token = await root();
   await asRoot("category.v1.CategoryService/CategoryDelete", { categoryId: ground.hilang3 });
 
-  await test.step("regression: ProductCreate on the deleted HILANG3 — failed_precondition + ProductCategoryDeleted, nothing filed", async () => {
+  await test.step("regression: ProductCreate on the deleted HILANG3 — failed_precondition + ProductServiceError.categoryDeleted, nothing filed", async () => {
     const refused = await raw(token, "product.v1.ProductService/ProductCreate", {
       teamId: ground.team,
       productCodePart: "G4",
       name: `E2E CatGone Wire new ${SUFFIX}`,
       categoryId: ground.hilang3,
     });
-    expectCategoryDeleted(refused, "ProductCreate on HILANG3");
+    expectCategoryDeleted(refused, "ProductCreate on HILANG3", ground.hilang3);
 
     // The same code on a live category saves — so the refused one wrote nothing.
     const saved = await call(token, "product.v1.ProductService/ProductCreate", {
@@ -312,7 +317,7 @@ test("the wire: create and move onto a deleted or unknown category are refused w
       name: `E2E CatGone Wire unknown ${SUFFIX}`,
       categoryId: "987654321987",
     });
-    expectCategoryDeleted(refused, "ProductCreate on an unknown category");
+    expectCategoryDeleted(refused, "ProductCreate on an unknown category", "987654321987");
   });
 
   await test.step("regression: ProductUpdate moving a product to HILANG3 — refused, it stays on ASAL", async () => {
@@ -321,7 +326,7 @@ test("the wire: create and move onto a deleted or unknown category are refused w
       productId: ground.wire.id,
       categoryId: ground.hilang3,
     });
-    expectCategoryDeleted(refused, "ProductUpdate to HILANG3");
+    expectCategoryDeleted(refused, "ProductUpdate to HILANG3", ground.hilang3);
     expect(String((await detail(ground.wire.id)).categoryId)).toBe(ground.asal);
   });
 

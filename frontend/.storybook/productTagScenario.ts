@@ -33,6 +33,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { REPRINT_TAG_NAME, REPRINT_TAG_TASK, cleanTagName, tagNameKey } from "../src/features/products/tags/productTags";
 import { ProductTagType } from "../src/gen/warehouse/product/v1/product_tag_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
+import { productRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 
 /** The seed's tag ids — the accepted #141 prototype's. */
@@ -183,21 +184,24 @@ export function refuseUnlessProductTagRole(admin: boolean) {
 
 function tagById(tagId: bigint): TagRow {
   const tag = tags.find((t) => t.id === tagId);
-  if (!tag) throw new ConnectError("product tag not found", Code.NotFound);
+  if (!tag) throw productRefusal("product tag not found", Code.NotFound, { case: "tagNotFound", value: {} });
 
   return tag;
 }
 
 function refuseAppTag(tag: TagRow) {
   if (tag.appTask !== "") {
-    throw new ConnectError("the app's own tag is put on and taken off by the app alone", Code.FailedPrecondition);
+    throw productRefusal("the app's own tag is put on and taken off by the app alone", Code.FailedPrecondition, {
+      case: "tagAppOwned",
+      value: {},
+    });
   }
 }
 
 /** Makes a tag — or answers the one that already carries the name, whatever its case or type (never a twin). */
 export function createProductTag(name: string, type: ProductTagType, teamId?: bigint) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw productRefusal("a tag needs a name", Code.InvalidArgument, { case: "tagNameEmpty", value: {} });
 
   productTagScenario.calls.push(
     type === ProductTagType.SYSTEM ? { rpc: "ProductTagSystemCreate", name: clean } : { rpc: "ProductTagCreate", teamId: teamId ?? 0n, name: clean },
@@ -214,14 +218,14 @@ export function createProductTag(name: string, type: ProductTagType, teamId?: bi
 
 export function renameProductTag(tagId: bigint, name: string) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw productRefusal("a tag needs a name", Code.InvalidArgument, { case: "tagNameEmpty", value: {} });
 
   productTagScenario.calls.push({ rpc: "ProductTagRename", tagId, name: clean });
 
   const tag = tagById(tagId);
   refuseAppTag(tag);
   if (tags.some((other) => other.id !== tagId && tagNameKey(other.name) === tagNameKey(clean))) {
-    throw new ConnectError("another product tag already carries this name", Code.AlreadyExists);
+    throw productRefusal("another product tag already carries this name", Code.AlreadyExists, { case: "tagNameTaken", value: {} });
   }
   tag.name = clean;
 
@@ -256,7 +260,10 @@ export function setProductTag(productId: bigint, tagId: bigint, admin: boolean, 
     throw new ConnectError("a system tag is put on and taken off only by an admin", Code.PermissionDenied);
   }
   if (admin && tag.type !== ProductTagType.SYSTEM) {
-    throw new ConnectError("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument);
+    throw productRefusal("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument, {
+      case: "tagNotSystem",
+      value: {},
+    });
   }
   if (admin) refuseAppTag(tag);
 

@@ -3,12 +3,10 @@ package product_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
-	productv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_service_models"
 )
 
@@ -19,8 +17,9 @@ import (
 // and counted, a save arriving during the delete waits and then meets this refusal. A form opened before the category
 // was deleted meets it the same way, minutes later.
 
-// errCategoryGone is the refusal's sentence — FailedPrecondition, carrying a ProductCategoryDeleted detail the form
-// recognises, so it can say it under its category field in the person's language.
+// errCategoryGone is the refusal's sentence — FailedPrecondition, carrying ProductServiceError.category_deleted
+// (categoryDeleted, refusals.go), which the form recognises, so it can say it under its category field in the person's
+// language.
 var errCategoryGone = errors.New("this category was deleted — pick another")
 
 // errNoCategoryCheck is a service built without its category reader: it cannot tell a live category from a deleted one,
@@ -44,7 +43,7 @@ func (s *Service) fileOnLiveCategory(ctx context.Context, tx *gorm.DB, categoryI
 	}
 
 	if !live {
-		return categoryGoneAnswer(categoryID)
+		return categoryDeleted(categoryID)
 	}
 
 	return nil
@@ -71,17 +70,4 @@ func (s *Service) refileOnLiveCategory(ctx context.Context, tx *gorm.DB, teamID,
 	}
 
 	return s.fileOnLiveCategory(ctx, tx, categoryID)
-}
-
-// categoryGoneAnswer is the FailedPrecondition a deleted (or unknown) category answers, its ProductCategoryDeleted detail
-// naming the category refused.
-func categoryGoneAnswer(categoryID uint64) error {
-	out := connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w (category %d)", errCategoryGone, categoryID))
-
-	detail, detailErr := connect.NewErrorDetail(&productv1.ProductCategoryDeleted{CategoryId: categoryID})
-	if detailErr == nil {
-		out.AddDetail(detail)
-	}
-
-	return out
 }

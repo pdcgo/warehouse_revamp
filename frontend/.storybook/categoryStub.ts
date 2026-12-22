@@ -20,9 +20,10 @@
 // WRITEABLE: a category added in one step is in the tree in the next. Module state survives between stories in one
 // tab — preview.tsx calls `resetCategoryStub()` in its `beforeEach`.
 
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 
 import { categories as categoryFixtures } from "./fixtures";
+import { categoryRefusal } from "./refusalStub";
 
 interface CategoryRow {
   id: bigint;
@@ -96,7 +97,7 @@ const wire = (r: CategoryRow) => ({ id: r.id, name: r.name, parentId: r.parentId
 
 function find(id: bigint): CategoryRow {
   const row = live().find((r) => r.id === id);
-  if (!row) throw new ConnectError("category not found", Code.NotFound);
+  if (!row) throw categoryRefusal("category not found", Code.NotFound, { case: "categoryNotFound", value: {} });
   return row;
 }
 
@@ -105,17 +106,20 @@ function requireParent(parentId: bigint) {
 
   const row = rows.find((r) => r.id === parentId);
   if (!row) {
-    throw new ConnectError("parent category not found", Code.InvalidArgument);
+    throw categoryRefusal("parent category not found", Code.InvalidArgument, { case: "parentNotFound", value: { parentId } });
   }
 
   if (row.deleted) {
-    throw new ConnectError("the parent category was deleted — pick another", Code.FailedPrecondition);
+    throw categoryRefusal("the parent category was deleted — pick another", Code.FailedPrecondition, {
+      case: "parentDeleted",
+      value: { parentId },
+    });
   }
 }
 
 function requireUniqueName(name: string, parentId: bigint, self?: bigint) {
   if (live().some((r) => r.id !== self && r.parentId === parentId && r.name === name)) {
-    throw new ConnectError("a category with this name already exists under that parent", Code.AlreadyExists);
+    throw categoryRefusal("a category with this name already exists under that parent", Code.AlreadyExists, { case: "nameTaken", value: {} });
   }
 }
 
@@ -136,7 +140,10 @@ export const categoryService = {
 
   categoryUpdate: (req: { categoryId: bigint; name?: string; parentId?: bigint }) => {
     if (req.parentId !== undefined && req.parentId === req.categoryId) {
-      throw new ConnectError("a category cannot be its own parent", Code.InvalidArgument);
+      throw categoryRefusal("a category cannot be its own parent", Code.InvalidArgument, {
+        case: "selfParent",
+        value: { categoryId: req.categoryId },
+      });
     }
 
     const row = find(req.categoryId);
@@ -151,15 +158,20 @@ export const categoryService = {
 
   categoryDelete: (req: { categoryId: bigint }) => {
     const row = find(req.categoryId);
-    if (live().some((r) => r.parentId === row.id)) {
-      throw new ConnectError("cannot delete a category that has sub-categories", Code.FailedPrecondition);
+    const children = live().filter((r) => r.parentId === row.id).length;
+    if (children > 0) {
+      throw categoryRefusal("cannot delete a category that has sub-categories", Code.FailedPrecondition, {
+        case: "hasChildren",
+        value: { categoryId: row.id, children },
+      });
     }
 
     const filed = liveProductsOn(row.id);
     if (filed > 0) {
-      throw new ConnectError(
+      throw categoryRefusal(
         `cannot delete a category that still holds products (${filed}) — file them under another category first`,
         Code.FailedPrecondition,
+        { case: "hasProducts", value: { categoryId: row.id, products: filed } },
       );
     }
 

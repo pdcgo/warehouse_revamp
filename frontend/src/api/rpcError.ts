@@ -2,12 +2,14 @@
 // the one place that decides what a person sees.
 //
 // A Connect error's `message` is "[failed_precondition] the correction would take the expense below 0": the code in
-// brackets, then the server's text. The code is for programs, so it is never shown. What follows depends on who the
-// server's text was written for:
+// brackets, then the server's text. The code is for programs, so it is never shown. What a person reads:
 //
-//   - a REFUSAL (invalid_argument, failed_precondition, not_found, already_exists, aborted, out_of_range,
-//     resource_exhausted) — the services write that sentence for the person ("suspend the account first"), so it is
-//     shown as written;
+//   - a TYPED REFUSAL (each-service-declares-its-refusals-as-one-error-oneof) — the error carries its service's
+//     `<Service>Error` as a detail: the case is said in id / en from `serviceError.<service>.<case>`, filled from its
+//     fields (api/serviceError/). The server's English text is for the logs then, never shown;
+//   - a refusal not typed yet (invalid_argument, failed_precondition, not_found, already_exists, aborted, out_of_range,
+//     resource_exhausted with no detail a reader knows) — the server's sentence, as written: a person never reads less
+//     than the reason. san_refusal's guard test keeps a typed service from sending one;
 //   - permission_denied and unauthenticated — the same, EXCEPT when the text is empty or machine talk (a Go package's
 //     "san_auth: invalid token", the interceptor's "no access policy" / "insufficient role"): then a translated
 //     sentence for the code. "invalid username or password" and "current password is incorrect" are unauthenticated
@@ -15,6 +17,9 @@
 //   - a FAULT (unknown, internal, unavailable, deadline_exceeded, canceled, unimplemented, data_loss) — the text is a
 //     wrapped Go error or a proxy's, never for the person: a translated sentence for the code, always. The raw text
 //     goes to the console for whoever is debugging.
+//
+// A screen that ACTS on a refusal (says it under a field, re-reads a list) decodes its service's wrapper itself
+// (features/products/queries.ts `categoryDeletedOf`, features/orders/takeRefusal.ts) and calls this for the rest.
 //
 // A plain Error thrown by the app's own code (not a Connect error) keeps its message: it was written here.
 //
@@ -27,6 +32,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import i18next from "i18next";
 
+import { typedRefusal } from "./serviceError";
 import { faultTraceId, noteShown } from "./trace";
 
 /** The faults: the server's text is never shown, a translated sentence is (`serverError.<key>`). */
@@ -76,6 +82,12 @@ function sentenceFor(err: unknown): string {
     }
 
     return say(fault);
+  }
+
+  // A typed refusal: its case, said in the person's language.
+  const typed = typedRefusal(err);
+  if (typed !== undefined) {
+    return typed;
   }
 
   const guarded = GUARDED[err.code];

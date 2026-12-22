@@ -6735,6 +6735,46 @@
     "refused": "Server menolak permintaan ini.",
     "traceCode": "Kode: {{code}}"
   },
+  "serviceError": {
+    "product": {
+      "productNotFound": "Produk ini tidak ditemukan — mungkin sudah dihapus.",
+      "productCodeTaken": "Kode produk ini sudah dipakai produk lain, aktif maupun diarsipkan — ubah dulu untuk menyimpan.",
+      "productCodePartBlank": "Isi kode produk setelah kode tim.",
+      "teamHasNoCode": "Tim ini belum punya kode tim, jadi kode produk belum bisa dibuat.",
+      "productCodeFixed": "Produk ini sudah punya riwayat — pergerakan stok, pesanan, atau restok — jadi kodenya tidak bisa diubah lagi.",
+      "productHasHistory": "Produk ini sudah punya riwayat — pergerakan stok, pesanan, atau restok — jadi tidak bisa dihapus. Arsipkan saja.",
+      "productInABundle_one": "Produk ini masih dipakai di {{count}} bundel — keluarkan dulu dari bundelnya, atau arsipkan produknya.",
+      "productInABundle_other": "Produk ini masih dipakai di {{count}} bundel — keluarkan dulu dari bundelnya, atau arsipkan produknya.",
+      "notAResearchTeam": "Tim ini bukan tim riset — hanya produk tim riset yang bisa ditandai Riset.",
+      "categoryDeleted": "Kategori ini sudah dihapus — pilih kategori lain.",
+      "listOnlyFilter": "Filter ini hanya berlaku di daftar produk tim sendiri.",
+      "discoverOnlyFilter": "Filter kunci ini hanya berlaku di Temukan Produk.",
+      "tagFilterListOnly": "Filter tag hanya berlaku di daftar produk tim sendiri — tim lain tidak melihat tag.",
+      "unknownLockFilter": "Filter kunci ini tidak dikenal — muat ulang halaman.",
+      "bundleNotFound": "Bundel ini tidak ditemukan — mungkin sudah dihapus.",
+      "bundleNameEmpty": "Bundel perlu nama.",
+      "bundleProductTwice": "{{product}} ada dua kali di bundel — atur jumlahnya saja.",
+      "bundleProductMissing": "Ada produk di bundel yang sudah tidak ada — keluarkan dari bundel.",
+      "bundleProductArchived": "{{product}} sudah diarsipkan — keluarkan dari bundel.",
+      "bundleProductLocked": "{{product}} dikunci pemiliknya dan tidak bisa ditambahkan.",
+      "tagNotFound": "Tag ini tidak ditemukan — mungkin sudah dihapus.",
+      "tagNameEmpty": "Tag perlu nama.",
+      "tagNameTaken": "Nama ini sudah dipakai tag produk lain.",
+      "tagNotSystem": "Tag kustom dipasang dan dilepas seperti tag biasa — ini untuk tag sistem.",
+      "tagAppOwned": "Tag ini dipasang oleh aplikasi — tidak bisa dipasang, dilepas, diganti nama, atau dihapus secara manual."
+    },
+    "category": {
+      "categoryNotFound": "Kategori ini tidak ditemukan — mungkin sudah dihapus.",
+      "nameTaken": "Kategori dengan nama ini sudah ada di induk yang sama.",
+      "parentNotFound": "Kategori induk tidak ditemukan — pilih yang lain.",
+      "parentDeleted": "Kategori induk sudah dihapus — pilih yang lain.",
+      "selfParent": "Kategori tidak bisa menjadi induk dirinya sendiri.",
+      "hasChildren_one": "Kategori ini masih punya {{count}} sub-kategori — hapus sub-kategorinya dulu.",
+      "hasChildren_other": "Kategori ini masih punya {{count}} sub-kategori — hapus sub-kategorinya dulu.",
+      "hasProducts_one": "Masih ada {{count}} produk di kategori ini — pindahkan dulu ke kategori lain.",
+      "hasProducts_other": "Masih ada {{count}} produk di kategori ini — pindahkan dulu ke kategori lain."
+    }
+  },
   "override": {
     "byRootTeam": "oleh tim Root",
     "byRootTeamHint": "Root atau System Administrator melakukannya di dalam tim ini — mereka bukan anggota tim ini."

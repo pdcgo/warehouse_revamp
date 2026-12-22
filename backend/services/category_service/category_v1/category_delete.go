@@ -3,7 +3,6 @@ package category_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -36,6 +35,9 @@ func (s *Service) CategoryDelete(
 		return nil, connect.NewError(connect.CodeUnavailable, errNoFiledProducts)
 	}
 
+	// How many live sub-categories and products the category has — set inside the transaction, said in the refusal.
+	var children, filed int64
+
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		exists, err := lockForDelete(tx, categoryID)
 		if err != nil {
@@ -45,8 +47,6 @@ func (s *Service) CategoryDelete(
 		if !exists {
 			return errCategoryMissing
 		}
-
-		var children int64
 
 		err = tx.
 			Model(&category_service_models.Category{}).
@@ -61,13 +61,13 @@ func (s *Service) CategoryDelete(
 			return errHasChildren
 		}
 
-		filed, err := s.products.LiveProductsFiled(ctx, tx, categoryID)
+		filed, err = s.products.LiveProductsFiled(ctx, tx, categoryID)
 		if err != nil {
 			return err
 		}
 
 		if filed > 0 {
-			return fmt.Errorf("%w (%d) — file them under another category first", errHasProducts, filed)
+			return errHasProducts
 		}
 
 		return tx.
@@ -79,11 +79,11 @@ func (s *Service) CategoryDelete(
 	if err != nil {
 		switch {
 		case errors.Is(err, errCategoryMissing):
-			return nil, notFound()
+			return nil, categoryNotFound()
 		case errors.Is(err, errHasChildren):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errHasChildren)
+			return nil, categoryHasChildren(categoryID, children)
 		case errors.Is(err, errHasProducts):
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return nil, categoryHasProducts(categoryID, filed)
 		}
 
 		return nil, dbError(err)

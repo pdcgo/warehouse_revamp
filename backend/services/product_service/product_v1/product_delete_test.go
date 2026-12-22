@@ -77,6 +77,10 @@ func TestProductDelete_RefusesAProductWithHistory(t *testing.T) {
 		t.Fatalf("delete of a used product: %v, want FailedPrecondition", err)
 	}
 
+	if refusal(t, err).GetProductHasHistory().GetProductId() != used {
+		t.Fatalf("refusal %v, want product_has_history naming product %d", refusal(t, err), used)
+	}
+
 	if n := productRows(t, db, used); n != 1 {
 		t.Fatalf("a refused delete removed the row")
 	}
@@ -95,6 +99,11 @@ func TestProductDelete_RefusesAProductInABundle(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("delete of a bundled product: %v, want FailedPrecondition", err)
 	}
+
+	inABundle := refusal(t, err).GetProductInABundle()
+	if inABundle.GetProductId() != gula || inABundle.GetBundles() != 1 {
+		t.Fatalf("refusal %v, want product_in_a_bundle naming product %d and 1 bundle", refusal(t, err), gula)
+	}
 }
 
 // Another team's product is NotFound — the error confirms nothing.
@@ -108,4 +117,6 @@ func TestProductDelete_AnotherTeamsIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team delete: %v, want NotFound", err)
 	}
+
+	wantRefusal(t, err, "product_not_found")
 }

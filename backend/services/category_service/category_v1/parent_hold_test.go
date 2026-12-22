@@ -34,6 +34,10 @@ func TestCategoryCreate_UnderADeletedParentIsRefused(t *testing.T) {
 		t.Fatalf("create under a deleted parent = %v, want FailedPrecondition", err)
 	}
 
+	if refusalOf(t, err).GetParentDeleted().GetParentId() != gone {
+		t.Fatalf("refusal %v, want parent_deleted naming parent %d", refusalOf(t, err), gone)
+	}
+
 	if !strings.Contains(err.Error(), "was deleted") {
 		t.Fatalf("refusal = %q, want it to say the parent was deleted", err.Error())
 	}
@@ -70,6 +74,10 @@ func TestCategoryUpdate_MoveUnderADeletedParentIsRefused(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("move under a deleted parent = %v, want FailedPrecondition", err)
+	}
+
+	if refusalOf(t, err).GetParentDeleted().GetParentId() != gone {
+		t.Fatalf("refusal %v, want parent_deleted naming parent %d", refusalOf(t, err), gone)
 	}
 
 	if !strings.Contains(err.Error(), "was deleted") {

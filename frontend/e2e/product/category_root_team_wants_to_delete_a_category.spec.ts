@@ -197,6 +197,12 @@ test("root: a category holding a live product keeps Hapus off with its count, an
     expect(refused.status, JSON.stringify(refused.body)).toBe(400);
     expect(refused.body.code).toBe("failed_precondition");
     expect(String(refused.body.message)).toContain("cannot delete a category that still holds products (1)");
+    // The refusal's case (#526): CategoryServiceError.hasProducts, naming the category and its one live product.
+    const typed = ((refused.body.details ?? []) as { type?: string; debug?: unknown }[]).filter(
+      (d) => d.type === "warehouse.category.v1.CategoryServiceError",
+    );
+    expect(typed, JSON.stringify(refused.body)).toHaveLength(1);
+    expect(typed[0].debug).toEqual({ hasProducts: { categoryId: ground.live, products: 1 } });
 
     await openCategories(page);
     await expect(page.getByTestId(`category-row-${ground.live}`)).toBeVisible();
@@ -233,17 +239,26 @@ test("root: a product filed since the page read meets the refusal as a toast, th
   // Elsewhere, after the page's read: a product filed on LATE.
   await product(page, "CDN", ground.late);
 
-  await test.step("regression: Hapus → confirm meets the server's refusal — Delete failed, the category stays", async () => {
+  await test.step("regression: Hapus → confirm meets the server's refusal — Delete failed, said in the person's words, the category stays", async () => {
     const confirm = await pickDelete(page, ground.late);
     const answered = page.waitForResponse((r) => r.url().endsWith(DELETE));
     await confirm.getByTestId("confirm-action").click();
     const res = await answered;
     expect(res.status(), "CategoryDelete on LATE is refused").toBe(400);
-    expect(String(((await res.json()) as { message?: string }).message)).toContain("still holds products (1)");
+    const body = (await res.json()) as { message?: string; details?: { type?: string; debug?: unknown }[] };
+    expect(String(body.message)).toContain("still holds products (1)");
+    expect(
+      (body.details ?? []).filter((d) => d.type === "warehouse.category.v1.CategoryServiceError").map((d) => d.debug),
+      "the typed case the toast is said from",
+    ).toEqual([{ hasProducts: { categoryId: ground.late, products: 1 } }]);
 
-    // The error toast (its title, and the server's words as its description) — soft: a toast can be missed under load.
+    // The error toast — its title, and the CASE said from serviceError.category.hasProducts (en, one product), never the
+    // server's English (each-service-declares-its-refusals-as-one-error-oneof, #526). Soft: a toast can be missed under load.
     await expect.soft(page.getByText("Delete failed")).toBeVisible({ timeout: 10_000 });
-    await expect.soft(page.getByText(/cannot delete a category that still holds products \(1\)/)).toBeVisible({ timeout: 10_000 });
+    await expect
+      .soft(page.getByText("This category still holds 1 product — file it under another category first.", { exact: true }))
+      .toBeVisible({ timeout: 10_000 });
+    await expect.soft(page.getByText(/cannot delete a category that still holds products/), "the server's English is for the logs").toHaveCount(0);
     await expect(page.getByTestId(`category-row-${ground.late}`)).toBeVisible();
   });
 

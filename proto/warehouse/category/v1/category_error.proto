@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package warehouse.category.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/category/v1;categoryv1";
+
+// HOW CategoryService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one CategoryServiceError as the error's
+// detail, set by category_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.category.<case>` (frontend/src/api/serviceError/category.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses.
+message CategoryServiceError {
+  oneof err {
+    CategoryNotFoundError category_not_found = 1;
+    CategoryNameTakenError name_taken = 2;
+    ParentNotFoundError parent_not_found = 3;
+    ParentDeletedError parent_deleted = 4;
+    SelfParentError self_parent = 5;
+    CategoryHasChildrenError has_children = 6;
+    CategoryHasProductsError has_products = 7;
+  }
+}
+
+// NotFound — the category asked for is not there, or was deleted.
+message CategoryNotFoundError {}
+
+// AlreadyExists — another live category under the same parent carries this name.
+message CategoryNameTakenError {}
+
+// InvalidArgument — the parent picked was never a category.
+message ParentNotFoundError {
+  uint64 parent_id = 1;
+}
+
+// FailedPrecondition — the parent picked was deleted (before the call, or by a delete it waited for).
+message ParentDeletedError {
+  uint64 parent_id = 1;
+}
+
+// InvalidArgument — an edit names the category as its own parent.
+message SelfParentError {
+  uint64 category_id = 1;
+}
+
+// FailedPrecondition — a delete of a category that still has live sub-categories.
+message CategoryHasChildrenError {
+  uint64 category_id = 1;
+  // How many live sub-categories it has.
+  uint32 children = 2;
+}
+
+// FailedPrecondition — a delete of a category that still holds live (not archived) products.
+message CategoryHasProductsError {
+  uint64 category_id = 1;
+  // How many live products are filed on it.
+  uint32 products = 2;
+}

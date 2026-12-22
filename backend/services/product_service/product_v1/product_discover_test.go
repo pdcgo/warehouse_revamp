@@ -284,6 +284,8 @@ func TestProductDiscover_RefusesTheListOnlyFilters(t *testing.T) {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("Discover with %v: %v, want InvalidArgument", filter, err)
 		}
+
+		wantRefusal(t, err, "list_only_filter")
 	}
 }
 

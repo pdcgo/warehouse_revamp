@@ -9,6 +9,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { ProductTagType } from "../src/gen/warehouse/product/v1/product_tag_pb";
 import { allProducts } from "./productStub";
+import { productRefusal } from "./refusalStub";
 import {
   productTagScenario,
   createProductTag,
@@ -28,7 +29,7 @@ type TagReq = { teamId: bigint; productId: bigint; tagId: bigint };
 /** The product, when the caller's team owns it — else NotFound, as the server answers another team's product. */
 function ownedBy(teamId: bigint, productId: bigint) {
   const product = allProducts().find((p) => p.id === productId);
-  if (!product || product.teamId !== teamId) throw new ConnectError("product not found", Code.NotFound);
+  if (!product || product.teamId !== teamId) throw productRefusal("product not found", Code.NotFound, { case: "productNotFound", value: {} });
 
   return product;
 }

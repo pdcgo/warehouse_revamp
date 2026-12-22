@@ -4,9 +4,11 @@ import { Table } from "@chakra-ui/react";
 import { expect, within } from "storybook/test";
 
 import { rpcError } from "./rpcError";
+import { categoryRefusal, productRefusal } from "../../.storybook/refusalStub";
 
 // HOW A SERVER ERROR READS (api/rpcError.ts) — the one function every screen says a failed call through. The Connect
-// code in brackets is never shown; a refusal keeps the server's own sentence, which the services write for people; a
+// code in brackets is never shown; a typed refusal (a `<Service>Error` detail) reads its case in the person's language;
+// a refusal not typed yet keeps the server's own sentence; a
 // fault (internal, unavailable, unknown, …) and machine talk under permission_denied / unauthenticated read as a
 // translated sentence for the code.
 
@@ -26,6 +28,41 @@ const CASES: { id: string; err: unknown }[] = [
   { id: "deadline-exceeded", err: new ConnectError("context deadline exceeded", Code.DeadlineExceeded) },
   { id: "unimplemented", err: new ConnectError("warehouse.selling.v1.OrderService.OrderExport is not implemented", Code.Unimplemented) },
   { id: "app-error", err: new Error("pick a shop first") },
+  // Typed refusals (each-service-declares-its-refusals-as-one-error-oneof): the case said from serviceError.*, the
+  // server's English never shown; a product named by its name, a count in its plural.
+  {
+    id: "typed-has-products",
+    err: categoryRefusal("cannot delete a category that still holds products (2) — file them under another category first", Code.FailedPrecondition, {
+      case: "hasProducts",
+      value: { categoryId: 86n, products: 2 },
+    }),
+  },
+  {
+    id: "typed-has-product",
+    err: categoryRefusal("cannot delete a category that still holds products (1) — file them under another category first", Code.FailedPrecondition, {
+      case: "hasProducts",
+      value: { categoryId: 86n, products: 1 },
+    }),
+  },
+  {
+    id: "typed-product-named",
+    err: productRefusal("Gula Aren is locked by its owner and cannot be added", Code.InvalidArgument, {
+      case: "bundleProductLocked",
+      value: { productId: 9n, productName: "Gula Aren" },
+    }),
+  },
+  {
+    id: "typed-category-deleted",
+    err: productRefusal("this category was deleted — pick another (category 7)", Code.FailedPrecondition, {
+      case: "categoryDeleted",
+      value: { categoryId: 7n },
+    }),
+  },
+  // A wrapper with no case this app knows (a newer server): the server's sentence, as for an untyped refusal.
+  {
+    id: "typed-unknown-case",
+    err: productRefusal("a newer refusal this app does not know yet", Code.FailedPrecondition, { case: undefined }),
+  },
 ];
 
 function Cases() {
@@ -85,6 +122,13 @@ export const EveryCode: Story = {
 
     // The app's own Error keeps its message — it was written here.
     await expect(said("app-error")).toHaveTextContent(/^pick a shop first$/);
+
+    // A typed refusal: its case in the person's language, filled from its fields — never the server's English.
+    await expect(said("typed-has-products")).toHaveTextContent(/^This category still holds 2 products — file them under another category first\.$/);
+    await expect(said("typed-has-product")).toHaveTextContent(/^This category still holds 1 product — file it under another category first\.$/);
+    await expect(said("typed-product-named")).toHaveTextContent(/^Gula Aren is locked by its owner and cannot be added\.$/);
+    await expect(said("typed-category-deleted")).toHaveTextContent(/^This category was deleted — pick another\.$/);
+    await expect(said("typed-unknown-case")).toHaveTextContent(/^a newer refusal this app does not know yet$/);
 
     // No line anywhere carries a bracketed code.
     await expect(canvas.getByTestId("rpc-error-cases").querySelectorAll("td:nth-child(2)")).toHaveLength(CASES.length);

@@ -110,7 +110,7 @@ export const DeleteRemovesOnlyANeverUsedProduct: Story = {
     let dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
-    await toastSays(/has a history.*archive it instead/);
+    await toastSays(/has a history.*so it cannot be deleted\. Archive it instead\./);
     await expect(canvas.getByTestId("product-row-SL-03-ANG-001-L")).toBeVisible();
 
     await pickProductAct(canvas, "SL-03-ANG-LAMA", "delete-SL-03-ANG-LAMA");

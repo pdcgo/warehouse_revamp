@@ -56,17 +56,12 @@ func NewService(
 
 var errProductMissing = errors.New("product not found")
 
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errProductMissing)
-}
-
 // dbError maps a duplicate product code to AlreadyExists (a client error) and everything else to Internal. The code is
 // unique over EVERY row, archived ones included — but a composed code can only collide inside its own team's prefix, so
 // the refusal says nothing about anybody else's catalogue.
 func dbError(err error) error {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return connect.NewError(connect.CodeAlreadyExists,
-			errors.New("a product with this product code already exists — an archived one keeps its code, so check the archive too"))
+		return productCodeTaken()
 	}
 
 	return connect.NewError(connect.CodeInternal, err)

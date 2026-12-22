@@ -139,6 +139,11 @@ func ptCode(t *testing.T, err error, want connect.Code, what string) {
 	if connect.CodeOf(err) != want {
 		t.Fatalf("%s: %v, want %v", what, err, want)
 	}
+
+	// A refusal carries its ProductServiceError case — what the screen says.
+	if isRefusalCode(want) && refusal(t, err).GetErr() == nil {
+		t.Fatalf("%s: %v sets no ProductServiceError case", what, err)
+	}
 }
 
 // ── Who may call what (the ACL is the proto's) ───────────────────────────────────────────────────────────────────

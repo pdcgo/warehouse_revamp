@@ -3,7 +3,6 @@ package product_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -18,10 +17,6 @@ import (
 // docs/services/product_service/rpc.md#what-a-write-checks).
 
 var errBundleMissing = errors.New("bundle not found")
-
-func bundleNotFound() error {
-	return connect.NewError(connect.CodeNotFound, errBundleMissing)
-}
 
 // callerID is the signed-in person — who a new bundle is recorded as made by. A write with no identity is refused
 // rather than recorded as made by nobody: the creator is who may change the bundle later.
@@ -76,8 +71,7 @@ func checkLines(tx *gorm.DB, teamID uint64, lines []*productv1.BundleLine, kept 
 
 	for _, l := range lines {
 		if seen[l.GetProductId()] {
-			return connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("product %d is in the bundle twice — set its quantity instead", l.GetProductId()))
+			return twiceInTheBundle(tx, l.GetProductId())
 		}
 		seen[l.GetProductId()] = true
 
@@ -108,17 +102,42 @@ func checkLines(tx *gorm.DB, teamID uint64, lines []*productv1.BundleLine, kept 
 
 	for _, id := range added {
 		p, ok := found[id]
-		if !ok || p.Archived {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("product %d does not exist", id))
+		if !ok {
+			return bundleProductMissing(id)
+		}
+
+		if p.Archived {
+			return bundleProductArchived(id, p.Name)
 		}
 
 		if p.TeamID != teamID && p.CrossLocked {
-			return connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("%s is locked by its owner and cannot be added", p.Name))
+			return bundleProductLocked(id, p.Name)
 		}
 	}
 
 	return nil
+}
+
+// twiceInTheBundle refuses a product on two lines, naming it: the refusal is said with no form at hand, so it carries the
+// product's name beside its id. One small read, only on this refusal. A product that is not there is refused as missing.
+func twiceInTheBundle(tx *gorm.DB, productID uint64) error {
+	var names []string
+
+	err := tx.
+		Model(&product_service_models.Product{}).
+		Where("id = ?", productID).
+		Limit(1).
+		Pluck("name", &names).
+		Error
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+
+	if len(names) == 0 {
+		return bundleProductMissing(productID)
+	}
+
+	return bundleProductTwice(productID, names[0])
 }
 
 // modelLines turns the request's lines into rows, in the order given — which is the order they are read back in.

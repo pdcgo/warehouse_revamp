@@ -115,9 +115,9 @@ func (s *Service) narrowByLock(
 	case productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW:
 		// handled below
 	case productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_CLOSED, productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_ORDERABLE:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errDiscoverOnlyFilter)
+		return nil, discoverOnlyFilter()
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown lock filter"))
+		return nil, unknownLockFilter()
 	}
 
 	closed, err := s.closedByMinimum(ctx, scope)
@@ -155,9 +155,9 @@ func (s *Service) narrowByOrderable(
 		productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_MINIMUM,
 		productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_ALWAYS,
 		productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errListOnlyFilter)
+		return nil, listOnlyFilter()
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown lock filter"))
+		return nil, unknownLockFilter()
 	}
 
 	closed, err := s.closedByMinimum(ctx, scope)

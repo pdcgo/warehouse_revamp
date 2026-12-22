@@ -19,7 +19,7 @@ counted it.
 | --- | --- |
 | race | one `ProductCreate` (A) filing a product on category X, one `CategoryDelete` of X (B), on a seeded empty leaf |
 | result before #318 | X deleted with 1 live product filed on it |
-| result now | product first: the delete waits ~300 ms (the schedule's grace), then is refused (FailedPrecondition, the category holds products) · delete first: the product write waits, then is refused (FailedPrecondition + `ProductCategoryDeleted`) |
+| result now | product first: the delete waits ~300 ms (the schedule's grace), then is refused (FailedPrecondition, the category holds products) · delete first: the product write waits, then is refused (FailedPrecondition + `ProductServiceError.category_deleted`) |
 
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestInterleave_CategoryDelete' -v ./backend/cmd/app_development/
@@ -69,7 +69,7 @@ sequenceDiagram
     A->>DB: SELECT X FOR KEY SHARE — waits for B
     B->>DB: COMMIT
     DB-->>A: re-read X → deleted, no row
-    A-->>A: FailedPrecondition + ProductCategoryDeleted — nothing inserted
+    A-->>A: FailedPrecondition + ProductServiceError.category_deleted — nothing inserted
 ```
 
 ---

@@ -40,17 +40,13 @@ var (
 	errSelfParent      = errors.New("a category cannot be its own parent")
 	errHasChildren     = errors.New("cannot delete a category that has sub-categories")
 	errHasProducts     = errors.New("cannot delete a category that still holds products")
+	errNameTaken       = errors.New("a category with this name already exists under that parent")
 )
-
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errCategoryMissing)
-}
 
 // dbError maps a duplicate name to AlreadyExists (a client error) and everything else to Internal.
 func dbError(err error) error {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return connect.NewError(connect.CodeAlreadyExists,
-			errors.New("a category with this name already exists under that parent"))
+		return categoryNameTaken()
 	}
 
 	return connect.NewError(connect.CodeInternal, err)

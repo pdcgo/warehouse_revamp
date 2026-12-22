@@ -43,7 +43,7 @@ func composeProductCode(teamCode, part string) string {
 // cannot write through (FailedPrecondition), a missing reader is ours (Internal).
 func (s *Service) productCodeFor(ctx context.Context, teamID uint64, part string) (string, error) {
 	if strings.TrimSpace(part) == "" {
-		return "", connect.NewError(connect.CodeInvalidArgument, errBlankCodePart)
+		return "", productCodePartBlank()
 	}
 
 	if s.teams == nil {
@@ -56,7 +56,7 @@ func (s *Service) productCodeFor(ctx context.Context, teamID uint64, part string
 	}
 
 	if teamCode == "" {
-		return "", connect.NewError(connect.CodeFailedPrecondition, errTeamHasNoCode)
+		return "", teamHasNoCode(teamID)
 	}
 
 	return composeProductCode(teamCode, part), nil
