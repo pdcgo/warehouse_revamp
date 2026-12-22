@@ -12,6 +12,43 @@ const QUICK: ShopeeOrderPageRun = { orderId: "123456789", waitMs: 200, everyMs: 
 const SHOP_INFO = "/api/selleraccount/shop_info/";
 const GET_ONE_ORDER = "/api/v3/order/get_one_order";
 const GET_PACKAGE = "/api/v3/order/get_package";
+const INCOME = "/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components";
+
+/** Seller Centre's `get_order_income_components` answer for a made-up order (shapes from the #494 probe) — more keys
+ *  than the reader hands back, as the real one: each top line with its `sub_breakdown`, amounts in 1/100 000 rupiah. */
+const INCOME_ANSWER = {
+  code: 0,
+  message: "success",
+  user_message: "",
+  data: {
+    order_info: { order_id: 123456789, order_sn: "251204ABCDEFGH", status: 2 },
+    seller_income_breakdown: {
+      breakdown: [
+        {
+          field_id: 1,
+          field_name: "MERCHANDISE_SUBTOTAL",
+          display_name: "Subtotal Pesanan",
+          amount: 10_000_000_000,
+          hide_amount: false,
+          sub_breakdown: [{ field_id: 2, field_name: "PRODUCT_PRICE", display_name: "Harga Produk", amount: 10_000_000_000 }],
+        },
+        {
+          field_id: 4100,
+          field_name: "PLATFORM_FEES",
+          display_name: "Biaya Platform",
+          amount: -800_000_000,
+          hide_amount: false,
+          sub_breakdown: [
+            { field_id: 151, field_name: "COMMISSION_FEE", display_name: "Biaya Administrasi", amount: -600_000_000 },
+            { field_id: 176, field_name: "SELLER_ORDER_PROCESSING_FEE", display_name: "Biaya Proses Pesanan", amount: -200_000_000 },
+          ],
+        },
+        { field_id: 250, field_name: "ESCROW_AMOUNT", display_name: "Estimasi Total Penghasilan", amount: 9_200_000_000, hide_amount: false },
+      ],
+    },
+    error_codes: [0],
+  },
+};
 
 /** Seller Centre's `get_one_order` data for a made-up order — more keys than the reader hands back, as the real one. */
 const ORDER_DATA = {
@@ -137,8 +174,62 @@ describe("readShopeeOrderPage — Seller Centre read from inside the page, as Sa
       "/api/selleraccount/shop_info/?SPC_CDS=abc-123&SPC_CDS_VER=2",
       "/api/v3/order/get_one_order?SPC_CDS=abc-123&SPC_CDS_VER=2&order_id=123456789",
       "/api/v3/order/get_package?SPC_CDS=abc-123&SPC_CDS_VER=2&order_id=123456789",
+      // The income breakdown, beside get_package (#496).
+      `${INCOME}?SPC_CDS=abc-123&SPC_CDS_VER=2`,
     ]);
-    expect(fetch).toHaveBeenLastCalledWith(expect.any(String), { credentials: "include", headers: { accept: "application/json" } });
+    expect(fetch.mock.calls[2]).toEqual([expect.any(String), { credentials: "include", headers: { accept: "application/json" } }]);
+  });
+
+  // The order's INCOME BREAKDOWN (an-order-carries-its-marketplace-deductions; the guard is incomeBreakdown.ts's).
+  it("asks get_order_income_components — POST, the id as a JSON NUMBER, component 2 — and hands back its code, error codes and top lines raw", async () => {
+    const { fetch } = page("SPC_CDS=abc-123", ORDER_PAGE, { [INCOME]: { body: JSON.stringify(INCOME_ANSWER) } });
+
+    const answer = await readShopeeOrderPage(QUICK);
+
+    expect(fetch.mock.calls[3]).toEqual([
+      `${INCOME}?SPC_CDS=abc-123&SPC_CDS_VER=2`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: '{"order_id":123456789,"components":[2]}',
+      },
+    ]);
+    // The top lines only — their sub-lines and Shopee's other keys left behind — and the order and packages as ever.
+    expect(answer).toMatchObject({ signedIn: true, found: true, packages: PACKAGES });
+    expect(answer.signedIn && answer.found && answer.income).toEqual({
+      code: 0,
+      error_codes: [0],
+      breakdown: [
+        { field_name: "MERCHANDISE_SUBTOTAL", display_name: "Subtotal Pesanan", amount: 10_000_000_000, hide_amount: false },
+        { field_name: "PLATFORM_FEES", display_name: "Biaya Platform", amount: -800_000_000, hide_amount: false },
+        { field_name: "ESCROW_AMOUNT", display_name: "Estimasi Total Penghasilan", amount: 9_200_000_000, hide_amount: false },
+      ],
+    });
+  });
+
+  it("writes the id into the body as digits — a leading zero dropped, so it stays a JSON number", async () => {
+    const { fetch } = page("SPC_CDS=abc-123", ORDER_PAGE, { [INCOME]: { body: JSON.stringify(INCOME_ANSWER) } });
+
+    await readShopeeOrderPage({ ...QUICK, orderId: "00123456789" });
+
+    expect((fetch.mock.calls[3]?.[1] as RequestInit | undefined)?.body).toBe('{"order_id":123456789,"components":[2]}');
+  });
+
+  it("hands back a refusing answer raw (the guard reads its code) — and NO income when the call throws or is not JSON", async () => {
+    page("SPC_CDS=abc-123", ORDER_PAGE, { [INCOME]: { body: '{"code":10001,"message":"no permission","data":null}' } });
+    const refused = await readShopeeOrderPage(QUICK);
+
+    expect(refused.signedIn && refused.found && refused.income).toEqual({ code: 10001, error_codes: undefined, breakdown: undefined });
+
+    for (const failure of [{ status: 500, body: "<html>Internal Server Error</html>" }, { body: "", throws: true }]) {
+      page("SPC_CDS=abc-123", ORDER_PAGE, { [INCOME]: failure });
+      const answer = await readShopeeOrderPage(QUICK);
+
+      expect(answer.signedIn && answer.found).toBe(true);
+      expect("income" in answer).toBe(false);
+      expect(answer.signedIn && answer.found && answer.packages).toEqual(PACKAGES);
+    }
   });
 
   it("hands back only the fields the mapping reads, raw — masks and all (the mapping drops them, outside the page)", async () => {

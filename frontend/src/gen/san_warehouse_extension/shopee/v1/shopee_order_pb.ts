@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file san_warehouse_extension/shopee/v1/shopee_order.proto.
  */
 export const file_san_warehouse_extension_shopee_v1_shopee_order: GenFile = /*@__PURE__*/
-  fileDesc("CjRzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi9zaG9wZWUvdjEvc2hvcGVlX29yZGVyLnByb3RvEiFzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEiKAoQT3JkZXJJbmZvUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAEiUgoRT3JkZXJJbmZvUmVzcG9uc2USPQoFb3JkZXIYASABKAsyLi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXIi0AQKC1Nob3BlZU9yZGVyEhAKCG9yZGVyX2lkGAEgASgJEhAKCG9yZGVyX3NuGAIgASgJEhsKDmJ1eWVyX3VzZXJuYW1lGAMgASgJSACIAQESGgoNY3VzdG9tZXJfbmFtZRgEIAEoCUgBiAEBEhsKDmN1c3RvbWVyX3Bob25lGAUgASgJSAKIAQESRgoHYWRkcmVzcxgGIAEoCzI1LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wZWVPcmRlckFkZHJlc3MSQQoFbGluZXMYByADKAsyMi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJMaW5lEhsKDnBsYXRmb3JtX3RvdGFsGAggASgBSAOIAQESFwoKb3JkZXJlZF9hdBgJIAEoA0gEiAEBEhQKB3NoaXBfYnkYCiABKANIBYgBARIUCgdjb3VyaWVyGAsgASgJSAaIAQESSAoIdHJhY2tpbmcYDCADKAsyNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJUcmFja2luZxITCgZzdGF0dXMYDSABKAlIB4gBAUIRCg9fYnV5ZXJfdXNlcm5hbWVCEAoOX2N1c3RvbWVyX25hbWVCEQoPX2N1c3RvbWVyX3Bob25lQhEKD19wbGF0Zm9ybV90b3RhbEINCgtfb3JkZXJlZF9hdEIKCghfc2hpcF9ieUIKCghfY291cmllckIJCgdfc3RhdHVzIuABChJTaG9wZWVPcmRlckFkZHJlc3MSEQoEbGluZRgBIAEoCUgAiAEBEhEKBGRlc2EYAiABKAlIAYgBARIWCglrZWNhbWF0YW4YAyABKAlIAogBARIWCglrYWJ1cGF0ZW4YBCABKAlIA4gBARIVCghwcm92aW5zaRgFIAEoCUgEiAEBEhUKCGtvZGVfcG9zGAYgASgJSAWIAQFCBwoFX2xpbmVCBwoFX2Rlc2FCDAoKX2tlY2FtYXRhbkIMCgpfa2FidXBhdGVuQgsKCV9wcm92aW5zaUILCglfa29kZV9wb3MinwEKD1Nob3BlZU9yZGVyTGluZRIRCgRuYW1lGAEgASgJSACIAQESFgoJdmFyaWF0aW9uGAIgASgJSAGIAQESFQoIcXVhbnRpdHkYAyABKA1IAogBARIXCgp1bml0X3ByaWNlGAQgASgBSAOIAQFCBwoFX25hbWVCDAoKX3ZhcmlhdGlvbkILCglfcXVhbnRpdHlCDQoLX3VuaXRfcHJpY2UiawoTU2hvcGVlT3JkZXJUcmFja2luZxIOCgZudW1iZXIYASABKAkSEwoGbGF0ZXN0GAIgASgJSACIAQESFgoJbGF0ZXN0X2F0GAMgASgDSAGIAQFCCQoHX2xhdGVzdEIMCgpfbGF0ZXN0X2F0Ii8KF0V4dHJhY3RPcmRlckxpc3RSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQASJ9ChhFeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2USCwoDdGFiGAEgASgJEg0KBXRvdGFsGAIgASgNEkUKBm9yZGVycxgDIAMoCzI1LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wZWVPcmRlclN1bW1hcnkiiwIKElNob3BlZU9yZGVyU3VtbWFyeRIQCghvcmRlcl9pZBgBIAEoCRIQCghvcmRlcl9zbhgCIAEoCRIbCg5idXllcl91c2VybmFtZRgDIAEoCUgAiAEBEhMKBnN0YXR1cxgEIAEoCUgBiAEBEhIKBXRvdGFsGAUgASgBSAKIAQESFAoHY291cmllchgGIAEoCUgDiAEBEkEKBWxpbmVzGAcgAygLMjIuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLlNob3BlZU9yZGVyTGluZUIRCg9fYnV5ZXJfdXNlcm5hbWVCCQoHX3N0YXR1c0IICgZfdG90YWxCCgoIX2NvdXJpZXIiFQoTU2hvcFVzZXJuYW1lUmVxdWVzdCJwChRTaG9wVXNlcm5hbWVSZXNwb25zZRIQCgh1c2VybmFtZRgBIAEoCRIUCgdzaG9wX2lkGAIgASgDSACIAQESFgoJc2hvcF9uYW1lGAMgASgJSAGIAQFCCgoIX3Nob3BfaWRCDAoKX3Nob3BfbmFtZTKbAwoSU2hvcGVlT3JkZXJTZXJ2aWNlEnYKCU9yZGVySW5mbxIzLnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5PcmRlckluZm9SZXF1ZXN0GjQuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLk9yZGVySW5mb1Jlc3BvbnNlEosBChBFeHRyYWN0T3JkZXJMaXN0Ejouc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLkV4dHJhY3RPcmRlckxpc3RSZXF1ZXN0Gjsuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLkV4dHJhY3RPcmRlckxpc3RSZXNwb25zZRJ/CgxTaG9wVXNlcm5hbWUSNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcFVzZXJuYW1lUmVxdWVzdBo3LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wVXNlcm5hbWVSZXNwb25zZUJaWlhnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vc2FuX3dhcmVob3VzZV9leHRlbnNpb24vc2hvcGVlL3YxO3Nob3BlZXYxYgZwcm90bzM", [file_buf_validate_validate]);
+  fileDesc("CjRzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi9zaG9wZWUvdjEvc2hvcGVlX29yZGVyLnByb3RvEiFzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEiKAoQT3JkZXJJbmZvUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAEiUgoRT3JkZXJJbmZvUmVzcG9uc2USPQoFb3JkZXIYASABKAsyLi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXIilgUKC1Nob3BlZU9yZGVyEhAKCG9yZGVyX2lkGAEgASgJEhAKCG9yZGVyX3NuGAIgASgJEhsKDmJ1eWVyX3VzZXJuYW1lGAMgASgJSACIAQESGgoNY3VzdG9tZXJfbmFtZRgEIAEoCUgBiAEBEhsKDmN1c3RvbWVyX3Bob25lGAUgASgJSAKIAQESRgoHYWRkcmVzcxgGIAEoCzI1LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wZWVPcmRlckFkZHJlc3MSQQoFbGluZXMYByADKAsyMi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJMaW5lEhsKDnBsYXRmb3JtX3RvdGFsGAggASgBSAOIAQESFwoKb3JkZXJlZF9hdBgJIAEoA0gEiAEBEhQKB3NoaXBfYnkYCiABKANIBYgBARIUCgdjb3VyaWVyGAsgASgJSAaIAQESSAoIdHJhY2tpbmcYDCADKAsyNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJUcmFja2luZxITCgZzdGF0dXMYDSABKAlIB4gBARJECgZpbmNvbWUYDiABKAsyNC5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJJbmNvbWVCEQoPX2J1eWVyX3VzZXJuYW1lQhAKDl9jdXN0b21lcl9uYW1lQhEKD19jdXN0b21lcl9waG9uZUIRCg9fcGxhdGZvcm1fdG90YWxCDQoLX29yZGVyZWRfYXRCCgoIX3NoaXBfYnlCCgoIX2NvdXJpZXJCCQoHX3N0YXR1cyKDAQoRU2hvcGVlT3JkZXJJbmNvbWUSEQoJc3ViX3RvdGFsGAEgASgBEkwKCmRlZHVjdGlvbnMYAiADKAsyOC5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcGVlT3JkZXJJbmNvbWVMaW5lEg0KBXRvdGFsGAMgASgBIkMKFVNob3BlZU9yZGVySW5jb21lTGluZRIMCgRuYW1lGAEgASgJEgwKBGNvZGUYAiABKAkSDgoGYW1vdW50GAMgASgBIuABChJTaG9wZWVPcmRlckFkZHJlc3MSEQoEbGluZRgBIAEoCUgAiAEBEhEKBGRlc2EYAiABKAlIAYgBARIWCglrZWNhbWF0YW4YAyABKAlIAogBARIWCglrYWJ1cGF0ZW4YBCABKAlIA4gBARIVCghwcm92aW5zaRgFIAEoCUgEiAEBEhUKCGtvZGVfcG9zGAYgASgJSAWIAQFCBwoFX2xpbmVCBwoFX2Rlc2FCDAoKX2tlY2FtYXRhbkIMCgpfa2FidXBhdGVuQgsKCV9wcm92aW5zaUILCglfa29kZV9wb3MinwEKD1Nob3BlZU9yZGVyTGluZRIRCgRuYW1lGAEgASgJSACIAQESFgoJdmFyaWF0aW9uGAIgASgJSAGIAQESFQoIcXVhbnRpdHkYAyABKA1IAogBARIXCgp1bml0X3ByaWNlGAQgASgBSAOIAQFCBwoFX25hbWVCDAoKX3ZhcmlhdGlvbkILCglfcXVhbnRpdHlCDQoLX3VuaXRfcHJpY2UiawoTU2hvcGVlT3JkZXJUcmFja2luZxIOCgZudW1iZXIYASABKAkSEwoGbGF0ZXN0GAIgASgJSACIAQESFgoJbGF0ZXN0X2F0GAMgASgDSAGIAQFCCQoHX2xhdGVzdEIMCgpfbGF0ZXN0X2F0Ii8KF0V4dHJhY3RPcmRlckxpc3RSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQASJ9ChhFeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2USCwoDdGFiGAEgASgJEg0KBXRvdGFsGAIgASgNEkUKBm9yZGVycxgDIAMoCzI1LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wZWVPcmRlclN1bW1hcnkiiwIKElNob3BlZU9yZGVyU3VtbWFyeRIQCghvcmRlcl9pZBgBIAEoCRIQCghvcmRlcl9zbhgCIAEoCRIbCg5idXllcl91c2VybmFtZRgDIAEoCUgAiAEBEhMKBnN0YXR1cxgEIAEoCUgBiAEBEhIKBXRvdGFsGAUgASgBSAKIAQESFAoHY291cmllchgGIAEoCUgDiAEBEkEKBWxpbmVzGAcgAygLMjIuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLlNob3BlZU9yZGVyTGluZUIRCg9fYnV5ZXJfdXNlcm5hbWVCCQoHX3N0YXR1c0IICgZfdG90YWxCCgoIX2NvdXJpZXIiFQoTU2hvcFVzZXJuYW1lUmVxdWVzdCJwChRTaG9wVXNlcm5hbWVSZXNwb25zZRIQCgh1c2VybmFtZRgBIAEoCRIUCgdzaG9wX2lkGAIgASgDSACIAQESFgoJc2hvcF9uYW1lGAMgASgJSAGIAQFCCgoIX3Nob3BfaWRCDAoKX3Nob3BfbmFtZTKbAwoSU2hvcGVlT3JkZXJTZXJ2aWNlEnYKCU9yZGVySW5mbxIzLnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5PcmRlckluZm9SZXF1ZXN0GjQuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLk9yZGVySW5mb1Jlc3BvbnNlEosBChBFeHRyYWN0T3JkZXJMaXN0Ejouc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLkV4dHJhY3RPcmRlckxpc3RSZXF1ZXN0Gjsuc2FuX3dhcmVob3VzZV9leHRlbnNpb24uc2hvcGVlLnYxLkV4dHJhY3RPcmRlckxpc3RSZXNwb25zZRJ/CgxTaG9wVXNlcm5hbWUSNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi5zaG9wZWUudjEuU2hvcFVzZXJuYW1lUmVxdWVzdBo3LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnNob3BlZS52MS5TaG9wVXNlcm5hbWVSZXNwb25zZUJaWlhnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vc2FuX3dhcmVob3VzZV9leHRlbnNpb24vc2hvcGVlL3YxO3Nob3BlZXYxYgZwcm90bzM", [file_buf_validate_validate]);
 
 /**
  * @generated from message san_warehouse_extension.shopee.v1.OrderInfoRequest
@@ -162,6 +162,16 @@ export type ShopeeOrder = Message<"san_warehouse_extension.shopee.v1.ShopeeOrder
    * @generated from field: optional string status = 13;
    */
   status?: string | undefined;
+
+  /**
+   * What Shopee says it will pay out for the order — its income breakdown's top lines, in rupiah
+   * (an-order-carries-its-marketplace-deductions). Set only when the read passed the guard; the side panel's draft push
+   * then sends it as `OrderDraftPushRequest.income_breakdown` (warehouse/selling/v1/order_draft.proto). Unset = no
+   * breakdown, today's behaviour.
+   *
+   * @generated from field: san_warehouse_extension.shopee.v1.ShopeeOrderIncome income = 14;
+   */
+  income?: ShopeeOrderIncome | undefined;
 };
 
 /**
@@ -170,6 +180,82 @@ export type ShopeeOrder = Message<"san_warehouse_extension.shopee.v1.ShopeeOrder
  */
 export const ShopeeOrderSchema: GenMessage<ShopeeOrder> = /*@__PURE__*/
   messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 2);
+
+/**
+ * An order's income breakdown as the extension read it off Seller Centre — the shape of warehouse.selling.v1's
+ * `OrderIncomeBreakdown`, which the draft push carries it as. Every figure in rupiah (Shopee's 1/100 000 divided here),
+ * a double (the-backend-never-rounds-money). `sub_total` + Σ `deductions[].amount` = `total` always holds: an answer
+ * that does not add up is never set.
+ *
+ * @generated from message san_warehouse_extension.shopee.v1.ShopeeOrderIncome
+ */
+export type ShopeeOrderIncome = Message<"san_warehouse_extension.shopee.v1.ShopeeOrderIncome"> & {
+  /**
+   * *Subtotal Pesanan* — Shopee's MERCHANDISE_SUBTOTAL, above 0.
+   *
+   * @generated from field: double sub_total = 1;
+   */
+  subTotal: number;
+
+  /**
+   * Every OTHER top line of the breakdown but the total, in Shopee's order — a line at 0 left out. Never its sub-lines:
+   * their group already counts them.
+   *
+   * @generated from field: repeated san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine deductions = 2;
+   */
+  deductions: ShopeeOrderIncomeLine[];
+
+  /**
+   * *(Estimasi) Total Penghasilan* — Shopee's ESCROW_AMOUNT.
+   *
+   * @generated from field: double total = 3;
+   */
+  total: number;
+};
+
+/**
+ * Describes the message san_warehouse_extension.shopee.v1.ShopeeOrderIncome.
+ * Use `create(ShopeeOrderIncomeSchema)` to create a new message.
+ */
+export const ShopeeOrderIncomeSchema: GenMessage<ShopeeOrderIncome> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 3);
+
+/**
+ * One top line of an order's income breakdown.
+ *
+ * @generated from message san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine
+ */
+export type ShopeeOrderIncomeLine = Message<"san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine"> & {
+  /**
+   * Shopee's own words for the line as read (its `display_name`, trimmed) — *Biaya Platform*, *Estimasi Subtotal Ongkos
+   * Kirim*; never mapped onto our kinds.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Shopee's own code for the line (its `field_name`, trimmed) — `PLATFORM_FEES`; the words change with the order's
+   * state, the code does not. "" = Shopee gave none.
+   *
+   * @generated from field: string code = 2;
+   */
+  code: string;
+
+  /**
+   * Signed as Shopee gives it: a fee is −, *Voucher & Subsidi* or the shipping line can be +.
+   *
+   * @generated from field: double amount = 3;
+   */
+  amount: number;
+};
+
+/**
+ * Describes the message san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine.
+ * Use `create(ShopeeOrderIncomeLineSchema)` to create a new message.
+ */
+export const ShopeeOrderIncomeLineSchema: GenMessage<ShopeeOrderIncomeLine> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 4);
 
 /**
  * The address as names, the way an order stores it — every part may be missing.
@@ -215,7 +301,7 @@ export type ShopeeOrderAddress = Message<"san_warehouse_extension.shopee.v1.Shop
  * Use `create(ShopeeOrderAddressSchema)` to create a new message.
  */
 export const ShopeeOrderAddressSchema: GenMessage<ShopeeOrderAddress> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 3);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 5);
 
 /**
  * One line of the order as Shopee shows it.
@@ -255,7 +341,7 @@ export type ShopeeOrderLine = Message<"san_warehouse_extension.shopee.v1.ShopeeO
  * Use `create(ShopeeOrderLineSchema)` to create a new message.
  */
 export const ShopeeOrderLineSchema: GenMessage<ShopeeOrderLine> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 4);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 6);
 
 /**
  * One package's tracking, as the order page's "Informasi Jasa Kirim" shows it: the resi, then the newest tracking line.
@@ -292,7 +378,7 @@ export type ShopeeOrderTracking = Message<"san_warehouse_extension.shopee.v1.Sho
  * Use `create(ShopeeOrderTrackingSchema)` to create a new message.
  */
 export const ShopeeOrderTrackingSchema: GenMessage<ShopeeOrderTracking> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 5);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 7);
 
 /**
  * @generated from message san_warehouse_extension.shopee.v1.ExtractOrderListRequest
@@ -312,7 +398,7 @@ export type ExtractOrderListRequest = Message<"san_warehouse_extension.shopee.v1
  * Use `create(ExtractOrderListRequestSchema)` to create a new message.
  */
 export const ExtractOrderListRequestSchema: GenMessage<ExtractOrderListRequest> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 6);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 8);
 
 /**
  * @generated from message san_warehouse_extension.shopee.v1.ExtractOrderListResponse
@@ -345,7 +431,7 @@ export type ExtractOrderListResponse = Message<"san_warehouse_extension.shopee.v
  * Use `create(ExtractOrderListResponseSchema)` to create a new message.
  */
 export const ExtractOrderListResponseSchema: GenMessage<ExtractOrderListResponse> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 7);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 9);
 
 /**
  * One order as Seller Centre's order LIST shows it — its card, a little less than OrderInfo's `ShopeeOrder`: none of the
@@ -414,7 +500,7 @@ export type ShopeeOrderSummary = Message<"san_warehouse_extension.shopee.v1.Shop
  * Use `create(ShopeeOrderSummarySchema)` to create a new message.
  */
 export const ShopeeOrderSummarySchema: GenMessage<ShopeeOrderSummary> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 8);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 10);
 
 /**
  * ShopUsername asks nothing: the shop is the one this browser is signed in to Seller Centre as.
@@ -429,7 +515,7 @@ export type ShopUsernameRequest = Message<"san_warehouse_extension.shopee.v1.Sho
  * Use `create(ShopUsernameRequestSchema)` to create a new message.
  */
 export const ShopUsernameRequestSchema: GenMessage<ShopUsernameRequest> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 9);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 11);
 
 /**
  * @generated from message san_warehouse_extension.shopee.v1.ShopUsernameResponse
@@ -463,7 +549,7 @@ export type ShopUsernameResponse = Message<"san_warehouse_extension.shopee.v1.Sh
  * Use `create(ShopUsernameResponseSchema)` to create a new message.
  */
 export const ShopUsernameResponseSchema: GenMessage<ShopUsernameResponse> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 10);
+  messageDesc(file_san_warehouse_extension_shopee_v1_shopee_order, 12);
 
 /**
  * ShopeeOrderService answers what the extension knows about Shopee Seller Centre orders — one order (OrderInfo), or the
@@ -482,6 +568,12 @@ export const ShopeeOrderService: GenService<{
    * Shopee refusing the order (a code other than 0) → `not_found`; not signed in to Seller Centre →
    * `failed_precondition`; no answer within 30 s → `deadline_exceeded`. A `get_package` that fails never fails the
    * call: the order is answered with no `tracking` (the order matters more than its resi).
+   *
+   * Then the order's INCOME BREAKDOWN — Seller Centre's own `get_order_income_components`, the read behind the order
+   * page's payment section (shopee-gives-an-orders-income-breakdown-from-its-order-page-call) — answered as `income`
+   * only when it passes the guard (an-order-carries-its-marketplace-deductions, owner A 2026-12-22): its lines add up
+   * to its total AND its Biaya Platform is below zero. A read that fails or does not pass leaves `income` unset — never
+   * a failed call, never a partial breakdown.
    *
    * @generated from rpc san_warehouse_extension.shopee.v1.ShopeeOrderService.OrderInfo
    */

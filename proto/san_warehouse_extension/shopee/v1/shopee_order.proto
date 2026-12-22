@@ -24,6 +24,12 @@ service ShopeeOrderService {
   // Shopee refusing the order (a code other than 0) → `not_found`; not signed in to Seller Centre →
   // `failed_precondition`; no answer within 30 s → `deadline_exceeded`. A `get_package` that fails never fails the
   // call: the order is answered with no `tracking` (the order matters more than its resi).
+  //
+  // Then the order's INCOME BREAKDOWN — Seller Centre's own `get_order_income_components`, the read behind the order
+  // page's payment section (shopee-gives-an-orders-income-breakdown-from-its-order-page-call) — answered as `income`
+  // only when it passes the guard (an-order-carries-its-marketplace-deductions, owner A 2026-12-22): its lines add up
+  // to its total AND its Biaya Platform is below zero. A read that fails or does not pass leaves `income` unset — never
+  // a failed call, never a partial breakdown.
   rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse);
 
   // ExtractOrderList takes the address of Seller Centre's order LIST page —
@@ -114,6 +120,42 @@ message ShopeeOrder {
   // The side panel offers Jadikan Dikirim from them (the-panel-sets-dikirim-when-shopee-has-shipped,
   // docs/technical/frontend/san_warehouse_extension_decision.md).
   optional string status = 13;
+
+  // What Shopee says it will pay out for the order — its income breakdown's top lines, in rupiah
+  // (an-order-carries-its-marketplace-deductions). Set only when the read passed the guard; the side panel's draft push
+  // then sends it as `OrderDraftPushRequest.income_breakdown` (warehouse/selling/v1/order_draft.proto). Unset = no
+  // breakdown, today's behaviour.
+  ShopeeOrderIncome income = 14;
+}
+
+// An order's income breakdown as the extension read it off Seller Centre — the shape of warehouse.selling.v1's
+// `OrderIncomeBreakdown`, which the draft push carries it as. Every figure in rupiah (Shopee's 1/100 000 divided here),
+// a double (the-backend-never-rounds-money). `sub_total` + Σ `deductions[].amount` = `total` always holds: an answer
+// that does not add up is never set.
+message ShopeeOrderIncome {
+  // *Subtotal Pesanan* — Shopee's MERCHANDISE_SUBTOTAL, above 0.
+  double sub_total = 1;
+
+  // Every OTHER top line of the breakdown but the total, in Shopee's order — a line at 0 left out. Never its sub-lines:
+  // their group already counts them.
+  repeated ShopeeOrderIncomeLine deductions = 2;
+
+  // *(Estimasi) Total Penghasilan* — Shopee's ESCROW_AMOUNT.
+  double total = 3;
+}
+
+// One top line of an order's income breakdown.
+message ShopeeOrderIncomeLine {
+  // Shopee's own words for the line as read (its `display_name`, trimmed) — *Biaya Platform*, *Estimasi Subtotal Ongkos
+  // Kirim*; never mapped onto our kinds.
+  string name = 1;
+
+  // Shopee's own code for the line (its `field_name`, trimmed) — `PLATFORM_FEES`; the words change with the order's
+  // state, the code does not. "" = Shopee gave none.
+  string code = 2;
+
+  // Signed as Shopee gives it: a fee is −, *Voucher & Subsidi* or the shipping line can be +.
+  double amount = 3;
 }
 
 // The address as names, the way an order stores it — every part may be missing.

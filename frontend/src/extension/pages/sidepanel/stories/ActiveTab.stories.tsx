@@ -11,6 +11,7 @@ import type { BackgroundTabs } from "../../../platform";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
 import { shopeeOrderRoutes } from "../../../services/shopeeOrder";
 import type { DraftPush } from "../../../shopee/draftPush";
+import { EMPTY_FEES_INCOME, FILLED_INCOME } from "../../../shopee/incomeFixtures";
 import type { ShopeeOrderPageAnswer } from "../../../shopee/pageReader";
 import {
   answeringShopUsername,
@@ -309,6 +310,64 @@ export const OrderReadMaskedId: Story = {
 
     await expect(canvas.getByTestId("swx-missing-customer")).toHaveTextContent(i18n.t("swx:panel.order.missing", { lng: "id" }));
     await expect(canvas.getByTestId("swx-missing-address-line")).toHaveTextContent(i18n.t("swx:panel.order.streetMissing", { lng: "id" }));
+  },
+};
+
+// THE ORDER'S INCOME BREAKDOWN (an-order-carries-its-marketplace-deductions, owner A 2026-12-22 — build with the
+// guard): the reader also brings get_order_income_components' top lines (made up, shapes from the #494 probe); OrderInfo
+// answers them only when they add up AND Biaya Platform is below zero, and Kirim then sends them. The panel draws nothing
+// new — the card is the one above.
+async function sendRead(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+
+  await filledCard(canvasElement);
+  await waitFor(() => expect(canvas.getByTestId("swx-send")).toBeEnabled(), { timeout: 5000 });
+  await userEvent.click(canvas.getByTestId("swx-send"));
+  await waitFor(() => expect(canvas.getByTestId("swx-send-created")).toBeVisible(), { timeout: 5000 });
+  // Nothing of the breakdown is drawn on the panel.
+  await expect(canvas.getByTestId("swx-order-card")).not.toHaveTextContent("Biaya Platform");
+
+  const [push] = pushes();
+
+  return push;
+}
+
+export const OrderReadIncomeSent: Story = {
+  name: "The order read with Shopee's income — Kirim sends its breakdown",
+  beforeEach: () => {
+    serviceWorker({ answer: { signedIn: true, found: true, order: sellerCentreOrder, income: FILLED_INCOME } });
+
+    return spyPush();
+  },
+  play: async ({ canvasElement }) => {
+    const push = await sendRead(canvasElement);
+
+    await expect(push?.incomeBreakdown?.subTotal).toBe(100_000);
+    await expect(push?.incomeBreakdown?.total).toBe(84_000);
+    await expect(push?.incomeBreakdown?.deductions?.map((line) => [line.name, line.code, line.amount])).toEqual([
+      ["Voucher & Subsidi", "REBATE_AND_VOUCHER", -2_000],
+      ["Biaya Platform", "PLATFORM_FEES", -8_000],
+      ["Biaya Gratis Ongkir XTRA", "FSS_FEES", -4_000],
+      ["Biaya Layanan", "SERVICE_FEES", -1_500],
+      ["Pajak", "TAX_SUBTOTAL", -500],
+    ]);
+    // What the buyer paid stays get_one_order's.
+    await expect(push?.platformTotal).toBe(134_000);
+  },
+};
+
+export const OrderReadIncomeNotFilled: Story = {
+  name: "The order read before Shopee filled its fees — Kirim sends no breakdown",
+  beforeEach: () => {
+    serviceWorker({ answer: { signedIn: true, found: true, order: sellerCentreOrder, income: EMPTY_FEES_INCOME } });
+
+    return spyPush();
+  },
+  play: async ({ canvasElement }) => {
+    const push = await sendRead(canvasElement);
+
+    await expect(push?.externalId).toBe("251204SWXB0001");
+    await expect(push !== undefined && "incomeBreakdown" in push).toBe(false);
   },
 };
 

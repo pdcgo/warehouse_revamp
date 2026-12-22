@@ -62,6 +62,12 @@ type ShopeeOrderServiceClient interface {
 	// Shopee refusing the order (a code other than 0) → `not_found`; not signed in to Seller Centre →
 	// `failed_precondition`; no answer within 30 s → `deadline_exceeded`. A `get_package` that fails never fails the
 	// call: the order is answered with no `tracking` (the order matters more than its resi).
+	//
+	// Then the order's INCOME BREAKDOWN — Seller Centre's own `get_order_income_components`, the read behind the order
+	// page's payment section (shopee-gives-an-orders-income-breakdown-from-its-order-page-call) — answered as `income`
+	// only when it passes the guard (an-order-carries-its-marketplace-deductions, owner A 2026-12-22): its lines add up
+	// to its total AND its Biaya Platform is below zero. A read that fails or does not pass leaves `income` unset — never
+	// a failed call, never a partial breakdown.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)
 	// ExtractOrderList takes the address of Seller Centre's order LIST page —
 	// `https://seller.shopee.co.id/portal/sale/order`, any `?type=` — and answers the orders that list shows
@@ -158,6 +164,12 @@ type ShopeeOrderServiceHandler interface {
 	// Shopee refusing the order (a code other than 0) → `not_found`; not signed in to Seller Centre →
 	// `failed_precondition`; no answer within 30 s → `deadline_exceeded`. A `get_package` that fails never fails the
 	// call: the order is answered with no `tracking` (the order matters more than its resi).
+	//
+	// Then the order's INCOME BREAKDOWN — Seller Centre's own `get_order_income_components`, the read behind the order
+	// page's payment section (shopee-gives-an-orders-income-breakdown-from-its-order-page-call) — answered as `income`
+	// only when it passes the guard (an-order-carries-its-marketplace-deductions, owner A 2026-12-22): its lines add up
+	// to its total AND its Biaya Platform is below zero. A read that fails or does not pass leaves `income` unset — never
+	// a failed call, never a partial breakdown.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)
 	// ExtractOrderList takes the address of Seller Centre's order LIST page —
 	// `https://seller.shopee.co.id/portal/sale/order`, any `?type=` — and answers the orders that list shows

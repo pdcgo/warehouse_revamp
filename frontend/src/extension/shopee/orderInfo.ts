@@ -66,5 +66,14 @@ export function shopeeOrderReadOf(order: ShopeeOrder): ShopeeOrderRead {
       latestAt: parcel.latestAt !== undefined ? Number(parcel.latestAt) : undefined,
     })),
     status: order.status,
+    // Only what passed the guard ever crosses (services/shopeeOrder.ts); the draft push sends it as it is.
+    income:
+      order.income === undefined
+        ? undefined
+        : {
+            subTotal: order.income.subTotal,
+            deductions: order.income.deductions.map((line) => ({ name: line.name, code: line.code, amount: line.amount })),
+            total: order.income.total,
+          },
   };
 }

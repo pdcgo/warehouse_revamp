@@ -130,6 +130,29 @@ describe("draftPushOf", () => {
     expect(cleared.receipt).toEqual({ documentId: "", filename: "", mimeType: "" });
     expect("receipt" in without).toBe(false);
   });
+
+  // The order's income breakdown (an-order-carries-its-marketplace-deductions, owner A 2026-12-22): only what OrderInfo
+  // answered — it answers one only past the guard (incomeBreakdown.test.ts) — and nothing else.
+  it("carries the income breakdown OrderInfo read — the subtotal, each line's words, code and signed amount, the total", () => {
+    const income = {
+      subTotal: 100_000,
+      deductions: [
+        { name: "Biaya Platform", code: "PLATFORM_FEES", amount: -8_000 },
+        { name: "Voucher & Subsidi", code: "REBATE_AND_VOUCHER", amount: 1_000 },
+      ],
+      total: 93_000,
+    };
+    const push = draftPushOf({ orderSn: "261202SWX0008", lines: [], income }, target);
+
+    expect(push.incomeBreakdown).toEqual(income);
+    expect(push.incomeBreakdown).not.toBe(income);
+  });
+
+  it("leaves the income breakdown OUT when the read carries none — so the draft keeps its own, as before", () => {
+    const push = draftPushOf({ orderSn: "261202SWX0009", lines: [] }, target);
+
+    expect("incomeBreakdown" in push).toBe(false);
+  });
 });
 
 describe("the Shopee order page", () => {

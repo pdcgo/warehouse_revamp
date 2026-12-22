@@ -13,6 +13,7 @@ import type { BackgroundTabs } from "../platform";
 import { readShopeeAccountPage } from "../shopee/accountReader";
 import { readOfGetOneOrder } from "../shopee/getOneOrder";
 import { trackingOfGetPackage } from "../shopee/getPackage";
+import { incomeOf } from "../shopee/incomeBreakdown";
 import { readShopeeOrderListPage } from "../shopee/listReader";
 import { orderListOf } from "../shopee/orderList";
 import { readShopeeOrderPage } from "../shopee/pageReader";
@@ -39,6 +40,9 @@ import type { ShopeeOrderListRead, ShopeeOrderRead } from "../shopee/types";
 //   the caller cancels                           → canceled (the call's own deadline: its code)
 //   get_package fails (a code other than 0, not  → the order all the same, with no tracking (⚠ my spec: the order
 //     JSON, the call throwing)                     matters more than its resi)
+//   get_order_income_components fails, or its    → the order all the same, with no `income` — the draft push then goes
+//     answer does not pass the guard               without a breakdown, as before (an-order-carries-its-marketplace-
+//     (shopee/incomeBreakdown.ts)                  deductions, owner A 2026-12-22)
 // and on EVERY path — answer, failure, timeout, cancel — the tab is closed. One tab per call.
 //
 // ShopeeOrderService.ExtractOrderList — Seller Centre's order LIST page's URL in (any `?type=`), the tab's first page
@@ -186,8 +190,9 @@ async function readOrderIn(tabId: number, orderId: string, stop: AbortSignal, ta
     throw new ConnectError(`Seller Centre does not give order ${orderId} (${answer.code} ${answer.message})`, Code.NotFound);
   }
 
-  // The order, and its parcels' tracking — none when get_package failed or the order has not shipped yet.
-  return { ...readOfGetOneOrder(answer.order), tracking: trackingOfGetPackage(answer.packages) };
+  // The order, its parcels' tracking — none when get_package failed or the order has not shipped yet — and its income
+  // breakdown, only when Shopee's answer passes the guard (shopee/incomeBreakdown.ts; none → the push goes without).
+  return { ...readOfGetOneOrder(answer.order), tracking: trackingOfGetPackage(answer.packages), income: incomeOf(answer.income) };
 }
 
 /** Runs the account reader in a Seller Centre tab: its answer checked, mapped (shopee/shopAccount.ts) — no session, a
@@ -355,6 +360,14 @@ export function orderOf(orderId: string, read: ShopeeOrderRead): MessageInitShap
       latestAt: parcel.latestAt !== undefined ? BigInt(Math.trunc(parcel.latestAt)) : undefined,
     })),
     status: read.status,
+    income:
+      read.income === undefined
+        ? undefined
+        : {
+            subTotal: read.income.subTotal,
+            deductions: read.income.deductions.map((line) => ({ name: line.name, code: line.code, amount: line.amount })),
+            total: read.income.total,
+          },
   };
 }
 

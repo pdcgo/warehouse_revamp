@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import manifest from "../../../extension/public/manifest.json";
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { draftPushOf } from "../shopee/draftPush";
+import { EMPTY_FEES_INCOME, FILLED_INCOME, NOT_SUMMING_INCOME } from "../shopee/incomeFixtures";
+import type { GetOrderIncomeComponents } from "../shopee/incomeBreakdown";
+import { shopeeOrderReadOf } from "../shopee/orderInfo";
 import { readShopeeOrderPage } from "../shopee/pageReader";
 import type { ShopeeOrderPageAnswer } from "../shopee/pageReader";
 import type { GetOneOrder } from "../shopee/getOneOrder";
@@ -414,6 +419,163 @@ describe("OrderInfo — the parcel's tracking, from Seller Centre's get_package"
       expect(order?.courier).toBe("J&T Express");
       expect(order?.status).toBe("Sudah Kirim");
       expect(order?.tracking).toEqual([]);
+      expect(fake.openTabs.size).toBe(0);
+    }
+  });
+});
+
+describe("OrderInfo — the income breakdown, from Seller Centre's get_order_income_components", () => {
+  const TARGET = { teamId: 12n, shopId: 21n, warehouseId: 11n, shipmentChannelId: 0n, marketplace: Marketplace.SHOPEE } as const;
+
+  /** OrderInfo's answer for the reader's `income`, then the draft push the side panel builds from it. */
+  const pushFor = async (income: GetOrderIncomeComponents | undefined) => {
+    fakeChrome({ answer: { signedIn: true, found: true, order: PAID_ORDER, income } });
+
+    const order = (await client().orderInfo({ url: ORDER_URL })).order;
+
+    if (order === undefined) {
+      throw new Error("OrderInfo answered no order");
+    }
+
+    return { order, push: draftPushOf(shopeeOrderReadOf(order), TARGET) };
+  };
+
+  // The owner's three cases (an-order-carries-its-marketplace-deductions, owner A 2026-12-22), end to end: the reader's
+  // raw answer → OrderInfo → the panel's read → the draft push.
+  it("a filled order whose lines add up → the push SENDS its breakdown", async () => {
+    const { order, push } = await pushFor(FILLED_INCOME);
+
+    expect(order.income?.subTotal).toBe(100_000);
+    expect(push.incomeBreakdown).toEqual({
+      subTotal: 100_000,
+      deductions: [
+        { name: "Voucher & Subsidi", code: "REBATE_AND_VOUCHER", amount: -2_000 },
+        { name: "Biaya Platform", code: "PLATFORM_FEES", amount: -8_000 },
+        { name: "Biaya Gratis Ongkir XTRA", code: "FSS_FEES", amount: -4_000 },
+        { name: "Biaya Layanan", code: "SERVICE_FEES", amount: -1_500 },
+        { name: "Pajak", code: "TAX_SUBTOTAL", amount: -500 },
+      ],
+      total: 84_000,
+    });
+    // What the buyer paid stays get_one_order's — the breakdown never replaces it.
+    expect(push.platformTotal).toBe(125_000);
+  });
+
+  it("fees Shopee has not filled yet (Biaya Platform 0) → the push sends NONE, as before", async () => {
+    const { order, push } = await pushFor(EMPTY_FEES_INCOME);
+
+    expect(order.income).toBeUndefined();
+    expect("incomeBreakdown" in push).toBe(false);
+  });
+
+  it("lines that do not add up to the total → the push sends NONE, as before", async () => {
+    const { order, push } = await pushFor(NOT_SUMMING_INCOME);
+
+    expect(order.income).toBeUndefined();
+    expect("incomeBreakdown" in push).toBe(false);
+  });
+
+  it("answers the order — with no income — when the reader brought none (the call failed): never a failed call", async () => {
+    const { order, push } = await pushFor(undefined);
+
+    expect(order.orderSn).toBe("251204ABCDEFGH");
+    expect(order.income).toBeUndefined();
+    expect("incomeBreakdown" in push).toBe(false);
+  });
+
+  /** Runs the REAL reader in the tab over a stubbed page; `income` answers the income call. Returns the fetch spy. */
+  const realReader = (income: { status: number; body: string } | { throws: true }) => {
+    const fake = fakeChrome();
+    fake.chrome.scripting.executeScript.mockImplementation(async (injection) => [
+      { frameId: 0, result: await (injection.func as (...args: unknown[]) => Promise<ShopeeOrderPageAnswer>)(...(injection.args ?? [])) },
+    ]);
+    vi.stubGlobal("document", { cookie: "SPC_CDS=abc-123" });
+    vi.stubGlobal("location", { href: ORDER_URL, host: "seller.shopee.co.id", pathname: "/portal/sale/order/123456789" });
+
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      const path = url.split("?")[0];
+      const answer =
+        path === "/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components"
+          ? income
+          : {
+              status: 200,
+              body: JSON.stringify({
+                code: 0,
+                data:
+                  path === "/api/v3/order/get_one_order"
+                    ? PAID_ORDER
+                    : path === "/api/v3/order/get_package"
+                      ? { order_info: { package_list: [{ third_party_tn: "SWX00000000001T", tracking_info: [] }] } }
+                      : {},
+              }),
+            };
+
+      if ("throws" in answer) {
+        throw new TypeError("Failed to fetch");
+      }
+
+      return { status: answer.status, text: async () => answer.body };
+    });
+
+    vi.stubGlobal("fetch", fetch);
+
+    return { fake, fetch };
+  };
+
+  /** FILLED_INCOME as Seller Centre itself answers it — inside `data`, each top line with its `sub_breakdown`. */
+  const shopeeAnswer = JSON.stringify({
+    code: 0,
+    message: "success",
+    data: {
+      order_info: { order_id: 123456789, status: 2 },
+      seller_income_breakdown: {
+        breakdown: (FILLED_INCOME.breakdown ?? []).map((line) => ({
+          field_id: 1,
+          ...line,
+          sub_breakdown:
+            line.field_name === "PLATFORM_FEES"
+              ? [
+                  { field_id: 151, field_name: "COMMISSION_FEE", display_name: "Biaya Administrasi", amount: -600_000_000 },
+                  { field_id: 176, field_name: "SELLER_ORDER_PROCESSING_FEE", display_name: "Biaya Proses Pesanan", amount: -200_000_000 },
+                ]
+              : undefined,
+        })),
+      },
+      error_codes: [0],
+    },
+  });
+
+  it("runs the REAL reader: POSTs the order's id as a JSON NUMBER with component 2, and reads the top lines only", async () => {
+    const { fake, fetch } = realReader({ status: 200, body: shopeeAnswer });
+
+    const order = (await client().orderInfo({ url: ORDER_URL })).order;
+    const call = fetch.mock.calls.find(([url]) => url.startsWith("/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components?"));
+
+    expect(call?.[0]).toContain("SPC_CDS=abc-123");
+    expect(call?.[1]).toMatchObject({ method: "POST", credentials: "include", body: '{"order_id":123456789,"components":[2]}' });
+    expect(order?.income?.total).toBe(84_000);
+    expect(order?.income?.deductions.map((line) => line.code)).toEqual(["REBATE_AND_VOUCHER", "PLATFORM_FEES", "FSS_FEES", "SERVICE_FEES", "TAX_SUBTOTAL"]);
+    // The tracking is still read beside it.
+    expect(order?.tracking.map((parcel) => parcel.number)).toEqual(["SWX00000000001T"]);
+    expect(fake.openTabs.size).toBe(0);
+  });
+
+  it("runs the REAL reader: an income call refusing, erroring or throwing still answers the order — with no income", async () => {
+    const failures = [
+      { status: 200, body: JSON.stringify({ code: 10_001, message: "no permission", data: null }) },
+      { status: 200, body: JSON.stringify({ code: 0, data: { seller_income_breakdown: null, error_codes: [10_001] } }) },
+      { status: 500, body: "<html>Internal Server Error</html>" },
+      { throws: true as const },
+    ];
+
+    for (const failure of failures) {
+      const { fake } = realReader(failure);
+
+      const order = (await client().orderInfo({ url: ORDER_URL })).order;
+
+      expect(order?.orderSn).toBe("251204ABCDEFGH");
+      expect(order?.tracking.map((parcel) => parcel.number)).toEqual(["SWX00000000001T"]);
+      expect(order?.income).toBeUndefined();
       expect(fake.openTabs.size).toBe(0);
     }
   });

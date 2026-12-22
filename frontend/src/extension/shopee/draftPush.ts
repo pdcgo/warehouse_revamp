@@ -20,6 +20,11 @@ import type { ShopeeOrderLine, ShopeeOrderRead } from "./types";
 // THE MARKETPLACE (an-extension-draft-carries-its-marketplace, owner, 2026-12-11): every push says which marketplace's
 // tab the panel read the order on — SHOPEE or TIKTOK (`DraftTarget.marketplace`) — so the order form opened from the
 // draft starts with its Marketplace picked.
+//
+// THE INCOME BREAKDOWN (an-order-carries-its-marketplace-deductions, owner A 2026-12-22 — build with the guard): when
+// OrderInfo answered the order's `income` — it does only when Shopee's breakdown adds up AND its Biaya Platform is below
+// zero (shopee/incomeBreakdown.ts) — the push carries it as `income_breakdown`: the subtotal, each line's words, code and
+// signed amount, the total. None → left OUT, exactly as before: the proto's presence rule then keeps the draft's own.
 
 export type DraftPush = MessageInitShape<typeof OrderDraftPushRequestSchema>;
 
@@ -89,6 +94,7 @@ export function resiOf(read: ShopeeOrderRead): string | undefined {
 
 export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget, receipt?: DraftReceipt): DraftPush {
   const receiptCode = resiOf(read);
+  const income = incomeBreakdownOf(read);
 
   return {
     teamId: target.teamId,
@@ -116,5 +122,22 @@ export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget, receipt?
     ...(receiptCode !== undefined ? { receiptCode } : {}),
     // The label file only when the panel hands one (SendCard's `receiptToSend`): absent keeps the draft's file.
     ...(receipt !== undefined ? { receipt: { ...receipt } } : {}),
+    // Shopee's income breakdown only when OrderInfo answered one (it passed the guard): absent keeps the draft's own.
+    ...(income !== undefined ? { incomeBreakdown: income } : {}),
+  };
+}
+
+/** The push's `income_breakdown` for the read's income — `undefined` when the read carries none. */
+export function incomeBreakdownOf(read: ShopeeOrderRead): DraftPush["incomeBreakdown"] {
+  const income = read.income;
+
+  if (income === undefined) {
+    return undefined;
+  }
+
+  return {
+    subTotal: income.subTotal,
+    deductions: income.deductions.map((line) => ({ name: line.name, code: line.code, amount: line.amount })),
+    total: income.total,
   };
 }

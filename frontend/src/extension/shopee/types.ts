@@ -54,6 +54,27 @@ export interface ShopeeOrderRead {
    *  row's `ShopeeOrderSummaryRead.status`: what the order card's Jadikan Dikirim reads
    *  (the-panel-sets-dikirim-when-shopee-has-shipped). Unset when Shopee gave none. */
   status?: string;
+  /** What Shopee says it will pay out for the order — its income breakdown (an-order-carries-its-marketplace-deductions),
+   *  set only when the read passed the guard (shopee/incomeBreakdown.ts); the draft push sends it
+   *  (draftPush.ts). Unset = no breakdown: the push leaves it out, today's behaviour. Not drawn on the panel. */
+  income?: ShopeeOrderIncome;
+}
+
+/** An order's income breakdown, rupiah: `subTotal` + Σ `deductions[].amount` = `total` (the guard's check). */
+export interface ShopeeOrderIncome {
+  /** *Subtotal Pesanan* (MERCHANDISE_SUBTOTAL), above 0. */
+  subTotal: number;
+  /** Every other top line but the total, in Shopee's order, none at 0 — each its words, its code and its signed amount. */
+  deductions: ShopeeOrderIncomeLine[];
+  /** *(Estimasi) Total Penghasilan* (ESCROW_AMOUNT). */
+  total: number;
+}
+
+/** One top line of the income breakdown — Shopee's words, Shopee's code ("" = none), the amount signed as Shopee gives it. */
+export interface ShopeeOrderIncomeLine {
+  name: string;
+  code: string;
+  amount: number;
 }
 
 /** One package's tracking: its resi as the order page shows it, and the newest tracking line. */

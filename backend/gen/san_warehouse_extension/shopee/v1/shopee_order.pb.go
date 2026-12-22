@@ -157,7 +157,12 @@ type ShopeeOrder struct {
 	// "Telah Dikirim", "Selesai") — `get_one_order`'s `status_info_v2.status`, trimmed; unset when blank or not given.
 	// The side panel offers Jadikan Dikirim from them (the-panel-sets-dikirim-when-shopee-has-shipped,
 	// docs/technical/frontend/san_warehouse_extension_decision.md).
-	Status        *string `protobuf:"bytes,13,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	Status *string `protobuf:"bytes,13,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	// What Shopee says it will pay out for the order — its income breakdown's top lines, in rupiah
+	// (an-order-carries-its-marketplace-deductions). Set only when the read passed the guard; the side panel's draft push
+	// then sends it as `OrderDraftPushRequest.income_breakdown` (warehouse/selling/v1/order_draft.proto). Unset = no
+	// breakdown, today's behaviour.
+	Income        *ShopeeOrderIncome `protobuf:"bytes,14,opt,name=income,proto3" json:"income,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -283,6 +288,147 @@ func (x *ShopeeOrder) GetStatus() string {
 	return ""
 }
 
+func (x *ShopeeOrder) GetIncome() *ShopeeOrderIncome {
+	if x != nil {
+		return x.Income
+	}
+	return nil
+}
+
+// An order's income breakdown as the extension read it off Seller Centre — the shape of warehouse.selling.v1's
+// `OrderIncomeBreakdown`, which the draft push carries it as. Every figure in rupiah (Shopee's 1/100 000 divided here),
+// a double (the-backend-never-rounds-money). `sub_total` + Σ `deductions[].amount` = `total` always holds: an answer
+// that does not add up is never set.
+type ShopeeOrderIncome struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// *Subtotal Pesanan* — Shopee's MERCHANDISE_SUBTOTAL, above 0.
+	SubTotal float64 `protobuf:"fixed64,1,opt,name=sub_total,json=subTotal,proto3" json:"sub_total,omitempty"`
+	// Every OTHER top line of the breakdown but the total, in Shopee's order — a line at 0 left out. Never its sub-lines:
+	// their group already counts them.
+	Deductions []*ShopeeOrderIncomeLine `protobuf:"bytes,2,rep,name=deductions,proto3" json:"deductions,omitempty"`
+	// *(Estimasi) Total Penghasilan* — Shopee's ESCROW_AMOUNT.
+	Total         float64 `protobuf:"fixed64,3,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeOrderIncome) Reset() {
+	*x = ShopeeOrderIncome{}
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeOrderIncome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeOrderIncome) ProtoMessage() {}
+
+func (x *ShopeeOrderIncome) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeOrderIncome.ProtoReflect.Descriptor instead.
+func (*ShopeeOrderIncome) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ShopeeOrderIncome) GetSubTotal() float64 {
+	if x != nil {
+		return x.SubTotal
+	}
+	return 0
+}
+
+func (x *ShopeeOrderIncome) GetDeductions() []*ShopeeOrderIncomeLine {
+	if x != nil {
+		return x.Deductions
+	}
+	return nil
+}
+
+func (x *ShopeeOrderIncome) GetTotal() float64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+// One top line of an order's income breakdown.
+type ShopeeOrderIncomeLine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Shopee's own words for the line as read (its `display_name`, trimmed) — *Biaya Platform*, *Estimasi Subtotal Ongkos
+	// Kirim*; never mapped onto our kinds.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Shopee's own code for the line (its `field_name`, trimmed) — `PLATFORM_FEES`; the words change with the order's
+	// state, the code does not. "" = Shopee gave none.
+	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// Signed as Shopee gives it: a fee is −, *Voucher & Subsidi* or the shipping line can be +.
+	Amount        float64 `protobuf:"fixed64,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeOrderIncomeLine) Reset() {
+	*x = ShopeeOrderIncomeLine{}
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeOrderIncomeLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeOrderIncomeLine) ProtoMessage() {}
+
+func (x *ShopeeOrderIncomeLine) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeOrderIncomeLine.ProtoReflect.Descriptor instead.
+func (*ShopeeOrderIncomeLine) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ShopeeOrderIncomeLine) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ShopeeOrderIncomeLine) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ShopeeOrderIncomeLine) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
 // The address as names, the way an order stores it — every part may be missing.
 type ShopeeOrderAddress struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -299,7 +445,7 @@ type ShopeeOrderAddress struct {
 
 func (x *ShopeeOrderAddress) Reset() {
 	*x = ShopeeOrderAddress{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[3]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -311,7 +457,7 @@ func (x *ShopeeOrderAddress) String() string {
 func (*ShopeeOrderAddress) ProtoMessage() {}
 
 func (x *ShopeeOrderAddress) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[3]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -324,7 +470,7 @@ func (x *ShopeeOrderAddress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopeeOrderAddress.ProtoReflect.Descriptor instead.
 func (*ShopeeOrderAddress) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{3}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ShopeeOrderAddress) GetLine() string {
@@ -385,7 +531,7 @@ type ShopeeOrderLine struct {
 
 func (x *ShopeeOrderLine) Reset() {
 	*x = ShopeeOrderLine{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[4]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -397,7 +543,7 @@ func (x *ShopeeOrderLine) String() string {
 func (*ShopeeOrderLine) ProtoMessage() {}
 
 func (x *ShopeeOrderLine) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[4]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -410,7 +556,7 @@ func (x *ShopeeOrderLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopeeOrderLine.ProtoReflect.Descriptor instead.
 func (*ShopeeOrderLine) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{4}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ShopeeOrderLine) GetName() string {
@@ -458,7 +604,7 @@ type ShopeeOrderTracking struct {
 
 func (x *ShopeeOrderTracking) Reset() {
 	*x = ShopeeOrderTracking{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[5]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +616,7 @@ func (x *ShopeeOrderTracking) String() string {
 func (*ShopeeOrderTracking) ProtoMessage() {}
 
 func (x *ShopeeOrderTracking) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[5]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +629,7 @@ func (x *ShopeeOrderTracking) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopeeOrderTracking.ProtoReflect.Descriptor instead.
 func (*ShopeeOrderTracking) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{5}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ShopeeOrderTracking) GetNumber() string {
@@ -518,7 +664,7 @@ type ExtractOrderListRequest struct {
 
 func (x *ExtractOrderListRequest) Reset() {
 	*x = ExtractOrderListRequest{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[6]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -530,7 +676,7 @@ func (x *ExtractOrderListRequest) String() string {
 func (*ExtractOrderListRequest) ProtoMessage() {}
 
 func (x *ExtractOrderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[6]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -543,7 +689,7 @@ func (x *ExtractOrderListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractOrderListRequest.ProtoReflect.Descriptor instead.
 func (*ExtractOrderListRequest) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{6}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ExtractOrderListRequest) GetUrl() string {
@@ -567,7 +713,7 @@ type ExtractOrderListResponse struct {
 
 func (x *ExtractOrderListResponse) Reset() {
 	*x = ExtractOrderListResponse{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[7]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +725,7 @@ func (x *ExtractOrderListResponse) String() string {
 func (*ExtractOrderListResponse) ProtoMessage() {}
 
 func (x *ExtractOrderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[7]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +738,7 @@ func (x *ExtractOrderListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractOrderListResponse.ProtoReflect.Descriptor instead.
 func (*ExtractOrderListResponse) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{7}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ExtractOrderListResponse) GetTab() string {
@@ -645,7 +791,7 @@ type ShopeeOrderSummary struct {
 
 func (x *ShopeeOrderSummary) Reset() {
 	*x = ShopeeOrderSummary{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[8]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +803,7 @@ func (x *ShopeeOrderSummary) String() string {
 func (*ShopeeOrderSummary) ProtoMessage() {}
 
 func (x *ShopeeOrderSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[8]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +816,7 @@ func (x *ShopeeOrderSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopeeOrderSummary.ProtoReflect.Descriptor instead.
 func (*ShopeeOrderSummary) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{8}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ShopeeOrderSummary) GetOrderId() string {
@@ -731,7 +877,7 @@ type ShopUsernameRequest struct {
 
 func (x *ShopUsernameRequest) Reset() {
 	*x = ShopUsernameRequest{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[9]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +889,7 @@ func (x *ShopUsernameRequest) String() string {
 func (*ShopUsernameRequest) ProtoMessage() {}
 
 func (x *ShopUsernameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[9]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +902,7 @@ func (x *ShopUsernameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUsernameRequest.ProtoReflect.Descriptor instead.
 func (*ShopUsernameRequest) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{9}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{11}
 }
 
 type ShopUsernameResponse struct {
@@ -774,7 +920,7 @@ type ShopUsernameResponse struct {
 
 func (x *ShopUsernameResponse) Reset() {
 	*x = ShopUsernameResponse{}
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[10]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +932,7 @@ func (x *ShopUsernameResponse) String() string {
 func (*ShopUsernameResponse) ProtoMessage() {}
 
 func (x *ShopUsernameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[10]
+	mi := &file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +945,7 @@ func (x *ShopUsernameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopUsernameResponse.ProtoReflect.Descriptor instead.
 func (*ShopUsernameResponse) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{10}
+	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ShopUsernameResponse) GetUsername() string {
@@ -831,7 +977,7 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	"\x10OrderInfoRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"Y\n" +
 	"\x11OrderInfoResponse\x12D\n" +
-	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.shopee.v1.ShopeeOrderR\x05order\"\xdb\x05\n" +
+	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.shopee.v1.ShopeeOrderR\x05order\"\xa9\x06\n" +
 	"\vShopeeOrder\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x19\n" +
 	"\border_sn\x18\x02 \x01(\tR\aorderSn\x12*\n" +
@@ -847,7 +993,8 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	" \x01(\x03H\x05R\x06shipBy\x88\x01\x01\x12\x1d\n" +
 	"\acourier\x18\v \x01(\tH\x06R\acourier\x88\x01\x01\x12R\n" +
 	"\btracking\x18\f \x03(\v26.san_warehouse_extension.shopee.v1.ShopeeOrderTrackingR\btracking\x12\x1b\n" +
-	"\x06status\x18\r \x01(\tH\aR\x06status\x88\x01\x01B\x11\n" +
+	"\x06status\x18\r \x01(\tH\aR\x06status\x88\x01\x01\x12L\n" +
+	"\x06income\x18\x0e \x01(\v24.san_warehouse_extension.shopee.v1.ShopeeOrderIncomeR\x06incomeB\x11\n" +
 	"\x0f_buyer_usernameB\x10\n" +
 	"\x0e_customer_nameB\x11\n" +
 	"\x0f_customer_phoneB\x11\n" +
@@ -857,7 +1004,17 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	"\b_ship_byB\n" +
 	"\n" +
 	"\b_courierB\t\n" +
-	"\a_status\"\x95\x02\n" +
+	"\a_status\"\xa0\x01\n" +
+	"\x11ShopeeOrderIncome\x12\x1b\n" +
+	"\tsub_total\x18\x01 \x01(\x01R\bsubTotal\x12X\n" +
+	"\n" +
+	"deductions\x18\x02 \x03(\v28.san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLineR\n" +
+	"deductions\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x01R\x05total\"W\n" +
+	"\x15ShopeeOrderIncomeLine\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\x01R\x06amount\"\x95\x02\n" +
 	"\x12ShopeeOrderAddress\x12\x17\n" +
 	"\x04line\x18\x01 \x01(\tH\x00R\x04line\x88\x01\x01\x12\x17\n" +
 	"\x04desa\x18\x02 \x01(\tH\x01R\x04desa\x88\x01\x01\x12!\n" +
@@ -936,38 +1093,42 @@ func file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescGZIP() []b
 	return file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDescData
 }
 
-var file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_san_warehouse_extension_shopee_v1_shopee_order_proto_goTypes = []any{
 	(*OrderInfoRequest)(nil),         // 0: san_warehouse_extension.shopee.v1.OrderInfoRequest
 	(*OrderInfoResponse)(nil),        // 1: san_warehouse_extension.shopee.v1.OrderInfoResponse
 	(*ShopeeOrder)(nil),              // 2: san_warehouse_extension.shopee.v1.ShopeeOrder
-	(*ShopeeOrderAddress)(nil),       // 3: san_warehouse_extension.shopee.v1.ShopeeOrderAddress
-	(*ShopeeOrderLine)(nil),          // 4: san_warehouse_extension.shopee.v1.ShopeeOrderLine
-	(*ShopeeOrderTracking)(nil),      // 5: san_warehouse_extension.shopee.v1.ShopeeOrderTracking
-	(*ExtractOrderListRequest)(nil),  // 6: san_warehouse_extension.shopee.v1.ExtractOrderListRequest
-	(*ExtractOrderListResponse)(nil), // 7: san_warehouse_extension.shopee.v1.ExtractOrderListResponse
-	(*ShopeeOrderSummary)(nil),       // 8: san_warehouse_extension.shopee.v1.ShopeeOrderSummary
-	(*ShopUsernameRequest)(nil),      // 9: san_warehouse_extension.shopee.v1.ShopUsernameRequest
-	(*ShopUsernameResponse)(nil),     // 10: san_warehouse_extension.shopee.v1.ShopUsernameResponse
+	(*ShopeeOrderIncome)(nil),        // 3: san_warehouse_extension.shopee.v1.ShopeeOrderIncome
+	(*ShopeeOrderIncomeLine)(nil),    // 4: san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine
+	(*ShopeeOrderAddress)(nil),       // 5: san_warehouse_extension.shopee.v1.ShopeeOrderAddress
+	(*ShopeeOrderLine)(nil),          // 6: san_warehouse_extension.shopee.v1.ShopeeOrderLine
+	(*ShopeeOrderTracking)(nil),      // 7: san_warehouse_extension.shopee.v1.ShopeeOrderTracking
+	(*ExtractOrderListRequest)(nil),  // 8: san_warehouse_extension.shopee.v1.ExtractOrderListRequest
+	(*ExtractOrderListResponse)(nil), // 9: san_warehouse_extension.shopee.v1.ExtractOrderListResponse
+	(*ShopeeOrderSummary)(nil),       // 10: san_warehouse_extension.shopee.v1.ShopeeOrderSummary
+	(*ShopUsernameRequest)(nil),      // 11: san_warehouse_extension.shopee.v1.ShopUsernameRequest
+	(*ShopUsernameResponse)(nil),     // 12: san_warehouse_extension.shopee.v1.ShopUsernameResponse
 }
 var file_san_warehouse_extension_shopee_v1_shopee_order_proto_depIdxs = []int32{
 	2,  // 0: san_warehouse_extension.shopee.v1.OrderInfoResponse.order:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrder
-	3,  // 1: san_warehouse_extension.shopee.v1.ShopeeOrder.address:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderAddress
-	4,  // 2: san_warehouse_extension.shopee.v1.ShopeeOrder.lines:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderLine
-	5,  // 3: san_warehouse_extension.shopee.v1.ShopeeOrder.tracking:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderTracking
-	8,  // 4: san_warehouse_extension.shopee.v1.ExtractOrderListResponse.orders:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderSummary
-	4,  // 5: san_warehouse_extension.shopee.v1.ShopeeOrderSummary.lines:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderLine
-	0,  // 6: san_warehouse_extension.shopee.v1.ShopeeOrderService.OrderInfo:input_type -> san_warehouse_extension.shopee.v1.OrderInfoRequest
-	6,  // 7: san_warehouse_extension.shopee.v1.ShopeeOrderService.ExtractOrderList:input_type -> san_warehouse_extension.shopee.v1.ExtractOrderListRequest
-	9,  // 8: san_warehouse_extension.shopee.v1.ShopeeOrderService.ShopUsername:input_type -> san_warehouse_extension.shopee.v1.ShopUsernameRequest
-	1,  // 9: san_warehouse_extension.shopee.v1.ShopeeOrderService.OrderInfo:output_type -> san_warehouse_extension.shopee.v1.OrderInfoResponse
-	7,  // 10: san_warehouse_extension.shopee.v1.ShopeeOrderService.ExtractOrderList:output_type -> san_warehouse_extension.shopee.v1.ExtractOrderListResponse
-	10, // 11: san_warehouse_extension.shopee.v1.ShopeeOrderService.ShopUsername:output_type -> san_warehouse_extension.shopee.v1.ShopUsernameResponse
-	9,  // [9:12] is the sub-list for method output_type
-	6,  // [6:9] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	5,  // 1: san_warehouse_extension.shopee.v1.ShopeeOrder.address:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderAddress
+	6,  // 2: san_warehouse_extension.shopee.v1.ShopeeOrder.lines:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderLine
+	7,  // 3: san_warehouse_extension.shopee.v1.ShopeeOrder.tracking:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderTracking
+	3,  // 4: san_warehouse_extension.shopee.v1.ShopeeOrder.income:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderIncome
+	4,  // 5: san_warehouse_extension.shopee.v1.ShopeeOrderIncome.deductions:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderIncomeLine
+	10, // 6: san_warehouse_extension.shopee.v1.ExtractOrderListResponse.orders:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderSummary
+	6,  // 7: san_warehouse_extension.shopee.v1.ShopeeOrderSummary.lines:type_name -> san_warehouse_extension.shopee.v1.ShopeeOrderLine
+	0,  // 8: san_warehouse_extension.shopee.v1.ShopeeOrderService.OrderInfo:input_type -> san_warehouse_extension.shopee.v1.OrderInfoRequest
+	8,  // 9: san_warehouse_extension.shopee.v1.ShopeeOrderService.ExtractOrderList:input_type -> san_warehouse_extension.shopee.v1.ExtractOrderListRequest
+	11, // 10: san_warehouse_extension.shopee.v1.ShopeeOrderService.ShopUsername:input_type -> san_warehouse_extension.shopee.v1.ShopUsernameRequest
+	1,  // 11: san_warehouse_extension.shopee.v1.ShopeeOrderService.OrderInfo:output_type -> san_warehouse_extension.shopee.v1.OrderInfoResponse
+	9,  // 12: san_warehouse_extension.shopee.v1.ShopeeOrderService.ExtractOrderList:output_type -> san_warehouse_extension.shopee.v1.ExtractOrderListResponse
+	12, // 13: san_warehouse_extension.shopee.v1.ShopeeOrderService.ShopUsername:output_type -> san_warehouse_extension.shopee.v1.ShopUsernameResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_san_warehouse_extension_shopee_v1_shopee_order_proto_init() }
@@ -976,18 +1137,18 @@ func file_san_warehouse_extension_shopee_v1_shopee_order_proto_init() {
 		return
 	}
 	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[2].OneofWrappers = []any{}
-	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[3].OneofWrappers = []any{}
-	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[4].OneofWrappers = []any{}
 	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[5].OneofWrappers = []any{}
-	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[8].OneofWrappers = []any{}
+	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[6].OneofWrappers = []any{}
+	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[7].OneofWrappers = []any{}
 	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[10].OneofWrappers = []any{}
+	file_san_warehouse_extension_shopee_v1_shopee_order_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc), len(file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

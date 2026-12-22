@@ -1,5 +1,6 @@
 import type { GetOneOrder } from "./getOneOrder";
 import type { GetPackage } from "./getPackage";
+import type { GetOrderIncomeComponents } from "./incomeBreakdown";
 
 // THE ORDER PAGE'S READER — the function OrderInfo runs INSIDE the Seller Centre tab it opened
 // (services/shopeeOrder.ts, through `chrome.scripting.executeScript`). Chrome SERIALISES it into the page: it may use
@@ -22,14 +23,23 @@ import type { GetPackage } from "./getPackage";
 // (shopee/getPackage.ts maps them). ⚠ my spec — the order matters more than its resi: a `get_package` that fails (a
 // code other than 0, an answer that is not JSON, the call itself throwing) leaves the packages out, and the order is
 // answered all the same.
+//
+// The order's INCOME BREAKDOWN is Seller Centre's own read behind the order page's payment section
+// (shopee-gives-an-orders-income-breakdown-from-its-order-page-call): `POST
+// /api/v4/accounting/pc/seller_income/income_detail/get_order_income_components` with `{ order_id: <the same digits, a
+// JSON NUMBER — sent as a string, no breakdown comes back>, components: [2] }` (2 = the seller's income), asked beside
+// `get_package` once the order has answered. Its code, its `error_codes` and its TOP lines are handed back raw
+// (shopee/incomeBreakdown.ts guards and maps them); a call that throws or is not JSON hands back none — the order is
+// answered all the same, and the draft push goes without a breakdown.
 
 /**
- * The reader's answer: signed in, with Seller Centre's order (`found`) and its packages (`packages` — empty when
- * `get_package` failed or listed none), or with Seller Centre refusing the order — its `code` and `message` (OrderInfo
- * answers `not_found`); or not signed in to Seller Centre, and why.
+ * The reader's answer: signed in, with Seller Centre's order (`found`), its packages (`packages` — empty when
+ * `get_package` failed or listed none) and its income components (`income` — absent when that call threw or was not
+ * JSON), or with Seller Centre refusing the order — its `code` and `message` (OrderInfo answers `not_found`); or not
+ * signed in to Seller Centre, and why.
  */
 export type ShopeeOrderPageAnswer =
-  | { signedIn: true; found: true; order: GetOneOrder; packages?: GetPackage[] }
+  | { signedIn: true; found: true; order: GetOneOrder; packages?: GetPackage[]; income?: GetOrderIncomeComponents }
   | { signedIn: true; found: false; code: number; message: string }
   | { signedIn: false; reason: string };
 
@@ -51,7 +61,9 @@ export interface ShopeeOrderPageRun extends ShopeeOrderPageWait {
  * Signed in, it asks `get_one_order` for `run.orderId`: `code: 0` → `found` with the order's raw fields; any other code,
  * or an answer that is not JSON → `found: false` with Seller Centre's code and message. Found, it then asks
  * `get_package` for the same id: `code: 0` → each package's raw resi and tracking history in `packages`; any failure →
- * no packages, the order found all the same.
+ * no packages, the order found all the same. Beside it, `get_order_income_components` for the same id: its code,
+ * `error_codes` and top lines raw in `income` (shopee/incomeBreakdown.ts guards them); a call that throws or is not
+ * JSON → no `income`, the order found all the same.
  */
 export async function readShopeeOrderPage(run: ShopeeOrderPageRun): Promise<ShopeeOrderPageAnswer> {
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -118,14 +130,16 @@ export async function readShopeeOrderPage(run: ShopeeOrderPageRun): Promise<Shop
 
   // The parcel's tracking: `get_package` for the same id. Its failure never fails the order (⚠ my spec) — a code other
   // than 0, an answer that is not JSON or the call throwing → no packages.
-  let packages: GetPackage[] = [];
+  const readPackages = async (): Promise<GetPackage[]> => {
+    try {
+      const pack = await api("/api/v3/order/get_package", { order_id: run.orderId });
+      const list = pack.code === 0 ? at(at(pack.data, "order_info"), "package_list") : undefined;
 
-  try {
-    const pack = await api("/api/v3/order/get_package", { order_id: run.orderId });
-    const list = pack.code === 0 ? at(at(pack.data, "order_info"), "package_list") : undefined;
+      if (!Array.isArray(list)) {
+        return [];
+      }
 
-    if (Array.isArray(list)) {
-      packages = list.map((parcel: unknown) => {
+      return list.map((parcel: unknown) => {
         const lines = at(parcel, "tracking_info");
 
         return {
@@ -136,10 +150,47 @@ export async function readShopeeOrderPage(run: ShopeeOrderPageRun): Promise<Shop
             : [],
         };
       });
+    } catch {
+      return [];
     }
-  } catch {
-    packages = [];
-  }
+  };
+
+  // The income breakdown: `get_order_income_components` for the same id, component 2 (the seller's income), POSTed
+  // with the id as a JSON NUMBER — written from the URL's digits, so no digit is lost to a float. Its code, its
+  // `error_codes` and its top lines (their `sub_breakdown` left behind) go back raw; a call that throws or is not JSON →
+  // undefined. Never fails the order.
+  const readIncome = async (): Promise<GetOrderIncomeComponents | undefined> => {
+    try {
+      const query = new URLSearchParams({ SPC_CDS: cds(), SPC_CDS_VER: "2" });
+      const res = await fetch(`/api/v4/accounting/pc/seller_income/income_detail/get_order_income_components?${query}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: `{"order_id":${run.orderId.replace(/^0+(?=\d)/, "")},"components":[2]}`,
+      });
+      const answer = JSON.parse(await res.text()) as unknown;
+      const data = at(answer, "data");
+      const lines = at(at(data, "seller_income_breakdown"), "breakdown");
+
+      return {
+        code: at(answer, "code"),
+        error_codes: at(data, "error_codes"),
+        breakdown: Array.isArray(lines)
+          ? lines.map((line: unknown) => ({
+              field_name: at(line, "field_name"),
+              display_name: at(line, "display_name"),
+              amount: at(line, "amount"),
+              hide_amount: at(line, "hide_amount"),
+            }))
+          : undefined,
+      };
+    } catch {
+      return undefined;
+    }
+  };
+
+  // Both after the order, side by side — the tab stays open for the slower of the two, not for both in a row.
+  const [packages, income] = await Promise.all([readPackages(), /^\d+$/.test(run.orderId) ? readIncome() : undefined]);
 
   return {
     signedIn: true,
@@ -169,5 +220,6 @@ export async function readShopeeOrderPage(run: ShopeeOrderPageRun): Promise<Shop
       status_info_v2: { status: at(at(data, "status_info_v2"), "status") },
     },
     packages,
+    ...(income !== undefined ? { income } : {}),
   };
 }
