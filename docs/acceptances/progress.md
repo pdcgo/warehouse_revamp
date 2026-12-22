@@ -418,6 +418,6 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-12-21
 
-- `selling:owner` wants to see statistics · [add analytic metric](analytic/liability_metric.md) (5 thens: ⬜ 5)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` · `root:administrator` wants to see statistics · [call API `LiabilityAnalyticService/MetricData`](analytic/liability_metric.md) (14 thens: ⬜ 14)
-- `selling:owner` · `selling:admin` wants to see statistics · [call API `LiabilityPaymentService/LiabilityPaymentConfirm`](analytic/liability_metric.md) (1 then: ⬜ 1)
+- `selling:owner` wants to see statistics · [add analytic metric](analytic/liability_metric.md) (5 thens: ✅ 2, ⬜ 3)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` · `root:administrator` wants to see statistics · [call API `LiabilityAnalyticService/MetricData`](analytic/liability_metric.md) (14 thens: ✅ 14)
+- `selling:owner` · `selling:admin` wants to see statistics · [call API `LiabilityPaymentService/LiabilityPaymentConfirm`](analytic/liability_metric.md) (1 then: ✅ 1)
