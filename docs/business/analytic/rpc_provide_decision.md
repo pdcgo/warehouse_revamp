@@ -2763,6 +2763,8 @@ Applied without asking (each already decided):
 
 ✅ **Built 2026-12-22 — the screen (#518; the tester tests it next).** Stok siap moved from Inventaris to **Aset**, FIRST (`ASSET_METRICS`; Inventaris keeps Stok hilang · Restock · Transfer · Stok retur — given 26). Its id `metrics/inventory/ready` and its two field names are kept, so a saved link or sort opens it under Aset (given 27). Its words are its own key `readyStock`: *Unit siap · Nilai siap · Perubahan unit · Perubahan nilai* (under its heading *Unit · Nilai · Perubahan unit · Perubahan nilai*; EN *Ready count · Ready amount · Change count · Change amount*); the old `inventoryReady` words are gone. A warehouse reads all four; a rise reads without a `+`, a fall with `−` (the app's number format). The rows line keeps the shared words (*"Baris: gudang yang punya stok siap di periode ini"*). Stories: `frontend/src/pages/analytic/stories/ReadyStock.stories.tsx`, over the Storybook stub answered from the accepted prototype's book (`frontend/.storybook/readyStockFixtures.ts`); `inventoryMetrics.stories.tsx` keeps Inventory's three.
 
+🔄 *(2026-12-22, owner A, revamp_dev Telegram)* Acceptance given 20 (`e2e`, [asset_metric.md](../../acceptances/analytic/asset_metric.md)) is reworded to a ground a run can make — no run can stamp stock at yesterday's end: *restock of 20 Product 1 accepted today · restock of 10 Product 1 accepted today* → ready count 30 · ready amount Rp 300.000 · change count +30 · change amount +Rp 300.000. The yesterday-edge rule stays proven in Go by givens 21–25 (tester's report e2e_report/tester/20261222-184810-518-assets-live.md), as given 1 of liability_metric.md was (#515).
+
 ---
 
 ## the-restock-metric-is-the-owners-fourteen-fields
