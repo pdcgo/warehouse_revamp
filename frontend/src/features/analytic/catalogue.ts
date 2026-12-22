@@ -27,6 +27,7 @@ import {
 } from "../../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import {
   InventoryLostMetricSchema,
+  InventoryOngoingMetricSchema,
   InventoryReadyMetricSchema,
   InventoryRestockMetricSchema,
   InventoryReturnMetricSchema,
@@ -40,6 +41,7 @@ import {
 } from "../../gen/warehouse/liability/v1/liability_analytic_pb";
 import { type Role, request_policy } from "../../gen/warehouse/role_base/v1/role_pb";
 import { EXPENSE_TYPES, type ExpenseTypeDef } from "../expense/expenseTypes";
+import type { SampleSource } from "./provider";
 
 // THE METRIC CATALOGUE. Every metric is SERVED and read off its generated descriptor with `getOption` — its id, its
 // filters, its groups, its fields' kinds and which can sort — so the screen states nothing the proto already does: the
@@ -163,19 +165,23 @@ export interface MetricField {
   warehouseHidden: boolean;
 }
 
-/** The menu's categories — the owner's tree in rpc_provide.md §Metric That Exist in Analytic (the-picker-follows-the-metric-tree). */
-export type MetricCategory = "order" | "settlement" | "inventory" | "expense" | "finance" | "liability";
+/**
+ * The menu's categories — the owner's tree in rpc_provide.md §Metric That Exist in Analytic (the-picker-follows-the-metric-tree).
+ * `asset` is Assets (analytic-gains-an-assets-category), live since backlog #518.
+ */
+export type MetricCategory = "order" | "settlement" | "inventory" | "expense" | "finance" | "liability" | "asset";
 
 /**
  * Finance, then Hutang & Piutang right after it (analytic-gains-a-finance-category, the-finance-prototype-is-accepted;
- * analytic-gains-a-hutang-and-piutang-category, live since 2026-12-21 — the-hutang-piutang-prototype-is-accepted).
+ * analytic-gains-a-hutang-and-piutang-category, live since 2026-12-21 — the-hutang-piutang-prototype-is-accepted), then
+ * Assets LAST (analytic-gains-an-assets-category — its accepted prototype's *place* row; live since backlog #518).
  */
-export const METRIC_CATEGORIES: MetricCategory[] = ["order", "settlement", "inventory", "expense", "finance", "liability"];
+export const METRIC_CATEGORIES: MetricCategory[] = ["order", "settlement", "inventory", "expense", "finance", "liability", "asset"];
 
 /**
- * ⚠ PROTOTYPE categories — shown only while a story shows the prototypes, after the live ones. Empty since Hutang &
- * Piutang went live (2026-12-21, the-hutang-piutang-prototype-is-accepted), as Finance did (2026-11-05); the mechanism
- * stays for the next prototype.
+ * ⚠ PROTOTYPE categories — shown only while a story shows the prototypes, after the live ones. Empty since Assets went
+ * live (backlog #518, on its accepted prototype #516), as Hutang & Piutang (2026-12-21) and Finance (2026-11-05) did;
+ * the mechanism stays for the next prototype.
  */
 export const PROTOTYPE_CATEGORIES: MetricCategory[] = [];
 
@@ -199,6 +205,12 @@ export interface MetricDef {
    * offers the metric only to those roles (offeredTo); the server stays the authority.
    */
   readers?: Role[];
+  /**
+   * A PROTOTYPE's own made-up source, when the shared sample's sum cannot draw it (positions read at a period's end, a
+   * transaction counted once in each row — first drawn for Assets, backlog #516, whose books now answer the live
+   * metrics' Storybook stub). Absent: sample.ts's sum. Never set on a served metric.
+   */
+  sample?: SampleSource;
 }
 
 const FILTER_OF: Partial<Record<PbFilterType, FilterType>> = {
@@ -340,7 +352,7 @@ export const CHANGE_TYPE_FIELDS: string[] = FINANCE_METRICS[0]!.fields
 export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetricSchema, "inventoryLost", "inventory", "inventory");
 
 /**
- * THE FOUR INVENTORY METRICS beside Lost stock, served by inventory_service (the-inventory-metrics-prototype-is-accepted),
+ * THE THREE INVENTORY METRICS beside Lost stock, served by inventory_service (the-inventory-metrics-prototype-is-accepted),
  * each with Lost stock's filters and groups (the-four-inventory-metrics-filter-like-lost-stock), in the tree's order:
  *   Restock — from the raise to the count (the-restock-before-the-accept-prototype-is-accepted): units and value
  *     ORDERED on the create day, each edit's difference on its day and a cancel taking it back on its; units and value
@@ -349,15 +361,32 @@ export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetric
  *   Transfer — sent under the sender on the create day, received under the receiver on the accept day, in transit a
  *     units and value POSITION under the receiver (a-transfer-counts-each-side-on-its-own-day).
  *   Returned stock — back on the shelf, its value, broken (thrown away) and missing, on the return accept day.
- *   Ready stock — units on hand and stock value at the end of each day: POSITIONS, the headline the window's last day.
- * A warehouse reads units only on the first three (their values come back unset) — and Restock's COD, which it paid
- * (the-warehouse-sees-the-cod-it-paid) — and Ready's value too (a-warehouse-sees-ready-value-but-a-shelf-only-units).
+ * A warehouse reads units only (their values come back unset) — and Restock's COD, which it paid
+ * (the-warehouse-sees-the-cod-it-paid). Ready stock, the fourth served with them, moved to Assets (ASSET_METRICS —
+ * ready-stock-moves-to-assets-with-its-change).
  */
 export const INVENTORY_METRICS: MetricDef[] = [
   servedMetric(InventoryRestockMetricSchema, "inventoryRestock", "inventory", "inventory"),
   servedMetric(InventoryTransferMetricSchema, "inventoryTransfer", "inventory", "inventory"),
   servedMetric(InventoryReturnMetricSchema, "inventoryReturn", "inventory", "inventory"),
-  servedMetric(InventoryReadyMetricSchema, "inventoryReady", "inventory", "inventory"),
+];
+
+/**
+ * ASSETS — the last category (analytic-gains-an-assets-category; its accepted prototype, backlog #516), served by
+ * inventory_service, in this order — what is on the shelf, then what is on the way:
+ *   Ready stock — `metrics/inventory/ready`, MOVED here from Inventory (ready-stock-moves-to-assets-with-its-change): its
+ *     id and its two fields kept, so a saved link or sort opens it here. Unit siap · Nilai siap — units on hand and their
+ *     value at a period's END, POSITIONS (a-position-is-its-own-stat-type); Perubahan unit · Perubahan nilai — the
+ *     position at the period's end minus at its start, a MOVEMENT that adds up (a month's is its days'). A warehouse
+ *     reads all four (a-warehouse-sees-ready-value-but-a-shelf-only-units).
+ *   Ongoing stock — `metrics/inventory/ongoing`: a selling team's restocks, warehouse transfers and returns on the way,
+ *     as three POSITIONS at a period's end, never summed — transactions, units and their amount; a transaction counts
+ *     once in each row it touches. A warehouse is not given the amount (optional on the wire — warehouseHidden).
+ * Every member reads both (every-member-reads-every-metric-of-their-team); filters and groups as Lost stock's.
+ */
+export const ASSET_METRICS: MetricDef[] = [
+  servedMetric(InventoryReadyMetricSchema, "readyStock", "inventory", "asset"),
+  servedMetric(InventoryOngoingMetricSchema, "ongoingStock", "inventory", "asset"),
 ];
 
 /**
@@ -465,6 +494,7 @@ export const METRICS: MetricDef[] = [
   EXPENSE_METRICS[1]!,
   ...FINANCE_METRICS,
   ...LIABILITY_METRICS,
+  ...ASSET_METRICS,
 ];
 
 /**
@@ -488,8 +518,9 @@ export function expenseTypeOfField(name: string): ExpenseTypeDef | undefined {
  * accepts it and decides what it counts — Warehouse Fee, then Finance's two metrics and Lost stock (all served
  * 2026-11-05), then Ads expense and Expenses (served 2026-11-06), then Restock, Transfer, Returned stock and Ready stock
  * (served 2026-11-12), then Order status moves and Restock before the accept (both served 2026-11-19), then Hutang and
- * Piutang (LIABILITY_METRICS, live 2026-12-21 — the-hutang-piutang-prototype-is-accepted). None is drawn now; the
- * mechanism stays for the next.
+ * Piutang (LIABILITY_METRICS, live 2026-12-21 — the-hutang-piutang-prototype-is-accepted), then Ready stock's move to
+ * Assets and Ongoing stock (ASSET_METRICS, live since backlog #518 — analytic-gains-an-assets-category,
+ * ready-stock-moves-to-assets-with-its-change). None is drawn now; the mechanism stays for the next.
  */
 export const PROTOTYPE_METRICS: MetricDef[] = [];
 

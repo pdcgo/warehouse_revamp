@@ -1,20 +1,32 @@
 import { type DescMessage, ScalarType } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 
-import { INVENTORY_LOST_METRIC, INVENTORY_METRICS, type TableGroup, isTimeGroup } from "../src/features/analytic/catalogue";
-import { type MetricBody, type ReportFilters, sampleService } from "../src/features/analytic/provider";
+import {
+  ASSET_METRICS,
+  INVENTORY_LOST_METRIC,
+  INVENTORY_METRICS,
+  type MetricDef,
+  type TableGroup,
+  isTimeGroup,
+} from "../src/features/analytic/catalogue";
+import { type MetricBody, type ReportFilters, type SampleSource, sampleService } from "../src/features/analytic/provider";
 import { SAMPLE_SELLER } from "../src/features/analytic/sample";
 import { type FilterItem, GroupType, type MetricKeys, SortType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import type { InventoryAnalyticService } from "../src/gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { hiddenFromWarehouse, inventoryMetricSample, isInventoryMetric } from "./inventoryMetricsFixtures";
+import { ONGOING_STOCK, ongoingSampleSource } from "./ongoingStockFixtures";
+import { READY_STOCK, readySampleSource } from "./readyStockFixtures";
 
-// INVENTORY'S FIVE METRICS, as inventory_service serves them — answered over the stub transport, so a story drives the
-// real wire path:
+// INVENTORY_SERVICE'S SIX METRICS, as it serves them — answered over the stub transport, so a story drives the real wire
+// path:
 //   · LOST STOCK from the analytic sample's lost facts (Toko Melati's stock lost in Gudang Pusat 11 and Gudang Cabang 14),
 //     through the provider's own `sampleService`, so the numbers cannot disagree with the sample;
-//   · RESTOCK, TRANSFER, RETURNED STOCK and READY STOCK from inventoryMetricsFixtures.ts (one simulation of the same
-//     seller's stock in the same two warehouses), read as the server reads them: positions at their edge, a warehouse
-//     given units only on the first three — their values UNSET — and refused a sort by one.
+//   · RESTOCK, TRANSFER and RETURNED STOCK from inventoryMetricsFixtures.ts (one simulation of the same seller's stock
+//     in the same two warehouses), read as the server reads them: positions at their edge, a warehouse given units
+//     only — their values UNSET — and refused a sort by one;
+//   · Assets' READY STOCK and ONGOING STOCK from the books the owner accepted their prototype on
+//     (readyStockFixtures.ts, ongoingStockFixtures.ts — backlog #516), each read through its one fold: a warehouse is
+//     given Ready's two amounts, never Ongoing's amount (left UNSET), and is refused a sort by it.
 // One MetricData answers every asked metric, in the asked order (one-call-answers-every-asked-metric).
 //
 // THE READER, as the server scopes it (a-warehouse-sees-its-lost-amount): the warehouse that held the stock reads its own,
@@ -38,11 +50,20 @@ const GROUP: Partial<Record<GroupType, TableGroup>> = {
 
 const LOST = INVENTORY_LOST_METRIC.metricId;
 
+/** Assets' two metrics — each its catalogue entry and the book the stub answers it from. */
+const ASSETS: Record<string, { def: MetricDef; source: SampleSource }> = {
+  [READY_STOCK]: { def: ASSET_METRICS.find((d) => d.metricId === READY_STOCK)!, source: readySampleSource },
+  [ONGOING_STOCK]: { def: ASSET_METRICS.find((d) => d.metricId === ONGOING_STOCK)!, source: ongoingSampleSource },
+};
+
+/** One of the metrics a request for the inventory metrics names — the three of Inventory or Assets' two. */
+const isServedHere = (metricId: string) => metricId in ASSETS || isInventoryMetric(metricId);
+
 /** Each metric's message and the prefix of its oneof cases — `lost` → lostById / lostByDay / lostSummary. */
 const ONEOF: Record<string, { prefix: string; schema: DescMessage }> = {
   [LOST]: { prefix: "lost", schema: INVENTORY_LOST_METRIC.schema! },
   ...Object.fromEntries(
-    INVENTORY_METRICS.map((def) => [def.metricId, { prefix: def.metricId.split("/").pop()!, schema: def.schema! }]),
+    [...INVENTORY_METRICS, ...ASSET_METRICS].map((def) => [def.metricId, { prefix: def.metricId.split("/").pop()!, schema: def.schema! }]),
   ),
 };
 
@@ -97,9 +118,9 @@ function scopedFilters(teamId: bigint, items: FilterItem[]): ReportFilters | und
 export const inventoryLostCalls: { rpc: "metricSearch" | "metricData"; teamId: bigint; filters: FilterItem[] }[] = [];
 
 /**
- * EVERY request for the four (Restock, Transfer, Returned stock, Ready stock) — the rpc, the reading team, the group, the
- * metrics asked and the ranking field — so a story can assert what reached the wire (a warehouse never asks to rank by a
- * value). A story empties it from its `beforeEach`.
+ * EVERY request for the five (Restock, Transfer, Returned stock, and Assets' Ready stock and Ongoing stock) — the rpc,
+ * the reading team, the group, the metrics asked and the ranking field — so a story can assert what reached the wire (a
+ * warehouse never asks to rank by a value). A story empties it from its `beforeEach`.
  */
 export const inventoryMetricCalls: {
   rpc: "metricSearch" | "metricData";
@@ -144,7 +165,17 @@ export const inventoryAnalyticService: Partial<ServiceImpl<typeof InventoryAnaly
 
     let found: { keys: string[]; hasNext: boolean };
 
-    if (isInventoryMetric(metricId)) {
+    const asset = ASSETS[metricId];
+
+    if (asset) {
+      inventoryMetricCalls.push({ rpc: "metricSearch", teamId: req.teamId, groupBy: req.groupBy, metricIds: [metricId], sortField: field });
+      const reader = String(req.teamId);
+      // Ongoing stock's amount is not given to a warehouse, so it cannot rank by it (the server's InvalidArgument).
+      if (SAMPLE_WAREHOUSES.has(reader) && asset.def.fields.some((f) => f.name === field && f.warehouseHidden)) {
+        throw new ConnectError(`a warehouse reads ${metricId} without the goods' value — ${field} cannot be sorted by`, Code.InvalidArgument);
+      }
+      found = asset.source.search(asset.def, { groupBy, filters: filtersOf(req.filters), field, dir, ...page, reader });
+    } else if (isInventoryMetric(metricId)) {
       inventoryMetricCalls.push({ rpc: "metricSearch", teamId: req.teamId, groupBy: req.groupBy, metricIds: [metricId], sortField: field });
       const reader = String(req.teamId);
       // A warehouse is not given the goods' value, so it cannot rank by it (the server's InvalidArgument).
@@ -169,8 +200,8 @@ export const inventoryAnalyticService: Partial<ServiceImpl<typeof InventoryAnaly
   metricData: async (req) => {
     await settle();
     if (req.metricIds.includes(LOST)) inventoryLostCalls.push({ rpc: "metricData", teamId: req.teamId, filters: req.filters });
-    const four = req.metricIds.filter(isInventoryMetric);
-    if (four.length > 0) inventoryMetricCalls.push({ rpc: "metricData", teamId: req.teamId, groupBy: req.groupBy, metricIds: four });
+    const five = req.metricIds.filter(isServedHere);
+    if (five.length > 0) inventoryMetricCalls.push({ rpc: "metricData", teamId: req.teamId, groupBy: req.groupBy, metricIds: five });
 
     const groupBy = req.groupBy === GroupType.SUMMARY ? undefined : GROUP[req.groupBy]!;
     const keys = keysOf(req.keys);
@@ -178,17 +209,21 @@ export const inventoryAnalyticService: Partial<ServiceImpl<typeof InventoryAnaly
     const lostFilters = scopedFilters(req.teamId, req.filters);
 
     const bodyOf = (metricId: string): MetricBody =>
-      isInventoryMetric(metricId)
-        ? inventoryMetricSample.summary(metricId, filtersOf(req.filters), reader)
-        : lostFilters
-          ? sampleService.summary(INVENTORY_LOST_METRIC, lostFilters)
-          : {};
+      ASSETS[metricId]
+        ? ASSETS[metricId].source.summary(ASSETS[metricId].def, filtersOf(req.filters), reader)
+        : isInventoryMetric(metricId)
+          ? inventoryMetricSample.summary(metricId, filtersOf(req.filters), reader)
+          : lostFilters
+            ? sampleService.summary(INVENTORY_LOST_METRIC, lostFilters)
+            : {};
     const bodiesOf = (metricId: string, group: TableGroup): Record<string, MetricBody> =>
-      isInventoryMetric(metricId)
-        ? inventoryMetricSample.data(metricId, group, filtersOf(req.filters), keys, reader)
-        : lostFilters
-          ? sampleService.data(INVENTORY_LOST_METRIC, group, lostFilters, keys)
-          : {};
+      ASSETS[metricId]
+        ? ASSETS[metricId].source.data(ASSETS[metricId].def, group, filtersOf(req.filters), keys, reader)
+        : isInventoryMetric(metricId)
+          ? inventoryMetricSample.data(metricId, group, filtersOf(req.filters), keys, reader)
+          : lostFilters
+            ? sampleService.data(INVENTORY_LOST_METRIC, group, lostFilters, keys)
+            : {};
 
     return {
       // Every report is written in its stock change's own transaction — as of the read.

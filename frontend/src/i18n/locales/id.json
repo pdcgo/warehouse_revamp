@@ -6272,7 +6272,8 @@
       "inventory": "Inventaris",
       "expense": "Biaya",
       "finance": "Keuangan",
-      "liability": "Hutang & Piutang"
+      "liability": "Hutang & Piutang",
+      "asset": "Aset"
     },
     "metric": {
       "ordersCreated": "Pesanan dibuat",
@@ -6292,9 +6293,10 @@
       "inventoryRestock": "Restok",
       "inventoryTransfer": "Transfer",
       "inventoryReturn": "Stok retur",
-      "inventoryReady": "Stok siap",
       "payable": "Hutang",
-      "receivable": "Piutang"
+      "receivable": "Piutang",
+      "ongoingStock": "Stok dalam perjalanan",
+      "readyStock": "Stok siap"
     },
     "field": {
       "created_count": "Pesanan dibuat",
@@ -6409,10 +6411,6 @@
         "broken_count": "Rusak, dibuang",
         "missing_count": "Kurang"
       },
-      "inventoryReady": {
-        "on_hand_count": "Unit siap",
-        "on_hand_value": "Nilai stok"
-      },
       "payable": {
         "payable_opening": "Hutang Awal",
         "payable_closing": "Hutang Akhir",
@@ -6422,6 +6420,17 @@
         "receivable_opening": "Piutang Awal",
         "receivable_closing": "Piutang Akhir",
         "receivable_change": "Perubahan Piutang"
+      },
+      "ongoingStock": {
+        "ongoing_transaction_count": "Transaksi dalam perjalanan",
+        "ongoing_count": "Unit dalam perjalanan",
+        "ongoing_amount": "Nilai dalam perjalanan"
+      },
+      "readyStock": {
+        "on_hand_count": "Unit siap",
+        "on_hand_value": "Nilai siap",
+        "change_count": "Perubahan unit",
+        "change_amount": "Perubahan nilai"
       }
     },
     "fieldShort": {
@@ -6476,6 +6485,15 @@
         "receivable_opening": "Awal",
         "receivable_closing": "Akhir",
         "receivable_change": "Perubahan"
+      },
+      "ongoingStock": {
+        "ongoing_transaction_count": "Transaksi",
+        "ongoing_count": "Unit",
+        "ongoing_amount": "Nilai"
+      },
+      "readyStock": {
+        "on_hand_count": "Unit",
+        "on_hand_value": "Nilai"
       }
     },
     "cannotGroup": "Tidak bisa dikelompokkan per {{group}}",
@@ -6511,6 +6529,9 @@
     "period": "Periode",
     "weekOf": "Minggu {{date}}",
     "rowsLine": "Baris: {{group}} yang punya {{metric}} di periode ini",
+    "rowsLineOf": {
+      "ongoingStock": "Baris: {{group}} yang stoknya masih dalam perjalanan di akhir rentang ini"
+    },
     "rowsLineCounterparty": {
       "team": "Baris: tim yang punya catatan hutang-piutang dengan tim Anda sampai akhir rentang ini",
       "root": "Baris: setiap tim yang punya catatan hutang-piutang sampai akhir rentang ini"

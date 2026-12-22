@@ -424,11 +424,11 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-12-22
 
-- `selling:owner` · `warehouse:owner` wants to see statistics · [add analytic metric](analytic/asset_metric.md) (10 thens: ⬜ 10)
-- `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/asset_metric.md) (33 thens: ✅ 24, ⬜ 9)
+- `selling:owner` · `warehouse:owner` wants to see statistics · [add analytic metric](analytic/asset_metric.md) (10 thens: ✅ 6, ⬜ 4)
+- `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/asset_metric.md) (33 thens: ✅ 33)
 - `selling:owner` wants to see statistics · [call API `OrderService/OrderStatusChange`](analytic/asset_metric.md) (3 thens: ✅ 3)
 - `selling:owner` wants to see statistics · [call API `OrderService/OrderReturnAccept`](analytic/asset_metric.md) (1 then: ✅ 1)
-- `selling:owner` wants to see statistics · [open the link](analytic/asset_metric.md) (1 then: ⬜ 1)
+- `selling:owner` wants to see statistics · [open the link](analytic/asset_metric.md) (1 then: ✅ 1)
 - `selling:owner` wants to see statistics · [open the link](analytic/inventory_metric.md) (3 thens: ⬜ 3)
 - `selling:owner` wants to see statistics · [call API `OrderService/OrderStatusChange`](analytic/inventory_metric.md) (6 thens: ⬜ 6)
 - `selling:owner` wants to see statistics · [call API `OrderService/OrderReturnAccept`](analytic/inventory_metric.md) (4 thens: ⬜ 4)

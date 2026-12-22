@@ -742,15 +742,25 @@ func (x *InventoryReturnMetricByDay) GetItems() map[string]*InventoryReturnMetri
 	return nil
 }
 
-// READY STOCK — on hand at the end of a Jakarta day: POSITIONS. A period reads its last day (cut by the window, never a
-// day still to come), the headline the window's last day; keys add up. Read backwards from today's batches: the edge's
-// position is today's minus every change after it. Warehouse = where it sits; every reader sees both fields.
+// READY STOCK — Analitik's Assets ▸ Ready Stock (docs/business/analytic/rpc_provide_decision.md —
+// ready-stock-moves-to-assets-with-its-change): on hand at the end of a Jakarta day, and how far that moved in the
+// period. `on_hand_*` are POSITIONS: a period reads its last day (cut by the window, never a day still to come), the
+// headline and an id row the window's last day; keys add up. Read backwards from today's batches: the edge's position is
+// today's minus every change after it. `change_*` are the period's MOVEMENT — the position at its end minus at its start,
+// the sum of its days' change rows from its first day (cut by the window's start) through that same edge — so they add
+// up over periods: a month's change is the sum of its days'. A revaluation moves the change amount, never the count.
+// Warehouse = where it sits; every reader sees every field, a warehouse included
+// (a-warehouse-sees-ready-value-but-a-shelf-only-units).
 type InventoryReadyMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Units on hand at the edge — a units position.
 	OnHandCount int64 `protobuf:"varint,1,opt,name=on_hand_count,json=onHandCount,proto3" json:"on_hand_count,omitempty"`
 	// Their value at the edge (the batches' value), rupiah — a position.
-	OnHandValue   float64 `protobuf:"fixed64,2,opt,name=on_hand_value,json=onHandValue,proto3" json:"on_hand_value,omitempty"`
+	OnHandValue float64 `protobuf:"fixed64,2,opt,name=on_hand_value,json=onHandValue,proto3" json:"on_hand_value,omitempty"`
+	// Units on hand at the period's end minus at its start — signed, a movement (0 for a revaluation).
+	ChangeCount int64 `protobuf:"varint,3,opt,name=change_count,json=changeCount,proto3" json:"change_count,omitempty"`
+	// Their value at the period's end minus at its start, rupiah — signed, a movement (a revaluation's too).
+	ChangeAmount  float64 `protobuf:"fixed64,4,opt,name=change_amount,json=changeAmount,proto3" json:"change_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -795,6 +805,20 @@ func (x *InventoryReadyMetric) GetOnHandCount() int64 {
 func (x *InventoryReadyMetric) GetOnHandValue() float64 {
 	if x != nil {
 		return x.OnHandValue
+	}
+	return 0
+}
+
+func (x *InventoryReadyMetric) GetChangeCount() int64 {
+	if x != nil {
+		return x.ChangeCount
+	}
+	return 0
+}
+
+func (x *InventoryReadyMetric) GetChangeAmount() float64 {
+	if x != nil {
+		return x.ChangeAmount
 	}
 	return 0
 }
@@ -1779,12 +1803,16 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12C\n" +
-	"\x05value\x18\x02 \x01(\v2-.warehouse.inventory.v1.InventoryReturnMetricR\x05value:\x028\x01\"\xaa\x01\n" +
+	"\x05value\x18\x02 \x01(\v2-.warehouse.inventory.v1.InventoryReturnMetricR\x05value:\x028\x01\"\x8a\x02\n" +
 	"\x14InventoryReadyMetric\x12.\n" +
 	"\ron_hand_count\x18\x01 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x05R\vonHandCount\x12.\n" +
 	"\ron_hand_value\x18\x02 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x04R\vonHandValue:2\x9a\xb5\x18.\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x04R\vonHandValue\x12-\n" +
+	"\fchange_count\x18\x03 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vchangeCount\x12/\n" +
+	"\rchange_amount\x18\x04 \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\fchangeAmount:2\x9a\xb5\x18.\n" +
 	"\x05\x01\x04\a\x03\x06\x12\x01\x01\x1a\t\x01\x02\x03\x04\x05\x06\b\t\v\"\x17metrics/inventory/ready\"\xd5\x01\n" +
 	"\x18InventoryReadyMetricByID\x12Q\n" +
 	"\x05items\x18\x01 \x03(\v2;.warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntryR\x05items\x1af\n" +

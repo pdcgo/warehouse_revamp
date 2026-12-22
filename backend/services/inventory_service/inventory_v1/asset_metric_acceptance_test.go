@@ -8,12 +8,13 @@ import (
 	role_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 )
 
-// THE ASSETS ▸ ONGOING STOCK `unittest` ACCEPTANCE GIVENS — docs/acceptances/analytic/asset_metric.md 2–7 and 10–18,
-// one test per id (TestAssetMetricAcceptance_<id>_…), one subtest per role the given names (`selling:all` = the
-// selling owner, admin and CS; `warehouse:all` = the warehouse owner, admin and staff), each on a fresh fixture
-// (asset_metric_fixture_test.go). The WHEN is InventoryAnalyticService/MetricData as the app serves it — the validator
-// and the REAL access interceptor (imServe), so each role's run proves the request_policy admits it and reads as the
-// reader the interceptor resolved. Givens 1 and 19 are screens (#518), 8–9 the write side's integration test.
+// THE ASSETS `unittest` ACCEPTANCE GIVENS — docs/acceptances/analytic/asset_metric.md: Ongoing Stock's 2–7 and 10–18,
+// Ready Stock's 21–25 — one test per id (TestAssetMetricAcceptance_<id>_…), one subtest per role the given names
+// (`selling:all` = the selling owner, admin and CS; `warehouse:all` = the warehouse owner, admin and staff), each on a
+// fresh fixture (asset_metric_fixture_test.go). The WHEN is InventoryAnalyticService/MetricData as the app serves it —
+// the validator and the REAL access interceptor (imServe), so each role's run proves the request_policy admits it and
+// reads as the reader the interceptor resolved. Givens 1, 19, 20 and 26–27 are screens (#518), 8–9 the write side's
+// integration test.
 
 const (
 	ogDaily   = analytic_basev1.GroupType_GROUP_TYPE_DAILY
@@ -280,5 +281,116 @@ func TestAssetMetricAcceptance_18_AWarehouseGetsNoAmount(t *testing.T) {
 		if row.OngoingAmount != nil {
 			t.Errorf("ongoing amount not given: %v — want UNSET", *row.OngoingAmount)
 		}
+	})
+}
+
+// ═════ ready stock ═════════════════════════════════════════════════════════════════════════════════════════════
+
+// 21 — selling:all warehouse:all (monthly; 20 Product 1 ready at November's end · 10 accepted and 5 sold in December),
+// call MetricData → December's ready count 25 · December's change count +5, the sum of its days' changes. Last year's
+// November and December, so both months are whole; the 20 come in on 10 November, the 10 on 5 December, the 5 leave
+// on 20 December. Read by Selling 1's people and by Warehouse 1's, where the units sit.
+func TestAssetMetricAcceptance_21_AMonthsChangeIsTheSumOfItsDays(t *testing.T) {
+	imEachRole(t, imEveryone, func(t *testing.T, role role_basev1.Role) {
+		y := time.Now().In(metricWIB).Year() - 1
+		nov, dec := ogAt(y, time.November, 1).Format("2006-01-02"), ogAt(y, time.December, 1).Format("2006-01-02")
+		decEnd := ogAt(y, time.December, 31).Format("2006-01-02")
+
+		b := newOgBook(t)
+		b.stockAt(t, ogAt(y, time.November, 10), ogProduct1, 20)
+		b.stockAt(t, ogAt(y, time.December, 5), ogProduct1, 10)
+		b.takeAt(t, ogAt(y, time.December, 20), ogProduct1, 5)
+
+		months := b.readyRead(t, role, ogMonthly, dayKeys(nov, dec), windowOf(nov, decEnd)).GetReadyByDay().GetItems()
+		imCount(t, "November's ready count 20, the month's ground", months[nov].GetOnHandCount(), 20)
+		imCount(t, "December's ready count 25", months[dec].GetOnHandCount(), 25)
+		imCount(t, "December's change count +5", months[dec].GetChangeCount(), 5)
+
+		decDays := make([]string, 0, 31)
+		for d := 1; d <= 31; d++ {
+			decDays = append(decDays, ogAt(y, time.December, d).Format("2006-01-02"))
+		}
+
+		days := b.readyRead(t, role, ogDaily, dayKeys(decDays...), windowOf(dec, decEnd)).GetReadyByDay().GetItems()
+
+		var units int64
+
+		var value float64
+
+		for _, day := range decDays {
+			units += days[day].GetChangeCount()
+			value += days[day].GetChangeAmount()
+		}
+
+		imCount(t, "December's change count, the sum of its days' changes", months[dec].GetChangeCount(), units)
+
+		amount := months[dec].GetChangeAmount()
+		imMoney(t, "December's change amount, the sum of its days' (+Rp 100.000 in, Rp 50.000 sold)", &amount, value)
+		imMoney(t, "December's change amount +Rp 50.000", &amount, 50_000)
+	})
+}
+
+// 22 — selling:all (daily; 20 Product 1 ready · revalued from Rp 10.000 to Rp 12.000 a unit today), call MetricData →
+// change count 0 · change amount +Rp 40.000. Ready since yesterday, so today's only change is the revaluation's.
+func TestAssetMetricAcceptance_22_ARevaluationMovesTheAmountNotTheCount(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := newOgBook(t)
+		b.stockAt(t, daysAgo(1), ogProduct1, 20)
+		b.revalue(t, daysAgo(0), ogProduct1, 12_000)
+
+		row := b.readyToday(t, role)
+		imCount(t, "change count 0", row.GetChangeCount(), 0)
+
+		amount := row.GetChangeAmount()
+		imMoney(t, "change amount +Rp 40.000", &amount, 40_000)
+	})
+}
+
+// 23 — warehouse:all (daily; restock of 10 Product 1 by Selling 1 accepted into Warehouse 1 today), call MetricData →
+// change count +10 · change amount +Rp 100.000 GIVEN — on the answer the warehouse receives
+// (a-warehouse-sees-ready-value-but-a-shelf-only-units), unlike Ongoing Stock's amount (given 18).
+func TestAssetMetricAcceptance_23_AWarehouseIsGivenTheChangeAmount(t *testing.T) {
+	imEachRole(t, imWarehouseAll, func(t *testing.T, role role_basev1.Role) {
+		b := newOgBook(t)
+		b.stockAt(t, daysAgo(0), ogProduct1, 10)
+
+		row := b.readyToday(t, role)
+		imCount(t, "change count +10", row.GetChangeCount(), 10)
+
+		amount := row.GetChangeAmount()
+		imMoney(t, "change amount +Rp 100.000 given", &amount, 100_000)
+	})
+}
+
+// 24 — selling:all (warehouse; 20 Product 1 ready at Warehouse 1 · transfer of 5 Product 1 from Warehouse 1 to
+// Warehouse 2 made today), call MetricData → Warehouse 1 row: change count −5, the 5 now in Ongoing Stock. The 20 came
+// in five days ago, before the window (the last three days); the 5 head to Warehouse 2, so Ongoing Stock shows them
+// under it.
+func TestAssetMetricAcceptance_24_ATransferLeavesTheSendingWarehouse(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := newOgBook(t)
+		b.stockAt(t, daysAgo(5), ogProduct1, 20)
+		b.transfer(t, daysAgo(0), 5)
+
+		ready := b.readyRead(t, role, ogHouse, ids(ogWarehouse1, ogWarehouse2), ogLastDays()).GetReadyById().GetItems()
+		imCount(t, "Warehouse 1 row: change count −5", ready[ogWarehouse1].GetChangeCount(), -5)
+		imCount(t, "Warehouse 2 row: nothing ready yet", ready[ogWarehouse2].GetChangeCount(), 0)
+
+		ongoing := b.ogRead(t, role, ogHouse, ids(ogWarehouse1, ogWarehouse2), ogLastDays()).GetOngoingById().GetItems()
+		imCount(t, "the 5 now in Ongoing Stock, under Warehouse 2", ongoing[ogWarehouse2].GetOngoingCount(), 5)
+	})
+}
+
+// 25 — selling:all (product; 10 Product 1 and 5 Product 2 accepted today), call MetricData → Product 1 row: change
+// count +10 · Product 2 row: change count +5. One restock carrying both lines.
+func TestAssetMetricAcceptance_25_EachProductRowItsOwnChange(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := newOgBook(t)
+		r := b.restock(t, daysAgo(0), ogSelling1, ogWarehouse1, octLine{ogProduct1, 10}, octLine{ogProduct2, 5})
+		b.accept(t, r, daysAgo(0))
+
+		items := b.readyRead(t, role, ogProduct, ids(ogProduct1.id, ogProduct2.id), ogLastDays()).GetReadyById().GetItems()
+		imCount(t, "Product 1 row: change count +10", items[ogProduct1.id].GetChangeCount(), 10)
+		imCount(t, "Product 2 row: change count +5", items[ogProduct2.id].GetChangeCount(), 5)
 	})
 }

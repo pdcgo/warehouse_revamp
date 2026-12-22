@@ -135,8 +135,11 @@ export async function openMenu(canvas: Canvas) {
 export const categoriesIn = (menu: Canvas) =>
   menu.getAllByTestId(/^analytic-category-[a-z_]+$/).map((b: HTMLElement) => b.getAttribute("data-testid")!.replace("analytic-category-", ""));
 
-/** The picker's categories as the owner's tree has them — written out, so a story fails when the live list moves. */
-export const LIVE_CATEGORIES = ["order", "settlement", "inventory", "expense", "finance", "liability"];
+/**
+ * The picker's categories as the owner's tree has them — written out, so a story fails when the live list moves. Assets
+ * last, after Hutang & Piutang (analytic-gains-an-assets-category; live since backlog #518) — offered to every member.
+ */
+export const LIVE_CATEGORIES = ["order", "settlement", "inventory", "expense", "finance", "liability", "asset"];
 
 /** The picker as a role the request refuses sees it: no Hutang & Piutang, by category or by search; the rest intact. */
 export async function notOffered(canvasElement: HTMLElement) {

@@ -285,3 +285,69 @@ func (b *ogBook) today(t *testing.T, role role_basev1.Role) *inventoryv1.Invento
 	return b.ogRead(t, role, analytic_basev1.GroupType_GROUP_TYPE_DAILY, dayKeys(dayOf(0)), windowOf(dayOf(3), dayOf(0))).
 		GetOngoingByDay().GetItems()[dayOf(0)]
 }
+
+// ═════ ready stock (givens 21–25) ══════════════════════════════════════════════════════════════════════════════
+
+// stockAt puts `count` of the product on Warehouse 1's rack, Selling 1's, at Rp 10.000 a unit — a restock raised and
+// accepted at `at`, so the units are READY from that day on.
+func (b *ogBook) stockAt(t *testing.T, at time.Time, product octProduct, count int64) {
+	t.Helper()
+
+	b.accept(t, b.restock(t, at, ogSelling1, ogWarehouse1, octLine{product, count}), at)
+}
+
+// takeAt is Selling 1's order taking `qty` of the product from Warehouse 1 at `at` — a sale, on the stock
+// transaction's clock.
+func (b *ogBook) takeAt(t *testing.T, at time.Time, product octProduct, qty int64) {
+	t.Helper()
+
+	b.orders++
+
+	_, err := b.svc.OrderTransactionCreate(inventory_ledgers.WithNow(ctxUser(8), at), connect.NewRequest(&inventoryv1.OrderTransactionCreateRequest{
+		TeamId: ogSelling1, IdempotencyKey: fmt.Sprintf("og-order-%d", b.orders), WarehouseId: ogWarehouse1,
+		Lines: []*inventoryv1.OrderTransactionLine{line(product.id, qty)},
+	}))
+	b.must(t, "order take", err)
+}
+
+// revalue corrects Selling 1's batch of the product at Warehouse 1 to `price` a unit at `at` — a price correction
+// (BatchRevalue), which moves the units left's value and no unit.
+func (b *ogBook) revalue(t *testing.T, at time.Time, product octProduct, price float64) {
+	t.Helper()
+
+	var batch models.Batch
+
+	err := b.db.
+		Where("product_id = ? AND warehouse_id = ?", product.id, ogWarehouse1).
+		First(&batch).
+		Error
+	b.must(t, "the batch to revalue", err)
+
+	_, err = b.svc.BatchRevalue(inventory_ledgers.WithNow(ctxUser(8), at), connect.NewRequest(&inventoryv1.BatchRevalueRequest{
+		TeamId: ogSelling1, BatchId: batch.ID, ExpectedPriceUnit: batch.PriceUnit, NewPriceUnit: price,
+		Reason: "the invoice said otherwise",
+	}))
+	b.must(t, "revalue", err)
+}
+
+// readyRead is one role's MetricData of Ready stock as the app serves it (imServe), Selling 1 and Warehouse 1 the
+// fixture's teams.
+func (b *ogBook) readyRead(
+	t *testing.T,
+	role role_basev1.Role,
+	group analytic_basev1.GroupType,
+	keys *analytic_basev1.MetricKeys,
+	filters ...*analytic_basev1.FilterItem,
+) *inventoryv1.MetricData {
+	t.Helper()
+
+	return imServe(t, b.svc, ogSelling1, ogWarehouse1, role).read(t, readyMetricID, group, keys, filters...)
+}
+
+// readyToday is the role's Ready stock daily row for today, over the last few days.
+func (b *ogBook) readyToday(t *testing.T, role role_basev1.Role) *inventoryv1.InventoryReadyMetric {
+	t.Helper()
+
+	return b.readyRead(t, role, analytic_basev1.GroupType_GROUP_TYPE_DAILY, dayKeys(dayOf(0)), windowOf(dayOf(3), dayOf(0))).
+		GetReadyByDay().GetItems()[dayOf(0)]
+}

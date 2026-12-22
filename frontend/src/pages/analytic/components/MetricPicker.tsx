@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, Button, Checkbox, Flex, HStack, Icon, Input, Popover, Stack, Text } from "@chakra-ui/react";
-import { ChevronRight, Handshake, Landmark, type LucideIcon, Package, Plus, Receipt, ShoppingCart, Wallet } from "lucide-react";
+import { ChevronRight, Gem, Handshake, Landmark, type LucideIcon, Package, Plus, Receipt, ShoppingCart, Wallet } from "lucide-react";
 
 import {
   METRIC_CATEGORIES,
@@ -24,6 +24,10 @@ export const CATEGORY_ICON: Record<MetricCategory, LucideIcon> = {
   // Hutang & Piutang wears the Kewajiban menu's own handshake (layouts/nav.ts), the menu its rows mirror, drawn in the
   // Finance icon's line style (the-hutang-piutang-prototype-is-accepted, its *place* row).
   liability: Handshake,
+  // Assets wears a gem, what the team owns that holds its value (analytic-gains-an-assets-category, its accepted
+  // prototype's *place, icon, words* row): no menu mirrors it (the handshake's precedent), and every stock icon is taken
+  // (Inventory's package, the Inventaris menu's boxes, the shipping truck).
+  asset: Gem,
 };
 
 // ADD METRIC — picked the way a category is (owner: *"add metric is popup like selecting category"*): a popup with a

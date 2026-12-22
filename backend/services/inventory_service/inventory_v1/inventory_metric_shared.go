@@ -28,9 +28,9 @@ import (
 // stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
 // (a-warehouse-sees-ready-value-but-a-shelf-only-units) nor Restock's courier COD (the-warehouse-sees-the-cod-it-paid).
 //
-// Movements (Restock, Returned stock, Transfer's sent and received) are the window's sum. Positions (Ready stock's two
-// fields, Transfer's in transit) are read at an EDGE: a period's last day cut by the window and never after today, the
-// headline and an id row the window's last day (a-position-is-its-own-stat-type).
+// Movements (Restock, Returned stock, Transfer's sent and received, Ready stock's change) are the window's sum.
+// Positions (Ready stock's on hand, Transfer's in transit) are read at an EDGE: a period's last day cut by the window
+// and never after today, the headline and an id row the window's last day (a-position-is-its-own-stat-type).
 //
 // The request checks, the sort, the page and the answer are GENERATED (inventoryv1metric — the san_analytic decisions);
 // this service writes each metric's query (inventory_metric_query.go), built from the SQL in this file and each metric's

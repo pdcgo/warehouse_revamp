@@ -2,21 +2,20 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../.storybook/inventoryAnalyticStub";
-import { READY_ID, RESTOCK_ID, RETURN_ID, TRANSFER_ID, readyOn } from "../../../.storybook/inventoryMetricsFixtures";
+import { RESTOCK_ID, RETURN_ID, TRANSFER_ID } from "../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
+import { READY_STOCK, readyReport } from "../../../.storybook/readyStockFixtures";
 import { INVENTORY_METRICS, metricById } from "../../features/analytic/catalogue";
-import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { AnalyticPage } from "./index";
 
-// INVENTORY › RESTOCK, TRANSFER, RETURNED STOCK AND READY STOCK on the Analytic composer — LIVE: served by
+// INVENTORY › RESTOCK, TRANSFER AND RETURNED STOCK on the Analytic composer — LIVE: served by
 // inventory_service (the-inventory-metrics-prototype-is-accepted) and drawn as the accepted prototype was. The Storybook
 // stub (inventoryAnalyticStub.ts) answers over the real wire path from inventoryMetricsFixtures.ts, read as the server
 // reads: Lost stock's filters and groups (the-four-inventory-metrics-filter-like-lost-stock); a transfer's sides each on
-// their own day (a-transfer-counts-each-side-on-its-own-day); in transit and on hand are POSITIONS — a period reads its
-// last day, the headline the window's, never a sum over days (a-position-is-its-own-stat-type), drawn in their own
-// *Positions (units)* graph (ready-stock-is-folded-in-the-stock-changes-own-step); a warehouse reads units only on Restock,
-// Transfer and Returned stock — no value column, tile or sort — and Ready's value too
-// (a-warehouse-sees-ready-value-but-a-shelf-only-units).
+// their own day (a-transfer-counts-each-side-on-its-own-day); in transit is a POSITION — a period reads its last day,
+// the headline the window's, never a sum over days (a-position-is-its-own-stat-type); a warehouse reads units only — no
+// value column, tile or sort. Ready stock, served with them, moved to Assets (ready-stock-moves-to-assets-with-its-change,
+// backlog #518): its stories are stories/ReadyStock.stories.tsx.
 //
 // The sample: Toko Melati's (12) stock in Gudang Pusat (11 — orders ship from it, returns land in it) and Gudang Cabang
 // (14 — a reserve that sends 204 / 205 on to Pusat); every figure comes from one day-by-day simulation, so they agree.
@@ -24,7 +23,6 @@ import { AnalyticPage } from "./index";
 const at = (search: string) => routedPage([{ path: "/analytic", element: <AnalyticPage /> }], `/analytic${search}`);
 
 const QUARTER = "r=2026-08-01..2026-10-31";
-const LAST_WEEK = "r=2026-10-25..2026-10-31";
 
 const Nothing = at(`?g=product&${QUARTER}`);
 const ShopGroup = at(`?g=shop&${QUARTER}`);
@@ -37,11 +35,7 @@ const TransferAtCabang = at(`?g=product&m=${TRANSFER_ID}&warehouse=14&${QUARTER}
 const TransferDaily = at(`?g=daily&m=${TRANSFER_ID}&r=2026-10-01..2026-10-31`);
 const ReturnByProduct = at(`?g=product&m=${RETURN_ID}&${QUARTER}`);
 const ReturnByWarehouse = at(`?g=warehouse&m=${RETURN_ID}&${QUARTER}`);
-const ReadyDaily = at(`?g=daily&m=${READY_ID}&${LAST_WEEK}`);
-const ReadyMonthly = at(`?g=monthly&m=${READY_ID}&r=2026-05-01..2026-10-31`);
-const ReadyByWarehouse = at(`?g=warehouse&m=${READY_ID}&${QUARTER}`);
-const ReadyByProduct = at(`?g=product&m=${READY_ID}&${QUARTER}&s=${READY_ID}:on_hand_value:desc`);
-const ThreeInOneLink = at(`?g=product&m=${RESTOCK_ID},metrics/inventory/lost,${READY_ID}&${QUARTER}`);
+const ThreeInOneLink = at(`?g=product&m=${RESTOCK_ID},metrics/inventory/lost,${READY_STOCK}&${QUARTER}`);
 
 const meta = {
   title: "Pages/Every Team/Analytic/Inventory metrics",
@@ -121,9 +115,9 @@ const slug = (id: string) => id.replaceAll("/", "-");
 
 // ── the catalogue ────────────────────────────────────────────────────────────────────────────────
 
-// THE PICKER — Inventory holds Lost stock and the four, in the tree's order, each SERVED (read off its descriptor);
-// ticking one puts it on the table.
-export const TheFourAreUnderInventory: Story = {
+// THE PICKER — Inventory holds Lost stock and the three, in the tree's order, each SERVED (read off its descriptor) —
+// Ready stock no longer (it moved to Assets, given 26's second then); ticking one puts it on the table.
+export const TheThreeAreUnderInventory: Story = {
   render: () => <Nothing />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -136,18 +130,15 @@ export const TheFourAreUnderInventory: Story = {
       [RESTOCK_ID, "Restock"],
       [TRANSFER_ID, "Transfer"],
       [RETURN_ID, "Returned stock"],
-      [READY_ID, "Ready stock"],
     ] as const;
     for (const [id, label] of labels) {
       await expect(column.getByTestId(`analytic-metric-${slug(id)}`)).toHaveTextContent(new RegExp(`^${label}$`));
       await expect(column.getByTestId(`analytic-metric-${slug(id)}`)).not.toHaveAttribute("data-disabled");
       await expect(metricById(id)?.schema).toBeDefined();
     }
-    // The units positions are their own kind; the values a warehouse is not given are marked by the contract.
-    await expect(metricById(READY_ID)?.fields.map((f) => [f.name, f.kind, f.warehouseHidden])).toEqual([
-      ["on_hand_count", "unitsPosition", false],
-      ["on_hand_value", "position", false],
-    ]);
+    await expect(column.getAllByTestId(/^analytic-metric-metrics-[a-z_-]+$/)).toHaveLength(labels.length);
+    await expect(column.queryByTestId(`analytic-metric-${slug(READY_STOCK)}`)).toBeNull();
+    // The values a warehouse is not given are marked by the contract.
     await expect(INVENTORY_METRICS.flatMap((d) => d.fields.filter((f) => f.warehouseHidden).map((f) => f.name))).toEqual([
       "ordered_value",
       "lost_value",
@@ -164,7 +155,7 @@ export const TheFourAreUnderInventory: Story = {
   },
 };
 
-// NO SHOP AND NO USER GROUP — Lost stock's groups: under By shop each of the four is greyed, with why.
+// NO SHOP AND NO USER GROUP — Lost stock's groups: under By shop each of the three is greyed, with why.
 export const NoneCanGroupByShop: Story = {
   render: () => <ShopGroup />,
   play: async ({ canvasElement }) => {
@@ -172,7 +163,7 @@ export const NoneCanGroupByShop: Story = {
     await waitFor(() => expect(canvas.getByTestId("analytic-empty")).toBeVisible(), { timeout: 6000 });
 
     const menu = await openInventory(canvas);
-    for (const id of [RESTOCK_ID, TRANSFER_ID, RETURN_ID, READY_ID]) {
+    for (const id of [RESTOCK_ID, TRANSFER_ID, RETURN_ID]) {
       await expect(menu.getByTestId(`analytic-metric-${slug(id)}`)).toHaveAttribute("data-disabled");
       await expect(menu.getByTestId(`analytic-metric-${slug(id)}-reason`)).toHaveTextContent("shops");
       await expect(metricById(id)?.supportedGroupBy).toEqual([
@@ -190,7 +181,7 @@ export const NoneCanGroupByShop: Story = {
   },
 };
 
-// EACH OF THE FOUR TAKES LOST STOCK'S FILTERS — swapped one for the next on the same table, the bar stays the range,
+// EACH OF THE THREE TAKES LOST STOCK'S FILTERS — swapped one for the next on the same table, the bar stays the range,
 // seller, warehouse, product and supplier.
 export const EachTakesLostStocksFilters: Story = {
   render: () => <RestockByProduct />,
@@ -198,7 +189,7 @@ export const EachTakesLostStocksFilters: Story = {
     const canvas = await loaded(canvasElement);
     await hasLostStocksFilters(canvas);
 
-    const order = [RESTOCK_ID, TRANSFER_ID, RETURN_ID, READY_ID];
+    const order = [RESTOCK_ID, TRANSFER_ID, RETURN_ID];
     for (let i = 1; i < order.length; i++) {
       const menu = await openInventory(canvas);
       await userEvent.click(menu.getByTestId(`analytic-metric-${slug(order[i]!)}`));
@@ -213,22 +204,25 @@ export const EachTakesLostStocksFilters: Story = {
 };
 
 // ONE CALL ANSWERS THEM TOGETHER (one-call-answers-every-asked-metric) — a link naming Restock, Lost stock and Ready
-// stock opens all three on one table, each answered in its own oneof case by the same MetricData.
+// stock (now under Assets, still inventory_service's) opens all three on one table, each answered in its own oneof case
+// by the same MetricData.
 export const ThreeOnOneTable: Story = {
   render: () => <ThreeInOneLink />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    for (const id of [RESTOCK_ID, "metrics/inventory/lost", READY_ID]) {
+    for (const id of [RESTOCK_ID, "metrics/inventory/lost", READY_STOCK]) {
       await expect(canvas.getByTestId(`analytic-chip-${slug(id)}`)).toBeVisible();
     }
     await waitFor(() => expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Sepatu Kanvas"));
     await expect(cell(canvas, "205", "accepted_count")).toBeGreaterThan(0);
-    await expect(cell(canvas, "205", "on_hand_count")).toBe(readyOn("2026-10-31", { product: "205" }).units);
+    await expect(cell(canvas, "205", "on_hand_count")).toBe(
+      readyReport("12", "product", { from: "2026-08-01", to: "2026-10-31" }).get("205")?.units ?? 0,
+    );
     // Lost stock's units lost beside Restock's units lost on the way (#85) — one field name, a column for each metric.
     await expect(canvas.getAllByTestId("analytic-cell-205-lost_count")).toHaveLength(2);
     await expect(
-      inventoryMetricCalls.some((c) => c.rpc === "metricData" && c.metricIds.join(",") === `${RESTOCK_ID},${READY_ID}`),
+      inventoryMetricCalls.some((c) => c.rpc === "metricData" && c.metricIds.join(",") === `${RESTOCK_ID},${READY_STOCK}`),
     ).toBe(true);
   },
 };
@@ -488,109 +482,5 @@ export const ReturnOnAPhone: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await expect(canvas.getAllByTestId(/^analytic-row-/)[0]).toHaveTextContent("Units back on the shelf");
-  },
-};
-
-// ── Ready stock ──────────────────────────────────────────────────────────────────────────────────
-
-// DAILY — each day's row is what the shelves held at its end; the headline is the LAST day's, never the week added up
-// (a-position-is-its-own-stat-type).
-export const ReadyDailyIsAPosition: Story = {
-  render: () => <ReadyDaily />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(7);
-    const last = readyOn("2026-10-31");
-    await expect(cell(canvas, "2026-10-31", "on_hand_count")).toBe(last.units);
-    await expect(headline(canvas, "on_hand_count")).toBe(last.units);
-    await expect(headline(canvas, "on_hand_value")).toBe(last.value);
-    await expect(cell(canvas, "2026-10-25", "on_hand_count")).toBe(readyOn("2026-10-25").units);
-    // Seven positions added would be about seven times the headline — the screen never shows that.
-    await expect(sum(column(canvas, "on_hand_count"))).toBeGreaterThan(headline(canvas, "on_hand_count") * 5);
-  },
-};
-
-// MONTHLY — each month reads its own last day; the graph draws the units on hand in Positions (units) and the stock value
-// in Positions (Rp) — no Counts graph, since nothing here moved.
-export const ReadyMonthlyReadsEachMonthsEnd: Story = {
-  render: () => <ReadyMonthly />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    const ends: Record<string, string> = {
-      "2026-05-01": "2026-05-31",
-      "2026-06-01": "2026-06-30",
-      "2026-07-01": "2026-07-31",
-      "2026-08-01": "2026-08-31",
-      "2026-09-01": "2026-09-30",
-      "2026-10-01": "2026-10-31",
-    };
-    await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(6);
-    for (const [month, end] of Object.entries(ends)) {
-      await expect(cell(canvas, month, "on_hand_count")).toBe(readyOn(end).units);
-      await expect(cell(canvas, month, "on_hand_value")).toBe(readyOn(end).value);
-    }
-    await expect(headline(canvas, "on_hand_value")).toBe(readyOn("2026-10-31").value);
-
-    await userEvent.click(canvas.getByTestId("analytic-view-graph"));
-    await waitFor(() => expect(canvas.getByTestId("analytic-graph-unitsPosition")).toBeVisible());
-    await expect(canvas.getByTestId("analytic-graph-unitsPosition")).toHaveTextContent("Positions (units)");
-    await expect(canvas.getByTestId("analytic-graph-position")).toHaveTextContent("Positions (Rp)");
-    await expect(canvas.queryByTestId("analytic-graph-count")).toBeNull();
-  },
-};
-
-// BY WAREHOUSE — a position adds up across keys: the two warehouses' stock on the window's last day is the headline.
-export const ReadyByWarehouseAddsUp: Story = {
-  render: () => <ReadyByWarehouse />,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(2);
-    await expect(cell(canvas, "11", "on_hand_count")).toBe(readyOn("2026-10-31", { warehouse: "11" }).units);
-    await expect(cell(canvas, "14", "on_hand_count")).toBe(readyOn("2026-10-31", { warehouse: "14" }).units);
-    await sumsToHeadline(canvas, ["on_hand_count", "on_hand_value"]);
-  },
-};
-
-// A WAREHOUSE READS ITS OWN SHELVES — with the stock value (a-warehouse-sees-ready-value-but-a-shelf-only-units), and may
-// rank by it.
-export const ReadyAWarehouseReadsItsOwn: Story = {
-  render: () => <ReadyByWarehouse />,
-  beforeEach: [asTeam(11n)],
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(1);
-    await expect(cell(canvas, "11", "on_hand_value")).toBe(readyOn("2026-10-31", { warehouse: "11" }).value);
-    await expect(headline(canvas, "on_hand_value")).toBe(cell(canvas, "11", "on_hand_value"));
-    await expect(canvas.getByTestId("analytic-sort-on_hand_value")).toBeVisible();
-  },
-};
-
-// ON A PHONE — by product, the most value first.
-export const ReadyOnAPhone: Story = {
-  render: () => <ReadyByProduct />,
-  globals: { viewport: { value: "mobile2" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
-    await waitFor(() => expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Sepatu Kanvas"));
-    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Stock value");
-    await expect(cell(canvas, "205", "on_hand_count")).toBe(readyOn("2026-10-31", { product: "205" }).units);
-    await expect(headline(canvas, "on_hand_count")).toBe(readyOn("2026-10-31").units);
-  },
-};
-
-// THE WIRE — Ready's headline is asked of the service (group SUMMARY), never added up on the screen.
-export const ReadyHeadlineIsTheServicesSummary: Story = {
-  render: () => <ReadyDaily />,
-  play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
-
-    await expect(inventoryMetricCalls.some((c) => c.rpc === "metricData" && c.groupBy === GroupType.SUMMARY)).toBe(true);
-    await expect(inventoryMetricCalls.some((c) => c.rpc === "metricData" && c.groupBy === GroupType.DAILY)).toBe(true);
   },
 };

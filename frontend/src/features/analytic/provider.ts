@@ -261,6 +261,16 @@ export const sampleService = {
   },
 };
 
+/**
+ * A made-up source a PROTOTYPE metric is read from (MetricDef.sample) — the same two steps and headline as sampleService,
+ * for a prototype the shared sample's sum cannot draw (positions read at a period's end — first drawn for Assets, backlog
+ * #516; its two books now answer the live metrics in the Storybook stub).
+ */
+export type SampleSource = typeof sampleService;
+
+/** Where a metric with no service yet is read from — its own made-up source, else the shared sample. */
+const sampleOf = (def: MetricDef): SampleSource => def.sample ?? sampleService;
+
 // ── a served metric, over the wire ──────────────────────────────────────────────────────────────
 
 const PB_GROUP: Record<TableGroup | "summary", PbGroupType> = {
@@ -462,7 +472,7 @@ export async function loadReport(
     keys = found?.case === "days" ? found.value.days : found?.case === "ids" ? found.value.ids.map(String) : [];
     hasNext = res.hasNext;
   } else if (req.sort.by === "field" && ranker) {
-    ({ keys, hasNext } = sampleService.search(ranker, {
+    ({ keys, hasNext } = sampleOf(ranker).search(ranker, {
       groupBy: req.groupBy,
       filters: req.filters,
       field: req.sort.field,
@@ -489,8 +499,8 @@ export async function loadReport(
   const summary: ReportResult["summary"] = {};
 
   for (const def of defs.filter((d) => !d.schema)) {
-    cells[def.metricId] = sampleService.data(def, req.groupBy, req.filters, keys, String(teamId));
-    summary[def.metricId] = sampleService.summary(def, req.filters, String(teamId));
+    cells[def.metricId] = sampleOf(def).data(def, req.groupBy, req.filters, keys, String(teamId));
+    summary[def.metricId] = sampleOf(def).summary(def, req.filters, String(teamId));
   }
 
   const asOfs: bigint[] = [];

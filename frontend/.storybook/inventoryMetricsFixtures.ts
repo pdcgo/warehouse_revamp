@@ -1,18 +1,19 @@
-// THE FOUR INVENTORY METRICS' FIGURES for Storybook — Restock, Transfer, Returned stock and Ready stock as
-// inventory_service serves them (the-inventory-metrics-prototype-is-accepted), answered over the stub transport by
-// inventoryAnalyticStub.ts. The accepted prototype's own sample, kept so the live stories draw the accepted pictures.
+// THE THREE INVENTORY METRICS' FIGURES for Storybook — Restock, Transfer and Returned stock as inventory_service serves
+// them (the-inventory-metrics-prototype-is-accepted), answered over the stub transport by inventoryAnalyticStub.ts. The
+// accepted prototype's own sample, kept so the live stories draw the accepted pictures. Ready stock, simulated here
+// with them until it moved to Assets (backlog #518), is answered from its Assets book now (readyStockFixtures.ts).
 //
 // THE SAMPLE is one simulation of Toko Melati's (12) stock in Gudang Pusat (11, where orders ship and returns land) and
 // Gudang Cabang (14, a reserve), day by day from SAMPLE_START: each product's daily orders and the sample's lost stock
 // take units out, restocks refill a shelf that runs low, transfers move units between the two, returns put units back.
-// So every figure here agrees with every other: Ready moves by exactly what the flows moved.
+// So every figure here agrees with every other.
 //
 // READ AS THE SERVER READS (inventory_v1/inventory_metric_*.go):
 //   · who reads — the warehouse the fact happened in and the seller owning the goods, the root team every one; any
 //     other team nothing (`warehouse_id = T OR team_id = T`);
 //   · a WAREHOUSE is given units only on Restock, Transfer and Returned stock — their value fields are LEFT OUT (unset),
-//     and ranking by one is refused; Ready's value it is given (a-warehouse-sees-ready-value-but-a-shelf-only-units);
-//   · movements add over the window; POSITIONS (in transit, on hand) are read at an edge — a time row at its period's
+//     and ranking by one is refused;
+//   · movements add over the window; POSITIONS (in transit) are read at an edge — a time row at its period's
 //     last day, an id row and the headline at the window's last day, never a day still to come — and add across keys;
 //   · Transfer's sides each on their own day (a-transfer-counts-each-side-on-its-own-day): sent under the sender on the
 //     create day, received under the receiver on the accept day, in transit under the receiver in between.
@@ -32,9 +33,8 @@ import { daySpine } from "../src/lib/period";
 export const RESTOCK_ID = "metrics/inventory/restock";
 export const TRANSFER_ID = "metrics/inventory/transfer";
 export const RETURN_ID = "metrics/inventory/return";
-export const READY_ID = "metrics/inventory/ready";
 
-type MetricKey = "restock" | "transfer" | "return" | "ready";
+type MetricKey = "restock" | "transfer" | "return";
 
 /** Each metric's facts, its fields, the ones that are POSITIONS and the ones a warehouse is not given. */
 const METRIC: Record<string, { key: MetricKey; fields: string[]; positions: Set<string>; sellerMoney: Set<string> }> = {
@@ -65,12 +65,6 @@ const METRIC: Record<string, { key: MetricKey; fields: string[]; positions: Set<
     fields: ["back_count", "back_value", "broken_count", "missing_count"],
     positions: new Set(),
     sellerMoney: new Set(["back_value"]),
-  },
-  [READY_ID]: {
-    key: "ready",
-    fields: ["on_hand_count", "on_hand_value"],
-    positions: new Set(["on_hand_count", "on_hand_value"]),
-    sellerMoney: new Set(),
   },
 };
 
@@ -156,7 +150,7 @@ type Facts = Record<MetricKey, Fact[]>;
 
 function simulate(): Facts {
   const today = jakartaToday();
-  const out: Facts = { restock: [], transfer: [], return: [], ready: [] };
+  const out: Facts = { restock: [], transfer: [], return: [] };
 
   // The sample's lost stock leaves where it sat.
   const lost = new Map<string, number>();
@@ -256,17 +250,10 @@ function simulate(): Facts {
       fact(out.transfer, day, o.p, o.from, { sent_count: units, sent_value: units * price });
     }
 
-    // 6. At the day's end: what is on the road — under the warehouse it is going to — and what each shelf holds.
+    // 6. At the day's end: what is on the road — under the warehouse it is going to.
     for (const m of moving.filter((x) => x.sent <= day && day < x.accepted)) {
       const price = product(m.product).price;
       fact(out.transfer, day, m.product, m.to, { in_transit_count: m.units, in_transit_value: m.units * price });
-    }
-
-    for (const w of WAREHOUSES) {
-      for (const p of HELD[w]!) {
-        const units = stock[w]![p] ?? 0;
-        if (units > 0) fact(out.ready, day, p, w, { on_hand_count: units, on_hand_value: units * product(p).price });
-      }
     }
   }
 
@@ -363,7 +350,7 @@ function compareKeys(a: ReportKey, b: ReportKey, group: TableGroup): number {
   return Number(a) - Number(b);
 }
 
-/** Is this one of the four, answered here? */
+/** Is this one of the three, answered here? */
 export function isInventoryMetric(metricId: string): boolean {
   return metricId in METRIC;
 }
@@ -433,21 +420,3 @@ export const inventoryMetricSample = {
     return given(metricId, rollUp(metricId, "summary", filters, reader).get(""), reader);
   },
 };
-
-/**
- * Every Ready fact on one day, as root reads it — what a story checks a position against (the sum of the shelves that
- * day), never a sum over days.
- */
-export function readyOn(day: string, filter: { warehouse?: string; product?: string } = {}): { units: number; value: number } {
-  let units = 0;
-  let value = 0;
-  for (const f of factsOf("ready")) {
-    if (f.day !== day) continue;
-    if (filter.warehouse && f.warehouse !== filter.warehouse) continue;
-    if (filter.product && f.product !== filter.product) continue;
-    units += f.values.on_hand_count ?? 0;
-    value += f.values.on_hand_value ?? 0;
-  }
-
-  return { units, value };
-}

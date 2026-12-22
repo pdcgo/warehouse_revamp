@@ -6314,7 +6314,8 @@
       "inventory": "Inventory",
       "expense": "Expense",
       "finance": "Finance",
-      "liability": "Payable & Receivable"
+      "liability": "Payable & Receivable",
+      "asset": "Assets"
     },
     "metric": {
       "ordersCreated": "Orders created",
@@ -6334,9 +6335,10 @@
       "inventoryRestock": "Restock",
       "inventoryTransfer": "Transfer",
       "inventoryReturn": "Returned stock",
-      "inventoryReady": "Ready stock",
       "payable": "Payable",
-      "receivable": "Receivable"
+      "receivable": "Receivable",
+      "ongoingStock": "Ongoing stock",
+      "readyStock": "Ready stock"
     },
     "field": {
       "created_count": "Orders created",
@@ -6451,10 +6453,6 @@
         "broken_count": "Broken, thrown away",
         "missing_count": "Missing"
       },
-      "inventoryReady": {
-        "on_hand_count": "Units on hand",
-        "on_hand_value": "Stock value"
-      },
       "payable": {
         "payable_opening": "Opening payable",
         "payable_closing": "Closing payable",
@@ -6464,6 +6462,17 @@
         "receivable_opening": "Opening receivable",
         "receivable_closing": "Closing receivable",
         "receivable_change": "Receivable change"
+      },
+      "ongoingStock": {
+        "ongoing_transaction_count": "Ongoing transactions",
+        "ongoing_count": "Ongoing units",
+        "ongoing_amount": "Ongoing amount"
+      },
+      "readyStock": {
+        "on_hand_count": "Ready count",
+        "on_hand_value": "Ready amount",
+        "change_count": "Change count",
+        "change_amount": "Change amount"
       }
     },
     "fieldShort": {
@@ -6518,6 +6527,15 @@
         "receivable_opening": "Opening",
         "receivable_closing": "Closing",
         "receivable_change": "Change"
+      },
+      "ongoingStock": {
+        "ongoing_transaction_count": "Transactions",
+        "ongoing_count": "Units",
+        "ongoing_amount": "Amount"
+      },
+      "readyStock": {
+        "on_hand_count": "Count",
+        "on_hand_value": "Amount"
       }
     },
     "cannotGroup": "Cannot be grouped by {{group}}",
@@ -6553,6 +6571,9 @@
     "period": "Period",
     "weekOf": "Week of {{date}}",
     "rowsLine": "Rows: {{group}} with {{metric}} in this period",
+    "rowsLineOf": {
+      "ongoingStock": "Rows: {{group}} with stock still on the way at the end of this range"
+    },
     "rowsLineCounterparty": {
       "team": "Rows: teams with a payable or receivable record with yours up to the end of this range",
       "root": "Rows: every team with a payable or receivable record up to the end of this range"

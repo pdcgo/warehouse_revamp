@@ -7,6 +7,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { liabilityAnalyticClient } from "../../../api/clients";
 import {
+  ASSET_METRICS,
   FINANCE_METRICS,
   LIABILITY_METRICS,
   METRICS,
@@ -89,7 +90,10 @@ export const TheLiveScreenOffersIt: Story = {
     await expect(metricCategories() === METRIC_CATEGORIES).toBe(true);
     await expect(tableGroups() === TABLE_GROUPS).toBe(true);
     await expect(PROTOTYPE_METRICS.length + PROTOTYPE_CATEGORIES.length + PROTOTYPE_GROUPS.length).toBe(0);
-    await expect(METRICS.slice(-4).map((m) => m.metricId)).toEqual([...FINANCE_METRICS, ...LIABILITY_METRICS].map((m) => m.metricId));
+    // Finance's two, then Hutang and Piutang, then Assets' two after them (the category after Hutang & Piutang, #518).
+    await expect(METRICS.slice(-6).map((m) => m.metricId)).toEqual(
+      [...FINANCE_METRICS, ...LIABILITY_METRICS, ...ASSET_METRICS].map((m) => m.metricId),
+    );
     await expect(LIABILITY_METRICS.map((m) => m.metricId)).toEqual([PAYABLE, RECEIVABLE]);
 
     const canvas = within(canvasElement);

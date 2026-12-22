@@ -1,7 +1,7 @@
 import i18next, { type TFunction } from "i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { EXPENSE_TYPE_FIELDS, METRICS, type MetricDef, metricById } from "../../features/analytic/catalogue";
+import { EXPENSE_TYPE_FIELDS, METRICS, type MetricDef, PROTOTYPE_METRICS, metricById } from "../../features/analytic/catalogue";
 import { EMPTY_REPORT, answeredFields } from "../../features/analytic/provider";
 import en from "../../i18n/locales/en.json";
 import id from "../../i18n/locales/id.json";
@@ -97,6 +97,9 @@ describe("metricHeadings", () => {
 
 describe("analytic.fieldShort", () => {
   const short = (locale: { analytic: { fieldShort: unknown } }) => locale.analytic.fieldShort as Record<string, Record<string, string>>;
+  // A drawn PROTOTYPE's words are real too (first for Assets, backlog #516): its metric is in the catalogue only while a
+  // story shows it, so it is looked up beside the live ones.
+  const ALL = [...METRICS, ...PROTOTYPE_METRICS];
 
   it("names only real fields of real metrics, the same keys in both languages", () => {
     expect(JSON.stringify(Object.keys(short(id)).map((m) => [m, Object.keys(short(id)[m]!)]))).toBe(
@@ -104,7 +107,7 @@ describe("analytic.fieldShort", () => {
     );
 
     for (const [labelKey, fields] of Object.entries(short(en))) {
-      const metric = METRICS.find((m) => m.labelKey === labelKey);
+      const metric = ALL.find((m) => m.labelKey === labelKey);
       expect(metric, labelKey).toBeDefined();
       for (const name of Object.keys(fields)) expect(metric!.fields.map((f) => f.name), `${labelKey}.${name}`).toContain(name);
     }
@@ -113,7 +116,7 @@ describe("analytic.fieldShort", () => {
   it("is shorter than the label it stands for — it drops words, never adds them", () => {
     for (const t of [tOf.en, tOf.id]) {
       for (const [labelKey, fields] of Object.entries(short(en))) {
-        const metric = METRICS.find((m) => m.labelKey === labelKey)!;
+        const metric = ALL.find((m) => m.labelKey === labelKey)!;
         for (const name of Object.keys(fields)) {
           expect(shortFieldLabel(t, metric, name).length, `${labelKey}.${name}`).toBeLessThan(fieldLabel(t, metric, name).length);
         }

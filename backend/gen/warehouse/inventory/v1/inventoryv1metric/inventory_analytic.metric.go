@@ -1448,14 +1448,18 @@ const InventoryReadyMetricID = "metrics/inventory/ready"
 type InventoryReadyMetricField string
 
 const (
-	InventoryReadyMetric_OnHandCount InventoryReadyMetricField = "on_hand_count"
-	InventoryReadyMetric_OnHandValue InventoryReadyMetricField = "on_hand_value"
+	InventoryReadyMetric_OnHandCount  InventoryReadyMetricField = "on_hand_count"
+	InventoryReadyMetric_OnHandValue  InventoryReadyMetricField = "on_hand_value"
+	InventoryReadyMetric_ChangeCount  InventoryReadyMetricField = "change_count"
+	InventoryReadyMetric_ChangeAmount InventoryReadyMetricField = "change_amount"
 )
 
 // InventoryReadyMetricFields is every number field, in the proto's order — what the query loads when Select is never called.
 var InventoryReadyMetricFields = []InventoryReadyMetricField{
 	InventoryReadyMetric_OnHandCount,
 	InventoryReadyMetric_OnHandValue,
+	InventoryReadyMetric_ChangeCount,
+	InventoryReadyMetric_ChangeAmount,
 }
 
 // InventoryReadyMetricQueryIface is the service's part of metrics/inventory/ready: a fresh one per request, from
@@ -1503,15 +1507,19 @@ type InventoryReadyMetricQueryIface interface {
 
 // InventoryReadyMetricRow is one row of the query: each field read from the column named after it.
 type InventoryReadyMetricRow struct {
-	OnHandCount int64
-	OnHandValue float64
+	OnHandCount  int64
+	OnHandValue  float64
+	ChangeCount  int64
+	ChangeAmount float64
 }
 
 // Message copies the row into its message.
 func (r *InventoryReadyMetricRow) Message() *v11.InventoryReadyMetric {
 	return &v11.InventoryReadyMetric{
-		OnHandCount: r.OnHandCount,
-		OnHandValue: r.OnHandValue,
+		OnHandCount:  r.OnHandCount,
+		OnHandValue:  r.OnHandValue,
+		ChangeCount:  r.ChangeCount,
+		ChangeAmount: r.ChangeAmount,
 	}
 }
 
@@ -1522,6 +1530,10 @@ func (r *InventoryReadyMetricRow) column(name string) any {
 		return &r.OnHandCount
 	case InventoryReadyMetric_OnHandValue:
 		return &r.OnHandValue
+	case InventoryReadyMetric_ChangeCount:
+		return &r.ChangeCount
+	case InventoryReadyMetric_ChangeAmount:
+		return &r.ChangeAmount
 	default:
 		return nil
 	}
@@ -1531,6 +1543,8 @@ func (r *InventoryReadyMetricRow) column(name string) any {
 var inventoryReadyMetricColumns = []string{
 	"on_hand_count",
 	"on_hand_value",
+	"change_count",
+	"change_amount",
 }
 
 // InventoryReadyMetricRawSql is the SQL the query runs, its values inlined — for logs and tests.
@@ -1547,6 +1561,8 @@ type inventoryReadyMetricSort struct {
 var inventoryReadyMetricSorts = map[string]inventoryReadyMetricSort{
 	"on_hand_count": {order: san_metric.Sort{Column: "on_hand_count"}, selects: []InventoryReadyMetricField{InventoryReadyMetric_OnHandCount}},
 	"on_hand_value": {order: san_metric.Sort{Column: "on_hand_value"}, selects: []InventoryReadyMetricField{InventoryReadyMetric_OnHandValue}},
+	"change_count":  {order: san_metric.Sort{Column: "change_count"}, selects: []InventoryReadyMetricField{InventoryReadyMetric_ChangeCount}},
+	"change_amount": {order: san_metric.Sort{Column: "change_amount"}, selects: []InventoryReadyMetricField{InventoryReadyMetric_ChangeAmount}},
 }
 
 // applyInventoryReadyMetricFilters checks a request's filters and hands each to the query. A filter metrics/inventory/ready does not

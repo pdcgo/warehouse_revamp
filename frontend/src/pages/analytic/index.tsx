@@ -528,9 +528,15 @@ export function AnalyticPage() {
                       ? teamId === ROOT_TEAM_ID
                         ? t("analytic.rowsLineCounterparty.root")
                         : t("analytic.rowsLineCounterparty.team")
-                      : t("analytic.rowsLine", {
+                      : t(`analytic.rowsLineOf.${ranker.labelKey}`, {
                           group: t(`analytic.groupPlural.${state.groupBy}`),
-                          metric: metricLabel(ranker).toLowerCase(),
+                          // A metric with a line of its own words it so — Stok dalam perjalanan's rows are what is
+                          // STILL on the way at the range's end, a position (the accepted Assets prototype's rows-line
+                          // row, ⚠ my spec); every other metric reads the shared line.
+                          defaultValue: t("analytic.rowsLine", {
+                            group: t(`analytic.groupPlural.${state.groupBy}`),
+                            metric: metricLabel(ranker).toLowerCase(),
+                          }),
                         })}
                   </Text>
                 </HStack>

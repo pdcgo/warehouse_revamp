@@ -243,6 +243,55 @@ grows with the team's history, not with the window.
 `(team_id, LEAST(accepted_at, cancelled_at, lost_at))` (and its warehouse twin) — two more indexes on every restock
 write, so its write cost on create / cancel / lost / accept is measured beside the gain.
 
+## Ready stock's change — #517, 2026-12-22
+
+`metrics/inventory/ready` gains `change_count` / `change_amount` (ready-stock-moves-to-assets-with-its-change): the
+period's END position minus its START, Σ the change rows of its days. Still ONE statement per read
+([inventory_metric_ready.go](../../../../backend/services/inventory_service/inventory_v1/inventory_metric_ready.go)): the headline and an id
+row read the change rows from the WINDOW'S START in the one scan they already made after the edge (a `CASE` on
+`day > edge` splits the position's rows from the change's); a time group's `ch` CTE starts at the earliest period's
+start (cut by the window's) and each period sums its own days. `TestPerf_InventoryMetrics`, the same seed, warm, 5 runs,
+medians, `warehouse_test` vacuumed before each process — 1 query per read before and after:
+
+| Ready read | before | after |
+| --- | --- | --- |
+| search — warehouse, by product, **a year** | 5.8 ms | **1 904 ms** |
+| data — seller, 20 products, **window ending 180 days ago** | 21 ms | **1 789 ms** |
+| data — root, headline, a year | 68 ms | **453 ms** (Restock's same read: 424 ms) |
+| data — seller, 12 months | 1 152 ms | 1 808 ms (finding 1's spread: 229–901 → now ~1.8 s; ~1 more month of rows) |
+| search — root, by day, a year | 365 ms | 314 ms |
+| data — warehouse, 30 days · seller, a year's last 20 days · last 20 weeks | 7.6 · 4.8 · 11.6 ms | 10.4 · 4.0 · 13.6 ms |
+| all five — seller, by product, a year | 22 ms | **1 283 ms** |
+| all five — root, headline, a year | 952 ms | 1 310 ms |
+
+### Finding 5 — a change over a year reads the year's change rows of every type ✅ accepted as it is
+
+A change over a window is Σ the window's change rows — there is no way round reading them without a position kept per
+day. Before, an id row or the headline over a window ending today read **no** change row (today's batches are the
+position); now it reads the whole window of the reader's rows of EVERY type — warehouse 5's year is 73 000 rows on
+18 250 heap pages (Bitmap Heap Scan, `read=18400`): the year does not stay in this host's 128 MB of shared buffers, so
+the read is page I/O (finding 1's cause, now on the id groups and the headline too). A 30-day window: 160 ms for seller
+100 on the committed copy below.
+
+Cross-checked on a COMMITTED, `VACUUM ANALYZE`d copy of the seed's change table (scratch schema, dropped after): the
+same read **1.67–1.86 s** — not the harness. A pure covering index alone gains nothing: the reader scope
+`(warehouse_id = T OR team_id = T)` plans a BitmapOr, which cannot be index-only — with `(warehouse_id, day) INCLUDE
+(team_id, product_id, supplier_id, change_count, change_value)` and its `team_id` twin (107 MB each at this volume)
+it still reads the heap, **0.96–1.21 s**. Measured, not built — the reader split into two scans,
+`warehouse_id = T` UNION ALL `team_id = T AND warehouse_id <> T`, over those two covering indexes: two Index Only
+Scans, `Heap Fetches: 0`, **24–95 ms** (warehouse 5) and **26–85 ms** (seller 100).
+
+→ Recommend (for the owner, none applied): (A) **leave it** — the year-long id read now costs what Ready's own
+monthly read already cost (finding 1); a 30-day window stays under ~0.2 s here, and a production buffer cache holding
+the table reads it in the warm column's time. (B) the **rewrite** — `scopeSQL`'s reader as the two-scan UNION for Ready's
+change rows, plus the two covering indexes: 1.8 s → ~0.1 s, but two ~107 MB-a-busy-year indexes on the table EVERY stock
+writer upserts, so their write cost is measured on all thirteen writers first (a-pure-index-is-added-without-asking
+does not cover it — it needs the rewrite). (C) a per-day position fold (finding 1's monthly rollup) — a write-path change.
+
+**Accepted as it is (owner A, 2026-12-22):** no reader split, no covering indexes — revisit at real volume ([ready-stock-moves-to-assets-with-its-change](../../../../docs/business/analytic/rpc_provide_decision.md#ready-stock-moves-to-assets-with-its-change), its speed 🔄 line).
+
+Re-run on #518's base (`ffb6715c` + the change fields, 2026-12-22; one `TestPerf_InventoryMetrics` run, 5 runs a read, medians, NOT vacuumed, beside other cards' builds) — the same shape, 1 query per read: warehouse search by product a year **2.49 s**, seller monthly a year **2.09 s**, seller by product (window 180 days ago) **2.03 s**, root headline a year **574 ms**, root search daily a year 417 ms, warehouse daily-30d 7.3 ms, seller last 20 days 5.9 ms, last 20 weeks 18.9 ms; all five seller product a year 1.89 s, root headline 1.21 s. A little above the vacuumed numbers above (harness inflation, *Not measured*), nothing new.
+
 ## Not measured
 
 - a production network and buffer size: here each round trip is ~0.5 ms (Docker on Windows) and shared buffers are
@@ -261,6 +310,7 @@ write, so its write cost on create / cancel / lost / accept is measured beside t
 - Finding 2 — leave root's year a scan, or a third index on the take's path?
 - Finding 3 — leave root's Ongoing stock year by day at ≈ 0.35 s, or a per-day ongoing fold?
 - Finding 4 — when the data passes a year, an index bounding a restock's end (with its write cost measured)?
+- ~~Finding 5~~ — settled: accepted as it is (owner A, 2026-12-22); revisited at real volume.
 
 ---
 
@@ -272,3 +322,4 @@ write, so its write cost on create / cancel / lost / accept is measured beside t
 | 2026-11-12 | 607 ms | 311–332 ms | `(…, day, change_type)` reader indexes (finding 0); the seed fixed so every warehouse and seller has every change type |
 | 2026-11-19 | — | Restock 445 → 377 ms (vacuumed, same seed) | #85: Restock reads ordered, lost on the way and the COD off its door rows (`00056`) — still 1 statement; door report +219 000 rows a year at the probe's volume (root 479 → 624 ms); nothing added |
 | 2026-12-22 | — | Ongoing stock: root a year by day 260–380 ms, root headline 27 ms | #517: Ongoing stock added — a running sum per edge (root 5.3 s as a join of edges to rows); seller and warehouse ≤ 23 ms (findings 3, 4) |
+| 2026-12-22 | 1 152 → 1 808 ms | Ready 68 → 453 ms | #517: Ready stock's change (`change_count` / `change_amount`) — an id row or the headline over a year now reads the year's change rows: warehouse search by product 5.8 ms → 1.9 s (finding 5); still 1 statement |
