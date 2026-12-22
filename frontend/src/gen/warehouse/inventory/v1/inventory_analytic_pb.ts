@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/inventory/v1/inventory_analytic.proto.
  */
 export const file_warehouse_inventory_v1_inventory_analytic: GenFile = /*@__PURE__*/
-  fileDesc("Ci93YXJlaG91c2UvaW52ZW50b3J5L3YxL2ludmVudG9yeV9hbmFseXRpYy5wcm90bxIWd2FyZWhvdXNlLmludmVudG9yeS52MSKJAQoTSW52ZW50b3J5TG9zdE1ldHJpYxIeCgpsb3N0X2NvdW50GAEgASgDQgqatRgCCAGgtRgCEh8KC2xvc3RfYW1vdW50GAIgASgBQgqatRgCCAGgtRgDOjGatRgtCgUBBAcDBhIBARoJAQIDBAUGCAkLIhZtZXRyaWNzL2ludmVudG9yeS9sb3N0Ir8BChdJbnZlbnRvcnlMb3N0TWV0cmljQnlJRBJJCgVpdGVtcxgBIAMoCzI6LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5SUQuSXRlbXNFbnRyeRpZCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI6CgV2YWx1ZRgCIAEoCzIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpYzoCOAEiwQEKGEludmVudG9yeUxvc3RNZXRyaWNCeURheRJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSOgoFdmFsdWUYAiABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWM6AjgBIsQDChZJbnZlbnRvcnlSZXN0b2NrTWV0cmljEiEKDW9yZGVyZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNb3JkZXJlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEh4KCmxvc3RfY291bnQYByABKANCCpq1GAIIAaC1GAISIwoKbG9zdF92YWx1ZRgIIAEoAUIKmrUYAggBoLUYA0gBiAEBEiIKDmFjY2VwdGVkX2NvdW50GAEgASgDQgqatRgCCAGgtRgCEicKDmFjY2VwdGVkX3ZhbHVlGAIgASgBQgqatRgCCAGgtRgDSAKIAQESIAoMYnJva2VuX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEiEKDW1pc3NpbmdfY291bnQYBCABKANCCpq1GAIIAaC1GAISHgoKY29kX2Ftb3VudBgJIAEoAUIKmrUYAggBoLUYAzo0mrUYMAoFAQQHAwYSAQEaCQECAwQFBggJCyIZbWV0cmljcy9pbnZlbnRvcnkvcmVzdG9ja0IQCg5fb3JkZXJlZF92YWx1ZUINCgtfbG9zdF92YWx1ZUIRCg9fYWNjZXB0ZWRfdmFsdWUiyAEKGkludmVudG9yeVJlc3RvY2tNZXRyaWNCeUlEEkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJRC5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljOgI4ASLKAQobSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5RGF5Ek0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXkuSXRlbXNFbnRyeRpcCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI9CgV2YWx1ZRgCIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpYzoCOAEi6gIKF0ludmVudG9yeVRyYW5zZmVyTWV0cmljEh4KCnNlbnRfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKc2VudF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEiIKDnJlY2VpdmVkX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEicKDnJlY2VpdmVkX3ZhbHVlGAQgASgBQgqatRgCCAGgtRgDSAGIAQESJAoQaW5fdHJhbnNpdF9jb3VudBgFIAEoA0IKmrUYAggBoLUYBRIpChBpbl90cmFuc2l0X3ZhbHVlGAYgASgBQgqatRgCCAGgtRgESAKIAQE6NZq1GDEKBQEEBwMGEgEBGgkBAgMEBQYICQsiGm1ldHJpY3MvaW52ZW50b3J5L3RyYW5zZmVyQg0KC19zZW50X3ZhbHVlQhEKD19yZWNlaXZlZF92YWx1ZUITChFfaW5fdHJhbnNpdF92YWx1ZSLLAQobSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlEEk0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5SUQuSXRlbXNFbnRyeRpdCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI+CgV2YWx1ZRgCIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWM6AjgBIs0BChxJbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Ek4KBWl0ZW1zGAEgAygLMj8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaXQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPgoFdmFsdWUYAiABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljOgI4ASLlAQoVSW52ZW50b3J5UmV0dXJuTWV0cmljEh4KCmJhY2tfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKYmFja192YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEiAKDGJyb2tlbl9jb3VudBgDIAEoA0IKmrUYAggBoLUYAhIhCg1taXNzaW5nX2NvdW50GAQgASgDQgqatRgCCAGgtRgCOjOatRgvCgUBBAcDBhIBARoJAQIDBAUGCAkLIhhtZXRyaWNzL2ludmVudG9yeS9yZXR1cm5CDQoLX2JhY2tfdmFsdWUixQEKGUludmVudG9yeVJldHVybk1ldHJpY0J5SUQSSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5SUQuSXRlbXNFbnRyeRpbCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI8CgV2YWx1ZRgCIAEoCzItLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmV0dXJuTWV0cmljOgI4ASLHAQoaSW52ZW50b3J5UmV0dXJuTWV0cmljQnlEYXkSTAoFaXRlbXMYASADKAsyPS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWwoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPAoFdmFsdWUYAiABKAsyLS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpYzoCOAEikAEKFEludmVudG9yeVJlYWR5TWV0cmljEiEKDW9uX2hhbmRfY291bnQYASABKANCCpq1GAIIAaC1GAUSIQoNb25faGFuZF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYBDoymrUYLgoFAQQHAwYSAQEaCQECAwQFBggJCyIXbWV0cmljcy9pbnZlbnRvcnkvcmVhZHkiwgEKGEludmVudG9yeVJlYWR5TWV0cmljQnlJRBJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeUlELkl0ZW1zRW50cnkaWgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSOwoFdmFsdWUYAiABKAsyLC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljOgI4ASLEAQoZSW52ZW50b3J5UmVhZHlNZXRyaWNCeURheRJLCgVpdGVtcxgBIAMoCzI8LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeURheS5JdGVtc0VudHJ5GloKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpYzoCOAEizwIKE01ldHJpY1NlYXJjaFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESRQoIZ3JvdXBfYnkYAiABKA4yJS53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5Hcm91cFR5cGVCDLpICYIBBhABIAAgARJBCgdmaWx0ZXJzGAMgAygLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuRmlsdGVySXRlbUIIukgFkgECEAYSPAoEc29ydBgEIAEoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLk1ldHJpY1NvcnRCBrpIA8gBARJCCgRwYWdlGAUgASgLMiwud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuUGFnaW5hdGlvbkZpbHRlckIGukgDyAEBOg6StRgKCggBAgMEBQYJCCJeChRNZXRyaWNTZWFyY2hSZXNwb25zZRI0CgRrZXlzGAEgASgLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuTWV0cmljS2V5cxIQCghoYXNfbmV4dBgCIAEoCCKhAgoRTWV0cmljRGF0YVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESQwoIZ3JvdXBfYnkYAiABKA4yJS53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5Hcm91cFR5cGVCCrpIB4IBBBABIAASQQoHZmlsdGVycxgDIAMoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkZpbHRlckl0ZW1CCLpIBZIBAhAGEjQKBGtleXMYBCABKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5NZXRyaWNLZXlzEiAKCm1ldHJpY19pZHMYBSADKAlCDLpICZIBBggBEAoYAToOkrUYCgoIAQIDBAUGCQgi9ggKCk1ldHJpY0RhdGESRQoKbG9zdF9ieV9pZBgBIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5SURIABJHCgtsb3N0X2J5X2RheRgCIAEoCzIwLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5RGF5SAASQwoMbG9zdF9zdW1tYXJ5GAMgASgLMisud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlMb3N0TWV0cmljSAASSwoNcmVzdG9ja19ieV9pZBgEIAEoCzIyLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5SURIABJNCg5yZXN0b2NrX2J5X2RheRgFIAEoCzIzLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5RGF5SAASSQoPcmVzdG9ja19zdW1tYXJ5GAYgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljSAASTQoOdHJhbnNmZXJfYnlfaWQYByABKAsyMy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljQnlJREgAEk8KD3RyYW5zZmVyX2J5X2RheRgIIAEoCzI0LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeURheUgAEksKEHRyYW5zZmVyX3N1bW1hcnkYCSABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljSAASSQoMcmV0dXJuX2J5X2lkGAogASgLMjEud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeUlESAASSwoNcmV0dXJuX2J5X2RheRgLIAEoCzIyLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmV0dXJuTWV0cmljQnlEYXlIABJHCg5yZXR1cm5fc3VtbWFyeRgMIAEoCzItLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmV0dXJuTWV0cmljSAASRwoLcmVhZHlfYnlfaWQYDSABKAsyMC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlJREgAEkkKDHJlYWR5X2J5X2RheRgOIAEoCzIxLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeURheUgAEkUKDXJlYWR5X3N1bW1hcnkYDyABKAsyLC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljSABCAwoBbSJiChJNZXRyaWNEYXRhUmVzcG9uc2USOAoMbWV0cmljX2RhdGFzGAEgAygLMiIud2FyZWhvdXNlLmludmVudG9yeS52MS5NZXRyaWNEYXRhEhIKCmFzX29mX3VuaXgYAiABKAMy9AEKGEludmVudG9yeUFuYWx5dGljU2VydmljZRJuCgxNZXRyaWNTZWFyY2gSKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY1NlYXJjaFJlcXVlc3QaLC53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY1NlYXJjaFJlc3BvbnNlIgOQAgESaAoKTWV0cmljRGF0YRIpLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljRGF0YVJlcXVlc3QaKi53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY0RhdGFSZXNwb25zZSIDkAIBQlJaUGdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2UvaW52ZW50b3J5L3YxO2ludmVudG9yeXYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_role_base_v1_role]);
+  fileDesc("Ci93YXJlaG91c2UvaW52ZW50b3J5L3YxL2ludmVudG9yeV9hbmFseXRpYy5wcm90bxIWd2FyZWhvdXNlLmludmVudG9yeS52MSKJAQoTSW52ZW50b3J5TG9zdE1ldHJpYxIeCgpsb3N0X2NvdW50GAEgASgDQgqatRgCCAGgtRgCEh8KC2xvc3RfYW1vdW50GAIgASgBQgqatRgCCAGgtRgDOjGatRgtCgUBBAcDBhIBARoJAQIDBAUGCAkLIhZtZXRyaWNzL2ludmVudG9yeS9sb3N0Ir8BChdJbnZlbnRvcnlMb3N0TWV0cmljQnlJRBJJCgVpdGVtcxgBIAMoCzI6LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5SUQuSXRlbXNFbnRyeRpZCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI6CgV2YWx1ZRgCIAEoCzIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpYzoCOAEiwQEKGEludmVudG9yeUxvc3RNZXRyaWNCeURheRJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSOgoFdmFsdWUYAiABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWM6AjgBIsQDChZJbnZlbnRvcnlSZXN0b2NrTWV0cmljEiEKDW9yZGVyZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNb3JkZXJlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEh4KCmxvc3RfY291bnQYByABKANCCpq1GAIIAaC1GAISIwoKbG9zdF92YWx1ZRgIIAEoAUIKmrUYAggBoLUYA0gBiAEBEiIKDmFjY2VwdGVkX2NvdW50GAEgASgDQgqatRgCCAGgtRgCEicKDmFjY2VwdGVkX3ZhbHVlGAIgASgBQgqatRgCCAGgtRgDSAKIAQESIAoMYnJva2VuX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEiEKDW1pc3NpbmdfY291bnQYBCABKANCCpq1GAIIAaC1GAISHgoKY29kX2Ftb3VudBgJIAEoAUIKmrUYAggBoLUYAzo0mrUYMAoFAQQHAwYSAQEaCQECAwQFBggJCyIZbWV0cmljcy9pbnZlbnRvcnkvcmVzdG9ja0IQCg5fb3JkZXJlZF92YWx1ZUINCgtfbG9zdF92YWx1ZUIRCg9fYWNjZXB0ZWRfdmFsdWUiyAEKGkludmVudG9yeVJlc3RvY2tNZXRyaWNCeUlEEkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJRC5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljOgI4ASLKAQobSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5RGF5Ek0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXkuSXRlbXNFbnRyeRpcCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI9CgV2YWx1ZRgCIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpYzoCOAEi6gIKF0ludmVudG9yeVRyYW5zZmVyTWV0cmljEh4KCnNlbnRfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKc2VudF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEiIKDnJlY2VpdmVkX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEicKDnJlY2VpdmVkX3ZhbHVlGAQgASgBQgqatRgCCAGgtRgDSAGIAQESJAoQaW5fdHJhbnNpdF9jb3VudBgFIAEoA0IKmrUYAggBoLUYBRIpChBpbl90cmFuc2l0X3ZhbHVlGAYgASgBQgqatRgCCAGgtRgESAKIAQE6NZq1GDEKBQEEBwMGEgEBGgkBAgMEBQYICQsiGm1ldHJpY3MvaW52ZW50b3J5L3RyYW5zZmVyQg0KC19zZW50X3ZhbHVlQhEKD19yZWNlaXZlZF92YWx1ZUITChFfaW5fdHJhbnNpdF92YWx1ZSLLAQobSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlEEk0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5SUQuSXRlbXNFbnRyeRpdCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI+CgV2YWx1ZRgCIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWM6AjgBIs0BChxJbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Ek4KBWl0ZW1zGAEgAygLMj8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaXQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPgoFdmFsdWUYAiABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljOgI4ASLlAQoVSW52ZW50b3J5UmV0dXJuTWV0cmljEh4KCmJhY2tfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKYmFja192YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEiAKDGJyb2tlbl9jb3VudBgDIAEoA0IKmrUYAggBoLUYAhIhCg1taXNzaW5nX2NvdW50GAQgASgDQgqatRgCCAGgtRgCOjOatRgvCgUBBAcDBhIBARoJAQIDBAUGCAkLIhhtZXRyaWNzL2ludmVudG9yeS9yZXR1cm5CDQoLX2JhY2tfdmFsdWUixQEKGUludmVudG9yeVJldHVybk1ldHJpY0J5SUQSSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5SUQuSXRlbXNFbnRyeRpbCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI8CgV2YWx1ZRgCIAEoCzItLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmV0dXJuTWV0cmljOgI4ASLHAQoaSW52ZW50b3J5UmV0dXJuTWV0cmljQnlEYXkSTAoFaXRlbXMYASADKAsyPS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWwoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPAoFdmFsdWUYAiABKAsyLS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpYzoCOAEikAEKFEludmVudG9yeVJlYWR5TWV0cmljEiEKDW9uX2hhbmRfY291bnQYASABKANCCpq1GAIIAaC1GAUSIQoNb25faGFuZF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYBDoymrUYLgoFAQQHAwYSAQEaCQECAwQFBggJCyIXbWV0cmljcy9pbnZlbnRvcnkvcmVhZHkiwgEKGEludmVudG9yeVJlYWR5TWV0cmljQnlJRBJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeUlELkl0ZW1zRW50cnkaWgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSOwoFdmFsdWUYAiABKAsyLC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljOgI4ASLEAQoZSW52ZW50b3J5UmVhZHlNZXRyaWNCeURheRJLCgVpdGVtcxgBIAMoCzI8LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeURheS5JdGVtc0VudHJ5GloKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpYzoCOAEi3AEKFkludmVudG9yeU9uZ29pbmdNZXRyaWMSLQoZb25nb2luZ190cmFuc2FjdGlvbl9jb3VudBgBIAEoA0IKmrUYAggBoLUYBRIhCg1vbmdvaW5nX2NvdW50GAIgASgDQgqatRgCCAGgtRgFEicKDm9uZ29pbmdfYW1vdW50GAMgASgBQgqatRgCCAGgtRgESACIAQE6NJq1GDAKBQEEBwMGEgEBGgkBAgMEBQYICQsiGW1ldHJpY3MvaW52ZW50b3J5L29uZ29pbmdCEQoPX29uZ29pbmdfYW1vdW50IsgBChpJbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlJRBJMCgVpdGVtcxgBIAMoCzI9LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5T25nb2luZ01ldHJpY0J5SUQuSXRlbXNFbnRyeRpcCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI9CgV2YWx1ZRgCIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5T25nb2luZ01ldHJpYzoCOAEiygEKG0ludmVudG9yeU9uZ29pbmdNZXRyaWNCeURheRJNCgVpdGVtcxgBIAMoCzI+LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5T25nb2luZ01ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaXAoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPQoFdmFsdWUYAiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWM6AjgBIs8CChNNZXRyaWNTZWFyY2hSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEkUKCGdyb3VwX2J5GAIgASgOMiUud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuR3JvdXBUeXBlQgy6SAmCAQYQASAAIAESQQoHZmlsdGVycxgDIAMoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkZpbHRlckl0ZW1CCLpIBZIBAhAGEjwKBHNvcnQYBCABKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5NZXRyaWNTb3J0Qga6SAPIAQESQgoEcGFnZRgFIAEoCzIsLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLlBhZ2luYXRpb25GaWx0ZXJCBrpIA8gBAToOkrUYCgoIAQIDBAUGCQgiXgoUTWV0cmljU2VhcmNoUmVzcG9uc2USNAoEa2V5cxgBIAEoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLk1ldHJpY0tleXMSEAoIaGFzX25leHQYAiABKAgioQIKEU1ldHJpY0RhdGFSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEkMKCGdyb3VwX2J5GAIgASgOMiUud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuR3JvdXBUeXBlQgq6SAeCAQQQASAAEkEKB2ZpbHRlcnMYAyADKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5GaWx0ZXJJdGVtQgi6SAWSAQIQBhI0CgRrZXlzGAQgASgLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuTWV0cmljS2V5cxIgCgptZXRyaWNfaWRzGAUgAygJQgy6SAmSAQYIARAKGAE6DpK1GAoKCAECAwQFBgkIIt0KCgpNZXRyaWNEYXRhEkUKCmxvc3RfYnlfaWQYASABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWNCeUlESAASRwoLbG9zdF9ieV9kYXkYAiABKAsyMC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWNCeURheUgAEkMKDGxvc3Rfc3VtbWFyeRgDIAEoCzIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0gAEksKDXJlc3RvY2tfYnlfaWQYBCABKAsyMi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlc3RvY2tNZXRyaWNCeUlESAASTQoOcmVzdG9ja19ieV9kYXkYBSABKAsyMy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlc3RvY2tNZXRyaWNCeURheUgAEkkKD3Jlc3RvY2tfc3VtbWFyeRgGIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpY0gAEk0KDnRyYW5zZmVyX2J5X2lkGAcgASgLMjMud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5SURIABJPCg90cmFuc2Zlcl9ieV9kYXkYCCABKAsyNC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljQnlEYXlIABJLChB0cmFuc2Zlcl9zdW1tYXJ5GAkgASgLMi8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0gAEkkKDHJldHVybl9ieV9pZBgKIAEoCzIxLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmV0dXJuTWV0cmljQnlJREgAEksKDXJldHVybl9ieV9kYXkYCyABKAsyMi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5RGF5SAASRwoOcmV0dXJuX3N1bW1hcnkYDCABKAsyLS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0gAEkcKC3JlYWR5X2J5X2lkGA0gASgLMjAud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpY0J5SURIABJJCgxyZWFkeV9ieV9kYXkYDiABKAsyMS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlEYXlIABJFCg1yZWFkeV9zdW1tYXJ5GA8gASgLMiwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpY0gAEksKDW9uZ29pbmdfYnlfaWQYECABKAsyMi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeUlESAASTQoOb25nb2luZ19ieV9kYXkYESABKAsyMy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeURheUgAEkkKD29uZ29pbmdfc3VtbWFyeRgSIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5T25nb2luZ01ldHJpY0gAQgMKAW0iYgoSTWV0cmljRGF0YVJlc3BvbnNlEjgKDG1ldHJpY19kYXRhcxgBIAMoCzIiLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljRGF0YRISCgphc19vZl91bml4GAIgASgDMvQBChhJbnZlbnRvcnlBbmFseXRpY1NlcnZpY2USbgoMTWV0cmljU2VhcmNoEisud2FyZWhvdXNlLmludmVudG9yeS52MS5NZXRyaWNTZWFyY2hSZXF1ZXN0Giwud2FyZWhvdXNlLmludmVudG9yeS52MS5NZXRyaWNTZWFyY2hSZXNwb25zZSIDkAIBEmgKCk1ldHJpY0RhdGESKS53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY0RhdGFSZXF1ZXN0Gioud2FyZWhvdXNlLmludmVudG9yeS52MS5NZXRyaWNEYXRhUmVzcG9uc2UiA5ACAUJSWlBnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL2ludmVudG9yeS92MTtpbnZlbnRvcnl2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_role_base_v1_role]);
 
 /**
  * LOST STOCK — the units lost in a warehouse's custody and their value at the batch's price. GROSS: a Found claim never
@@ -461,6 +461,97 @@ export const InventoryReadyMetricByDaySchema: GenMessage<InventoryReadyMetricByD
   messageDesc(file_warehouse_inventory_v1_inventory_analytic, 14);
 
 /**
+ * ONGOING STOCK — Analitik's Assets ▸ Ongoing Stock (docs/business/analytic/rpc_provide_decision.md —
+ * analytic-gains-an-assets-category): a selling team's stock ON THE WAY at the end of a Jakarta day — POSITIONS, never
+ * summed across periods (a-position-is-its-own-stat-type). A period reads its last day (cut by the window, never a day
+ * still to come), the headline and an id row the window's last day. Three kinds count:
+ *   - a RESTOCK from its create until it is accepted, cancelled or lost (arrived but not yet accepted still counts; a
+ *     lost box later signed for as arrived is on the way again from the sign until the accept) — its lines' units and
+ *     their line totals, the product page's *Dikirim* (no shipping);
+ *   - a WAREHOUSE TRANSFER from its out-leg until it is accepted, cancelled or lost (a lost box signed for as arrived:
+ *     on the way again, as a restock) — the out-leg's units and value, the transfer's total
+ *     (the-transfer-is-where-goods-in-transit-are);
+ *   - a RETURN from the order's `return` mark until the return warehouse accepts it (or it is marked lost) — the units
+ *     the order's take still holds, at the batch price the order took (inventory_ongoing_returns, kept from selling's
+ *     events — inventory reads no other service's tables).
+ * Seller = the team owning the stock (a restock's or a transfer's team, a return's ordering team); Warehouse = where it
+ * HEADS (a restock's warehouse, a transfer's receiving one, a return's return warehouse); Supplier = a restock line's,
+ * or a transfer's or a return's batch's (0 = none); Product = the line's or the batch's. A transaction counts ONCE in
+ * each row it touches, so by product, supplier or warehouse the rows' transaction counts need not add up to the
+ * headline. Who reads: the warehouse it heads to, the seller owning it, the root team every team's, any other team
+ * nothing — and a WAREHOUSE the two counts only, the amount UNSET (a-warehouse-sees-no-seller-money).
+ *
+ * @generated from message warehouse.inventory.v1.InventoryOngoingMetric
+ */
+export type InventoryOngoingMetric = Message<"warehouse.inventory.v1.InventoryOngoingMetric"> & {
+  /**
+   * Restocks, transfers and returns on the way at the edge, each once — a position.
+   *
+   * @generated from field: int64 ongoing_transaction_count = 1;
+   */
+  ongoingTransactionCount: bigint;
+
+  /**
+   * Their units on the way at the edge — a units position.
+   *
+   * @generated from field: int64 ongoing_count = 2;
+   */
+  ongoingCount: bigint;
+
+  /**
+   * Those units' value at the edge — a position, rupiah. Unset for a warehouse.
+   *
+   * @generated from field: optional double ongoing_amount = 3;
+   */
+  ongoingAmount?: number | undefined;
+};
+
+/**
+ * Describes the message warehouse.inventory.v1.InventoryOngoingMetric.
+ * Use `create(InventoryOngoingMetricSchema)` to create a new message.
+ */
+export const InventoryOngoingMetricSchema: GenMessage<InventoryOngoingMetric> = /*@__PURE__*/
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 15);
+
+/**
+ * Keyed by product, supplier (0 = none), seller team or warehouse id.
+ *
+ * @generated from message warehouse.inventory.v1.InventoryOngoingMetricByID
+ */
+export type InventoryOngoingMetricByID = Message<"warehouse.inventory.v1.InventoryOngoingMetricByID"> & {
+  /**
+   * @generated from field: map<uint64, warehouse.inventory.v1.InventoryOngoingMetric> items = 1;
+   */
+  items: { [key: string]: InventoryOngoingMetric };
+};
+
+/**
+ * Describes the message warehouse.inventory.v1.InventoryOngoingMetricByID.
+ * Use `create(InventoryOngoingMetricByIDSchema)` to create a new message.
+ */
+export const InventoryOngoingMetricByIDSchema: GenMessage<InventoryOngoingMetricByID> = /*@__PURE__*/
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 16);
+
+/**
+ * Keyed by a period's first Jakarta day, `YYYY-MM-DD` (a-day-is-a-jakarta-date-string).
+ *
+ * @generated from message warehouse.inventory.v1.InventoryOngoingMetricByDay
+ */
+export type InventoryOngoingMetricByDay = Message<"warehouse.inventory.v1.InventoryOngoingMetricByDay"> & {
+  /**
+   * @generated from field: map<string, warehouse.inventory.v1.InventoryOngoingMetric> items = 1;
+   */
+  items: { [key: string]: InventoryOngoingMetric };
+};
+
+/**
+ * Describes the message warehouse.inventory.v1.InventoryOngoingMetricByDay.
+ * Use `create(InventoryOngoingMetricByDaySchema)` to create a new message.
+ */
+export const InventoryOngoingMetricByDaySchema: GenMessage<InventoryOngoingMetricByDay> = /*@__PURE__*/
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 17);
+
+/**
  * @generated from message warehouse.inventory.v1.MetricSearchRequest
  */
 export type MetricSearchRequest = Message<"warehouse.inventory.v1.MetricSearchRequest"> & {
@@ -499,7 +590,7 @@ export type MetricSearchRequest = Message<"warehouse.inventory.v1.MetricSearchRe
  * Use `create(MetricSearchRequestSchema)` to create a new message.
  */
 export const MetricSearchRequestSchema: GenMessage<MetricSearchRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 15);
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 18);
 
 /**
  * @generated from message warehouse.inventory.v1.MetricSearchResponse
@@ -521,7 +612,7 @@ export type MetricSearchResponse = Message<"warehouse.inventory.v1.MetricSearchR
  * Use `create(MetricSearchResponseSchema)` to create a new message.
  */
 export const MetricSearchResponseSchema: GenMessage<MetricSearchResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 16);
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 19);
 
 /**
  * @generated from message warehouse.inventory.v1.MetricDataRequest
@@ -550,7 +641,7 @@ export type MetricDataRequest = Message<"warehouse.inventory.v1.MetricDataReques
   keys?: MetricKeys | undefined;
 
   /**
-   * Any of the five: `metrics/inventory/{lost,restock,transfer,return,ready}`.
+   * Any of the six: `metrics/inventory/{lost,restock,transfer,return,ready,ongoing}`.
    *
    * @generated from field: repeated string metric_ids = 5;
    */
@@ -562,7 +653,7 @@ export type MetricDataRequest = Message<"warehouse.inventory.v1.MetricDataReques
  * Use `create(MetricDataRequestSchema)` to create a new message.
  */
 export const MetricDataRequestSchema: GenMessage<MetricDataRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 17);
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 20);
 
 /**
  * @generated from message warehouse.inventory.v1.MetricData
@@ -661,6 +752,24 @@ export type MetricData = Message<"warehouse.inventory.v1.MetricData"> & {
      */
     value: InventoryReadyMetric;
     case: "readySummary";
+  } | {
+    /**
+     * @generated from field: warehouse.inventory.v1.InventoryOngoingMetricByID ongoing_by_id = 16;
+     */
+    value: InventoryOngoingMetricByID;
+    case: "ongoingById";
+  } | {
+    /**
+     * @generated from field: warehouse.inventory.v1.InventoryOngoingMetricByDay ongoing_by_day = 17;
+     */
+    value: InventoryOngoingMetricByDay;
+    case: "ongoingByDay";
+  } | {
+    /**
+     * @generated from field: warehouse.inventory.v1.InventoryOngoingMetric ongoing_summary = 18;
+     */
+    value: InventoryOngoingMetric;
+    case: "ongoingSummary";
   } | { case: undefined; value?: undefined };
 };
 
@@ -669,7 +778,7 @@ export type MetricData = Message<"warehouse.inventory.v1.MetricData"> & {
  * Use `create(MetricDataSchema)` to create a new message.
  */
 export const MetricDataSchema: GenMessage<MetricData> = /*@__PURE__*/
-  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 18);
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 21);
 
 /**
  * @generated from message warehouse.inventory.v1.MetricDataResponse
@@ -693,7 +802,7 @@ export type MetricDataResponse = Message<"warehouse.inventory.v1.MetricDataRespo
  * Use `create(MetricDataResponseSchema)` to create a new message.
  */
 export const MetricDataResponseSchema: GenMessage<MetricDataResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 19);
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 22);
 
 /**
  * LOST STOCK on the Analytic composer (docs/business/analytic/rpc_provide_decision.md —
@@ -702,14 +811,15 @@ export const MetricDataResponseSchema: GenMessage<MetricDataResponse> = /*@__PUR
  * a-warehouse-sees-its-lost-amount). Read from `inventory_lost_daily_reports`, folded in the transaction that writes the
  * loss (a stock count's shortage written off as lost, a Stock Adjust "lost").
  *
- * And the four inventory metrics beside it — Restock, Transfer, Returned stock, Ready stock (see InventoryRestockMetric):
- * one RPC pair serves all five; MetricData answers every asked metric, in the asked order.
+ * And the five inventory metrics beside it — Restock, Transfer, Returned stock, Ready stock (see InventoryRestockMetric)
+ * and Ongoing stock (see InventoryOngoingMetric): one RPC pair serves all six; MetricData answers every asked metric, in
+ * the asked order.
  *
  * @generated from service warehouse.inventory.v1.InventoryAnalyticService
  */
 export const InventoryAnalyticService: GenService<{
   /**
-   * The keys of one group, ranked by one field of one of the five metrics, a page at a time — whether another page
+   * The keys of one group, ranked by one field of one of the six metrics, a page at a time — whether another page
    * follows, never a total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).
    *
    * @generated from rpc warehouse.inventory.v1.InventoryAnalyticService.MetricSearch

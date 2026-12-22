@@ -223,7 +223,7 @@ The selling team ends a restock before the box arrives: it is called off, or giv
 <tr><td>target warehouse sees restock lost</td><td>✅ ok</td></tr>
 <tr><td>total warehouse receive decreases</td><td>✅ ok</td></tr>
 <tr><td>paying account balance unchanged</td><td>✅ ok</td></tr>
-<tr><td>lost recorded in analytic metric</td><td>✅ ok</td></tr>
+<tr><td><a href="../../business/analytic/rpc_provide_decision.md#the-restock-metric-is-the-owners-fourteen-fields">⛔ replaced by the-restock-metric-is-the-owners-fourteen-fields</a>: it leaves Ongoing Stock (Assets); no Restock field counts it</td><td>✅ ok</td></tr>
 </table>
 
 ## resolve

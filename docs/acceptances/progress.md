@@ -135,8 +135,8 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `OrderAnalyticService/MetricData`](analytic/order_metric.md) (16 thens: ✅ 16)
 - `selling:all` wants to see statistics · [add analytic metric](analytic/settlement_metric.md) (3 thens: ✅ 3)
 - `selling:all` wants to see statistics · [call API `SettlementAnalyticService/MetricData`](analytic/settlement_metric.md) (1 then: ✅ 1)
-- `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/inventory_metric.md) (5 thens: ✅ 5)
-- `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/inventory_metric.md) (13 thens: ✅ 13)
+- `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/inventory_metric.md) (18 thens: ✅ 4, ⬜ 14)
+- `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/inventory_metric.md) (42 thens: ✅ 9, ⬜ 33)
 - `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/expense_metric.md) (19 thens: ✅ 19)
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `ExpenseAnalyticService/MetricData`](analytic/expense_metric.md) (20 thens: ✅ 20)
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `OrderAnalyticService/MetricData`](analytic/expense_metric.md) (1 then: ✅ 1)
@@ -421,3 +421,14 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` wants to see statistics · [add analytic metric](analytic/liability_metric.md) (5 thens: ✅ 5)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` · `root:administrator` wants to see statistics · [call API `LiabilityAnalyticService/MetricData`](analytic/liability_metric.md) (14 thens: ✅ 14)
 - `selling:owner` · `selling:admin` wants to see statistics · [call API `LiabilityPaymentService/LiabilityPaymentConfirm`](analytic/liability_metric.md) (1 then: ✅ 1)
+
+## 2026-12-22
+
+- `selling:owner` · `warehouse:owner` wants to see statistics · [add analytic metric](analytic/asset_metric.md) (10 thens: ⬜ 10)
+- `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/asset_metric.md) (33 thens: ✅ 24, ⬜ 9)
+- `selling:owner` wants to see statistics · [call API `OrderService/OrderStatusChange`](analytic/asset_metric.md) (3 thens: ✅ 3)
+- `selling:owner` wants to see statistics · [call API `OrderService/OrderReturnAccept`](analytic/asset_metric.md) (1 then: ✅ 1)
+- `selling:owner` wants to see statistics · [open the link](analytic/asset_metric.md) (1 then: ⬜ 1)
+- `selling:owner` wants to see statistics · [open the link](analytic/inventory_metric.md) (3 thens: ⬜ 3)
+- `selling:owner` wants to see statistics · [call API `OrderService/OrderStatusChange`](analytic/inventory_metric.md) (6 thens: ⬜ 6)
+- `selling:owner` wants to see statistics · [call API `OrderService/OrderReturnAccept`](analytic/inventory_metric.md) (4 thens: ⬜ 4)

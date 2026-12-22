@@ -51,6 +51,12 @@ func NewRegister(
 		// OrderCancelled — a cancelled order's stock released by its key (inventory-returns-stock-on-order-cancelled).
 		mux.Handle("/event/"+InventoryOrderCancelledSubscription+"/push",
 			event_source.NewMuxPushHandler(NewInventoryPushHandler(inventory)))
+		// OrderStatusChanged and OrderReturnAccepted — a return on the way marked, and ended by the accept or a move into
+		// lost (analytic-gains-an-assets-category, ongoing_return_listener.go).
+		mux.Handle("/event/"+InventoryOrderMovedSubscription+"/push",
+			event_source.NewMuxPushHandler(NewInventoryPushHandler(inventory)))
+		mux.Handle("/event/"+InventoryOrderReturnAcceptedSubscription+"/push",
+			event_source.NewMuxPushHandler(NewInventoryPushHandler(inventory)))
 
 		return san_grpc.ServiceReflectNames{
 			inventoryv1connect.InventoryServiceName,

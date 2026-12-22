@@ -454,6 +454,21 @@ func declaredSubscriptions() []event_source.Subscription {
 			Topic:  "order-cancelled",
 			Filter: `attributes.event_type = "warehouse.events.v1.OrderCancelled"`,
 		},
+		// inventory_service's returns on the way — mirrors inventory_service.InventoryOrderMovedSubscription
+		// (analytic-gains-an-assets-category): a move into `return` marks one, `return → lost` ends it, every other move
+		// is acknowledged and writes nothing. The SAME topic as selling's fold, its OWN subscription.
+		{
+			ID:     "inventory-order-moved",
+			Topic:  "order-status-changed",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderStatusChanged"`,
+		},
+		// ...and its end by the accept — mirrors inventory_service.InventoryOrderReturnAcceptedSubscription. The SAME topic
+		// as selling's fold and liability's courier charge, its OWN subscription.
+		{
+			ID:     "inventory-order-return-accepted",
+			Topic:  "order-return-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderReturnAccepted"`,
+		},
 		// supplier_service's sales fold — mirrors supplier_service.SalesPlacedSubscription and SalesCancelledSubscription
 		// (penjualan-is-the-selling-value-on-the-order-day): Penjualan added on the order's day, taken back on the cancel's.
 		{

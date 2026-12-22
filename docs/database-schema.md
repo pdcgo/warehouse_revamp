@@ -2693,6 +2693,48 @@ erDiagram
   `FOR KEY SHARE` first, so a delete waits for it and takes that row off too — never a row left on a deleted tag.
 - No trail rows: putting a tag on or taking it off is not a move of the parcel (its row says who and when).
 
+### Returns on the way (`00071`)
+
+Built 2026-12-22, backlog #517 —
+[analytic-gains-an-assets-category](business/analytic/rpc_provide_decision.md#analytic-gains-an-assets-category): an
+order's returned parcel is Ongoing Stock (`metrics/inventory/ongoing`) from the order's `return` mark until the return
+warehouse accepts it, or the parcel is marked lost. Inventory does not own orders and reads no selling table
+([a-composite-metric-reads-another-services-metric-through-rpc](business/analytic/rpc_provide_decision.md#a-composite-metric-reads-another-services-metric-through-rpc)),
+so it keeps ONE row per order of its own, written only by its listeners of selling's events
+(`inventory_v1/ongoing_return_listener.go`). One new table; nothing altered, no backfill (returns marked before it have
+no row — revamp is undeployed).
+
+```mermaid
+erDiagram
+    inventory_ongoing_returns {
+        bigint      order_id            PK "selling's order - one row per order, no FK"
+        bigint      team_id             "the SELLING team that owns the order - the Penjual, from whichever event made the row"
+        bigint      warehouse_id        "the selling team's return warehouse at the mark, as the event named it - 0 = none configured"
+        bigint      take_transaction_id "the order's take - inventory_transactions.id, 0 = not known yet or none recorded"
+        timestamptz marked_at           "the move into return - NULL = the mark has not arrived, the row counts nowhere"
+        timestamptz ended_at            "the accept, or the move return to lost - NULL = still on the way"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    inventory_ongoing_returns }o--o{ batch_logs : "the take's own rows - its units, products, suppliers and batch price"
+```
+
+- **Written from two subscriptions** — `inventory-order-moved` (topic `order-status-changed`: a move INTO `return` is the
+  MARK and names the take and the return warehouse, OrderStatusChanged fields 7–8; a move `return → lost` is an END;
+  every other move writes nothing) and `inventory-order-return-accepted` (topic `order-return-accepted`: the accept is an
+  END). `marked_at` / `ended_at` are the envelope's `occurred_at` — the move's own timeline row's time.
+- **Any order, any number of times** (ordering-is-each-services-job): each writer is ONE `INSERT … ON CONFLICT (order_id)
+  DO UPDATE … WHERE <its own column> IS NULL` — the mark fills `warehouse_id`, `take_transaction_id`, `marked_at`, the end
+  `ended_at`, each once. A redelivery writes no new row version at all; an end before its mark leaves a row with the team
+  and the end that counts nowhere until the mark lands. Two at once meet on the primary key — the second waits on the
+  first's row and fills its own columns beside it (`ongoing_return_race_test.go`, Race and Interleave). No event_id
+  claim: the order's row is the claim.
+- **On the way at T** = `marked_at <= T AND (ended_at IS NULL OR ended_at > T)`. The units and value are NOT copied: they
+  are the take's own `batch_logs` rows (`transaction_id = take_transaction_id`) and their batches, read by the metric
+  ([rpc.md](services/inventory_service/rpc.md)).
+- **Primary key only**: every write goes by the order; how the metric reads the table is its own section of
+  [rpc.md](services/inventory_service/rpc.md).
+
 ---
 
 ## region_service

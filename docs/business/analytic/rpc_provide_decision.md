@@ -2140,6 +2140,8 @@ Storybook prototype, as Warehouse Fee's were. ⚠ Not built.
 
 🔄 *(2026-11-18)* The owner's later word widens *Restock*: his acceptance checklist ([inventory/restock.md](../../acceptances/inventory/restock.md), 2026-11-11/14) has a restock **recorded** at create, **adjusted** at every edit (warehouse, shipping cost, lines — ongoing and arrived), **lost** recorded at mark lost and the **COD** recorded at accept. So Restock reaches before the accept; how the fields read (an edit's difference on the edit day, as the owner's correction picks) goes to a composer prototype for his accept (backlog #85). The accept-day fields above stand.
 
+🔄 *(2026-12-22, owner)* **Restock and Returned stock take the owner's fourteen fields** — [the-restock-metric-is-the-owners-fourteen-fields](#the-restock-metric-is-the-owners-fourteen-fields), [return-stock-is-the-owners-fourteen-fields](#return-stock-is-the-owners-fourteen-fields): Returned stock (*Return Stock*) gains created, the COD, the amounts, cancel and the transactions, groups by shop and user, and loses the supplier group.
+
 ---
 
 ## a-transfer-counts-each-side-on-its-own-day
@@ -2159,6 +2161,8 @@ Storybook prototype, as Warehouse Fee's were. ⚠ Not built.
 ✅ Built 2026-11-12 — the backend: sent = the out-leg's `transfer_out` change rows under the sender on the create day (a cancel's reversal nets on the cancel day), received = `transfer_in` under the receiver on the accept day, in transit a units and value position under the receiver from the create to the day before the accept or cancel; the accept and the cancel stamp their day with the stock transaction's clock (`TestTransferMetric_EachSideCountsOnItsOwnDay`). Screens not wired yet.
 
 ✅ Built 2026-11-12 — the screens: Transfer by warehouse shows each warehouse's sent and received; in transit is drawn as a position, the headline the window's last day (stories `TransferByWarehouseStory`, `TransferDailyInTransitIsAPosition`; e2e `the_inventory_metrics.spec.ts`).
+
+🔄 *(2026-12-22, owner)* **Each side now has created and accepted** — out and in, each with its transactions, plus missing and broken at the receiving door; in transit leaves the metric for Ongoing Stock: [warehouse-transfer-is-the-owners-sixteen-fields](#warehouse-transfer-is-the-owners-sixteen-fields).
 
 ---
 
@@ -2244,6 +2248,8 @@ The owning seller and root keep every figure. ⚠ My reading of *"in placement l
 
 ✅ Built 2026-11-19 (backlog #85) — `RestockRequestCancel` takes the restock's units and value ordered back, every line, on the cancel's Jakarta day, in the cancel's own transaction (`inventory_v1/restock_metric_fold.go`, the door report — migration `00056`); the create day keeps its figure (`TestRestockBeforeAccept_ACancelTakesItsOrderedBackOnItsDay`: R5 +10 / +Rp 460.000 on 7 Oct, −10 / −Rp 460.000 on 11 Oct).
 
+🔄 *(2026-12-22, owner A)* **Created is no longer taken back by a cancel** — a cancel is counted in Restock's own cancel fields on its day, and created keeps what was created: [the-restock-metric-is-the-owners-fourteen-fields](#the-restock-metric-is-the-owners-fourteen-fields).
+
 ---
 
 ## a-lost-box-that-turns-up-takes-its-lost-back-on-its-day
@@ -2255,6 +2261,8 @@ The owning seller and root keep every figure. ⚠ My reading of *"in placement l
 ⚠ Not built — the prototype only (backlog #85).
 
 ✅ Built 2026-11-19 (backlog #85) — `RestockRequestMarkLost` counts every line lost on the way on the lost day; `RestockRequestArrive` from lost takes it back on the sign's Jakarta day, an ordinary sign counts nothing, and the accept counts as usual on its own day (`TestRestockBeforeAccept_ALostBoxThatTurnsUpTakesItsLostBack`: R6 +5 / +Rp 615.000 on 5 Oct, −5 / −Rp 615.000 on 18 Oct, accepted 19 Oct).
+
+🔄 *(2026-12-22, owner B)* **Lost leaves the Restock metric** — no lost field remains, so nothing is taken back; a lost box that turns up and is accepted counts as accepted: [the-restock-metric-is-the-owners-fourteen-fields](#the-restock-metric-is-the-owners-fourteen-fields).
 
 ---
 
@@ -2643,3 +2651,236 @@ Applied without asking (each already decided):
 ✅ Built 2026-12-21 (backlog #506) — the category, its two metrics and the *Tim* group are live in `features/analytic/catalogue.ts` (the prototype lists empty again); with nothing chosen *Tim* sorts by the first field through the screen's own rule; a link, a remembered report or a team default carrying Hutang or Piutang opens without them for a CS or a warehouse's staff (`parseReportState` with `offeredTo`, no call to liability_service); stories `pages/analytic/stories/Liability*.stories.tsx` (given 12: *12 · After Finance, Hutang and Piutang*). ⚠ My spec: the rows line under *Tim* reads *"Baris: tim yang punya catatan hutang-piutang dengan tim Anda sampai akhir rentang ini"* (the root team: *"Baris: setiap tim yang punya catatan hutang-piutang sampai akhir rentang ini"*); and the *Tim* group goes with the category — a CS or a warehouse's staff is not offered it in *Kelompokkan per*, and their link grouped by *Tim* opens by shop as an unknown group does (`groupOffered`). ⚠ Not settled: the root team's year-long day and month series still read in 0.5–2.5 s after the pure index — asked of the owner.
 
 🔄 *(2026-12-22)* **The root team's slower series is accepted — owner A**, as recommended. `revamp_dev`'s Telegram chat: *"A"* — to: *"Reading a year day by day or month by month [as the root team] still takes 0.5–2.5 s after the new index … A (recommended): go live as it is. Root is one administrator who reads this now and then; I note a Later row (a daily position report) to build only if root finds it slow. B: also add a time index for root's day/month series … but every team's own Kewajiban statement over a year gets slower (0.02 → 0.17 s), so it is not a pure index and needs your yes. C: build a daily position report first (one row per pair per day, written with each posting) … before going live."* The pure covering index liability `00018_liability_logs_pair_covering_idx` stays ([a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)); no date index (it slows every team's own Kewajiban statement) and no daily position table now. On the one-year seed (40 sellers × 25 warehouses, 1 096 000 ledger legs) the root team's year read by day takes about 0.5 s a page and by month up to 2.5 s — accepted; a team's own read stays under 0.07 s ([MetricData.md](../../../audits/services/liability_service/performances/MetricData.md)). A daily pair-position table (one row per pair per day, written with each posting) is a *Later* row, built only if the root team finds the read slow. The ⚠ *Not settled* in the ✅ line above is settled by it.
+
+---
+
+## analytic-gains-an-assets-category
+
+> In chat *(owner, 2026-12-22)* — his scenario, `revamp_dev`'s desktop chat: *"lets create new acceptance. 1. we must
+> have metric category `Assets` 2. in there we have metric: - Ongoing Stock that must have field: - ongoing transaction
+> count - ongoing count - ongoing amount that must can group by: - team - supplier - product - daily - weekly - monthly -
+> yearly"*. Then *"return and restock and transfer"* — **C**, against my recommendation (A) — to: *"What counts as
+> ongoing? A (recommended) restocks only, from ordered until accepted (arrived, not yet accepted, still counts) — exactly
+> the product page's Dikirim · B restocks, plus transfers on the way between warehouses · C B, plus returns on the way
+> back from customers"*. Then *"go"* to the candidate checks, and *"oh sorry, i missing group by warehouse"*.
+
+**The verdict.** Analitik gains a seventh category, **Assets**, after *Hutang & Piutang*, with one metric, **Ongoing
+Stock**: *ongoing transaction count*, *ongoing count* (units) and *ongoing amount* — a selling team's stock on the way:
+a **restock** from create until it is accepted, cancelled or lost (arrived but not yet accepted still counts); a
+**warehouse transfer** from create until it is accepted, cancelled or lost; a **return** from the order's *return* mark
+until the return warehouse accepts it. Groupable by **team · supplier · product · warehouse · daily · weekly · monthly ·
+yearly**.
+
+Applied without asking (each already decided):
+- Each figure is a **position** — what is on the way at the period's end — never summed across periods
+  ([a-position-is-its-own-stat-type](#a-position-is-its-own-stat-type)), as Ready stock; what was ordered within a period
+  is the Restock metric already.
+- *Team* is the seller team that owns the stock, the *Penjual* group of every inventory metric
+  ([the-warehouse-is-its-own-group](#the-warehouse-is-its-own-group)).
+- Every member of the team reads it ([every-member-reads-every-metric-of-their-team](#every-member-reads-every-metric-of-their-team));
+  a warehouse is given the two counts but not the amount
+  ([a-warehouse-sees-no-seller-money](../order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)),
+  as Restock's ordered value.
+- Days are Jakarta days, a week Monday to Sunday ([a-week-is-monday-to-sunday-jakarta](#a-week-is-monday-to-sunday-jakarta)).
+- A transfer is on the way from create to accept, valued at its total — the existing *in transit*
+  ([the-transfer-is-where-goods-in-transit-are](../inventory/warehouse_transfer_decision.md#the-transfer-is-where-goods-in-transit-are)).
+- The metric is inventory_service's own and reads no other service's tables or metrics
+  ([a-composite-metric-reads-another-services-metric-through-rpc](#a-composite-metric-reads-another-services-metric-through-rpc):
+  no composite for now): inventory learns a return's mark from selling's `OrderStatusChanged` event and keeps its own row.
+
+| point | ⚠ my spec — the owner may correct it | drawn from |
+| --- | --- | --- |
+| a restock's amount | its lines' estimated cost — the product page's *Dikirim* value (`ProductStockSummaryResponse.ongoing_value_est`) | the product stock summary |
+| a return's amount | its units at the batch price the order took — what the accept puts back on the shelf | [a-return-mints-one-batch-per-batch-the-order-took](../inventory/return_decision.md#a-return-mints-one-batch-per-batch-the-order-took) |
+| the warehouse group | the warehouse the stock heads to: a restock's warehouse, a transfer's receiving warehouse, a return's return warehouse | his added group |
+| the supplier group | a restock's supplier; a transfer's or a return's units by their batch's supplier (0 = a batch naming none) | Ready stock's supplier key |
+| one transaction, several rows | grouped by product, supplier or warehouse, a transaction counts once in each row it touches — the rows' transaction counts need not add up to the summary | — |
+| an edited ongoing restock | past days read the restock as it stands now | — |
+| place, icon, words | the last category; its icon and its id / en words proposed with the prototype | [the-hutang-piutang-prototype-is-accepted](#the-hutang-piutang-prototype-is-accepted) |
+| left out | one column per kind (restock / transfer / return) — not asked | — |
+
+**Build:** inventory_service's Analytic read, a Storybook prototype for his accept, then live — as Hutang & Piutang came
+in ([analytic-gains-a-hutang-and-piutang-category](#analytic-gains-a-hutang-and-piutang-category)).
+
+⛔ Not built — backlog #517 (the server metric), #516 (the prototype), #518 (live). Acceptance:
+[asset_metric.md](../../acceptances/analytic/asset_metric.md) givens 1–19 (owner *"go"* to the candidate checks, 2026-12-22).
+
+🔄 *(2026-12-22)* **Assets holds two metrics** — Ready Stock moves in from Inventory, first in the category, with change count and change amount: [ready-stock-moves-to-assets-with-its-change](#ready-stock-moves-to-assets-with-its-change).
+
+🔄 *(2026-12-22, owner A, revamp_dev Telegram)* Prototype accepted as drawn (backlog #516; pictures `accepts/516/` 01, 15–19 and 02–13 in revamp_dev's profile, outside the repo): **Aset** last, after Hutang & Piutang, with a gem icon; **Stok siap** first (Unit siap · Nilai siap · Perubahan unit · Perubahan nilai; EN Ready count · Ready amount · Change count · Change amount; a rise reads without a +; a warehouse sees both values), then **Stok dalam perjalanan** (Transaksi · Unit · Nilai, positions at the period's end, never summed; a warehouse sees what heads to it and never Nilai). Live: #518 on #517's server metric (and #519's change fields).
+
+✅ **Built 2026-12-22 — the server metric (#517; the tester tests it next).** inventory_service serves `metrics/inventory/ongoing` (`InventoryOngoingMetric`, proto/warehouse/inventory/v1/inventory_analytic.proto) through InventoryAnalyticService MetricSearch / MetricData: *ongoing transaction count*, *ongoing count* and *ongoing amount*, each what is on the way at the Jakarta period's end, grouped by team · supplier · product · warehouse · daily · weekly · monthly · yearly. On the way: a restock from create until accepted, cancelled or lost, at its lines' totals (the product page's *Dikirim* value); a transfer from its out-leg until accepted, cancelled or lost, at the out-leg's value; a return from the order's *return* mark until the return warehouse accepts it or it is marked lost, at the batch price the order took. Inventory keeps the returns in its own `inventory_ongoing_returns` (inventory 00071) from selling's `OrderStatusChanged` — which now names the order's take and the return warehouse on a move into `return` — and `OrderReturnAccepted`, through two subscriptions of its own (`inventory-order-moved`, `inventory-order-return-accepted`); no table or metric of selling is read. Every member reads it; a warehouse gets the two counts with the amount unset. Code: inventory_v1/inventory_metric_ongoing.go, inventory_v1/ongoing_return_listener.go, selling_v1/order_status_changed_event.go. Givens 2–7 and 10–18 are Go tests (`TestAssetMetricAcceptance_<id>_…`), 8–9 an app_development integration test.
+  ⚠ *my spec* — a box given up as lost and later signed for as arrived is on the way again from its arrival until its accept (restock and transfer); a return's amount is the batch price the order took without a borrowed line's markup, under the product the order took (inventory records no markup at the take; the relabelling happens at the accept); a move `return → lost` also ends a return; a return marked before this build has no row (no backfill, revamp is undeployed).
+
+---
+
+## ready-stock-moves-to-assets-with-its-change
+
+> In chat *(owner, 2026-12-22)* — his scenario, `revamp_dev`'s desktop chat: *"lets create new acceptance. 1. we must
+> have metric category `Assets` 2. in there we have metric: - Ready Stock that must have field: - ready count - ready
+> amount that must can group by: - team - supplier - product - warehouse - daily - weekly - monthly - yearly"*, then
+> *"sorry i missed something, that must have field: - ready count - ready amount - change count - change amount"*. Then
+> *"A"*, as recommended, to: *"Where does Ready Stock live? A (recommended) it moves to Assets, beside Ongoing Stock, so
+> it is listed in one place only — Inventory keeps Restock · Transfer · Returned · Lost, and saved links keep working ·
+> B it shows in both Inventory and Assets, with the new change fields in both places"*.
+
+**The verdict.** Ready stock (`metrics/inventory/ready`) **moves from Inventory to Assets**, beside Ongoing Stock
+([analytic-gains-an-assets-category](#analytic-gains-an-assets-category)), and gains two fields: **ready count** (units on hand, a units position) · **ready amount** (their value, a
+money position) · **change count** · **change amount**. Its groups stay **team · supplier · product · warehouse ·
+daily · weekly · monthly · yearly**. Inventory keeps Restock, Transfer, Returned stock and Lost stock.
+
+Applied without asking (each already decided):
+- A change is the ready position at the period's END minus at its START — the shape of *Perubahan Hutang*
+  ([analytic-gains-a-hutang-and-piutang-category](#analytic-gains-a-hutang-and-piutang-category)) and Finance's net change
+  ([financial-accounts-serve-their-changes-and-their-types](#financial-accounts-serve-their-changes-and-their-types)). It
+  is a movement within the period, so it adds up: a month's change is the sum of its days' — not a position.
+- It is read from the daily change row every stock change already writes
+  ([ready-stock-is-folded-in-the-stock-changes-own-step](#ready-stock-is-folded-in-the-stock-changes-own-step)) — no backfill;
+  a revaluation moves the change amount and not the change count.
+- A warehouse reads both amounts, as it reads the ready value
+  ([a-warehouse-sees-ready-value-but-a-shelf-only-units](#a-warehouse-sees-ready-value-but-a-shelf-only-units)).
+- The metric id and the existing field names (`on_hand_count`, `on_hand_value`) stay, so saved links and sorts keep
+  working; the move is the screen's category.
+
+| point | ⚠ my spec — the owner may correct it |
+| --- | --- |
+| the new fields | `change_count` (`FIELD_STAT_TYPE_QTY`) and `change_amount` (`FIELD_STAT_TYPE_CURRENCY`), both sortable |
+| the words | en *Ready count · Ready amount · Change count · Change amount* (his words); the id words proposed with the Assets prototype (today *Unit siap · Nilai stok*) |
+| the order inside Assets | Ready Stock first, then Ongoing Stock — what is on the shelf, then what is on the way |
+| rows already written | inventory_metric.md's ready-stock givens stay where they are (they still hold); the new thens go in asset_metric.md |
+
+⛔ Not built — added to backlog #516 (the prototype draws it), #517 (the two fields) and #518 (live).
+
+🔄 *(2026-12-22, owner A, revamp_dev Telegram)* Prototype accepted as drawn (backlog #516; pictures `accepts/516/` 01, 15–19 and 02–13 in revamp_dev's profile, outside the repo): **Aset** last, after Hutang & Piutang, with a gem icon; **Stok siap** first (Unit siap · Nilai siap · Perubahan unit · Perubahan nilai; EN Ready count · Ready amount · Change count · Change amount; a rise reads without a +; a warehouse sees both values), then **Stok dalam perjalanan** (Transaksi · Unit · Nilai, positions at the period's end, never summed; a warehouse sees what heads to it and never Nilai). Live: #518 on #517's server metric (and #519's change fields).
+
+🔄 *(2026-12-22, owner A, revamp_dev Telegram)* Speed: Ready stock's change goes live **as it is** — a year's product / warehouse table reads the year's change rows (1.3–1.9 s on the test seed, was 6–22 ms; headline 0.45 s, was 0.07 s; 30 days ≈ 0.16 s). No reader split and no covering indexes now (two ≈ 107 MB indexes on the most-written stock table, 24–95 ms) — revisited at real volume (the *Revisit at real volume* card). The change fields land together with the Assets screen (#518), which brings their labels, never alone under Inventory.
+
+---
+
+## the-restock-metric-is-the-owners-fourteen-fields
+
+> In chat *(owner, 2026-12-22)* — `revamp_dev`'s desktop chat, *"lets disscuss new acceptance, 1. Restock"* with a
+> field list, revised twice — the last: *"created count, created amount, created transaction, accepted count, accepted
+> amount, accepted cod amount, accepted transaction, missing count, missing amount, broken count, broken amount, cancel
+> count, cancel amount, cancel transaction"*, grouped *"team, supplier, product, warehouse, daily, weekly, monthly,
+> yearly"*. Asked on the way: *"With cancel as its own field, what does created count? A (recommended) created counts
+> only what was created on its day, and a cancel never lowers it — the cancel shows in the cancel fields on its own day
+> · B keep today's rule: created still drops on the cancel day, and cancel shows the same units again"* — **"A"**. Then
+> *"Lost count and lost amount? A (recommended) keep them too — every way a restock can end shows up · B drop them, the
+> metric is exactly the 14"* — **"B"**, against my recommendation. Then *"go"* to the candidate checks.
+
+**The verdict.** Analitik's **Restock** metric (`metrics/inventory/restock`, in Inventory) is exactly these fourteen
+fields, in this order: **created** count · amount · transaction · **accepted** count · amount · COD amount · transaction
+· **missing** count · amount · **broken** count · amount · **cancel** count · amount · transaction — groupable by team ·
+supplier · product · warehouse · daily · weekly · monthly · yearly (unchanged). **Created** counts what was created on
+its day and is never lowered by a cancel; a cancel is counted in the **cancel** fields on the cancel day. **Lost** leaves
+the metric: a restock lost on the way is in no Restock field (it leaves Ongoing Stock —
+[analytic-gains-an-assets-category](#analytic-gains-an-assets-category)).
+
+Applied without asking (each already decided):
+- An edit's difference still counts in created on the edit day, and a warehouse change still moves it
+  ([the-restock-before-the-accept-prototype-is-accepted](#the-restock-before-the-accept-prototype-is-accepted)).
+- Amounts are the restock's total (goods + the shipping its team paid), spread over the units ordered as the landed
+  price spreads it; never the courier's COD, which is its own field.
+- A warehouse reads the counts, the transactions and the COD it paid, never an amount
+  ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)).
+
+| point | ⚠ my spec — the owner may correct it |
+| --- | --- |
+| created transaction | +1 on the create day; never lowered by a cancel (his A); a warehouse change moves it with the units |
+| accepted transaction | +1 on the accept day |
+| missing / broken amount | the units' share of the restock's total — the way lost was priced |
+| cancel amount | the cancelled units' share of the restock's total, on the cancel day |
+| the proto names | kept where the figure exists (`ordered_count` / `ordered_value` read *created*), so saved sorts keep working; `lost_count` / `lost_value` removed, a saved link sorted by them opens sorted by the first field |
+| the words | en his words; id *Unit dibuat · Nilai dibuat · Transaksi dibuat · Unit diterima · Nilai diterima · COD diterima · Transaksi diterima · Unit kurang · Nilai kurang · Unit rusak · Nilai rusak · Unit batal · Nilai batal · Transaksi batal* |
+| the screen | an existing screen gaining columns — built live, no prototype |
+
+⛔ Not built — backlog #520 (the server), #521 (live). Acceptance: [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)
+givens 16–23 new, 9 · 10 · 15 reworded, 12 · 13 · 14 ⛔ replaced; [restock.md](../../acceptances/inventory/restock.md)'s
+mark-lost-restock *lost recorded in analytic metric* ⛔ replaced.
+
+---
+
+## return-stock-is-the-owners-fourteen-fields
+
+> In chat *(owner, 2026-12-22)* — `revamp_dev`'s desktop chat: *"2. Return Stock field: created count, created
+> amount, created transaction, accepted count, accepted amount, accepted cod amount, accepted transaction, missing
+> count, missing amount, broken count, broken amount, cancel count, cancel amount, cancel transaction; group by: team,
+> shop, user, product, warehouse, daily, weekly, monthly, yearly"*. Then **"A"**, as recommended, to: *"A return cannot
+> be cancelled — it is accepted, or goes lost when the parcel never reaches the warehouse. What do the cancel fields
+> count? A (recommended) a return that never arrives (return → lost), on the day customer service marks it · B drop the
+> three cancel fields"*. Then **"B"**, against my recommendation, to: *"Stok retur groups by supplier today, not in your
+> list — keep it? A (recommended) keep it · B remove it, the groups are exactly your list"*. Then *"go"* to the
+> candidate checks.
+
+**The verdict.** Analitik's **Return Stock** (*Stok retur*, `metrics/inventory/return`, in Inventory) is these fourteen
+fields, in this order: **created** count · amount · transaction · **accepted** count · amount · COD amount · transaction
+· **missing** count · amount · **broken** count · amount · **cancel** count · amount · transaction — groupable by
+**team · shop · user · product · warehouse · daily · weekly · monthly · yearly**; the supplier group goes. **Created** is
+the day an order is marked *return*, never lowered later (as [the-restock-metric-is-the-owners-fourteen-fields](#the-restock-metric-is-the-owners-fourteen-fields)); accepted, missing and broken are the accept
+day; **cancel** is a return that never arrives — *return → lost*
+([a-return-that-never-arrives-goes-lost](../order/context_decision.md#a-return-that-never-arrives-goes-lost)) — on the
+day it is marked.
+
+Applied without asking (each already decided):
+- *User* is the order's creator ([a-metrics-user-is-the-orders-creator](../order/order_statistic_metric_decision.md#a-metrics-user-is-the-orders-creator)).
+- A warehouse reads the counts, the transactions and the COD it paid, never an amount
+  ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)).
+- The metric stays inventory_service's own and reads no other service's tables or metrics
+  ([a-composite-metric-reads-another-services-metric-through-rpc](#a-composite-metric-reads-another-services-metric-through-rpc)):
+  inventory keeps its own row of each return mark — its shop, creator and lost move — from selling's `OrderStatusChanged`.
+
+| point | ⚠ my spec — the owner may correct it |
+| --- | --- |
+| the amounts | the units at the batch price the order took (a borrowed line at the markup it paid) — what *back on the shelf* is valued at today |
+| accepted COD amount | the courier's ask at the return door ([a-return-may-carry-the-couriers-ask](../balance/context_decision.md#a-return-may-carry-the-couriers-ask)) |
+| the warehouse group | the accepting warehouse for accepted / missing / broken; the return warehouse for created and cancel |
+| the filters | date range, team, warehouse, product, shop, user — the supplier filter goes with its group |
+| the proto names | kept where the figure exists (`back_count` / `back_value` read *accepted*); a saved link grouped by supplier opens on the first group |
+| the words | en *Return Stock* and his field words; id as Restock's (*Unit dibuat · … · Transaksi batal*), the metric still *Stok retur* |
+| the screen | an existing screen gaining columns — built live, no prototype |
+
+⛔ Not built — backlog #522 (the server), #523 (live). Acceptance: [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)
+givens 24–34 new, 4 reworded.
+
+---
+
+## warehouse-transfer-is-the-owners-sixteen-fields
+
+> In chat *(owner, 2026-12-22)* — `revamp_dev`'s desktop chat: *"3. Warehouse Transfer field: transfer out created
+> count, transfer out created amount, transfer out created transaction, transfer in created count, transfer in created
+> amount, transfer in created transaction, transfer out accepted count, transfer out accepted amount, transfer out
+> accepted transaction, transfer in accepted count, transfer in accepted amount, transfer in accepted transaction,
+> missing count, missing amount, broken count, broken amount; group by: team, product, warehouse, daily, weekly,
+> monthly, yearly"*. Then **"A"**, as recommended, to: *"Your list has no cancel fields. What happens to created when a
+> transfer is cancelled? A (recommended) the cancel takes it back on the cancel day — today's rule for sent — so a
+> cancelled transfer nets to zero; your list stays exactly as written · B add cancel fields, created never lowered, as
+> Restock and Return Stock"*. Then *"go"* to the candidate checks.
+
+**The verdict.** Analitik's **Warehouse Transfer** (`metrics/inventory/transfer`, in Inventory) is these sixteen fields,
+in this order: **transfer out created** count · amount · transaction · **transfer in created** count · amount ·
+transaction · **transfer out accepted** count · amount · transaction · **transfer in accepted** count · amount ·
+transaction · **missing** count · amount · **broken** count · amount — groupable by **team · product · warehouse ·
+daily · weekly · monthly · yearly**. *Out* sits under the sending warehouse and *in* under the receiving one; created on
+the create day, accepted on the accept day; **a cancel takes created back on its day** (his A — unlike Restock and
+Return Stock, there are no cancel fields).
+
+Applied without asking (each already decided):
+- Each side on its own day, under its own warehouse ([a-transfer-counts-each-side-on-its-own-day](#a-transfer-counts-each-side-on-its-own-day)).
+- *In transit* leaves this metric — transfers on the way are Assets ▸ Ongoing Stock
+  ([analytic-gains-an-assets-category](#analytic-gains-an-assets-category)).
+- The supplier group goes, as he chose for Return Stock ([return-stock-is-the-owners-fourteen-fields](#return-stock-is-the-owners-fourteen-fields));
+  a lost transfer is in no field, as he chose for Restock ([the-restock-metric-is-the-owners-fourteen-fields](#the-restock-metric-is-the-owners-fourteen-fields)).
+- A warehouse reads the counts and the transactions, never an amount.
+
+| point | ⚠ my spec — the owner may correct it |
+| --- | --- |
+| out and in | only split by warehouse: grouped by team, product or time, out created equals in created |
+| missing / broken | under the receiving warehouse, on the accept day, priced at the price the units left with (as *sent* is) |
+| a cancel | count, amount and transaction −1 on both sides, on the cancel day |
+| the proto names | kept where the figure exists (`sent_*` = out created, `received_*` = in accepted); the in-transit fields and the supplier group removed — a saved link using them opens on the first group / field |
+| the words | en *Warehouse Transfer* and his field words; id proposed in the live card |
+| the screen | an existing screen gaining columns — built live, no prototype |
+
+⛔ Not built — backlog #524 (the server), #525 (live). Acceptance: [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)
+givens 35–44 new, 3 reworded.

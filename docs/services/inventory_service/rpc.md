@@ -26,6 +26,8 @@ handler, [push_handler.go](../../../backend/services/inventory_service/push_hand
 | --- | --- | --- |
 | `inventory-tx-cancel` (`InventoryTxCancelSubscription`) | `inventory-tx-cancel` | [`InventoryTxCancel`](#inventorytxcancel--the-compensations-listener) — release the take under the event's key |
 | `inventory-order-cancelled` (`InventoryOrderCancelledSubscription`) | `order-cancelled` | [`OrderCancelled`](#ordercancelled--a-cancelled-orders-stock-back) — release a cancelled order's take by its key |
+| `inventory-order-moved` (`InventoryOrderMovedSubscription`) | `order-status-changed` | `OrderStatusChanged` ([ongoing_return_listener.go](../../../backend/services/inventory_service/inventory_v1/ongoing_return_listener.go)) — a move into `return` marks a return on the way in `inventory_ongoing_returns`, a move `return → lost` ends it; every other move is ACKed ([Ongoing stock](#ongoing-stock--assets-built-2026-12-22-backlog-517)) |
+| `inventory-order-return-accepted` (`InventoryOrderReturnAcceptedSubscription`) | `order-return-accepted` | `OrderReturnAccepted` (the same file) — the return warehouse's accept ends the return on the way |
 
 Created by `go run ./tools/san pubsub ensure` ([docs/tools/san.md](../../tools/san.md)) with an `event_type` filter and a
 **dead-letter policy**: a non-2xx is a NACK and Pub/Sub redelivers it, so a message that never succeeds must be parked,
@@ -3143,13 +3145,14 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 | **Transfer** `metrics/inventory/transfer`, `transfer_` | `sent_count` QTY · `sent_value` CURRENCY (*opt.*) · `received_count` QTY · `received_value` CURRENCY (*opt.*) · `in_transit_count` **QTY_POSITION** · `in_transit_value` POSITION (*opt.*) | sent: the create day, under the SENDER (a cancel takes it back on the cancel day); received (good units): the accept day, under the RECEIVER; in transit: every day from the create to the day before the accept or cancel, under the RECEIVER | as said · the batch's owner · the batch's |
 | **Returned stock** `metrics/inventory/return`, `return_` | `back_count` QTY · `back_value` CURRENCY (*opt.*) · `broken_count` QTY · `missing_count` QTY | the return accept's Jakarta day | the return warehouse · the ordering team (a borrowed line under its own mapped product) · the layer's batch's |
 | **Ready stock** `metrics/inventory/ready`, `ready_` | `on_hand_count` **QTY_POSITION** · `on_hand_value` POSITION | the end of each Jakarta day | where it sits · the batch's owner · the batch's |
+| **Ongoing stock** `metrics/inventory/ongoing`, `ongoing_` (#517 — [below](#ongoing-stock--assets-built-2026-12-22-backlog-517)) | `ongoing_transaction_count` **QTY_POSITION** · `ongoing_count` **QTY_POSITION** · `ongoing_amount` POSITION (*opt.*) | the end of each Jakarta day — what is on the way | where it HEADS (a restock's warehouse, a transfer's receiving one, a return's return warehouse) · the seller owning it (a return: the ordering team) · a restock line's, or the batch's |
 
 | | |
 | --- | --- |
 | groups / filters | Lost stock's: summary, daily–yearly, product, supplier, team (the owning seller), warehouse / date range (required, ≤ 366 days), team, warehouse, product, supplier — no shop, no user |
 | answers | MetricData's oneof `<prefix>_by_id` (map uint64 → the metric), `<prefix>_by_day` (map of a period's FIRST Jakarta day `YYYY-MM-DD`), `<prefix>_summary` — every asked key, all zero when nothing. `as_of_unix` = the read's time (every report is written in its change's own transaction) |
 | reader | Lost stock's: `warehouse_id = T OR team_id = T` of the request's `team_id` — the warehouse where it happened and the seller owning the goods; root every team's; any other team nothing. Roles: root, administrator, selling owner / admin / CS, warehouse owner / admin / staff |
-| a warehouse caller | a WAREHOUSE role (`isWarehouseRole` of the caller's role) gets Restock's (ordered, lost and accepted), Transfer's and Returned stock's value fields **unset** (optional — absent, not 0) and cannot sort by one (InvalidArgument); Restock's courier COD it reads ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)), and Ready stock's value ([a-warehouse-sees-ready-value-but-a-shelf-only-units](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-ready-value-but-a-shelf-only-units)) |
+| a warehouse caller | a WAREHOUSE role (`isWarehouseRole` of the caller's role) gets Restock's (ordered, lost and accepted), Transfer's, Returned stock's and Ongoing stock's value fields **unset** (optional — absent, not 0) and cannot sort by one (InvalidArgument); Restock's courier COD it reads ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)), and Ready stock's value ([a-warehouse-sees-ready-value-but-a-shelf-only-units](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-ready-value-but-a-shelf-only-units)) |
 | movements | the window's sum (headline = the sum of its rows) |
 | **positions** (Ready's two fields, in transit) | read at an EDGE, never summed over time: the headline and an id row at the window's last day; a time row at its period's last day — both cut by the window's end and by today; keys add up. Ready is read **backwards from today**: Σ batches now (key) − Σ changes after the edge (key) — a window ending today reads the batches alone. In transit is read live from `warehouse_transfers` × the out-leg's `batch_logs` (⚠ a box set lost stays in transit until it turns up and is accepted) |
 | search | MetricSearch ranks every key of the scope with any figure past dust (whichever field is sorted), in SQL — the generated search over the metric's query since #468 — the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today |
@@ -3181,6 +3184,41 @@ Perf (busy year, 1.46 M change rows): a seller's or a warehouse's read of any of
 ([MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md)). The order take: 12 → 13
 statements, committed median +0.5 ms at one line, +0.9 ms at twenty
 ([OrderTransactionCreate.md](../../../audits/services/inventory_service/performances/OrderTransactionCreate.md#after-the-ready-fold-2026-11-12)).
+
+#### Ongoing stock — Assets (built 2026-12-22, backlog #517)
+
+Analitik's **Assets ▸ Ongoing Stock**
+([analytic-gains-an-assets-category](../../business/analytic/rpc_provide_decision.md#analytic-gains-an-assets-category))
+— `inventory_v1/inventory_metric_ongoing.go`, the sixth metric of the same two RPCs and the same query
+(`stockQuery`: reader, filters, groups, edges, key 0, dust, a warehouse's unset amount). It reads no report: ONE
+statement over a UNION ALL of five **stretches**, each a transaction's line on the way from a start to an end (none =
+still on the way):
+
+| kind | on the way | units · value | warehouse · seller · product · supplier |
+| --- | --- | --- | --- |
+| restock (`restocks` × `restock_items`) | create → the FIRST of accepted / cancelled / lost (arrived still counts); ⚠ a lost box signed for as arrived (`arrived_at > lost_at`) again from the sign → accept | the line's count · its total (the product page's *Dikirim* — no shipping) | its warehouse · its team · the line's · the line's (none → 0) |
+| transfer (`warehouse_transfers` × the out-leg's take rows × `batches`) | the out-leg → the FIRST of accepted / cancelled / lost (Transfer's *in transit* keeps a lost box — this does not); a lost box signed for again from the sign → accept | the out-leg's −units · −value | the RECEIVING warehouse · the transfer's team (it owns every unit sent) · the batch's · the batch's |
+| return (`inventory_ongoing_returns` 00071 × the take's `batch_logs` × `batches`) | the order's `return` mark → its end (the accept, or the parcel marked lost); a row whose mark has not arrived counts nowhere | the take's rows NETTED per batch (a rolled-back take adds nothing), negated — the batch price the order took (⚠ no markup: inventory records none at the take) | the row's return warehouse · the ordering team · the batch's · the batch's |
+
+`ongoing_transaction_count` = the distinct (kind, id) on the way — once in each row it touches, so by product, supplier
+or warehouse the rows' counts need not add up to the headline. ⚠ An edited ongoing restock reads, on past days too, as
+it stands now. The headline and an id row read the source between the edge and itself (its bounds ARE the rule); a time
+group reads a **running sum** — each stretch +1 on its start day and −1 on its end day, a window sum up to each edge —
+equal to the headline's rule at every edge (`TestOngoingMetric_ATimeGroupEqualsEachDaysHeadline`). Perf: a seller's or a
+warehouse's year by day 20–23 ms, root's ≈ 0.35 s, 1 statement each
+([MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#ongoing-stock--517-2026-12-22)).
+
+```mermaid
+sequenceDiagram
+  participant sel as selling_service
+  participant inv as inventory listeners
+  participant db as inventory DB
+  participant ui as Analytic
+  sel->>inv: OrderStatusChanged into return, OrderReturnAccepted - events
+  inv->>db: inventory_ongoing_returns - marked_at, ended_at
+  ui->>db: MetricSearch or MetricData, metrics/inventory/ongoing
+  db-->>ui: restocks, transfers and returns on the way at each edge - one statement
+```
 
 ---
 

@@ -448,6 +448,15 @@ message InventoryTxCancel {
 // It carries the move, not the order: the fold runs in the service that owns the orders and reads the rest off the row.
 // The envelope's event_id is derived from the move's timeline row, so a redelivery and a replay collide, and its
 // occurred_at is that row's time — the day the move is counted on (a-fact-counts-on-the-day-it-happened).
+//
+// ⚠ ONE EXCEPTION, A MOVE INTO `return`: it ALSO names the order's take and the selling team's return warehouse
+// (fields 7–8), because a second consumer cannot read them off the row. inventory_service keeps its own row of each
+// return on the way — from this mark until the return warehouse accepts it (OrderReturnAccepted) or the parcel is marked
+// lost (a move `return → lost`, this event again) — for Analytic's Assets ▸ Ongoing Stock
+// (analytic-gains-an-assets-category), and it reads no other service's tables
+// (a-composite-metric-reads-another-services-metric-through-rpc). The take is how inventory finds the units and the batch
+// price the order took; the return warehouse is where the parcel heads. Both are 0 on every other move, so every other
+// move's event is unchanged — selling's own fold ignores them.
 message OrderStatusChanged {
   option (event_config).topic = "order-status-changed";
 
@@ -465,6 +474,14 @@ message OrderStatusChanged {
 
   // The order_timeline_logs row the move wrote — what the event id is derived from.
   uint64 timeline_log_id = 6;
+
+  // ONLY ON A MOVE INTO `return` — 0 on every other move. The order's take: the inventory transaction its stock left the
+  // shelf under (orders.transaction_id); 0 = none recorded.
+  uint64 take_transaction_id = 7;
+  // ONLY ON A MOVE INTO `return` — 0 on every other move. The selling team's configured return warehouse at the move
+  // (the-return-warehouse-lives-in-team-return-configurations) — where the parcel heads; 0 = none configured, or it could
+  // not be read (the move is never refused for it: a report never fails a move).
+  uint64 return_warehouse_id = 8;
 }
 
 // OrderReturnAccepted announces that a WAREHOUSE accepted an order's returned parcel — `return → return_completed`

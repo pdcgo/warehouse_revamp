@@ -55,6 +55,36 @@ export async function pickTeam(page: Page, field: Locator, code: string): Promis
   await expect(stillOpen, `the ${code} option was clicked three times and its list stayed open`).toHaveCount(0);
 }
 
+// Pick a rack in the RackSelect inside `scope` (it draws its list inline — no portal — so the option is found in the
+// same scope) once its racks have landed. The pick is CHECKED, as pickTeam's: under a 6-worker load the option's click
+// can pick nothing — the list stays open on *Select a placement* (2026-12-22, the gate full run of #517, w1-b7:
+// transfer_warehouse_wants_to_accept's accept page, the units box already following the good count and `accept-balanced`
+// never drawn). So the click is repeated while the trigger still says the list is open.
+export async function pickRack(scope: Locator, rack: string): Promise<void> {
+  const trigger = scope.getByTestId("rack-select");
+  const option = scope.getByTestId(`rack-select-option-${rack}`);
+
+  await listLanded(option);
+  await trigger.click();
+  for (let attempt = 1; attempt < 3; attempt++) {
+    await option.click();
+    const closed = await expect(trigger)
+      .toHaveAttribute("aria-expanded", "false", { timeout: 3_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (closed) {
+      return;
+    }
+  }
+  await option.click();
+  await expect(trigger, `the rack ${rack} option was clicked three times and its list stayed open`).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+}
+
 // Open the ShopSelect inside `scope` (the page, a dialog, a filter bar) once its shops have landed. It draws its list
 // inline (no portal), so its options are found inside the same scope.
 export async function openShops(scope: Page | Locator): Promise<void> {

@@ -1587,6 +1587,15 @@ func (x *InventoryTxCancel) GetReason() string {
 // It carries the move, not the order: the fold runs in the service that owns the orders and reads the rest off the row.
 // The envelope's event_id is derived from the move's timeline row, so a redelivery and a replay collide, and its
 // occurred_at is that row's time — the day the move is counted on (a-fact-counts-on-the-day-it-happened).
+//
+// ⚠ ONE EXCEPTION, A MOVE INTO `return`: it ALSO names the order's take and the selling team's return warehouse
+// (fields 7–8), because a second consumer cannot read them off the row. inventory_service keeps its own row of each
+// return on the way — from this mark until the return warehouse accepts it (OrderReturnAccepted) or the parcel is marked
+// lost (a move `return → lost`, this event again) — for Analytic's Assets ▸ Ongoing Stock
+// (analytic-gains-an-assets-category), and it reads no other service's tables
+// (a-composite-metric-reads-another-services-metric-through-rpc). The take is how inventory finds the units and the batch
+// price the order took; the return warehouse is where the parcel heads. Both are 0 on every other move, so every other
+// move's event is unchanged — selling's own fold ignores them.
 type OrderStatusChanged struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The SELLING team that owns the order, and the order.
@@ -1600,8 +1609,15 @@ type OrderStatusChanged struct {
 	ActorId uint64 `protobuf:"varint,5,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	// The order_timeline_logs row the move wrote — what the event id is derived from.
 	TimelineLogId uint64 `protobuf:"varint,6,opt,name=timeline_log_id,json=timelineLogId,proto3" json:"timeline_log_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// ONLY ON A MOVE INTO `return` — 0 on every other move. The order's take: the inventory transaction its stock left the
+	// shelf under (orders.transaction_id); 0 = none recorded.
+	TakeTransactionId uint64 `protobuf:"varint,7,opt,name=take_transaction_id,json=takeTransactionId,proto3" json:"take_transaction_id,omitempty"`
+	// ONLY ON A MOVE INTO `return` — 0 on every other move. The selling team's configured return warehouse at the move
+	// (the-return-warehouse-lives-in-team-return-configurations) — where the parcel heads; 0 = none configured, or it could
+	// not be read (the move is never refused for it: a report never fails a move).
+	ReturnWarehouseId uint64 `protobuf:"varint,8,opt,name=return_warehouse_id,json=returnWarehouseId,proto3" json:"return_warehouse_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *OrderStatusChanged) Reset() {
@@ -1672,6 +1688,20 @@ func (x *OrderStatusChanged) GetActorId() uint64 {
 func (x *OrderStatusChanged) GetTimelineLogId() uint64 {
 	if x != nil {
 		return x.TimelineLogId
+	}
+	return 0
+}
+
+func (x *OrderStatusChanged) GetTakeTransactionId() uint64 {
+	if x != nil {
+		return x.TakeTransactionId
+	}
+	return 0
+}
+
+func (x *OrderStatusChanged) GetReturnWarehouseId() uint64 {
+	if x != nil {
+		return x.ReturnWarehouseId
 	}
 	return 0
 }
@@ -4444,7 +4474,7 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12\x19\n" +
 	"\bactor_id\x18\x04 \x01(\x04R\aactorId\x12\x16\n" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason:\x19\x8a\xb5\x18\x15\n" +
-	"\x13inventory-tx-cancel\"\xe5\x01\n" +
+	"\x13inventory-tx-cancel\"\xc5\x02\n" +
 	"\x12OrderStatusChanged\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x1f\n" +
@@ -4452,7 +4482,9 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"fromStatus\x12\x1b\n" +
 	"\tto_status\x18\x04 \x01(\tR\btoStatus\x12\x19\n" +
 	"\bactor_id\x18\x05 \x01(\x04R\aactorId\x12&\n" +
-	"\x0ftimeline_log_id\x18\x06 \x01(\x04R\rtimelineLogId:\x1a\x8a\xb5\x18\x16\n" +
+	"\x0ftimeline_log_id\x18\x06 \x01(\x04R\rtimelineLogId\x12.\n" +
+	"\x13take_transaction_id\x18\a \x01(\x04R\x11takeTransactionId\x12.\n" +
+	"\x13return_warehouse_id\x18\b \x01(\x04R\x11returnWarehouseId:\x1a\x8a\xb5\x18\x16\n" +
 	"\x14order-status-changed\"\xcf\x02\n" +
 	"\x13OrderReturnAccepted\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +

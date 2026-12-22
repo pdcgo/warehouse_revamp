@@ -35,6 +35,10 @@ import (
 // The request checks, the sort, the page and the answer are GENERATED (inventoryv1metric — the san_analytic decisions);
 // this service writes each metric's query (inventory_metric_query.go), built from the SQL in this file and each metric's
 // own (inventory_metric_restock.go, _transfer.go, _return.go, _ready.go).
+//
+// ONGOING STOCK (analytic-gains-an-assets-category) shares all of it — the reader, the filters, the groups, the edges,
+// the key-0 and dust rules and the warehouse's unset value — but reads no report: its positions come from the restocks,
+// transfers and returns on the way themselves (inventory_metric_ongoing.go).
 
 // stockMetric is one of the four, read off its proto message — its number fields, in the proto's order.
 type stockMetric struct {
@@ -62,6 +66,7 @@ var (
 	transferMetric = newStockMetric(&inventoryv1.InventoryTransferMetric{}, "sent_value", "received_value", "in_transit_value")
 	returnMetric   = newStockMetric(&inventoryv1.InventoryReturnMetric{}, "back_value")
 	readyMetric    = newStockMetric(&inventoryv1.InventoryReadyMetric{})
+	ongoingMetric  = newStockMetric(&inventoryv1.InventoryOngoingMetric{}, "ongoing_amount")
 )
 
 // fields are the metric's number fields, in the proto's order — every column its read returns.

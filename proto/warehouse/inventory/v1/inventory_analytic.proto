@@ -14,10 +14,11 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inv
 // a-warehouse-sees-its-lost-amount). Read from `inventory_lost_daily_reports`, folded in the transaction that writes the
 // loss (a stock count's shortage written off as lost, a Stock Adjust "lost").
 //
-// And the four inventory metrics beside it — Restock, Transfer, Returned stock, Ready stock (see InventoryRestockMetric):
-// one RPC pair serves all five; MetricData answers every asked metric, in the asked order.
+// And the five inventory metrics beside it — Restock, Transfer, Returned stock, Ready stock (see InventoryRestockMetric)
+// and Ongoing stock (see InventoryOngoingMetric): one RPC pair serves all six; MetricData answers every asked metric, in
+// the asked order.
 service InventoryAnalyticService {
-  // The keys of one group, ranked by one field of one of the five metrics, a page at a time — whether another page
+  // The keys of one group, ranked by one field of one of the six metrics, a page at a time — whether another page
   // follows, never a total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).
   rpc MetricSearch(MetricSearchRequest) returns (MetricSearchResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -369,6 +370,76 @@ message InventoryReadyMetricByDay {
   map<string, InventoryReadyMetric> items = 1;
 }
 
+// ONGOING STOCK — Analitik's Assets ▸ Ongoing Stock (docs/business/analytic/rpc_provide_decision.md —
+// analytic-gains-an-assets-category): a selling team's stock ON THE WAY at the end of a Jakarta day — POSITIONS, never
+// summed across periods (a-position-is-its-own-stat-type). A period reads its last day (cut by the window, never a day
+// still to come), the headline and an id row the window's last day. Three kinds count:
+//   - a RESTOCK from its create until it is accepted, cancelled or lost (arrived but not yet accepted still counts; a
+//     lost box later signed for as arrived is on the way again from the sign until the accept) — its lines' units and
+//     their line totals, the product page's *Dikirim* (no shipping);
+//   - a WAREHOUSE TRANSFER from its out-leg until it is accepted, cancelled or lost (a lost box signed for as arrived:
+//     on the way again, as a restock) — the out-leg's units and value, the transfer's total
+//     (the-transfer-is-where-goods-in-transit-are);
+//   - a RETURN from the order's `return` mark until the return warehouse accepts it (or it is marked lost) — the units
+//     the order's take still holds, at the batch price the order took (inventory_ongoing_returns, kept from selling's
+//     events — inventory reads no other service's tables).
+// Seller = the team owning the stock (a restock's or a transfer's team, a return's ordering team); Warehouse = where it
+// HEADS (a restock's warehouse, a transfer's receiving one, a return's return warehouse); Supplier = a restock line's,
+// or a transfer's or a return's batch's (0 = none); Product = the line's or the batch's. A transaction counts ONCE in
+// each row it touches, so by product, supplier or warehouse the rows' transaction counts need not add up to the
+// headline. Who reads: the warehouse it heads to, the seller owning it, the root team every team's, any other team
+// nothing — and a WAREHOUSE the two counts only, the amount UNSET (a-warehouse-sees-no-seller-money).
+message InventoryOngoingMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/inventory/ongoing"
+    supported_filters: [
+      FILTER_TYPE_DATE_RANGE,
+      FILTER_TYPE_TEAM,
+      FILTER_TYPE_WAREHOUSE,
+      FILTER_TYPE_PRODUCT,
+      FILTER_TYPE_SUPPLIER
+    ]
+    required_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_DAILY,
+      GROUP_TYPE_WEEKLY,
+      GROUP_TYPE_MONTHLY,
+      GROUP_TYPE_YEARLY,
+      GROUP_TYPE_PRODUCT,
+      GROUP_TYPE_SUPPLIER,
+      GROUP_TYPE_TEAM,
+      GROUP_TYPE_WAREHOUSE
+    ]
+  };
+
+  // Restocks, transfers and returns on the way at the edge, each once — a position.
+  int64 ongoing_transaction_count = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY_POSITION
+  ];
+  // Their units on the way at the edge — a units position.
+  int64 ongoing_count = 2 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY_POSITION
+  ];
+  // Those units' value at the edge — a position, rupiah. Unset for a warehouse.
+  optional double ongoing_amount = 3 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+  ];
+}
+
+// Keyed by product, supplier (0 = none), seller team or warehouse id.
+message InventoryOngoingMetricByID {
+  map<uint64, InventoryOngoingMetric> items = 1;
+}
+
+// Keyed by a period's first Jakarta day, `YYYY-MM-DD` (a-day-is-a-jakarta-date-string).
+message InventoryOngoingMetricByDay {
+  map<string, InventoryOngoingMetric> items = 1;
+}
+
 message MetricSearchRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
@@ -428,7 +499,7 @@ message MetricDataRequest {
   repeated warehouse.analytic_base.v1.FilterItem filters = 3 [(buf.validate.field).repeated.max_items = 6];
   // The keys to read — none under SUMMARY.
   warehouse.analytic_base.v1.MetricKeys keys = 4;
-  // Any of the five: `metrics/inventory/{lost,restock,transfer,return,ready}`.
+  // Any of the six: `metrics/inventory/{lost,restock,transfer,return,ready,ongoing}`.
   repeated string metric_ids = 5 [(buf.validate.field).repeated = {
     min_items: 1
     max_items: 10
@@ -453,6 +524,9 @@ message MetricData {
     InventoryReadyMetricByID ready_by_id = 13;
     InventoryReadyMetricByDay ready_by_day = 14;
     InventoryReadyMetric ready_summary = 15;
+    InventoryOngoingMetricByID ongoing_by_id = 16;
+    InventoryOngoingMetricByDay ongoing_by_day = 17;
+    InventoryOngoingMetric ongoing_summary = 18;
   }
 }
 

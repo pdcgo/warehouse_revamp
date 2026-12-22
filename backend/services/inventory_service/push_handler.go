@@ -24,6 +24,19 @@ const InventoryTxCancelSubscription = "inventory-tx-cancel"
 // count is NACKed on purpose and redelivered until the count ends (a-cancel-still-meets-the-count-first).
 const InventoryOrderCancelledSubscription = "inventory-order-cancelled"
 
+// InventoryOrderMovedSubscription is the push subscription that brings selling's plain status moves
+// (OrderStatusChanged, topic order-status-changed) to inventory, for its returns on the way
+// (analytic-gains-an-assets-category): a move INTO `return` marks one — the event names the order's take and the selling
+// team's return warehouse — and a move `return → lost` ends it; every other move is acknowledged and writes nothing.
+// Its OWN subscription beside selling's fold on the same topic, filtered on event_type with a dead-letter.
+const InventoryOrderMovedSubscription = "inventory-order-moved"
+
+// InventoryOrderReturnAcceptedSubscription is the push subscription that brings a return's accept (OrderReturnAccepted,
+// topic order-return-accepted) to inventory: the return warehouse took the parcel in, so it is no longer on the way. Its
+// OWN subscription beside selling's fold and liability's courier charge on the same topic, filtered on event_type with a
+// dead-letter.
+const InventoryOrderReturnAcceptedSubscription = "inventory-order-return-accepted"
+
 // NewInventoryPushHandler is inventory_service's Pub/Sub PUSH entry point: one handler that dispatches on the event
 // VARIANT — never on the subscription name, which a real push carries as a full path.
 //
@@ -39,6 +52,15 @@ func NewInventoryPushHandler(inventory *inventory_v1.Service) event_source.PushH
 		case *eventsv1.Event_OrderCancelled:
 			// A cancelled order's stock back, by its key — the same release (inventory-returns-stock-on-order-cancelled).
 			return inventory.OrderCancelled(ctx, variant.OrderCancelled)
+
+		case *eventsv1.Event_OrderStatusChanged:
+			// A move into `return` marks a return on the way, `return → lost` ends it, every other move writes nothing —
+			// at the envelope's occurred_at, the move's own instant (analytic-gains-an-assets-category).
+			return inventory.OrderStatusChanged(ctx, event.GetOccurredAt(), variant.OrderStatusChanged)
+
+		case *eventsv1.Event_OrderReturnAccepted:
+			// The return warehouse accepted the parcel — its return on the way ends at the accept's instant.
+			return inventory.OrderReturnAccepted(ctx, event.GetOccurredAt(), variant.OrderReturnAccepted)
 
 		default:
 			// A variant this build does not handle. ACKed rather than NACKed: redelivering a message nothing here will

@@ -19,7 +19,8 @@ import (
 // the page, the zero-fill and the answer — is generated (the-answer-side-is-generated-too, the-sort-is-generated-whole).
 //
 // Lost stock reads `inventory_lost_daily_reports` (lost_metric_shared.go); Restock, Transfer, Returned stock and Ready
-// stock read the stock reports, each its own SQL (inventory_metric_restock.go, _transfer.go, _return.go, _ready.go).
+// stock read the stock reports, each its own SQL (inventory_metric_restock.go, _transfer.go, _return.go, _ready.go);
+// Ongoing stock reads the restocks, transfers and returns on the way (inventory_metric_ongoing.go).
 
 // inventoryMetricQueries makes the queries of one request. Nothing is looked up before the read: the reader is the
 // team and the caller's role, both in the request.
@@ -67,6 +68,14 @@ func (q inventoryMetricQueries) NewInventoryReadyMetricQuery(
 	teamID uint64,
 ) (inventoryv1metric.InventoryReadyMetricQueryIface, error) {
 	return stockQueryOf[inventoryv1metric.InventoryReadyMetricField]{q.newStockQuery(ctx, teamID, readyMetric)}, nil
+}
+
+// NewInventoryOngoingMetricQuery reads `metrics/inventory/ongoing` (inventory_metric_ongoing.go).
+func (q inventoryMetricQueries) NewInventoryOngoingMetricQuery(
+	ctx context.Context,
+	teamID uint64,
+) (inventoryv1metric.InventoryOngoingMetricQueryIface, error) {
+	return stockQueryOf[inventoryv1metric.InventoryOngoingMetricField]{q.newStockQuery(ctx, teamID, ongoingMetric)}, nil
 }
 
 // newStockQuery is one of the four stock metrics' query for the reader of `teamID` (the-build-defaults-are-confirmed,
@@ -232,6 +241,8 @@ func (m *stockMetric) read(q *stockQuery) (string, []any) {
 		return readReturn(q)
 	case transferMetric:
 		return readTransfer(q)
+	case ongoingMetric:
+		return readOngoing(q)
 	default:
 		return readReady(q)
 	}
@@ -382,8 +393,8 @@ func (q stockQueryOf[F]) Select(fields []F) {
 	}
 }
 
-// ZeroFilled — see zeroFilled. Part of Restock's, Transfer's and Returned stock's interfaces only: Ready stock has no
-// optional field, so every field of an empty key answers 0.
+// ZeroFilled — see zeroFilled. Part of Restock's, Transfer's, Returned stock's and Ongoing stock's interfaces only:
+// Ready stock has no optional field, so every field of an empty key answers 0.
 func (q stockQueryOf[F]) ZeroFilled() []F {
 	names := q.zeroFilled()
 	fields := make([]F, 0, len(names))

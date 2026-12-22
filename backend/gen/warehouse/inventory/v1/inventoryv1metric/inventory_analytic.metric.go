@@ -1748,6 +1748,347 @@ func readInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.Met
 	}, nil
 }
 
+// ── metrics/inventory/ongoing · InventoryOngoingMetric ─────────────────────────────────────────────────────
+
+// InventoryOngoingMetricID is the metric's id (a-metric-id-is-a-name-not-a-route).
+const InventoryOngoingMetricID = "metrics/inventory/ongoing"
+
+// InventoryOngoingMetricField is a number field of InventoryOngoingMetric, valued by its proto name — the column its query names it by
+// (a-metric-loads-every-field-unless-select-narrows-it).
+type InventoryOngoingMetricField string
+
+const (
+	InventoryOngoingMetric_OngoingTransactionCount InventoryOngoingMetricField = "ongoing_transaction_count"
+	InventoryOngoingMetric_OngoingCount            InventoryOngoingMetricField = "ongoing_count"
+	InventoryOngoingMetric_OngoingAmount           InventoryOngoingMetricField = "ongoing_amount"
+)
+
+// InventoryOngoingMetricFields is every number field, in the proto's order — what the query loads when Select is never called.
+var InventoryOngoingMetricFields = []InventoryOngoingMetricField{
+	InventoryOngoingMetric_OngoingTransactionCount,
+	InventoryOngoingMetric_OngoingCount,
+	InventoryOngoingMetric_OngoingAmount,
+}
+
+// InventoryOngoingMetricQueryIface is the service's part of metrics/inventory/ongoing: a fresh one per request, from
+// InventoryAnalyticServiceQueries.NewInventoryOngoingMetricQuery, which keeps the reader rule. The generated code calls each asked
+// filter, then the group, then (a search only) Select, then Query — once.
+type InventoryOngoingMetricQueryIface interface {
+	// FilterDateRange narrows the figures to the days start to end, both counted — already checked: never
+	// backwards, a year at most (a-metric-reads-at-most-a-year).
+	FilterDateRange(start time.Time, end time.Time)
+	// FilterTeam narrows the figures by FILTER_TYPE_TEAM — a dimension, never the reader's scope.
+	FilterTeam(filter *v1.TeamFilter)
+	// FilterWarehouse narrows the figures by FILTER_TYPE_WAREHOUSE — a dimension, never the reader's scope.
+	FilterWarehouse(filter *v1.WarehouseFilter)
+	// FilterProduct narrows the figures by FILTER_TYPE_PRODUCT — a dimension, never the reader's scope.
+	FilterProduct(filter *v1.ProductFilter)
+	// FilterSupplier narrows the figures by FILTER_TYPE_SUPPLIER — a dimension, never the reader's scope.
+	FilterSupplier(filter *v1.SupplierFilter)
+	// GroupBySummary reads the headline: one row, no `key` column.
+	GroupBySummary()
+	// GroupByDaily keys the rows by each period's first day: a `key` date column.
+	GroupByDaily()
+	// GroupByWeekly keys the rows by each period's first day: a `key` date column.
+	GroupByWeekly()
+	// GroupByMonthly keys the rows by each period's first day: a `key` date column.
+	GroupByMonthly()
+	// GroupByYearly keys the rows by each period's first day: a `key` date column.
+	GroupByYearly()
+	// GroupByProduct keys the rows by GROUP_TYPE_PRODUCT's id: a `key` column.
+	GroupByProduct()
+	// GroupBySupplier keys the rows by GROUP_TYPE_SUPPLIER's id: a `key` column.
+	GroupBySupplier()
+	// GroupByTeam keys the rows by GROUP_TYPE_TEAM's id: a `key` column.
+	GroupByTeam()
+	// GroupByWarehouse keys the rows by GROUP_TYPE_WAREHOUSE's id: a `key` column.
+	GroupByWarehouse()
+	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
+	// field and a rate's sample field.
+	Select(fields []InventoryOngoingMetricField)
+	// ZeroFilled names the optional fields an asked key the query has no row for answers at 0 — the ones its reader
+	// is shown; every other optional field of that key stays unset. A plain field always answers 0. Called once per
+	// MetricData read, after the filters and the group.
+	ZeroFilled() []InventoryOngoingMetricField
+	// AsOf is how fresh the figures are — the read's own time, or how far an event-fed report is folded.
+	AsOf(ctx context.Context) (time.Time, error)
+	// Query is the read: a `key` column (none for the summary) and one column per selected field, named after its
+	// proto name; the reader and every filter applied. A rate with a minimum sample carries its sample's column too.
+	Query() *gorm.DB
+}
+
+// InventoryOngoingMetricRow is one row of the query: each field read from the column named after it.
+type InventoryOngoingMetricRow struct {
+	OngoingTransactionCount int64
+	OngoingCount            int64
+	OngoingAmount           *float64
+}
+
+// Message copies the row into its message.
+func (r *InventoryOngoingMetricRow) Message() *v11.InventoryOngoingMetric {
+	return &v11.InventoryOngoingMetric{
+		OngoingTransactionCount: r.OngoingTransactionCount,
+		OngoingCount:            r.OngoingCount,
+		OngoingAmount:           r.OngoingAmount,
+	}
+}
+
+// column is where a column scans into — nil for none.
+func (r *InventoryOngoingMetricRow) column(name string) any {
+	switch InventoryOngoingMetricField(name) {
+	case InventoryOngoingMetric_OngoingTransactionCount:
+		return &r.OngoingTransactionCount
+	case InventoryOngoingMetric_OngoingCount:
+		return &r.OngoingCount
+	case InventoryOngoingMetric_OngoingAmount:
+		return &r.OngoingAmount
+	default:
+		return nil
+	}
+}
+
+// zeroInventoryOngoingMetricRow is the row of an asked key the query has no row for: every plain field 0, an optional field 0
+// when ZeroFilled names it and unset otherwise — a fresh row per key.
+func zeroInventoryOngoingMetricRow(fields []InventoryOngoingMetricField) func() *InventoryOngoingMetricRow {
+	return func() *InventoryOngoingMetricRow {
+		r := &InventoryOngoingMetricRow{}
+
+		for _, field := range fields {
+			switch field {
+			case InventoryOngoingMetric_OngoingAmount:
+				r.OngoingAmount = new(float64)
+			}
+		}
+
+		return r
+	}
+}
+
+// inventoryOngoingMetricColumns are every field's column — what a read that never calls Select must return.
+var inventoryOngoingMetricColumns = []string{
+	"ongoing_transaction_count",
+	"ongoing_count",
+	"ongoing_amount",
+}
+
+// InventoryOngoingMetricRawSql is the SQL the query runs, its values inlined — for logs and tests.
+func InventoryOngoingMetricRawSql(query InventoryOngoingMetricQueryIface) string {
+	return san_metric.RawSql(query.Query())
+}
+
+type inventoryOngoingMetricSort struct {
+	order   san_metric.Sort
+	selects []InventoryOngoingMetricField
+}
+
+// inventoryOngoingMetricSorts are the fields a table may be sorted by (can_sort) — each its order and what a search selects.
+var inventoryOngoingMetricSorts = map[string]inventoryOngoingMetricSort{
+	"ongoing_transaction_count": {order: san_metric.Sort{Column: "ongoing_transaction_count"}, selects: []InventoryOngoingMetricField{InventoryOngoingMetric_OngoingTransactionCount}},
+	"ongoing_count":             {order: san_metric.Sort{Column: "ongoing_count"}, selects: []InventoryOngoingMetricField{InventoryOngoingMetric_OngoingCount}},
+	"ongoing_amount":            {order: san_metric.Sort{Column: "ongoing_amount"}, selects: []InventoryOngoingMetricField{InventoryOngoingMetric_OngoingAmount}},
+}
+
+// applyInventoryOngoingMetricFilters checks a request's filters and hands each to the query. A filter metrics/inventory/ongoing does not
+// support, one sent twice, or a required one missing is InvalidArgument; each case's number IS its FilterType's.
+func applyInventoryOngoingMetricFilters(query InventoryOngoingMetricQueryIface, items []*v1.FilterItem) error {
+	seen := make(map[v1.FilterType]bool, len(items))
+
+	for _, item := range items {
+		kind := san_metric.FilterTypeOf(item)
+
+		switch kind {
+		case v1.FilterType_FILTER_TYPE_DATE_RANGE,
+			v1.FilterType_FILTER_TYPE_TEAM,
+			v1.FilterType_FILTER_TYPE_WAREHOUSE,
+			v1.FilterType_FILTER_TYPE_PRODUCT,
+			v1.FilterType_FILTER_TYPE_SUPPLIER:
+		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
+			return san_metric.Invalidf("a filter item carries no filter")
+		default:
+			return san_metric.Invalidf("%s does not support %s", InventoryOngoingMetricID, kind)
+		}
+
+		if seen[kind] {
+			return san_metric.Invalidf("%s is sent twice", kind)
+		}
+
+		seen[kind] = true
+
+		switch kind {
+		case v1.FilterType_FILTER_TYPE_DATE_RANGE:
+			start, end, err := san_metric.DateRange(item.GetDateRangeFilter())
+			if err != nil {
+				return err
+			}
+
+			query.FilterDateRange(start, end)
+		case v1.FilterType_FILTER_TYPE_TEAM:
+			query.FilterTeam(item.GetTeamFilter())
+		case v1.FilterType_FILTER_TYPE_WAREHOUSE:
+			query.FilterWarehouse(item.GetWarehouseFilter())
+		case v1.FilterType_FILTER_TYPE_PRODUCT:
+			query.FilterProduct(item.GetProductFilter())
+		case v1.FilterType_FILTER_TYPE_SUPPLIER:
+			query.FilterSupplier(item.GetSupplierFilter())
+		}
+	}
+
+	for _, required := range []v1.FilterType{
+		v1.FilterType_FILTER_TYPE_DATE_RANGE,
+	} {
+		if !seen[required] {
+			return san_metric.Invalidf("%s requires %s", InventoryOngoingMetricID, required)
+		}
+	}
+
+	return nil
+}
+
+// applyInventoryOngoingMetricGroup hands the group to the query and says what its rows are keyed by; a group metrics/inventory/ongoing
+// does not support is InvalidArgument.
+func applyInventoryOngoingMetricGroup(query InventoryOngoingMetricQueryIface, group v1.GroupType) (san_metric.Key, error) {
+	switch group {
+	case v1.GroupType_GROUP_TYPE_SUMMARY:
+		query.GroupBySummary()
+
+		return san_metric.KeyNone, nil
+	case v1.GroupType_GROUP_TYPE_DAILY:
+		query.GroupByDaily()
+
+		return san_metric.KeyDay, nil
+	case v1.GroupType_GROUP_TYPE_WEEKLY:
+		query.GroupByWeekly()
+
+		return san_metric.KeyDay, nil
+	case v1.GroupType_GROUP_TYPE_MONTHLY:
+		query.GroupByMonthly()
+
+		return san_metric.KeyDay, nil
+	case v1.GroupType_GROUP_TYPE_YEARLY:
+		query.GroupByYearly()
+
+		return san_metric.KeyDay, nil
+	case v1.GroupType_GROUP_TYPE_PRODUCT:
+		query.GroupByProduct()
+
+		return san_metric.KeyID, nil
+	case v1.GroupType_GROUP_TYPE_SUPPLIER:
+		query.GroupBySupplier()
+
+		return san_metric.KeyID, nil
+	case v1.GroupType_GROUP_TYPE_TEAM:
+		query.GroupByTeam()
+
+		return san_metric.KeyID, nil
+	case v1.GroupType_GROUP_TYPE_WAREHOUSE:
+		query.GroupByWarehouse()
+
+		return san_metric.KeyID, nil
+	default:
+		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryOngoingMetricID, group)
+	}
+}
+
+// inventoryOngoingMetricGroups are the groups metrics/inventory/ongoing supports.
+var inventoryOngoingMetricGroups = map[v1.GroupType]bool{
+	v1.GroupType_GROUP_TYPE_SUMMARY:   true,
+	v1.GroupType_GROUP_TYPE_DAILY:     true,
+	v1.GroupType_GROUP_TYPE_WEEKLY:    true,
+	v1.GroupType_GROUP_TYPE_MONTHLY:   true,
+	v1.GroupType_GROUP_TYPE_YEARLY:    true,
+	v1.GroupType_GROUP_TYPE_PRODUCT:   true,
+	v1.GroupType_GROUP_TYPE_SUPPLIER:  true,
+	v1.GroupType_GROUP_TYPE_TEAM:      true,
+	v1.GroupType_GROUP_TYPE_WAREHOUSE: true,
+}
+
+// searchInventoryOngoingMetric ranks one page of metrics/inventory/ongoing's keys by the sorted field (the-sort-is-generated-whole): the
+// query as the subquery g, ordered by the field's column, then the key, a page plus one.
+func searchInventoryOngoingMetric(query InventoryOngoingMetricQueryIface, msg *v11.MetricSearchRequest) (*v1.MetricKeys, bool, error) {
+	err := applyInventoryOngoingMetricFilters(query, msg.GetFilters())
+	if err != nil {
+		return nil, false, err
+	}
+
+	group := msg.GetGroupBy()
+	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
+		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+	}
+
+	key, err := applyInventoryOngoingMetricGroup(query, group)
+	if err != nil {
+		return nil, false, err
+	}
+
+	sort := msg.GetSort()
+
+	sorted, ok := inventoryOngoingMetricSorts[sort.GetField()]
+	if !ok {
+		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryOngoingMetric", sort.GetField())
+	}
+
+	query.Select(sorted.selects)
+
+	return san_metric.Search(query.Query(), key, sorted.order.Order(sort.GetSortType()), msg.GetPage())
+}
+
+// readInventoryOngoingMetric checks a MetricData request for metrics/inventory/ongoing — its filters, its group — and returns the read,
+// run once every asked metric passed: one query, every asked key answered, one with nothing as zero.
+func readInventoryOngoingMetric(query InventoryOngoingMetricQueryIface, msg *v11.MetricDataRequest) (func(san_metric.Keys) (*v11.MetricData, error), error) {
+	err := applyInventoryOngoingMetricFilters(query, msg.GetFilters())
+	if err != nil {
+		return nil, err
+	}
+
+	group := msg.GetGroupBy()
+
+	key, err := applyInventoryOngoingMetricGroup(query, group)
+	if err != nil {
+		return nil, err
+	}
+
+	return func(keys san_metric.Keys) (*v11.MetricData, error) {
+		// A query that reads by the asked keys is told them first — before ZeroFilled and Query.
+		san_metric.Ask(query, keys)
+
+		zero := zeroInventoryOngoingMetricRow(query.ZeroFilled())
+
+		switch key {
+		case san_metric.KeyID:
+			rows, err := san_metric.FillIDs(query.Query(), keys.IDs, inventoryOngoingMetricColumns, (*InventoryOngoingMetricRow).column, zero)
+			if err != nil {
+				return nil, err
+			}
+
+			items := make(map[uint64]*v11.InventoryOngoingMetric, len(rows))
+			for k, row := range rows {
+				items[k] = row.Message()
+			}
+
+			return &v11.MetricData{M: &v11.MetricData_OngoingById{OngoingById: &v11.InventoryOngoingMetricByID{Items: items}}}, nil
+		case san_metric.KeyDay:
+			rows, err := san_metric.FillDays(query.Query(), keys.Days, inventoryOngoingMetricColumns, (*InventoryOngoingMetricRow).column, zero)
+			if err != nil {
+				return nil, err
+			}
+
+			items := make(map[string]*v11.InventoryOngoingMetric, len(rows))
+			for k, row := range rows {
+				items[k] = row.Message()
+			}
+
+			return &v11.MetricData{M: &v11.MetricData_OngoingByDay{OngoingByDay: &v11.InventoryOngoingMetricByDay{Items: items}}}, nil
+		default:
+			row, err := san_metric.FillSummary(query.Query(), inventoryOngoingMetricColumns, (*InventoryOngoingMetricRow).column, zero)
+			if err != nil {
+				return nil, err
+			}
+
+			return &v11.MetricData{M: &v11.MetricData_OngoingSummary{OngoingSummary: row.Message()}}, nil
+		}
+	}, nil
+}
+
 // ── InventoryAnalyticService ───────────────────────────────────────────────────────────────────────────────
 
 // InventoryAnalyticServiceQueries is what the service provides: a fresh query per metric and request, the reader rule inside
@@ -1758,6 +2099,7 @@ type InventoryAnalyticServiceQueries interface {
 	NewInventoryTransferMetricQuery(ctx context.Context, teamID uint64) (InventoryTransferMetricQueryIface, error)
 	NewInventoryReturnMetricQuery(ctx context.Context, teamID uint64) (InventoryReturnMetricQueryIface, error)
 	NewInventoryReadyMetricQuery(ctx context.Context, teamID uint64) (InventoryReadyMetricQueryIface, error)
+	NewInventoryOngoingMetricQuery(ctx context.Context, teamID uint64) (InventoryOngoingMetricQueryIface, error)
 }
 
 // InventoryAnalyticServiceMetrics answers InventoryAnalyticService's MetricSearch and MetricData through Queries.
@@ -1827,6 +2169,16 @@ func (h InventoryAnalyticServiceMetrics) MetricSearch(
 		}
 
 		keys, hasNext, err = searchInventoryReadyMetric(query, msg)
+		if err != nil {
+			return nil, err
+		}
+	case InventoryOngoingMetricID:
+		query, err := h.Queries.NewInventoryOngoingMetricQuery(ctx, msg.GetTeamId())
+		if err != nil {
+			return nil, err
+		}
+
+		keys, hasNext, err = searchInventoryOngoingMetric(query, msg)
 		if err != nil {
 			return nil, err
 		}
@@ -1916,6 +2268,19 @@ func (h InventoryAnalyticServiceMetrics) MetricData(
 			}
 
 			read, err := readInventoryReadyMetric(query, msg)
+			if err != nil {
+				return nil, err
+			}
+
+			reads = append(reads, read)
+			asOfs = append(asOfs, query.AsOf)
+		case InventoryOngoingMetricID:
+			query, err := h.Queries.NewInventoryOngoingMetricQuery(ctx, msg.GetTeamId())
+			if err != nil {
+				return nil, err
+			}
+
+			read, err := readInventoryOngoingMetric(query, msg)
 			if err != nil {
 				return nil, err
 			}

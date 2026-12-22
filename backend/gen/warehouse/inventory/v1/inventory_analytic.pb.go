@@ -889,6 +889,179 @@ func (x *InventoryReadyMetricByDay) GetItems() map[string]*InventoryReadyMetric 
 	return nil
 }
 
+// ONGOING STOCK — Analitik's Assets ▸ Ongoing Stock (docs/business/analytic/rpc_provide_decision.md —
+// analytic-gains-an-assets-category): a selling team's stock ON THE WAY at the end of a Jakarta day — POSITIONS, never
+// summed across periods (a-position-is-its-own-stat-type). A period reads its last day (cut by the window, never a day
+// still to come), the headline and an id row the window's last day. Three kinds count:
+//   - a RESTOCK from its create until it is accepted, cancelled or lost (arrived but not yet accepted still counts; a
+//     lost box later signed for as arrived is on the way again from the sign until the accept) — its lines' units and
+//     their line totals, the product page's *Dikirim* (no shipping);
+//   - a WAREHOUSE TRANSFER from its out-leg until it is accepted, cancelled or lost (a lost box signed for as arrived:
+//     on the way again, as a restock) — the out-leg's units and value, the transfer's total
+//     (the-transfer-is-where-goods-in-transit-are);
+//   - a RETURN from the order's `return` mark until the return warehouse accepts it (or it is marked lost) — the units
+//     the order's take still holds, at the batch price the order took (inventory_ongoing_returns, kept from selling's
+//     events — inventory reads no other service's tables).
+//
+// Seller = the team owning the stock (a restock's or a transfer's team, a return's ordering team); Warehouse = where it
+// HEADS (a restock's warehouse, a transfer's receiving one, a return's return warehouse); Supplier = a restock line's,
+// or a transfer's or a return's batch's (0 = none); Product = the line's or the batch's. A transaction counts ONCE in
+// each row it touches, so by product, supplier or warehouse the rows' transaction counts need not add up to the
+// headline. Who reads: the warehouse it heads to, the seller owning it, the root team every team's, any other team
+// nothing — and a WAREHOUSE the two counts only, the amount UNSET (a-warehouse-sees-no-seller-money).
+type InventoryOngoingMetric struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Restocks, transfers and returns on the way at the edge, each once — a position.
+	OngoingTransactionCount int64 `protobuf:"varint,1,opt,name=ongoing_transaction_count,json=ongoingTransactionCount,proto3" json:"ongoing_transaction_count,omitempty"`
+	// Their units on the way at the edge — a units position.
+	OngoingCount int64 `protobuf:"varint,2,opt,name=ongoing_count,json=ongoingCount,proto3" json:"ongoing_count,omitempty"`
+	// Those units' value at the edge — a position, rupiah. Unset for a warehouse.
+	OngoingAmount *float64 `protobuf:"fixed64,3,opt,name=ongoing_amount,json=ongoingAmount,proto3,oneof" json:"ongoing_amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InventoryOngoingMetric) Reset() {
+	*x = InventoryOngoingMetric{}
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InventoryOngoingMetric) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InventoryOngoingMetric) ProtoMessage() {}
+
+func (x *InventoryOngoingMetric) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InventoryOngoingMetric.ProtoReflect.Descriptor instead.
+func (*InventoryOngoingMetric) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *InventoryOngoingMetric) GetOngoingTransactionCount() int64 {
+	if x != nil {
+		return x.OngoingTransactionCount
+	}
+	return 0
+}
+
+func (x *InventoryOngoingMetric) GetOngoingCount() int64 {
+	if x != nil {
+		return x.OngoingCount
+	}
+	return 0
+}
+
+func (x *InventoryOngoingMetric) GetOngoingAmount() float64 {
+	if x != nil && x.OngoingAmount != nil {
+		return *x.OngoingAmount
+	}
+	return 0
+}
+
+// Keyed by product, supplier (0 = none), seller team or warehouse id.
+type InventoryOngoingMetricByID struct {
+	state         protoimpl.MessageState             `protogen:"open.v1"`
+	Items         map[uint64]*InventoryOngoingMetric `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InventoryOngoingMetricByID) Reset() {
+	*x = InventoryOngoingMetricByID{}
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InventoryOngoingMetricByID) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InventoryOngoingMetricByID) ProtoMessage() {}
+
+func (x *InventoryOngoingMetricByID) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InventoryOngoingMetricByID.ProtoReflect.Descriptor instead.
+func (*InventoryOngoingMetricByID) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *InventoryOngoingMetricByID) GetItems() map[uint64]*InventoryOngoingMetric {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// Keyed by a period's first Jakarta day, `YYYY-MM-DD` (a-day-is-a-jakarta-date-string).
+type InventoryOngoingMetricByDay struct {
+	state         protoimpl.MessageState             `protogen:"open.v1"`
+	Items         map[string]*InventoryOngoingMetric `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InventoryOngoingMetricByDay) Reset() {
+	*x = InventoryOngoingMetricByDay{}
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InventoryOngoingMetricByDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InventoryOngoingMetricByDay) ProtoMessage() {}
+
+func (x *InventoryOngoingMetricByDay) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InventoryOngoingMetricByDay.ProtoReflect.Descriptor instead.
+func (*InventoryOngoingMetricByDay) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *InventoryOngoingMetricByDay) GetItems() map[string]*InventoryOngoingMetric {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type MetricSearchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The reader: every member of the scoped team reads it (every-member-reads-every-metric-of-their-team).
@@ -904,7 +1077,7 @@ type MetricSearchRequest struct {
 
 func (x *MetricSearchRequest) Reset() {
 	*x = MetricSearchRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[15]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1089,7 @@ func (x *MetricSearchRequest) String() string {
 func (*MetricSearchRequest) ProtoMessage() {}
 
 func (x *MetricSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[15]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1102,7 @@ func (x *MetricSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricSearchRequest.ProtoReflect.Descriptor instead.
 func (*MetricSearchRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MetricSearchRequest) GetTeamId() uint64 {
@@ -977,7 +1150,7 @@ type MetricSearchResponse struct {
 
 func (x *MetricSearchResponse) Reset() {
 	*x = MetricSearchResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[16]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1162,7 @@ func (x *MetricSearchResponse) String() string {
 func (*MetricSearchResponse) ProtoMessage() {}
 
 func (x *MetricSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[16]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1175,7 @@ func (x *MetricSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricSearchResponse.ProtoReflect.Descriptor instead.
 func (*MetricSearchResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MetricSearchResponse) GetKeys() *v1.MetricKeys {
@@ -1026,7 +1199,7 @@ type MetricDataRequest struct {
 	Filters []*v1.FilterItem       `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
 	// The keys to read — none under SUMMARY.
 	Keys *v1.MetricKeys `protobuf:"bytes,4,opt,name=keys,proto3" json:"keys,omitempty"`
-	// Any of the five: `metrics/inventory/{lost,restock,transfer,return,ready}`.
+	// Any of the six: `metrics/inventory/{lost,restock,transfer,return,ready,ongoing}`.
 	MetricIds     []string `protobuf:"bytes,5,rep,name=metric_ids,json=metricIds,proto3" json:"metric_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1034,7 +1207,7 @@ type MetricDataRequest struct {
 
 func (x *MetricDataRequest) Reset() {
 	*x = MetricDataRequest{}
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[17]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1219,7 @@ func (x *MetricDataRequest) String() string {
 func (*MetricDataRequest) ProtoMessage() {}
 
 func (x *MetricDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[17]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1232,7 @@ func (x *MetricDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricDataRequest.ProtoReflect.Descriptor instead.
 func (*MetricDataRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MetricDataRequest) GetTeamId() uint64 {
@@ -1116,6 +1289,9 @@ type MetricData struct {
 	//	*MetricData_ReadyById
 	//	*MetricData_ReadyByDay
 	//	*MetricData_ReadySummary
+	//	*MetricData_OngoingById
+	//	*MetricData_OngoingByDay
+	//	*MetricData_OngoingSummary
 	M             isMetricData_M `protobuf_oneof:"m"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1123,7 +1299,7 @@ type MetricData struct {
 
 func (x *MetricData) Reset() {
 	*x = MetricData{}
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[18]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1135,7 +1311,7 @@ func (x *MetricData) String() string {
 func (*MetricData) ProtoMessage() {}
 
 func (x *MetricData) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[18]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1148,7 +1324,7 @@ func (x *MetricData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricData.ProtoReflect.Descriptor instead.
 func (*MetricData) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MetricData) GetM() isMetricData_M {
@@ -1293,6 +1469,33 @@ func (x *MetricData) GetReadySummary() *InventoryReadyMetric {
 	return nil
 }
 
+func (x *MetricData) GetOngoingById() *InventoryOngoingMetricByID {
+	if x != nil {
+		if x, ok := x.M.(*MetricData_OngoingById); ok {
+			return x.OngoingById
+		}
+	}
+	return nil
+}
+
+func (x *MetricData) GetOngoingByDay() *InventoryOngoingMetricByDay {
+	if x != nil {
+		if x, ok := x.M.(*MetricData_OngoingByDay); ok {
+			return x.OngoingByDay
+		}
+	}
+	return nil
+}
+
+func (x *MetricData) GetOngoingSummary() *InventoryOngoingMetric {
+	if x != nil {
+		if x, ok := x.M.(*MetricData_OngoingSummary); ok {
+			return x.OngoingSummary
+		}
+	}
+	return nil
+}
+
 type isMetricData_M interface {
 	isMetricData_M()
 }
@@ -1357,6 +1560,18 @@ type MetricData_ReadySummary struct {
 	ReadySummary *InventoryReadyMetric `protobuf:"bytes,15,opt,name=ready_summary,json=readySummary,proto3,oneof"`
 }
 
+type MetricData_OngoingById struct {
+	OngoingById *InventoryOngoingMetricByID `protobuf:"bytes,16,opt,name=ongoing_by_id,json=ongoingById,proto3,oneof"`
+}
+
+type MetricData_OngoingByDay struct {
+	OngoingByDay *InventoryOngoingMetricByDay `protobuf:"bytes,17,opt,name=ongoing_by_day,json=ongoingByDay,proto3,oneof"`
+}
+
+type MetricData_OngoingSummary struct {
+	OngoingSummary *InventoryOngoingMetric `protobuf:"bytes,18,opt,name=ongoing_summary,json=ongoingSummary,proto3,oneof"`
+}
+
 func (*MetricData_LostById) isMetricData_M() {}
 
 func (*MetricData_LostByDay) isMetricData_M() {}
@@ -1387,6 +1602,12 @@ func (*MetricData_ReadyByDay) isMetricData_M() {}
 
 func (*MetricData_ReadySummary) isMetricData_M() {}
 
+func (*MetricData_OngoingById) isMetricData_M() {}
+
+func (*MetricData_OngoingByDay) isMetricData_M() {}
+
+func (*MetricData_OngoingSummary) isMetricData_M() {}
+
 type MetricDataResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	MetricDatas []*MetricData          `protobuf:"bytes,1,rep,name=metric_datas,json=metricDatas,proto3" json:"metric_datas,omitempty"`
@@ -1398,7 +1619,7 @@ type MetricDataResponse struct {
 
 func (x *MetricDataResponse) Reset() {
 	*x = MetricDataResponse{}
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[19]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1410,7 +1631,7 @@ func (x *MetricDataResponse) String() string {
 func (*MetricDataResponse) ProtoMessage() {}
 
 func (x *MetricDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[19]
+	mi := &file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1423,7 +1644,7 @@ func (x *MetricDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricDataResponse.ProtoReflect.Descriptor instead.
 func (*MetricDataResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MetricDataResponse) GetMetricDatas() []*MetricData {
@@ -1576,7 +1797,28 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12B\n" +
-	"\x05value\x18\x02 \x01(\v2,.warehouse.inventory.v1.InventoryReadyMetricR\x05value:\x028\x01\"\xf5\x02\n" +
+	"\x05value\x18\x02 \x01(\v2,.warehouse.inventory.v1.InventoryReadyMetricR\x05value:\x028\x01\"\x92\x02\n" +
+	"\x16InventoryOngoingMetric\x12F\n" +
+	"\x19ongoing_transaction_count\x18\x01 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x05R\x17ongoingTransactionCount\x12/\n" +
+	"\rongoing_count\x18\x02 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x05R\fongoingCount\x126\n" +
+	"\x0eongoing_amount\x18\x03 \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x04H\x00R\rongoingAmount\x88\x01\x01:4\x9a\xb5\x180\n" +
+	"\x05\x01\x04\a\x03\x06\x12\x01\x01\x1a\t\x01\x02\x03\x04\x05\x06\b\t\v\"\x19metrics/inventory/ongoingB\x11\n" +
+	"\x0f_ongoing_amount\"\xdb\x01\n" +
+	"\x1aInventoryOngoingMetricByID\x12S\n" +
+	"\x05items\x18\x01 \x03(\v2=.warehouse.inventory.v1.InventoryOngoingMetricByID.ItemsEntryR\x05items\x1ah\n" +
+	"\n" +
+	"ItemsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x04R\x03key\x12D\n" +
+	"\x05value\x18\x02 \x01(\v2..warehouse.inventory.v1.InventoryOngoingMetricR\x05value:\x028\x01\"\xdd\x01\n" +
+	"\x1bInventoryOngoingMetricByDay\x12T\n" +
+	"\x05items\x18\x01 \x03(\v2>.warehouse.inventory.v1.InventoryOngoingMetricByDay.ItemsEntryR\x05items\x1ah\n" +
+	"\n" +
+	"ItemsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12D\n" +
+	"\x05value\x18\x02 \x01(\v2..warehouse.inventory.v1.InventoryOngoingMetricR\x05value:\x028\x01\"\xf5\x02\n" +
 	"\x13MetricSearchRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12N\n" +
 	"\bgroup_by\x18\x02 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeB\f\xbaH\t\x82\x01\x06\x10\x01 \x00 \x01R\agroupBy\x12J\n" +
@@ -1598,8 +1840,7 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"metric_ids\x18\x05 \x03(\tB\f\xbaH\t\x92\x01\x06\b\x01\x10\n" +
 	"\x18\x01R\tmetricIds:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xbe\n" +
-	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xd0\f\n" +
 	"\n" +
 	"MetricData\x12O\n" +
 	"\n" +
@@ -1620,7 +1861,10 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"\vready_by_id\x18\r \x01(\v20.warehouse.inventory.v1.InventoryReadyMetricByIDH\x00R\treadyById\x12U\n" +
 	"\fready_by_day\x18\x0e \x01(\v21.warehouse.inventory.v1.InventoryReadyMetricByDayH\x00R\n" +
 	"readyByDay\x12S\n" +
-	"\rready_summary\x18\x0f \x01(\v2,.warehouse.inventory.v1.InventoryReadyMetricH\x00R\freadySummaryB\x03\n" +
+	"\rready_summary\x18\x0f \x01(\v2,.warehouse.inventory.v1.InventoryReadyMetricH\x00R\freadySummary\x12X\n" +
+	"\rongoing_by_id\x18\x10 \x01(\v22.warehouse.inventory.v1.InventoryOngoingMetricByIDH\x00R\vongoingById\x12[\n" +
+	"\x0eongoing_by_day\x18\x11 \x01(\v23.warehouse.inventory.v1.InventoryOngoingMetricByDayH\x00R\fongoingByDay\x12Y\n" +
+	"\x0fongoing_summary\x18\x12 \x01(\v2..warehouse.inventory.v1.InventoryOngoingMetricH\x00R\x0eongoingSummaryB\x03\n" +
 	"\x01m\"y\n" +
 	"\x12MetricDataResponse\x12E\n" +
 	"\fmetric_datas\x18\x01 \x03(\v2\".warehouse.inventory.v1.MetricDataR\vmetricDatas\x12\x1c\n" +
@@ -1643,7 +1887,7 @@ func file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP() []byte {
 	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescData
 }
 
-var file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_warehouse_inventory_v1_inventory_analytic_proto_goTypes = []any{
 	(*InventoryLostMetric)(nil),          // 0: warehouse.inventory.v1.InventoryLostMetric
 	(*InventoryLostMetricByID)(nil),      // 1: warehouse.inventory.v1.InventoryLostMetricByID
@@ -1660,81 +1904,93 @@ var file_warehouse_inventory_v1_inventory_analytic_proto_goTypes = []any{
 	(*InventoryReadyMetric)(nil),         // 12: warehouse.inventory.v1.InventoryReadyMetric
 	(*InventoryReadyMetricByID)(nil),     // 13: warehouse.inventory.v1.InventoryReadyMetricByID
 	(*InventoryReadyMetricByDay)(nil),    // 14: warehouse.inventory.v1.InventoryReadyMetricByDay
-	(*MetricSearchRequest)(nil),          // 15: warehouse.inventory.v1.MetricSearchRequest
-	(*MetricSearchResponse)(nil),         // 16: warehouse.inventory.v1.MetricSearchResponse
-	(*MetricDataRequest)(nil),            // 17: warehouse.inventory.v1.MetricDataRequest
-	(*MetricData)(nil),                   // 18: warehouse.inventory.v1.MetricData
-	(*MetricDataResponse)(nil),           // 19: warehouse.inventory.v1.MetricDataResponse
-	nil,                                  // 20: warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry
-	nil,                                  // 21: warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry
-	nil,                                  // 22: warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry
-	nil,                                  // 23: warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry
-	nil,                                  // 24: warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry
-	nil,                                  // 25: warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry
-	nil,                                  // 26: warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry
-	nil,                                  // 27: warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry
-	nil,                                  // 28: warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry
-	nil,                                  // 29: warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry
-	(v1.GroupType)(0),                    // 30: warehouse.analytic_base.v1.GroupType
-	(*v1.FilterItem)(nil),                // 31: warehouse.analytic_base.v1.FilterItem
-	(*v1.MetricSort)(nil),                // 32: warehouse.analytic_base.v1.MetricSort
-	(*v1.PaginationFilter)(nil),          // 33: warehouse.analytic_base.v1.PaginationFilter
-	(*v1.MetricKeys)(nil),                // 34: warehouse.analytic_base.v1.MetricKeys
+	(*InventoryOngoingMetric)(nil),       // 15: warehouse.inventory.v1.InventoryOngoingMetric
+	(*InventoryOngoingMetricByID)(nil),   // 16: warehouse.inventory.v1.InventoryOngoingMetricByID
+	(*InventoryOngoingMetricByDay)(nil),  // 17: warehouse.inventory.v1.InventoryOngoingMetricByDay
+	(*MetricSearchRequest)(nil),          // 18: warehouse.inventory.v1.MetricSearchRequest
+	(*MetricSearchResponse)(nil),         // 19: warehouse.inventory.v1.MetricSearchResponse
+	(*MetricDataRequest)(nil),            // 20: warehouse.inventory.v1.MetricDataRequest
+	(*MetricData)(nil),                   // 21: warehouse.inventory.v1.MetricData
+	(*MetricDataResponse)(nil),           // 22: warehouse.inventory.v1.MetricDataResponse
+	nil,                                  // 23: warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry
+	nil,                                  // 24: warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry
+	nil,                                  // 25: warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry
+	nil,                                  // 26: warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry
+	nil,                                  // 27: warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry
+	nil,                                  // 28: warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry
+	nil,                                  // 29: warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry
+	nil,                                  // 30: warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry
+	nil,                                  // 31: warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry
+	nil,                                  // 32: warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry
+	nil,                                  // 33: warehouse.inventory.v1.InventoryOngoingMetricByID.ItemsEntry
+	nil,                                  // 34: warehouse.inventory.v1.InventoryOngoingMetricByDay.ItemsEntry
+	(v1.GroupType)(0),                    // 35: warehouse.analytic_base.v1.GroupType
+	(*v1.FilterItem)(nil),                // 36: warehouse.analytic_base.v1.FilterItem
+	(*v1.MetricSort)(nil),                // 37: warehouse.analytic_base.v1.MetricSort
+	(*v1.PaginationFilter)(nil),          // 38: warehouse.analytic_base.v1.PaginationFilter
+	(*v1.MetricKeys)(nil),                // 39: warehouse.analytic_base.v1.MetricKeys
 }
 var file_warehouse_inventory_v1_inventory_analytic_proto_depIdxs = []int32{
-	20, // 0: warehouse.inventory.v1.InventoryLostMetricByID.items:type_name -> warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry
-	21, // 1: warehouse.inventory.v1.InventoryLostMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry
-	22, // 2: warehouse.inventory.v1.InventoryRestockMetricByID.items:type_name -> warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry
-	23, // 3: warehouse.inventory.v1.InventoryRestockMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry
-	24, // 4: warehouse.inventory.v1.InventoryTransferMetricByID.items:type_name -> warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry
-	25, // 5: warehouse.inventory.v1.InventoryTransferMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry
-	26, // 6: warehouse.inventory.v1.InventoryReturnMetricByID.items:type_name -> warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry
-	27, // 7: warehouse.inventory.v1.InventoryReturnMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry
-	28, // 8: warehouse.inventory.v1.InventoryReadyMetricByID.items:type_name -> warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry
-	29, // 9: warehouse.inventory.v1.InventoryReadyMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry
-	30, // 10: warehouse.inventory.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	31, // 11: warehouse.inventory.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	32, // 12: warehouse.inventory.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
-	33, // 13: warehouse.inventory.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
-	34, // 14: warehouse.inventory.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
-	30, // 15: warehouse.inventory.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	31, // 16: warehouse.inventory.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	34, // 17: warehouse.inventory.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
-	1,  // 18: warehouse.inventory.v1.MetricData.lost_by_id:type_name -> warehouse.inventory.v1.InventoryLostMetricByID
-	2,  // 19: warehouse.inventory.v1.MetricData.lost_by_day:type_name -> warehouse.inventory.v1.InventoryLostMetricByDay
-	0,  // 20: warehouse.inventory.v1.MetricData.lost_summary:type_name -> warehouse.inventory.v1.InventoryLostMetric
-	4,  // 21: warehouse.inventory.v1.MetricData.restock_by_id:type_name -> warehouse.inventory.v1.InventoryRestockMetricByID
-	5,  // 22: warehouse.inventory.v1.MetricData.restock_by_day:type_name -> warehouse.inventory.v1.InventoryRestockMetricByDay
-	3,  // 23: warehouse.inventory.v1.MetricData.restock_summary:type_name -> warehouse.inventory.v1.InventoryRestockMetric
-	7,  // 24: warehouse.inventory.v1.MetricData.transfer_by_id:type_name -> warehouse.inventory.v1.InventoryTransferMetricByID
-	8,  // 25: warehouse.inventory.v1.MetricData.transfer_by_day:type_name -> warehouse.inventory.v1.InventoryTransferMetricByDay
-	6,  // 26: warehouse.inventory.v1.MetricData.transfer_summary:type_name -> warehouse.inventory.v1.InventoryTransferMetric
-	10, // 27: warehouse.inventory.v1.MetricData.return_by_id:type_name -> warehouse.inventory.v1.InventoryReturnMetricByID
-	11, // 28: warehouse.inventory.v1.MetricData.return_by_day:type_name -> warehouse.inventory.v1.InventoryReturnMetricByDay
-	9,  // 29: warehouse.inventory.v1.MetricData.return_summary:type_name -> warehouse.inventory.v1.InventoryReturnMetric
-	13, // 30: warehouse.inventory.v1.MetricData.ready_by_id:type_name -> warehouse.inventory.v1.InventoryReadyMetricByID
-	14, // 31: warehouse.inventory.v1.MetricData.ready_by_day:type_name -> warehouse.inventory.v1.InventoryReadyMetricByDay
-	12, // 32: warehouse.inventory.v1.MetricData.ready_summary:type_name -> warehouse.inventory.v1.InventoryReadyMetric
-	18, // 33: warehouse.inventory.v1.MetricDataResponse.metric_datas:type_name -> warehouse.inventory.v1.MetricData
-	0,  // 34: warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryLostMetric
-	0,  // 35: warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryLostMetric
-	3,  // 36: warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryRestockMetric
-	3,  // 37: warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryRestockMetric
-	6,  // 38: warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryTransferMetric
-	6,  // 39: warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryTransferMetric
-	9,  // 40: warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReturnMetric
-	9,  // 41: warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReturnMetric
-	12, // 42: warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReadyMetric
-	12, // 43: warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReadyMetric
-	15, // 44: warehouse.inventory.v1.InventoryAnalyticService.MetricSearch:input_type -> warehouse.inventory.v1.MetricSearchRequest
-	17, // 45: warehouse.inventory.v1.InventoryAnalyticService.MetricData:input_type -> warehouse.inventory.v1.MetricDataRequest
-	16, // 46: warehouse.inventory.v1.InventoryAnalyticService.MetricSearch:output_type -> warehouse.inventory.v1.MetricSearchResponse
-	19, // 47: warehouse.inventory.v1.InventoryAnalyticService.MetricData:output_type -> warehouse.inventory.v1.MetricDataResponse
-	46, // [46:48] is the sub-list for method output_type
-	44, // [44:46] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	23, // 0: warehouse.inventory.v1.InventoryLostMetricByID.items:type_name -> warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry
+	24, // 1: warehouse.inventory.v1.InventoryLostMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry
+	25, // 2: warehouse.inventory.v1.InventoryRestockMetricByID.items:type_name -> warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry
+	26, // 3: warehouse.inventory.v1.InventoryRestockMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry
+	27, // 4: warehouse.inventory.v1.InventoryTransferMetricByID.items:type_name -> warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry
+	28, // 5: warehouse.inventory.v1.InventoryTransferMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry
+	29, // 6: warehouse.inventory.v1.InventoryReturnMetricByID.items:type_name -> warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry
+	30, // 7: warehouse.inventory.v1.InventoryReturnMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry
+	31, // 8: warehouse.inventory.v1.InventoryReadyMetricByID.items:type_name -> warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry
+	32, // 9: warehouse.inventory.v1.InventoryReadyMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry
+	33, // 10: warehouse.inventory.v1.InventoryOngoingMetricByID.items:type_name -> warehouse.inventory.v1.InventoryOngoingMetricByID.ItemsEntry
+	34, // 11: warehouse.inventory.v1.InventoryOngoingMetricByDay.items:type_name -> warehouse.inventory.v1.InventoryOngoingMetricByDay.ItemsEntry
+	35, // 12: warehouse.inventory.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	36, // 13: warehouse.inventory.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	37, // 14: warehouse.inventory.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
+	38, // 15: warehouse.inventory.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
+	39, // 16: warehouse.inventory.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	35, // 17: warehouse.inventory.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	36, // 18: warehouse.inventory.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	39, // 19: warehouse.inventory.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	1,  // 20: warehouse.inventory.v1.MetricData.lost_by_id:type_name -> warehouse.inventory.v1.InventoryLostMetricByID
+	2,  // 21: warehouse.inventory.v1.MetricData.lost_by_day:type_name -> warehouse.inventory.v1.InventoryLostMetricByDay
+	0,  // 22: warehouse.inventory.v1.MetricData.lost_summary:type_name -> warehouse.inventory.v1.InventoryLostMetric
+	4,  // 23: warehouse.inventory.v1.MetricData.restock_by_id:type_name -> warehouse.inventory.v1.InventoryRestockMetricByID
+	5,  // 24: warehouse.inventory.v1.MetricData.restock_by_day:type_name -> warehouse.inventory.v1.InventoryRestockMetricByDay
+	3,  // 25: warehouse.inventory.v1.MetricData.restock_summary:type_name -> warehouse.inventory.v1.InventoryRestockMetric
+	7,  // 26: warehouse.inventory.v1.MetricData.transfer_by_id:type_name -> warehouse.inventory.v1.InventoryTransferMetricByID
+	8,  // 27: warehouse.inventory.v1.MetricData.transfer_by_day:type_name -> warehouse.inventory.v1.InventoryTransferMetricByDay
+	6,  // 28: warehouse.inventory.v1.MetricData.transfer_summary:type_name -> warehouse.inventory.v1.InventoryTransferMetric
+	10, // 29: warehouse.inventory.v1.MetricData.return_by_id:type_name -> warehouse.inventory.v1.InventoryReturnMetricByID
+	11, // 30: warehouse.inventory.v1.MetricData.return_by_day:type_name -> warehouse.inventory.v1.InventoryReturnMetricByDay
+	9,  // 31: warehouse.inventory.v1.MetricData.return_summary:type_name -> warehouse.inventory.v1.InventoryReturnMetric
+	13, // 32: warehouse.inventory.v1.MetricData.ready_by_id:type_name -> warehouse.inventory.v1.InventoryReadyMetricByID
+	14, // 33: warehouse.inventory.v1.MetricData.ready_by_day:type_name -> warehouse.inventory.v1.InventoryReadyMetricByDay
+	12, // 34: warehouse.inventory.v1.MetricData.ready_summary:type_name -> warehouse.inventory.v1.InventoryReadyMetric
+	16, // 35: warehouse.inventory.v1.MetricData.ongoing_by_id:type_name -> warehouse.inventory.v1.InventoryOngoingMetricByID
+	17, // 36: warehouse.inventory.v1.MetricData.ongoing_by_day:type_name -> warehouse.inventory.v1.InventoryOngoingMetricByDay
+	15, // 37: warehouse.inventory.v1.MetricData.ongoing_summary:type_name -> warehouse.inventory.v1.InventoryOngoingMetric
+	21, // 38: warehouse.inventory.v1.MetricDataResponse.metric_datas:type_name -> warehouse.inventory.v1.MetricData
+	0,  // 39: warehouse.inventory.v1.InventoryLostMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryLostMetric
+	0,  // 40: warehouse.inventory.v1.InventoryLostMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryLostMetric
+	3,  // 41: warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryRestockMetric
+	3,  // 42: warehouse.inventory.v1.InventoryRestockMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryRestockMetric
+	6,  // 43: warehouse.inventory.v1.InventoryTransferMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryTransferMetric
+	6,  // 44: warehouse.inventory.v1.InventoryTransferMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryTransferMetric
+	9,  // 45: warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReturnMetric
+	9,  // 46: warehouse.inventory.v1.InventoryReturnMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReturnMetric
+	12, // 47: warehouse.inventory.v1.InventoryReadyMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReadyMetric
+	12, // 48: warehouse.inventory.v1.InventoryReadyMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryReadyMetric
+	15, // 49: warehouse.inventory.v1.InventoryOngoingMetricByID.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryOngoingMetric
+	15, // 50: warehouse.inventory.v1.InventoryOngoingMetricByDay.ItemsEntry.value:type_name -> warehouse.inventory.v1.InventoryOngoingMetric
+	18, // 51: warehouse.inventory.v1.InventoryAnalyticService.MetricSearch:input_type -> warehouse.inventory.v1.MetricSearchRequest
+	20, // 52: warehouse.inventory.v1.InventoryAnalyticService.MetricData:input_type -> warehouse.inventory.v1.MetricDataRequest
+	19, // 53: warehouse.inventory.v1.InventoryAnalyticService.MetricSearch:output_type -> warehouse.inventory.v1.MetricSearchResponse
+	22, // 54: warehouse.inventory.v1.InventoryAnalyticService.MetricData:output_type -> warehouse.inventory.v1.MetricDataResponse
+	53, // [53:55] is the sub-list for method output_type
+	51, // [51:53] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_analytic_proto_init() }
@@ -1745,7 +2001,8 @@ func file_warehouse_inventory_v1_inventory_analytic_proto_init() {
 	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[3].OneofWrappers = []any{}
 	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[6].OneofWrappers = []any{}
 	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[9].OneofWrappers = []any{}
-	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[18].OneofWrappers = []any{
+	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[15].OneofWrappers = []any{}
+	file_warehouse_inventory_v1_inventory_analytic_proto_msgTypes[21].OneofWrappers = []any{
 		(*MetricData_LostById)(nil),
 		(*MetricData_LostByDay)(nil),
 		(*MetricData_LostSummary)(nil),
@@ -1761,6 +2018,9 @@ func file_warehouse_inventory_v1_inventory_analytic_proto_init() {
 		(*MetricData_ReadyById)(nil),
 		(*MetricData_ReadyByDay)(nil),
 		(*MetricData_ReadySummary)(nil),
+		(*MetricData_OngoingById)(nil),
+		(*MetricData_OngoingByDay)(nil),
+		(*MetricData_OngoingSummary)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1768,7 +2028,7 @@ func file_warehouse_inventory_v1_inventory_analytic_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc), len(file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   30,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -174,6 +174,7 @@ type ioiWorld struct {
 	paymentsC liabilityv1connect.LiabilityPaymentServiceClient
 	salesC    settlementv1connect.SettlementServiceClient
 	importC   settlement_importerv1connect.SettlementImporterServiceClient
+	analyticC inventoryv1connect.InventoryAnalyticServiceClient
 
 	ledger *ioiLedger // every stock damage inventory posted to the ledger
 
@@ -253,6 +254,7 @@ func ioiSeed(t *testing.T) *ioiWorld {
 	w.paymentsC = liabilityv1connect.NewLiabilityPaymentServiceClient(server.Client(), server.URL)
 	w.salesC = settlementv1connect.NewSettlementServiceClient(server.Client(), server.URL)
 	w.importC = settlement_importerv1connect.NewSettlementImporterServiceClient(server.Client(), server.URL)
+	w.analyticC = inventoryv1connect.NewInventoryAnalyticServiceClient(server.Client(), server.URL)
 
 	w.product1 = insertCatalogue(t, db, ioiSelling1, "IOA-P1", "Product 1", false)
 	w.product2 = insertCatalogue(t, db, ioiSelling2, "IOB-P2", "Product 2", false)
@@ -343,8 +345,8 @@ type ioiFee struct{}
 func (ioiFee) Price(context.Context, uint64, uint64, float64) (float64, error) { return 1_000, nil }
 
 // deliver pushes every event published since the last delivery to the subscriptions that consume it — liability's
-// ledger, inventory's release, settlement's order account, the supplier's Penjualan fold and the financial accounts'
-// team payment — through the app's own push routes.
+// ledger, inventory's release and its returns on the way, settlement's order account, the supplier's Penjualan fold and
+// the financial accounts' team payment — through the app's own push routes.
 func (w *ioiWorld) deliver(t *testing.T) {
 	t.Helper()
 
@@ -359,7 +361,11 @@ func (w *ioiWorld) deliver(t *testing.T) {
 			subs = []string{liability_service.OrderCancelledSubscription, inventory_service.InventoryOrderCancelledSubscription,
 				settlement_service.OrderCancelledSubscription, supplier_service.SalesCancelledSubscription}
 		case event.GetOrderReturnAccepted() != nil:
-			subs = []string{liability_service.OrderReturnAcceptedSubscription}
+			subs = []string{liability_service.OrderReturnAcceptedSubscription,
+				inventory_service.InventoryOrderReturnAcceptedSubscription}
+		case event.GetOrderStatusChanged() != nil:
+			// Inventory's returns on the way: a move into return marks one, return → lost ends it, the rest ACK.
+			subs = []string{inventory_service.InventoryOrderMovedSubscription}
 		case event.GetOrderShopChanged() != nil:
 			subs = []string{settlement_service.OrderShopChangedSubscription}
 		case event.GetLiabilityPaymentAccepted() != nil:

@@ -632,3 +632,35 @@ the mutation (Terima without the restock lock) leaves a restock SETTLED with a p
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_RestockResolution' -v ./backend/services/inventory_service/inventory_v1/
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_RestockRefund' -v ./backend/services/financial_account_service/financial_account_v1/
 ```
+
+## A return on the way kept from selling's events (2026-12-22)
+
+Backlog #517 ([analytic-gains-an-assets-category](../../../../docs/business/analytic/rpc_provide_decision.md#analytic-gains-an-assets-category)):
+inventory keeps one `inventory_ongoing_returns` row per order from two push subscriptions — the mark (a move into
+`return`, `inventory-order-moved`) and the end (the accept, `inventory-order-return-accepted`, or `return → lost`).
+
+| Handler | Locks, in order |
+| --- | --- |
+| `OrderStatusChanged` listener (`ongoing_return_listener.go`) — a move into `return`, or `return → lost` | **one row**: `inventory_ongoing_returns` by `order_id`, through ONE `INSERT … ON CONFLICT (order_id) DO UPDATE … WHERE <its column> IS NULL` — no other table, no transaction of its own; every other move takes no lock |
+| `OrderReturnAccepted` listener | the same one row, the same one statement |
+
+**No cycle possible.** Each delivery locks exactly one row of one table, in one autocommit statement, and holds nothing
+of selling's (the events come after selling committed). Two deliveries of one order meet on the primary key: the second
+insert waits on the first's uncommitted row, then takes the conflict path against what the first committed and fills
+only its own columns — the mark and the end are never lost to each other, and a redelivery writes nothing.
+
+| Claim | Proof |
+| --- | --- |
+| The mark and the accept at the same instant leave ONE row holding both | `TestRace_OngoingReturn_TheMarkAndTheAcceptAtOnce` — ×25 rounds, 0 failures |
+| The same mark twice at once: one row, the mark once, no error to NACK | `TestRace_OngoingReturn_TheSameMarkTwiceAtOnce` — ×25 rounds |
+| The same end twice at once before its mark, then the mark: one row, both | `TestRace_OngoingReturn_TheSameEndTwiceAtOnceBeforeItsMark` — ×25 rounds |
+| The second writer WAITS on the first's uncommitted row and keeps it, in both orders | `TestInterleave_OngoingReturn_TheSecondWaitsAndKeepsTheFirst` — `⏸ blocked, released on the other commit → ok`, mark first and accept first |
+
+Unit-tested beside them (`ongoing_return_listener_test.go`): the mark, the end by the accept and by `return → lost`,
+a redelivery of each writing no new row version (its `ctid` unchanged), an end before its mark, a move that is not a
+return writing nothing, a take of 0 kept as 0, no `occurred_at` acknowledged with nothing written, a database error
+returned.
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_OngoingReturn|TestInterleave_OngoingReturn' -v ./backend/services/inventory_service/inventory_v1/
+```

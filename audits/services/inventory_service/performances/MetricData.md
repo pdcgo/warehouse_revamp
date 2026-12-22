@@ -191,6 +191,58 @@ restock's few lines.
 
 ---
 
+## Ongoing stock — #517, 2026-12-22
+
+`metrics/inventory/ongoing` (Assets ▸ Ongoing Stock — [inventory_metric_ongoing.go](../../../../backend/services/inventory_service/inventory_v1/inventory_metric_ongoing.go)) reads no report: its
+positions come from the restocks, transfers and returns on the way themselves, ONE statement per read (a UNION ALL of
+five stretches). Measured by [`ongoing_metric_perf_test.go`](../../../../backend/services/inventory_service/inventory_v1/ongoing_metric_perf_test.go) `TestPerf_OngoingMetric` on top of this
+file's background, warm, 5 runs, medians, `warehouse_test` vacuumed:
+
+| table | rows | shape |
+| --- | --- | --- |
+| `restocks` / `restock_items` | 20 000 / 60 000 | a busy year, 30 sellers × 20 warehouses; 5 % of the last month's still on the way, 5 % cancelled, 5 % lost, 5 % lost then signed for and accepted |
+| `inventory_ongoing_returns` | 5 000 | one order take each (2 log rows), on the way 3–8 days |
+| `batch_logs` | ≈ 624 000 | 600 000 background order rows, so a take's rows are found by index among many |
+
+| read | queries | median |
+| --- | --- | --- |
+| data — seller, **a year by day (365 days)** | 1 | 20 ms |
+| data — warehouse, a year by day | 1 | 23 ms |
+| data — seller, the last 20 days · 12 months · 20 products | 1 | 15 · 18 · 11 ms |
+| data — root, headline, a year | 1 | 27 ms |
+| search — seller / warehouse, by product, a year, page of 20 | 1 | 14 / 13 ms |
+| search — seller, by day, a year | 1 | 20 ms |
+| search — root, by supplier, a year | 1 | 31 ms |
+| data — **root, a year by day** | 1 | **260–380 ms** (347 ms the last run) |
+| search — **root, by day, a year** | 1 | **337 ms** |
+
+**Built, not applied after the fact** — two choices the measurement made while the read was written:
+
+| first draft | as built | before → after |
+| --- | --- | --- |
+| a time group joined every edge to every row (`readTransit`'s shape) and counted `DISTINCT (kind, id)` per edge — root's year by day joined 77 000 rows to 365 edges (27.5 M comparisons) and sorted 500 000 rows on disk | a running sum: each stretch once, +1 on its start day and −1 on its end day, a window sum up to each edge — equal at every edge to the headline's rule (`TestOngoingMetric_ATimeGroupEqualsEachDaysHeadline`) | root a year by day 5.3 s → 0.35 s · root search by day 4.1 s → 0.34 s · seller a year by day 427 → 20 ms |
+| a transfer's seller read off its batch (`b.team_id`) | off the transfer (`t.team_id` — it owns every unit sent), so the reader reaches `warehouse_transfers`' own indexes; a fill's `key IN` no longer pushes a product list into a parallel scan of `batches` | seller, 20 products 60 → 11 ms |
+
+### Finding 3 — root's year by day reads every stretch of the year 🟡 open (the root scan)
+
+Root reads every team's (the root-scope rule), so its year by day reads every restock line, out-leg row and return
+take of the year — 77 000 rows, the restocks by a seq scan — and groups them into 28 000 stretches: ≈ 160 ms each half.
+No index serves it: the year IS the table. It is finding 2's shape on another source.
+
+→ Recommend: **leave it** (A), as finding 2 — root only, one statement, a third of a second. (B) group a restock's lines
+inside the restock branch for a time group (≈ a third fewer rows to convert and group — measure first). (C) a per-day
+ongoing fold — a rollup on every restock, transfer and return write: not without the owner.
+
+### Finding 4 — a seller's read walks the seller's whole restock history 🟡 open (not measured past a year)
+
+`restocks` has no index bounding a restock's END, so a seller's read takes every restock of the team (`restocks_team_idx`
+/ `restocks_warehouse_idx`) and drops those that ended before the window — at a year of data 666 restocks, 1 ms. It
+grows with the team's history, not with the window.
+
+→ Recommend: measure on a multi-year seed before adding anything; the candidate is a pure expression index
+`(team_id, LEAST(accepted_at, cancelled_at, lost_at))` (and its warehouse twin) — two more indexes on every restock
+write, so its write cost on create / cancel / lost / accept is measured beside the gain.
+
 ## Not measured
 
 - a production network and buffer size: here each round trip is ~0.5 ms (Docker on Windows) and shared buffers are
@@ -207,6 +259,8 @@ restock's few lines.
 
 - Finding 1 — leave it, or a monthly rollup folded on every stock write?
 - Finding 2 — leave root's year a scan, or a third index on the take's path?
+- Finding 3 — leave root's Ongoing stock year by day at ≈ 0.35 s, or a per-day ongoing fold?
+- Finding 4 — when the data passes a year, an index bounding a restock's end (with its write cost measured)?
 
 ---
 
@@ -217,3 +271,4 @@ restock's few lines.
 | 2026-11-12 | 1 255 ms (the first seed) | 126–132 ms (the first seed) | first probe — the movement reads 1.4–1.6 s on `(…, day)` indexes |
 | 2026-11-12 | 607 ms | 311–332 ms | `(…, day, change_type)` reader indexes (finding 0); the seed fixed so every warehouse and seller has every change type |
 | 2026-11-19 | — | Restock 445 → 377 ms (vacuumed, same seed) | #85: Restock reads ordered, lost on the way and the COD off its door rows (`00056`) — still 1 statement; door report +219 000 rows a year at the probe's volume (root 479 → 624 ms); nothing added |
+| 2026-12-22 | — | Ongoing stock: root a year by day 260–380 ms, root headline 27 ms | #517: Ongoing stock added — a running sum per edge (root 5.3 s as a join of edges to rows); seller and warehouse ≤ 23 ms (findings 3, 4) |

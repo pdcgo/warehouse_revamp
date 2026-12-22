@@ -4,7 +4,7 @@ import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/metric_ground";
 import { pastHalfYear } from "../shared/table_date";
-import { listLanded } from "../shared/pickers";
+import { pickRack } from "../shared/pickers";
 
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
 // section *receive*, givens 17–21 (when *accept transfer*). The givens name warehouse:all; each runs as ONE sample
@@ -426,11 +426,10 @@ async function acceptIt(page: Page, g: Leg, c: Count) {
   if (c.brokenNote) await writeProblemNote(page, "broken", pid, c.brokenNote);
   if (c.missingNote) await writeProblemNote(page, "missing", pid, c.missingNote);
 
-  // The good units onto the rack: the first placement row follows the good units, so only its rack is chosen.
+  // The good units onto the rack: the first placement row follows the good units, so only its rack is chosen — a
+  // checked pick (pickRack: under load a click can leave the list open with nothing chosen).
   const place = page.getByTestId(`accept-placement-${pid}-0`);
-  await listLanded(place.getByTestId(`rack-select-option-${c.rack}`));
-  await place.getByTestId("rack-select").click();
-  await place.getByTestId(`rack-select-option-${c.rack}`).click();
+  await pickRack(place, c.rack);
   await expect(page.getByTestId(`accept-placement-qty-${pid}-0`)).toHaveValue(String(good));
   await expect(page.getByTestId(`accept-balanced-${pid}`)).toHaveText(`${good} placed`);
 
