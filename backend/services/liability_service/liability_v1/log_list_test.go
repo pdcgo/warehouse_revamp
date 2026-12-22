@@ -375,6 +375,12 @@ func TestEntryList_ABadPeriodIsRefused(t *testing.T) {
 		if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeInvalidArgument {
 			t.Fatalf("from=%q to=%q: err = %v, want InvalidArgument", filter.GetFrom(), filter.GetTo(), err)
 		}
+
+		if filter.GetFrom() != "" && filter.GetTo() != "" {
+			wantRefusal(t, err, "list_period_inverted")
+		} else {
+			wantRefusal(t, err, "list_bad_date")
+		}
 	}
 
 	// One day — from equal to to — is a period, not an inverted one.

@@ -320,6 +320,9 @@ func TestReceiptCheck_TwoChecksRunAtOnceAndTheThirdIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("the third check: %v, want ResourceExhausted", err)
 	}
+	if refusalOf(t, err).GetChecksBusy().GetRunning() != 2 {
+		t.Fatalf("the third check: refusal %v, want checks_busy naming 2 running", refusalOf(t, err))
+	}
 	if got := reads.Load(); got != 2 {
 		t.Fatalf("the reader ran %d times, want 2 — a refused check must never reach it", got)
 	}

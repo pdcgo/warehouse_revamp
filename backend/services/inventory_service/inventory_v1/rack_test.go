@@ -96,6 +96,7 @@ func TestRack_DuplicateCodeRejected(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate code = %v, want AlreadyExists", connect.CodeOf(err))
 	}
+	wantCase(t, err, "rack_code_taken")
 }
 
 func TestRack_SearchByCodeOrName(t *testing.T) {
@@ -161,6 +162,7 @@ func TestRack_CrossWarehouseIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-warehouse update = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "rack_not_found")
 
 	_, err = svc.RackDelete(ctx, connect.NewRequest(&inventoryv1.RackDeleteRequest{
 		TeamId: 6, RackId: id,
@@ -168,6 +170,7 @@ func TestRack_CrossWarehouseIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-warehouse delete = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "rack_not_found")
 }
 
 // Delete is SOFT: the rack drops out of the list, and — the point of the partial unique index — its
@@ -208,6 +211,7 @@ func TestRack_SoftDeleteFreesTheCode(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("re-delete = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "rack_not_found")
 }
 
 // #138 — a shelf with goods on it cannot be deleted; empty it first.
@@ -232,6 +236,7 @@ func TestRack_DeleteRefusedWhileItHoldsStock(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("deleting a rack that holds stock = %v, want FailedPrecondition", code)
 	}
+	wantCase(t, err, "rack_holds_stock")
 
 	// The refusal left the rack alive — a rack half-deleted would be the worst of both.
 	var deleted bool
@@ -328,6 +333,7 @@ func TestRackStock_CrossWarehouseIsNotFoundNotEmpty(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeNotFound {
 		t.Fatalf("another warehouse's rack = %v, want NotFound", code)
 	}
+	wantCase(t, err, "rack_not_found")
 
 	_, err = svc.RackDetail(ctx, connect.NewRequest(&inventoryv1.RackDetailRequest{
 		TeamId: mine, RackId: theirRack,
@@ -335,6 +341,7 @@ func TestRackStock_CrossWarehouseIsNotFoundNotEmpty(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeNotFound {
 		t.Fatalf("RackDetail cross-warehouse = %v, want NotFound", code)
 	}
+	wantCase(t, err, "rack_not_found")
 }
 
 // #138 — the detail page's header.
@@ -372,4 +379,5 @@ func TestRackDetail_ReturnsTheRack(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeNotFound {
 		t.Fatalf("a deleted rack = %v, want NotFound", code)
 	}
+	wantCase(t, err, "rack_not_found")
 }

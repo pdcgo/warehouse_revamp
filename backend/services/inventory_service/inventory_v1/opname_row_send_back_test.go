@@ -30,6 +30,7 @@ func TestOpnameRowSendBack_ClearsTheRowAndItsDrafts(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("an uncounted row: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_not_counted")
 
 	f.countRow(t, opAni, s.GetId(), otKaosHitam, f.rakA, 3, 1)
 

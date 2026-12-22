@@ -124,44 +124,49 @@ func (s *Service) importStatement(ctx context.Context, in importRequest, sink *s
 	return nil
 }
 
-// checkShop is ShopAccessCheck, read as the importer's four refusals. The empty string is a pass.
+// checkShop is ShopAccessCheck, read as the importer's four refusals — checkShopRefusal's sentence, which the import
+// writes as its ERROR line. The empty string is a pass.
 func (s *Service) checkShop(ctx context.Context, in importRequest, uploader uint64) (ShopCheck, string) {
-	shop, refusal, _ := s.checkShopCode(ctx, in.teamID, in.shopID, in.platform, uploader)
+	shop, err := s.checkShopRefusal(ctx, in.teamID, in.shopID, in.platform, uploader)
+	if err != nil {
+		return shop, rpcMessage(err)
+	}
 
-	return shop, refusal
+	return shop, ""
 }
 
-// checkShopCode is checkShop with the connect code a unary call answers its refusal with — the sync's
-// (ShopeeWalletSync, ShopeeWalletSyncState): NotFound, Unavailable, PermissionDenied or FailedPrecondition.
-func (s *Service) checkShopCode(
+// checkShopRefusal is checkShop as the Connect error a unary call answers — the sync's and its state read's
+// (ShopeeWalletSync, ShopeeWalletSyncState, TiktokStatementSync, TiktokStatementSyncState): a typed refusal (NotFound,
+// FailedPrecondition — refusals.go) or a fault (Unavailable, PermissionDenied). nil is a pass.
+func (s *Service) checkShopRefusal(
 	ctx context.Context,
 	teamID, shopID uint64,
 	platform marketplacev1.Marketplace,
 	uploader uint64,
-) (ShopCheck, string, connect.Code) {
+) (ShopCheck, error) {
 	shop, err := s.shops.CheckShop(ctx, teamID, shopID, uploader)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
-			return ShopCheck{}, "This shop is not one of your team's shops — nothing was stored", connect.CodeNotFound
+			return ShopCheck{}, shopNotInTeam()
 		}
 
-		return ShopCheck{}, "The shop could not be checked — nothing was stored: " + rpcMessage(err), connect.CodeUnavailable
+		return ShopCheck{}, connect.NewError(connect.CodeUnavailable,
+			errors.New("The shop could not be checked — nothing was stored: "+rpcMessage(err)))
 	}
 
 	switch {
 	case !shop.HasAccess:
 		// a-write-needs-a-grant-or-a-manager
-		return shop, fmt.Sprintf("You have no access to %s — ask the team's owner or admin for it — nothing was stored", shop.Name),
-			connect.CodePermissionDenied
+		return shop, connect.NewError(connect.CodePermissionDenied,
+			fmt.Errorf("You have no access to %s — ask the team's owner or admin for it — nothing was stored", shop.Name))
 	case shop.Marketplace != platform:
-		return shop, fmt.Sprintf("%s is not a %s shop — nothing was stored", shop.Name, platformName(platform)),
-			connect.CodeFailedPrecondition
+		return shop, shopWrongMarketplace(shop, platform)
 	case shop.PrimaryUserID == 0:
 		// a-shop-with-no-primary-cs-cannot-import — the owner's words, the shop's name in front.
-		return shop, fmt.Sprintf("%s has no primary CS — choose a primary CS first", shop.Name), connect.CodeFailedPrecondition
+		return shop, shopNoPrimaryCs(shop)
 	}
 
-	return shop, "", connect.CodeUnknown
+	return shop, nil
 }
 
 // runStatement is the import's detached half: read, resolve every ref, check the file, post every line.

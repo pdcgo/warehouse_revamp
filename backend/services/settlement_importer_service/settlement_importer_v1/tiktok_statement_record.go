@@ -1,12 +1,9 @@
 package settlement_importer_v1
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"time"
-
-	"connectrpc.com/connect"
 
 	settlement_importerv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_excel_readers"
@@ -155,13 +152,11 @@ func tiktokStatementStateRowsOf(in []*settlement_importerv1.TiktokStatementSyncS
 func tiktokStatementRefusal(rows []tiktokStatementRow, withMoney bool) error {
 	for _, row := range rows {
 		if row.status != tiktokStatementSettled {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(
-				"row %s is not settled (settlement_status %d) — only a settled row syncs; nothing was synced", row.id, row.status))
+			return rowNotSettled(row)
 		}
 
 		if withMoney && row.tradeType == tiktokTradeOrder && row.commission == nil {
-			return connect.NewError(connect.CodeInvalidArgument, errors.New(
-				"order row "+row.id+" came without its affiliate_commission — read its detail and sync it again; nothing was synced"))
+			return rowWithoutCommission(row)
 		}
 	}
 

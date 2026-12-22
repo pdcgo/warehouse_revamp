@@ -46,9 +46,9 @@ func (s *Service) TiktokStatementSync(
 	}
 
 	// 1 · THE SHOP CHECK — the import's own (the-shop-is-checked-before-the-file-is-stored).
-	shop, refusal, code := s.checkShopCode(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_TIKTOK, uploader)
-	if refusal != "" {
-		return nil, connect.NewError(code, errors.New(refusal))
+	shop, err := s.checkShopRefusal(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_TIKTOK, uploader)
+	if err != nil {
+		return nil, err
 	}
 
 	// 2 · THE FILE LINE, AND THE ORDERS — one read, one call.

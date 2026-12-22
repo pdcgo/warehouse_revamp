@@ -523,6 +523,8 @@ func TestSupplierProductList_RefusalsAndUnansweredSeams(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("supplier %d: err = %v, want NotFound", id, err)
 		}
+
+		wantRefusal(t, err, "supplier_not_found")
 	}
 
 	sumber := insertSupplier(t, tab.db, sellingA, "PT Sumber Makmur")

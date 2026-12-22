@@ -5,8 +5,6 @@ import (
 	"net/url"
 	"strings"
 	"unicode"
-
-	"connectrpc.com/connect"
 )
 
 // THE COURIER'S TRACKING LINK — root's link to the courier's own tracking page, `{resi}` where the number goes
@@ -61,14 +59,27 @@ func trackingURLProblem(link string) error {
 	return nil
 }
 
-// checkTrackingURL trims the link a write sends and answers what to store, or INVALID_ARGUMENT naming the reason.
+// checkTrackingURL trims the link a write sends and answers what to store, or INVALID_ARGUMENT naming the reason —
+// one ShipmentServiceError case per reason trackingURLProblem gives.
 func checkTrackingURL(raw string) (string, error) {
 	link := strings.TrimSpace(raw)
 
 	err := trackingURLProblem(link)
 	if err != nil {
-		return "", connect.NewError(connect.CodeInvalidArgument, err)
+		return "", trackingURLRefusal(err)
 	}
 
 	return link, nil
+}
+
+// trackingURLRefusal is the typed refusal for one of trackingURLProblem's reasons.
+func trackingURLRefusal(problem error) error {
+	switch {
+	case errors.Is(problem, errTrackingNotHTTPS):
+		return trackingURLNotHTTPS()
+	case errors.Is(problem, errTrackingNoResi):
+		return trackingURLNoResi()
+	default:
+		return trackingURLNotWebAddress()
+	}
 }

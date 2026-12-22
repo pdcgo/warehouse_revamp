@@ -2,7 +2,6 @@ package settlement_importer_v1
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -24,9 +23,9 @@ func (s *Service) ShopeeWalletSyncState(
 ) (*connect.Response[settlement_importerv1.ShopeeWalletSyncStateResponse], error) {
 	msg := req.Msg
 
-	shop, refusal, code := s.checkShopCode(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_SHOPEE, uploaderFrom(ctx))
-	if refusal != "" {
-		return nil, connect.NewError(code, errors.New(refusal))
+	shop, err := s.checkShopRefusal(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_SHOPEE, uploaderFrom(ctx))
+	if err != nil {
+		return nil, err
 	}
 
 	fileLine, err := s.fileLineAt(ctx, shopeeDateLine, msg.GetTeamId(), shop.ID)

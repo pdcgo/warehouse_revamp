@@ -694,6 +694,8 @@ func TestAccountAcceptance_16_CreateNumberOfAnotherTeam(t *testing.T) {
 			t.Fatalf("refused %v, want already exists", err)
 		}
 
+		wantRefusal(t, err, "account_number_recorded")
+
 		// The message says why: one real account is recorded once (a-real-account-is-recorded-once).
 		if !strings.Contains(err.Error(), "one real account") {
 			t.Fatalf("refused with %q, want the message to say one real account is recorded once", err)
@@ -717,6 +719,8 @@ func TestAccountAcceptance_17_CreateNameInUse(t *testing.T) {
 		if connectCode(t, err) != connect.CodeAlreadyExists {
 			t.Fatalf("refused %v, want already exists", err)
 		}
+
+		wantRefusal(t, err, "account_name_taken")
 	})
 }
 
@@ -843,6 +847,8 @@ func TestAccountAcceptance_28_ArchiveRefusedAboveZero(t *testing.T) {
 		if connectCode(t, err) != connect.CodeFailedPrecondition {
 			t.Fatalf("refused %v, want failed precondition", err)
 		}
+
+		wantRefusal(t, err, "account_holds_money")
 	})
 }
 

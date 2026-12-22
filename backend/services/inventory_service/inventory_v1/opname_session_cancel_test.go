@@ -47,6 +47,7 @@ func TestOpnameSessionCancel_ReleasesAndPostsNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("cancel twice: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_not_active")
 }
 
 // A CANCELLED COUNT SETTLES NOTHING (a-count-settles-the-found-it-counted): it posts nothing, so a found request waiting

@@ -229,14 +229,17 @@ func TestCustomShipmentMissingReport_OnlyTheShippingWarehouseOnlyWhileRequested(
 
 	_, err := f.missingReport(otMelati, cs.GetId(), "", line)
 	wantCode(t, err, connect.CodeNotFound, "noted by the owning team")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.missingReport(wtB, cs.GetId(), "", line)
 	wantCode(t, err, connect.CodeNotFound, "noted by another warehouse")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	f.mustPick(t, cs.GetId())
 
 	_, err = f.missingReport(wtA, cs.GetId(), "", line)
 	wantCode(t, err, connect.CodeFailedPrecondition, "noted once picked")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	_, err = f.handover(wtA, cs.GetId(), nil, "")
 	if err != nil {
@@ -245,6 +248,7 @@ func TestCustomShipmentMissingReport_OnlyTheShippingWarehouseOnlyWhileRequested(
 
 	_, err = f.missingReport(wtA, cs.GetId(), "", line)
 	wantCode(t, err, connect.CodeFailedPrecondition, "noted once handed over")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	cancelled := f.mustCreate(t, csSample("k-2", csProduct(wtKaosPolos, 1)))
 
@@ -255,6 +259,7 @@ func TestCustomShipmentMissingReport_OnlyTheShippingWarehouseOnlyWhileRequested(
 
 	_, err = f.missingReport(wtA, cancelled.GetId(), "", missingLine(csItemOf(t, cancelled, wtKaosPolos).GetId(), f.rakB, 1))
 	wantCode(t, err, connect.CodeFailedPrecondition, "noted once cancelled")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	for _, id := range []uint64{cs.GetId(), cancelled.GetId()} {
 		if _, lines := f.countLogs(t, id); lines != 0 {
@@ -406,6 +411,7 @@ func TestCustomShipmentMissingReport_NamedReshipUnitsAreNotOfferedAgain(t *testi
 
 	_, err = f.create(f.csReship("r-2", csRestockLine(f.line[csWidget], 2)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "a reship of the 2 Widgets noted gone")
+	wantCase(t, err, "reship_short")
 
 	f.mustCreate(t, f.csReship("r-3", csRestockLine(f.line[csWidget], 1)))
 

@@ -210,6 +210,7 @@ func TestCustomShipmentReshipOptions_OffersWhatCreateAccepts(t *testing.T) {
 
 		_, err := f.create(f.csReship("over-"+itoa(uint64(i)), csRestockLine(line.GetRestockItemId(), free+1)))
 		wantCode(t, err, connect.CodeFailedPrecondition, "one unit over what is offered on line "+itoa(line.GetRestockItemId()))
+		wantCase(t, err, "reship_short")
 
 		f.mustCreate(t, f.csReship("all-"+itoa(uint64(i)), csRestockLine(line.GetRestockItemId(), free)))
 	}

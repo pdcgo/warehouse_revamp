@@ -237,6 +237,8 @@ func TestSupplierProductExport_Scope(t *testing.T) {
 		t.Fatalf("a deleted supplier: err %v, stored %d bytes — want NotFound and no file", err, len(store.content))
 	}
 
+	wantRefusal(t, err, "supplier_not_found")
+
 	assertExportPolicy(t, "warehouse.supplier.v1.SupplierProductExportRequest",
 		"warehouse.supplier.v1.SupplierChannelService.SupplierProductExport")
 

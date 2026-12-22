@@ -9,6 +9,7 @@ import (
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	productv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 )
 
 // ProductFact is what inventory needs to know about a product it is asked to stock, take or transfer: who owns it, the
@@ -190,7 +191,7 @@ func (s *Service) ownProductsOnly(ctx context.Context, teamID uint64, items []*i
 	for _, id := range ids {
 		fact, ok := facts[id]
 		if !ok || fact.TeamID != teamID {
-			return fmt.Errorf("%w: product %d", errRestockProductNotOwned, id)
+			return &inventory_mutations.NamedError{Err: fmt.Errorf("%w: product %d", errRestockProductNotOwned, id), ProductID: id}
 		}
 	}
 

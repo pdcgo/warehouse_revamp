@@ -51,6 +51,7 @@ import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { type ExpenseFixture, FIRST_NEW_EXPENSE_ID, expenseFixtures } from "./expenseFixtures";
 import { activeAccountRefusal, onCapitalRecordedForStory } from "./financialAccountStub";
 import { teams } from "./fixtures";
+import { expenseRefusal } from "./refusalStub";
 import { sessionScenario } from "./sessionScenario";
 import { SELF_ID } from "./userStub";
 
@@ -218,6 +219,34 @@ function mayWrite() {
 
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
 
+/**
+ * The paying account's refusal as expense_service sends it (paying_accounts.go): activeAccountRefusal's sentence — the
+ * server's own words — and its case, read off that sentence's three shapes: another team's or no account, an archived
+ * one, the `unknown` one with no bank named yet (the case carries its name).
+ */
+function payingAccountRefusal(teamId: bigint, accountId: bigint): ConnectError | null {
+  const sentence = activeAccountRefusal(teamId, accountId);
+  if (sentence === null) return null;
+
+  const archived = sentence.indexOf(" is archived — ");
+  if (archived > 0) {
+    return expenseRefusal(sentence, Code.FailedPrecondition, {
+      case: "accountArchived",
+      value: { accountId, accountName: sentence.slice(0, archived) },
+    });
+  }
+
+  const noBank = sentence.indexOf(" has no bank named yet — ");
+  if (noBank > 0) {
+    return expenseRefusal(sentence, Code.FailedPrecondition, {
+      case: "accountHasNoBank",
+      value: { accountId, accountName: sentence.slice(0, noBank) },
+    });
+  }
+
+  return expenseRefusal(sentence, Code.FailedPrecondition, { case: "accountNotFound", value: {} });
+}
+
 /** What an expense counts for after every adjustment of it; 0 on an adjustment. */
 function netOf(r: ExpenseFixture): number {
   if (r.adjustsExpenseId !== 0n) return 0;
@@ -348,32 +377,57 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     if (req.teamId === 0n) throw invalid("team_id: value must be greater than 0");
     if (req.kind === ExpenseKind.STOCK_LOSS) throw invalid("kind: stock loss is recorded by inventory, not typed");
     if (!(req.amount > 0)) throw invalid("amount: value must be greater than 0");
-    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(req.occurredAt)) throw invalid("a date must be YYYY-MM-DD");
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(req.occurredAt)) {
+      throw expenseRefusal("a date must be YYYY-MM-DD", Code.InvalidArgument, { case: "badDate", value: {} });
+    }
     if ([...req.note].length > 500) throw invalid("note: value length must be at most 500 characters");
     if (req.financeAccountId === 0n) throw invalid("finance_account_id: value must be greater than 0");
     // The service's own rules (expense_create.go): the type and its group, what a warehouse may record, the
-    // marketplace-ads-only shop (optional there), then the account that paid — any active one, for every type.
+    // marketplace-ads-only shop (optional there), then the account that paid — any active one, for every type. Each
+    // refuses as the service does (refusals.go): its code, its English sentence, its case.
     const def = typeDef(req.type);
-    if (!def) throw invalid("an expense needs its type — pick one under its group");
-    if (req.kind !== ExpenseKind.UNSPECIFIED && req.kind !== def.group) throw invalid("the kind is not the type's group");
+    if (!def) throw expenseRefusal("type: an expense names its type", Code.InvalidArgument, { case: "noType", value: {} });
+    if (req.kind !== ExpenseKind.UNSPECIFIED && req.kind !== def.group) {
+      throw expenseRefusal("kind: the type sits under another group", Code.InvalidArgument, {
+        case: "typeNotInGroup",
+        value: {},
+      });
+    }
     if (teams.find((team) => team.id === req.teamId)?.type === TeamType.WAREHOUSE) {
-      if (def.group === ExpenseKind.ADS) throw invalid("a warehouse records no ads expense — it sells nothing and has no shops");
+      if (def.group === ExpenseKind.ADS) {
+        throw expenseRefusal("a warehouse records no ads expense — it sells nothing and has no shops", Code.InvalidArgument, {
+          case: "warehouseRecordsNoAds",
+          value: {},
+        });
+      }
       if (def.capital) {
-        throw invalid("a warehouse records Prive and Setoran modal on its account page, as Setor / Tarik Modal — not on Biaya");
+        throw expenseRefusal(
+          "a warehouse records Prive and Setoran modal on its account page, as Setor / Tarik Modal — not on Biaya",
+          Code.InvalidArgument,
+          { case: "warehouseCapitalOnAccountPage", value: {} },
+        );
       }
     } else if (req.teamId === ROOT_TEAM_ID) {
       if (def.group === ExpenseKind.ADS) {
-        throw invalid("only a selling team records an ads expense — this team sells nothing and has no shops");
+        throw expenseRefusal(
+          "only a selling team records an ads expense — this team sells nothing and has no shops",
+          Code.InvalidArgument,
+          { case: "onlySellingRecordsAds", value: {} },
+        );
       }
       if (def.capital) {
-        throw invalid(
+        throw expenseRefusal(
           "only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page",
+          Code.InvalidArgument,
+          { case: "onlySellingRecordsCapital", value: {} },
         );
       }
     }
-    if (!def.namesShop && req.shopId !== 0n) throw invalid("only a marketplace ads expense names a shop");
-    const refused = activeAccountRefusal(req.teamId, req.financeAccountId);
-    if (refused !== null) throw new ConnectError(refused, Code.FailedPrecondition);
+    if (!def.namesShop && req.shopId !== 0n) {
+      throw expenseRefusal("only an ads expense names a shop", Code.InvalidArgument, { case: "shopIsForAdsOnly", value: {} });
+    }
+    const refused = payingAccountRefusal(req.teamId, req.financeAccountId);
+    if (refused !== null) throw refused;
 
     expenseScenario.lastCreate = {
       teamId: req.teamId,
@@ -414,19 +468,28 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     mayWrite();
     if (req.teamId === 0n) throw invalid("team_id: value must be greater than 0");
     if (req.expenseId === 0n) throw invalid("expense_id: value must be greater than 0");
-    if (req.amount === 0) throw invalid("a correction of 0 corrects nothing");
+    if (req.amount === 0) {
+      throw expenseRefusal("a correction of 0 corrects nothing", Code.InvalidArgument, { case: "zeroCorrection", value: {} });
+    }
     if ([...req.note].length > 500) throw invalid("note: value length must be at most 500 characters");
 
     expenseScenario.lastAdjust = { teamId: req.teamId, expenseId: req.expenseId, amount: req.amount, note: req.note };
 
     // The team clause IS the scope check — another team's expense is NotFound, never PermissionDenied.
     const expense = rows.find((r) => r.id === req.expenseId && r.teamId === req.teamId);
-    if (!expense) throw new ConnectError("cost not found", Code.NotFound);
+    if (!expense) throw expenseRefusal("cost not found", Code.NotFound, { case: "expenseNotFound", value: {} });
     if (expense.adjustsExpenseId !== 0n) {
-      throw new ConnectError("an adjustment corrects an expense, never another adjustment", Code.FailedPrecondition);
+      throw expenseRefusal("an adjustment corrects an expense, never another adjustment", Code.FailedPrecondition, {
+        case: "adjustsAnAdjustment",
+        value: { expenseId: expense.id },
+      });
     }
     if (netOf(expense) + req.amount < 0) {
-      throw new ConnectError("the correction would take the expense below 0", Code.FailedPrecondition);
+      // The case carries what the expense counts for now — the most a correction can take off.
+      throw expenseRefusal("the correction would take the expense below 0", Code.FailedPrecondition, {
+        case: "belowZero",
+        value: { expenseId: expense.id, counted: netOf(expense) },
+      });
     }
 
     const adjustment: ExpenseFixture = {

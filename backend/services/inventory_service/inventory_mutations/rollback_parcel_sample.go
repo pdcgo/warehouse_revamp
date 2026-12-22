@@ -40,8 +40,11 @@ func RollbackParcelSample(tx *gorm.DB, shipmentID, actorID uint64) (bool, error)
 
 	if parcel.Kind != models.CustomShipmentSample || parcel.Status != models.CustomShipmentRequested ||
 		parcel.TransactionID == nil {
-		return false, fmt.Errorf("%w: custom shipment %d is a %s, %s", ErrNotARequestedParcelSample, parcel.ID, parcel.Kind,
-			parcel.Status)
+		return false, &NamedError{
+			Err: fmt.Errorf("%w: custom shipment %d is a %s, %s", ErrNotARequestedParcelSample, parcel.ID, parcel.Kind,
+				parcel.Status),
+			Facts: ParcelSampleFacts{ShipmentID: parcel.ID, Kind: parcel.Kind, Status: parcel.Status},
+		}
 	}
 
 	var t models.InventoryTransaction
@@ -60,8 +63,14 @@ func RollbackParcelSample(tx *gorm.DB, shipmentID, actorID uint64) (bool, error)
 
 	// The parcel's own take, of its own team in its own warehouse — anything else is not this parcel's to undo.
 	if t.TxType != models.TxSample || t.TeamID != parcel.TeamID || t.WarehouseID != parcel.WarehouseID {
-		return false, fmt.Errorf("%w: transaction %d is a %s of team %d at %d", ErrNotARequestedParcelSample, t.ID, t.TxType,
-			t.TeamID, t.WarehouseID)
+		return false, &NamedError{
+			Err: fmt.Errorf("%w: transaction %d is a %s of team %d at %d", ErrNotARequestedParcelSample, t.ID, t.TxType,
+				t.TeamID, t.WarehouseID),
+			Facts: ParcelSampleFacts{
+				ShipmentID: parcel.ID, Kind: parcel.Kind, Status: parcel.Status,
+				TransactionID: t.ID, TeamID: t.TeamID, WarehouseID: t.WarehouseID,
+			},
+		}
 	}
 
 	err = reverseTake(tx, t, actorID)

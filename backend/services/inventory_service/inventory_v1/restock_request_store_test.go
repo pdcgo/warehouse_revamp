@@ -117,4 +117,5 @@ func TestRestockRequestUpdate_KeepsAStoreDeletedSince(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("re-pointing the line at a deleted store = %v, want NotFound", err)
 	}
+	wantCase(t, err, "store_not_found")
 }

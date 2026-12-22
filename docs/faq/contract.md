@@ -188,6 +188,12 @@ list in the change that converts its last refusal. `go test ./backend/pkgs/san_r
 refusal another sweep card owns sits in the guard's `exempt` list (its file and function → that card); an exemption
 that matches no bare refusal fails, so the card that types the site drops its line.
 
+**Passing one on.** An error a service relays from another service it called in-process keeps the ORIGIN's code and
+its `<Service>Error`, so the screen says the origin's case. With nothing of its own to add (financial_report reading
+its sources), send it through [`san_refusal.PassOn`](../../backend/pkgs/san_refusal/refusal.go) — no case of its own; a
+`connect.NewError(connect.CodeOf(err), …)` fails the guard. The request checks inside a GENERATED metric read
+(`<service>v1metric`, through `san_metric`) keep the package's own sentences (the decision's ⚠ line, (2)).
+
 **4. The frontend** — [`rpcError`](../../frontend/src/api/rpcError.ts) asks the readers in
 [`api/serviceError/`](../../frontend/src/api/serviceError/index.ts): each finds its service's wrapper
 (`findDetails(<Service>ErrorSchema)`) and says the case with an exhaustive `switch` ending in

@@ -54,7 +54,7 @@ func (s *Service) FoundRequestCreate(
 	}
 
 	if msg.GetQuantity() <= 0 || productID == 0 || rackID == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errFoundArgs)
+		return nil, foundArgs(errFoundArgs)
 	}
 
 	facts, err := s.products.Facts(ctx, warehouseID, []uint64{productID})
@@ -109,7 +109,7 @@ func (s *Service) FoundRequestCreate(
 		}
 
 		if !stocked {
-			return &neverStockedHereError{product: foundProductLabel(fact, productID), teamID: fact.TeamID}
+			return &neverStockedHereError{productID: productID, product: foundProductLabel(fact, productID), teamID: fact.TeamID}
 		}
 
 		if order == nil {
@@ -199,7 +199,7 @@ func (s *Service) foundOrderOf(
 	}
 
 	if order.TakeTransactionID == 0 {
-		return nil, fmt.Errorf("%w: order #%d", errFoundOrderNoTake, orderID)
+		return nil, &inventory_mutations.NamedError{Err: fmt.Errorf("%w: order #%d", errFoundOrderNoTake, orderID), OrderID: orderID}
 	}
 
 	return &order, nil

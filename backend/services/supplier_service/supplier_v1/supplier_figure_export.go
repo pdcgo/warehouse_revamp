@@ -52,7 +52,7 @@ func (s *Service) SupplierFigureExport(
 
 	// The tab is ONE supplier's: a file of every supplier is the Supplier Report's (SupplierReportExport).
 	if scope.supplierID == 0 {
-		return invalid("the Statistik tab is one supplier's — a supplier filter is required")
+		return figureExportNeedsSupplier()
 	}
 
 	progress := san_export.NewProgress(func(message string, done, total int64) error {
@@ -69,7 +69,7 @@ func (s *Service) SupplierFigureExport(
 	case analytic_basev1.GroupType_GROUP_TYPE_DAILY, analytic_basev1.GroupType_GROUP_TYPE_MONTHLY,
 		analytic_basev1.GroupType_GROUP_TYPE_YEARLY, analytic_basev1.GroupType_GROUP_TYPE_PRODUCT:
 	default:
-		return invalid("the Statistik tab is Per Periode (a day, month or year) or Per Produk, not %s", msg.GetGroupBy())
+		return figureExportGroup(msg.GetGroupBy())
 	}
 
 	prefix := "statistik-pemasok-per-periode"

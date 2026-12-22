@@ -71,6 +71,44 @@ func cnNamed(t *testing.T, what string, msg string) {
 	}
 }
 
+// cnCaseNamed reads the typed case of a count-lock refusal (#527): who started the count — `name`, the display name
+// the interceptor filled, empty when it could not be read — and the starter's id, the count, the rack and the product
+// its sentence names.
+func cnCaseNamed(t *testing.T, what string, err error, name string) {
+	t.Helper()
+
+	refusal := refusalOf(t, err)
+	var by string
+	var byID, session uint64
+	var rack, product string
+
+	switch {
+	case refusal.GetStockOnOpname() != nil:
+		c := refusal.GetStockOnOpname()
+		by, byID, session, rack, product = c.GetStartedBy(), c.GetStartedById(), c.GetCountingSessionId(), c.GetRackCode(), c.GetProductName()
+	case refusal.GetRackOnOpname() != nil:
+		c := refusal.GetRackOnOpname()
+		by, byID, session, rack, product = c.GetStartedBy(), c.GetStartedById(), c.GetCountingSessionId(), c.GetRackCode(), "-"
+	case refusal.GetOpnameActiveExists() != nil:
+		c := refusal.GetOpnameActiveExists()
+		by, byID, session, rack, product = c.GetStartedBy(), c.GetStartedById(), c.GetCountingSessionId(), "-", "-"
+	case refusal.GetOrderTransactionRefused() != nil:
+		c := refusal.GetOrderTransactionRefused()
+		if c.GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_BEING_COUNTED ||
+			len(c.GetLines()) != 1 || c.GetLines()[0].GetCountingSessionId() == 0 {
+			t.Errorf("%s: %v — want BEING_COUNTED naming the count on its line", what, c)
+		}
+
+		return
+	default:
+		t.Fatalf("%s: %v — want a count-lock case", what, refusal)
+	}
+
+	if by != name || byID != opBudi || session == 0 || rack == "" || product == "" {
+		t.Errorf("%s: %v — want started by %q (user %d), the count, the rack and the product", what, refusal, name, opBudi)
+	}
+}
+
 func TestCountRefusal_NamesWhoStartedTheCount(t *testing.T) {
 	f := opnameStocked(t)
 	svc := cnService(f, map[uint64]string{opBudi: cnBudi})
@@ -101,8 +139,10 @@ func TestCountRefusal_NamesWhoStartedTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("deleting Rak A under the count: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "rack_on_opname")
 
 	cnNamed(t, "deleting Rak A", err.Error())
+	cnCaseNamed(t, "deleting Rak A", err, cnBudi)
 
 	_, err = racks.RackMove(context.Background(), connect.NewRequest(&inventoryv1.RackMoveRequest{
 		TeamId: otWarehouse, FromRackId: f.rakA,
@@ -111,16 +151,20 @@ func TestCountRefusal_NamesWhoStartedTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a move off Rak A under the count: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	cnNamed(t, "a move off Rak A", err.Error())
+	cnCaseNamed(t, "a move off Rak A", err, cnBudi)
 
 	// THE ORDER'S TAKE — in process; every free unit is under the count, so the take is refused line by line.
 	_, err = orderKaosHitam(f, "K-named-2", 5)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a take the free racks cannot fill: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "order_transaction_refused")
 
 	cnNamed(t, "the order's take", err.Error())
+	cnCaseNamed(t, "the order's take", err, cnBudi)
 
 	// THE RETURN ACCEPT — in process; the parcel's unit put away onto the rack the count holds.
 	_, err = svc.OrderTransactionReturn(ctxUser(rtCrew), connect.NewRequest(&inventoryv1.OrderTransactionReturnRequest{
@@ -130,8 +174,10 @@ func TestCountRefusal_NamesWhoStartedTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a return onto Rak A under the count: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	cnNamed(t, "the return accept", err.Error())
+	cnCaseNamed(t, "the return accept", err, cnBudi)
 
 	// A SECOND COUNT WHILE THIS ONE IS ACTIVE — the session row's own refusal.
 	_, err = svc.OpnameSessionCreate(opAdmin(opBudi), connect.NewRequest(&inventoryv1.OpnameSessionCreateRequest{
@@ -140,8 +186,10 @@ func TestCountRefusal_NamesWhoStartedTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a second count: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_active_exists")
 
 	cnNamed(t, "a second count", err.Error())
+	cnCaseNamed(t, "a second count", err, cnBudi)
 }
 
 // A NAME THAT CANNOT BE READ LEAVES THE USER ID — no user read wired, or one that knows nobody: the refusal still names
@@ -186,6 +234,8 @@ func TestCountRefusal_WithNoNameNamesTheUserID(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "started by user #43 at ") {
 				t.Errorf("deleting Rak A: %v — want FailedPrecondition naming the user id", err)
 			}
+			wantCase(t, err, "rack_on_opname")
+			cnCaseNamed(t, "deleting Rak A", err, "")
 		})
 	}
 }

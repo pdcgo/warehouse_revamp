@@ -74,6 +74,7 @@ func TestFoundRequestCreate_ACountedRackIsRefusedNamingTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "count #") {
 		t.Fatalf("a report on a counted rack: err = %v, want FailedPrecondition naming the count", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	// Rak C has no Kaos Hitam row, so the product count does not hold it.
 	f.mustReport(t, opStaff(opAni), otKaosHitam, f.rakC, 1)
@@ -93,6 +94,7 @@ func TestFoundRequestCreate_NeverStockedHereIsRefusedEmptiedIsNot(t *testing.T) 
 		!strings.Contains(err.Error(), "bring it in by restock") {
 		t.Fatalf("a never-stocked product: err = %v, want FailedPrecondition naming it", err)
 	}
+	wantCase(t, err, "found_never_stocked_here")
 
 	// Every Kaos Polos lost: its batch is at 0, and still its price.
 	polos := batchesOf(t, f, otKaosPolos)[0]
@@ -114,14 +116,17 @@ func TestFoundRequestCreate_RefusesWhatIsNotHere(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("another warehouse's rack: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "rack_not_found")
 
 	_, err = f.report(opStaff(opAni), 999999, f.rakA, 1, "")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown product: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "found_product_not_found")
 
 	_, err = f.report(opStaff(opAni), otKaosHitam, f.rakA, 0, "")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("zero units: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "found_args")
 }

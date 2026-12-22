@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_refusal"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -74,20 +75,17 @@ func (s *Service) refuseUsedKey(ctx context.Context, key string) error {
 	return nil
 }
 
-// keyUsed is the refusal of a used key — AlreadyExists carrying inventory's OrderTransactionRefusal with KEY_USED and
-// no lines (⚠ awaits the owner, #10 Q9 — built as recommended): the same detail the take answers a used key with, so
-// the order form shows its one *key already used* message whichever service refused.
+// keyUsed is the refusal of a used key — AlreadyExists carrying inventory's InventoryServiceError, its case
+// order_transaction_refused with KEY_USED and no lines (a-used-key-reads-as-inventorys-refusal): the same detail the
+// take answers a used key with, so the order form shows its one *key already used* message whichever service refused.
 func keyUsed() error {
-	err := connect.NewError(connect.CodeAlreadyExists, errOrderKeyUsed)
-
-	detail, detailErr := connect.NewErrorDetail(&inventoryv1.OrderTransactionRefusal{
-		Reason: inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED,
+	return san_refusal.New(connect.CodeAlreadyExists, errOrderKeyUsed, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_OrderTransactionRefused{
+			OrderTransactionRefused: &inventoryv1.OrderTransactionRefusedError{
+				Reason: inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED,
+			},
+		},
 	})
-	if detailErr == nil {
-		err.AddDetail(detail)
-	}
-
-	return err
 }
 
 // isUniqueViolation detects a duplicate key in BOTH forms — GORM opened with TranslateError turns the driver's 23505

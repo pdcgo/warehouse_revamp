@@ -128,6 +128,7 @@ func TestRestockReceiptPhoto_AnotherWarehouseIsRefused(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("%s: err = %v, want NotFound", name, err)
 		}
+		wantCase(t, err, "restock_not_found")
 	}
 
 	if len(linker.asked) != 0 {
@@ -149,6 +150,7 @@ func TestRestockReceiptPhoto_NoPhotoIsSaid(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || res != nil {
 			t.Fatalf("%s: %v, %v — want FailedPrecondition", name, res, err)
 		}
+		wantCase(t, err, "restock_no_label_photo")
 
 		var cerr *connect.Error
 		if !errors.As(err, &cerr) || cerr.Message() != "this restock has no label photo" {

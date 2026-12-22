@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package warehouse.liability.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1;liabilityv1";
+
+// HOW liability_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from LiabilityService, LiabilityPaymentService or LiabilityTermsService — answers
+// with its Connect code as before AND one LiabilityServiceError as the error's detail, set by liability_v1/refusals.go —
+// one helper per case. The frontend says the case in id / en from `serviceError.liability.<case>`
+// (frontend/src/api/serviceError/liability.ts); the error's own message stays the English sentence, for logs and for a
+// reader that does not know the case. A case carries the facts its sentence uses.
+//
+// ⛔ Not typed here: the Hutang & Piutang METRICS' request-shape refusals (LiabilityAnalyticService) — they are written
+// by the generated metric code (san_metric.Invalidf), not by this service, and stay the server's text until the metric
+// generator types them.
+message LiabilityServiceError {
+  oneof err {
+    // ── a pair of teams (LiabilityPaymentRecord, LiabilityPaymentRequestSend, LiabilityTermsSet) ──
+    SameTeamError same_team = 1;
+
+    // ── payments (LiabilityPaymentRecord, LiabilityPaymentConfirm, LiabilityPaymentReject, LiabilityPaymentCancel,
+    // LiabilityPaymentRequestSend) ──
+    AccountNotUsableError account_not_usable = 2;
+    PaymentNotPositiveError payment_not_positive = 3;
+    NothingToPayError nothing_to_pay = 4;
+    NothingOwedError nothing_owed = 5;
+    PaymentNotFoundError payment_not_found = 6;
+    PaymentNotConfirmableError payment_not_confirmable = 7;
+    PaymentNotRejectableError payment_not_rejectable = 8;
+    PaymentNotCancellableError payment_not_cancellable = 9;
+    PaymentAlreadyPostedError payment_already_posted = 10;
+
+    // ── the lists' date filters (LiabilityLogList, LiabilityPaymentList, LiabilityTermsHistoryList) ──
+    ListBadDateError list_bad_date = 11;
+    ListPeriodInvertedError list_period_inverted = 12;
+
+    // ── a day, and the series by day, month or year (LiabilityPositionAsOf, LiabilityDaily) ──
+    BadDateError bad_date = 13;
+    PeriodRequiredError period_required = 14;
+    PeriodInvertedError period_inverted = 15;
+    PeriodGrainError period_grain = 16;
+    PeriodTooLongError period_too_long = 17;
+  }
+}
+
+// InvalidArgument — a payment, a payment request or credit terms naming the caller's own team as the other side: a
+// team cannot owe itself.
+message SameTeamError {}
+
+// InvalidArgument — *Paid from* (a record) or *Received into* (an accept) names an account the team cannot use: an
+// archived account, an unknown one or another team's.
+message AccountNotUsableError {
+  uint64 account_id = 1;
+}
+
+// InvalidArgument — a payment of Rp 0 or less (or float dust below the server's 4 places).
+message PaymentNotPositiveError {}
+
+// FailedPrecondition — a payment recorded by a team that owes the other nothing right now (the creditor, or a square
+// pair): only the team that owes records a payment.
+message NothingToPayError {
+  // The team the payment was recorded to.
+  uint64 creditor_team_id = 1;
+}
+
+// FailedPrecondition — a payment request to a team that owes the creditor nothing now.
+message NothingOwedError {
+  // The team asked to pay.
+  uint64 debtor_team_id = 1;
+}
+
+// NotFound — the payment is not there, or is not this team's to decide (another team's payment reads as one that does
+// not exist).
+message PaymentNotFoundError {}
+
+// FailedPrecondition — an accept of a payment that is no longer waiting (accepted, rejected or cancelled already).
+message PaymentNotConfirmableError {}
+
+// FailedPrecondition — a reject of a payment that is no longer waiting.
+message PaymentNotRejectableError {}
+
+// FailedPrecondition — a cancel of a payment that is no longer pending: once the team paid accepts or rejects it, or
+// it is cancelled already, it stays as it is.
+message PaymentNotCancellableError {}
+
+// FailedPrecondition — an accept whose settlement is already in the ledger (the status guard should make it
+// unreachable; the row and the ledger disagree, worth someone looking at).
+message PaymentAlreadyPostedError {}
+
+// InvalidArgument — a list's from or to date that is not a real day, as YYYY-MM-DD.
+message ListBadDateError {}
+
+// InvalidArgument — a list's period that ends before it starts.
+message ListPeriodInvertedError {}
+
+// InvalidArgument — a day (LiabilityPositionAsOf's, a series' from or to) that is not a real YYYY-MM-DD day.
+message BadDateError {}
+
+// InvalidArgument — a daily series without both a from and a to date.
+message PeriodRequiredError {}
+
+// InvalidArgument — a series whose from date is after its to date.
+message PeriodInvertedError {}
+
+// InvalidArgument — a series grouped by something other than a day, a month or a year (san_period.ErrGrain).
+message PeriodGrainError {
+  // The group the request asked for.
+  warehouse.analytic_base.v1.GroupType group = 1;
+}
+
+// InvalidArgument — a series longer than its grain allows (san_period.ErrSpanTooLong): 366 days, 60 months or 20 years.
+message PeriodTooLongError {
+  // The grain asked for — DAILY, MONTHLY or YEARLY.
+  warehouse.analytic_base.v1.GroupType group = 1;
+  // How many days, months or years a series at that grain covers at most.
+  uint32 max_buckets = 2;
+}

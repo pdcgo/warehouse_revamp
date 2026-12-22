@@ -108,14 +108,17 @@ func TestPaymentRequest_RefusesWhenNothingIsOwed(t *testing.T) {
 	for name, c := range map[string]struct {
 		creditor, debtor uint64
 		want             connect.Code
+		refusal          string
 	}{
-		"the debtor asking the creditor": {tokoA, bekasi, connect.CodeFailedPrecondition},
-		"a pair with no balance":         {bekasi, 99, connect.CodeFailedPrecondition},
-		"oneself":                        {bekasi, bekasi, connect.CodeInvalidArgument},
+		"the debtor asking the creditor": {tokoA, bekasi, connect.CodeFailedPrecondition, "nothing_owed"},
+		"a pair with no balance":         {bekasi, 99, connect.CodeFailedPrecondition, "nothing_owed"},
+		"oneself":                        {bekasi, bekasi, connect.CodeInvalidArgument, "same_team"},
 	} {
 		_, err := askToPay(svc, c.creditor, c.debtor)
 		if connect.CodeOf(err) != c.want {
 			t.Fatalf("%s: %v, want %v", name, err, c.want)
 		}
+
+		wantRefusal(t, err, c.refusal)
 	}
 }

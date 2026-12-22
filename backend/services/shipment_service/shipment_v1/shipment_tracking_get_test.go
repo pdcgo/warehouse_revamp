@@ -457,6 +457,10 @@ func TestShipmentTrackingGet_AnUnknownChannelIsNotFoundADeletedOneIsRead(t *test
 		t.Fatalf("unknown channel: %v, want NotFound", err)
 	}
 
+	if refusalOf(t, err).GetChannelNotFound() == nil {
+		t.Fatalf("unknown channel: refusal %v, want channel_not_found", refusalOf(t, err))
+	}
+
 	pos := seeded(t, db, "pos")
 
 	_, err = svc.ShipmentChannelDelete(context.Background(), connect.NewRequest(&shipmentv1.ShipmentChannelDeleteRequest{ChannelId: pos.ID}))
@@ -486,6 +490,10 @@ func TestShipmentTrackingGet_TheResiIsTrimmedAndCapped(t *testing.T) {
 		}))
 		if connectCode(t, err) != connect.CodeInvalidArgument {
 			t.Fatalf("resi of %d characters: %v, want InvalidArgument", len(bad), err)
+		}
+
+		if refusalOf(t, err).GetResiMalformed() == nil {
+			t.Fatalf("resi of %d characters: refusal %v, want resi_malformed", len(bad), refusalOf(t, err))
 		}
 	}
 

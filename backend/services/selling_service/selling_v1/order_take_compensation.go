@@ -124,7 +124,7 @@ func (s *Service) placedOrderByKey(ctx context.Context, key string) (*selling_se
 }
 
 // isKeyUsedRefusal reports whether the take refused because its key is ALREADY USED — AlreadyExists carrying inventory's
-// OrderTransactionRefusal with KEY_USED. The one failure after the take that is never compensated
+// InventoryServiceError, its case order_transaction_refused with KEY_USED. The one failure after the take that is never compensated
 // (a-used-key-is-never-cancelled): the key is another submit's live take.
 //
 // It reads the detail's reason, not the code alone: an AlreadyExists without that detail is some other answer, and
@@ -141,8 +141,9 @@ func isKeyUsedRefusal(err error) bool {
 			continue
 		}
 
-		refusal, ok := value.(*inventoryv1.OrderTransactionRefusal)
-		if ok && refusal.GetReason() == inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+		refusal, ok := value.(*inventoryv1.InventoryServiceError)
+		if ok && refusal.GetOrderTransactionRefused().GetReason() ==
+			inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
 			return true
 		}
 	}

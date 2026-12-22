@@ -79,15 +79,17 @@ const tagOrder = "(tags.type = 'system') DESC, lower(tags.name), tags.id"
 func tagErr(err error) error {
 	switch {
 	case errors.Is(err, errTagMissing):
-		return connect.NewError(connect.CodeNotFound, errTagMissing)
-	case errors.Is(err, errTagNameEmpty), errors.Is(err, errTagNotSystem):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return restockTagNotFound(errTagMissing)
+	case errors.Is(err, errTagNameEmpty):
+		return restockTagNameEmpty(err)
+	case errors.Is(err, errTagNotSystem):
+		return restockTagNotSystem(err)
 	case errors.Is(err, errTagNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return restockTagNameTaken(err)
 	case errors.Is(err, errTagSystemAdmin):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, errTagAppOwned):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return restockTagAppOwned(err)
 	default:
 		return restockErr(err)
 	}

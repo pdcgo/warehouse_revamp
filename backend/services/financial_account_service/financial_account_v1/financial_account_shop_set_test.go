@@ -64,6 +64,8 @@ func TestFinancialAccountShopSet_RefusesAnotherTeamsShop(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", code)
 	}
+
+	wantRefusal(t, err, "shop_not_teams")
 }
 
 func TestFinancialAccountShopSet_RefusesAnUnknownOrArchivedAccount(t *testing.T) {
@@ -80,6 +82,8 @@ func TestFinancialAccountShopSet_RefusesAnUnknownOrArchivedAccount(t *testing.T)
 		t.Fatalf("unknown: code = %v", code)
 	}
 
+	wantRefusal(t, err, "shop_into_unknown_account")
+
 	gone := mustCreate(t, svc, cash(teamA, "Gone", 0))
 	if _, err := svc.FinancialAccountArchive(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountArchiveRequest{TeamId: teamA, AccountId: gone.GetId()})); err != nil {
 		t.Fatalf("archive: %v", err)
@@ -88,5 +92,11 @@ func TestFinancialAccountShopSet_RefusesAnUnknownOrArchivedAccount(t *testing.T)
 	_, err = shopSet(svc, teamA, 501, gone.GetId())
 	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("archived: code = %v", code)
+	}
+
+	wantRefusal(t, err, "account_archived")
+
+	if archived := refusal(t, err).GetAccountArchived(); archived.GetAccountName() != gone.GetName() || archived.GetAccountId() != gone.GetId() {
+		t.Fatalf("archived = %v, want %s", archived, gone.GetName())
 	}
 }

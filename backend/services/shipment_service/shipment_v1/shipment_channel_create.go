@@ -2,8 +2,6 @@ package shipment_v1
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -46,12 +44,11 @@ func (s *Service) ShipmentChannelCreate(
 	}
 
 	if len(existing) > 0 {
-		msg := fmt.Sprintf("code %q already exists", code)
 		if existing[0].IsDeleted {
-			msg = fmt.Sprintf("code %q belongs to a deleted channel — restore it instead", code)
+			return nil, codeOfDeletedChannel(code)
 		}
 
-		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New(msg))
+		return nil, codeExists(code)
 	}
 
 	channel := shipment_service_models.ShipmentChannel{

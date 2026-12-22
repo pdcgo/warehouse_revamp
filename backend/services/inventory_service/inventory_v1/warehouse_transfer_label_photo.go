@@ -59,7 +59,7 @@ func (s *Service) WarehouseTransferLabelPhoto(
 	transfer := transfers[0]
 
 	if transfer.ReceiptFile == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errTransferNoLabelPhoto)
+		return nil, transferNoLabelPhoto(errTransferNoLabelPhoto)
 	}
 
 	// The owner is the sending warehouse, whose crew attached it at ship — inventory's finding, never the browser's.
@@ -72,7 +72,7 @@ func (s *Service) WarehouseTransferLabelPhoto(
 		slog.WarnContext(ctx, "transfer label photo: the transfer names a photo document_service does not hold",
 			"transfer_id", transfer.ID, "document_id", transfer.ReceiptFile)
 
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errTransferNoLabelPhoto)
+		return nil, transferNoLabelPhoto(errTransferNoLabelPhoto)
 	}
 
 	return connect.NewResponse(&inventoryv1.WarehouseTransferLabelPhotoResponse{

@@ -53,28 +53,29 @@ func transferErr(err error) error {
 
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, errTransferMissing):
-		return connect.NewError(connect.CodeNotFound, errTransferMissing)
+		return transferNotFound(errTransferMissing)
 	case errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	case errors.As(err, &short):
 		// Too few at A fails the create and names every short line (a-transfer-takes-from-the-sender-at-create).
-		msg := "not enough stock at the sending warehouse:"
-		for _, line := range short.Lines {
-			msg += fmt.Sprintf(" product %d wants %d, holds %d;", line.ProductID, line.Wanted, line.Available)
-		}
-
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
-	case errors.Is(err, errTransferWrongStatus),
-		errors.Is(err, errAccountNotActive):
+		return transferShort(short)
+	case errors.Is(err, errTransferWrongStatus):
+		return transferWrongStatus(err)
+	case errors.Is(err, errAccountNotActive):
 		// The shipping's account must be one of the team's active ones: FailedPrecondition, naming it (paying_accounts.go).
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errTransferToItself),
-		errors.Is(err, errTransferProductTwice),
-		errors.Is(err, errTransferProductNotOwned),
-		errors.Is(err, errTransferAccountRequired),
-		errors.Is(err, errTransferCountEveryLine),
-		errors.Is(err, errTransferCountInvalid):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return accountNotActive(err)
+	case errors.Is(err, errTransferToItself):
+		return transferToItself(err)
+	case errors.Is(err, errTransferProductTwice):
+		return transferProductTwice(err)
+	case errors.Is(err, errTransferProductNotOwned):
+		return transferProductNotOwned(err)
+	case errors.Is(err, errTransferAccountRequired):
+		return transferAccountRequired(err)
+	case errors.Is(err, errTransferCountEveryLine):
+		return transferCountEveryLine(err)
+	case errors.Is(err, errTransferCountInvalid):
+		return transferCountInvalid(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}
@@ -106,7 +107,13 @@ func requireStatus(t *models.WarehouseTransfer, action string, allowed ...models
 		}
 	}
 
-	return fmt.Errorf("%w: a transfer is %s only while %v, and this one is %s", errTransferWrongStatus, action, allowed, t.Status)
+	facts := &inventoryv1.TransferWrongStatusError{Status: transferStatusToProto(t.Status)}
+	for _, s := range allowed {
+		facts.Allowed = append(facts.Allowed, transferStatusToProto(s))
+	}
+
+	return withFacts(fmt.Errorf("%w: a transfer is %s only while %v, and this one is %s", errTransferWrongStatus, action, allowed,
+		t.Status), facts)
 }
 
 // statusActorColumns is where each status keeps who moved it there, and when.

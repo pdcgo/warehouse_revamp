@@ -455,6 +455,12 @@ func TestAnalyticReplayCompute_RefusesOutsideTheRetention(t *testing.T) {
 		t.Fatalf("30 days back with a 7-day window: got %v, want FailedPrecondition", err)
 	}
 
+	// The case names both days: how far back the replay reaches, and the day it was asked for.
+	outside := refusalOf(t, err).GetOutsideRetention()
+	if outside.GetStart() != jakartaDay(-30) || outside.GetEarliest() == "" || outside.GetEarliest() <= outside.GetStart() {
+		t.Fatalf("refusal %v, want outside_retention naming %s and a later earliest day", refusalOf(t, err), jakartaDay(-30))
+	}
+
 	if len(broker.seeks) != 0 {
 		t.Fatalf("a refused replay seeked")
 	}
@@ -474,6 +480,8 @@ func TestAnalyticReplayCompute_RefusesAnUnreadableWindowAndAHeldLock(t *testing.
 		t.Fatalf("unreadable window: got %v, want FailedPrecondition", err)
 	}
 
+	wantRefusal(t, err, "retention_unreadable")
+
 	err = db.Exec(`UPDATE settlement_service_metadata SET value = '{"lock":true}', updated_at = NOW() WHERE key = 'process_event_lock'`).Error
 	if err != nil {
 		t.Fatalf("take the lock: %v", err)
@@ -488,6 +496,8 @@ func TestAnalyticReplayCompute_RefusesAnUnreadableWindowAndAHeldLock(t *testing.
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || len(broker.seeks) != 0 {
 		t.Fatalf("held lock: got %v with %d seeks, want FailedPrecondition and none", err, len(broker.seeks))
 	}
+
+	wantRefusal(t, err, "replay_lock_held")
 
 	if value := lockValue(t, db); value != `{"lock":true}` {
 		t.Fatalf("a refused replay released someone else's lock: %s", value)

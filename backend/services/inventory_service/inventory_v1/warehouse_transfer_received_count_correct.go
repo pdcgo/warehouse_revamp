@@ -56,7 +56,8 @@ func (s *Service) WarehouseTransferReceivedCountCorrect(
 		}
 
 		if t.Status != models.TransferAccepted || t.OutboundTransactionID == nil || t.InboundTransactionID == nil {
-			return fmt.Errorf("%w: this transfer is %s", errCountNotAccepted, t.Status)
+			return withFacts(fmt.Errorf("%w: this transfer is %s", errCountNotAccepted, t.Status),
+				&inventoryv1.CountNotAcceptedError{TransferStatus: transferStatusToProto(t.Status)})
 		}
 
 		var items []models.WarehouseTransferItem
@@ -86,7 +87,8 @@ func (s *Service) WarehouseTransferReceivedCountCorrect(
 
 			judgeErr := judgeCountLine(line, item.ProductCode, item.ArrivedCount, broken[item.ProductID], item.Count, "sent")
 			if judgeErr != nil {
-				return judgeErr
+				// The line's product rides beside the sentence, which names it by code (count_no_change, …).
+				return &inventory_mutations.NamedError{Err: judgeErr, ProductID: item.ProductID, ProductName: item.Name}
 			}
 
 			racks = append(racks, line.GetPlacementId())

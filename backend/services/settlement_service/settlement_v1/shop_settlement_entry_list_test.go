@@ -395,6 +395,8 @@ func TestShopSettlementEntryList_RefusesTheSaleKinds(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%v: got %v, want InvalidArgument", kind, err)
 		}
+
+		wantRefusal(t, err, "unknown_settlement_type")
 	}
 }
 

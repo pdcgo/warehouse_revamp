@@ -14,6 +14,77 @@ selling freezes them exact at placement ([the-backend-never-rounds-money](../../
 the exact sum the lost fold writes. `CostLayerList` groups batches whose prices agree to 4 places (a tolerance key) and
 reads the layer's exact stored price (`MIN(price_unit)`), never the 4-place key.
 
+## Refusals — one `InventoryServiceError` (#527)
+
+Every refusal a person can meet in any RPC below answers with its Connect code **and** one
+[`InventoryServiceError`](../../../proto/warehouse/inventory/v1/inventory_error.proto) as the error's detail
+([each-service-declares-its-refusals-as-one-error-oneof](../../technical/architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof);
+the how-to: [How does a service refuse a request?](../../faq/contract.md#how-does-a-service-refuse-a-request)) — 168 cases, sent
+through one helper per case in [refusals.go](../../../backend/services/inventory_service/inventory_v1/refusals.go). The
+English message is the sentence this file quotes, unchanged; the case carries every fact the sentence uses — the ids, a
+name beside an id the handler holds, counts, a status as its enum, the value typed. A fact the origin computes rides
+beside its sentence as `inventory_mutations.NamedError` (ids, and `Facts`: the counts / status / kind) until the helper
+reads it. A sentence a case words several ways carries a `reason` (`return_count_mismatch`, `transfer_count_invalid`,
+`account_not_active`), as the take's `order_transaction_refused` does. Faults and PermissionDenied stay bare. A refusal
+sent any other way fails [san_refusal's guard test](../../../backend/pkgs/san_refusal/guard_test.go). The cases by
+area — each section's refusals below are the area's cases:
+
+| area | RPCs | cases |
+| --- | --- | --- |
+| the count lock — a stock count holds the units (a-lock-stops-sales-and-cancels-too) | every write that moves units or deletes a rack: takes, transfers, samples, moves, adjusts, returns, cancels, accepts | `stock_on_opname`, `rack_on_opname`, `lines_on_opname`, `opname_active_exists` |
+| the order's take and its release (order_transaction.proto) | OrderTransactionCreate, OrderTransactionRelease, StockTakeQuote | `order_transaction_refused`, `order_line_twice`, `order_transaction_not_found` |
+| the order's return (OrderTransactionReturn) | OrderTransactionReturn | `return_take_not_found`, `return_count_mismatch`, `return_already_shelved` |
+| racks and moves | Rack* (create, update, delete, detail, history, stock, move, sample) | `rack_not_found`, `rack_code_taken`, `rack_holds_stock`, `move_to_itself`, `move_line_twice`, `not_on_the_rack`, `rack_short` |
+| stock adjustments | StockAdjust, the count's finalize | `adjust_no_rack`, `adjust_unplaced`, `adjust_found`, `adjust_batch_args`, `batch_not_here`, `never_stocked_here`, `not_enough_stock`, `count_takes_more_than_held` |
+| batches and their price | BatchDetail, BatchReceipt, BatchRevalue | `batch_not_found`, `delivery_not_found`, `revalue_reason_missing`, `reason_too_long`, `revalue_price_not_positive`, `revalue_no_units`, `revalue_price_moved`, `revalue_same_price` |
+| found requests (a found stock-in) | FoundRequestCreate, FoundRequestApprove, FoundRequestReject, FoundRequestList | `found_not_found`, `found_args`, `found_not_waiting`, `found_own_report`, `found_reason_missing`, `found_product_not_found`, `found_rack_gone`, `found_no_price`, `found_order_no_take`, `found_never_stocked_here`, `found_order_not_found`, `found_order_not_lost`, `found_order_other_team`, `order_found_not_taken`, `order_found_more_than_taken`, `order_take_gone`, `order_found_returned` |
+| stock counts (opname) | OpnameSessionCreate and every Opname* RPC | `opname_not_found`, `opname_row_not_found`, `opname_rack_not_here`, `opname_row_exists`, `opname_plan_target`, `opname_reason_missing`, `opname_not_active`, `opname_nothing_to_count`, `opname_row_counted`, `opname_recount_used`, `opname_not_revealed`, `opname_not_counted`, `opname_never_here`, `opname_rows_left`, `opname_own_count` |
+| restocks | RestockRequest* (create, update, accept, arrive, cancel, settle, notes, photos) and the restock reads | `restock_not_found`, `supplier_not_found`, `store_not_found`, `restock_not_ongoing`, `restock_not_acceptable`, `restock_not_accepted`, `restock_no_items`, `restock_not_editable`, `restock_not_arrivable`, `restock_arrived_lines_only`, `restock_line_removed`, `restock_arrived_supplier_locked`, `restock_count_incomplete`, `restock_over_count`, `restock_broken_over_received`, `restock_line_no_place`, `restock_placement_mismatch`, `restock_placement_duplicate`, `restock_product_twice`, `restock_product_not_owned`, `restock_account_required`, `restock_store_without_supplier`, `restock_store_not_the_suppliers`, `restock_expiry_invalid`, `restock_note_empty`, `restock_no_label_photo`, `restock_reference_in_use`, `account_not_active` |
+| restock tags | RestockTag*, the restock's tag add / remove | `restock_tag_not_found`, `restock_tag_name_empty`, `restock_tag_not_system`, `restock_tag_name_taken`, `restock_tag_app_owned` |
+| received-count corrections (a restock's or a transfer's) | RestockReceivedCountCorrect, WarehouseTransferReceivedCountCorrect | `count_reason_missing`, `count_line_twice`, `count_line_unknown`, `count_no_change`, `count_below_broken`, `count_over_line`, `count_not_accepted`, `count_stale`, `count_over_batch`, `count_over_rack` |
+| warehouse transfers | WarehouseTransfer* (create, update, process, ship, arrive, accept, cancel, mark lost, label photo) | `transfer_not_found`, `transfer_short`, `transfer_wrong_status`, `transfer_to_itself`, `transfer_product_twice`, `transfer_product_not_owned`, `transfer_account_required`, `transfer_count_every_line`, `transfer_count_invalid`, `transfer_no_label_photo` |
+| custom shipments (a sample, a reship, a supplier's reshipping) | CustomShipment* (create, cancel, picked, handover, cost set, arrive, receive, mark lost, prices, resi, goods missing) | `custom_shipment_not_found`, `custom_shipment_restock_not_found`, `custom_shipment_key_used`, `custom_shipment_short`, `reship_short`, `custom_shipment_not_received`, `custom_shipment_account_needed`, `custom_shipment_warehouse_pays`, `custom_shipment_sample_shape`, `custom_shipment_reship_shape`, `custom_shipment_line_twice`, `custom_shipment_not_owned`, `custom_shipment_wrong_warehouse`, `custom_shipment_line_unknown`, `custom_shipment_two_suppliers`, `custom_shipment_wrong_status`, `custom_shipment_team_pays_not`, `not_a_requested_parcel_sample`, `custom_shipment_cost_needed`, `custom_shipment_cost_refused`, `missing_line_unknown`, `missing_line_twice`, `missing_rack`, `missing_reship_rack`, `missing_too_many`, `inbound_only`, `inbound_line_unknown`, `inbound_line_twice`, `inbound_count_missing`, `inbound_over_count`, `inbound_broken_over_received`, `inbound_no_rack` |
+| custom shipment tags | CustomShipmentTag*, the parcel's tag add / remove | `custom_shipment_tag_not_found`, `custom_shipment_tag_name_empty`, `custom_shipment_tag_not_system`, `custom_shipment_tag_name_taken`, `custom_shipment_tag_app_owned` |
+| restock resolutions (a problem restock settled) | RestockResolutionCreate | `resolution_key_used`, `resolution_parcel_not_found`, `resolution_not_a_problem`, `resolution_return_on_lost`, `resolution_parcel_taken`, `resolution_parcel_dead`, `restock_already_settled`, `resolution_shape_invalid`, `reshipping_not_owned`, `reshipping_line_twice`, `reshipping_supplier_invalid` |
+| reads | WarehouseStockList, SupplierGoods | `stock_search_too_short`, `supplier_goods_group_unknown` |
+
+**A refusal names its product — and its rack** (#527 phase E —
+[a-move-is-all-or-nothing](../../business/inventory/placement_decision.md#a-move-is-all-or-nothing): *the error names the
+product*; the decision's ⚠ *my spec* 1: a case whose sentence needs a name carries it beside its id). Fourteen cases are
+made where only the product's (or the rack's) id is at hand — a ledger's short line, a take's count, a goods-missing
+note — and a product's name is product_service's, so `RefusalNames`
+([refusal_names.go](../../../backend/services/inventory_service/inventory_v1/refusal_names.go)) reads it AFTER the
+refusal, outside its transaction, through the `ProductReader` seam the take and the transfers already ask, and encodes
+the case again with the names in — the code, the message and every other field as they were (a detail is encoded when it
+is added, as for the count's starter below).
+
+```mermaid
+sequenceDiagram
+    participant C as the caller
+    participant I as RefusalNames (inventory, inside the shared chain)
+    participant H as the handler
+    participant P as ProductReader.Facts (product_service, in process)
+    participant D as placements (inventory's own table)
+    C->>I: any inventory RPC
+    I->>H: next
+    H-->>I: a refusal whose case names a product or a rack by id
+    I->>P: every product id the case names, one call, as the request's team
+    P-->>I: their names
+    I->>D: every rack id the case names, one by-id read in the request's warehouse
+    D-->>I: their codes
+    I-->>C: the same refusal, its case re-encoded with product_name and rack_code
+```
+
+| | |
+| --- | --- |
+| the cases | `product_name` on `not_on_the_rack`, `rack_short`, `never_stocked_here`, `not_enough_stock`, `count_takes_more_than_held`, `return_count_mismatch`, `order_found_not_taken`, `order_found_more_than_taken`, `missing_too_many` and each line of `transfer_short`, `custom_shipment_short` and `reship_short`; `rack_code` on `missing_line_twice`, `missing_rack` and `missing_too_many` |
+| not named | the `*_not_owned` cases (another team's product is not the caller's to read), `order_transaction_refused` (the order screens name its lines, `takeRefusal.ts`), the cases naming a line id only |
+| over HTTP | `RefusalNames`, a unary interceptor mounted beside `CountRefusalNames` in `register.go` for every inventory handler |
+| in process | no interceptor — of these cases only `return_count_mismatch` reaches an in-process seam (selling's return accept, `OrderTransactionReturn` through `stock_picker.go`), and it reaches it unnamed |
+| when it cannot be read | the reader failing, a product it does not find, rack 0 or a rack of another warehouse — that name stays empty and the screen says *the product* / *the rack*; the refusal is never turned into an Internal |
+| cost | none on a call that succeeds; a refusal makes one `Facts` call, and a goods-missing refusal one by-id read of `placements` |
+| pinned by | `TestRefusalNames_*` (8, over HTTP through `NewRegister`: a move and a sample, a failing reader, an adjust, a transfer, a sample and a reship, a goods-missing note, a return, a lost order's found) and `TestRefusalNameSlots` (every case's slot). Mutation-checked (the fill skipped, the wrong product's name, a failed read turned into an Internal) |
+
 ## Pub/Sub push receiver — `/event/<sub>/push`
 
 `inventory_service` hears other services' events on **Pub/Sub PUSH** routes — plain HTTP, **not** Connect RPCs — mounted
@@ -398,7 +469,7 @@ sequenceDiagram
 | K looked up first; a hit is refused, never answered | [a-used-key-is-refused-first](../../business/inventory/order_decision.md#a-used-key-is-refused-first) |
 | the product read before any transaction; private and the reserve stop other teams only | [the-take-checks-the-product-first](../../business/inventory/order_decision.md#the-take-checks-the-product-first), [the-reserve-stops-other-teams-at-low-stock](../../business/product/context_decision.md#the-reserve-stops-other-teams-at-low-stock) |
 | the reserve compares the owner's total stock, every warehouse, a plain read | [the-reserve-is-read-before-the-take](../../business/inventory/order_decision.md#the-reserve-is-read-before-the-take) |
-| one error, one reason, every refused line, on an `OrderTransactionRefusal` detail | [a-refusal-names-its-reason-and-every-line](../../business/inventory/order_decision.md#a-refusal-names-its-reason-and-every-line) |
+| one error, one reason, every refused line — `InventoryServiceError`'s `order_transaction_refused` case (#527; it was the `OrderTransactionRefusal` detail) | [a-refusal-names-its-reason-and-every-line](../../business/inventory/order_decision.md#a-refusal-names-its-reason-and-every-line) |
 | one transaction per order, of the ordering team; each item names its owner | [an-order-is-one-inventory-transaction](../../business/order/context_decision.md#an-order-is-one-inventory-transaction), [an-item-carries-its-owning-team](../../business/inventory/transaction_decision.md#an-item-carries-its-owning-team) |
 | the markup is inventory's, on cost, for another team's product only | [inventory-computes-the-markup](../../business/order/context_decision.md#inventory-computes-the-markup) |
 | K claimed in its own table, inside the take's transaction | [the-key-is-claimed-in-its-own-table](../../business/inventory/transaction_decision.md#the-key-is-claimed-in-its-own-table) |
@@ -1894,7 +1965,7 @@ sequenceDiagram
   I->>DB: A - COMMIT
   DB-->>I: B - unique violation, B's transaction rolls back
   I->>DB: B - which restock holds the resi, the Order ID? (an index probe each, no lock)
-  I-->>B: AlreadyExists + RestockReferenceInUse(resi, restock A, ongoing)
+  I-->>B: AlreadyExists + restock_reference_in_use(resi, restock A, ongoing)
   I-->>A: the restock
 ```
 
@@ -1904,7 +1975,7 @@ sequenceDiagram
 | create | the INSERT is refused; nothing written, nothing announced |
 | ongoing edit | the UPDATE is refused; the restock unchanged. Saving its own references back (re-cased, spaced) passes — a unique index never compares a row with itself |
 | arrived edit | never asked: its references cannot change (editArrived), so its row never collides |
-| refused | AlreadyExists, *"… the resi is already on restock #502 (arrived); the Order ID is already on restock #498 (ongoing)"*, with a `RestockReferenceInUse` detail — one `RestockReferenceHeld` (reference, holder id, holder status) per reference held. The form maps it onto the field's own danger (`refusalsOf` / `withRefusal`, features/restock/queries.ts) |
+| refused | AlreadyExists, *"… the resi is already on restock #502 (arrived); the Order ID is already on restock #498 (ongoing)"*, with `InventoryServiceError`'s `restock_reference_in_use` case (#527; it was the `RestockReferenceInUse` detail) — one `RestockReferenceHeld` (reference, holder id, holder status) per reference held. The form maps it onto the field's own danger (`refusalsOf` / `withRefusal`, features/restock/queries.ts) |
 | no holder found | a violation no reference explains (not 00048's, or its holder cancelled in between) stays the error it was — Internal |
 | another team | a resi on ANOTHER team's restock is never refused: the form warns and saves (the decision's 🔄 2026-12-09) — [RestockReceiptHeldByOtherTeam](#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09). Was *not built*, the form's `receiptCheck` pending mark, gone with it |
 | concurrency | `restock_reference_in_use_race_test.go` (`-tags raceaudit`): two creates of one Order ID (typed differently), two of one resi, an edit and a create of one resi — 20 rounds each, exactly one wins every round, the loser names the winner; two edits trading their resis — both refused, each naming the other, neither changed. Dropping the indexes turns it red. Two edits trading references can DEADLOCK on the index (each holds its row and waits on the other's old value): Postgres aborts one, and its 40P01 is read as the same refusal (`isReferenceClash`) — in either serial order the other still holds the value |

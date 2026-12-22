@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package warehouse.financial_report.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1;financial_reportv1";
+
+// HOW FinancialReportService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one FinancialReportServiceError as the
+// error's detail, set by financial_report_v1/refusals.go — one helper per case. The frontend says the case in id / en
+// from `serviceError.financialReport.<case>` (frontend/src/api/serviceError/financialReport.ts); the error's own message
+// stays the English sentence, for logs and for a reader that does not know the case.
+//
+// A refusal PASSED ON from a source (another service's handler the report reads in-process) is not a case here: it keeps
+// its origin service's code and `<Service>Error` (san_refusal.PassOn), and the screen says the origin's case.
+message FinancialReportServiceError {
+  oneof err {
+    // ── the period (FinancialReportIncomeStatement, FinancialReportBalanceSheet) ──
+    PeriodGrainError period_grain = 1;
+    FromNotADayError from_not_a_day = 2;
+    MonthNotFromFirstError month_not_from_first = 3;
+    YearNotFromFirstError year_not_from_first = 4;
+    DayAfterTodayError day_after_today = 5;
+    MonthAfterThisMonthError month_after_this_month = 6;
+    YearAfterThisYearError year_after_this_year = 7;
+
+    // ── the team ──
+    TeamNotFoundError team_not_found = 8;
+  }
+}
+
+// InvalidArgument — a report grouped by anything but a day (DAILY), a month (MONTHLY) or a year (YEARLY): unset, a
+// week, a summary.
+message PeriodGrainError {
+  // The group the request asked for.
+  warehouse.analytic_base.v1.GroupType group = 1;
+}
+
+// InvalidArgument — `from` is not a real day, as YYYY-MM-DD.
+message FromNotADayError {}
+
+// InvalidArgument — a month read from a day that is not its 1st.
+message MonthNotFromFirstError {}
+
+// InvalidArgument — a year read from a day that is not 1 January.
+message YearNotFromFirstError {}
+
+// InvalidArgument — a day after today (Jakarta): nothing is recorded there yet.
+message DayAfterTodayError {}
+
+// InvalidArgument — a month that starts after this month: nothing is recorded there yet.
+message MonthAfterThisMonthError {}
+
+// InvalidArgument — a year that starts after this year: nothing is recorded there yet.
+message YearAfterThisYearError {}
+
+// NotFound — the team asked for is not there (team_service knows no type for it).
+message TeamNotFoundError {}

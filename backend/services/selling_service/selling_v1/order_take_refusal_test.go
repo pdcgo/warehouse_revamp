@@ -13,7 +13,8 @@ import (
 )
 
 // takeRefused is the take's refusal exactly as inventory_service builds it (a-refusal-names-its-reason-and-every-line):
-// a Connect error with one reason, carrying an OrderTransactionRefusal detail that names every refused line.
+// a Connect error with one reason, carrying an InventoryServiceError detail (order_transaction_refused) that names every
+// refused line.
 func takeRefused(
 	t *testing.T,
 	reason inventoryv1.OrderTransactionRefusalReason,
@@ -23,7 +24,11 @@ func takeRefused(
 
 	err := connect.NewError(connect.CodeFailedPrecondition, errors.New("order transaction refused: "+reason.String()))
 
-	detail, detailErr := connect.NewErrorDetail(&inventoryv1.OrderTransactionRefusal{Reason: reason, Lines: lines})
+	detail, detailErr := connect.NewErrorDetail(&inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_OrderTransactionRefused{
+			OrderTransactionRefused: &inventoryv1.OrderTransactionRefusedError{Reason: reason, Lines: lines},
+		},
+	})
 	if detailErr != nil {
 		t.Fatalf("build the refusal detail: %v", detailErr)
 	}
@@ -33,8 +38,9 @@ func takeRefused(
 	return err
 }
 
-// refusalIn is the OrderTransactionRefusal riding on err — what the order form decodes to say WHY.
-func refusalIn(t *testing.T, err error) *inventoryv1.OrderTransactionRefusal {
+// refusalIn is the take's refusal riding on err — the order_transaction_refused case of inventory's
+// InventoryServiceError, what the order form decodes to say WHY.
+func refusalIn(t *testing.T, err error) *inventoryv1.OrderTransactionRefusedError {
 	t.Helper()
 
 	var connectErr *connect.Error
@@ -48,12 +54,13 @@ func refusalIn(t *testing.T, err error) *inventoryv1.OrderTransactionRefusal {
 			continue
 		}
 
-		if refusal, ok := value.(*inventoryv1.OrderTransactionRefusal); ok {
-			return refusal
+		typed, ok := value.(*inventoryv1.InventoryServiceError)
+		if ok && typed.GetOrderTransactionRefused() != nil {
+			return typed.GetOrderTransactionRefused()
 		}
 	}
 
-	t.Fatalf("err %v carries no OrderTransactionRefusal", err)
+	t.Fatalf("err %v carries no order_transaction_refused case", err)
 
 	return nil
 }

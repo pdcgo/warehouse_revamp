@@ -4,8 +4,6 @@ import (
 	"errors"
 	"time"
 
-	"connectrpc.com/connect"
-
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_period"
 )
@@ -31,21 +29,15 @@ type periods struct {
 	previous period
 }
 
+// The period's refusals — each sent through its helper in refusals.go, InvalidArgument with its typed case.
 var (
-	errGrain = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("a financial report is read by day (DAILY), by month (MONTHLY) or by year (YEARLY)"))
-	errBadFrom = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("from must be a real day, as YYYY-MM-DD"))
-	errNotFirstOfMonth = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("a month starts on its 1st — from must be the 1st"))
-	errNotFirstOfYear = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("a year starts on 1 January — from must be YYYY-01-01"))
-	errAfterToday = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("the day is after today — nothing is recorded there yet"))
-	errAfterThisMonth = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("the month starts after this month — nothing is recorded there yet"))
-	errAfterThisYear = connect.NewError(connect.CodeInvalidArgument,
-		errors.New("the year starts after this year — nothing is recorded there yet"))
+	errGrain           = errors.New("a financial report is read by day (DAILY), by month (MONTHLY) or by year (YEARLY)")
+	errBadFrom         = errors.New("from must be a real day, as YYYY-MM-DD")
+	errNotFirstOfMonth = errors.New("a month starts on its 1st — from must be the 1st")
+	errNotFirstOfYear  = errors.New("a year starts on 1 January — from must be YYYY-01-01")
+	errAfterToday      = errors.New("the day is after today — nothing is recorded there yet")
+	errAfterThisMonth  = errors.New("the month starts after this month — nothing is recorded there yet")
+	errAfterThisYear   = errors.New("the year starts after this year — nothing is recorded there yet")
 )
 
 // periodsOf reads the asked period off the request: the grain (san_period's reading of the wire, narrowed to DAILY,
@@ -59,18 +51,18 @@ func periodsOf(group analytic_basev1.GroupType, from string, now time.Time) (per
 	// san_period reads unset as a day; the report does not — a request without its grain is refused, never read as
 	// Harian.
 	if group == analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED {
-		return periods{}, errGrain
+		return periods{}, periodGrain(group)
 	}
 
 	grain, err := san_period.Of(group)
 	if err != nil {
 		// A week, a product, a summary.
-		return periods{}, errGrain
+		return periods{}, periodGrain(group)
 	}
 
 	first, err := time.ParseInLocation(dateLayout, from, jakarta)
 	if err != nil {
-		return periods{}, errBadFrom
+		return periods{}, fromNotADay()
 	}
 
 	today := now.In(jakarta)
@@ -79,7 +71,7 @@ func periodsOf(group analytic_basev1.GroupType, from string, now time.Time) (per
 		// Today is answered as it stands so far; tomorrow holds nothing yet.
 		thisDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, jakarta)
 		if first.After(thisDay) {
-			return periods{}, errAfterToday
+			return periods{}, dayAfterToday()
 		}
 
 		return periods{current: dayFrom(first), previous: dayFrom(first.AddDate(0, 0, -1))}, nil
@@ -87,23 +79,23 @@ func periodsOf(group analytic_basev1.GroupType, from string, now time.Time) (per
 
 	if grain == san_period.Year {
 		if first.Month() != time.January || first.Day() != 1 {
-			return periods{}, errNotFirstOfYear
+			return periods{}, yearNotFromFirst()
 		}
 
 		if first.Year() > today.Year() {
-			return periods{}, errAfterThisYear
+			return periods{}, yearAfterThisYear()
 		}
 
 		return periods{current: yearFrom(first), previous: yearFrom(first.AddDate(-1, 0, 0))}, nil
 	}
 
 	if first.Day() != 1 {
-		return periods{}, errNotFirstOfMonth
+		return periods{}, monthNotFromFirst()
 	}
 
 	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, jakarta)
 	if first.After(thisMonth) {
-		return periods{}, errAfterThisMonth
+		return periods{}, monthAfterThisMonth()
 	}
 
 	// From the 1st, a month back is always the month before (no day-of-month overflow), January's being December.

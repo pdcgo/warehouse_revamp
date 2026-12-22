@@ -409,9 +409,9 @@ export const AdsWithoutAShopSendsShop0: Story = {
 };
 
 // AN ACCOUNT THAT MAY NO LONGER PAY (an-expense-must-name-the-account-that-paid): BCA Operasional is picked, then an admin
-// archives it before Save. The server refuses — FailedPrecondition, naming the account — and its words are said in the
-// dialog, which stays open; the pick drops and the picker re-reads the team's active accounts, so BCA Operasional is gone
-// from it. Nothing is recorded.
+// archives it before Save. The server refuses — FailedPrecondition, its account_archived case naming the account — and
+// the case is said in the dialog, which stays open; the pick drops and the picker re-reads the team's active accounts,
+// so BCA Operasional is gone from it. Nothing is recorded.
 export const ARefusedAccountIsSaidCleanly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
@@ -423,7 +423,7 @@ export const ARefusedAccountIsSaidCleanly: Story = {
     await userEvent.click(screen.getByTestId("submit-cost"));
 
     await expect(await screen.findByTestId("expense-form-error")).toHaveTextContent(
-      "BCA Operasional is archived — it is not one of the team's active accounts",
+      "BCA Operasional is archived — pick another account.",
     );
     await expect(screen.getByTestId("submit-cost")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("expense-paid-from")).not.toHaveTextContent("BCA Operasional"));

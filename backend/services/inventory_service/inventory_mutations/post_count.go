@@ -297,8 +297,12 @@ func settleProduct(book CountBook, p CountProduct) (ProductSettlement, error) {
 		if err != nil {
 			var short *inventory_ledgers.NotEnoughStockError
 			if errors.As(err, &short) {
-				return s, fmt.Errorf("%w: product %d throws away and loses %d, its batches hold %d",
-					ErrCountTakesMoreThanHeld, p.ProductID, broken+lost, short.Available)
+				return s, &NamedError{
+					Err: fmt.Errorf("%w: product %d throws away and loses %d, its batches hold %d",
+						ErrCountTakesMoreThanHeld, p.ProductID, broken+lost, short.Available),
+					ProductID: p.ProductID,
+					Facts:     CountTakesMoreFacts{Wanted: broken + lost, Available: short.Available},
+				}
 			}
 
 			return s, err
@@ -343,7 +347,7 @@ func settleProduct(book CountBook, p CountProduct) (ProductSettlement, error) {
 			if !ok {
 				// Not Posted — Owner Unknown: a guard that should never fire, since such a unit never enters a session
 				// (a-unit-never-stocked-here-comes-in-by-restock).
-				return s, fmt.Errorf("%w: product %d", ErrNeverStockedHere, p.ProductID)
+				return s, &NamedError{Err: fmt.Errorf("%w: product %d", ErrNeverStockedHere, p.ProductID), ProductID: p.ProductID}
 			}
 
 			s.Lines = append(s.Lines, SettleLine{Type: SettleMint, Count: left, PriceUnit: price, Amount: float64(left) * price})

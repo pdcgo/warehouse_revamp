@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	errShopNotTeams = connect.NewError(connect.CodeNotFound, errors.New("that shop is not one of this team's live shops"))
+	errShopNotTeams = errors.New("that shop is not one of this team's live shops")
 
-	errShopIntoUnknown = connect.NewError(connect.CodeInvalidArgument, errors.New("point the shop at a real account"))
+	errShopIntoUnknown = errors.New("point the shop at a real account")
 )
 
 // FinancialAccountShopSet names the account a shop withdraws into — its `shop_accounts` row
@@ -33,7 +33,7 @@ func (s *Service) FinancialAccountShopSet(
 
 	err := s.shops.ShopOfTeam(ctx, msg.GetTeamId(), msg.GetShopId())
 	if err != nil {
-		return nil, errShopNotTeams
+		return nil, shopNotTeams()
 	}
 
 	var previous uint64
@@ -45,11 +45,11 @@ func (s *Service) FinancialAccountShopSet(
 		}
 
 		if account.Status != m.StatusActive {
-			return errArchived(account.Name)
+			return accountArchived(account.ID, account.Name)
 		}
 
 		if account.Type == m.TypeUnknown {
-			return errShopIntoUnknown
+			return shopIntoUnknownAccount()
 		}
 
 		var before m.ShopAccount

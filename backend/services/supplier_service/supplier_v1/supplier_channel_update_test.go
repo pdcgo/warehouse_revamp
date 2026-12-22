@@ -60,6 +60,8 @@ func TestSupplierChannelUpdate_AnotherTeamsOrDeletedStoreIsNotFound(t *testing.T
 			t.Fatalf("update of store %d = %v, want NotFound", id, connect.CodeOf(err))
 		}
 
+		wantRefusal(t, err, "channel_not_found")
+
 		if row := loadChannel(t, db, id); row.Name == "Hijacked" {
 			t.Fatalf("a refused update renamed store %d", id)
 		}

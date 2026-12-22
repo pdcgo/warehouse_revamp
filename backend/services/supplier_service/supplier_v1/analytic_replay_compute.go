@@ -47,10 +47,8 @@ func (noReplayBroker) CanSeek(context.Context) error {
 	return errNoReplayBroker
 }
 
-var errReplayLockHeld = connect.NewError(
-	connect.CodeFailedPrecondition,
-	errors.New("process_event_lock is already held — another replay or a developer's maintenance is in progress"),
-)
+var errReplayLockHeld = errors.New(
+	"process_event_lock is already held — another replay or a developer's maintenance is in progress")
 
 // AnalyticReplayCompute rebuilds every figure row from `start_date` onward — settlement's replay, read for the
 // supplier (the-report-is-processed-like-settlement), on BOTH of the supplier's reports: the restock figures and
@@ -86,24 +84,19 @@ func (s *Service) AnalyticReplayCompute(
 
 	window, err := s.broker.ReplayWindow(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("cannot read how far back the subscription can redeliver — refusing rather than guessing: %w", err))
+		return nil, retentionUnreadable(err)
 	}
 
 	// The local Pub/Sub emulator lands here: it reports no topic retention, so every dev fold's window reads 0
 	// (measured 2026-12-09, backlog #341).
 	if window <= 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("the subscription retains nothing a seek could redeliver — a replay would only delete "+
-				"(the local Pub/Sub emulator always reads so: it reports no topic retention, and cannot replay)"))
+		return nil, retentionEmpty()
 	}
 
 	earliest := earliestReplayDay(time.Now(), window)
 
 	if start.Before(earliest) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"the replay can reach back to %s — %s is outside the subscription's retention; correct older figures with an adjustment",
-			earliest.Format(dateLayout), start.Format(dateLayout)))
+		return nil, outsideRetention(earliest, start)
 	}
 
 	liveSince, err := s.metadataValue(s.db.WithContext(ctx), supplier_service_models.MetadataFiguresLiveSince)
@@ -120,7 +113,7 @@ func (s *Service) AnalyticReplayCompute(
 	// (a-dead-replays-lock-expires-after-a-minute).
 	takenAt, acquired, err := s.takeEventLock(ctx)
 	if errors.Is(err, errEventLockUnreadable) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, eventLockUnreadable(err)
 	}
 
 	if err != nil {
@@ -128,7 +121,7 @@ func (s *Service) AnalyticReplayCompute(
 	}
 
 	if !acquired {
-		return nil, errReplayLockHeld
+		return nil, replayLockHeld()
 	}
 
 	// Released whatever happens below, on a context the caller's cancellation cannot abandon — a lock left held stops
@@ -153,8 +146,7 @@ func (s *Service) AnalyticReplayCompute(
 	// lock, because the broker learns it by a probe seek to now — which only the seek below may follow.
 	err = s.broker.CanSeek(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("the replay is refused before deleting anything — the figures are as they were: %w", err))
+		return nil, brokerCannotSeek(err)
 	}
 
 	day := start.Format(dateLayout)
@@ -270,8 +262,7 @@ WHERE placed_day < CAST(@day AS date) AND cancelled_day >= CAST(@day AS date)`, 
 // live fold's first accept came off the broker; that day itself may still hold a backfilled accept from earlier in it.
 func refuseBackfilledPast(start time.Time, liveSince string) error {
 	if liveSince == "" {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(
-			"no live accept has been folded yet — every figure so far came from the backfill, and a replay could not bring them back"))
+		return nothingLiveYet()
 	}
 
 	since, err := time.Parse(liveSinceLayout, liveSince)
@@ -283,9 +274,7 @@ func refuseBackfilledPast(start time.Time, liveSince string) error {
 	firstReplayable := time.Date(sinceDay.Year(), sinceDay.Month(), sinceDay.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
 
 	if start.Before(firstReplayable) {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"the figures before %s came from the backfill, which the broker never carried — start the replay on %s or later",
-			firstReplayable.Format(dateLayout), firstReplayable.Format(dateLayout)))
+		return beforeLiveFold(firstReplayable)
 	}
 
 	return nil

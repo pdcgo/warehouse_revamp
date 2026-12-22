@@ -142,6 +142,12 @@ func TestFinancialAccountCapital_ARefusalTellsNothing(t *testing.T) {
 		t.Fatalf("archived: code = %v", code)
 	}
 
+	wantRefusal(t, err, "account_archived")
+
+	if archived := refusal(t, err).GetAccountArchived(); archived.GetAccountName() != "Kas" || archived.GetAccountId() != a.GetId() {
+		t.Fatalf("archived = %v, want Kas", archived)
+	}
+
 	if len(sent.events) != 0 {
 		t.Fatalf("a refusal published %d events", len(sent.events))
 	}

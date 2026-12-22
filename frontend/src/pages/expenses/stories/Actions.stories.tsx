@@ -211,7 +211,8 @@ export const ACancelRefusedIsSaid: Story = {
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
 
     await toastSays("Could not cancel the expense");
-    await toastSays(/the correction would take the expense below 0/);
+    // below_zero's sentence, with what the expense counts for now — never the server's English.
+    await toastSays("This expense counts for Rp 750.000 now — a correction cannot take it below 0.");
     await expect(expenseScenario.lastAdjust?.amount).toBe(-850_000);
     await expect(canvas.queryByTestId(`expense-row-${(FIRST_NEW_EXPENSE_ID + 1n).toString()}`)).toBeNull();
 
@@ -244,7 +245,7 @@ export const AnAdjustRefusedShowsTheFigureNow: Story = {
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
     await expect(await dialog.findByTestId("adjust-form-error")).toHaveTextContent(
-      "the correction would take the expense below 0",
+      "This expense counts for Rp 750.000 now — a correction cannot take it below 0.",
     );
     await waitFor(() => expect(dialog.getByTestId("adjust-expense-now")).toHaveTextContent("counts for Rp 750.000 now"));
     await expect(dialog.getByTestId("adjust-below-zero")).toHaveTextContent("It counts for Rp 750.000 now");

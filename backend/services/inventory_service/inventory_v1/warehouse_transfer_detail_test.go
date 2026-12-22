@@ -31,6 +31,7 @@ func TestWarehouseTransferDetail_EverySideReadsItAndNoOneElse(t *testing.T) {
 		TeamId: wtOther, TransferId: tr.GetId(),
 	}))
 	wantCode(t, err, connect.CodeNotFound, "read by a fourth team")
+	wantCase(t, err, "transfer_not_found")
 }
 
 // THE TRANSFER'S TIMELINE READS THE OVERRIDE STAMP (an-override-shows-a-platform-badge): Root opening it for a seller they

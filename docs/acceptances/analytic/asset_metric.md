@@ -67,10 +67,10 @@ end minus the start, which add up over days. A warehouse reads both amounts. Bus
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="4" valign="top">20</td><td rowspan="4" valign="top"><code>e2e</code></td><td rowspan="4" valign="top"><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: ready stock</b></li><li>restock of 20 <code>Product 1</code> accepted today</li><li>restock of 10 <code>Product 1</code> accepted today</li></ul></td><td rowspan="4" valign="top">add analytic metric</td><td>ready count 30</td><td>⬜ untested</td></tr>
-<tr><td>ready amount Rp 300.000</td><td>⬜ untested</td></tr>
-<tr><td>change count +30</td><td>⬜ untested</td></tr>
-<tr><td>change amount +Rp 300.000</td><td>⬜ untested</td></tr>
+<tr><td rowspan="4" valign="top">20</td><td rowspan="4" valign="top"><code>e2e</code></td><td rowspan="4" valign="top"><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: ready stock</b></li><li>restock of 20 <code>Product 1</code> accepted today</li><li>restock of 10 <code>Product 1</code> accepted today</li></ul></td><td rowspan="4" valign="top">add analytic metric</td><td>ready count 30</td><td>✅ ok</td></tr>
+<tr><td>ready amount Rp 300.000</td><td>✅ ok</td></tr>
+<tr><td>change count +30</td><td>✅ ok</td></tr>
+<tr><td>change amount +Rp 300.000</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">21</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:all</code> <code>warehouse:all</code><br>wants to see statistics<ul><li><b>group: monthly</b></li><li>add <b>type: ready stock</b></li><li>20 <code>Product 1</code> ready at November's end</li><li>10 accepted and 5 sold in December</li></ul></td><td rowspan="2" valign="top">call API <code>InventoryAnalyticService/MetricData</code></td><td>December's ready count 25</td><td>✅ ok</td></tr>
 <tr><td>December's change count +5, the sum of its days' changes</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">22</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:all</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: ready stock</b></li><li>20 <code>Product 1</code> ready</li><li>revalued from Rp 10.000 to Rp 12.000 a unit today</li></ul></td><td rowspan="2" valign="top">call API <code>InventoryAnalyticService/MetricData</code></td><td>change count 0</td><td>✅ ok</td></tr>

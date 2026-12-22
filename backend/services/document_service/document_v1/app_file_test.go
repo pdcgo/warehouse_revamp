@@ -171,6 +171,10 @@ func TestRequestUpload_AnAppFileIsUpTo50MiB(t *testing.T) {
 		t.Fatalf("a declared 50 MiB + 1 = %v, want InvalidArgument naming the %d-byte cap", err, appFileCap)
 	}
 
+	if refusalOf(t, err).GetFileTooLarge().GetMaxBytes() != appFileCap {
+		t.Fatalf("refusal %v, want file_too_large naming the %d-byte cap", refusalOf(t, err), appFileCap)
+	}
+
 	// Declared 50 MiB, but 50 MiB + 1 landed: ConfirmUpload refuses it on the bytes.
 	up, err := requestAppFile(svc, asRoot(), san_auth.RootTeamID, appFileCap, "grew.zip")
 	if err != nil {
@@ -184,6 +188,10 @@ func TestRequestUpload_AnAppFileIsUpTo50MiB(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), fmt.Sprint(appFileCap)) {
 		t.Fatalf("50 MiB + 1 landed = %v, want InvalidArgument naming the %d-byte cap", err, appFileCap)
+	}
+
+	if refusalOf(t, err).GetUploadedFileTooLarge().GetMaxBytes() != appFileCap {
+		t.Fatalf("refusal %v, want uploaded_file_too_large naming the %d-byte cap", refusalOf(t, err), appFileCap)
 	}
 }
 
@@ -212,6 +220,10 @@ func TestRequestUpload_EveryOtherTypeKeeps15MiB(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), fmt.Sprint(ceiling)) {
 			t.Fatalf("%s at 15 MiB + 1 = %v, want InvalidArgument naming the %d-byte cap", c.name, err, ceiling)
 		}
+
+		if refusalOf(t, err).GetFileTooLarge().GetMaxBytes() != ceiling {
+			t.Fatalf("%s: refusal %v, want file_too_large naming the %d-byte cap", c.name, refusalOf(t, err), ceiling)
+		}
 	}
 
 	up, err := svc.RequestUpload(asRoot(), connect.NewRequest(&documentv1.RequestUploadRequest{
@@ -232,6 +244,10 @@ func TestRequestUpload_EveryOtherTypeKeeps15MiB(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), fmt.Sprint(ceiling)) {
 		t.Fatalf("a general file of 15 MiB + 1 landed = %v, want InvalidArgument naming the %d-byte cap", err, ceiling)
+	}
+
+	if refusalOf(t, err).GetUploadedFileTooLarge().GetMaxBytes() != ceiling {
+		t.Fatalf("refusal %v, want uploaded_file_too_large naming the %d-byte cap", refusalOf(t, err), ceiling)
 	}
 }
 
@@ -324,8 +340,8 @@ func TestAppFile_AnswersOnlyAConfirmedAppFileOfTheRootTeam(t *testing.T) {
 
 	for name, id := range notAppFiles(t, db, svc, cfg) {
 		_, err = svc.AppFile(context.Background(), id)
-		if connect.CodeOf(err) != connect.CodeNotFound {
-			t.Errorf("%s: %v, want NotFound", name, err)
+		if connect.CodeOf(err) != connect.CodeNotFound || refusalOf(t, err).GetDocumentNotFound() == nil {
+			t.Errorf("%s: %v, want NotFound document_not_found", name, err)
 		}
 	}
 }
@@ -375,8 +391,8 @@ func TestAppFileURL_SignsTheFileUnderTheGivenName(t *testing.T) {
 
 	for name, id := range notAppFiles(t, db, svc, cfg) {
 		_, _, err = svc.AppFileURL(context.Background(), id, "x.zip")
-		if connect.CodeOf(err) != connect.CodeNotFound {
-			t.Errorf("%s: %v, want NotFound", name, err)
+		if connect.CodeOf(err) != connect.CodeNotFound || refusalOf(t, err).GetDocumentNotFound() == nil {
+			t.Errorf("%s: %v, want NotFound document_not_found", name, err)
 		}
 	}
 }

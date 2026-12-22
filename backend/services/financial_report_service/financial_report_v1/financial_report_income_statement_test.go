@@ -399,6 +399,8 @@ func TestIncomeStatement_UnknownTeamIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err %v, want NotFound", err)
 	}
+
+	wantRefusal(t, err, "team_not_found")
 }
 
 func maps(got, want map[frv1.FinancialReportLine]float64) bool {

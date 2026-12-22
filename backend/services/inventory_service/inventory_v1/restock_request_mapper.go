@@ -398,42 +398,62 @@ func restockErr(err error) error {
 
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		return connect.NewError(connect.CodeNotFound, errRestockMissing)
+		return restockNotFound(errRestockMissing)
 	case errors.Is(err, errRestockSupplierMissing):
 		// NotFound, not PermissionDenied: another team's supplier must be indistinguishable from one that does not
 		// exist, or the error itself confirms the id.
-		return connect.NewError(connect.CodeNotFound, errRestockSupplierMissing)
+		return supplierNotFound(errRestockSupplierMissing)
 	case errors.Is(err, errRestockStoreMissing):
 		// NotFound for the same reason: another team's store must be indistinguishable from one that does not exist.
-		return connect.NewError(connect.CodeNotFound, errRestockStoreMissing)
-	case errors.Is(err, errRestockNotOngoing),
-		errors.Is(err, errRestockNotAcceptable),
-		errors.Is(err, errRestockNotAccepted),
-		errors.Is(err, errRestockNoItems),
-		errors.Is(err, errRestockNotEditable),
-		errors.Is(err, errRestockNotArrivable),
-		errors.Is(err, errRestockArrivedLinesOnly),
-		errors.Is(err, errRestockLineRemoved),
-		errors.Is(err, errRestockArrivedSupplierLocked),
-		errors.Is(err, errAccountNotActive):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errRestockCountIncomplete),
-		errors.Is(err, errRestockOverCount),
-		errors.Is(err, errRestockBrokenOverReceived),
-		errors.Is(err, errRestockLineNoPlace),
-		errors.Is(err, errRestockPlacementMismatch),
-		errors.Is(err, errRestockPlacementDuplicate),
-		errors.Is(err, errRestockProductTwice),
-		errors.Is(err, errRestockProductNotOwned),
-		errors.Is(err, errRestockAccountRequired),
-		errors.Is(err, errRestockStoreWithoutSupplier),
-		errors.Is(err, errRestockStoreNotTheSuppliers),
-		errors.Is(err, errRestockExpiryInvalid):
+		return storeNotFound(errRestockStoreMissing)
+	case errors.Is(err, errRestockNotOngoing):
+		return restockNotOngoing(err)
+	case errors.Is(err, errRestockNotAcceptable):
+		return restockNotAcceptable(err)
+	case errors.Is(err, errRestockNotAccepted):
+		return restockNotAccepted(err)
+	case errors.Is(err, errRestockNoItems):
+		return restockNoItems(err)
+	case errors.Is(err, errRestockNotEditable):
+		return restockNotEditable(err)
+	case errors.Is(err, errRestockNotArrivable):
+		return restockNotArrivable(err)
+	case errors.Is(err, errRestockArrivedLinesOnly):
+		return restockArrivedLinesOnly(err)
+	case errors.Is(err, errRestockLineRemoved):
+		return restockLineRemoved(err)
+	case errors.Is(err, errRestockArrivedSupplierLocked):
+		return restockArrivedSupplierLocked(err)
+	case errors.Is(err, errAccountNotActive):
+		return accountNotActive(err)
+	case errors.Is(err, errRestockCountIncomplete):
 		// InvalidArgument: the restock is in a good state — it is the COUNT that is malformed.
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return restockCountIncomplete(err)
+	case errors.Is(err, errRestockOverCount):
+		return restockOverCount(err)
+	case errors.Is(err, errRestockBrokenOverReceived):
+		return restockBrokenOverReceived(err)
+	case errors.Is(err, errRestockLineNoPlace):
+		return restockLineNoPlace(err)
+	case errors.Is(err, errRestockPlacementMismatch):
+		return restockPlacementMismatch(err)
+	case errors.Is(err, errRestockPlacementDuplicate):
+		return restockPlacementDuplicate(err)
+	case errors.Is(err, errRestockProductTwice):
+		return restockProductTwice(err)
+	case errors.Is(err, errRestockProductNotOwned):
+		return restockProductNotOwned(err)
+	case errors.Is(err, errRestockAccountRequired):
+		return restockAccountRequired(err)
+	case errors.Is(err, errRestockStoreWithoutSupplier):
+		return restockStoreWithoutSupplier(err)
+	case errors.Is(err, errRestockStoreNotTheSuppliers):
+		return restockStoreNotTheSuppliers(err)
+	case errors.Is(err, errRestockExpiryInvalid):
+		return restockExpiryInvalid(err)
 	case errors.Is(err, errRackMissing):
 		// NotFound: another warehouse's placement must be indistinguishable from one that does not exist.
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

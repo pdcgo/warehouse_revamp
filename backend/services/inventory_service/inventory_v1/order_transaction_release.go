@@ -34,7 +34,7 @@ func (s *Service) OrderTransactionRelease(
 	res, err := s.releaseByKey(ctx, req.Msg.GetTeamId(), req.Msg.GetIdempotencyKey(), actorFrom(ctx))
 	if err != nil {
 		if errors.Is(err, errOrderTransactionMissing) {
-			return nil, connect.NewError(connect.CodeNotFound, errOrderTransactionMissing)
+			return nil, orderTransactionNotFound(errOrderTransactionMissing)
 		}
 
 		// A rack the take came from is being counted: the cancel waits for the count

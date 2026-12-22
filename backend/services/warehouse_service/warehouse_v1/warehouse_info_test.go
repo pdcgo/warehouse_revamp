@@ -71,15 +71,15 @@ func TestWarehouseClosure_AddReadAndDelete(t *testing.T) {
 	_, err = svc.WarehouseClosureAdd(ctx, connect.NewRequest(&warehousev1.WarehouseClosureAddRequest{
 		TeamId: gudangA, FirstDay: last, LastDay: first, Reason: "backwards",
 	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("a backwards closure: %v, want InvalidArgument", err)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || refusalOf(t, err).GetClosureEndsBeforeStart() == nil {
+		t.Fatalf("a backwards closure: %v, want InvalidArgument closure_ends_before_start", err)
 	}
 
 	id := added.Msg.GetClosure().GetId()
 
 	_, err = svc.WarehouseClosureDelete(ctx, connect.NewRequest(&warehousev1.WarehouseClosureDeleteRequest{TeamId: gudangA + 1, ClosureId: id}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("another warehouse deleting it: %v, want NotFound", err)
+	if connect.CodeOf(err) != connect.CodeNotFound || refusalOf(t, err).GetClosureNotFound() == nil {
+		t.Fatalf("another warehouse deleting it: %v, want NotFound closure_not_found", err)
 	}
 
 	_, err = svc.WarehouseClosureDelete(ctx, connect.NewRequest(&warehousev1.WarehouseClosureDeleteRequest{TeamId: gudangA, ClosureId: id}))

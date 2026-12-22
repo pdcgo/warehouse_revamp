@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Stack } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { toastSays } from "../../components/feedback/toastStory";
 import { ParcelCard, RouteCard, TransferLinesCard } from "./TransferDetailCards";
@@ -73,7 +73,8 @@ export const AFourthTeamIsRefused: Story = {
 
     await userEvent.click(canvas.getByTestId("transfer-detail-label-photo-open"));
 
-    await toastSays(/warehouse transfer not found/i);
+    await toastSays("This transfer was not found.");
+    await expect(screen.queryByText(/warehouse transfer not found/i)).toBeNull();
     await expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   },

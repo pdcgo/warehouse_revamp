@@ -25,3 +25,17 @@ func NewServiceWithClock(db *gorm.DB, tracker Tracker, now func() time.Time) *Se
 
 	return s
 }
+
+// The refusal helpers (refusals.go), for refusals_test.go's table: each one's code, English sentence and case.
+var (
+	RefuseNotFound                 = notFound
+	RefuseCodeExists               = codeExists
+	RefuseCodeOfDeletedChannel     = codeOfDeletedChannel
+	RefuseDuplicateCode            = duplicateCode
+	RefuseBiteshipCodeMalformed    = biteshipCodeMalformed
+	RefuseTrackingURLNotHTTPS      = trackingURLNotHTTPS
+	RefuseTrackingURLNoResi        = trackingURLNoResi
+	RefuseTrackingURLNotWebAddress = trackingURLNotWebAddress
+	RefuseResiMalformed            = resiMalformed
+	RefuseChecksBusy               = checksBusy
+)

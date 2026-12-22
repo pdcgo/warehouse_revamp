@@ -254,6 +254,8 @@ func TestShopEntryAcceptance_11_TwoPeopleReverseItOnce(t *testing.T) {
 				t.Fatalf("%s's reversal, the second, answered %v — want failed_precondition, already reversed", order[1], errs[1])
 			}
 
+			wantRefusal(t, errs[1], "already_reversed")
+
 			var reversals int64
 
 			err := w.db.

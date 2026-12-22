@@ -213,6 +213,8 @@ func TestSettlementPost_RefusesAKeyHeldByAnotherShop(t *testing.T) {
 		t.Errorf("code = %v, want invalid_argument", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "unique_id_taken")
+
 	// Refused means NOTHING of the second shop is written — not a row, and not the account the post
 	// opened on its way to the check.
 	var rows int64
@@ -269,6 +271,8 @@ func TestSettlementPost_RefusesAKeyHeldByAnotherTeamsShop(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want invalid_argument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "unique_id_taken")
 }
 
 // ⚠ THE GRAIN IS DECIDED BY THE TYPE, not by the caller. A sale belongs to an order: with no order
@@ -290,6 +294,8 @@ func TestSettlementPost_RefusesAnInitialTotalWithNoOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want invalid_argument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "initial_needs_order")
 }
 
 // And the other direction: a repair that spans many orders must not be filed against one of them,
@@ -311,6 +317,8 @@ func TestSettlementPost_RefusesASystemAdjustmentOnAnOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want invalid_argument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "adjustment_is_shop_wide")
 }
 
 // A shop-addressed row belonging to another team is refused for the same reason an order-addressed one

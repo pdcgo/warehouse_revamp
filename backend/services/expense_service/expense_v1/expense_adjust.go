@@ -79,7 +79,7 @@ func (s *Service) ExpenseAdjust(
 		}
 
 		if expense.AdjustsExpenseID != 0 {
-			return errAdjustsAnAdjustment
+			return adjustsAnAdjustment(expense.ID)
 		}
 
 		adjusted, err := adjustedSums(tx, []uint64{expense.ID})
@@ -89,7 +89,7 @@ func (s *Service) ExpenseAdjust(
 
 		net = expense.Amount + adjusted[expense.ID] + amount
 		if net < 0 {
-			return errBelowZero
+			return belowZero(expense.ID, expense.Amount+adjusted[expense.ID])
 		}
 
 		adjustment = expense_service_models.ExpenseRecord{

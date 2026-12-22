@@ -2,7 +2,6 @@ package inventory_v1
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -34,7 +33,7 @@ func (s *Service) BatchReceipt(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if len(rows) == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("delivery not found"))
+		return nil, deliveryNotFound(errDeliveryMissing)
 	}
 
 	// WHERE EACH PRODUCT WAS PUT AWAY at the accept (a-batch-shows-the-racks-it-was-put-on) — the restock's own rack

@@ -58,6 +58,8 @@ func TestSupplierChannelCreate_AnotherTeamsOrDeletedSupplierIsNotFound(t *testin
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("create on supplier %d = %v, want NotFound", id, connect.CodeOf(err))
 		}
+
+		wantRefusal(t, err, "supplier_not_found")
 	}
 
 	if n := countRows(t, db, &supplier_service_models.SupplierChannel{}); n != 0 {

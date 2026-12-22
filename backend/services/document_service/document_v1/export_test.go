@@ -21,3 +21,21 @@ const (
 	SweepPickSQL   = sweepPickSQL
 	SweepDeleteSQL = sweepDeleteSQL
 )
+
+// The refusal helpers (refusals.go), for refusals_test.go's table: each one's code, English sentence and case.
+var (
+	RefuseNotFound               = notFound
+	RefuseShareWithSelf          = shareWithSelf
+	RefuseResourceTypeUnknown    = resourceTypeUnknown
+	RefuseOrderLabelsNotUploaded = orderLabelsNotUploaded
+	RefuseAppIconWrongType       = appIconWrongType
+	RefuseFileTooLarge           = fileTooLarge
+	RefuseUploadTokenMalformed   = uploadTokenMalformed
+	RefuseUploadTokenInvalid     = uploadTokenInvalid
+	RefuseUploadTokenExpired     = uploadTokenExpired
+	RefuseNoPendingUpload        = noPendingUpload
+	RefuseFileNotUploaded        = fileNotUploaded
+	RefuseUploadedFileTooLarge   = uploadedFileTooLarge
+	RefuseAppIconNotFound        = appIconNotFound
+	RefuseNotAnAppIcon           = notAnAppIcon
+)

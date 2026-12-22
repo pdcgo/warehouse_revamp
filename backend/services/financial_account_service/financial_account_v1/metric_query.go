@@ -146,7 +146,7 @@ func (q *financeQuery) read(fields []string) *gorm.DB {
 		return q.db.Raw(periodBase(q.teamID, q.group, q.filters, sums, balance) + "\nSELECT b.k AS key, " + measures + " FROM base b")
 	}
 
-	return san_metric.Refuse(q.db, san_metric.Invalidf("%s is not a group this service reads", q.group))
+	return san_metric.Refuse(q.db, metricGroupUnread(q.group))
 }
 
 // changesQuery is `metrics/financial_accounts`: its thirteen fields, or the ones Select names — a search ranking by

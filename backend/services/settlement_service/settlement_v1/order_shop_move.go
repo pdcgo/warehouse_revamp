@@ -256,7 +256,7 @@ GROUP BY shop_id, settlement_type`, in.OrderID, to).
 				Error
 			if isUniqueViolation(err) {
 				// A key only this move writes, taken: the ledger already holds a move this claim says never ran.
-				return errUniqueIDTaken
+				return uniqueIDTaken()
 			}
 
 			if err != nil {

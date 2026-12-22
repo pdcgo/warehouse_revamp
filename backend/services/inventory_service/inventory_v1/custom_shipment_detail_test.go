@@ -89,10 +89,12 @@ func TestCustomShipmentDetail_AnotherTeamReadsNotFoundRootReadsAll(t *testing.T)
 	for _, team := range []uint64{otSinar, wtB} {
 		_, err := f.detail(team, created.GetId())
 		wantCode(t, err, connect.CodeNotFound, "team "+itoa(team))
+		wantCase(t, err, "custom_shipment_not_found")
 	}
 
 	_, err := f.detail(otMelati, created.GetId()+1000)
 	wantCode(t, err, connect.CodeNotFound, "an id that exists nowhere")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	cs, err := f.detail(san_auth.RootTeamID, created.GetId())
 	if err != nil {

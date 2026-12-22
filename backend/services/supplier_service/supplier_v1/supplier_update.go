@@ -50,7 +50,7 @@ func (s *Service) SupplierUpdate(
 			}
 
 			if res.RowsAffected == 0 {
-				return notFound(errSupplierMissing)
+				return supplierNotFound()
 			}
 		}
 

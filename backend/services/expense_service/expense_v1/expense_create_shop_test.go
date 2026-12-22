@@ -46,6 +46,8 @@ func TestExpenseCreate_RefusesAShopThatIsNotTheTeams(t *testing.T) {
 			t.Fatalf("%s: code = %v (%v), want not_found", tc.name, connect.CodeOf(err), err)
 		}
 
+		wantRefusal(t, err, "shop_not_found")
+
 		// The two read the same — the answer names only the id it was given, never whose it is.
 		if !strings.Contains(err.Error(), "is not one of this team's shops") {
 			t.Errorf("%s: %q — want the shop named as not one of this team's", tc.name, err.Error())

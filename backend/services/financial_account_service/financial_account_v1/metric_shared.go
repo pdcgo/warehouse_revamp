@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
@@ -42,11 +41,7 @@ func newFinanceMetric(message proto.Message) *financeMetric {
 // The statement: opening, the nine change types, the net, closing — what the export writes.
 var metricChanges = newFinanceMetric(&financial_accountv1.AccountChangeMetric{})
 
-func invalidMetric(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
-}
-
-var errMetricRangeBackwards = connect.NewError(connect.CodeInvalidArgument, errors.New("date_min must not be after date_max"))
+var errMetricRangeBackwards = errors.New("date_min must not be after date_max")
 
 // ── the figures of one key ───────────────────────────────────────────────────────────────────────
 
@@ -123,19 +118,19 @@ func parseMetricFilters(items []*analytic_basev1.FilterItem, metrics []*financeM
 
 		set := reflected.WhichOneof(reflected.Descriptor().Oneofs().ByName("f"))
 		if set == nil {
-			return filters, invalidMetric("a filter item carries no filter")
+			return filters, metricFilterEmpty()
 		}
 
 		kind := analytic_basev1.FilterType(set.Number())
 
 		for _, metric := range metrics {
 			if !slices.Contains(metric.option.GetSupportedFilters(), kind) {
-				return filters, invalidMetric("%s does not support %s", metric.option.GetMetricId(), kind)
+				return filters, metricFilterUnsupported(metric.option.GetMetricId(), kind)
 			}
 		}
 
 		if seen[kind] {
-			return filters, invalidMetric("%s is sent twice", kind)
+			return filters, metricFilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -146,22 +141,22 @@ func parseMetricFilters(items []*analytic_basev1.FilterItem, metrics []*financeM
 
 			start, err := time.Parse(dateLayout, window.GetDateMin())
 			if err != nil {
-				return filters, invalidMetric("date_min is not a day: %q", window.GetDateMin())
+				return filters, rangeStartNotADay(window.GetDateMin())
 			}
 
 			end, err := time.Parse(dateLayout, window.GetDateMax())
 			if err != nil {
-				return filters, invalidMetric("date_max is not a day: %q", window.GetDateMax())
+				return filters, rangeEndNotADay(window.GetDateMax())
 			}
 
 			if start.After(end) {
-				return filters, errMetricRangeBackwards
+				return filters, rangeBackwards()
 			}
 
 			// A YEAR AT MOST, both days counted (a-metric-reads-at-most-a-year).
 			err = san_metric.CheckRange(start, end)
 			if err != nil {
-				return filters, connect.NewError(connect.CodeInvalidArgument, err)
+				return filters, rangeTooLong(start, end, err)
 			}
 
 			filters.start, filters.end = start, end
@@ -173,7 +168,7 @@ func parseMetricFilters(items []*analytic_basev1.FilterItem, metrics []*financeM
 	for _, metric := range metrics {
 		for _, required := range metric.option.GetRequiredFilters() {
 			if !seen[required] {
-				return filters, invalidMetric("%s requires %s", metric.option.GetMetricId(), required)
+				return filters, metricFilterRequired(metric.option.GetMetricId(), required)
 			}
 		}
 	}
@@ -353,7 +348,7 @@ type keyed struct {
 // (the metric reads group in SQL: metric_query.go).
 func idKeys(group analytic_basev1.GroupType, rows []accountWindow) ([]keyed, error) {
 	if group != analytic_basev1.GroupType_GROUP_TYPE_PROVIDER {
-		return nil, invalidMetric("%s is not a group the export reads", group)
+		return nil, exportGroupUnread(group)
 	}
 
 	// Read from the account NOW, never copied onto the daily row — an unknown account filled in moves its history.

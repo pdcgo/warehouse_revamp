@@ -142,13 +142,13 @@ const storedUsage = (usage: string) => (usage.trim() === "" ? "" : usage);
 /** The icon a write names: a confirmed APP_ICON of the root team, not another app's. */
 function iconFor(documentId: string, self: bigint | undefined): AppIconUpload {
   const icon = appScenario.icons.find((i) => i.documentId === documentId && i.teamId === ROOT_TEAM);
-  if (!icon || appScenario.refuseIcon) {
+  if (!icon || appScenario.refuseIcon === "not-confirmed") {
     throw appRefusal("the icon is not a confirmed app icon of the root team — upload it again", Code.InvalidArgument, {
       case: "iconNotConfirmed",
       value: {},
     });
   }
-  if (appScenario.apps.some((a) => a.id !== self && a.iconDocumentId === documentId)) {
+  if (appScenario.refuseIcon === "taken" || appScenario.apps.some((a) => a.id !== self && a.iconDocumentId === documentId)) {
     throw appRefusal("this icon is already another app's", Code.AlreadyExists, { case: "iconTaken", value: {} });
   }
 
@@ -304,7 +304,7 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     onlyRoot();
     appScenario.versionCreates.push({ appId: req.appId, version: req.version, note: req.note, documentId: req.documentId });
     const file = appScenario.files.find((f) => f.documentId === req.documentId && f.teamId === ROOT_TEAM);
-    if (!file || appScenario.refuseFile) {
+    if (!file || appScenario.refuseFile === "not-confirmed") {
       throw appRefusal("the file is not a confirmed app file of the root team — upload it again", Code.InvalidArgument, {
         case: "fileNotConfirmed",
         value: {},
@@ -314,6 +314,10 @@ export const appService: Partial<ServiceImpl<typeof AppService>> = {
     if (!app) throw appNotFound();
     if (builtIn(app)) throw connectorNoVersions();
     const version = req.version.trim();
+    // The insert's unique clash, as refusedCreate answers it: a file another version holds wins over a taken version.
+    if (appScenario.refuseFile === "taken") {
+      throw appRefusal("this file is already another version", Code.AlreadyExists, { case: "fileTaken", value: {} });
+    }
     if (app.versions.some((v) => same(v.version, version))) {
       throw appRefusal("the app already has this version", Code.AlreadyExists, { case: "versionTaken", value: {} });
     }

@@ -30,7 +30,7 @@ func (s *Service) LiabilityPaymentRequestSend(
 	debtor := req.Msg.GetDebtorTeamId()
 
 	if creditor == debtor {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errSameTeam)
+		return nil, sameTeam()
 	}
 
 	var balance liability_service_models.LiabilityBalance
@@ -40,7 +40,7 @@ func (s *Service) LiabilityPaymentRequestSend(
 		Take(&balance).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && !san_money.Positive(balance.Balance)) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errNothingOwed)
+		return nil, nothingOwed(debtor)
 	}
 
 	if err != nil {

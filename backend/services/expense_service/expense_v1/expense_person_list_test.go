@@ -196,6 +196,12 @@ func TestExpensePersonList_AdsExpenseAloneOffersItsAdsPeople(t *testing.T) {
 	if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("another service's metric: err = %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "metric_not_served")
+
+	if got := refusal(t, err).GetMetricNotServed().GetMetricId(); got != "metrics/orders/created" {
+		t.Fatalf("metric_not_served names %q, want metrics/orders/created", got)
+	}
 }
 
 // whoever-reads-a-list-may-filter-it: exactly MetricData's roles — CS and warehouse staff included.

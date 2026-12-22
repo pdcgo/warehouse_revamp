@@ -2,7 +2,6 @@ package document_v1
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -24,7 +23,7 @@ func (s *Service) RequestUpload(
 
 	resourceText, err := resourceTypeToText(msg.GetResourceType())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	err = requireAppFileUploader(ctx, msg.GetTeamId(), resourceText)
@@ -42,8 +41,7 @@ func (s *Service) RequestUpload(
 	// the bytes that land.
 	maxSize := s.maxSizeFor(resourceText)
 	if msg.GetSizeBytes() > maxSize {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("file too large: %d bytes exceeds the %d-byte limit of its type (%s)", msg.GetSizeBytes(), maxSize, resourceText))
+		return nil, fileTooLarge(msg.GetSizeBytes(), maxSize, resourceText)
 	}
 
 	documentID, err := newID()

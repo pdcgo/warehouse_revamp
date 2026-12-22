@@ -119,7 +119,8 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeEnabled());
     await userEvent.click(screen.getByTestId("confirm-action"));
 
-    await toastSays("ShopeePay Melati is archived — it is not one of the team's active accounts");
+    await toastSays("ShopeePay Melati is archived — pick another of the team's active accounts.");
+    await expect(screen.queryByText(/is archived — it is not one of the team.s active accounts/)).toBeNull();
     await expect(transferWire(601n).financeAccountId).toBe(0n);
     await expect(transferWire(601n).shipmentCost).toBe(0);
   },

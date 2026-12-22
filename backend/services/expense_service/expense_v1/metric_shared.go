@@ -50,15 +50,11 @@ func (m expenseMetric) id() string {
 	return m.option.GetMetricId()
 }
 
-func invalidMetric(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
-}
-
 func metricDBError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-// metricOf reads a metric id this service serves; any other is InvalidArgument.
+// metricOf reads a metric id this service serves; any other is InvalidArgument (metricNotServed).
 func metricOf(id string) (expenseMetric, error) {
 	switch id {
 	case adsMetric.id():
@@ -66,7 +62,7 @@ func metricOf(id string) (expenseMetric, error) {
 	case expensesMetric.id():
 		return expensesMetric, nil
 	default:
-		return expenseMetric{}, invalidMetric("this service does not serve %q", id)
+		return expenseMetric{}, metricNotServed(id)
 	}
 }
 

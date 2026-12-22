@@ -11,6 +11,7 @@ import (
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
@@ -210,7 +211,7 @@ func (s *Service) reshippingFacts(
 	for _, id := range ids {
 		fact, ok := facts[id]
 		if !ok || fact.TeamID != teamID {
-			return nil, fmt.Errorf("%w: product %d", errReshippingNotOwned, id)
+			return nil, &inventory_mutations.NamedError{Err: fmt.Errorf("%w: product %d", errReshippingNotOwned, id), ProductID: id}
 		}
 	}
 
@@ -253,23 +254,31 @@ func linkReturnParcel(tx *gorm.DB, rr *models.Restock, resolutionID, shipmentID 
 func resolutionErr(err error) error {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		return connect.NewError(connect.CodeNotFound, errRestockMissing)
+		return restockNotFound(errRestockMissing)
 	case errors.Is(err, errResolutionKeyUsed):
-		return connect.NewError(connect.CodeAlreadyExists, errResolutionKeyUsed)
+		return resolutionKeyUsed(errResolutionKeyUsed)
 	case errors.Is(err, errResolutionParcelMissing):
-		return connect.NewError(connect.CodeNotFound, errResolutionParcelMissing)
-	case errors.Is(err, errResolutionNotAProblem),
-		errors.Is(err, errResolutionReturnOnLost),
-		errors.Is(err, errResolutionParcelTaken),
-		errors.Is(err, errResolutionParcelDead),
-		errors.Is(err, errRestockAlreadySettled),
-		errors.Is(err, errAccountNotActive):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errResolutionShape),
-		errors.Is(err, errReshippingNotOwned),
-		errors.Is(err, errReshippingLineTwice),
-		errors.Is(err, errReshippingSupplier):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return resolutionParcelNotFound(errResolutionParcelMissing)
+	case errors.Is(err, errResolutionNotAProblem):
+		return resolutionNotAProblem(err)
+	case errors.Is(err, errResolutionReturnOnLost):
+		return resolutionReturnOnLost(err)
+	case errors.Is(err, errResolutionParcelTaken):
+		return resolutionParcelTaken(err)
+	case errors.Is(err, errResolutionParcelDead):
+		return resolutionParcelDead(err)
+	case errors.Is(err, errRestockAlreadySettled):
+		return restockAlreadySettled(err)
+	case errors.Is(err, errAccountNotActive):
+		return accountNotActive(err)
+	case errors.Is(err, errResolutionShape):
+		return resolutionShapeInvalid(err)
+	case errors.Is(err, errReshippingNotOwned):
+		return reshippingNotOwned(err)
+	case errors.Is(err, errReshippingLineTwice):
+		return reshippingLineTwice(err)
+	case errors.Is(err, errReshippingSupplier):
+		return reshippingSupplierInvalid(err)
 	default:
 		return customShipmentErr(err)
 	}

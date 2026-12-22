@@ -72,9 +72,11 @@ func TestWarehouseTransferUpdate_RefusesNoAccountAnotherSideAndAnAcceptedTransfe
 
 	_, err := updateTransfer(f, otMelati, tr.GetId(), 5000, 0, "")
 	wantCode(t, err, connect.CodeInvalidArgument, "a cost with no account")
+	wantCase(t, err, "transfer_account_required")
 
 	_, err = updateTransfer(f, wtB, tr.GetId(), 5000, wtAccount, "")
 	wantCode(t, err, connect.CodeNotFound, "edited by B")
+	wantCase(t, err, "transfer_not_found")
 
 	f.ship(t, tr.GetId())
 
@@ -85,6 +87,7 @@ func TestWarehouseTransferUpdate_RefusesNoAccountAnotherSideAndAnAcceptedTransfe
 
 	_, err = updateTransfer(f, otMelati, tr.GetId(), 5000, wtAccount, "")
 	wantCode(t, err, connect.CodeFailedPrecondition, "edited once accepted")
+	wantCase(t, err, "transfer_wrong_status")
 }
 
 // On edit a CHANGED account must be one of Melati's active accounts, never an `unknown` one
@@ -107,6 +110,7 @@ func TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive(t *testin
 	for _, account := range []uint64{accountArchived, accountUnknown, accountOtherTeams} {
 		_, err = updateTransfer(f, otMelati, tr.GetId(), 18000, account, "moved")
 		wantCode(t, err, connect.CodeFailedPrecondition, "moving the shipping to account "+itoa(account))
+		wantCase(t, err, "account_not_active")
 	}
 
 	var row models.WarehouseTransfer

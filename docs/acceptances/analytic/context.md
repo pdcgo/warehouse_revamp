@@ -15,6 +15,6 @@ moves one is checked in its own feature too (*recorded in analytic metric*). Bus
 | [expense_metric](expense_metric.md) | 40 | | | |
 | [finance_metric](finance_metric.md) | 17 | | | |
 | [liability_metric](liability_metric.md) | 20 | | | |
-| [asset_metric](asset_metric.md) | 44 | | | 4 |
+| [asset_metric](asset_metric.md) | 48 | | | |
 
 An empty row has not been discussed yet.

@@ -116,6 +116,8 @@ func TestUploadedFileLineList_AnotherTeamsFileIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "uploaded_file_not_found")
 }
 
 // THE WIRE CARRIES THE LINE'S CHANGE AS A DOUBLE (settlement_importer 00004) — the stored figure, untouched: a posted

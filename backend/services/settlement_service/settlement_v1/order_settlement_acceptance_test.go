@@ -689,6 +689,8 @@ func TestOrderSettlementAcceptance_17_AnImportedPayoutIsReversed(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 				t.Errorf("a second reversal of the reversed original answered %v, want failed_precondition (already reversed)", err)
 			}
+
+			wantRefusal(t, err, "already_reversed")
 		})
 	}
 }

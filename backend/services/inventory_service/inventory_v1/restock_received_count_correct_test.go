@@ -410,6 +410,7 @@ func TestRestockReceivedCountCorrect_ALineWithNoBatchMintsOneAtItsPrice(t *testi
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("no change: %v — want InvalidArgument", err)
 	}
+	wantCase(t, err, "count_no_change")
 
 	f.mustCorrect(t, asWarehouseOwner(), rcLine(f.polos, 1, 3, f.rakB))
 
@@ -533,6 +534,7 @@ func TestRestockReceivedCountCorrect_RefusesARestockNotAccepted(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "accepted") {
 		t.Fatalf("an ongoing restock: %v — want FailedPrecondition", err)
 	}
+	wantCase(t, err, "count_not_accepted")
 }
 
 // A PRODUCT A RUNNING COUNT HOLDS on the rack is refused, naming the count (a-lock-stops-sales-and-cancels-too); off a
@@ -552,6 +554,7 @@ func TestRestockReceivedCountCorrect_RefusesAProductACountHolds(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "being counted") {
 		t.Fatalf("Rak A under count: %v — want FailedPrecondition naming the count", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	if n := countCorrectionRows(t, f.db); n != 0 {
 		t.Fatalf("wrote %d rows", n)
@@ -593,6 +596,7 @@ func TestRestockReceivedCountCorrect_ASecondCorrectionReadsTheFirst(t *testing.T
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("the old form: %v — want FailedPrecondition (stale)", err)
 	}
+	wantCase(t, err, "count_stale")
 
 	got := f.mustCorrect(t, asWarehouseOwner(), rcLine(f.hitam, 8, 9, f.rakA))
 

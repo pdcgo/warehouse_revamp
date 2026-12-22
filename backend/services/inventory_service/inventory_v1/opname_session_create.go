@@ -228,13 +228,15 @@ func (s *Service) opnameActiveRefusal(ctx context.Context, warehouseID uint64) e
 
 	err := s.db.WithContext(ctx).Where("warehouse_id = ? AND status = ?", warehouseID, models.OpnameActive).Take(&active).Error
 	if err != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, errOpnameActiveExists)
+		return opnameActiveExists(errOpnameActiveExists, nil, "")
 	}
 
 	// Named by the person who started it (count_lock_names.go), the when as it was.
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: count #%d, started by %s at %s",
-		errOpnameActiveExists, active.ID, s.countStarter(ctx, active.CreatedByID),
-		active.CreatedAt.In(jakarta).Format("2006-01-02 15:04 MST")))
+	starter := s.countStarter(ctx, active.CreatedByID)
+
+	return opnameActiveExists(fmt.Errorf("%w: count #%d, started by %s at %s",
+		errOpnameActiveExists, active.ID, starter.Starter(), active.CreatedAt.In(jakarta).Format("2006-01-02 15:04 MST")),
+		&active, starter.StartedByName)
 }
 
 // fillOpnameNames asks product_service for the names of a session's rows that have none, and writes them — the rows a

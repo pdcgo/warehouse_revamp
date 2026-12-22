@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 )
 
 // errAccountNotActive is FailedPrecondition: a restock, a transfer's shipping or a resolution's money names an account
@@ -84,11 +87,25 @@ func (a accountAnswer) checkActive() error {
 	switch {
 	case !a.found:
 		// Another team's id reads as one that never existed.
-		return fmt.Errorf("account #%d is %w", a.id, errAccountNotActive)
+		return &inventory_mutations.NamedError{
+			Err:       fmt.Errorf("account #%d is %w", a.id, errAccountNotActive),
+			AccountID: a.id,
+			Facts:     &inventoryv1.AccountNotActiveError{Reason: inventoryv1.AccountNotActiveReason_ACCOUNT_NOT_ACTIVE_REASON_NOT_THE_TEAMS},
+		}
 	case !a.account.Active:
-		return fmt.Errorf("%s is archived — it is %w", name, errAccountNotActive)
+		return &inventory_mutations.NamedError{
+			Err:         fmt.Errorf("%s is archived — it is %w", name, errAccountNotActive),
+			AccountID:   a.id,
+			AccountName: a.account.Name,
+			Facts:       &inventoryv1.AccountNotActiveError{Reason: inventoryv1.AccountNotActiveReason_ACCOUNT_NOT_ACTIVE_REASON_ARCHIVED},
+		}
 	case a.account.Unknown:
-		return fmt.Errorf("%s has no bank named yet — it is %w", name, errAccountNotActive)
+		return &inventory_mutations.NamedError{
+			Err:         fmt.Errorf("%s has no bank named yet — it is %w", name, errAccountNotActive),
+			AccountID:   a.id,
+			AccountName: a.account.Name,
+			Facts:       &inventoryv1.AccountNotActiveError{Reason: inventoryv1.AccountNotActiveReason_ACCOUNT_NOT_ACTIVE_REASON_NO_BANK},
+		}
 	}
 
 	return nil

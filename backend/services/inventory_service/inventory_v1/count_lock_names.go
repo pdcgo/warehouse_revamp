@@ -33,6 +33,7 @@ func (s *Service) CountRefusalNames() connect.Interceptor {
 			res, err := next(ctx, req)
 			if err != nil {
 				s.nameCountStarters(ctx, err)
+				err = renamedCountRefusal(err)
 			}
 
 			return res, err
@@ -111,12 +112,12 @@ func (s *Service) nameCountStarters(ctx context.Context, err error) {
 	}
 }
 
-// countStarter is the starter of a count as a refusal names them — the display name, read now through the same user
-// read, or the user id when it cannot be read.
-func (s *Service) countStarter(ctx context.Context, id uint64) string {
+// countStarter is the starter of a count as a refusal names them — the user id, and the display name read now through
+// the same user read (empty when it cannot be read: Starter() then says the user id).
+func (s *Service) countStarter(ctx context.Context, id uint64) inventory_ledgers.CountLock {
 	lock := inventory_ledgers.CountLock{StartedByID: id}
 	if s.exports == nil || id == 0 {
-		return lock.Starter()
+		return lock
 	}
 
 	names, err := s.exports.UserNames(ctx, []uint64{id})
@@ -124,5 +125,5 @@ func (s *Service) countStarter(ctx context.Context, id uint64) string {
 		lock.StartedByName = names[id]
 	}
 
-	return lock.Starter()
+	return lock
 }

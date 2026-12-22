@@ -86,7 +86,9 @@ export const NotFound: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("batch-detail-error", {}, { timeout: 4000 })).toHaveTextContent("batch not found");
+    const error = await canvas.findByTestId("batch-detail-error", {}, { timeout: 4000 });
+    await expect(error).toHaveTextContent("This batch was not found.");
+    await expect(error).not.toHaveTextContent("batch not found");
     await userEvent.click(canvas.getByTestId("batch-detail-back"));
     await canvas.findByTestId("at-batch-list");
   },

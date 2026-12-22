@@ -255,16 +255,25 @@ test("The server refuses a link that is not https, holds no {resi} or is no addr
 }) => {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
 
+  // Since #531 (each-service-declares-its-refusals-as-one-error-oneof) each is TYPED too: the code and the English are as
+  // before, plus ONE ShipmentServiceError detail whose case names the reason.
+  const caseOf = (body: Record<string, any>) => {
+    const details = ((body.details ?? []) as { type?: string; debug?: Record<string, unknown> }[]).filter(
+      (d) => d.type === "warehouse.shipment.v1.ShipmentServiceError",
+    );
+    return details.length === 1 ? Object.keys(details[0]!.debug ?? {}) : details.map((d) => d.type);
+  };
   const refusals = [
-    ["http://x.e2e-kurir.example/{resi}", "must start with https://"],
-    ["https://x.e2e-kurir.example/track", "must hold {resi}"],
-    ["https://x e2e-kurir.example/{resi}", "not a web address"],
+    ["http://x.e2e-kurir.example/{resi}", "must start with https://", "trackingUrlNotHttps"],
+    ["https://x.e2e-kurir.example/track", "must hold {resi}", "trackingUrlNoResi"],
+    ["https://x e2e-kurir.example/{resi}", "not a web address", "trackingUrlNotWebAddress"],
   ] as const;
-  for (const [i, [link, reason]] of refusals.entries()) {
+  for (const [i, [link, reason, kase]] of refusals.entries()) {
     const created = await call(page, `${CHANNELS}/ShipmentChannelCreate`, { code: `tlx${i}_${SUFFIX}`, name: "refused", trackingUrl: link });
     expect.soft(created.status, `create ${link}`).toBe(400);
     expect.soft(created.body.code, `create ${link}`).toBe("invalid_argument");
     expect.soft(String(created.body.message ?? ""), `create ${link}`).toContain(reason);
+    expect.soft(caseOf(created.body), `create ${link}: one ShipmentServiceError, case ${kase}`).toEqual([kase]);
 
     const updated = await call(page, `${CHANNELS}/ShipmentChannelUpdate`, {
       channelId: ground.linked,
@@ -273,6 +282,7 @@ test("The server refuses a link that is not https, holds no {resi} or is no addr
     });
     expect.soft(updated.status, `update ${link}`).toBe(400);
     expect.soft(String(updated.body.message ?? ""), `update ${link}`).toContain(reason);
+    expect.soft(caseOf(updated.body), `update ${link}: one ShipmentServiceError, case ${kase}`).toEqual([kase]);
   }
   // A refused create made nothing; a refused update left the link as it was.
   const byIds = await call(page, `${CHANNELS}/ShipmentChannelByIds`, { filter: { ids: [ground.linked] } });

@@ -88,9 +88,14 @@ export const AWarehouseWithNoRateRefusesTheOrder: Story = {
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 
+    // The refusal is its WarehouseServiceError case said in the person's language, naming the warehouse — not the
+    // server's English sentence (each-service-declares-its-refusals-as-one-error-oneof).
     await waitFor(() =>
-      expect(canvas.getByTestId("order-warehouse-fee-refused")).toHaveTextContent("has not set its fee"),
+      expect(canvas.getByTestId("order-warehouse-fee-refused")).toHaveTextContent(
+        "Gudang Cabang has not set its fee yet, so it takes no orders.",
+      ),
     );
+    await expect(canvas.getByTestId("order-warehouse-fee-refused")).not.toHaveTextContent("warehouse 14 has not set its fee");
     await expect(create).toBeDisabled();
   },
 };

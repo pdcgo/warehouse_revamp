@@ -16,6 +16,8 @@
 // `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { AccountNotActiveReason } from "../src/gen/warehouse/inventory/v1/inventory_error_pb";
+import { inventoryRefusal } from "./refusalStub";
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
@@ -37,6 +39,7 @@ import {
   FinancialAccountType,
 } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { type AccountFixture, financialAccountLogs, financialAccounts } from "./financialAccountFixtures";
+import { financialAccountRefusal } from "./refusalStub";
 import { SourceType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import { dayKey, shops } from "./fixtures";
 import { accountReportExportScenario, resetAccountReportExportScenario } from "./financialAccountExportScenario";
@@ -249,6 +252,27 @@ export function activeAccountRefusal(teamId: bigint, accountId: bigint): string 
   return null;
 }
 
+/**
+ * The same check as inventory_service refuses it — a restock's or a courier's paying account: `activeAccountRefusal`'s
+ * sentence with InventoryServiceError's account_not_active case (its reason and the account's name), or `null`.
+ */
+export function inventoryAccountRefusal(teamId: bigint, accountId: bigint): ConnectError | null {
+  const sentence = activeAccountRefusal(teamId, accountId);
+  if (sentence === null) return null;
+
+  const a = accounts.find((x) => x.id === accountId && x.teamId === teamId);
+  const reason = !a
+    ? AccountNotActiveReason.NOT_THE_TEAMS
+    : a.status === FinancialAccountStatus.ARCHIVED
+      ? AccountNotActiveReason.ARCHIVED
+      : AccountNotActiveReason.NO_BANK;
+
+  return inventoryRefusal(sentence, Code.FailedPrecondition, {
+    case: "accountNotActive",
+    value: { accountId, accountName: a?.name ?? "", reason },
+  });
+}
+
 // ── The arithmetic ──────────────────────────────────────────────────────────────────────────────
 
 // Exact, as the server posts a row (the-backend-never-rounds-money) — a balance is the sum of its logs within the
@@ -301,7 +325,9 @@ function wireLog(l: StubLog) {
 // Another team's account is ABSENT — NotFound, never "permission denied", so an id leaks nothing.
 function teamAccount(teamId: bigint, accountId: bigint): StubAccount {
   const found = accounts.find((a) => a.id === accountId && a.teamId === teamId);
-  if (!found) throw new ConnectError(`account ${accountId} not found`, Code.NotFound);
+  if (!found) {
+    throw financialAccountRefusal("account not found in this team", Code.NotFound, { case: "accountNotFound", value: {} });
+  }
 
   return found;
 }
@@ -309,14 +335,25 @@ function teamAccount(teamId: bigint, accountId: bigint): StubAccount {
 // A hand row is refused on an archived account (an-account-is-archived-only-at-zero, my spec).
 function mustBeActive(a: StubAccount) {
   if (a.status === FinancialAccountStatus.ARCHIVED) {
-    throw new ConnectError(`${a.name} is archived — restore it first`, Code.FailedPrecondition);
+    throw financialAccountRefusal(`${a.name} is archived — restore it first`, Code.FailedPrecondition, {
+      case: "accountArchived",
+      value: { accountId: a.id, accountName: a.name },
+    });
   }
 }
 
 // A picked day is never in the future: money cannot have moved tomorrow.
 function mustBePast(day: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new ConnectError("pick a day", Code.InvalidArgument);
-  if (day > today()) throw new ConnectError("the day cannot be in the future", Code.InvalidArgument);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    throw financialAccountRefusal("pick a day, as YYYY-MM-DD", Code.InvalidArgument, { case: "badDay", value: {} });
+  }
+  if (day > today()) {
+    throw financialAccountRefusal(
+      "the day cannot be in the future — money cannot have moved tomorrow",
+      Code.InvalidArgument,
+      { case: "futureDay", value: {} },
+    );
+  }
 }
 
 function post(
@@ -356,9 +393,10 @@ function mustBeUnregistered(provider: FinancialAccountProvider, accountNumber: s
 
   const taken = accounts.find((a) => a.id !== except && a.provider === provider && a.accountNumber === number);
   if (taken) {
-    throw new ConnectError(
-      `this account is already recorded${taken.status === FinancialAccountStatus.ARCHIVED ? " (archived)" : ""} — one real account, one row`,
+    throw financialAccountRefusal(
+      "this account is already recorded — one real account, one row, in one team",
       Code.AlreadyExists,
+      { case: "accountNumberRecorded", value: {} },
     );
   }
 }
@@ -370,9 +408,10 @@ function mustPairOtherProvider(type: FinancialAccountType, provider: FinancialAc
     (provider === FinancialAccountProvider.OTHER_BANK && type !== FinancialAccountType.BANK_ACCOUNT) ||
     (provider === FinancialAccountProvider.OTHER_WALLET && type !== FinancialAccountType.WALLET)
   ) {
-    throw new ConnectError(
+    throw financialAccountRefusal(
       "provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet",
       Code.InvalidArgument,
+      { case: "otherProviderType", value: {} },
     );
   }
 }
@@ -382,7 +421,12 @@ function mustBeUniqueName(teamId: bigint, name: string, except?: bigint) {
   const clash = accounts.find(
     (a) => a.teamId === teamId && a.id !== except && a.name.trim().toLowerCase() === name.trim().toLowerCase(),
   );
-  if (clash) throw new ConnectError(`the team already has an account named ${clash.name}`, Code.AlreadyExists);
+  if (clash) {
+    throw financialAccountRefusal(`the team already has an account named ${name.trim()}`, Code.AlreadyExists, {
+      case: "accountNameTaken",
+      value: { name: name.trim() },
+    });
+  }
 }
 
 function transferLegs(from: StubAccount, to: StubAccount, amount: number, day: string, note: string) {
@@ -555,13 +599,21 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
   // the-type-decides-the-provider). The screens mark it unimplemented.
   financialAccountCreate: (req) => {
     if ((req.type === FinancialAccountType.UNKNOWN) !== (req.provider === FinancialAccountProvider.UNKNOWN)) {
-      throw new ConnectError("type Lainnya and provider Lainnya go together", Code.InvalidArgument);
+      throw financialAccountRefusal("type Lainnya sets provider Lainnya — the two come together", Code.InvalidArgument, {
+        case: "otherTypeProviderPair",
+        value: {},
+      });
     }
     mustPairOtherProvider(req.type, req.provider);
     if (req.type !== FinancialAccountType.CASH && req.type !== FinancialAccountType.UNKNOWN && req.accountNumber.trim() === "") {
-      throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
+      throw financialAccountRefusal("a bank account or a wallet needs its number", Code.InvalidArgument, {
+        case: "accountNumberMissing",
+        value: {},
+      });
     }
-    if (!req.name.trim()) throw new ConnectError("name the account", Code.InvalidArgument);
+    if (!req.name.trim()) {
+      throw financialAccountRefusal("name the account", Code.InvalidArgument, { case: "accountNameMissing", value: {} });
+    }
     mustBePast(req.openingOn);
     mustBeUniqueName(req.teamId, req.name);
     mustBeUnregistered(req.provider, req.accountNumber);
@@ -590,7 +642,9 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
 
   financialAccountUpdate: (req) => {
     const a = teamAccount(req.teamId, req.accountId);
-    if (!req.name.trim()) throw new ConnectError("name the account", Code.InvalidArgument);
+    if (!req.name.trim()) {
+      throw financialAccountRefusal("name the account", Code.InvalidArgument, { case: "accountNameMissing", value: {} });
+    }
     mustBeUniqueName(req.teamId, req.name, a.id);
 
     a.name = req.name.trim();
@@ -605,22 +659,29 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
   financialAccountIdentify: (req) => {
     const unknown = teamAccount(req.teamId, req.accountId);
     if (unknown.type !== FinancialAccountType.UNKNOWN) {
-      throw new ConnectError(`${unknown.name} is not an unknown account`, Code.FailedPrecondition);
+      throw financialAccountRefusal("only an unknown account is identified", Code.FailedPrecondition, {
+        case: "notAnUnknownAccount",
+        value: {},
+      });
     }
 
     if (req.target.case === "fillIn") {
       const t = req.target.value;
       mustPairOtherProvider(t.type, t.provider);
       if (t.type !== FinancialAccountType.CASH && t.accountNumber.trim() === "") {
-        throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
+        throw financialAccountRefusal("a bank account or a wallet needs its number", Code.InvalidArgument, {
+          case: "accountNumberMissing",
+          value: {},
+        });
       }
       mustBeUniqueName(req.teamId, t.name, unknown.id);
       try {
         mustBeUnregistered(t.provider, t.accountNumber, unknown.id);
       } catch {
-        throw new ConnectError(
+        throw financialAccountRefusal(
           "this account is already recorded — choose it under “It is one we already have” to move the money into it",
           Code.AlreadyExists,
+          { case: "accountRecordedMoveIn", value: {} },
         );
       }
 
@@ -637,7 +698,10 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     if (req.target.case === "moveIntoAccountId") {
       const real = teamAccount(req.teamId, req.target.value);
       if (real.id === unknown.id || real.type === FinancialAccountType.UNKNOWN) {
-        throw new ConnectError("move it into a real account", Code.InvalidArgument);
+        throw financialAccountRefusal("move it into a real account of this team", Code.InvalidArgument, {
+          case: "moveIntoRealAccount",
+          value: {},
+        });
       }
       mustBeActive(real);
 
@@ -653,7 +717,10 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
       return { account: wireAccount(real) };
     }
 
-    throw new ConnectError("fill it in, or move it into an account", Code.InvalidArgument);
+    throw financialAccountRefusal("fill it in, or move it into an account", Code.InvalidArgument, {
+      case: "identifyTargetMissing",
+      value: {},
+    });
   },
 
   // Only at zero (an-account-is-archived-only-at-zero).
@@ -661,9 +728,10 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     const a = teamAccount(req.teamId, req.accountId);
     const balance = balanceOf(a.id);
     if (balance !== 0) {
-      throw new ConnectError(
-        `${a.name} still holds Rp ${balance.toLocaleString("id-ID")} — move it out first`,
+      throw financialAccountRefusal(
+        `${a.name} still holds Rp ${balance.toLocaleString("id-ID")} — move it out first; an account is archived only at zero`,
         Code.FailedPrecondition,
+        { case: "accountHoldsMoney", value: { accountId: a.id, accountName: a.name, balance } },
       );
     }
 
@@ -685,13 +753,23 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
   financialAccountTransfer: (req) => {
     const from = teamAccount(req.teamId, req.fromAccountId);
     const to = teamAccount(req.teamId, req.toAccountId);
-    if (from.id === to.id) throw new ConnectError("pick two different accounts", Code.InvalidArgument);
+    if (from.id === to.id) {
+      throw financialAccountRefusal("pick two different accounts", Code.InvalidArgument, {
+        case: "transferSameAccount",
+        value: {},
+      });
+    }
     if (to.type === FinancialAccountType.UNKNOWN) {
-      throw new ConnectError("money cannot go INTO an unknown account", Code.InvalidArgument);
+      throw financialAccountRefusal("money cannot go INTO an unknown account — name its bank first", Code.InvalidArgument, {
+        case: "transferIntoUnknownAccount",
+        value: {},
+      });
     }
     mustBeActive(from);
     mustBeActive(to);
-    if (!(req.amount > 0)) throw new ConnectError("type an amount", Code.InvalidArgument);
+    if (!(req.amount > 0)) {
+      throw financialAccountRefusal("type an amount above zero", Code.InvalidArgument, { case: "amountMissing", value: {} });
+    }
     mustBePast(req.occurredOn);
 
     return { logs: transferLegs(from, to, rupiah(req.amount), req.occurredOn, req.note).map(wireLog) };
@@ -700,7 +778,9 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
   financialAccountCapital: (req) => {
     const a = teamAccount(req.teamId, req.accountId);
     mustBeActive(a);
-    if (!(req.amount > 0)) throw new ConnectError("type an amount", Code.InvalidArgument);
+    if (!(req.amount > 0)) {
+      throw financialAccountRefusal("type an amount above zero", Code.InvalidArgument, { case: "amountMissing", value: {} });
+    }
     mustBePast(req.occurredOn);
 
     const inward = req.direction === CapitalDirection.IN;
@@ -734,14 +814,21 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     const a = teamAccount(req.teamId, req.accountId);
     mustBeActive(a);
     if (a.type === FinancialAccountType.UNKNOWN) {
-      throw new ConnectError("an unknown account has no statement to read — name its bank first", Code.FailedPrecondition);
+      throw financialAccountRefusal(
+        "an unknown account has no statement to read — name its bank first",
+        Code.FailedPrecondition,
+        { case: "unknownAccountNoStatement", value: {} },
+      );
     }
     mustBePast(req.asOf);
 
     const difference = rupiah(req.actualBalance) - balanceOf(a.id);
     const note = req.note.trim();
     if (difference !== 0 && !note) {
-      throw new ConnectError("say why the books and the bank differ", Code.InvalidArgument);
+      throw financialAccountRefusal("say why the books and the bank differ", Code.InvalidArgument, {
+        case: "reconcileReasonMissing",
+        value: {},
+      });
     }
 
     const row =
@@ -759,10 +846,16 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     const a = teamAccount(req.teamId, req.accountId);
     mustBeActive(a);
     if (a.type === FinancialAccountType.UNKNOWN) {
-      throw new ConnectError("point the shop at a real account", Code.InvalidArgument);
+      throw financialAccountRefusal("point the shop at a real account", Code.InvalidArgument, {
+        case: "shopIntoUnknownAccount",
+        value: {},
+      });
     }
     if (!shops.some((s) => s.id === req.shopId && s.teamId === req.teamId)) {
-      throw new ConnectError(`shop ${req.shopId} not found`, Code.NotFound);
+      throw financialAccountRefusal("that shop is not one of this team's live shops", Code.NotFound, {
+        case: "shopNotTeams",
+        value: {},
+      });
     }
 
     const previous = accounts.find((x) => x.shopIds.includes(req.shopId));
@@ -955,7 +1048,11 @@ export const financialAccountAnalyticService: Partial<ServiceImpl<typeof Financi
 
     if (req.view === FinancialAccountReportView.PERIOD) {
       if (![GroupType.DAILY, GroupType.MONTHLY, GroupType.YEARLY].includes(req.groupBy)) {
-        throw new ConnectError(`Periode is read at a day, a month or a year, not ${req.groupBy}`, Code.InvalidArgument);
+        throw financialAccountRefusal(
+          `Periode is read at a day, a month or a year, not GROUP_TYPE_${GroupType[req.groupBy]}`,
+          Code.InvalidArgument,
+          { case: "exportPeriodGroup", value: {} },
+        );
       }
       rows = financeSeries(req.teamId, req.groupBy, filters).size;
     } else if (req.view === FinancialAccountReportView.BREAKDOWN) {
@@ -964,7 +1061,11 @@ export const financialAccountAnalyticService: Partial<ServiceImpl<typeof Financi
         financeIdKeys(req.teamId, GroupType.PROVIDER, filters).size +
         financeIdKeys(req.teamId, GroupType.CHANGE_TYPE, filters).size;
     } else {
-      throw new ConnectError("the report's view is Periode or Rincian", Code.InvalidArgument);
+      throw financialAccountRefusal(
+        `the report's view is Periode or Rincian, not FINANCIAL_ACCOUNT_REPORT_VIEW_${FinancialAccountReportView[req.view]}`,
+        Code.InvalidArgument,
+        { case: "exportViewUnknown", value: {} },
+      );
     }
 
     accountReportExportScenario.calls.push({

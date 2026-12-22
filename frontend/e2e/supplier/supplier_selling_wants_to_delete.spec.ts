@@ -81,6 +81,7 @@ const ground = { s6: {}, c6: {}, keeperRestock: {}, otherRestock: {}, s7: {}, on
 
 const SUPPLIER_LIST = "/warehouse.supplier.v1.SupplierService/SupplierList";
 const SUPPLIER_DELETE = "/warehouse.supplier.v1.SupplierService/SupplierDelete";
+const SUPPLIER_DETAIL = "/warehouse.supplier.v1.SupplierService/SupplierDetail";
 const RESTOCK_UPDATE = "/warehouse.inventory.v1.RestockRequestService/RestockRequestUpdate";
 const RESTOCK_ACCEPT = "/warehouse.inventory.v1.RestockRequestService/RestockRequestAccept";
 const PICKER = "restock-all-supplier-picker";
@@ -459,6 +460,26 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C7})`, () =
       expect((await deleted).status()).toBe(200);
       await expect(page).toHaveURL(/\/inventories\/suppliers$/);
       await expect(page.getByTestId(`supplier-row-${s.id}`)).toHaveCount(0);
+
+      await test.step("regression: the deleted supplier's own page says supplierNotFound's sentence, not the server's (#531)", async () => {
+        // each-service-declares-its-refusals-as-one-error-oneof: SupplierDetail on a deleted id is NotFound with the
+        // server's English as before, plus ONE SupplierServiceError detail whose case is `supplierNotFound`; the page
+        // says the case's own sentence (serviceError.supplier.supplierNotFound).
+        const [read] = await Promise.all([
+          page.waitForResponse((res) => res.url().endsWith(SUPPLIER_DETAIL)),
+          page.goto(`/inventories/suppliers/${s.id}`),
+        ]);
+        const body = (await read.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+        expect(read.status(), JSON.stringify(body)).toBe(404);
+        expect(body.code).toBe("not_found");
+        expect(body.message).toBe("supplier not found");
+        const details = (body.details ?? []).filter((d) => d.type === "warehouse.supplier.v1.SupplierServiceError");
+        expect(details, `one SupplierServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+        expect(details[0]!.debug, "its case is supplierNotFound").toEqual({ supplierNotFound: {} });
+        const error = page.getByTestId("supplier-detail-error");
+        await expect(error).toHaveText("This supplier was not found — it may have been deleted.", { timeout: 15_000 });
+        await expect(error).not.toContainText("supplier not found");
+      });
 
       await test.step("then: the ongoing restock keeps it and can still be edited and accepted", async () => {
         // Keeps it — the line still names the supplier and its store.

@@ -69,7 +69,8 @@ func (s *Service) RestockReceivedCountCorrect(
 		}
 
 		if rr.Status != restockStatusAccepted {
-			return fmt.Errorf("%w: this restock is %s", errCountNotAccepted, rr.Status)
+			return withFacts(fmt.Errorf("%w: this restock is %s", errCountNotAccepted, rr.Status),
+				&inventoryv1.CountNotAcceptedError{RestockStatus: restockStatusFromText(rr.Status)})
 		}
 
 		items := make(map[uint64]*models.RestockItem, len(rr.Items))
@@ -95,7 +96,8 @@ func (s *Service) RestockReceivedCountCorrect(
 
 			judgeErr := judgeCountLine(line, item.ProductCode, item.ReceivedCount, broken[item.ProductID], item.Count, "ordered")
 			if judgeErr != nil {
-				return judgeErr
+				// The line's product rides beside the sentence, which names it by code (count_no_change, …).
+				return &inventory_mutations.NamedError{Err: judgeErr, ProductID: item.ProductID, ProductName: item.Name}
 			}
 
 			racks = append(racks, line.GetPlacementId())

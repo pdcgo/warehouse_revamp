@@ -91,6 +91,16 @@ async function send(token: string, method: string, body: unknown): Promise<{ sta
   return { status: res.status, json: (await res.json()) as Record<string, any> };
 }
 
+/** Since #530 (each-service-declares-its-refusals-as-one-error-oneof): a refusal carries ONE ExpenseServiceError
+ *  detail whose case, read from its protojson `debug`, is `kase` — the code and the English message stay as before. */
+function refusedAs(json: Record<string, any>, kase: string) {
+  const details = ((json.details ?? []) as { type?: string; debug?: Record<string, unknown> }[]).filter(
+    (d) => d.type === "warehouse.expense.v1.ExpenseServiceError",
+  );
+  expect(details, `one ExpenseServiceError detail — ${JSON.stringify(json)}`).toHaveLength(1);
+  expect(details[0]!.debug, `its case is ${kase}`).toEqual({ [kase]: {} });
+}
+
 /** How many expense rows the root team holds, any day (an empty period = every expense ever), asked as root. */
 async function storedRows(): Promise<number> {
   const res = await send(await root(), LIST, { teamId: ROOT_TEAM, filter: {}, page: { page: 1, limit: 1 } });
@@ -411,6 +421,7 @@ test.describe("regression: the root team holds its own accounts and records its 
         expect(String(refused.json.message)).toContain(
           "only a selling team records an ads expense — this team sells nothing and has no shops",
         );
+        refusedAs(refused.json, "onlySellingRecordsAds");
       });
     }
 
@@ -423,6 +434,7 @@ test.describe("regression: the root team holds its own accounts and records its 
         expect(refused.status, JSON.stringify(refused.json)).toBe(400);
         expect(refused.json.code).toBe("invalid_argument");
         expect(String(refused.json.message)).toContain("only a selling team records Prive and Setoran modal on Biaya");
+        refusedAs(refused.json, "onlySellingRecordsCapital");
       });
     }
 

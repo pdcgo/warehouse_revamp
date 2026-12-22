@@ -97,10 +97,21 @@ func TestWarehouseFeeCalculate_NoRateIsRefusedZeroIsARate(t *testing.T) {
 		t.Fatalf("no rate: err = %v, want FailedPrecondition naming Gudang A", err)
 	}
 
+	notSet := refusalOf(t, err).GetFeeNotSet()
+	if notSet.GetWarehouseId() != gudangA || notSet.GetWarehouseName() != "Gudang A" {
+		t.Fatalf("refusal %v, want fee_not_set naming Gudang A by id and name", refusalOf(t, err))
+	}
+
 	// A warehouse with no name to be had is still refused, by its id.
 	_, err = calculate(svc, 999, 172_000)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "warehouse 999") {
 		t.Fatalf("unnamed warehouse: err = %v", err)
+	}
+
+	// …its case carries the id and NO name: the screen says it without one, never the raw id.
+	unnamed := refusalOf(t, err).GetFeeNotSet()
+	if unnamed.GetWarehouseId() != 999 || unnamed.GetWarehouseName() != "" {
+		t.Fatalf("refusal %v, want fee_not_set of warehouse 999 with no name", refusalOf(t, err))
 	}
 
 	setFee(t, svc, gudangA, 0, 0, 0)

@@ -174,7 +174,7 @@ func (s *Service) checkAccount(ctx context.Context, teamID, accountID uint64) er
 	}
 
 	if !ok {
-		return connect.NewError(connect.CodeInvalidArgument, errAccountNotUsable)
+		return accountNotUsable(accountID)
 	}
 
 	return nil

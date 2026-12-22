@@ -94,7 +94,7 @@ async function deleteOnRow(page: Page, code: string) {
   const answer = page.waitForResponse((r) => r.url().includes("/warehouse.inventory.v1.RackService/RackDelete"));
   await confirm.getByTestId("confirm-action").click();
   const res = await answer;
-  const json = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+  const json = (await res.json().catch(() => ({}))) as { code?: string; message?: string; details?: { type?: string; debug?: any }[] };
   return { status: res.status(), json };
 }
 
@@ -540,6 +540,26 @@ test.describe(`warehouse:owner · warehouse:admin wants to set up the racks (${C
       await test.step("regression: the refusal names the count holding the rack", async () => {
         expect.soft(refused.json.message ?? "").toContain(`count #${ground.counts[r.key]}`);
         await expect.soft(toast).toContainText(`count #${ground.counts[r.key]}`);
+      });
+
+      // #527 (each-service-declares-its-refusals-as-one-error-oneof — the owner's StockOnOpname example): the wire carries
+      // inventory's typed rackOnOpname (the rack, the count, who started it and when), and the toast says it as its
+      // sentence, never the server's English `rack d-06-1 is held by a stock count — count #N, …`.
+      await test.step("regression: the refusal is inventory's typed rackOnOpname — the count, its starter and its start, said as its sentence (#527)", async () => {
+        const details = (refused.json.details ?? []).filter((d) => d.type === "warehouse.inventory.v1.InventoryServiceError");
+        expect.soft(details, `one InventoryServiceError detail — ${JSON.stringify(refused.json)}`).toHaveLength(1);
+        const held = details[0]?.debug?.rackOnOpname ?? {};
+        expect.soft(Object.keys(details[0]?.debug ?? {}), "its case").toEqual(["rackOnOpname"]);
+        expect.soft(held.rackCode, "the rack (its code as the server keeps it)").toBe("d-06-1");
+        expect.soft(String(held.countingSessionId), "the count").toBe(ground.counts[r.key]);
+        expect.soft(String(held.startedBy ?? ""), "who started it, by name").not.toBe("");
+        expect.soft(String(held.startedAt ?? ""), "when").not.toBe("");
+
+        await expect
+          .soft(toast)
+          .toContainText(`Rack d-06-1 is held by stock count #${ground.counts[r.key]}, started by ${held.startedBy} at `);
+        await expect.soft(toast).toContainText("WIB — delete it after the count is finalized or cancelled.");
+        await expect.soft(toast).not.toContainText("is held by a stock count");
       });
 
       await test.step("regression: the rack is still listed when the list is read again", async () => {

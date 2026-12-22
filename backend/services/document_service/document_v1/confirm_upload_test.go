@@ -55,6 +55,10 @@ func TestConfirmUpload_FifteenMBIsTheCeiling(t *testing.T) {
 					t.Fatalf("err = %v, want %v", err, c.want)
 				}
 
+				if refusalOf(t, err).GetUploadedFileTooLarge().GetMaxBytes() != ceiling {
+					t.Fatalf("refusal %v, want uploaded_file_too_large naming the %d-byte cap", refusalOf(t, err), ceiling)
+				}
+
 				return
 			}
 

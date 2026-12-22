@@ -79,8 +79,9 @@ func (e *foundOrderTeamError) Error() string {
 // neverStockedHereError refuses a found of a product its owner team never had a batch of in this warehouse: there is no
 // price to mint it at, so it comes in by the team's restock (a-found-never-stocked-here-is-refused-at-the-report).
 type neverStockedHereError struct {
-	product string
-	teamID  uint64
+	productID uint64
+	product   string
+	teamID    uint64
 }
 
 func (e *neverStockedHereError) Error() string {
@@ -100,46 +101,57 @@ func foundErr(err error) error {
 
 	var never *neverStockedHereError
 	if errors.As(err, &never) {
-		return connect.NewError(connect.CodeFailedPrecondition, never)
+		return foundNeverStockedHere(never)
 	}
 
 	var orderMissing *foundOrderMissingError
 	if errors.As(err, &orderMissing) {
-		return connect.NewError(connect.CodeNotFound, orderMissing)
+		return foundOrderNotFound(orderMissing)
 	}
 
 	var notLost *foundOrderNotLostError
 	if errors.As(err, &notLost) {
-		return connect.NewError(connect.CodeFailedPrecondition, notLost)
+		return foundOrderNotLost(notLost)
 	}
 
 	var otherTeam *foundOrderTeamError
 	if errors.As(err, &otherTeam) {
-		return connect.NewError(connect.CodeFailedPrecondition, otherTeam)
+		return foundOrderOtherTeam(otherTeam)
 	}
 
 	switch {
 	case errors.Is(err, errFoundMissing), errors.Is(err, gorm.ErrRecordNotFound):
-		return connect.NewError(connect.CodeNotFound, errFoundMissing)
-	case errors.Is(err, errRackMissing), errors.Is(err, errFoundProductMissing):
-		return connect.NewError(connect.CodeNotFound, err)
+		return foundNotFound(errFoundMissing)
+	case errors.Is(err, errRackMissing):
+		return rackNotFound(err)
+	case errors.Is(err, errFoundProductMissing):
+		return foundProductNotFound(err)
 	case errors.Is(err, errFoundReasonMissing):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return foundReasonMissing(err)
 	case errors.Is(err, errFoundNoPerson), errors.Is(err, errFoundStaffOwnOnly):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, errFoundArgs):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, errFoundNotWaiting),
-		errors.Is(err, errFoundOwnReport),
-		errors.Is(err, errFoundRackGone),
-		errors.Is(err, errFoundNoPrice),
-		errors.Is(err, errFoundOrderNoTake),
-		errors.Is(err, inventory_mutations.ErrNeverStockedHere),
-		errors.Is(err, inventory_mutations.ErrOrderFoundNotTaken),
-		errors.Is(err, inventory_mutations.ErrOrderFoundMoreThanTaken),
-		errors.Is(err, inventory_mutations.ErrOrderTakeGone),
-		errors.Is(err, inventory_mutations.ErrOrderFoundReturned):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return foundArgs(err)
+	case errors.Is(err, errFoundNotWaiting):
+		return foundNotWaiting(err)
+	case errors.Is(err, errFoundOwnReport):
+		return foundOwnReport(err)
+	case errors.Is(err, errFoundRackGone):
+		return foundRackGone(err)
+	case errors.Is(err, errFoundNoPrice):
+		return foundNoPrice(err)
+	case errors.Is(err, errFoundOrderNoTake):
+		return foundOrderNoTake(err)
+	case errors.Is(err, inventory_mutations.ErrNeverStockedHere):
+		return neverStockedHere(err)
+	case errors.Is(err, inventory_mutations.ErrOrderFoundNotTaken):
+		return orderFoundNotTaken(err)
+	case errors.Is(err, inventory_mutations.ErrOrderFoundMoreThanTaken):
+		return orderFoundMoreThanTaken(err)
+	case errors.Is(err, inventory_mutations.ErrOrderTakeGone):
+		return orderTakeGone(err)
+	case errors.Is(err, inventory_mutations.ErrOrderFoundReturned):
+		return orderFoundReturned(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

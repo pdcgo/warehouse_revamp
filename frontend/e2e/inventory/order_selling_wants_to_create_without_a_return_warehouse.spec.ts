@@ -12,6 +12,9 @@ import { openShops, pickTeam } from "../shared/pickers";
 // warehouse. Its order, filled in full on the form, is refused with the server's sentence naming the team; once the team
 // has a return warehouse the SAME form, as typed, places it.
 //
+// And (#531) the order form's other refusal of a warehouse: one that never set its fee is refused by
+// WarehouseFeeCalculate as a typed `feeNotSet`, said under the warehouse picker in en and id.
+//
 // ⚠ NAMED TO SORT AFTER orders.spec.ts AND statement_wants_to_read_day_by_day.spec.ts: the suite shares one database, and orders.spec counts the
 // orders root can read — this spec places one. Its money stays in its own team: the restock is at Rp 0 from an account
 // opened at 0.
@@ -54,6 +57,10 @@ const state = {
   whCode: `RWW${SUFFIX}`.slice(0, 10),
   shopName: `E2E Return Shop ${SUFFIX}`,
   productCode: "",
+  // A second warehouse that never sets its fee — the order form's fee refusal (#531).
+  noFeeWarehouse: "",
+  noFeeCode: `RWN${SUFFIX}`.slice(0, 10),
+  noFeeName: `E2E No Fee Warehouse ${SUFFIX}`,
 };
 
 test.describe.configure({ mode: "serial" });
@@ -75,6 +82,14 @@ test("Return warehouse: a seller with a shop, a unit on a warehouse's shelf and 
     await rpc<{ team: { id: string } }>(page, "team.v1.TeamService/TeamCreate", {
       name: `E2E Return Warehouse ${SUFFIX}`,
       teamCode: state.whCode,
+      type: "TEAM_TYPE_WAREHOUSE",
+      ownerUserId: ROOT_USER_ID,
+    })
+  ).team.id;
+  state.noFeeWarehouse = (
+    await rpc<{ team: { id: string } }>(page, "team.v1.TeamService/TeamCreate", {
+      name: state.noFeeName,
+      teamCode: state.noFeeCode,
       type: "TEAM_TYPE_WAREHOUSE",
       ownerUserId: ROOT_USER_ID,
     })
@@ -227,4 +242,53 @@ test("Return warehouse: the order form is refused naming the team, then places t
   });
   expect(detail.order.teamId).toBe(state.seller);
   expect(detail.order.warehouseId).toBe(state.warehouse);
+});
+
+// regression (#531, each-service-declares-its-refusals-as-one-error-oneof): a warehouse that never set its fee is
+// refused by WarehouseFeeCalculate — FailedPrecondition, the server's English as before, plus ONE WarehouseServiceError
+// detail whose case is `feeNotSet` naming the warehouse — and the order form says the case's own sentence under the
+// warehouse picker (serviceError.warehouse.feeNotSet, en and id), never the server's English. Picking a warehouse with a
+// fee takes the line away.
+test("regression: a warehouse with no fee — the order form says feeNotSet's sentence under the picker, en and id", async ({
+  page,
+}) => {
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+  await useTeam(page, state.seller);
+  const refusal = page.getByTestId("order-warehouse-fee-refused");
+  const quoteOf = (warehouseId: string) =>
+    page.waitForResponse(
+      (res) =>
+        res.url().endsWith("/warehouse.warehouse.v1.WarehouseFeeService/WarehouseFeeCalculate") &&
+        String(res.request().postDataJSON()?.warehouseId) === warehouseId,
+    );
+
+  await page.goto("/orders/new");
+  await expect(page.getByTestId("order-create-page")).toBeVisible();
+  const [refused] = await Promise.all([quoteOf(state.noFeeWarehouse), pickTeam(page, page.getByTestId("order-warehouse"), state.noFeeCode)]);
+  const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+  expect(refused.status(), JSON.stringify(body)).toBe(400);
+  expect(body.code).toBe("failed_precondition");
+  expect(body.message).toBe(`${state.noFeeName} has not set its fee`);
+  const details = (body.details ?? []).filter((d) => d.type === "warehouse.warehouse.v1.WarehouseServiceError");
+  expect(details, `one WarehouseServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug, "its case is feeNotSet, naming the warehouse").toEqual({
+    feeNotSet: { warehouseId: state.noFeeWarehouse, warehouseName: state.noFeeName },
+  });
+  await expect(refusal).toHaveText(`${state.noFeeName} has not set its fee yet, so it takes no orders.`);
+  await expect(refusal).not.toHaveText(`${state.noFeeName} has not set its fee`);
+
+  // A warehouse with its fee set: the line goes.
+  await pickTeam(page, page.getByTestId("order-warehouse"), state.whCode);
+  await expect(refusal).toHaveCount(0);
+
+  // In Indonesian, the same case in its own words.
+  await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
+  try {
+    await page.reload();
+    await expect(page.getByTestId("order-create-page")).toBeVisible();
+    await Promise.all([quoteOf(state.noFeeWarehouse), pickTeam(page, page.getByTestId("order-warehouse"), state.noFeeCode)]);
+    await expect(refusal).toHaveText(`${state.noFeeName} belum mengatur biaya gudang, jadi belum bisa menerima pesanan.`);
+  } finally {
+    await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "en"));
+  }
 });

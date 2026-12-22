@@ -546,6 +546,7 @@ func TestPlacementAcceptance_20_ACountedRackRefusesTheMove(t *testing.T) {
 		if code := connect.CodeOf(err); code != connect.CodeFailedPrecondition {
 			t.Errorf("%s's refused move is %v, want failed_precondition — the count holds the rack", role, code)
 		}
+		wantCase(t, err, "stock_on_opname")
 
 		if got := w.plaOnRack(t, plaProduct1, "Rack 1"); got != 3 {
 			t.Errorf("Rack 1 holds %d after the refused move, want 3", got)

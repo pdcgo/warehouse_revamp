@@ -63,7 +63,7 @@ func PostMove(tx *gorm.DB, m Move) ([]models.InventoryTransaction, error) {
 	for _, id := range ids {
 		team, ok := owner[id]
 		if !ok {
-			return nil, fmt.Errorf("%w: product %d", ErrNotOnTheRack, id)
+			return nil, &NamedError{Err: fmt.Errorf("%w: product %d", ErrNotOnTheRack, id), ProductID: id}
 		}
 
 		ensure = append(ensure, inventory_ledgers.RackRowToEnsure{

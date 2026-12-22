@@ -104,6 +104,7 @@ func TestCustomShipmentCancel_AReshipsBrokenUnitsAreFreeAgain(t *testing.T) {
 
 	_, err := f.create(f.csReship("r-2", csRestockLine(f.line[csWidget], 1)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "a 4th broken Widget while 3 are on the way back")
+	wantCase(t, err, "reship_short")
 
 	var transactions int64
 	f.db.Model(&models.InventoryTransaction{}).Count(&transactions)
@@ -140,15 +141,18 @@ func TestCustomShipmentCancel_OnlyTheOwningTeamOnlyWhileRequested(t *testing.T) 
 
 	_, err := f.cancel(wtA, cs.GetId())
 	wantCode(t, err, connect.CodeNotFound, "cancelled by the warehouse")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.cancel(otSinar, cs.GetId())
 	wantCode(t, err, connect.CodeNotFound, "cancelled by another selling team")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	f.mustPick(t, cs.GetId())
 	events := len(f.customShipmentEvents())
 
 	_, err = f.cancel(otMelati, cs.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "cancelled once picked")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	if b, r := unitsAt(t, f.db, wtA, wtKaosHitam); b != 4 || r != 4 {
 		t.Fatalf("A holds %d / %d Kaos Hitam, want 4 — a refused cancel put units back", b, r)
@@ -171,6 +175,7 @@ func TestCustomShipmentCancel_OnlyTheOwningTeamOnlyWhileRequested(t *testing.T) 
 
 	_, err = f.cancel(otMelati, other.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "cancelled twice")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	if b, r := unitsAt(t, f.db, wtA, wtKaosPolos); b != 4 || r != 4 {
 		t.Fatalf("A holds %d / %d Kaos Polos, want 4 — back once", b, r)
@@ -182,6 +187,7 @@ func TestCustomShipmentCancel_OnlyTheOwningTeamOnlyWhileRequested(t *testing.T) 
 
 	_, err = f.cancel(otMelati, reship.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "a reship cancelled once picked")
+	wantCase(t, err, "custom_shipment_wrong_status")
 }
 
 // A CANCEL WAITS FOR THE COUNT (a-lock-stops-sales-and-cancels-too): while Kaos Hitam is counted, putting a cancelled

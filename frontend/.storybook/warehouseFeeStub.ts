@@ -7,9 +7,11 @@
 //
 // WRITEABLE: a save is read back on the next detail. preview.tsx resets it in its `beforeEach`.
 
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Code, type ServiceImpl } from "@connectrpc/connect";
 
 import type { WarehouseFeeService } from "../src/gen/warehouse/warehouse/v1/warehouse_fee_pb";
+import { teams } from "./fixtures";
+import { warehouseRefusal } from "./refusalStub";
 
 interface Row {
   feePercent: number;
@@ -41,7 +43,10 @@ export const warehouseFeeService: Partial<ServiceImpl<typeof WarehouseFeeService
   },
   warehouseFeeSet: (req) => {
     if (req.maxFee !== undefined && req.minFee > req.maxFee) {
-      throw new ConnectError("the floor (min_fee) cannot be above the cap (max_fee)", Code.InvalidArgument);
+      throw warehouseRefusal("the floor (min_fee) cannot be above the cap (max_fee)", Code.InvalidArgument, {
+        case: "floorAboveCap",
+        value: {},
+      });
     }
 
     const row: Row = {
@@ -57,7 +62,12 @@ export const warehouseFeeService: Partial<ServiceImpl<typeof WarehouseFeeService
   warehouseFeeCalculate: (req) => {
     const row = table.get(req.warehouseId);
     if (!row) {
-      throw new ConnectError(`warehouse ${req.warehouseId} has not set its fee`, Code.FailedPrecondition);
+      // The server names the warehouse (team_service's name) — the case carries it beside the id, as the live one does.
+      const warehouseName = teams.find((t) => t.id === req.warehouseId)?.name ?? "";
+      throw warehouseRefusal(`warehouse ${req.warehouseId} has not set its fee`, Code.FailedPrecondition, {
+        case: "feeNotSet",
+        value: { warehouseId: req.warehouseId, warehouseName },
+      });
     }
 
     let fee = Math.max((req.orderTotal * row.feePercent) / 100, row.minFee);

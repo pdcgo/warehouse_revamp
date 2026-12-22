@@ -360,6 +360,7 @@ func TestWarehouseStockList_NothingHeldAndTooShort(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("\" k \" = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "stock_search_too_short")
 
 	all, _, _ := wslList(t, svc, otWarehouse, "   ", 1, 20)
 	if len(all) != 4 {

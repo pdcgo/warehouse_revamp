@@ -185,6 +185,7 @@ func TestRestockLabels_OngoingIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("ongoing labels code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_accepted")
 }
 
 // The scope is the ACCEPTING warehouse: another warehouse asking for the labels reads NotFound, so the
@@ -218,4 +219,5 @@ func TestRestockLabels_CrossWarehouseIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-warehouse labels code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 }

@@ -1855,8 +1855,8 @@ type OrderCreateRequest struct {
 	// (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key). REQUIRED from the start
 	// (revamp-has-no-real-orders-yet): the order stores it, and it is UNIQUE (the-idempotency-key-is-unique).
 	//
-	// A key already on an order is REFUSED as a used key — AlreadyExists with inventory's OrderTransactionRefusal
-	// KEY_USED detail — never answered with that order (the-order-refuses-a-used-key). A key starting `order:` is
+	// A key already on an order is REFUSED as a used key — AlreadyExists with inventory's InventoryServiceError
+	// order_transaction_refused KEY_USED detail — never answered with that order (the-order-refuses-a-used-key). A key starting `order:` is
 	// refused too: that shape is reserved for the rows the migration filled. Capped at 128, like the ref.
 	IdempotencyKey string `protobuf:"bytes,22,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// THE COURIER — a shipment channel's id (shipment-channel-is-an-id-into-shipment-service), as the form's courier picker

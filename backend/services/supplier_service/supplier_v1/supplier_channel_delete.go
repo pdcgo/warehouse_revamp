@@ -30,7 +30,7 @@ func (s *Service) SupplierChannelDelete(
 	}
 
 	if res.RowsAffected == 0 {
-		return nil, notFound(errChannelMissing)
+		return nil, channelNotFound()
 	}
 
 	return connect.NewResponse(&supplierv1.SupplierChannelDeleteResponse{}), nil

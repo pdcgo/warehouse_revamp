@@ -64,13 +64,13 @@ func (s *Service) RestockReceiptPhoto(
 	}
 
 	if len(restocks) == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errRestockMissing)
+		return nil, restockNotFound(errRestockMissing)
 	}
 
 	restock := restocks[0]
 
 	if restock.ReceiptFile == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errRestockNoReceiptPhoto)
+		return nil, restockNoLabelPhoto(errRestockNoReceiptPhoto)
 	}
 
 	// The owner is the restock's selling team — inventory's finding, never the browser's.
@@ -83,7 +83,7 @@ func (s *Service) RestockReceiptPhoto(
 		slog.WarnContext(ctx, "restock receipt photo: the restock names a photo document_service does not hold",
 			"restock_id", restock.ID, "document_id", restock.ReceiptFile)
 
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errRestockNoReceiptPhoto)
+		return nil, restockNoLabelPhoto(errRestockNoReceiptPhoto)
 	}
 
 	return connect.NewResponse(&inventoryv1.RestockReceiptPhotoResponse{

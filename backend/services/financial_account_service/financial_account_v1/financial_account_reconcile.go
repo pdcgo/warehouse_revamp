@@ -17,14 +17,11 @@ import (
 )
 
 var (
-	errNoStatement = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("an unknown account has no statement to read — name its bank first"),
-	)
+	errNoStatement = errors.New("an unknown account has no statement to read — name its bank first")
 
-	errNeedsWhy = connect.NewError(connect.CodeInvalidArgument, errors.New("say why the books and the bank differ"))
+	errNeedsWhy = errors.New("say why the books and the bank differ")
 
-	errBadFigure = connect.NewError(connect.CodeInvalidArgument, errors.New("type the figure the bank shows"))
+	errBadFigure = errors.New("type the figure the bank shows")
 )
 
 // FinancialAccountReconcile takes the figure the bank app shows — or the cash box counts — and posts the
@@ -43,7 +40,7 @@ func (s *Service) FinancialAccountReconcile(
 
 	actual := msg.GetActualBalance()
 	if math.IsInf(actual, 0) || math.IsNaN(actual) {
-		return nil, errBadFigure
+		return nil, bankFigureMissing()
 	}
 
 	occurredAt, err := s.pickedDay(msg.GetAsOf())
@@ -68,11 +65,11 @@ func (s *Service) FinancialAccountReconcile(
 		}
 
 		if account.Status != m.StatusActive {
-			return errArchived(account.Name)
+			return accountArchived(account.ID, account.Name)
 		}
 
 		if account.Type == m.TypeUnknown {
-			return errNoStatement
+			return unknownAccountNoStatement()
 		}
 
 		// Exact (the-backend-never-rounds-money): what was counted, less what the books hold. Float dust is no difference.
@@ -80,7 +77,7 @@ func (s *Service) FinancialAccountReconcile(
 
 		if !san_money.IsZero(difference) {
 			if note == "" {
-				return errNeedsWhy
+				return reconcileReasonMissing()
 			}
 
 			read := "the app showed"

@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+package warehouse.expense.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1;expensev1";
+
+// HOW expense_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from ExpenseService or ExpenseAnalyticService — answers with its Connect code as
+// before AND one ExpenseServiceError as the error's detail, set by expense_v1/refusals.go — one helper per case. The
+// frontend says the case in id / en from `serviceError.expense.<case>` (frontend/src/api/serviceError/expense.ts); the
+// error's own message stays the English sentence, for logs and for a reader that does not know the case. A case carries
+// the facts its sentence uses — a name beside an id when the sentence names the thing, never a bare id.
+//
+// Not here: MetricSearch and MetricData's refusals (a filter, a group or a sort a metric does not take, a date range
+// past a year) — the GENERATED code (expensev1metric) sends san_metric's errors as they are.
+message ExpenseServiceError {
+  oneof err {
+    // ── recording an expense (ExpenseCreate) ──
+    BadDateError bad_date = 1;
+    NoTypeError no_type = 2;
+    TypeNotInGroupError type_not_in_group = 3;
+    WarehouseRecordsNoAdsError warehouse_records_no_ads = 4;
+    WarehouseCapitalOnAccountPageError warehouse_capital_on_account_page = 5;
+    OnlySellingRecordsAdsError only_selling_records_ads = 6;
+    OnlySellingRecordsCapitalError only_selling_records_capital = 7;
+    ShopIsForAdsOnlyError shop_is_for_ads_only = 8;
+    ExpenseShopNotFoundError shop_not_found = 9;
+    NoPayingAccountError no_account = 10;
+    PayingAccountNotFoundError account_not_found = 11;
+    PayingAccountArchivedError account_archived = 12;
+    PayingAccountHasNoBankError account_has_no_bank = 13;
+    ZeroExpenseError zero_expense = 14;
+
+    // ── corrections (ExpenseAdjust) ──
+    ZeroCorrectionError zero_correction = 15;
+    ExpenseNotFoundError expense_not_found = 16;
+    AdjustsAnAdjustmentError adjusts_an_adjustment = 17;
+    BelowZeroError below_zero = 18;
+
+    // ── the series by day, month or year (ExpenseDaily) ──
+    PeriodRequiredError period_required = 19;
+    PeriodInvertedError period_inverted = 20;
+    PeriodGrainError period_grain = 21;
+    PeriodTooLongError period_too_long = 22;
+
+    // ── Analytic (ExpensePersonList) ──
+    MetricNotServedError metric_not_served = 23;
+  }
+}
+
+// InvalidArgument — a day that is not a real YYYY-MM-DD date: an expense's day, or a list's or a series' from / to.
+message BadDateError {}
+
+// InvalidArgument — an expense sent with no type (only inventory's stock loss comes with none).
+message NoTypeError {}
+
+// InvalidArgument — a kind sent beside a type that sits under another group.
+message TypeNotInGroupError {}
+
+// InvalidArgument — a warehouse team records an Iklan (ads) expense: it sells nothing and has no shops.
+message WarehouseRecordsNoAdsError {}
+
+// InvalidArgument — a warehouse team records Prive or Setoran modal on Biaya: its door is the account page's
+// Setor / Tarik Modal.
+message WarehouseCapitalOnAccountPageError {}
+
+// InvalidArgument — a team that sells nothing (the root team) records an Iklan (ads) expense.
+message OnlySellingRecordsAdsError {}
+
+// InvalidArgument — a team that sells nothing (the root team) records Prive or Setoran modal on Biaya.
+message OnlySellingRecordsCapitalError {}
+
+// InvalidArgument — an expense that is not the marketplace's ads names a shop.
+message ShopIsForAdsOnlyError {}
+
+// NotFound — the shop an ads expense names is not one of the team's, or not there (another team's shop reads as one
+// that does not exist).
+message ExpenseShopNotFoundError {}
+
+// InvalidArgument — an expense a person types names no account that paid it.
+message NoPayingAccountError {}
+
+// FailedPrecondition — the account the expense names is not one of the team's (or not there): another team's account
+// reads as one that does not exist.
+message PayingAccountNotFoundError {}
+
+// FailedPrecondition — the account the expense names is archived.
+message PayingAccountArchivedError {
+  uint64 account_id = 1;
+  string account_name = 2;
+}
+
+// FailedPrecondition — the account the expense names is the team's `unknown` account (*Lainnya*): no bank is named on it
+// yet.
+message PayingAccountHasNoBankError {
+  uint64 account_id = 1;
+  string account_name = 2;
+}
+
+// InvalidArgument — an expense of Rp 0 or less.
+message ZeroExpenseError {}
+
+// InvalidArgument — a correction of 0 (or one that is not a number).
+message ZeroCorrectionError {}
+
+// NotFound — the expense a correction names is not this team's, or not there.
+message ExpenseNotFoundError {}
+
+// FailedPrecondition — a correction names another correction: a correction fixes an expense.
+message AdjustsAnAdjustmentError {
+  // The correction the request named.
+  uint64 expense_id = 1;
+}
+
+// FailedPrecondition — the correction would take the expense below Rp 0.
+message BelowZeroError {
+  uint64 expense_id = 1;
+  // What the expense counts for now, after its corrections — the most a correction can take off. Exact, never rounded.
+  double counted = 2;
+}
+
+// InvalidArgument — a series asked for with no from or no to date.
+message PeriodRequiredError {}
+
+// InvalidArgument — a series whose from date is after its to date.
+message PeriodInvertedError {}
+
+// InvalidArgument — a series grouped by something other than a day, a month or a year (san_period.ErrGrain).
+message PeriodGrainError {
+  // The group the request asked for.
+  warehouse.analytic_base.v1.GroupType group = 1;
+}
+
+// InvalidArgument — a series longer than its grain allows (san_period.ErrSpanTooLong): 366 days, 60 months or 20 years.
+message PeriodTooLongError {
+  // The grain asked for — DAILY, MONTHLY or YEARLY.
+  warehouse.analytic_base.v1.GroupType group = 1;
+  // How many days, months or years a series at that grain covers at most.
+  uint32 max_buckets = 2;
+}
+
+// InvalidArgument — ExpensePersonList asked for a metric this service does not serve.
+message MetricNotServedError {
+  string metric_id = 1;
+}

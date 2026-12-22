@@ -456,6 +456,8 @@ func TestSettlementPost_RefusesAChangeThatIsNotFinite(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("change %v: err = %v, want InvalidArgument", change, err)
 		}
+
+		wantRefusal(t, err, "change_not_finite")
 	}
 
 	var written int64

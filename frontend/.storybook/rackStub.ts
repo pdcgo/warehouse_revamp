@@ -25,6 +25,8 @@
 // WRITEABLE: a move made in one step is on the shelf in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
+import { countHoldOf, stockOnOpnameRefusal } from "./countLockRefusal";
 
 import { MovementKind, StockAdjustReason, type StockAdjustRequest } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -251,9 +253,11 @@ export function rackHoldsForStory(rackId: bigint, productId: bigint, units: bigi
   shelf.push({ productId, onHand: units, unitCost: 0, counting: false });
 }
 
-const notFound = () => new ConnectError("rack not found", Code.NotFound);
+const notFound = () => inventoryRefusal("rack not found", Code.NotFound, { case: "rackNotFound", value: {} });
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
-const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
+// The count holding a `counting` line — Gudang Pusat's count #15 (opnameFixtures), its starter and start time read from
+// it as the server reads the open count's session.
+const HOLDING_COUNT = 15n;
 
 type PageReq = { page?: number; limit?: number } | undefined;
 
@@ -287,6 +291,14 @@ function shelfOf(rackId: bigint): ShelfLine[] {
 }
 
 const productName = (id: bigint) => products.find((p) => p.id === id)?.name ?? `product #${id}`;
+
+// More units than the rack holds (a-move-is-all-or-nothing), refused as the server refuses it: rack_short with the
+// server's sentence, the product's name read after the refusal (empty when the fixtures do not know it).
+const rackShort = (productId: bigint, wanted: bigint, available: bigint) =>
+  inventoryRefusal(`product ${productId}: ${wanted} wanted, the rack holds ${available}`, Code.FailedPrecondition, {
+    case: "rackShort",
+    value: { productId, productName: products.find((p) => p.id === productId)?.name ?? "", wanted, available },
+  });
 const ownerOf = (id: bigint) => products.find((p) => p.id === id)?.teamId ?? 0n;
 
 function applyRace() {
@@ -349,7 +361,7 @@ function write(
 const stockOnRack = (rackId: bigint) => shelfOf(rackId).reduce((acc, l) => acc + (l.onHand > 0n ? l.onHand : 0n), 0n);
 const productsOnRack = (rackId: bigint) => shelfOf(rackId).filter((l) => l.onHand > 0n).length;
 
-const duplicateCode = () => new ConnectError("a rack with this code already exists in this warehouse", Code.AlreadyExists);
+const duplicateCode = () => inventoryRefusal("a rack with this code already exists in this warehouse", Code.AlreadyExists, { case: "rackCodeTaken", value: {} });
 
 function codeTaken(warehouseId: bigint, code: string, except?: bigint) {
   return rackRows.some((r) => r.warehouseId === warehouseId && r.code === code && !r.deleted && r.id !== except);
@@ -451,7 +463,7 @@ export const rackService: Partial<ServiceImpl<typeof RackService>> = {
   rackDelete: (req) => {
     const rack = visibleRack(req.teamId, req.rackId);
     if (stockOnRack(rack.id) > 0n) {
-      throw precondition("this rack still holds stock — move it off the rack first");
+      throw inventoryRefusal("this rack still holds stock — move it off the rack first", Code.FailedPrecondition, { case: "rackHoldsStock", value: {} });
     }
 
     rack.deleted = true;
@@ -556,14 +568,18 @@ export const rackService: Partial<ServiceImpl<typeof RackService>> = {
     const totals = new Map<bigint, bigint>();
     for (const line of req.lines) {
       if (line.quantity <= 0n) throw invalid("a line moves at least one unit");
-      if (line.toRackId === from.id) throw invalid(`${from.code} is the rack the goods leave — a move never goes back onto it`);
+      if (line.toRackId === from.id) {
+        throw inventoryRefusal("a move never ends on the rack it leaves", Code.InvalidArgument, { case: "moveToItself", value: {} });
+      }
       // Another warehouse's rack is not a destination: a move never leaves the building (that is a transfer).
       if (!rackRows.some((r) => r.id === line.toRackId && r.warehouseId === req.teamId && !r.deleted)) {
-        throw invalid(`rack #${line.toRackId} is not a rack of this warehouse`);
+        throw inventoryRefusal("rack not found", Code.NotFound, { case: "rackNotFound", value: {} });
       }
 
       const pair = `${line.productId}:${line.toRackId}`;
-      if (seen.has(pair)) throw invalid(`${productName(line.productId)} goes to one rack twice — put it on one line`);
+      if (seen.has(pair)) {
+        throw inventoryRefusal("a move sends a product to a rack once", Code.InvalidArgument, { case: "moveLineTwice", value: {} });
+      }
       seen.add(pair);
 
       totals.set(line.productId, (totals.get(line.productId) ?? 0n) + line.quantity);
@@ -575,11 +591,11 @@ export const rackService: Partial<ServiceImpl<typeof RackService>> = {
     for (const [productId, total] of totals) {
       const line = shelfOf(from.id).find((l) => l.productId === productId);
       if (line?.counting) {
-        throw precondition(`${productName(productId)} is being counted on ${from.code} — nothing was moved`);
+        throw stockOnOpnameRefusal({ id: productId, name: productName(productId) }, from.code, countHoldOf(HOLDING_COUNT));
       }
       const onHand = line?.onHand ?? 0n;
       if (total > onHand) {
-        throw precondition(`${productName(productId)}: only ${onHand} on ${from.code} — nothing was moved`);
+        throw rackShort(productId, total, onHand);
       }
     }
 
@@ -613,11 +629,11 @@ export const rackService: Partial<ServiceImpl<typeof RackService>> = {
     for (const line of req.lines) {
       const shelfLine = shelfOf(rack.id).find((l) => l.productId === line.productId);
       if (shelfLine?.counting) {
-        throw precondition(`${productName(line.productId)} is being counted on ${rack.code} — nothing was recorded`);
+        throw stockOnOpnameRefusal({ id: line.productId, name: productName(line.productId) }, rack.code, countHoldOf(HOLDING_COUNT));
       }
       const onHand = shelfLine?.onHand ?? 0n;
       if (line.quantity > onHand) {
-        throw precondition(`${productName(line.productId)}: only ${onHand} on ${rack.code} — nothing was recorded`);
+        throw rackShort(line.productId, line.quantity, onHand);
       }
     }
 

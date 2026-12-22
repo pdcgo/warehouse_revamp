@@ -82,7 +82,8 @@ export const PlacingTheOrderNavigatesWithoutAskingToDiscard: Story = {
 
 // A TAKE THE WAREHOUSE REFUSES SAYS WHY (a-refusal-names-its-reason-and-every-line). The quote said the shelf had it;
 // by the time Create ran, another order had taken it — the quote is advisory and the take is the authority. The
-// server passes the take's refusal through (its code and its OrderTransactionRefusal detail), so the form names the
+// server passes the take's refusal through (its code and InventoryServiceError's order_transaction_refused case), so the
+// form names the
 // reason and the product by the name it was picked by — never "internal", and never a bare status code. Nothing
 // navigates: there is no order to go to.
 export const ARefusedTakeNamesItsReasonAndTheLine: Story = {

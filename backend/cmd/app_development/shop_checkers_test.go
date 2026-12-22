@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -76,10 +77,11 @@ func TestShopCheckers_AClosedShopImportsButIsNotLinked(t *testing.T) {
 		t.Errorf("settlement PrimaryUser = %d, %v — want %d", got, err, primary)
 	}
 
-	// financial_account: a new link to a closed shop is refused, NotFound.
+	// financial_account: a new link to a closed shop is refused — errShopClosedForLink, which ShopSet answers as its
+	// own errShopNotTeams.
 	err = NewFinancialAccountShopChecker(client).ShopOfTeam(ctx, team, shop.ID)
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("ShopOfTeam on a closed shop: %v, want NotFound", err)
+	if !errors.Is(err, errShopClosedForLink) {
+		t.Errorf("ShopOfTeam on a closed shop: %v, want errShopClosedForLink", err)
 	}
 
 	// Reopened, it is a shop an account may be linked to again.

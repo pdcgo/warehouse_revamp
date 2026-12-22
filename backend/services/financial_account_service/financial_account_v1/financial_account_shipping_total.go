@@ -11,7 +11,7 @@ import (
 	m "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_service_models"
 )
 
-var errShippingWindowBackwards = connect.NewError(connect.CodeInvalidArgument, errors.New("the window's from must not be after its to"))
+var errShippingWindowBackwards = errors.New("the window's from must not be after its to")
 
 // accountOnlyExpense is THE MARK of an `expense` row no Biaya record carries: the expense listener stamps every row it
 // posts with the Biaya record's id (`expense_id`, financial_account 00004), and the two shipping listeners —
@@ -46,17 +46,17 @@ func (s *Service) FinancialAccountShippingTotal(
 	// A pattern is not validity ("2026-02-31" matches), and a handler called in-process gets no validation interceptor.
 	from, err := time.ParseInLocation(dateLayout, msg.GetFrom(), jakarta)
 	if err != nil {
-		return nil, errBadDay
+		return nil, badDay()
 	}
 
 	to, err := time.ParseInLocation(dateLayout, msg.GetTo(), jakarta)
 	if err != nil {
-		return nil, errBadDay
+		return nil, badDay()
 	}
 
 	// Refused rather than swapped: a reversed window is the caller's bug.
 	if to.Before(from) {
-		return nil, errShippingWindowBackwards
+		return nil, shippingWindowBackwards()
 	}
 
 	accounts := s.db.

@@ -23,7 +23,8 @@
 // team in productStub's catalogue, the same owner the row names. A batch's places are where the accept put it (a-batch-shows-the-racks-it-was-put-on) — history, not where
 // its units sit now.
 
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Code, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import {
   BatchDateField,
@@ -251,7 +252,7 @@ export function noBatchesAt(warehouseId: bigint) {
   rows = rows.filter((b) => b.warehouseId !== warehouseId);
 }
 
-const notFound = () => new ConnectError("batch not found", Code.NotFound);
+const notFound = () => inventoryRefusal("batch not found", Code.NotFound, { case: "batchNotFound", value: {} });
 const expiresOn = (b: BatchFixture) => (b.expiresIn === 0 ? 0n : daysFromNow(b.expiresIn));
 const createdAt = (b: BatchFixture) => now() - BigInt(b.age) * DAY;
 // Within 30 days, the past included — as the server's `expired_at <= cutoff`.

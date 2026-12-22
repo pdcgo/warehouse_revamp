@@ -2,8 +2,6 @@ package warehouse_v1
 
 import (
 	"context"
-	"fmt"
-	"strconv"
 
 	"connectrpc.com/connect"
 
@@ -36,8 +34,7 @@ func (s *Service) WarehouseFeeCalculate(
 	}
 
 	if len(rows) == 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("%s has not set its fee", s.warehouseName(ctx, warehouseID)))
+		return nil, feeNotSet(warehouseID, s.warehouseName(ctx, warehouseID))
 	}
 
 	row := &rows[0]
@@ -53,18 +50,16 @@ func (s *Service) WarehouseFeeCalculate(
 	}), nil
 }
 
-// warehouseName is the warehouse's name for a refusal, or "warehouse <id>" when it cannot be had — the refusal must not
-// fail for want of a label.
+// warehouseName is the warehouse's name for a refusal, or "" when it cannot be had — the refusal must not fail for want
+// of a label (feeNotSet then says "warehouse <id>" in its sentence, and its case carries no name).
 func (s *Service) warehouseName(ctx context.Context, warehouseID uint64) string {
-	fallback := "warehouse " + strconv.FormatUint(warehouseID, 10)
-
 	if s.names == nil {
-		return fallback
+		return ""
 	}
 
 	name, err := s.names.WarehouseName(ctx, warehouseID)
-	if err != nil || name == "" {
-		return fallback
+	if err != nil {
+		return ""
 	}
 
 	return name

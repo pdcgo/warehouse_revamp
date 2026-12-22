@@ -29,6 +29,7 @@
 // WRITEABLE, reset with the restock stub (resetRestockStub → resetRestockTagScenario).
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import { RestockProblemType, RestockRequestStatus as S } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockTagType } from "../src/gen/warehouse/inventory/v1/restock_tag_pb";
@@ -181,12 +182,9 @@ export function refuseUnlessRole(admin: boolean) {
   if (!allowed.includes(sessionScenario.role)) throw new ConnectError("permission denied", Code.PermissionDenied);
 }
 
-const missing = () => new ConnectError("tag not found", Code.NotFound);
+const missing = () => inventoryRefusal("tag not found", Code.NotFound, { case: "restockTagNotFound", value: {} });
 const appOwned = () =>
-  new ConnectError(
-    "the app puts this tag on — nobody puts it on, takes it off, renames or deletes it by hand",
-    Code.FailedPrecondition,
-  );
+  inventoryRefusal("the app puts this tag on — nobody puts it on, takes it off, renames or deletes it by hand", Code.FailedPrecondition, { case: "restockTagAppOwned", value: {} });
 
 function tagById(tagId: bigint): TagRow {
   const tag = tags.find((t) => t.id === tagId);
@@ -198,7 +196,7 @@ function tagById(tagId: bigint): TagRow {
 /** Makes a tag — or answers the one that already carries the name, whatever its case (never a twin). */
 export function createTag(name: string, type: RestockTagType) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw inventoryRefusal("a tag needs a name", Code.InvalidArgument, { case: "restockTagNameEmpty", value: {} });
 
   restockTagScenario.calls.push({
     rpc: type === RestockTagType.SYSTEM ? "RestockTagSystemCreate" : "RestockTagCreate",
@@ -216,14 +214,14 @@ export function createTag(name: string, type: RestockTagType) {
 
 export function renameTag(tagId: bigint, name: string) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw inventoryRefusal("a tag needs a name", Code.InvalidArgument, { case: "restockTagNameEmpty", value: {} });
 
   restockTagScenario.calls.push({ rpc: "RestockTagRename", tagId, name: clean });
 
   const tag = tagById(tagId);
   if (tag.appTask !== "") throw appOwned();
   if (tags.some((other) => other.id !== tagId && tagNameKey(other.name) === tagNameKey(clean))) {
-    throw new ConnectError("another tag already carries this name", Code.AlreadyExists);
+    throw inventoryRefusal("another tag already carries this name", Code.AlreadyExists, { case: "restockTagNameTaken", value: {} });
   }
   tag.name = clean;
 
@@ -267,7 +265,7 @@ export function setTag(teamId: bigint, restockId: bigint, tagId: bigint, admin: 
   }
   if (admin && tag.appTask !== "") throw appOwned();
   if (admin && tag.type !== RestockTagType.SYSTEM) {
-    throw new ConnectError("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument);
+    throw inventoryRefusal("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument, { case: "restockTagNotSystem", value: {} });
   }
 
   const key = restockId.toString();

@@ -27,6 +27,9 @@ type CountLock struct {
 	StartedByID   uint64
 	StartedAt     time.Time
 	PlacementCode string
+	// ProductName is the product's name as the open snapshot row holds it (read with the lock, no other statement), so a
+	// typed refusal names the product (StockOnOpnameError).
+	ProductName string
 	// StartedByName is the starter's display name — never read here (the person is user_service's): the service fills it
 	// after the write is refused, outside its transaction (inventory_v1 nameCountStarters). Empty, the refusal names the
 	// user id instead.
@@ -90,11 +93,12 @@ func CountLocks(tx *gorm.DB, keys []RackKey) (map[RackKey]CountLock, error) {
 		StartedByID   uint64
 		StartedAt     time.Time
 		PlacementCode string
+		ProductName   string
 	}
 
 	err := tx.Raw(`
 		SELECT s.product_id, s.placement_id, s.opname_session_id AS session_id,
-		       o.created_by_id AS started_by_id, o.created_at AS started_at, p.code AS placement_code
+		       o.created_by_id AS started_by_id, o.created_at AS started_at, p.code AS placement_code, s.product_name
 		FROM opname_session_snapshots s
 		JOIN opname_sessions o ON o.id = s.opname_session_id
 		JOIN placements p ON p.id = s.placement_id
@@ -107,6 +111,7 @@ func CountLocks(tx *gorm.DB, keys []RackKey) (map[RackKey]CountLock, error) {
 		k := RackKey{ProductID: r.ProductID, PlacementID: r.PlacementID}
 		out[k] = CountLock{
 			RackKey: k, SessionID: r.SessionID, StartedByID: r.StartedByID, StartedAt: r.StartedAt, PlacementCode: r.PlacementCode,
+			ProductName: r.ProductName,
 		}
 	}
 
@@ -168,10 +173,15 @@ type RackCountedError struct {
 	StartedByName string `gorm:"-"`
 }
 
+// Starter is who started the count, as the refusal names them — the name once filled, otherwise the user id.
+func (e *RackCountedError) Starter() string {
+	return starter(e.StartedByID, e.StartedByName)
+}
+
 func (e *RackCountedError) Error() string {
 	return fmt.Sprintf("rack %s is held by a stock count — count #%d, started by %s at %s; "+
 		"delete it after the count is finalized or cancelled",
-		e.PlacementCode, e.SessionID, starter(e.StartedByID, e.StartedByName), e.StartedAt.In(wib).Format("2006-01-02 15:04 MST"))
+		e.PlacementCode, e.SessionID, e.Starter(), e.StartedAt.In(wib).Format("2006-01-02 15:04 MST"))
 }
 
 // RefuseRackCounted refuses deleting the rack while an active count holds it. ⚠ Call it AFTER the rack row is locked,

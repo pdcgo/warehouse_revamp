@@ -61,6 +61,7 @@ func TestRestockResolutionCreate_ARefundNamesItsAmountAndAccount(t *testing.T) {
 	// A double tap: refused, nothing more recorded or published.
 	_, err := f.resolve(rsRefund(f.restock, "refund-1", 25000, accountPlain))
 	codeOf(t, "a used key", err, connect.CodeAlreadyExists)
+	wantCase(t, err, "resolution_key_used")
 
 	if n := len(eventsOf[*eventsv1.Event_RestockRefunded](f)); n != 1 {
 		t.Fatalf("a refused double tap published: %d refunds", n)
@@ -69,18 +70,22 @@ func TestRestockResolutionCreate_ARefundNamesItsAmountAndAccount(t *testing.T) {
 	// An archived account, another team's: refused as the transfer's Paid from is, nothing written.
 	_, err = f.resolve(rsRefund(f.restock, "refund-2", 1000, accountArchived))
 	codeOf(t, "an archived account", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "account_not_active")
 
 	_, err = f.resolve(rsRefund(f.restock, "refund-3", 1000, accountOtherTeams))
 	codeOf(t, "another team's account", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "account_not_active")
 
 	// Each type carries its own fields and nothing of the others'.
 	_, err = f.resolve(rsRefund(f.restock, "refund-4", 0, accountPlain))
 	codeOf(t, "a refund of nothing", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "resolution_shape_invalid")
 
 	bad := rsRefund(f.restock, "refund-5", 1000, accountPlain)
 	bad.CustomShipmentId = 1
 	_, err = f.resolve(bad)
 	codeOf(t, "a refund naming a parcel", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "resolution_shape_invalid")
 
 	if n := len(f.restockAs(t, otMelati, wtSeller, f.restock).GetResolutions()); n != 1 {
 		t.Fatalf("after the refusals the restock has %d rows, want 1", n)
@@ -95,12 +100,15 @@ func TestRestockResolutionCreate_OnlyAProblemOrALostRestockTakesOne(t *testing.T
 
 	_, err := f.resolve(rsRefund(f.ongoing, "on-its-way", 1000, accountPlain))
 	codeOf(t, "a restock on its way", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_not_a_problem")
 
 	_, err = f.resolve(rsRefund(f.cleanRestock(t), "clean", 1000, accountPlain))
 	codeOf(t, "a restock received whole", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_not_a_problem")
 
 	_, err = f.resolve(rsRefund(f.sinarRestock, "sinar", 1000, accountPlain))
 	codeOf(t, "another team's restock", err, connect.CodeNotFound)
+	wantCase(t, err, "restock_not_found")
 
 	lost := f.lostRestock(t)
 
@@ -109,6 +117,7 @@ func TestRestockResolutionCreate_OnlyAProblemOrALostRestockTakesOne(t *testing.T
 
 	_, err = f.resolve(rsReturn(lost, "lost-return", 1))
 	codeOf(t, "a return on a lost restock", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_return_on_lost")
 
 	if n := f.restockAs(t, otMelati, wtSeller, lost).GetResolutionCount(); n != 2 {
 		t.Fatalf("the lost restock has %d rows, want the refund and the reshipping", n)
@@ -150,6 +159,7 @@ func TestRestockResolutionCreate_AReturnRidesAReship(t *testing.T) {
 
 	_, err := f.resolve(rsReturn(f.restock, "return-again", plain.GetId()))
 	codeOf(t, "a reship already a return", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_parcel_taken")
 
 	// A cancelled reship is no return.
 	dead := f.mustCreate(t, f.csReship("reship-dead", csRestockLine(f.line[csGadget], 1)))
@@ -163,16 +173,19 @@ func TestRestockResolutionCreate_AReturnRidesAReship(t *testing.T) {
 
 	_, err = f.resolve(rsReturn(f.restock, "return-dead", dead.GetId()))
 	codeOf(t, "a cancelled reship", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_parcel_dead")
 
 	// Not this restock's parcel, nor a sample.
 	_, err = f.resolve(rsReturn(f.restock, "return-unknown", 999999))
 	codeOf(t, "an unknown parcel", err, connect.CodeNotFound)
+	wantCase(t, err, "resolution_parcel_not_found")
 
 	sample := csSample("sample-return", csProduct(wtKaosHitam, 1))
 	sample.FinanceAccountId = accountPlain
 	sample.Resolution = &inventoryv1.CustomShipmentReturnResolution{}
 	_, err = f.create(sample)
 	codeOf(t, "a sample as a return", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "custom_shipment_sample_shape")
 
 	if n := len(f.restockAs(t, otMelati, wtSeller, f.restock).GetResolutions()); n != 2 {
 		t.Fatalf("the restock has %d rows, want the two returns", n)
@@ -239,17 +252,21 @@ func TestRestockResolutionCreate_AReshippingCreatesItsInboundParcel(t *testing.T
 	asked.Reshipping.SupplierId = 99
 	_, err = f.resolve(asked)
 	codeOf(t, "a supplier no line names", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "reshipping_supplier_invalid")
 
 	_, err = f.resolve(rsReshipping(f.restock, "reship-sinar", rsLine(csSinarWidget, 1, 9000)))
 	codeOf(t, "another team's product", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "reshipping_not_owned")
 
 	_, err = f.resolve(rsReshipping(f.restock, "reship-twice", rsLine(csWidget, 1, 9000), rsLine(csWidget, 2, 9000)))
 	codeOf(t, "a product twice", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "reshipping_line_twice")
 
 	_, err = f.resolve(&inventoryv1.RestockResolutionCreateRequest{
 		TeamId: otMelati, RestockId: f.restock, Type: rsReshippingType, IdempotencyKey: "reship-none",
 	})
 	codeOf(t, "a reshipping without its parcel", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "resolution_shape_invalid")
 
 	if n := f.restockAs(t, otMelati, wtSeller, f.restock).GetResolutionCount(); n != 2 {
 		t.Fatalf("rows = %d, want the two reshippings that landed", n)

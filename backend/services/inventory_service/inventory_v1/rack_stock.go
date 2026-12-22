@@ -37,7 +37,7 @@ func (s *Service) RackStock(
 	}
 
 	if !exists {
-		return nil, rackNotFound()
+		return nil, rackNotFound(errRackMissing)
 	}
 
 	// Rows with nothing on them are not "on the rack" — a rack row can fall to 0 without being deleted

@@ -433,9 +433,9 @@ func refusalReason(err error) inventoryv1.OrderTransactionRefusalReason {
 			continue
 		}
 
-		r, ok := value.(*inventoryv1.OrderTransactionRefusal)
-		if ok {
-			return r.GetReason()
+		r, ok := value.(*inventoryv1.InventoryServiceError)
+		if ok && r.GetOrderTransactionRefused() != nil {
+			return r.GetOrderTransactionRefused().GetReason()
 		}
 	}
 

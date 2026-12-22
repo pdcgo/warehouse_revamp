@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { channelFixture, supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import i18n from "../../../i18n/config";
 import { SUPPLIER_DETAIL_META, AtCahaya, AtSinar, SHOPEE_STORE, SUMBER, TOKOPEDIA_STORE, loaded, routedAt } from "./kit";
 
 // SUPPLIER DETAIL — who the supplier is, under its name (the-supplier-is-described-under-its-name), its own Edit and
@@ -261,6 +262,9 @@ export const ADeletedSupplierIsNotFound: Story = {
   render: () => <AtDeleted />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("supplier-detail-error", {}, { timeout: 4000 });
+    const said = await canvas.findByTestId("supplier-detail-error", {}, { timeout: 4000 });
+    // The server's typed refusal (SupplierServiceError.supplier_not_found), said in the app's words — never its
+    // English "supplier not found" (each-service-declares-its-refusals-as-one-error-oneof).
+    await waitFor(() => expect(said).toHaveTextContent(i18n.t("serviceError.supplier.supplierNotFound")), { timeout: 5000 });
   },
 };

@@ -672,7 +672,7 @@ func (s *Service) priceWarehouseFee(ctx context.Context, teamID, warehouseID uin
 //
 // THE TAKE'S OWN ANSWER PASSES THROUGH AS IT CAME — its code, its message and its details. A refusal (not enough stock,
 // a borrowed product that is private or below its owner's reserve, a used key) is a Connect error carrying an
-// OrderTransactionRefusal detail with the reason and every line it names (a-refusal-names-its-reason-and-every-line),
+// InventoryServiceError detail — order_transaction_refused, the reason and every line it names (a-refusal-names-its-reason-and-every-line),
 // and that detail is exactly what the order form needs to say WHY. Wrapped as a database error it reached the form as
 // Internal, and a person who could fix the order by lowering one quantity was told the system was broken.
 //

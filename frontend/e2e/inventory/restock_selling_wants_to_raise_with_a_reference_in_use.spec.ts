@@ -9,7 +9,7 @@ import { pickTeam } from "../shared/pickers";
 // another restock of the SAME team already holds (any status but cancelled; letter case and the spaces around it aside;
 // an empty value holds nothing; the restock being edited is not its own duplicate) is danger under its field, with the
 // holder's number and status, and holds Buat/Simpan back. Both halves are built: the screen asks the list's search as
-// typing pauses, and the server refuses the save (AlreadyExists + RestockReferenceInUse) — so a restock saved with the
+// typing pauses, and the server refuses the save (AlreadyExists + InventoryServiceError's restockReferenceInUse) — so a restock saved with the
 // same value AFTER the screen asked still cannot pass.
 //
 // The server's rules case by case (every status, the migration's guard, two saves at the same second) are pinned by
@@ -64,16 +64,19 @@ function raise(page: Page, g: Ground, refs: { receipt?: string; invoiceRefId?: s
   });
 }
 
-// The refusal as the wire carries it: AlreadyExists (409) and ONE RestockReferenceInUse detail, whose held entries are
-// what the form reads to put the danger under the right field.
+// The refusal as the wire carries it: AlreadyExists (409) and ONE InventoryServiceError detail whose case is
+// restockReferenceInUse (#527 folded the standalone RestockReferenceInUse into inventory's error oneof —
+// each-service-declares-its-refusals-as-one-error-oneof); its held entries are what the form reads to put the danger
+// under the right field.
 function heldIn(res: { status: number; body: any }) {
   expect(res.status, JSON.stringify(res.body)).toBe(409);
   expect(res.body.code).toBe("already_exists");
 
-  const details = (res.body.details ?? []).filter((d: any) => d.type === "warehouse.inventory.v1.RestockReferenceInUse");
+  const details = (res.body.details ?? []).filter((d: any) => d.type === "warehouse.inventory.v1.InventoryServiceError");
   expect(details, JSON.stringify(res.body)).toHaveLength(1);
+  expect(Object.keys(details[0].debug ?? {}), "its case").toEqual(["restockReferenceInUse"]);
 
-  return details[0].debug.held as { reference: string; holderId: string; holderStatus: string }[];
+  return details[0].debug.restockReferenceInUse.held as { reference: string; holderId: string; holderStatus: string }[];
 }
 
 // The create form filled in full but for its references — one product, its supplier, the warehouse, the paying

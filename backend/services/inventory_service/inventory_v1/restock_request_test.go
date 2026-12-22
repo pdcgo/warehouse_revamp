@@ -127,6 +127,7 @@ func TestRestockRequest_CreateListAccept(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-warehouse accept code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 
 	// The target warehouse accepts: status ACCEPTED and the stock is received.
 	ful, err := svc.RestockRequestAccept(ctx, connect.NewRequest(&inventoryv1.RestockRequestAcceptRequest{
@@ -154,6 +155,7 @@ func TestRestockRequest_CreateListAccept(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("re-accept code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_acceptable")
 }
 
 // The list's tabs (#130): filter to one status, or all of them. Server-side, because the list is
@@ -312,6 +314,7 @@ func TestRestockRequest_Detail(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("outsider detail code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 
 	// An id that does not exist is the same NotFound.
 	_, err = svc.RestockRequestDetail(ctx, connect.NewRequest(&inventoryv1.RestockRequestDetailRequest{
@@ -320,6 +323,7 @@ func TestRestockRequest_Detail(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("unknown id code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 }
 
 // The restock's own money and context (#127): a free-text invoice REFERENCE (not an id — it names an order in
@@ -677,6 +681,7 @@ func TestRestockRequest_AcceptReceivesWhatArrivedNotWhatWasAsked(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 		t.Fatalf("accepting more than the line says = %v, want InvalidArgument", code)
 	}
+	wantCase(t, err, "restock_over_count")
 
 	// extra-units-are-added-by-the-selling-teams-edit: the selling team turns 5 into 6, and the warehouse accepts
 	// what the line now says. An edit is a full replace, so the lines come back with new ids.
@@ -911,6 +916,7 @@ func TestRestockRequest_AcceptRefusesArrivedGoodsWithNoPlace(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 		t.Fatalf("arrived goods with no place = %v, want InvalidArgument", code)
 	}
+	wantCase(t, err, "restock_line_no_place")
 
 	// Nothing moved — a refused acceptance must leave the request acceptable.
 	levels, err := svc.StockList(ctx, connect.NewRequest(&inventoryv1.StockListRequest{
@@ -976,6 +982,7 @@ func TestRestockRequest_AcceptCrossWarehouseRackIsNotFound(t *testing.T) {
 		if code := connect.CodeOf(err); code != connect.CodeNotFound {
 			t.Fatalf("%s = %v, want NotFound", name, code)
 		}
+		wantCase(t, err, "rack_not_found")
 	}
 }
 
@@ -1185,6 +1192,7 @@ func TestRestockRequest_Update(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team update code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 
 	updated, err := svc.RestockRequestUpdate(ctx, connect.NewRequest(edit))
 	if err != nil {
@@ -1516,6 +1524,7 @@ func TestRestockRequest_UpdateKeepsDeletedSupplierItAlreadyHad(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeNotFound {
 		t.Fatalf("adopting a deleted supplier = %v, want NotFound", code)
 	}
+	wantCase(t, err, "supplier_not_found")
 }
 
 func TestRestockRequest_Cancel(t *testing.T) {
@@ -1539,6 +1548,7 @@ func TestRestockRequest_Cancel(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team cancel code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_found")
 
 	// The requester cancels an ongoing request.
 	c, err := svc.RestockRequestCancel(ctx, connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{TeamId: 2, RequestId: reqID}))
@@ -1554,6 +1564,7 @@ func TestRestockRequest_Cancel(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("re-cancel code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_ongoing")
 
 	// And a cancelled restock cannot be counted in: accept takes it from ongoing or arrived only
 	// (accept-locks-the-restock).
@@ -1563,6 +1574,7 @@ func TestRestockRequest_Cancel(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("accepting a cancelled restock = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_acceptable")
 }
 
 // an-accepted-restock-cannot-be-cancelled: once the warehouse has counted the box in, the goods are stock and the
@@ -1597,6 +1609,7 @@ func TestRestockRequest_AnAcceptedRestockCannotBeCancelled(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("cancelling an accepted restock = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+	wantCase(t, err, "restock_not_ongoing")
 }
 
 // placedOn is the ordinary single-placement case: all of it went to one shelf (#154). Named apart from
@@ -1716,6 +1729,7 @@ func TestRestockRequest_AcceptRefusesPlacementsThatDoNotAddUp(t *testing.T) {
 		if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 			t.Fatalf("%s = %v, want InvalidArgument", name, code)
 		}
+		wantCase(t, err, "restock_placement_mismatch")
 	}
 
 	// The same shelf twice is refused too: that is one placement written down twice, and adding them
@@ -1735,6 +1749,7 @@ func TestRestockRequest_AcceptRefusesPlacementsThatDoNotAddUp(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 		t.Fatalf("the same shelf twice = %v, want InvalidArgument", code)
 	}
+	wantCase(t, err, "restock_placement_duplicate")
 }
 
 // #154 — BROKEN UNITS NEVER ENTER STOCK (owner, 2026-07-20).
@@ -1858,6 +1873,7 @@ func TestRestockRequest_AcceptBrokenIsCountedOutOfReceived(t *testing.T) {
 	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 		t.Fatalf("broken above received = %v, want InvalidArgument", code)
 	}
+	wantCase(t, err, "restock_broken_over_received")
 
 	if got := onHandAt(t, db, warehouse, 100, &rack); got != 0 {
 		t.Fatalf("a refused count moved %d units onto the shelf", got)
@@ -2035,6 +2051,7 @@ func TestRestockRequestCreate_TakesAnyActiveAccount(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("account %d: code = %v, want FailedPrecondition (%v)", c.account, connect.CodeOf(err), err)
 		}
+		wantCase(t, err, "account_not_active")
 
 		if !strings.Contains(err.Error(), c.names) || !strings.Contains(err.Error(), "not one of the team's active accounts") ||
 			strings.Contains(err.Error(), "operational") {
@@ -2105,6 +2122,7 @@ func TestRestockRequestUpdate_TakesAnyChangedActiveAccount(t *testing.T) {
 			t.Fatalf("moving the payment to account %d: code = %v, want FailedPrecondition (%v)",
 				account, connect.CodeOf(err), err)
 		}
+		wantCase(t, err, "account_not_active")
 	}
 
 	var row inventory_service_models.Restock

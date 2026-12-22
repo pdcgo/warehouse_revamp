@@ -473,8 +473,9 @@ the take refuses a product listed twice, and every money figure of a line is the
 so `placeOrder` folds them, quantities summed, and stores the one line. In the server, so every door and every client is
 covered.
 
-**A refused take reaches the caller as the take answered it** — its Connect code and its `OrderTransactionRefusal`
-detail (the reason and every line it names). It used to be wrapped as a database error and reach the form as
+**A refused take reaches the caller as the take answered it** — its Connect code and its detail —
+inventory's `InventoryServiceError`, case `order_transaction_refused` (the reason and every line it names; #527, it was
+the `OrderTransactionRefusal` detail), passed on unchanged, so it keeps inventory's wrapper. It used to be wrapped as a database error and reach the form as
 `Internal`. The order form and the draft page decode the detail and name the reason and the products.
 
 ```mermaid
@@ -492,7 +493,7 @@ sequenceDiagram
         SELL->>SELL: owners, return maps, credit - on the merged lines
         SELL->>INV: take - Kopi x 3, one line
         alt refused - short stock, a borrowed product private or below its reserve
-            INV-->>SELL: FailedPrecondition with an OrderTransactionRefusal detail
+            INV-->>SELL: FailedPrecondition with InventoryServiceError order_transaction_refused
             SELL->>INV: release by the key
             SELL-->>UI: the same error - code and detail unchanged
             UI-->>UI: the reason, and each named line - Kopi wants 3, the warehouse holds 1
@@ -705,7 +706,7 @@ sequenceDiagram
 | --- | --- |
 | the shape | `min_len 1`, `max_len 128` (proto); the handler re-checks empty and refuses a key starting `order:` — the shape the migration filled older developer rows with, which was their take's key too — as `InvalidArgument` |
 | ⚠ where it is checked | **first** — before the draft, the owner lookup, the credit check and the take; the unique index is the backstop. The owner's recommended default, **awaiting the owner (#10 Q10)** |
-| ⚠ how a used key is refused | `AlreadyExists` carrying inventory's `OrderTransactionRefusal{reason: KEY_USED}` with no lines — the detail the take answers a used key with, so the form shows its one *key already used* alert. The recommended default, **awaiting the owner (#10 Q9)** |
+| ⚠ how a used key is refused | `AlreadyExists` carrying inventory's `InventoryServiceError{order_transaction_refused: {reason: KEY_USED}}` with no lines ([a-used-key-reads-as-inventorys-refusal](../../business/order/context_decision.md#a-used-key-reads-as-inventorys-refusal)) — the detail the take answers a used key with, so the form shows its one *key already used* alert. The recommended default, **awaiting the owner (#10 Q9)** |
 | what it discloses | nothing: no order id, no team. A key held by another team's order is refused the same way |
 | the twin | two submits of one key at the same second both pass the lookup; since slice 3 the second is refused KEY_USED **at the take**, at once — inventory's claim of K committed with the first's take — and releases nothing (`TestInterleave_OrderCreateSameKey_TheTakeRefusesTheTwin`). The unique index stays the backstop |
 | since slice 3 | K is also the key the order's stock take is filed under and released by — see [the take before the order](#the-take-before-the-order-and-its-compensation--backlog-10-slice-3) |
@@ -774,7 +775,7 @@ sequenceDiagram
 | what the order stores | `orders.idempotency_key = K` and `orders.transaction_id` (selling `00036`, `BIGINT NULL`); `Order.transaction_id` exposes it, `OrderPlaced` carries both |
 | the compensation | `compensateTake` (`order_take_compensation.go`): `StockPicker.Return(K)` first, then the event — ALWAYS both, since a released take makes the listener's release a no-op. Neither fails the caller, who hears the order's own failure. A failed release logs and leaves the event to do it; a failed publish is logged loudly; both failing logs *STOCK STILL TAKEN* with K, the key to release by hand |
 | the context | `context.WithoutCancel(ctx)` — keeps the identity (the release's ledger rows name who placed the order), drops the cancellation and any deadline |
-| KEY_USED | read off the refusal's `OrderTransactionRefusal` detail (`isKeyUsedRefusal`), never the code alone |
+| KEY_USED | read off the refusal's `InventoryServiceError` — its `order_transaction_refused` case's reason (`isKeyUsedRefusal`), never the code alone |
 | a refusal for stock | compensated too, as decided — the release of a key nothing was taken under claims it, so a take that lands late is refused |
 | a commit that reports an error (#10c) | the error came after every step ran, so the commit may have landed. `placedOrderByKey` re-reads `orders` by K on the service's own handle (never the failed transaction), under `context.WithoutCancel`: found → answered as placed and `OrderPlaced` published, nothing released; not found → compensated as above; the read failing too → `Unavailable`, nothing released, logged *STOCK MAY STILL BE TAKEN* with K. An error from inside the transaction's body is a rollback and compensates without the read. Test seam `SetOrderCommitResult` (`export_test.go`) |
 | the cancel | slice 4 — see [`OrderCancel`](#ordercancel--the-count-first-then-the-status-then-the-event-backlog-10-slice-4): no release in the cancel; inventory releases by K on `OrderCancelled` |

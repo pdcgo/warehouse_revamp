@@ -120,6 +120,8 @@ func TestPaymentReject_ThePayerCannotRejectTheirOwnClaim(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "payment_not_found")
 }
 
 // A CONFIRMED PAYMENT CANNOT BE REJECTED. Rejecting one would leave a posted entry beside a claim
@@ -146,6 +148,8 @@ func TestPaymentReject_RefusesAConfirmedPayment(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "payment_not_rejectable")
 }
 
 // REJECTION IS TERMINAL. The owner's lifecycle diagram ends there, so a second act on the same claim
@@ -168,11 +172,15 @@ func TestPaymentReject_IsTerminal(t *testing.T) {
 		t.Fatalf("second reject: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "payment_not_rejectable")
+
 	// … nor a confirmation that would settle a debt the creditor has already refused.
 	_, err = confirmPayment(t, svc, warehouse, payment.GetId())
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("confirm after reject: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "payment_not_confirmable")
 
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {
 		t.Fatalf("debt = %v, want 15000 — a rejected claim must never settle anything", debt)

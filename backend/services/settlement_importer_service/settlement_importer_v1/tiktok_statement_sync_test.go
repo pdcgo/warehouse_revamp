@@ -256,6 +256,10 @@ func TestTiktokStatementSync_AnOrderSplitsOffItsCommission(t *testing.T) {
 		t.Fatalf("an order row without its commission = %v — want InvalidArgument naming the row", err)
 	}
 
+	if got := refusalOf(t, err).GetRowWithoutCommission().GetRowId(); got != "7600000000000000011" {
+		t.Fatalf("an order row without its commission: case row %q, want 7600000000000000011 (%v)", got, err)
+	}
+
 	if n := len(fileRows(t, db)); n != 0 || len(w.ledger.posted()) != 0 {
 		t.Fatalf("a refused call left %d records, %d posts", n, len(w.ledger.posted()))
 	}
@@ -527,12 +531,18 @@ func TestTiktokStatementSync_ARowNotSettledIsRefused(t *testing.T) {
 		t.Fatalf("a to-settle row = %v — want InvalidArgument naming the row", err)
 	}
 
+	if got := refusalOf(t, err).GetRowNotSettled(); got.GetRowId() != "7600000000000000061" || got.GetStatus() != 1 {
+		t.Fatalf("a to-settle row: case %v, want row 7600000000000000061 status 1", got)
+	}
+
 	_, err = w.svc.TiktokStatementSyncState(asCS(), connect.NewRequest(&settlement_importerv1.TiktokStatementSyncStateRequest{
 		TeamId: team, ShopId: tiktokShop, Rows: []*settlement_importerv1.TiktokStatementSyncStateRow{ttStateRow(settled), ttStateRow(toSettle)},
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "7600000000000000061") {
 		t.Fatalf("the state of a to-settle row = %v — want InvalidArgument naming the row", err)
 	}
+
+	wantRefusal(t, err, "row_not_settled")
 
 	if n := len(fileRows(t, db)); n != 0 || len(w.ledger.posted()) != 0 {
 		t.Errorf("a refused call left %d records, %d posts", n, len(w.ledger.posted()))
@@ -641,17 +651,22 @@ func TestTiktokStatementSync_TheShopCheckRefusesTheWholeCall(t *testing.T) {
 	tx := ttRow("7600000000000000090", 2, 5, 1_000, wib("2026-09-06", "10:00:00"), "", nil)
 
 	for _, c := range []struct {
-		shop uint64
-		code connect.Code
+		shop    uint64
+		code    connect.Code
+		refusal string // its SettlementImporterServiceError case; "" = a fault, no case
 	}{
-		{strangerOne, connect.CodeNotFound},
-		{28, connect.CodePermissionDenied},
-		{shopeeShop, connect.CodeFailedPrecondition},
-		{29, connect.CodeFailedPrecondition},
+		{strangerOne, connect.CodeNotFound, "shop_not_in_team"},
+		{28, connect.CodePermissionDenied, ""},
+		{shopeeShop, connect.CodeFailedPrecondition, "shop_wrong_marketplace"},
+		{29, connect.CodeFailedPrecondition, "shop_no_primary_cs"},
 	} {
 		_, err := w.tiktokSyncCall(c.shop, tx)
 		if connect.CodeOf(err) != c.code {
 			t.Errorf("shop %d: %v, want %v", c.shop, err, c.code)
+		}
+
+		if c.refusal != "" {
+			wantRefusal(t, err, c.refusal)
 		}
 
 		_, err = w.svc.TiktokStatementSyncState(asCS(), connect.NewRequest(&settlement_importerv1.TiktokStatementSyncStateRequest{
@@ -659,6 +674,10 @@ func TestTiktokStatementSync_TheShopCheckRefusesTheWholeCall(t *testing.T) {
 		}))
 		if connect.CodeOf(err) != c.code {
 			t.Errorf("state, shop %d: %v, want %v", c.shop, err, c.code)
+		}
+
+		if c.refusal != "" {
+			wantRefusal(t, err, c.refusal)
 		}
 	}
 

@@ -169,23 +169,37 @@ func orderFoundUnits(
 // never drew the product for the team, or when already + count is more than it drew.
 func orderFoundShares(layers []layer, u OrderFoundUnits, already int64) ([]layer, error) {
 	if len(layers) == 0 {
-		return nil, fmt.Errorf("%w: product %d is not in order #%d's take", ErrOrderFoundNotTaken, u.ProductID, u.OrderID)
+		return nil, &NamedError{
+			Err:       fmt.Errorf("%w: product %d is not in order #%d's take", ErrOrderFoundNotTaken, u.ProductID, u.OrderID),
+			ProductID: u.ProductID,
+			OrderID:   u.OrderID,
+		}
 	}
 
 	var taken int64
 
 	for _, l := range layers {
 		if l.TeamID != u.TeamID {
-			return nil, fmt.Errorf("%w: order #%d took product %d from team #%d's batches, not team #%d's",
-				ErrOrderFoundNotTaken, u.OrderID, u.ProductID, l.TeamID, u.TeamID)
+			return nil, &NamedError{
+				Err: fmt.Errorf("%w: order #%d took product %d from team #%d's batches, not team #%d's",
+					ErrOrderFoundNotTaken, u.OrderID, u.ProductID, l.TeamID, u.TeamID),
+				ProductID: u.ProductID,
+				OrderID:   u.OrderID,
+				Facts:     OrderFoundFacts{TakenFromTeamID: l.TeamID, TeamID: u.TeamID},
+			}
 		}
 
 		taken += l.Units
 	}
 
 	if u.Count <= 0 || already+u.Count > taken {
-		return nil, fmt.Errorf("%w: order #%d took %d of product %d and %d are already reported found — %d more at most",
-			ErrOrderFoundMoreThanTaken, u.OrderID, taken, u.ProductID, already, max(taken-already, 0))
+		return nil, &NamedError{
+			Err: fmt.Errorf("%w: order #%d took %d of product %d and %d are already reported found — %d more at most",
+				ErrOrderFoundMoreThanTaken, u.OrderID, taken, u.ProductID, already, max(taken-already, 0)),
+			ProductID: u.ProductID,
+			OrderID:   u.OrderID,
+			Facts:     OrderFoundFacts{Took: taken, AlreadyFound: already, AtMost: max(taken-already, 0)},
+		}
 	}
 
 	skip := already
@@ -254,7 +268,7 @@ func CheckOrderFound(db *gorm.DB, u OrderFoundUnits) error {
 	}
 
 	if n == 0 {
-		return fmt.Errorf("%w: order #%d", ErrOrderTakeGone, u.OrderID)
+		return &NamedError{Err: fmt.Errorf("%w: order #%d", ErrOrderTakeGone, u.OrderID), OrderID: u.OrderID}
 	}
 
 	return checkOrderFoundRoom(db, u, []models.FoundRequestStatus{models.FoundWaiting, models.FoundApproved})
@@ -269,7 +283,7 @@ func checkOrderFoundRoom(db *gorm.DB, u OrderFoundUnits, statuses []models.Found
 	}
 
 	if returned {
-		return fmt.Errorf("%w: order #%d", ErrOrderFoundReturned, u.OrderID)
+		return &NamedError{Err: fmt.Errorf("%w: order #%d", ErrOrderFoundReturned, u.OrderID), OrderID: u.OrderID}
 	}
 
 	layers, err := takenLayers(db, []uint64{u.TakeTransactionID})
@@ -357,7 +371,7 @@ func PostOrderFoundApproval(tx *gorm.DB, a OrderFoundApproval) (FoundApproved, e
 		Take(&take).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return FoundApproved{}, fmt.Errorf("%w: order #%d", ErrOrderTakeGone, a.OrderID)
+		return FoundApproved{}, &NamedError{Err: fmt.Errorf("%w: order #%d", ErrOrderTakeGone, a.OrderID), OrderID: a.OrderID}
 	}
 
 	if err != nil {
@@ -370,7 +384,7 @@ func PostOrderFoundApproval(tx *gorm.DB, a OrderFoundApproval) (FoundApproved, e
 	}
 
 	if returned {
-		return FoundApproved{}, fmt.Errorf("%w: order #%d", ErrOrderFoundReturned, a.OrderID)
+		return FoundApproved{}, &NamedError{Err: fmt.Errorf("%w: order #%d", ErrOrderFoundReturned, a.OrderID), OrderID: a.OrderID}
 	}
 
 	layers, err := takenLayers(tx, []uint64{a.TakeTransactionID})

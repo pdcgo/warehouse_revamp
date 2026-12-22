@@ -76,7 +76,7 @@ func TestInventoryTxCancel_AnUnseenKeyIsClaimedSoALateTakeIsRefused(t *testing.T
 	}
 
 	_, err = take(svc, "K-unseen", line(otKaosHitam, 1))
-	if refusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+	if takeRefusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
 		t.Fatalf("late take: err = %v, want KEY_USED", err)
 	}
 

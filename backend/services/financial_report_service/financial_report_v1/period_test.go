@@ -88,45 +88,47 @@ func TestPeriods_Validation(t *testing.T) {
 		from  string
 		now   time.Time
 		ok    bool
+		// refusal is the FinancialReportServiceError case a refused row answers with.
+		refusal string
 	}{
-		{"a month from its 1st", monthly, "2026-03-01", today, true},
-		{"a month from its 2nd", monthly, "2026-03-02", today, false},
-		{"a month from its last day", monthly, "2026-03-31", today, false},
-		{"this month", monthly, "2026-12-01", today, true},
-		{"next month", monthly, "2027-01-01", today, false},
-		{"a year from 1 January", yearly, "2025-01-01", today, true},
-		{"a year from 1 March", yearly, "2025-03-01", today, false},
-		{"a year from 2 January", yearly, "2025-01-02", today, false},
-		{"this year", yearly, "2026-01-01", today, true},
-		{"next year", yearly, "2027-01-01", today, false},
-		{"no grain", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-01", today, false},
-		{"…no grain on a day that is no month's 1st", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-10", today, false},
-		{"a day", daily, "2026-03-01", today, true},
-		{"a day mid-month", daily, "2026-03-17", today, true},
-		{"today, the day so far", daily, "2026-12-14", today, true},
-		{"tomorrow", daily, "2026-12-15", today, false},
-		{"a day next year", daily, "2027-01-01", today, false},
-		{"a day that does not exist", daily, "2026-02-31", today, false},
-		{"not a day", daily, "14 Des 2026", today, false},
-		{"a week", analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, "2026-03-01", today, false},
-		{"a summary", analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, "2026-03-01", today, false},
-		{"a day that does not exist", monthly, "2026-02-31", today, false},
-		{"a month that does not exist", monthly, "2026-13-01", today, false},
-		{"not a day", monthly, "March", today, false},
+		{"a month from its 1st", monthly, "2026-03-01", today, true, ""},
+		{"a month from its 2nd", monthly, "2026-03-02", today, false, "month_not_from_first"},
+		{"a month from its last day", monthly, "2026-03-31", today, false, "month_not_from_first"},
+		{"this month", monthly, "2026-12-01", today, true, ""},
+		{"next month", monthly, "2027-01-01", today, false, "month_after_this_month"},
+		{"a year from 1 January", yearly, "2025-01-01", today, true, ""},
+		{"a year from 1 March", yearly, "2025-03-01", today, false, "year_not_from_first"},
+		{"a year from 2 January", yearly, "2025-01-02", today, false, "year_not_from_first"},
+		{"this year", yearly, "2026-01-01", today, true, ""},
+		{"next year", yearly, "2027-01-01", today, false, "year_after_this_year"},
+		{"no grain", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-01", today, false, "period_grain"},
+		{"…no grain on a day that is no month's 1st", analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, "2026-03-10", today, false, "period_grain"},
+		{"a day", daily, "2026-03-01", today, true, ""},
+		{"a day mid-month", daily, "2026-03-17", today, true, ""},
+		{"today, the day so far", daily, "2026-12-14", today, true, ""},
+		{"tomorrow", daily, "2026-12-15", today, false, "day_after_today"},
+		{"a day next year", daily, "2027-01-01", today, false, "day_after_today"},
+		{"a day that does not exist", daily, "2026-02-31", today, false, "from_not_a_day"},
+		{"not a day", daily, "14 Des 2026", today, false, "from_not_a_day"},
+		{"a week", analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, "2026-03-01", today, false, "period_grain"},
+		{"a summary", analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, "2026-03-01", today, false, "period_grain"},
+		{"a day that does not exist", monthly, "2026-02-31", today, false, "from_not_a_day"},
+		{"a month that does not exist", monthly, "2026-13-01", today, false, "from_not_a_day"},
+		{"not a day", monthly, "March", today, false, "from_not_a_day"},
 		// THE JAKARTA MONTH: at 00:30 WIB on 1 January 2027 it is still 31 December in UTC — January is this month.
 		{"this Jakarta month while UTC is still in the last", monthly, "2027-01-01",
-			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
+			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true, ""},
 		{"…and this Jakarta year", yearly, "2027-01-01",
-			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
+			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true, ""},
 		// THE JAKARTA DAY: at 00:30 WIB on 15 December it is still the 14th in UTC — the 15th is today, the 16th is not.
 		{"today in Jakarta while UTC is still yesterday", daily, "2026-12-15",
-			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), true},
+			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), true, ""},
 		{"…and the next Jakarta day is still tomorrow", daily, "2026-12-16",
-			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), false},
+			time.Date(2026, time.December, 14, 17, 30, 0, 0, time.UTC), false, "day_after_today"},
 		{"1 January 2027 at 00:30 WIB", daily, "2027-01-01",
-			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true},
+			time.Date(2026, time.December, 31, 17, 30, 0, 0, time.UTC), true, ""},
 		{"…at 23:30 WIB the day before, it is tomorrow", daily, "2027-01-01",
-			time.Date(2026, time.December, 31, 16, 30, 0, 0, time.UTC), false},
+			time.Date(2026, time.December, 31, 16, 30, 0, 0, time.UTC), false, "day_after_today"},
 	}
 
 	for _, tc := range cases {
@@ -146,6 +148,10 @@ func TestPeriods_Validation(t *testing.T) {
 
 				if !tc.ok && connect.CodeOf(err) != connect.CodeInvalidArgument {
 					t.Errorf("%s answered %v, want InvalidArgument", name, err)
+				}
+
+				if !tc.ok {
+					wantRefusal(t, err, tc.refusal)
 				}
 			}
 

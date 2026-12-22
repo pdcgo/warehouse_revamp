@@ -30,7 +30,7 @@ func (s *Service) SupplierDelete(
 	}
 
 	if res.RowsAffected == 0 {
-		return nil, notFound(errSupplierMissing)
+		return nil, supplierNotFound()
 	}
 
 	return connect.NewResponse(&supplierv1.SupplierDeleteResponse{}), nil

@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Code, type ServiceImpl } from "@connectrpc/connect";
 
 import { GroupType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import {
@@ -15,6 +15,7 @@ import { thisMonth } from "../src/lib/period";
 import { type ReportPeriod, periodRange, previousPeriod } from "../src/pages/financial-report/period";
 import { EMPTY_BOOK, type FiguresFor, SAMPLE_BOOKS } from "../src/pages/financial-report/sample";
 import { LINE_KEY, type StatementKind, statementRows, statementTotals } from "../src/pages/financial-report/statement";
+import { financialReportRefusal } from "./refusalStub";
 import { teams } from "./fixtures";
 
 // LAPORAN KEUANGAN's READ, as financial_report_service answers it (#450 — FinancialReportIncomeStatement and
@@ -41,7 +42,7 @@ const ROOT_TEAM_ID = 1n;
 function teamTypeOf(teamId: bigint): TeamType {
   if (teamId === ROOT_TEAM_ID) return TeamType.ROOT;
   const team = teams.find((t) => t.id === teamId);
-  if (!team) throw new ConnectError("team not found", Code.NotFound);
+  if (!team) throw financialReportRefusal("team not found", Code.NotFound, { case: "teamNotFound", value: {} });
 
   return team.type;
 }
@@ -50,16 +51,31 @@ function teamTypeOf(teamId: bigint): TeamType {
 function periodOf(groupBy: GroupType, from: string): ReportPeriod {
   const now = thisMonth();
   if (groupBy === GroupType.YEARLY) {
-    if (from.slice(0, 4) > now.slice(0, 4)) throw new ConnectError("the period is after this year", Code.InvalidArgument);
+    if (from.slice(0, 4) > now.slice(0, 4)) {
+      throw financialReportRefusal("the year starts after this year — nothing is recorded there yet", Code.InvalidArgument, {
+        case: "yearAfterThisYear",
+        value: {},
+      });
+    }
     return { grain: "year", key: from.slice(0, 4) };
   }
   // A DAY, as #455 teaches the read (harian-is-a-period-beside-bulanan-and-tahunan): the day and the day before, refused
   // past today.
   if (groupBy === GroupType.DAILY) {
-    if (from.slice(0, 10) > jakartaToday()) throw new ConnectError("the day is after today", Code.InvalidArgument);
+    if (from.slice(0, 10) > jakartaToday()) {
+      throw financialReportRefusal("the day is after today — nothing is recorded there yet", Code.InvalidArgument, {
+        case: "dayAfterToday",
+        value: {},
+      });
+    }
     return { grain: "day", key: from.slice(0, 10) };
   }
-  if (from.slice(0, 7) > now) throw new ConnectError("the period is after this month", Code.InvalidArgument);
+  if (from.slice(0, 7) > now) {
+    throw financialReportRefusal("the month starts after this month — nothing is recorded there yet", Code.InvalidArgument, {
+      case: "monthAfterThisMonth",
+      value: {},
+    });
+  }
 
   return { grain: "month", key: from.slice(0, 7) };
 }

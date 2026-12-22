@@ -125,6 +125,7 @@ func TestWarehouseProductLink_ARestockListingAProductTwiceIsRefused(t *testing.T
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a restock listing product 100 twice: got %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_product_twice")
 
 	if got := warehouseProducts(t, db, warehouseA); len(got) != 0 {
 		t.Fatalf("a refused restock linked %d products to the warehouse: %v", len(got), got)

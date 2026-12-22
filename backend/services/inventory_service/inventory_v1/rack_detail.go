@@ -30,7 +30,7 @@ func (s *Service) RackDetail(
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, rackNotFound()
+			return nil, rackNotFound(errRackMissing)
 		}
 
 		return nil, rackDBError(err)

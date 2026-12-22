@@ -163,6 +163,7 @@ func TestRestockRequestArrive_RefusesWhatHasNothingToSign(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("signing twice = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_arrivable")
 
 	called := arrRaise(t, svc)
 
@@ -177,6 +178,7 @@ func TestRestockRequestArrive_RefusesWhatHasNothingToSign(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("signing a cancelled restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_arrivable")
 
 	counted := arrRaise(t, svc)
 
@@ -191,6 +193,7 @@ func TestRestockRequestArrive_RefusesWhatHasNothingToSign(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("signing an accepted restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_arrivable")
 }
 
 // ONLY THE RECEIVING WAREHOUSE SIGNS. The selling team cannot declare its own box arrived, and another warehouse
@@ -206,6 +209,7 @@ func TestRestockRequestArrive_OnlyTheReceivingWarehouseSigns(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("signing as team %d = %v, want NotFound", team, err)
 		}
+		wantCase(t, err, "restock_not_found")
 	}
 
 	if got := arrDetail(t, svc, raised.GetId()).GetStatus(); got != ongoing {
@@ -245,18 +249,21 @@ func TestRestockRequestArrive_OpensTheArrivedWindow(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("changing the tracking number once arrived = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_arrived_lines_only")
 
 	// A line dropped: refused.
 	err = edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Items = r.Items[:1] })
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("dropping a line once arrived = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_line_removed")
 
 	// A stored line's supplier changed: refused.
 	err = edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Items[0].SupplierId = arrSinar })
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("re-attributing a stored line once arrived = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_arrived_supplier_locked")
 
 	// 12 in a box of 10, and an unordered product turned up: the count and note change, and a new line names its store.
 	err = edit(func(r *inventoryv1.RestockRequestUpdateRequest) {

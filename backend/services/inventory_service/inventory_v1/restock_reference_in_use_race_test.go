@@ -39,10 +39,12 @@ func raceRefHolder(err error, ref inventoryv1.RestockReference) uint64 {
 			continue
 		}
 
-		inUse, ok := v.(*inventoryv1.RestockReferenceInUse)
-		if !ok {
+		typed, ok := v.(*inventoryv1.InventoryServiceError)
+		if !ok || typed.GetRestockReferenceInUse() == nil {
 			continue
 		}
+
+		inUse := typed.GetRestockReferenceInUse()
 
 		for _, h := range inUse.GetHeld() {
 			if h.GetReference() == ref {

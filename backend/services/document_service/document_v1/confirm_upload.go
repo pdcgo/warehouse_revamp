@@ -3,7 +3,6 @@ package document_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -22,7 +21,7 @@ func (s *Service) ConfirmUpload(
 ) (*connect.Response[documentv1.ConfirmUploadResponse], error) {
 	documentID, err := s.verifyToken(req.Msg.GetUploadToken(), time.Now())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	var doc document_service_models.Document
@@ -34,8 +33,7 @@ func (s *Service) ConfirmUpload(
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Already confirmed, or never requested — not retriable as-is.
-			return nil, connect.NewError(connect.CodeFailedPrecondition,
-				errors.New("no pending upload for this token"))
+			return nil, noPendingUpload()
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -44,15 +42,13 @@ func (s *Service) ConfirmUpload(
 	// The bytes must actually be in storage before we promote the row.
 	size, _, err := s.store.Stat(doc.ObjectKey)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("the file was not uploaded to storage"))
+		return nil, fileNotUploaded()
 	}
 
 	// The type's own cap (maxSizeFor), held on what LANDED — a browser may have PUT more than it declared.
 	maxSize := s.maxSizeFor(doc.ResourceType)
 	if size > maxSize {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("the uploaded file exceeds the %d-byte limit of its type (%s)", maxSize, doc.ResourceType))
+		return nil, uploadedFileTooLarge(maxSize, doc.ResourceType)
 	}
 
 	// The type's own content types (requireContentType), held on what LANDED too — sniffed from its first bytes, since

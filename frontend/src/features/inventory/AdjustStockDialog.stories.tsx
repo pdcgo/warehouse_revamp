@@ -154,7 +154,7 @@ export const FoundWaitsForApproval: Story = {
 };
 
 // A PRODUCT ITS TEAM NEVER HAD HERE IS REFUSED AT THE REPORT (a-found-never-stocked-here-is-refused-at-the-report): the
-// server's words name it and say how it comes in, and nothing is sent.
+// typed refusal (found_never_stocked_here) names it and says how it comes in, and nothing is sent.
 export const NeverStockedHereIsRefused: Story = {
   args: { product: KOPI },
   play: async () => {
@@ -162,8 +162,8 @@ export const NeverStockedHereIsRefused: Story = {
     await userEvent.click(screen.getByTestId("submit-adjust"));
 
     const error = await screen.findByTestId("adjust-error");
-    await expect(error).toHaveTextContent("Kopi Arabika 250g (SKU-KOPI-250) was never stocked here");
-    await expect(error).toHaveTextContent("bring it in by restock");
+    await expect(error).toHaveTextContent("Kopi Arabika 250g was never stocked here for its team — bring it in by restock.");
+    await expect(error).not.toHaveTextContent("team #");
     await expect(screen.queryByTestId("adjust-closed")).toBeNull();
   },
 };
@@ -353,7 +353,10 @@ export const ACountedRackRefusesTheFound: Story = {
     await amount("2");
     await userEvent.click(screen.getByTestId("submit-adjust"));
 
-    await expect(await screen.findByTestId("adjust-error")).toHaveTextContent("count #15");
+    // The typed refusal (stock_on_opname): the count, the product and rack, who started it — never the server's English.
+    const error = await screen.findByTestId("adjust-error");
+    await expect(error).toHaveTextContent("Stock count #15 is counting Gula Pasir 1kg on rack A-01-2 — started by Dewi Lestari at");
+    await expect(error).not.toHaveTextContent("is being counted");
     await expect(reportScenario.last?.productId).toBe(73n);
     await expect(screen.queryByTestId("adjust-closed")).toBeNull();
   },

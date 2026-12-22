@@ -49,4 +49,5 @@ func TestOpnameRackCount_BlindUntilCounted(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a rack the count does not visit: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "opname_rack_not_here")
 }

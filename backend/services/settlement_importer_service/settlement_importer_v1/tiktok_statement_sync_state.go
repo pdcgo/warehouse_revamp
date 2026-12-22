@@ -2,7 +2,6 @@ package settlement_importer_v1
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -32,9 +31,9 @@ func (s *Service) TiktokStatementSyncState(
 		return nil, err
 	}
 
-	shop, refusal, code := s.checkShopCode(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_TIKTOK, uploaderFrom(ctx))
-	if refusal != "" {
-		return nil, connect.NewError(code, errors.New(refusal))
+	shop, err := s.checkShopRefusal(ctx, msg.GetTeamId(), msg.GetShopId(), marketplacev1.Marketplace_MARKETPLACE_TIKTOK, uploaderFrom(ctx))
+	if err != nil {
+		return nil, err
 	}
 
 	fileLine, err := s.fileLineAt(ctx, tiktokDateLine, msg.GetTeamId(), shop.ID)

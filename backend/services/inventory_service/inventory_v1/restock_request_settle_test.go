@@ -40,6 +40,7 @@ func TestRestockRequestSettle_MarksItAndTakesTheProblemTagsOff(t *testing.T) {
 
 	_, err = f.settle(otMelati, f.restock)
 	codeOf(t, "settled twice", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "restock_already_settled")
 
 	// A late refund still lands; the restock stays settled, its tags off.
 	f.mustResolve(t, rsRefund(f.restock, "late-refund", 5000, accountPlain))
@@ -51,12 +52,15 @@ func TestRestockRequestSettle_MarksItAndTakesTheProblemTagsOff(t *testing.T) {
 
 	_, err = f.settle(wtA, f.restock)
 	codeOf(t, "the warehouse settling", err, connect.CodeNotFound)
+	wantCase(t, err, "restock_not_found")
 
 	_, err = f.settle(otMelati, f.ongoing)
 	codeOf(t, "a restock on its way", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_not_a_problem")
 
 	_, err = f.settle(otMelati, f.cleanRestock(t))
 	codeOf(t, "a restock received whole", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "resolution_not_a_problem")
 }
 
 // The seller's lists (the-restock-resolutions-prototype-is-accepted): each row carries its resolution count and settled

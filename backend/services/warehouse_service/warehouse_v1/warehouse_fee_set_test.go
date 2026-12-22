@@ -44,8 +44,8 @@ func TestWarehouseFeeSet_AFloorAboveTheCapIsRefused(t *testing.T) {
 	_, err := svc.WarehouseFeeSet(context.Background(), connect.NewRequest(&warehousev1.WarehouseFeeSetRequest{
 		TeamId: gudangA, FeePercent: 2.5, MinFee: 30_000, MaxFee: proto.Float64(20_000),
 	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("floor above cap: %v, want InvalidArgument", err)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || refusalOf(t, err).GetFloorAboveCap() == nil {
+		t.Fatalf("floor above cap: %v, want InvalidArgument floor_above_cap", err)
 	}
 
 	flat := setFee(t, svc, gudangA, 0, 5_000, 5_000)

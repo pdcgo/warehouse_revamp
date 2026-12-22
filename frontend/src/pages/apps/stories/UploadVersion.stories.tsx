@@ -195,6 +195,25 @@ export const AFileRefusedIsSaidInside: Story = {
   },
 };
 
+// A FILE ALREADY ANOTHER VERSION'S (AppVersionCreate's ALREADY_EXISTS `file_taken` — a double submit; the same code as a
+// taken version): read from its AppServiceError case, said inside in its own words — never as a taken version, the
+// version field not marked.
+export const AFileAlreadyAVersionIsNotATakenVersion: Story = {
+  name: "A file already another version's — said as it is, not a taken version",
+  beforeEach: refuseAppFiles("taken"),
+  play: async () => {
+    const dialog = await fillUpload("1", "1.3.0", fakeFile("san_warehouse_extension.zip", 4.4 * MB));
+    await userEvent.click(within(dialog).getByTestId("app-version-form-submit"));
+
+    const refusal = await within(dialog).findByTestId("app-version-form-refusal", {}, { timeout: 5000 });
+    await expect(refusal).toHaveTextContent(tr("serviceError.app.fileTaken"));
+    await expect(refusal).not.toHaveTextContent(tr("apps.upload.versionTaken", { version: "1.3.0" }));
+    await expect(refusal).toHaveAttribute("data-reason", "failed");
+    await expect(within(dialog).getByTestId("app-version-form-version")).not.toHaveAttribute("aria-invalid");
+    await expect(appScenario.apps[0]!.versions).toHaveLength(3);
+  },
+};
+
 // THE UPLOAD'S OWN REFUSAL (RequestUpload refused — storage not answering): said inside in the app's words, no version
 // asked for.
 export const AnUploadRefusedIsSaidInside: Story = {

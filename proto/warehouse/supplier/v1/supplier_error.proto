@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package warehouse.supplier.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1;supplierv1";
+
+// HOW SupplierService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one SupplierServiceError as the error's
+// detail, set by supplier_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.supplier.<case>` (frontend/src/api/serviceError/supplier.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses.
+//
+// The replay's cases (replay_lock_held … broker_cannot_seek) are settlement_service's too, in its own
+// SettlementServiceError: the two replays refuse alike, and the screen says them alike.
+message SupplierServiceError {
+  oneof err {
+    SupplierNotFoundError supplier_not_found = 1;
+    SupplierChannelNotFoundError channel_not_found = 2;
+    NotSellingTeamError not_selling = 3;
+    BadDateError bad_date = 4;
+    RangeBackwardsError range_backwards = 5;
+    RangeTooLongError range_too_long = 6;
+    FilterEmptyError filter_empty = 7;
+    FilterUnsupportedError filter_unsupported = 8;
+    FilterRepeatedError filter_repeated = 9;
+    FilterRequiredError filter_required = 10;
+    FigureExportNeedsSupplierError figure_export_needs_supplier = 11;
+    FigureExportGroupError figure_export_group = 12;
+    ReportOneSupplierError report_one_supplier = 13;
+    ReportSortMetricError report_sort_metric = 14;
+    SortNotSortableError sort_not_sortable = 15;
+    ReplayLockHeldError replay_lock_held = 16;
+    EventLockUnreadableError event_lock_unreadable = 17;
+    RetentionUnreadableError retention_unreadable = 18;
+    RetentionEmptyError retention_empty = 19;
+    OutsideRetentionError outside_retention = 20;
+    BrokerCannotSeekError broker_cannot_seek = 21;
+    NothingLiveYetError nothing_live_yet = 22;
+    BeforeLiveFoldError before_live_fold = 23;
+  }
+}
+
+// NotFound — the supplier asked for is not this team's live supplier (another team's, deleted, or never there).
+message SupplierNotFoundError {}
+
+// NotFound — the supplier's store asked for is not a live store of this team's live supplier.
+message SupplierChannelNotFoundError {}
+
+// FailedPrecondition — a supplier created for a team that does not sell: only a selling team has suppliers.
+message NotSellingTeamError {}
+
+// InvalidArgument — a date that is not YYYY-MM-DD.
+message BadDateError {}
+
+// InvalidArgument — a date range whose first day is after its last.
+message RangeBackwardsError {}
+
+// InvalidArgument — a date range longer than a metric reads (san_metric.CheckRange: a year at most, both days counted).
+message RangeTooLongError {
+  // The range asked for, as YYYY-MM-DD.
+  string date_min = 1;
+  string date_max = 2;
+  // The most days a metric reads (san_metric.MaxRangeDays).
+  uint32 max_days = 3;
+}
+
+// InvalidArgument — an export's filter item that sets no filter.
+message FilterEmptyError {}
+
+// InvalidArgument — an export's filter the supplier metric does not support.
+message FilterUnsupportedError {
+  warehouse.analytic_base.v1.FilterType filter = 1;
+}
+
+// InvalidArgument — an export's filter sent twice.
+message FilterRepeatedError {
+  warehouse.analytic_base.v1.FilterType filter = 1;
+}
+
+// InvalidArgument — an export missing a filter the supplier metric requires.
+message FilterRequiredError {
+  warehouse.analytic_base.v1.FilterType filter = 1;
+}
+
+// InvalidArgument — the Statistik tab's export (SupplierFigureExport) sent with no supplier filter: the tab is one
+// supplier's.
+message FigureExportNeedsSupplierError {}
+
+// InvalidArgument — the Statistik tab's export grouped other than Per Periode (a day, month or year) or Per Produk.
+message FigureExportGroupError {
+  warehouse.analytic_base.v1.GroupType group = 1;
+}
+
+// InvalidArgument — the Supplier Report (SupplierReportExport) sent with a supplier filter: it ranks every supplier, and
+// one supplier's figures are its Statistik tab's export.
+message ReportOneSupplierError {}
+
+// InvalidArgument — the Supplier Report sorted by another metric's field.
+message ReportSortMetricError {
+  // The metric whose field it ranks by (metrics/suppliers).
+  string metric_id = 1;
+}
+
+// InvalidArgument — a sort by a field the supplier metric has not, or cannot be sorted by (san_metric.ErrNotSortable).
+message SortNotSortableError {
+  string field = 1;
+}
+
+// FailedPrecondition — a replay asked while another replay, or a developer's maintenance, holds the event lock.
+message ReplayLockHeldError {}
+
+// FailedPrecondition — the event lock's value cannot be read, so the replay will not take it.
+message EventLockUnreadableError {}
+
+// FailedPrecondition — how far back the subscription can redeliver cannot be read; the replay refuses rather than guesses.
+message RetentionUnreadableError {}
+
+// FailedPrecondition — the subscription retains nothing a seek could redeliver (the local Pub/Sub emulator always so).
+message RetentionEmptyError {}
+
+// FailedPrecondition — the replay's start is before the first day the subscription can still redeliver.
+message OutsideRetentionError {
+  // The first day a replay can start on, YYYY-MM-DD.
+  string earliest = 1;
+  // The day asked for, YYYY-MM-DD.
+  string start = 2;
+}
+
+// FailedPrecondition — the broker cannot seek, so the replay is refused before deleting anything.
+message BrokerCannotSeekError {}
+
+// FailedPrecondition — no live accept has been folded yet: every figure came from the backfill, which a replay cannot
+// bring back.
+message NothingLiveYetError {}
+
+// FailedPrecondition — the replay's start is in the backfilled past, which the broker never carried.
+message BeforeLiveFoldError {
+  // The first day a replay can start on, YYYY-MM-DD.
+  string first_replayable = 1;
+}

@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package warehouse.settlement.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1";
+
+// HOW SettlementService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one SettlementServiceError as the error's
+// detail, set by settlement_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.settlement.<case>` (frontend/src/api/serviceError/settlement.ts); the error's own message stays the
+// English sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses.
+//
+// One wrapper for every proto service settlement serves (SettlementService, SettlementWriteService,
+// SettlementAnalyticService, SettlementAnalyticMaintenanceService): one implementation answers them all. A
+// PermissionDenied (a cancel or a deduction from the wrong source, another team's account, a team admin's sale) is not
+// a refusal here: it stays a bare Connect error.
+message SettlementServiceError {
+  oneof err {
+    // ── any read or write naming a day ──
+    BadDateError bad_date = 1;
+
+    // ── SettlementPost and the in-process posts (the importer, the order's events) ──
+    UnknownSettlementTypeError unknown_settlement_type = 2;
+    UnknownSourceTypeError unknown_source_type = 3;
+    InitialNeedsOrderError initial_needs_order = 4;
+    DeductionNeedsOrderError deduction_needs_order = 5;
+    AdjustmentIsShopWideError adjustment_is_shop_wide = 6;
+    WithdrawalIsShopWideError withdrawal_is_shop_wide = 7;
+    ChangeNotFiniteError change_not_finite = 8;
+    ShopNotTheTeamsError shop_not_the_teams = 9;
+    NoPrimaryCsError no_primary_cs = 10;
+    UniqueIdTakenError unique_id_taken = 11;
+    WrongShopError wrong_shop = 12;
+    ReversesUnknownError reverses_unknown = 13;
+    ReversalNotOppositeError reversal_not_opposite = 14;
+    AlreadyReversedError already_reversed = 15;
+    NothingToCancelError nothing_to_cancel = 16;
+    SaleAlreadyOpenError sale_already_open = 17;
+    CancelExceedsSaleError cancel_exceeds_sale = 18;
+
+    // ── the reads ──
+    NoAccountError no_account = 19;
+    ShopAndPersonError shop_and_person = 20;
+    WindowBackwardsError window_backwards = 21;
+
+    // ── AnalyticReplayCompute (the same cases as SupplierServiceError's replay) ──
+    RetentionUnreadableError retention_unreadable = 22;
+    RetentionEmptyError retention_empty = 23;
+    OutsideRetentionError outside_retention = 24;
+    EventLockUnreadableError event_lock_unreadable = 25;
+    ReplayLockHeldError replay_lock_held = 26;
+    BrokerCannotSeekError broker_cannot_seek = 27;
+  }
+}
+
+// InvalidArgument — a day that is not a real YYYY-MM-DD date (a handler called in-process has no validation in front).
+message BadDateError {}
+
+// InvalidArgument — a settlement_type the ledger does not know, or, on a shop's entry list, a type that needs an order
+// (the sale, its cancel, the order's create deductions).
+message UnknownSettlementTypeError {}
+
+// InvalidArgument — a source_type the ledger does not know.
+message UnknownSourceTypeError {}
+
+// InvalidArgument — an `initial_total` or `initial_total_cancel` that names no order: the sale is an order's.
+message InitialNeedsOrderError {}
+
+// InvalidArgument — a `deduction` that names no order: it is a line of one order's payout.
+message DeductionNeedsOrderError {}
+
+// InvalidArgument — a `system_adjustment` that names an order: it is the shop's.
+message AdjustmentIsShopWideError {}
+
+// InvalidArgument — a `withdrawal` that names an order: the wallet paying the bank is the shop's.
+message WithdrawalIsShopWideError {}
+
+// InvalidArgument — a change that is not a finite amount of rupiah (NaN, an infinity), from an in-process caller.
+message ChangeNotFiniteError {}
+
+// NotFound — the shop a shop row names is not one of the team's (another team's reads as one that never existed). No
+// id: the request names it.
+message ShopNotTheTeamsError {}
+
+// FailedPrecondition — an imported shop row on a shop with no primary CS: it would count for nobody.
+message NoPrimaryCsError {}
+
+// InvalidArgument — the row's unique_id already names an entry on another account (another order, or another shop's).
+message UniqueIdTakenError {}
+
+// InvalidArgument — a row naming an order whose settlement belongs to another shop.
+message WrongShopError {}
+
+// InvalidArgument — a reversal whose reverses_id names no entry on this account.
+message ReversesUnknownError {}
+
+// InvalidArgument — a reversal that does not carry the reversed entry's type and the opposite amount.
+message ReversalNotOppositeError {}
+
+// FailedPrecondition — a reversal of an entry already reversed.
+message AlreadyReversedError {}
+
+// FailedPrecondition — an order's cancel when the order has no live sale to cancel (never opened, or already zeroed).
+message NothingToCancelError {}
+
+// FailedPrecondition — a second `initial_total` while the order's sale is live: reverse it first.
+message SaleAlreadyOpenError {}
+
+// FailedPrecondition — an `initial_total_cancel` larger than the order's live sale.
+message CancelExceedsSaleError {}
+
+// NotFound — the order has no settlement account (it was never settled). No id: the request names it.
+message NoAccountError {}
+
+// InvalidArgument — a settlement metric asked for a shop and a person together: no report holds both.
+message ShopAndPersonError {}
+
+// InvalidArgument — a window whose `from` is after its `to`.
+message WindowBackwardsError {}
+
+// FailedPrecondition — the replay cannot read how far back the subscription can redeliver, so it refuses.
+message RetentionUnreadableError {}
+
+// FailedPrecondition — the subscription retains nothing a seek could redeliver (the local Pub/Sub emulator always).
+message RetentionEmptyError {}
+
+// FailedPrecondition — the replay's start is before the earliest day the subscription can still redeliver.
+message OutsideRetentionError {
+  // The first day the replay can reach back to, YYYY-MM-DD.
+  string earliest = 1;
+  // The day the replay was asked to start from, YYYY-MM-DD.
+  string start = 2;
+}
+
+// FailedPrecondition — the fold's process_event_lock holds a value the replay cannot read.
+message EventLockUnreadableError {}
+
+// FailedPrecondition — process_event_lock is already held: another replay or a developer's maintenance is running.
+message ReplayLockHeldError {}
+
+// FailedPrecondition — the broker cannot seek, so the replay is refused before anything is deleted.
+message BrokerCannotSeekError {}

@@ -23,6 +23,8 @@
 // WRITEABLE: an approval in one step shows in the Approved tab in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
+import { countHoldOf, stockOnOpnameRefusal } from "./countLockRefusal";
 
 import {
   FoundRequestApproveBlock as Block,
@@ -164,7 +166,7 @@ function mayDecide() {
 
 function requestOf(warehouseId: bigint, id: bigint): FoundRequestFixture {
   const found = requests.find((r) => r.id === id && r.warehouseId === warehouseId);
-  if (!found) throw new ConnectError("found request not found", Code.NotFound);
+  if (!found) throw inventoryRefusal("found request not found", Code.NotFound, { case: "foundNotFound", value: {} });
 
   return found;
 }
@@ -259,28 +261,34 @@ function wire(r: FoundRequestFixture) {
   };
 }
 
-const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
-
-const BLOCK_MESSAGE: Record<Block, string> = {
-  [Block.UNSPECIFIED]: "",
-  [Block.NOT_WAITING]: "the found request is already decided",
-  [Block.OWN_REPORT]: "you reported this found — another Owner or Admin approves it",
-  [Block.BEING_COUNTED]: "a stock count holds this product on the rack — approve it after the count",
-};
-
 const NOT_WAITING = "the found request is no longer waiting — it was approved, rejected or settled by a count";
+
+/** What stops an approve, refused as found_request_approve.go refuses it — a count's hold names the count. */
+function blockRefusal(r: FoundRequestFixture, block: Block): ConnectError {
+  switch (block) {
+    case Block.NOT_WAITING:
+      return inventoryRefusal(NOT_WAITING, Code.FailedPrecondition, { case: "foundNotWaiting", value: {} });
+    case Block.OWN_REPORT:
+      return inventoryRefusal("you reported this found — another Owner or Admin approves it", Code.FailedPrecondition, {
+        case: "foundOwnReport",
+        value: {},
+      });
+    default:
+      return stockOnOpnameRefusal({ id: r.productId, name: r.productName }, r.rackCode, countHoldOf(lockOf(r)?.sessionId ?? 0n));
+  }
+}
 
 export const foundRequestService: Partial<ServiceImpl<typeof FoundRequestService>> = {
   foundRequestCreate: (req) => {
     mayReport();
     if (req.productId === 0n || req.rackId === 0n || req.quantity <= 0n) {
-      throw new ConnectError("a found names a product, a rack and a positive quantity", Code.InvalidArgument);
+      throw inventoryRefusal("a found names a product, a rack and a positive quantity", Code.InvalidArgument, { case: "foundArgs", value: {} });
     }
 
     const rack = racks.find((r) => r.id === req.rackId && r.warehouseId === req.teamId && !r.deleted);
-    if (!rack) throw new ConnectError("rack not found", Code.NotFound);
+    if (!rack) throw inventoryRefusal("rack not found", Code.NotFound, { case: "rackNotFound", value: {} });
     const product = products.find((p) => p.id === req.productId);
-    if (!product) throw new ConnectError("product not found", Code.NotFound);
+    if (!product) throw inventoryRefusal("product not found", Code.NotFound, { case: "foundProductNotFound", value: {} });
 
     reportScenario.last = {
       productId: req.productId,
@@ -292,43 +300,37 @@ export const foundRequestService: Partial<ServiceImpl<typeof FoundRequestService
 
     const lock = lockOf({ warehouseId: req.teamId, productId: req.productId, rackId: req.rackId });
     if (lock) {
-      throw precondition(`product ${req.productId} on rack ${rack.code} is being counted — count #${lock.sessionId}`);
+      throw stockOnOpnameRefusal({ id: product.id, name: product.name }, rack.code, countHoldOf(lock.sessionId));
     }
 
     // a-found-never-stocked-here-is-refused-at-the-report — the test the mint's price is found by.
     const stocked = batches.some((b) => b.warehouseId === req.teamId && b.teamId === product.teamId && b.productId === product.id);
     if (!stocked) {
-      throw precondition(
-        `${product.name} (${product.productCode}) was never stocked here for team #${product.teamId} — bring it in by restock`,
-      );
+      throw inventoryRefusal(`${product.name} (${product.productCode}) was never stocked here for team #${product.teamId} — bring it in by restock`, Code.FailedPrecondition, { case: "foundNeverStockedHere", value: { productId: product.id, productName: product.name, teamId: product.teamId } });
     }
 
     // A LOST ORDER'S PARCEL (a-found-lost-parcel-is-a-found-stock-in) — the server's refusals, in its order.
     const order = req.orderId > 0n ? orderDetailFor(req.orderId) : undefined;
     if (req.orderId > 0n) {
       if (!order || order.warehouseId !== req.teamId) {
-        throw new ConnectError(`no order #${req.orderId} shipped from this warehouse`, Code.NotFound);
+        throw inventoryRefusal(`no order #${req.orderId} shipped from this warehouse`, Code.NotFound, { case: "foundOrderNotFound", value: {} });
       }
       const status = scenarioStatus(order).status;
       if (status !== OrderStatus.LOST) {
-        throw precondition(`order #${req.orderId} is ${OrderStatus[status]?.toLowerCase()}, not lost — only a lost order's parcel comes back as a found; a live one comes back as its return`);
+        throw inventoryRefusal(`order #${req.orderId} is ${OrderStatus[status]?.toLowerCase()}, not lost — only a lost order's parcel comes back as a found; a live one comes back as its return`, Code.FailedPrecondition, { case: "foundOrderNotLost", value: { orderId: req.orderId, orderStatus: OrderStatus[status]?.toLowerCase() ?? "" } });
       }
       if (order.teamId !== product.teamId) {
-        throw precondition(
-          `${product.name} (${product.productCode}) is team #${product.teamId}'s and order #${req.orderId} is team #${order.teamId}'s — a found names only its own team's lost order`,
-        );
+        throw inventoryRefusal(`${product.name} (${product.productCode}) is team #${product.teamId}'s and order #${req.orderId} is team #${order.teamId}'s — a found names only its own team's lost order`, Code.FailedPrecondition, { case: "foundOrderOtherTeam", value: { orderId: req.orderId, orderTeamId: order.teamId, productName: product.name, productTeamId: product.teamId } });
       }
       const taken = order.items.filter((i) => i.productId === product.id).reduce((a, i) => a + BigInt(i.quantity), 0n);
-      if (taken === 0n) throw precondition(`the lost order's take never drew this product for its team: product ${product.id} is not in order #${req.orderId}'s take`);
+      if (taken === 0n) throw inventoryRefusal(`the lost order's take never drew this product for its team: product ${product.id} is not in order #${req.orderId}'s take`, Code.FailedPrecondition, { case: "orderFoundNotTaken", value: { productId: product.id, productName: product.name, orderId: req.orderId } });
       const reported = requests
         .filter((r) => r.orderId === req.orderId && r.productId === product.id)
         .filter((r) => r.status === ST.WAITING || r.status === ST.APPROVED)
         .reduce((a, r) => a + r.stockCount, 0n);
       if (reported + req.quantity > taken) {
         const left = taken - reported > 0n ? taken - reported : 0n;
-        throw precondition(
-          `more units than the lost order took: order #${req.orderId} took ${taken} of product ${product.id} and ${reported} are already reported found — ${left} more at most`,
-        );
+        throw inventoryRefusal(`more units than the lost order took: order #${req.orderId} took ${taken} of product ${product.id} and ${reported} are already reported found — ${left} more at most`, Code.FailedPrecondition, { case: "orderFoundMoreThanTaken", value: { orderId: req.orderId, productId: product.id, productName: product.name, took: taken, alreadyFound: reported, atMost: left } });
       }
     }
 
@@ -403,12 +405,12 @@ export const foundRequestService: Partial<ServiceImpl<typeof FoundRequestService
     mayDecide();
     const r = requestOf(req.teamId, req.foundRequestId);
     const block = blockOf(r);
-    if (block !== Block.UNSPECIFIED) throw precondition(BLOCK_MESSAGE[block]);
+    if (block !== Block.UNSPECIFIED) throw blockRefusal(r, block);
 
     // The register under lock: claim each loss, then mint the rest as a batch of its own. The report refuses a product
     // never stocked here, so no price is the backstop only.
     const lines = settle(r);
-    if (lines === undefined) throw precondition("nothing to claim and the team never had a batch of this product here — it cannot post");
+    if (lines === undefined) throw inventoryRefusal("nothing to claim and the team never had a batch of this product here — it cannot post", Code.FailedPrecondition, { case: "foundNoPrice", value: {} });
     for (const line of lines) {
       if (line.type === PT.CLAIM) {
         const loss = losses.find((l) => l.id === line.problemId)!;
@@ -433,14 +435,14 @@ export const foundRequestService: Partial<ServiceImpl<typeof FoundRequestService
   foundRequestReject: (req) => {
     mayReport();
     const r = requestOf(req.teamId, req.foundRequestId);
-    if (req.reason.trim() === "") throw new ConnectError("a rejection says why — the reporter reads it", Code.InvalidArgument);
+    if (req.reason.trim() === "") throw inventoryRefusal("a rejection says why — the reporter reads it", Code.InvalidArgument, { case: "foundReasonMissing", value: {} });
     if (isStaff() && r.reportedById !== SELF_ID) {
       throw new ConnectError(
         "staff withdraw only the founds they reported — the warehouse Owner or Admin rejects the rest",
         Code.PermissionDenied,
       );
     }
-    if (r.status !== ST.WAITING) throw precondition(NOT_WAITING);
+    if (r.status !== ST.WAITING) throw inventoryRefusal(NOT_WAITING, Code.FailedPrecondition, { case: "foundNotWaiting", value: {} });
 
     r.status = ST.REJECTED;
     r.decidedById = SELF_ID;
@@ -461,15 +463,14 @@ export function stockAdjust(req: StockAdjustRequest) {
   const rackId = req.place.case === "rackId" ? req.place.value : 0n;
 
   if (req.reasonType === StockAdjustReason.FOUND) {
-    throw new ConnectError(
-      "a found is reported with FoundRequestService.FoundRequestCreate — it waits for the warehouse Owner or Admin and posts nothing until approved",
-      Code.InvalidArgument,
-    );
+    throw inventoryRefusal("a found is reported with FoundRequestService.FoundRequestCreate — it waits for the warehouse Owner or Admin and posts nothing until approved", Code.InvalidArgument, { case: "adjustFound", value: {} });
   }
 
   const lock = lockOf({ warehouseId: req.warehouseId, productId: req.productId, rackId });
   if (lock) {
-    throw precondition(`stock count #${lock.sessionId} is counting this product on this rack — adjust it after the count`);
+    const product = products.find((p) => p.id === req.productId);
+    const rackCode = racks.find((r) => r.id === rackId)?.code ?? "";
+    throw stockOnOpnameRefusal({ id: req.productId, name: product?.name ?? "" }, rackCode, countHoldOf(lock.sessionId));
   }
 
   const delta = req.reasonType === StockAdjustReason.RECOUNT ? 0n : -req.quantity;

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { toastSays } from "../../components/feedback/toastStory";
 import { ReceiptPhoto } from "./ReceiptPhoto";
@@ -51,7 +51,8 @@ export const AnotherWarehouseIsRefused: Story = {
 
     await userEvent.click(canvas.getByTestId("restock-detail-receipt-photo-open"));
 
-    await toastSays(/restock request not found/i);
+    await toastSays("This restock was not found.");
+    await expect(screen.queryByText(/restock request not found/i)).toBeNull();
     await expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   },

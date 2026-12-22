@@ -289,6 +289,7 @@ func TestOpnameSessionFinalize_RefusesACounterRowsLeftAndAFinishedCount(t *testi
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rows left: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_rows_left")
 
 	f.countRest(t, opAni, s.GetId())
 
@@ -296,6 +297,7 @@ func TestOpnameSessionFinalize_RefusesACounterRowsLeftAndAFinishedCount(t *testi
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("Ani finalizing her own count: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_own_count")
 
 	_, err = f.finalize(opAdmin(opBudi), s.GetId())
 	if err != nil {
@@ -306,6 +308,7 @@ func TestOpnameSessionFinalize_RefusesACounterRowsLeftAndAFinishedCount(t *testi
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("twice: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_not_active")
 }
 
 // ROOT FINALIZES ONLY AS AN OVERRIDE (root-finalizes-only-as-an-override): allowed, and every transaction it writes is
@@ -439,9 +442,11 @@ func TestOpnameSessionFinalize_SettlesTheFoundItCounted(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approving a settled request: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 
 	_, err = f.reject(opOwner(opDewi), onB.GetId(), "late")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rejecting a settled request: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 }

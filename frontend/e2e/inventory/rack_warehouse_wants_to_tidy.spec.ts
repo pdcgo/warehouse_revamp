@@ -599,6 +599,28 @@ test.describe(`${GIVEN} (${C16})`, () => {
         description: answer ? `the server (RackMove ${answer.status()})` : "the dialog (it re-read the shelf)",
       });
 
+      // #527 (each-service-declares-its-refusals-as-one-error-oneof): the server's refusal is inventory's typed rackShort,
+      // and the dialog says it as its sentence — the product by its NAME (the RefusalNames read), never the server's
+      // English `product <id>: 2 wanted, the rack holds 1`. Only on the server's path: a dialog that re-read the shelf
+      // sends nothing.
+      if (answer) {
+        await test.step("regression: the refusal names the short product by its name — inventory's typed rackShort (#527)", async () => {
+          const body = (await answer.json().catch(() => ({}))) as { code?: string; details?: { type?: string; debug?: any }[] };
+          expect.soft(body.code).toBe("failed_precondition");
+          const details = (body.details ?? []).filter((d) => d.type === "warehouse.inventory.v1.InventoryServiceError");
+          expect.soft(details, `one InventoryServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+          expect.soft(details[0]?.debug, "its case is rackShort, naming the product").toEqual({
+            rackShort: { productId: T().id, wanted: "2", available: "1", productName: productName(LINES.T.name, r.key) },
+          });
+
+          const said = dialog.getByTestId("move-error");
+          await expect.soft(said).toContainText(
+            `The rack does not hold enough of ${productName(LINES.T.name, r.key)}: 2 wanted, the rack holds 1.`,
+          );
+          await expect.soft(said).not.toContainText(`product ${T().id}:`);
+        });
+      }
+
       await test.step("then: nothing moved, both stay on the rack", async () => {
         // Refused whole, and the dialog says so.
         if (answer) {

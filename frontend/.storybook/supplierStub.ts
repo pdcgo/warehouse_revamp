@@ -23,6 +23,7 @@
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 
 import { Marketplace } from "../src/gen/warehouse/marketplace/v1/marketplace_pb";
+import { supplierRefusal } from "./refusalStub";
 import { goodsTotalsOf, inBand, receivedAt, recordSupplierListBands, storeReceivedAt } from "./supplierGoodsStub";
 import { SupplierListDataType, SupplierListScope, SupplierRowSort, SupplierService } from "../src/gen/warehouse/supplier/v1/supplier_pb";
 import { type SupplierProduct, SupplierChannelService } from "../src/gen/warehouse/supplier/v1/supplier_channel_pb";
@@ -105,7 +106,7 @@ const liveStoresOf = (supplierId: bigint) => channels.filter((c) => c.supplierId
 function live(supplierId: bigint): SupplierFixture {
   const found = suppliers.find((s) => s.id === supplierId && !s.deleted);
   if (!found) {
-    throw new ConnectError("supplier not found", Code.NotFound);
+    throw supplierRefusal("supplier not found", Code.NotFound, { case: "supplierNotFound", value: {} });
   }
   return found;
 }
@@ -115,7 +116,7 @@ function live(supplierId: bigint): SupplierFixture {
 function inTeam(teamId: bigint, supplierId: bigint): SupplierFixture {
   const found = live(supplierId);
   if (found.teamId !== teamId) {
-    throw new ConnectError("supplier not found", Code.NotFound);
+    throw supplierRefusal("supplier not found", Code.NotFound, { case: "supplierNotFound", value: {} });
   }
   return found;
 }
@@ -124,7 +125,7 @@ function inTeam(teamId: bigint, supplierId: bigint): SupplierFixture {
 function channelInTeam(teamId: bigint, channelId: bigint): ChannelFixture {
   const found = channels.find((c) => c.id === channelId && !c.deleted);
   if (!found) {
-    throw new ConnectError("channel not found", Code.NotFound);
+    throw supplierRefusal("channel not found", Code.NotFound, { case: "channelNotFound", value: {} });
   }
   inTeam(teamId, found.supplierId);
   return found;
@@ -223,7 +224,7 @@ export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
     // only-a-selling-team-has-suppliers.
     const team = teams.find((t) => t.id === req.teamId);
     if (team?.type !== TeamType.SELLING) {
-      throw new ConnectError("only a selling team has suppliers", Code.FailedPrecondition);
+      throw supplierRefusal("only a selling team has suppliers", Code.FailedPrecondition, { case: "notSelling", value: {} });
     }
 
     required(req.name, "name");
@@ -639,7 +640,10 @@ export const supplierAnalyticService: Partial<ServiceImpl<typeof SupplierAnalyti
   // group the tab never shows. What was asked is kept for the story to read.
   supplierFigureExport: async function* (req) {
     if (!req.filters.some((f) => f.f.case === "supplierFilter")) {
-      throw new ConnectError("the Statistik tab is one supplier's — a supplier filter is required", Code.InvalidArgument);
+      throw supplierRefusal("the Statistik tab is one supplier's — a supplier filter is required", Code.InvalidArgument, {
+        case: "figureExportNeedsSupplier",
+        value: {},
+      });
     }
     if (![GroupType.DAILY, GroupType.MONTHLY, GroupType.YEARLY, GroupType.PRODUCT].includes(req.groupBy)) {
       throw new ConnectError("group_by: value must be in list [2, 4, 5, 6]", Code.InvalidArgument);
@@ -658,7 +662,7 @@ export const supplierAnalyticService: Partial<ServiceImpl<typeof SupplierAnalyti
   // for the story to read.
   supplierReportExport: async function* (req) {
     if (req.filters.some((f) => f.f.case === "supplierFilter")) {
-      throw new ConnectError("the Supplier Report ranks every supplier", Code.InvalidArgument);
+      throw supplierRefusal("the Supplier Report ranks every supplier", Code.InvalidArgument, { case: "reportOneSupplier", value: {} });
     }
 
     const rows = grouped(req.filters, GroupType.SUPPLIER).size;

@@ -168,16 +168,17 @@ func TestExpenseDaily_RefusesAnUnboundedOrOversizedPeriod(t *testing.T) {
 	svc := newService(t, db)
 
 	cases := []struct {
-		name string
-		from string
-		to   string
+		name    string
+		from    string
+		to      string
+		refusal string
 	}{
-		{"no bounds at all", "", ""},
-		{"an open lower end", "", "2026-07-31"},
-		{"an open upper end", "2026-07-01", ""},
-		{"longer than a year", "2020-01-01", "2026-07-31"},
-		{"the ends the wrong way round", "2026-07-31", "2026-07-01"},
-		{"a date that is not a day", "2026-02-31", "2026-03-01"},
+		{"no bounds at all", "", "", "period_required"},
+		{"an open lower end", "", "2026-07-31", "period_required"},
+		{"an open upper end", "2026-07-01", "", "period_required"},
+		{"longer than a year", "2020-01-01", "2026-07-31", "period_too_long"},
+		{"the ends the wrong way round", "2026-07-31", "2026-07-01", "period_inverted"},
+		{"a date that is not a day", "2026-02-31", "2026-03-01", "bad_date"},
 	}
 
 	for _, tc := range cases {
@@ -193,6 +194,8 @@ func TestExpenseDaily_RefusesAnUnboundedOrOversizedPeriod(t *testing.T) {
 			if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 				t.Fatalf("ExpenseDaily(%q..%q) = %v, want InvalidArgument", tc.from, tc.to, code)
 			}
+
+			wantRefusal(t, err, tc.refusal)
 		})
 	}
 }
@@ -439,6 +442,31 @@ func TestExpenseDaily_TheSpanFollowsTheGrain(t *testing.T) {
 			if tc.refused {
 				if connect.CodeOf(err) != connect.CodeInvalidArgument {
 					t.Fatalf("%s..%s %s = %v, want InvalidArgument", tc.from, tc.to, tc.grain, err)
+				}
+
+				// A week is a grain the series does not take; the rest are too long — the case names the grain and
+				// its most buckets.
+				if tc.grain == analytic_basev1.GroupType_GROUP_TYPE_WEEKLY {
+					wantRefusal(t, err, "period_grain")
+
+					if got := refusal(t, err).GetPeriodGrain().GetGroup(); got != tc.grain {
+						t.Fatalf("period_grain names %v, want %v", got, tc.grain)
+					}
+
+					return
+				}
+
+				wantRefusal(t, err, "period_too_long")
+
+				most := map[analytic_basev1.GroupType]uint32{
+					analytic_basev1.GroupType_GROUP_TYPE_DAILY:   366,
+					analytic_basev1.GroupType_GROUP_TYPE_MONTHLY: 60,
+					analytic_basev1.GroupType_GROUP_TYPE_YEARLY:  20,
+				}
+
+				got := refusal(t, err).GetPeriodTooLong()
+				if got.GetGroup() != tc.grain || got.GetMaxBuckets() != most[tc.grain] {
+					t.Fatalf("period_too_long = %v, want %v at most %d", got, tc.grain, most[tc.grain])
 				}
 
 				return

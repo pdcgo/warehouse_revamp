@@ -38,7 +38,7 @@ func (s *Service) FinancialAccountCreate(
 
 	opening := msg.GetOpeningBalance()
 	if opening < 0 || math.IsInf(opening, 0) || math.IsNaN(opening) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errOpeningBelowZero)
+		return nil, openingBelowZero()
 	}
 
 	occurredAt, err := s.pickedDay(msg.GetOpeningOn())

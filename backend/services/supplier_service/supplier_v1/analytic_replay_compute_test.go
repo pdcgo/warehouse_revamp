@@ -128,15 +128,23 @@ func TestAnalyticReplayCompute_RefusesTheBackfilledPast(t *testing.T) {
 	}
 
 	// No live accept folded yet — everything there is came from the backfill.
-	if code := connect.CodeOf(replay(jakartaDay(3))); code != connect.CodeFailedPrecondition {
+	noLive := replay(jakartaDay(3))
+	if code := connect.CodeOf(noLive); code != connect.CodeFailedPrecondition {
 		t.Fatalf("replay with no live fold = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, noLive, "nothing_live_yet")
 
 	fold(t, svc, accept(1, sellingA, 31, jakartaDay(10), line{product: 100, ordered: 1, total: 1000, accepted: 1}))
 
 	// The live fold's first day may still hold a backfilled accept from earlier that day.
-	if code := connect.CodeOf(replay(jakartaDay(10))); code != connect.CodeFailedPrecondition {
+	onFirstDay := replay(jakartaDay(10))
+	if code := connect.CodeOf(onFirstDay); code != connect.CodeFailedPrecondition {
 		t.Fatalf("replay ON the live fold's first day = %v, want FailedPrecondition", code)
+	}
+
+	if got := refusalOf(t, onFirstDay).GetBeforeLiveFold().GetFirstReplayable(); got != jakartaDay(9) {
+		t.Fatalf("replay ON the live fold's first day: first_replayable %q, want %s", got, jakartaDay(9))
 	}
 
 	if err := replay(jakartaDay(9)); err != nil {
@@ -161,20 +169,31 @@ func TestAnalyticReplayCompute_RefusesWhatItCannotRebuild(t *testing.T) {
 		return err
 	}
 
-	if code := connect.CodeOf(replay(svc, jakartaDay(14))); code != connect.CodeFailedPrecondition {
+	outside := replay(svc, jakartaDay(14))
+	if code := connect.CodeOf(outside); code != connect.CodeFailedPrecondition {
 		t.Fatalf("outside the retention = %v, want FailedPrecondition", code)
 	}
 
-	if code := connect.CodeOf(replay(supplier_v1.NewService(db, nil, nil, nil, nil, nil), jakartaDay(3))); code != connect.CodeFailedPrecondition {
+	if got := refusalOf(t, outside).GetOutsideRetention().GetStart(); got != jakartaDay(14) {
+		t.Fatalf("outside the retention: start %q, want %s", got, jakartaDay(14))
+	}
+
+	noBroker := replay(supplier_v1.NewService(db, nil, nil, nil, nil, nil), jakartaDay(3))
+	if code := connect.CodeOf(noBroker); code != connect.CodeFailedPrecondition {
 		t.Fatalf("no broker = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, noBroker, "retention_unreadable")
 
 	broker.err = nil
 	setEventLock(t, db, `{"lock":true}`)
 
-	if code := connect.CodeOf(replay(svc, jakartaDay(3))); code != connect.CodeFailedPrecondition {
+	held := replay(svc, jakartaDay(3))
+	if code := connect.CodeOf(held); code != connect.CodeFailedPrecondition {
 		t.Fatalf("lock held = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, held, "replay_lock_held")
 
 	if n := countRows(t, db, &supplier_service_models.SupplierProductDailyReport{}); n != 1 {
 		t.Fatalf("a refused replay deleted rows: %d left", n)

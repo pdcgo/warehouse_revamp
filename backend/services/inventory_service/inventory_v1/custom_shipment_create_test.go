@@ -115,6 +115,7 @@ func TestCustomShipmentCreate_SampleTooFewFailsAndWritesNothing(t *testing.T) {
 
 	_, err := f.create(csSample("k-1", csProduct(wtKaosHitam, 8), csProduct(wtKaosPolos, 5)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "8 Kaos Hitam of 7, 5 Kaos Polos of 4")
+	wantCase(t, err, "custom_shipment_short")
 
 	if msg := err.Error(); !strings.Contains(msg, itoa(wtKaosHitam)) || !strings.Contains(msg, itoa(wtKaosPolos)) {
 		t.Fatalf("refusal %q does not name both short lines", msg)
@@ -146,6 +147,7 @@ func TestCustomShipmentCreate_AUsedKeyIsRefused(t *testing.T) {
 
 	_, err := f.create(csSample("tap", csProduct(wtKaosHitam, 1)))
 	wantCode(t, err, connect.CodeAlreadyExists, "the same key twice")
+	wantCase(t, err, "custom_shipment_key_used")
 
 	var samples int64
 	f.db.Model(&models.InventoryTransaction{}).Where("tx_type = ?", models.TxSample).Count(&samples)
@@ -263,6 +265,7 @@ func TestCustomShipmentCreate_TheTeamPaysFromAnActiveAccount(t *testing.T) {
 
 		_, err := f.create(r)
 		wantCode(t, err, connect.CodeFailedPrecondition, "account "+itoa(account))
+		wantCase(t, err, "account_not_active")
 	}
 
 	var parcels int64
@@ -332,6 +335,7 @@ func TestCustomShipmentCreate_ReshipIsCappedByBrokenLessLiveReships(t *testing.T
 
 	_, err := f.create(f.csReship("r-2", csRestockLine(f.line[csWidget], 2)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "2 more of a line with 1 left")
+	wantCase(t, err, "reship_short")
 
 	if msg := err.Error(); !strings.Contains(msg, "line "+itoa(f.line[csWidget])) || !strings.Contains(msg, "3 broken, 2 already") {
 		t.Fatalf("refusal %q does not name the line, its broken units and what is already sent", msg)
@@ -341,6 +345,7 @@ func TestCustomShipmentCreate_ReshipIsCappedByBrokenLessLiveReships(t *testing.T
 
 	_, err = f.create(f.csReship("r-4", csRestockLine(f.line[csWidget], 1)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "a line with nothing left")
+	wantCase(t, err, "reship_short")
 
 	// The first is called off (the cancel itself is P3 — its status is what frees the units).
 	f.db.Model(&models.CustomShipment{}).
@@ -365,6 +370,7 @@ func TestCustomShipmentCreate_ReshipRefusesALineWithNothingBroken(t *testing.T) 
 
 	_, err := f.create(f.csReship("r-1", csRestockLine(f.line[csWidget], 4), csRestockLine(f.line[csGizmo], 1)))
 	wantCode(t, err, connect.CodeFailedPrecondition, "4 of 3 broken Widgets and 1 of 0 broken Gizmos")
+	wantCase(t, err, "reship_short")
 
 	if msg := err.Error(); !strings.Contains(msg, "line "+itoa(f.line[csWidget])) || !strings.Contains(msg, "line "+itoa(f.line[csGizmo])) {
 		t.Fatalf("refusal %q does not name both lines", msg)
@@ -385,6 +391,7 @@ func TestCustomShipmentCreate_ReshipGoesToOneSupplier(t *testing.T) {
 
 	_, err := f.create(f.csReship("r-1", csRestockLine(f.line[csWidget], 1), csRestockLine(f.line[csGadget], 1)))
 	wantCode(t, err, connect.CodeInvalidArgument, "lines of two suppliers")
+	wantCase(t, err, "custom_shipment_two_suppliers")
 
 	cs := f.mustCreate(t, f.csReship("r-2", csRestockLine(f.line[csGadget], 2)))
 	if cs.GetSupplierId() != csSupplierB {
@@ -403,26 +410,31 @@ func TestCustomShipmentCreate_ReshipOnlyFromTheTeamsReceivedRestock(t *testing.T
 
 	_, err := f.create(notReceived)
 	wantCode(t, err, connect.CodeFailedPrecondition, "a restock still on its way")
+	wantCase(t, err, "custom_shipment_not_received")
 
 	sinars := f.csReship("r-2", csRestockLine(f.sinarLine, 1))
 	sinars.RestockId = f.sinarRestock
 
 	_, err = f.create(sinars)
 	wantCode(t, err, connect.CodeNotFound, "Sinar's restock")
+	wantCase(t, err, "custom_shipment_restock_not_found")
 
 	_, err = f.create(f.csReship("r-3", csRestockLine(f.sinarLine, 1)))
 	wantCode(t, err, connect.CodeInvalidArgument, "another restock's line")
+	wantCase(t, err, "custom_shipment_line_unknown")
 
 	wrongProduct := f.csReship("r-4", &inventoryv1.CustomShipmentLine{RestockItemId: f.line[csWidget], ProductId: csGadget, Quantity: 1})
 
 	_, err = f.create(wrongProduct)
 	wantCode(t, err, connect.CodeInvalidArgument, "a line naming another product")
+	wantCase(t, err, "custom_shipment_line_unknown")
 
 	elsewhere := f.csReship("r-5", csRestockLine(f.line[csWidget], 1))
 	elsewhere.WarehouseId = wtB
 
 	_, err = f.create(elsewhere)
 	wantCode(t, err, connect.CodeInvalidArgument, "another warehouse")
+	wantCase(t, err, "custom_shipment_wrong_warehouse")
 
 	same := f.csReship("r-6", csRestockLine(f.line[csWidget], 1))
 	same.WarehouseId = wtA

@@ -40,7 +40,7 @@ func (s *Service) OrderTransactionCreate(
 
 	for _, line := range msg.GetLines() {
 		if _, dup := seen[line.GetProductId()]; dup {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errOrderLineTwice)
+			return nil, orderLineTwice(errOrderLineTwice)
 		}
 
 		seen[line.GetProductId()] = struct{}{}
@@ -54,7 +54,7 @@ func (s *Service) OrderTransactionCreate(
 	}
 
 	if used {
-		return nil, refusal(connect.CodeAlreadyExists, inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED, nil)
+		return nil, orderTransactionRefused(connect.CodeAlreadyExists, inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED, nil)
 	}
 
 	// 2. THE PRODUCTS, before any transaction — a call to another service never runs under a lock.
@@ -69,7 +69,7 @@ func (s *Service) OrderTransactionCreate(
 	}
 
 	if len(notAllowed) > 0 {
-		return nil, refusal(connect.CodeFailedPrecondition,
+		return nil, orderTransactionRefused(connect.CodeFailedPrecondition,
 			inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ALLOWED, notAllowed)
 	}
 
@@ -115,7 +115,7 @@ func (s *Service) OrderTransactionCreate(
 				})
 			}
 
-			return nil, refusal(connect.CodeFailedPrecondition,
+			return nil, orderTransactionRefused(connect.CodeFailedPrecondition,
 				inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ENOUGH_STOCK, lines)
 		}
 
@@ -134,12 +134,12 @@ func (s *Service) OrderTransactionCreate(
 				})
 			}
 
-			return nil, refusalBecause(connect.CodeFailedPrecondition,
+			return nil, orderTransactionRefusedBecause(connect.CodeFailedPrecondition,
 				inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_BEING_COUNTED, lines, counted)
 		}
 
 		if isUniqueViolation(err) {
-			return nil, refusal(connect.CodeAlreadyExists, inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED, nil)
+			return nil, orderTransactionRefused(connect.CodeAlreadyExists, inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED, nil)
 		}
 
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -286,35 +286,4 @@ func pricedTake(
 	}
 
 	return res
-}
-
-// refusal is the one error a refused take returns, carrying its reason and the lines it names.
-func refusal(
-	code connect.Code,
-	reason inventoryv1.OrderTransactionRefusalReason,
-	lines []*inventoryv1.OrderTransactionRefusedLine,
-) error {
-	return refusalBecause(code, reason, lines, nil)
-}
-
-// refusalBecause is refusal whose message also carries why, in words — the count holding a line, who started it and when.
-func refusalBecause(
-	code connect.Code,
-	reason inventoryv1.OrderTransactionRefusalReason,
-	lines []*inventoryv1.OrderTransactionRefusedLine,
-	why error,
-) error {
-	msg := fmt.Errorf("order transaction refused: %s", reason.String())
-	if why != nil {
-		msg = fmt.Errorf("order transaction refused: %s — %w", reason.String(), why)
-	}
-
-	err := connect.NewError(code, msg)
-
-	detail, detailErr := connect.NewErrorDetail(&inventoryv1.OrderTransactionRefusal{Reason: reason, Lines: lines})
-	if detailErr == nil {
-		err.AddDetail(detail)
-	}
-
-	return err
 }

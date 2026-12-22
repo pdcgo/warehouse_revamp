@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
+import { settlementRefusal } from "../../../../.storybook/refusalStub";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { closeShopForStory } from "../../../../.storybook/shopStub";
 import { shopEntryPostRefusal, shopEntryPosts } from "../../../../.storybook/shopEntriesStub";
@@ -268,13 +269,16 @@ export const AWithdrawalByHandMovesWithdrawn: Story = {
 };
 
 /**
- * A REFUSAL STAYS IN THE DIALOG — the server's words (the shop's NotFound: no longer the team's), what was typed kept,
+ * A REFUSAL STAYS IN THE DIALOG — its case in the app's words (the shop's NotFound: no longer the team's), what was typed kept,
  * no row, no success toast.
  */
 export const ARefusalShowsInTheDialog: Story = {
-  name: "A refusal shows the server's words in the dialog",
+  name: "A refusal shows its reason in the dialog",
   beforeEach: () => {
-    shopEntryPostRefusal.next = new ConnectError("shop #21 is not one of this team's shops", Code.NotFound);
+    shopEntryPostRefusal.next = settlementRefusal("shop #21 is not one of this team's shops", Code.NotFound, {
+      case: "shopNotTheTeams",
+      value: {},
+    });
   },
   render: at("?shop=21"),
   play: async ({ canvasElement }) => {
@@ -286,8 +290,9 @@ export const ARefusalShowsInTheDialog: Story = {
 
     await waitFor(() => expect(within(dialog).getByTestId("entry-refusal")).toBeVisible(), { timeout: 5000 });
     await expect(within(dialog).getByTestId("entry-refusal")).toHaveTextContent("The entry was not posted");
+    // The typed refusal (each-service-declares-its-refusals-as-one-error-oneof): its case said in the app's words.
     await expect(within(dialog).getByTestId("entry-refusal-reason")).toHaveTextContent(
-      "shop #21 is not one of this team's shops",
+      "This shop is not one of this team's shops.",
     );
     // Still open, what was typed still there, and the button usable again.
     await expect(screen.getByTestId("add-entry-dialog")).toBeInTheDocument();

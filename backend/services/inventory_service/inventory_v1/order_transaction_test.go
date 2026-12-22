@@ -2,7 +2,6 @@ package inventory_v1_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -119,28 +118,16 @@ func line(product uint64, qty int64) *inventoryv1.OrderTransactionLine {
 	return &inventoryv1.OrderTransactionLine{ProductId: product, Quantity: qty}
 }
 
-func refusalOf(t *testing.T, err error) *inventoryv1.OrderTransactionRefusal {
+// takeRefusalOf is the take's refusal — the order_transaction_refused case of the InventoryServiceError err carries.
+func takeRefusalOf(t *testing.T, err error) *inventoryv1.OrderTransactionRefusedError {
 	t.Helper()
 
-	var connectErr *connect.Error
-	if !errors.As(err, &connectErr) {
-		t.Fatalf("err = %v, want a Connect error", err)
+	r := refusalOf(t, err).GetOrderTransactionRefused()
+	if r == nil {
+		t.Fatalf("err %v carries no order_transaction_refused case", err)
 	}
 
-	for _, detail := range connectErr.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			continue
-		}
-
-		if r, ok := value.(*inventoryv1.OrderTransactionRefusal); ok {
-			return r
-		}
-	}
-
-	t.Fatalf("err %v carries no OrderTransactionRefusal", err)
-
-	return nil
+	return r
 }
 
 func countTransactions(db *gorm.DB, txType models.TxType) int64 {
@@ -252,9 +239,10 @@ func TestOrderTransactionCreate_AUsedKeyIsRefused(t *testing.T) {
 
 	_, err = take(svc, "K-1", line(otKaosHitam, 1))
 	if connect.CodeOf(err) != connect.CodeAlreadyExists ||
-		refusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+		takeRefusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
 		t.Fatalf("second take with K-1: err = %v, want AlreadyExists, KEY_USED", err)
 	}
+	wantCase(t, err, "order_transaction_refused")
 
 	if n := countTransactions(db, models.TxOrder); n != 1 {
 		t.Fatalf("%d order transactions, want 1", n)
@@ -268,11 +256,12 @@ func TestOrderTransactionCreate_NotAllowedNamesEveryRefusedLine(t *testing.T) {
 
 	_, err := take(svc, "K-1", line(otKaosHitam, 1), line(otKaosMerah, 1), line(otKaosBiru, 1), line(otKaosKuning, 1))
 
-	r := refusalOf(t, err)
+	r := takeRefusalOf(t, err)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition ||
 		r.GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ALLOWED {
 		t.Fatalf("err = %v, want FailedPrecondition, NOT_ALLOWED", err)
 	}
+	wantCase(t, err, "order_transaction_refused")
 
 	named := map[uint64]bool{}
 	for _, l := range r.GetLines() {
@@ -303,7 +292,7 @@ func TestOrderTransactionCreate_TheReserveIsReadOnceForEveryLine(t *testing.T) {
 	probe.Reset()
 
 	_, err := take(svc, "K-1", line(otKaosBiru, 1))
-	if refusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ALLOWED {
+	if takeRefusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ALLOWED {
 		t.Fatalf("one reserved line: err = %v, want NOT_ALLOWED", err)
 	}
 
@@ -312,7 +301,7 @@ func TestOrderTransactionCreate_TheReserveIsReadOnceForEveryLine(t *testing.T) {
 
 	_, err = take(svc, "K-2", line(otKaosHijau, 1), line(otKaosBiru, 1), line(otKaosUngu, 1))
 
-	r := refusalOf(t, err)
+	r := takeRefusalOf(t, err)
 	if r.GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ALLOWED {
 		t.Fatalf("three reserved lines: err = %v, want NOT_ALLOWED", err)
 	}
@@ -339,7 +328,7 @@ func TestOrderTransactionCreate_NotEnoughStockNamesEveryShortLine(t *testing.T) 
 
 	_, err := take(svc, "K-1", line(otKaosHitam, 11), line(otKaosPolos, 6))
 
-	r := refusalOf(t, err)
+	r := takeRefusalOf(t, err)
 	if r.GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_NOT_ENOUGH_STOCK || len(r.GetLines()) != 2 {
 		t.Fatalf("refusal = %+v, want NOT_ENOUGH_STOCK naming both lines", r)
 	}
@@ -410,7 +399,7 @@ func TestOrderTransactionRelease_BeforeTheTakeRefusesTheLateTake(t *testing.T) {
 	}
 
 	_, err = take(svc, "K-early", line(otKaosHitam, 1))
-	if refusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+	if takeRefusalOf(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
 		t.Fatalf("late take: err = %v, want KEY_USED", err)
 	}
 
@@ -432,4 +421,5 @@ func TestOrderTransactionRelease_AnotherTeamReadsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("Sinar releasing Melati's order: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "order_transaction_not_found")
 }

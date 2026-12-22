@@ -13,7 +13,7 @@
 //                                                    0); a WAREHOUSE payer's cost is its own. A cost edit's trail row
 //                                                    reaches it with its description empty.
 //   the-courier-is-paid-by-the-team-or-by-the-warehouse  *Kami bayar* names one of the team's ACTIVE accounts (any,
-//                                                    never `unknown` — activeAccountRefusal); *Gudang bayar* names
+//                                                    never `unknown` — inventoryAccountRefusal); *Gudang bayar* names
 //                                                    neither and types its cost at the handover (required, 0 allowed),
 //                                                    refused when the team pays.
 //   a-custom-shipment-is-cancelled-only-while-requested  Cancel from requested only; a sample's units go back on the
@@ -37,6 +37,8 @@
 // WRITEABLE: a parcel made in one step is on the list in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
+import { customShipmentWrongStatus } from "./customShipmentRefusal";
 
 import {
   CustomShipmentDirection as D,
@@ -48,8 +50,8 @@ import {
 } from "../src/gen/warehouse/inventory/v1/custom_shipment_pb";
 import type { StockPickLocationsRequest } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
-import { products, teams } from "./fixtures";
-import { activeAccountRefusal } from "./financialAccountStub";
+import { products, racks as rackFixtures, teams } from "./fixtures";
+import { inventoryAccountRefusal } from "./financialAccountStub";
 import { SELF_ID } from "./userStub";
 import {
   type ParcelLogRow,
@@ -113,9 +115,11 @@ resetCustomShipmentStub();
 const ROOT_TEAM = 1n;
 const nowUnix = () => BigInt(Math.floor(Date.now() / 1000));
 
-const notFound = () => new ConnectError("custom shipment not found", Code.NotFound);
+const notFound = () => inventoryRefusal("custom shipment not found", Code.NotFound, { case: "customShipmentNotFound", value: {} });
 const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
+/** A move from a status it is not made from — requireCustomShipmentStatus's refusal: `action` the move's words. */
+const wrongStatus = (row: ParcelRow, action: string, ...allowed: S[]) => customShipmentWrongStatus(row.status, action, ...allowed);
 
 const typeOf = (teamId: bigint) => teams.find((t) => t.id === teamId)?.type;
 
@@ -447,18 +451,26 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
     if (req.shipmentChannelId === 0n) throw invalid("shipment_channel_id: required");
     if (req.idempotencyKey === "") throw invalid("idempotency_key: required");
     // A restock's RETURN (#101) rides a reship only.
-    if (req.resolution && req.kind !== K.RESTOCK_RESHIP) throw invalid("only a reship is a restock's return");
+    if (req.resolution && req.kind !== K.RESTOCK_RESHIP) {
+      throw inventoryRefusal("a sample names its warehouse and products — never a restock or a restock line", Code.InvalidArgument, { case: "customShipmentSampleShape", value: {} });
+    }
     if (rows.some((r) => r.teamId === req.teamId && r.idempotencyKey === req.idempotencyKey)) {
-      throw new ConnectError("this create was already sent", Code.AlreadyExists);
+      throw inventoryRefusal("idempotency_key: already used by another custom shipment of the team", Code.AlreadyExists, { case: "customShipmentKeyUsed", value: {} });
     }
 
     // WHO PAYS — the team names an active account of its own; the warehouse names neither.
     if (req.payer === P.TEAM) {
-      if (req.financeAccountId === 0n) throw invalid("finance_account_id: the team pays from one of its accounts");
-      const refused = activeAccountRefusal(req.teamId, req.financeAccountId);
-      if (refused) throw precondition(refused);
+      if (req.financeAccountId === 0n) {
+        throw inventoryRefusal("finance_account_id: required when the selling team pays the courier", Code.InvalidArgument, { case: "customShipmentAccountNeeded", value: {} });
+      }
+      const refused = inventoryAccountRefusal(req.teamId, req.financeAccountId);
+      if (refused) throw refused;
     } else if (req.financeAccountId !== 0n || req.shippingCost !== 0) {
-      throw invalid("the warehouse pays: no account and no cost now — it types the cost at the handover");
+      throw inventoryRefusal(
+        "a courier the warehouse pays names no account and no cost at create — the warehouse types the cost at the handover",
+        Code.InvalidArgument,
+        { case: "customShipmentWarehousePays", value: {} },
+      );
     }
 
     const id = rows.reduce((max, r) => (r.id > max ? r.id : max), 0n) + 1n;
@@ -487,16 +499,39 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
     let row: ParcelRow;
 
     if (req.kind === K.SAMPLE) {
-      if (req.warehouseId === 0n) throw invalid("warehouse_id: a sample names the warehouse its units leave");
+      if (req.warehouseId === 0n) {
+        throw inventoryRefusal("a sample names its warehouse and products — never a restock or a restock line", Code.InvalidArgument, { case: "customShipmentSampleShape", value: {} });
+      }
       const own = (productId: bigint) => products.find((p) => p.id === productId && p.teamId === req.teamId);
-      for (const line of req.lines) if (!own(line.productId)) throw invalid(`product #${line.productId} is not the team's own`);
+      for (const line of req.lines) {
+        if (!own(line.productId)) {
+          throw inventoryRefusal(`a sample carries only the team's own products: product ${line.productId}`, Code.InvalidArgument, {
+            case: "customShipmentNotOwned",
+            value: { productId: line.productId },
+          });
+        }
+      }
 
       // TOO FEW FAILS THE WHOLE CREATE — every short line named, nothing taken.
       const short = req.lines.filter((line) => {
         const held = (shelves[`${req.warehouseId}:${line.productId}`] ?? []).reduce((sum, s) => sum + s.quantity, 0n);
         return held < line.quantity;
       });
-      if (short.length > 0) throw precondition(`not enough stock: ${short.map((l) => own(l.productId)!.productCode).join(", ")}`);
+      if (short.length > 0) {
+        // Every short line named, as the server's shortLines words them.
+        const holds = (productId: bigint) => (shelves[`${req.warehouseId}:${productId}`] ?? []).reduce((sum, s) => sum + s.quantity, 0n);
+        const lines = short.map((l) => ({
+          productId: l.productId,
+          productName: productNameOf(l.productId),
+          wanted: l.quantity,
+          available: holds(l.productId),
+        }));
+        throw inventoryRefusal(
+          `not enough stock in the warehouse:${lines.map((l) => ` product ${l.productId} wants ${l.wanted}, holds ${l.available};`).join("")}`,
+          Code.FailedPrecondition,
+          { case: "customShipmentShort", value: { lines } },
+        );
+      }
 
       // THE TAKE, oldest batch first, the system picking the racks (a-sample-names-the-rack-it-was-taken-from's principle row).
       const picks: ParcelPickRow[] = [];
@@ -538,17 +573,48 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
       };
     } else if (req.kind === K.RESTOCK_RESHIP) {
       const restock = restocks.find((r) => r.restockId === req.restockId && r.teamId === req.teamId);
-      if (!restock) throw notFound();
-      if (req.warehouseId !== 0n && req.warehouseId !== restock.warehouseId) throw invalid("warehouse_id: a reship ships from its restock's warehouse");
+      if (!restock) throw inventoryRefusal("restock not found", Code.NotFound, { case: "customShipmentRestockNotFound", value: {} });
+      if (req.warehouseId !== 0n && req.warehouseId !== restock.warehouseId) {
+        throw inventoryRefusal("a reship ships from its restock's warehouse", Code.InvalidArgument, { case: "customShipmentWrongWarehouse", value: {} });
+      }
 
       const lines = req.lines.map((line) => {
         const found = restock.lines.find((l) => l.restockItemId === line.restockItemId);
-        if (!found || (line.productId !== 0n && line.productId !== found.productId)) throw invalid(`restock line #${line.restockItemId} is not this restock's`);
+        if (!found || (line.productId !== 0n && line.productId !== found.productId)) {
+          throw inventoryRefusal(
+            `a line names a restock line that is not this restock's, or another product: line ${line.restockItemId}`,
+            Code.InvalidArgument,
+            { case: "customShipmentLineUnknown", value: { lineId: line.restockItemId } },
+          );
+        }
         return { line, found };
       });
-      if (new Set(lines.map((l) => l.found.supplierId.toString())).size > 1) throw invalid("one parcel goes to one supplier");
+      if (new Set(lines.map((l) => l.found.supplierId.toString())).size > 1) {
+        throw inventoryRefusal("one custom shipment goes to one supplier — these lines name different suppliers", Code.InvalidArgument, { case: "customShipmentTwoSuppliers", value: {} });
+      }
       const over = lines.filter(({ line, found }) => line.quantity > found.broken - held(found.restockItemId));
-      if (over.length > 0) throw precondition(`more than the broken units left: ${over.map((o) => o.found.productCode).join(", ")}`);
+      if (over.length > 0) {
+        // Every line over named, as the server's ReshipShortError words them.
+        const short = over.map(({ line, found }) => ({
+          restockItemId: found.restockItemId,
+          productId: found.productId,
+          productName: productNameOf(found.productId),
+          wanted: line.quantity,
+          broken: found.broken,
+          alreadySent: alreadySent(found.restockItemId),
+          notFound: goneOf(found.restockItemId),
+        }));
+        const words = short.map(
+          (l) =>
+            ` line ${l.restockItemId} (product ${l.productId}) wants ${l.wanted}, ${l.broken} broken, ${l.alreadySent} already on a live reship` +
+            (l.notFound > 0n ? `, ${l.notFound} noted not found on a cancelled one` : "") +
+            ";",
+        );
+        throw inventoryRefusal(`more than the restock line's broken units left to send back:${words.join("")}`, Code.FailedPrecondition, {
+          case: "reshipShort",
+          value: { lines: short },
+        });
+      }
 
       row = {
         ...base,
@@ -585,11 +651,17 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
   customShipmentCostSet(req) {
     record("CustomShipmentCostSet", req);
     const row = mine(req.id, req.teamId, "owner");
-    if (row.payer !== P.TEAM) throw precondition("the warehouse pays this courier — the team has no cost to set");
-    if (row.status !== S.REQUESTED && row.status !== S.PICKED) throw precondition("the cost is final once handed over");
+    if (row.payer !== P.TEAM) {
+      throw inventoryRefusal(
+        "only a courier the selling team pays has an account and a cost to edit — the warehouse types its own cost at the handover",
+        Code.FailedPrecondition,
+        { case: "customShipmentTeamPaysNot", value: {} },
+      );
+    }
+    if (row.status !== S.REQUESTED && row.status !== S.PICKED) throw wrongStatus(row, "edited", S.REQUESTED, S.PICKED);
     if (req.financeAccountId !== row.financeAccountId) {
-      const refused = activeAccountRefusal(req.teamId, req.financeAccountId);
-      if (refused) throw precondition(refused);
+      const refused = inventoryAccountRefusal(req.teamId, req.financeAccountId);
+      if (refused) throw refused;
     }
 
     if (req.financeAccountId !== row.financeAccountId || req.shippingCost !== row.shippingCost) {
@@ -605,7 +677,7 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
   customShipmentCancel(req) {
     record("CustomShipmentCancel", req);
     const row = mine(req.id, req.teamId, "owner");
-    if (row.status !== S.REQUESTED) throw precondition("only a requested parcel can be cancelled");
+    if (row.status !== S.REQUESTED) throw wrongStatus(row, "cancelled", S.REQUESTED);
 
     // A SAMPLE'S UNITS GO BACK ON THE RACKS THEY LEFT; a reship's units drop out of the live-reships sum by the status.
     for (const pick of row.picks) {
@@ -623,7 +695,7 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
   customShipmentPicked(req) {
     record("CustomShipmentPicked", req);
     const row = mine(req.id, req.teamId, "warehouse");
-    if (row.status !== S.REQUESTED) throw precondition("only a requested parcel is picked");
+    if (row.status !== S.REQUESTED) throw wrongStatus(row, "picked", S.REQUESTED);
 
     log(row, S.REQUESTED, S.PICKED);
     row.status = S.PICKED;
@@ -640,32 +712,74 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
   customShipmentMissingReport(req) {
     record("CustomShipmentMissingReport", req);
     const row = mine(req.id, req.teamId, "warehouse");
-    if (row.status !== S.REQUESTED) throw precondition("a custom shipment is noted with goods missing only while requested");
+    if (row.status !== S.REQUESTED) throw wrongStatus(row, "noted with goods missing", S.REQUESTED);
     if (req.lines.length === 0) throw invalid("lines: at least one");
     if ([...req.note].length > 200) throw invalid("note: at most 200 characters");
 
     const seen = new Set<string>();
     for (const line of req.lines) {
       const item = row.items.find((i) => i.id === line.itemId);
-      if (!item) throw invalid(`line ${line.itemId} is not this parcel's`);
+      if (!item) {
+        throw inventoryRefusal(`a goods-missing line names a line that is not this parcel's: line ${line.itemId}`, Code.InvalidArgument, {
+          case: "missingLineUnknown",
+          value: { lineId: line.itemId },
+        });
+      }
       const key = `${line.itemId}:${line.rackId}`;
-      if (seen.has(key)) throw invalid("a goods-missing note names a line and rack once");
+      if (seen.has(key)) {
+        throw inventoryRefusal(`a goods-missing note names a line and rack once: line ${line.itemId}, rack ${line.rackId}`, Code.InvalidArgument, {
+          case: "missingLineTwice",
+          value: { lineId: line.itemId, rackId: line.rackId, rackCode: rackCodeOf(row.warehouseId, line.rackId) },
+        });
+      }
       seen.add(key);
 
       let most = item.quantity;
       if (row.kind === K.RESTOCK_RESHIP) {
-        if (line.rackId !== 0n) throw invalid("a reship's broken units were never on a rack — its lines name none");
+        if (line.rackId !== 0n) throw inventoryRefusal("a reship's broken units were never on a rack — its lines name none", Code.InvalidArgument, { case: "missingReshipRack", value: {} });
       } else {
         const racks = row.picks.filter((p) => p.productId === item.productId);
         if (line.rackId === 0n) {
-          if (racks.length > 0) throw invalid("a goods-missing line names a rack this line's take drew from");
+          if (racks.length > 0) {
+            throw inventoryRefusal(
+              `a goods-missing line names a rack this line's take did not draw from: line ${item.id} names no rack, and its take drew from one`,
+              Code.InvalidArgument,
+              { case: "missingRack", value: { lineId: item.id, rackId: 0n } },
+            );
+          }
         } else {
           const pick = racks.find((p) => p.rackId === line.rackId);
-          if (!pick) throw invalid(`rack ${line.rackId} is not one this line's take drew from`);
+          if (!pick) {
+            throw inventoryRefusal(
+              `a goods-missing line names a rack this line's take did not draw from: line ${item.id}, rack ${line.rackId}`,
+              Code.InvalidArgument,
+              {
+                case: "missingRack",
+                value: { lineId: item.id, rackId: line.rackId, rackCode: rackCodeOf(row.warehouseId, line.rackId) },
+              },
+            );
+          }
           most = pick.quantity;
         }
       }
-      if (line.quantity === 0n || line.quantity > most) throw invalid(`more missing than the parcel holds there (${most})`);
+      if (line.quantity === 0n || line.quantity > most) {
+        throw inventoryRefusal(
+          `more missing than the parcel holds there: line ${item.id} (product ${item.productId}), rack ${line.rackId} — ${line.quantity} missing, ${most} there`,
+          Code.InvalidArgument,
+          {
+            case: "missingTooMany",
+            value: {
+              lineId: item.id,
+              productId: item.productId,
+              productName: productNameOf(item.productId),
+              rackId: line.rackId,
+              rackCode: rackCodeOf(row.warehouseId, line.rackId),
+              missing: line.quantity,
+              there: most,
+            },
+          },
+        );
+      }
     }
 
     nextLog += 1n;
@@ -687,9 +801,20 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
   customShipmentHandover(req) {
     record("CustomShipmentHandover", req);
     const row = mine(req.id, req.teamId, "warehouse");
-    if (row.status !== S.PICKED) throw precondition("only a picked parcel is handed over");
-    if (row.payer === P.WAREHOUSE && req.shippingCost === undefined) throw invalid("shipping_cost: the warehouse pays — type what the courier cost");
-    if (row.payer === P.TEAM && req.shippingCost !== undefined) throw invalid("shipping_cost: the team pays this courier");
+    if (row.status !== S.PICKED) throw wrongStatus(row, "handed over", S.PICKED);
+    if (row.payer === P.WAREHOUSE && req.shippingCost === undefined) {
+      throw inventoryRefusal(
+        "shipping_cost: required — the warehouse pays this courier, so type what it paid (0 if nothing)",
+        Code.InvalidArgument,
+        { case: "customShipmentCostNeeded", value: {} },
+      );
+    }
+    if (row.payer === P.TEAM && req.shippingCost !== undefined) {
+      throw inventoryRefusal("shipping_cost: the selling team pays this courier — the warehouse types no cost", Code.InvalidArgument, {
+        case: "customShipmentCostRefused",
+        value: {},
+      });
+    }
 
     if (row.payer === P.WAREHOUSE) row.shippingCost = req.shippingCost!;
     row.resi = req.resi.trim();
@@ -771,4 +896,15 @@ export function customShipmentPickLocations(req: StockPickLocationsRequest) {
         ? row.picks.map((p) => ({ productId: p.productId, rackId: p.rackId, rackCode: p.rackCode, quantity: p.quantity, transactionId: req.transactionId }))
         : [],
   };
+}
+
+// The names a refusal carries beside its ids, as the server reads them after the refusal (#527,
+// inventory_v1/refusal_names.go): a product's name from the catalogue; a rack's code only in the parcel's own
+// warehouse — empty when neither is known.
+function productNameOf(id: bigint): string {
+  return products.find((p) => p.id === id)?.name ?? "";
+}
+
+function rackCodeOf(warehouseId: bigint, rackId: bigint): string {
+  return rackFixtures.find((r) => r.id === rackId && r.warehouseId === warehouseId)?.code ?? "";
 }

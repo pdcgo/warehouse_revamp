@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"path"
 	"strconv"
@@ -27,33 +26,33 @@ func (s *Service) signToken(documentID string, expiry time.Time) string {
 func (s *Service) verifyToken(token string, now time.Time) (string, error) {
 	rawPayload, sig, found := strings.Cut(token, ".")
 	if !found {
-		return "", errors.New("malformed token")
+		return "", uploadTokenMalformed()
 	}
 
 	payloadBytes, err := base64.RawURLEncoding.DecodeString(rawPayload)
 	if err != nil {
-		return "", errors.New("malformed token")
+		return "", uploadTokenMalformed()
 	}
 
 	payload := string(payloadBytes)
 
 	// Constant-time compare — never a plain ==.
 	if !hmac.Equal([]byte(hmacSig(payload, s.cfg.TokenSecret)), []byte(sig)) {
-		return "", errors.New("invalid token")
+		return "", uploadTokenInvalid()
 	}
 
 	documentID, expiryText, found := strings.Cut(payload, ":")
 	if !found || documentID == "" {
-		return "", errors.New("malformed token")
+		return "", uploadTokenMalformed()
 	}
 
 	expiryUnix, err := strconv.ParseInt(expiryText, 10, 64)
 	if err != nil {
-		return "", errors.New("malformed token")
+		return "", uploadTokenMalformed()
 	}
 
 	if now.Unix() > expiryUnix {
-		return "", errors.New("token expired")
+		return "", uploadTokenExpired()
 	}
 
 	return documentID, nil

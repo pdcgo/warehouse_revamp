@@ -10,7 +10,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_service_models"
 )
 
-var errDeductionWindowBackwards = connect.NewError(connect.CodeInvalidArgument, errors.New("the window's from must not be after its to"))
+var errDeductionWindowBackwards = errors.New("the window's from must not be after its to")
 
 // SettlementDeductionTotal is the order-create deductions posted over a window — what the marketplaces named, at the
 // orders' placement, that they will keep — as ONE figure in the marketplace's own sign (−12.000 for Order C): the
@@ -50,7 +50,7 @@ func (s *Service) SettlementDeductionTotal(
 
 	// Refused rather than swapped: a reversed window is the caller's bug.
 	if to.Before(from) {
-		return nil, errDeductionWindowBackwards
+		return nil, windowBackwards()
 	}
 
 	var total float64

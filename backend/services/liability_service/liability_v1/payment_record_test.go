@@ -159,6 +159,12 @@ func TestPaymentRecord_RefusesAnAccountThatIsNotThePayers(t *testing.T) {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "account_not_usable")
+
+	if refusal(t, err).GetAccountNotUsable().GetAccountId() != warehouseBCA {
+		t.Fatalf("account_not_usable names %v, want the account sent", refusal(t, err))
+	}
+
 	var count int64
 	db.Model(&liability_service_models.LiabilityPayment{}).Where("from_account_id = ?", warehouseBCA).Count(&count)
 
@@ -176,6 +182,8 @@ func TestPaymentRecord_WithNothingToAskAnAccountIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "account_not_usable")
 }
 
 // A question that could not be asked is not a refusal: the account service's own code reaches the caller, and a
@@ -210,6 +218,8 @@ func TestPaymentRecord_ATeamCannotPayItself(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "same_team")
 }
 
 // A CLAIM IS STORED EXACT (the-backend-never-rounds-money): the payment's figure is written as claimed, so the accept
@@ -242,6 +252,8 @@ func TestPaymentRecord_StoresAFractionalClaimExact(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a claim of float dust: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "payment_not_positive")
 }
 
 // ⛔ THE CREDITOR CANNOT RECORD A PAYMENT (the-debtor-claims-the-creditor-decides): only the team that owes starts one.
@@ -257,6 +269,12 @@ func TestPaymentRecord_TheCreditorCannotRecordAPayment(t *testing.T) {
 	_, err := recordFrom(svc, warehouse, selling, warehouseBCA, 15000)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("the creditor recording: code = %v, want FailedPrecondition", connect.CodeOf(err))
+	}
+
+	wantRefusal(t, err, "nothing_to_pay")
+
+	if refusal(t, err).GetNothingToPay().GetCreditorTeamId() != selling {
+		t.Fatalf("nothing_to_pay names %v, want the team paid", refusal(t, err))
 	}
 
 	if !strings.Contains(err.Error(), "only the team that owes records a payment") {
@@ -289,6 +307,8 @@ func TestPaymentRecord_ASquarePairHasNothingToPay(t *testing.T) {
 		t.Fatalf("no balance row: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "nothing_to_pay")
+
 	// Owed, then paid off to 0.
 	oweThem(t, svc, db, 5000, 1)
 
@@ -312,6 +332,8 @@ func TestPaymentRecord_ASquarePairHasNothingToPay(t *testing.T) {
 		t.Fatalf("paid off to 0: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "nothing_to_pay")
+
 	// Float dust is square too.
 	err = db.Exec(`UPDATE liability_balances SET balance = -0.00001 WHERE team_id = ? AND counterparty_id = ?`,
 		selling, warehouse).Error
@@ -323,6 +345,8 @@ func TestPaymentRecord_ASquarePairHasNothingToPay(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("float dust: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "nothing_to_pay")
 }
 
 // THE DEBTOR OF ONE PAIR MAY BE THE CREDITOR OF ANOTHER: the check reads THIS pair's row, never the team's total.
@@ -343,4 +367,6 @@ func TestPaymentRecord_TheCheckIsThisPairs(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("paying the team that owes IT: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "nothing_to_pay")
 }

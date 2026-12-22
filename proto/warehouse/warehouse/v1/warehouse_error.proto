@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package warehouse.warehouse.v1;
+
+import "warehouse/warehouse/v1/warehouse_info.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/warehouse/v1;warehousev1";
+
+// HOW WarehouseFeeService AND WarehouseInfoService REFUSE (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// One wrapper for the package — both services are warehouse_service. Every refusal a person can meet answers with its
+// Connect code as before AND one WarehouseServiceError as the error's detail, set by warehouse_v1/refusals.go — one
+// helper per case. The frontend says the case in id / en from `serviceError.warehouse.<case>`
+// (frontend/src/api/serviceError/warehouse.ts); the error's own message stays the English sentence, for logs and for a
+// reader that does not know the case. A case carries the facts its sentence uses.
+message WarehouseServiceError {
+  oneof err {
+    FeeNotSetError fee_not_set = 1;
+    FloorAboveCapError floor_above_cap = 2;
+    WeekdayInvalidError weekday_invalid = 3;
+    WeekdayRepeatedError weekday_repeated = 4;
+    OpenTimeMalformedError open_time_malformed = 5;
+    CloseTimeMalformedError close_time_malformed = 6;
+    OpensAfterCloseError opens_after_close = 7;
+    DayMalformedError day_malformed = 8;
+    ClosureEndsBeforeStartError closure_ends_before_start = 9;
+    ClosureReasonMissingError closure_reason_missing = 10;
+    ClosureNotFoundError closure_not_found = 11;
+  }
+}
+
+// FailedPrecondition — WarehouseFeeCalculate: the warehouse never set its fee, so it takes no orders.
+message FeeNotSetError {
+  uint64 warehouse_id = 1;
+  // The warehouse's name; "" when it could not be read (the sentence then says "warehouse <id>").
+  string warehouse_name = 2;
+}
+
+// InvalidArgument — WarehouseFeeSet: the floor (min_fee) is above the cap (max_fee).
+message FloorAboveCapError {}
+
+// InvalidArgument — WarehouseInfoUpdate: a grid row's weekday is not Monday..Sunday.
+message WeekdayInvalidError {
+  Weekday weekday = 1;
+}
+
+// InvalidArgument — WarehouseInfoUpdate: a grid names the same weekday twice.
+message WeekdayRepeatedError {
+  Weekday weekday = 1;
+}
+
+// InvalidArgument — WarehouseInfoUpdate: an open day's opening time is not HH:MM.
+message OpenTimeMalformedError {
+  Weekday weekday = 1;
+}
+
+// InvalidArgument — WarehouseInfoUpdate: an open day's closing time is not HH:MM.
+message CloseTimeMalformedError {
+  Weekday weekday = 1;
+}
+
+// InvalidArgument — WarehouseInfoUpdate: an open day opens at or after it closes.
+message OpensAfterCloseError {
+  Weekday weekday = 1;
+}
+
+// InvalidArgument — WarehouseClosureAdd: a day is not YYYY-MM-DD.
+message DayMalformedError {}
+
+// InvalidArgument — WarehouseClosureAdd: the closure's last day is before its first.
+message ClosureEndsBeforeStartError {}
+
+// InvalidArgument — WarehouseClosureAdd: the closure names no reason.
+message ClosureReasonMissingError {}
+
+// NotFound — WarehouseClosureDelete: no closure of the warehouse has the id.
+message ClosureNotFoundError {}

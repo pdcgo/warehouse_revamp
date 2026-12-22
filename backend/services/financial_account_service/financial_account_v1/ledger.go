@@ -40,7 +40,7 @@ type entry struct {
 }
 
 // lockAccounts loads the team's accounts FOR UPDATE, in id order. Another team's account, or one that does
-// not exist, is errAccountNotFound — an id leaks nothing.
+// not exist, is accountNotFound — an id leaks nothing.
 func lockAccounts(tx *gorm.DB, teamID uint64, ids ...uint64) (map[uint64]*m.FinancialAccount, error) {
 	wanted := slices.Clone(ids)
 	slices.Sort(wanted)
@@ -59,7 +59,7 @@ func lockAccounts(tx *gorm.DB, teamID uint64, ids ...uint64) (map[uint64]*m.Fina
 	}
 
 	if len(rows) != len(wanted) {
-		return nil, errAccountNotFound
+		return nil, accountNotFound()
 	}
 
 	out := make(map[uint64]*m.FinancialAccount, len(rows))

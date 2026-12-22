@@ -45,7 +45,7 @@ func (s *Service) ShipmentTrackingGet(
 
 	n := utf8.RuneCountInString(resi)
 	if n < 1 || n > resiMaxRunes {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errResiShape)
+		return nil, resiMalformed()
 	}
 
 	var channels []shipment_service_models.ShipmentChannel

@@ -78,6 +78,8 @@ func TestAnalyticReplayCompute_RefusesABrokerThatCannotSeek(t *testing.T) {
 		t.Fatalf("a broker that cannot seek: got %v, want FailedPrecondition naming the emulator", err)
 	}
 
+	wantRefusal(t, err, "broker_cannot_seek")
+
 	if !strings.Contains(err.Error(), "before deleting anything") {
 		t.Fatalf("the refusal %q does not say the reports were left as they were", err)
 	}

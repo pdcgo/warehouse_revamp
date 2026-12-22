@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
-	"gorm.io/gorm"
 
 	regionv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/region/v1"
 )
@@ -28,7 +27,7 @@ func (s *Service) RegionResolve(
 	// The code itself must exist. A missing ANCESTOR would be a broken seed (the loader forbids it);
 	// a missing code is just a bad request.
 	if _, ok := byCode[code]; !ok {
-		return nil, connect.NewError(connect.CodeNotFound, gorm.ErrRecordNotFound)
+		return nil, regionNotFound()
 	}
 
 	return connect.NewResponse(&regionv1.RegionResolveResponse{

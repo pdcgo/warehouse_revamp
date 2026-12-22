@@ -117,12 +117,18 @@ test.describe("selling:owner wants to see money not tied to an order (withdrawal
   // Entries item (the group's children stay mounted while it is shut, hidden — open it first); once its list has answered.
   async function openShopEntriesByMenu(page: Page): Promise<void> {
     await page.goto("/");
+    await page.waitForLoadState("networkidle");
     const group = page.getByTestId("nav-group-toggle-nav.settlement");
     const item = page.getByTestId("nav-group-nav.settlement").locator('a[href="/settlement/shop-entries"]');
     await expect(item).toHaveCount(1);
-    if (!(await item.isVisible())) await group.click();
-    await item.click();
-    await expect(page).toHaveURL(/\/settlement\/shop-entries/);
+    // Under a full run's load the item's click can land while the home page is still settling and leave the address on
+    // `/` (gate 20261222-230357, w4): retry the open-and-click until the address moves — the steadying the other menu
+    // walks use (account_wants_to_create_account's).
+    await expect(async () => {
+      if (!(await item.isVisible())) await group.click();
+      await item.click();
+      await expect(page).toHaveURL(/\/settlement\/shop-entries/, { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByTestId("shop-entries-page")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("shop-entries-count")).toHaveText(/^\d+$/, { timeout: 10_000 });
     await settled(page);

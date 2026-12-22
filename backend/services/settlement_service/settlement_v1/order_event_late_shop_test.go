@@ -106,10 +106,11 @@ func cancelRows(t *testing.T, db *gorm.DB) []settlement_service_models.Settlemen
 	return rows
 }
 
-// isWrongShop is SettlementPost's errWrongShop, read off the wire's code and text.
+// isWrongShop is SettlementPost's errWrongShop, read off the wire's code, text and case.
 func isWrongShop(err error) bool {
 	return connect.CodeOf(err) == connect.CodeInvalidArgument &&
-		strings.Contains(err.Error(), "this order's settlement belongs to another shop")
+		strings.Contains(err.Error(), "this order's settlement belongs to another shop") &&
+		caseOf(err) == "wrong_shop"
 }
 
 // importedFund is a statement's fund line for the order, naming `shopID`.

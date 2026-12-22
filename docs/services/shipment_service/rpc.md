@@ -36,7 +36,7 @@ sequenceDiagram
     end
     A->>H: any signed-in user, no team scope
     alt two checks already running
-        H-->>UI: ResourceExhausted at once, never queued — the form treats it as no check
+        H-->>UI: ResourceExhausted at once (ShipmentServiceError.checks_busy), never queued — the form treats it as no check
     end
     H->>R: Extract(the bytes), holding one of the two slots
     R-->>H: ReceiptData, or an error — the slot is given back here, not when the caller leaves
@@ -61,7 +61,7 @@ sequenceDiagram
   file — two checks already running (below). Every other Connect error the caller can see comes from the transport, the
   validator or the access interceptor.
 - **Two at once, and no queue** ([an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once](../../business/shipment/context_decision.md#an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once)).
-  A buffered channel of 2 on the `Service`, taken without waiting: a third call is `ResourceExhausted` before `Extract`
+  A buffered channel of 2 on the `Service`, taken without waiting: a third call is `ResourceExhausted` (`ShipmentServiceError.checks_busy`) before `Extract`
   sees a byte. The form's `checkLabel` answers any failed call `null` — no notice, no toast — so the person types the
   numbers, as for a label the check cannot read. The slot is given back when `Extract` returns (deferred, so a panic
   cannot keep it); `Extract` takes no context, so a cancelled request keeps its slot until the reader finishes. ⚠ Per
@@ -125,9 +125,9 @@ sequenceDiagram
 | the link | answer |
 | --- | --- |
 | `""` | taken — the courier has no link; its orders' resi stays copy-only |
-| not starting `https://` (any case) | `InvalidArgument` *the tracking link must start with https://* |
-| no `{resi}` | `InvalidArgument` *the tracking link must hold {resi} where the resi goes* ([a-tracking-link-must-carry-the-resi](../../business/shipment/context_decision.md#a-tracking-link-must-carry-the-resi)) |
-| a space, or no host | `InvalidArgument` *the tracking link is not a web address* |
+| not starting `https://` (any case) | `InvalidArgument` *the tracking link must start with https://* (`ShipmentServiceError.tracking_url_not_https`) |
+| no `{resi}` | `InvalidArgument` *the tracking link must hold {resi} where the resi goes* (`.tracking_url_no_resi`; [a-tracking-link-must-carry-the-resi](../../business/shipment/context_decision.md#a-tracking-link-must-carry-the-resi)) |
+| a space, or no host | `InvalidArgument` *the tracking link is not a web address* (`.tracking_url_not_web_address`) |
 | over 500 characters | `InvalidArgument` from the validator (`max_len`) |
 
 **Why these choices:**
@@ -163,7 +163,7 @@ its *which courier* row). Shipment `00004` seeds it: `jne`, `jnt`, `sicepat`, `a
 | absent | `""` | **left as it is** — a screen that does not draw the field cannot clear it |
 | `""` | `""` | cleared |
 | lower-case letters, digits, `_`, up to 50 (trimmed) | kept | written |
-| anything else | `InvalidArgument` *the Biteship courier code must be lower-case letters, digits or _, up to 50* — nothing written | same |
+| anything else | `InvalidArgument` *the Biteship courier code must be lower-case letters, digits or _, up to 50* (`ShipmentServiceError.biteship_code_malformed`) — nothing written | same |
 
 Root only, as every channel write ([only-root-manages-channels](../../business/shipment/context_decision.md#only-root-manages-channels));
 `ShipmentChannelList` and `ShipmentChannelByIds` carry it, deleted channels included. The table's CHECK
@@ -192,10 +192,10 @@ sequenceDiagram
         A-->>UI: Unauthenticated — no lookup
     end
     A->>H: any signed-in user
-    H->>H: trim the resi — 1 to 100 characters, else InvalidArgument
+    H->>H: trim the resi — 1 to 100 characters, else InvalidArgument (ShipmentServiceError.resi_malformed)
     H->>DB: the channel by id, deleted included
     alt no such channel
-        H-->>UI: NotFound
+        H-->>UI: NotFound (ShipmentServiceError.channel_not_found)
     end
     alt its Biteship code is empty
         H-->>UI: NOT_TRACKABLE — no lookup

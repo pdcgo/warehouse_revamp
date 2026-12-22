@@ -149,6 +149,8 @@ func TestTermsSet_RefusesTermsAgainstYourself(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "same_team")
 }
 
 // TERMS ARE PER CREDITOR. The warehouse's rate toward the selling team is not the selling team's rate

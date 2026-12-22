@@ -29,6 +29,12 @@ func TestFinancialAccountArchive_OnlyAtZero(t *testing.T) {
 		t.Fatalf("code = %v, want FailedPrecondition", code)
 	}
 
+	wantRefusal(t, err, "account_holds_money")
+
+	if held := refusal(t, err).GetAccountHoldsMoney(); held.GetAccountName() != "BCA Gaji" || held.GetBalance() != 600_000 {
+		t.Fatalf("held = %v, want BCA Gaji holding 600000", held)
+	}
+
 	if !strings.Contains(err.Error(), "Rp 600.000") {
 		t.Fatalf("message = %q", err.Error())
 	}

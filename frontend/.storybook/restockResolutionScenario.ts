@@ -29,6 +29,8 @@
 //       a lost one too) and counts it (Terima: received ≤ sent, broken ≤ received, good units on a rack).
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { customShipmentWrongStatus } from "./customShipmentRefusal";
+import { inventoryRefusal } from "./refusalStub";
 
 import {
   CustomShipmentDirection as D,
@@ -153,7 +155,17 @@ export function resetRestockResolutionScenario() {
 
 const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
-const notFound = () => new ConnectError("not found", Code.NotFound);
+const notFound = () => inventoryRefusal("custom shipment not found", Code.NotFound, { case: "customShipmentNotFound", value: {} });
+const returnOnLost = () =>
+  inventoryRefusal("a lost restock takes no return — nothing arrived to send back", Code.FailedPrecondition, { case: "resolutionReturnOnLost", value: {} });
+const resolutionShape = () =>
+  inventoryRefusal(
+    "a refund names its amount and account; a return its outbound reship; a reshipping its inbound parcel — and nothing of the others",
+    Code.InvalidArgument,
+    { case: "resolutionShapeInvalid", value: {} },
+  );
+const inboundLineUnknown = () =>
+  inventoryRefusal("a line names an item that is not this parcel's", Code.InvalidArgument, { case: "inboundLineUnknown", value: {} });
 const nowUnix = () => BigInt(Math.floor(Date.now() / 1000));
 
 /** Records a write; refuses it when a story asked (the server's sentence, nothing written). */
@@ -345,13 +357,18 @@ const hasProblem = (r: RestockFacts) => r.items.some((l) => l.problems.some((p) 
 function takesResolutions(r: RestockFacts) {
   if (r.status === RS.LOST) return;
   if (r.status === RS.ACCEPTED && hasProblem(r)) return;
-  throw precondition("only a received restock with a problem, or a lost one, takes a resolution");
+  throw inventoryRefusal(
+    "only a received restock carrying a problem tag (Barang kurang / Barang rusak), a settled one, or a lost one takes resolutions: " +
+      `this restock is ${RS[r.status].toLowerCase()}`,
+    Code.FailedPrecondition,
+    { case: "resolutionNotAProblem", value: { restockStatus: r.status } },
+  );
 }
 
 /** The restock's broken units still to send back — a RETURN's eligibility (the server's: a problem restock, not a lost one). */
 export function returnEligible(r: RestockFacts) {
   takesResolutions(r);
-  if (r.status === RS.LOST) throw precondition("a lost restock takes no return — nothing came to send back");
+  if (r.status === RS.LOST) throw returnOnLost();
 }
 
 export interface ResolutionCreateIn {
@@ -377,15 +394,15 @@ export interface ResolutionCreateIn {
 export function recordResolution(r: RestockFacts, req: ResolutionCreateIn) {
   const s = restockResolutionScenario;
   takesResolutions(r);
-  if (req.type === T.RETURN && r.status === RS.LOST) throw precondition("a lost restock takes no return — nothing came to send back");
+  if (req.type === T.RETURN && r.status === RS.LOST) throw returnOnLost();
   if (req.type === T.UNSPECIFIED) throw invalid("type: required");
   if (req.type === T.REFUND && (req.refundAmount <= 0 || req.financeAccountId === 0n)) {
-    throw invalid("a refund names its amount and the account it goes into");
+    throw resolutionShape();
   }
   if (req.type === T.RESHIPPING && (!req.reshipping || req.reshipping.lines.length === 0 || req.reshipping.shipmentChannelId === 0n)) {
-    throw invalid("a reshipping names its lines and its courier");
+    throw resolutionShape();
   }
-  if (req.type === T.RETURN && req.customShipmentId === 0n) throw invalid("a return names its reship parcel");
+  if (req.type === T.RETURN && req.customShipmentId === 0n) throw resolutionShape();
 
   s.nextResolution += 1n;
   const row: ResolutionRow = {
@@ -477,7 +494,9 @@ export function recordReturnWithParcel(restockId: bigint, note: string, parcelId
 /** RestockRequestSettle on `r` (the owning selling team's — the caller checked). The caller takes the problem tags off. */
 export function settleRestock(r: RestockFacts) {
   const s = restockResolutionScenario;
-  if (s.settled.has(r.id.toString())) throw precondition("the restock is already settled");
+  if (s.settled.has(r.id.toString())) {
+    throw inventoryRefusal("this restock is already settled", Code.FailedPrecondition, { case: "restockAlreadySettled", value: {} });
+  }
   takesResolutions(r);
   const atUnix = nowUnix();
   s.settled.set(r.id.toString(), { userId: s.actor, atUnix });
@@ -635,7 +654,7 @@ function heldInbound(id: bigint, teamId: bigint, side: "owner" | "warehouse"): I
 
 export function setInboundResi(req: { teamId: bigint; id: bigint; resi: string }) {
   const p = heldInbound(req.id, req.teamId, "owner");
-  if (p.status !== S.ON_THE_WAY) throw precondition("the resi is editable until the parcel arrives");
+  if (p.status !== S.ON_THE_WAY) throw customShipmentWrongStatus(p.status, "given a new resi", S.ON_THE_WAY);
   p.resi = req.resi;
 
   return p;
@@ -643,10 +662,10 @@ export function setInboundResi(req: { teamId: bigint; id: bigint; resi: string }
 
 export function setInboundPrices(req: { teamId: bigint; id: bigint; lines: { itemId: bigint; priceUnit: number }[] }) {
   const p = heldInbound(req.id, req.teamId, "owner");
-  if (p.status !== S.ON_THE_WAY && p.status !== S.ARRIVED) throw precondition("the prices are editable until the parcel is counted in");
+  if (p.status !== S.ON_THE_WAY && p.status !== S.ARRIVED) throw customShipmentWrongStatus(p.status, "re-priced", S.ON_THE_WAY, S.ARRIVED);
   for (const line of req.lines) {
     const item = p.items.find((i) => i.id === line.itemId);
-    if (!item) throw invalid("a line not on this parcel");
+    if (!item) throw inboundLineUnknown();
     if (line.priceUnit <= 0) throw invalid("a price above 0");
     item.priceUnit = line.priceUnit;
   }
@@ -656,7 +675,7 @@ export function setInboundPrices(req: { teamId: bigint; id: bigint; lines: { ite
 
 export function markInboundLost(req: { teamId: bigint; id: bigint; reason: string }) {
   const p = heldInbound(req.id, req.teamId, "owner");
-  if (p.status !== S.ON_THE_WAY) throw precondition("only a parcel on its way is given up as lost");
+  if (p.status !== S.ON_THE_WAY) throw customShipmentWrongStatus(p.status, "marked lost", S.ON_THE_WAY);
   p.status = S.LOST;
   p.lostByUserId = restockResolutionScenario.actor;
   p.lostAtUnix = nowUnix();
@@ -667,7 +686,7 @@ export function markInboundLost(req: { teamId: bigint; id: bigint; reason: strin
 
 export function arriveInbound(req: { teamId: bigint; id: bigint; doorCharge: number; doorChargeNote: string }) {
   const p = heldInbound(req.id, req.teamId, "warehouse");
-  if (p.status !== S.ON_THE_WAY && p.status !== S.LOST) throw precondition("only a parcel on its way, or a lost one, is set arrived");
+  if (p.status !== S.ON_THE_WAY && p.status !== S.LOST) throw customShipmentWrongStatus(p.status, "set arrived", S.ON_THE_WAY, S.LOST);
   // What the courier's charge was for is optional (the-couriers-charge-note-is-optional) — never refused.
   p.status = S.ARRIVED;
   p.arrivedByUserId = restockResolutionScenario.actor;
@@ -693,14 +712,25 @@ export function receiveInbound(req: {
 }) {
   const s = restockResolutionScenario;
   const p = heldInbound(req.id, req.teamId, "warehouse");
-  if (p.status !== S.ON_THE_WAY && p.status !== S.ARRIVED) throw precondition("only a parcel on its way or at the door is counted in");
-  if (req.lines.length !== p.items.length) throw invalid("every line once");
+  if (p.status !== S.ON_THE_WAY && p.status !== S.ARRIVED) throw customShipmentWrongStatus(p.status, "counted in", S.ON_THE_WAY, S.ARRIVED);
+  if (req.lines.length !== p.items.length) {
+    throw inventoryRefusal("every line of the parcel is counted at Terima", Code.InvalidArgument, { case: "inboundCountMissing", value: {} });
+  }
   for (const line of req.lines) {
     const item = p.items.find((i) => i.id === line.itemId);
-    if (!item) throw invalid("a line not on this parcel");
-    if (line.received > item.quantity) throw invalid("more than the line says");
-    if (line.broken > line.received) throw invalid("broken at most received");
-    if (line.received - line.broken > 0n && line.rackId === 0n) throw invalid("good units go on a rack");
+    if (!item) throw inboundLineUnknown();
+    if (line.received > item.quantity) {
+      throw inventoryRefusal("more in the box than the line says — the seller's line says what the supplier sent", Code.InvalidArgument, {
+        case: "inboundOverCount",
+        value: {},
+      });
+    }
+    if (line.broken > line.received) {
+      throw inventoryRefusal("broken: at most what was received", Code.InvalidArgument, { case: "inboundBrokenOverReceived", value: {} });
+    }
+    if (line.received - line.broken > 0n && line.rackId === 0n) {
+      throw inventoryRefusal("rack_id: the good units go on a rack of this warehouse", Code.InvalidArgument, { case: "inboundNoRack", value: {} });
+    }
   }
 
   let short = false;

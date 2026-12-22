@@ -32,7 +32,7 @@ func (s *Service) LiabilityPositionAsOf(
 	// A pattern is not validity ("2026-02-31" matches), and a handler called in-process gets no validation interceptor.
 	day, err := time.ParseInLocation(dateLayout, req.Msg.GetDay(), jakarta)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errBadDate)
+		return nil, badDate()
 	}
 
 	// The END of the day: the next JAKARTA midnight, half-open (the-liability-day-is-the-jakarta-day) — a leg posted at

@@ -25,7 +25,7 @@ func (noShops) ShopOfTeam(context.Context, uint64, uint64) (bool, error) {
 	return false, nil
 }
 
-// errShopNotTheTeams is a shop that is not one of the team's — NotFound (costErr), naming only the id it was given.
+// errShopNotTheTeams is a shop that is not one of the team's — NotFound (shopNotFound), naming only the id it was given.
 var errShopNotTheTeams = errors.New("is not one of this team's shops")
 
 // checkShop refuses a shop that is not one of the team's — NotFound, nothing stored. Asked BEFORE any transaction, like
@@ -42,7 +42,7 @@ func (s *Service) checkShop(ctx context.Context, teamID, shopID uint64) error {
 	}
 
 	if !found {
-		return fmt.Errorf("shop #%d %w", shopID, errShopNotTheTeams)
+		return shopNotFound(shopID)
 	}
 
 	return nil

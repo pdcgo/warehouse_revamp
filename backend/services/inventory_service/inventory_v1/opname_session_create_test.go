@@ -38,6 +38,7 @@ func TestOpnameSessionCreate_SnapshotsTheShelfBookAndLocksIt(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "being counted") {
 		t.Fatalf("a move under the count: err = %v, want FailedPrecondition naming the count", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 }
 
 // A rack plan widens to every rack of each of its products (a-rack-plan-counts-its-products-everywhere): planning Rak B
@@ -78,16 +79,19 @@ func TestOpnameSessionCreate_RefusesASecondCountAndABadPlan(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a team plan with no team: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "opname_plan_target")
 
 	err = createErr(f, inventoryv1.OpnamePlan_OPNAME_PLAN_ALL, otMelati, 0, 0)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an all plan with a target: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "opname_plan_target")
 
 	err = createErr(f, inventoryv1.OpnamePlan_OPNAME_PLAN_PLACEMENT, 0, 0, f.rakC)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("an empty rack: err = %v, want FailedPrecondition — nothing to count", err)
 	}
+	wantCase(t, err, "opname_nothing_to_count")
 
 	first := f.create(t, inventoryv1.OpnamePlan_OPNAME_PLAN_TEAM, otSinar, 0, 0)
 
@@ -95,4 +99,5 @@ func TestOpnameSessionCreate_RefusesASecondCountAndABadPlan(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "#") {
 		t.Fatalf("a second count: err = %v, want FailedPrecondition naming count #%d", err, first.GetId())
 	}
+	wantCase(t, err, "opname_active_exists")
 }

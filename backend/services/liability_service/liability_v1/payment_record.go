@@ -15,6 +15,9 @@ import (
 )
 
 // errNothingToPay refuses a payment from a team that owes the other nothing — the creditor, or a square pair.
+// errPaymentNotPositive refuses a payment of Rp 0 or less — or float dust below the server's 4 places.
+var errPaymentNotPositive = errors.New("a payment must be more than Rp 0")
+
 var errNothingToPay = errors.New("your team owes this team nothing right now, so there is no payment to record — only the team that owes records a payment")
 
 // LiabilityPaymentRecord is PHASE ONE (#188): the payer says they paid.
@@ -41,7 +44,7 @@ func (s *Service) LiabilityPaymentRecord(
 	// The DB has the same CHECK, but a constraint violation reaches the caller as an internal error.
 	// Paying yourself is a mistake worth naming.
 	if payerTeamID == creditorTeamID {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errSameTeam)
+		return nil, sameTeam()
 	}
 
 	// *Paid from* must be the PAYER's own live account (a-team-payment-posts-on-accept) — asked now, though
@@ -57,7 +60,7 @@ func (s *Service) LiabilityPaymentRecord(
 	// re-checked for a direct caller); float dust below 4 places is a payment of nothing.
 	amount := req.Msg.GetAmount()
 	if !san_money.Positive(amount) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a payment must be more than Rp 0"))
+		return nil, paymentNotPositive()
 	}
 
 	payment := liability_service_models.LiabilityPayment{
@@ -99,7 +102,7 @@ func (s *Service) LiabilityPaymentRecord(
 			Error
 	})
 	if errors.Is(err, errNothingToPay) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, nothingToPay(creditorTeamID)
 	}
 
 	if err != nil {

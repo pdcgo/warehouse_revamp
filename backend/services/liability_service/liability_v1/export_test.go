@@ -5,4 +5,9 @@ package liability_v1
 var (
 	PayerOwes       = payerOwes
 	ErrNothingToPay = errNothingToPay
+
+	// The two pure period readers — a series' required, bounded period and a list's optional one — for a table test
+	// over every refusal they send.
+	ParsePeriod = parsePeriod
+	ListPeriod  = listPeriod
 )

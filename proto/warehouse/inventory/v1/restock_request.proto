@@ -25,7 +25,7 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inv
 service RestockRequestService {
   // The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
   // (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
-  // cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
+  // cancelled, is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use (a-reference-in-use-stops-the-restock-form).
   rpc RestockRequestCreate(RestockRequestCreateRequest) returns (RestockRequestCreateResponse);
   // A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
   // 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
@@ -56,7 +56,7 @@ service RestockRequestService {
   }
   // The selling team edits — everything while ongoing, only the lines while arrived
   // (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
-  // is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
+  // is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use, as for Create.
   rpc RestockRequestUpdate(RestockRequestUpdateRequest) returns (RestockRequestUpdateResponse);
   // The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
   rpc RestockRequestArrive(RestockRequestArriveRequest) returns (RestockRequestArriveResponse);
@@ -597,14 +597,6 @@ message RestockReferenceHeld {
   // The other restock of the same team holding it — never a cancelled one — and its status.
   uint64 holder_id = 2;
   RestockRequestStatus holder_status = 3;
-}
-
-// RestockReferenceInUse rides on the ALREADY_EXISTS of a create or an ongoing edit refused because its resi or its Order
-// ID — each on its own, exact, letter case and the spaces around it aside — is on another restock of the same team that
-// is not cancelled (a-reference-in-use-stops-the-restock-form). The database's unique index refuses it, so two saves of
-// one value at the same second cannot both pass. One entry per reference held — never none.
-message RestockReferenceInUse {
-  repeated RestockReferenceHeld held = 1;
 }
 
 message RestockReceiptHeldByOtherTeamRequest {

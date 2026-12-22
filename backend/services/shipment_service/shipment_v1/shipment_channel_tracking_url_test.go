@@ -253,6 +253,10 @@ func TestShipmentChannelTrackingLink_RefusesEachForItsOwnReason(t *testing.T) {
 				t.Errorf("create: message = %q, want %q", msg, tc.want)
 			}
 
+			if said := trackingCaseSentence(refusalOf(t, err)); said != tc.want {
+				t.Errorf("create: case %v, want the one for %q", refusalOf(t, err), tc.want)
+			}
+
 			var made int64
 
 			err = db.
@@ -274,6 +278,10 @@ func TestShipmentChannelTrackingLink_RefusesEachForItsOwnReason(t *testing.T) {
 
 			if msg := connectMessage(t, err); msg != tc.want {
 				t.Errorf("update: message = %q, want %q", msg, tc.want)
+			}
+
+			if said := trackingCaseSentence(refusalOf(t, err)); said != tc.want {
+				t.Errorf("update: case %v, want the one for %q", refusalOf(t, err), tc.want)
 			}
 
 			if seen := seeded(t, db, "jne"); seen.Name != jne.Name || storedLink(t, db, jne.ID) != jneLink {

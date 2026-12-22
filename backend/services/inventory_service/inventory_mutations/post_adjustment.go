@@ -88,7 +88,7 @@ func PostRecount(tx *gorm.DB, r Recount) ([]models.InventoryTransaction, []Recou
 		owner, found := ownerOf[line.ProductID]
 		if !found {
 			if line.Counted > 0 {
-				return nil, nil, fmt.Errorf("%w: product %d", ErrNeverStockedHere, line.ProductID)
+				return nil, nil, &NamedError{Err: fmt.Errorf("%w: product %d", ErrNeverStockedHere, line.ProductID), ProductID: line.ProductID}
 			}
 
 			out = append(out, RecountedLine{ProductID: line.ProductID})

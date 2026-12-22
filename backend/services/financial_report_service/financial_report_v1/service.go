@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"connectrpc.com/connect"
-
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1/financial_reportv1connect"
 	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_refusal"
 )
 
 // Service answers LAPORAN KEUANGAN (backlog #450): a team's Laba Rugi and Neraca, every figure read live through a port
@@ -66,12 +65,15 @@ const dateLayout = "2006-01-02"
 // it past a team's first record would drop that history from Laba ditahan and Modal (the Selisih would show it).
 const BooksStart = "2020-01-01"
 
-var errTeamNotFound = connect.NewError(connect.CodeNotFound, errors.New("team not found"))
+// errTeamNotFound is a team team_service knows no type for — sent through teamNotFound (refusals.go), NotFound.
+var errTeamNotFound = errors.New("team not found")
 
-// sourceError fails the whole read with the source named — no half statement. The source's own code is kept (a
-// cancelled context stays Canceled); anything that is not a Connect error reads Unknown.
+// sourceError fails the whole read with the source named — no half statement. The source's own code AND its typed
+// refusal ride on (san_refusal.PassOn): a source's refusal stays its origin service's `<Service>Error`, which the screen
+// says — the report declares no case for it. A cancelled context stays Canceled; anything that is not a Connect error
+// reads Unknown.
 func sourceError(source string, err error) error {
-	return connect.NewError(connect.CodeOf(err), fmt.Errorf("financial report: %s: %w", source, err))
+	return san_refusal.PassOn(err, fmt.Errorf("financial report: %s: %w", source, err))
 }
 
 // teamTypeOf reads the team's type — it picks the rows and therefore which sources are read.
@@ -82,7 +84,7 @@ func (s *Service) teamTypeOf(ctx context.Context, teamID uint64) (teamv1.TeamTyp
 	}
 
 	if teamType == teamv1.TeamType_TEAM_TYPE_UNSPECIFIED {
-		return teamv1.TeamType_TEAM_TYPE_UNSPECIFIED, errTeamNotFound
+		return teamv1.TeamType_TEAM_TYPE_UNSPECIFIED, teamNotFound()
 	}
 
 	return teamType, nil

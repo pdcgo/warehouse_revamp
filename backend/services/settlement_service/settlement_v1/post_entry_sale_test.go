@@ -52,6 +52,8 @@ func TestSettlementPost_RefusesASecondLiveSale(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("second live sale: got %v, want FailedPrecondition", err)
 	}
+
+	wantRefusal(t, err, "sale_already_open")
 }
 
 // Reverse-then-repost is how a wrong sale figure is corrected, and the reversal is what takes the live
@@ -153,6 +155,8 @@ func TestCancelSale_WithNoLiveSaleOpensNothing(t *testing.T) {
 		t.Fatalf("cancel of nothing: got %v, want ErrNothingToCancel", err)
 	}
 
+	wantRefusal(t, err, "nothing_to_cancel")
+
 	_, err = svc.OrderSettlementDetail(context.Background(), connect.NewRequest(&settlementv1.OrderSettlementDetailRequest{
 		TeamId:  team,
 		OrderId: order,
@@ -160,6 +164,8 @@ func TestCancelSale_WithNoLiveSaleOpensNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("account after a refused cancel: got %v, want NotFound", err)
 	}
+
+	wantRefusal(t, err, "no_account")
 }
 
 // ⚠ THE DANGEROUS RETRY. A cancel retried after it landed must return the row it wrote — not be

@@ -307,6 +307,7 @@ func TestRestockRequestUpdate_ARefusedEditLeavesNoChange(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("removing a line once arrived = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_line_removed")
 
 	got := arrDetail(t, svc, raised.GetId())
 	if len(got.GetLogs()) != before {

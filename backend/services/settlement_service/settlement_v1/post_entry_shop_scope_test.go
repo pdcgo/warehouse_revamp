@@ -109,6 +109,8 @@ func TestSettlementPost_AnotherTeamsShopIsNotFoundAndOpensNoAccount(t *testing.T
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("%s: team A posting on team B's shop: code = %v (%v), want not_found", source, connect.CodeOf(err), err)
 		}
+
+		wantRefusal(t, err, "shop_not_the_teams")
 	}
 
 	rows, accounts := shopWrites(t, db, scopeShopB)
@@ -136,6 +138,8 @@ func TestSettlementPost_AnUnknownShopIsNotFound(t *testing.T) {
 		t.Fatalf("an unknown shop: code = %v (%v), want not_found", connect.CodeOf(err), err)
 	}
 
+	wantRefusal(t, err, "shop_not_the_teams")
+
 	rows, accounts := shopWrites(t, db, scopeShopUnknown)
 	if rows != 0 || accounts != 0 {
 		t.Fatalf("an unknown shop got %d rows and %d accounts, want none", rows, accounts)
@@ -157,6 +161,8 @@ func TestSettlementPost_AnotherTeamsOpenShopAccountIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("team A on team B's open account: code = %v (%v), want not_found", connect.CodeOf(err), err)
 	}
+
+	wantRefusal(t, err, "shop_not_the_teams")
 
 	var account settlement_service_models.ShopSettlement
 
@@ -215,6 +221,8 @@ func TestSettlementPost_AClaimMadeBeforeTheCheckIsNotRehomed(t *testing.T) {
 		t.Errorf("team A on the shop it claimed: code = %v (%v), want not_found — nothing new on another team's shop",
 			connect.CodeOf(err), err)
 	}
+
+	wantRefusal(t, err, "shop_not_the_teams")
 
 	rows, _ := shopWrites(t, db, scopeShopB)
 	if rows != 0 {

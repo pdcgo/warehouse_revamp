@@ -18,10 +18,10 @@ import (
 // refusal had before, and adds its case as the error's detail; the frontend says it from `serviceError.selling.<case>`.
 // A refusal sent any other way fails san_refusal's guard test.
 //
-// Two refusals are not here: a used order key (order_idempotency_key.go keyUsed) still carries inventory's
-// OrderTransactionRefusal, and the take's own refusal passes through as inventory sent it (takeError) — the inventory
-// sweep (#527, t_fe14f182) types both. A warehouse fee refusal passes through as warehouse_service sent it, its own
-// wrapper included (priceWarehouseFee).
+// Two refusals are not here: a used order key (order_idempotency_key.go keyUsed) carries inventory's
+// InventoryServiceError (`order_transaction_refused`, KEY_USED — a-used-key-reads-as-inventorys-refusal), and the
+// take's own refusal passes through as inventory sent it, its wrapper included (takeError). A warehouse fee refusal
+// passes through as warehouse_service sent it, its own wrapper included (priceWarehouseFee).
 
 func refuse(code connect.Code, sentence error, err *sellingv1.SellingServiceError) error {
 	return san_refusal.New(code, sentence, err)

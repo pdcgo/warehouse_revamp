@@ -15,6 +15,7 @@
 //     rather than an empty dropdown that looks like a styling bug.
 
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import { expenseRefusal, liabilityRefusal } from "./refusalStub";
 
 import { CategoryService } from "../src/gen/warehouse/category/v1/category_pb";
 import { DocumentResourceType, DocumentService } from "../src/gen/warehouse/document/v1/document_pb";
@@ -103,10 +104,8 @@ import {
   takeRefusalScenario,
   teamCreateScenario,
 } from "./sessionScenario";
-import {
-  OrderTransactionRefusalReason,
-  OrderTransactionRefusalSchema,
-} from "../src/gen/warehouse/inventory/v1/order_transaction_pb";
+import { OrderTransactionRefusalReason } from "../src/gen/warehouse/inventory/v1/order_transaction_pb";
+import { inventoryRefusal } from "./refusalStub";
 import { userStub } from "./userStub";
 import { FinancialAccountService } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { FinancialAccountAnalyticService } from "../src/gen/warehouse/financial_account/v1/financial_account_analytic_pb";
@@ -122,6 +121,7 @@ import { expenseAnalyticService } from "./expenseAnalyticStub";
 import { LiabilityAnalyticService } from "../src/gen/warehouse/liability/v1/liability_analytic_pb";
 import { liabilityAnalyticService } from "./liabilityAnalyticStub";
 import { settlementAnalyticService } from "./settlementAnalyticStub";
+import { documentRefusal, settlementRefusal, shipmentRefusal } from "./refusalStub";
 import { shopService } from "./shopStub";
 import { categoryService } from "./categoryStub";
 import {
@@ -460,10 +460,19 @@ const trackingRefusal = {
   notAUrl: "the tracking link is not a web address",
 } as const;
 
+// …each reason its own ShipmentServiceError case, as the server sends it.
+const trackingRefusalCase = {
+  notHttps: "trackingUrlNotHttps",
+  noResi: "trackingUrlNoResi",
+  notAUrl: "trackingUrlNotWebAddress",
+} as const;
+
 function checkedTrackingUrl(raw: string): string {
   const link = raw.trim();
   const problem = trackingLinkProblem(link);
-  if (problem !== null) throw new ConnectError(trackingRefusal[problem], Code.InvalidArgument);
+  if (problem !== null) {
+    throw shipmentRefusal(trackingRefusal[problem], Code.InvalidArgument, { case: trackingRefusalCase[problem], value: {} });
+  }
   return link;
 }
 
@@ -501,15 +510,17 @@ function onOrderSide(teamId: bigint, orderId: bigint) {
 
 function channelById(id: bigint): StubChannel {
   const row = channelTable.find((c) => c.id === id);
-  if (!row) throw new ConnectError(`shipment channel ${id} not found`, Code.NotFound);
+  if (!row) throw shipmentRefusal(`shipment channel ${id} not found`, Code.NotFound, { case: "channelNotFound", value: {} });
   return row;
 }
 
 // THE TAKE'S REFUSAL, as selling passes it through (takeRefusalScenario): FailedPrecondition with the take's own message
-// and its OrderTransactionRefusal detail — the shape the order form decodes to name the reason and the lines.
+// and InventoryServiceError's order_transaction_refused case — the shape the order form decodes to name the reason and
+// the lines.
 // THE ORDER'S KEY, checked FIRST as the server checks it (the-order-refuses-a-used-key; ⚠ #10 Q9/Q10 defaults): required
-// and never `order:…` (InvalidArgument), and a key an order already holds is refused AlreadyExists with the take's
-// KEY_USED detail — before the take. Every key sent is recorded (orderKeyScenario.sent).
+// and never `order:…` (InvalidArgument), and a key an order already holds is refused AlreadyExists as inventory's
+// order_transaction_refused KEY_USED (a-used-key-reads-as-inventorys-refusal) — before the take. Every key sent is
+// recorded (orderKeyScenario.sent).
 function refuseOrderKeyIfUsed(key: string) {
   orderKeyScenario.sent.push(key);
 
@@ -525,11 +536,10 @@ function refuseOrderKeyIfUsed(key: string) {
   }
 
   if (orderKeyScenario.used.includes(key)) {
-    throw new ConnectError(
+    throw inventoryRefusal(
       "this idempotency key is already used by another order — submit again to send a new one",
       Code.AlreadyExists,
-      undefined,
-      [{ desc: OrderTransactionRefusalSchema, value: { reason: OrderTransactionRefusalReason.KEY_USED, lines: [] } }],
+      { case: "orderTransactionRefused", value: { reason: OrderTransactionRefusalReason.KEY_USED, lines: [] } },
     );
   }
 }
@@ -540,9 +550,10 @@ function refuseTakeIfScripted() {
 
   const reason = `ORDER_TRANSACTION_REFUSAL_REASON_${OrderTransactionRefusalReason[refusal.reason]}`;
 
-  throw new ConnectError(`order transaction refused: ${reason}`, Code.FailedPrecondition, undefined, [
-    { desc: OrderTransactionRefusalSchema, value: { reason: refusal.reason, lines: refusal.lines } },
-  ]);
+  throw inventoryRefusal(`order transaction refused: ${reason}`, Code.FailedPrecondition, {
+    case: "orderTransactionRefused",
+    value: { reason: refusal.reason, lines: refusal.lines },
+  });
 }
 
 // THE ORDER IMPORT'S STREAM, as the server writes it (order_import.go): the reading, the count, one line per order —
@@ -1214,7 +1225,12 @@ const inPeriod = (date: string, filter: { from?: string; to?: string } | undefin
 // months, 20 years, counted in the grain's own buckets with both ends' buckets included — so a story that sends a range
 // too long for its grain sees the server's InvalidArgument, not rows the real API would never return. Counted here from
 // the labels' calendar fields, independently of the screen's own check (lib/period `spanBuckets`).
-function refuseLongSpan(filter: { from?: string; to?: string } | undefined, groupBy: GroupType) {
+function refuseLongSpan(
+  filter: { from?: string; to?: string } | undefined,
+  groupBy: GroupType,
+  refuse: (sentence: string, maxBuckets: number) => ConnectError = (sentence) =>
+    new ConnectError(sentence, Code.InvalidArgument),
+) {
   const [fy, fm] = (filter?.from ?? "").split("-").map(Number);
   const [ty, tm] = (filter?.to ?? "").split("-").map(Number);
   if (!fy || !ty) return;
@@ -1232,10 +1248,7 @@ function refuseLongSpan(filter: { from?: string; to?: string } | undefined, grou
           ];
 
   if (buckets > max) {
-    throw new ConnectError(
-      `the period is longer than its grain allows: a ${adjective} series covers at most ${max} ${noun}s`,
-      Code.InvalidArgument,
-    );
+    throw refuse(`the period is longer than its grain allows: a ${adjective} series covers at most ${max} ${noun}s`, max);
   }
 }
 
@@ -1477,12 +1490,12 @@ export const transport = createRouterTransport(({ service }) => {
       const existing = channelTable.find((c) => c.code === req.code);
       if (existing) {
         // a-deleted-code-is-restored-not-recreated — the message says which way out.
-        throw new ConnectError(
-          existing.isDeleted
-            ? `code "${req.code}" belongs to a deleted channel — restore it instead`
-            : `code "${req.code}" already exists`,
-          Code.AlreadyExists,
-        );
+        throw existing.isDeleted
+          ? shipmentRefusal(`code "${req.code}" belongs to a deleted channel — restore it instead`, Code.AlreadyExists, {
+              case: "codeOfDeletedChannel",
+              value: { code: req.code },
+            })
+          : shipmentRefusal(`code "${req.code}" already exists`, Code.AlreadyExists, { case: "codeExists", value: { code: req.code } });
       }
 
       const now = timestampFromDate(new Date());
@@ -1559,7 +1572,7 @@ export const transport = createRouterTransport(({ service }) => {
       // (an-attached-file-is-up-to-15-mb-and-two-checks-run-at-once). It is about the server, never the file.
       if (named === "busy") {
         receiptCheckScenario.refused += 1;
-        throw new ConnectError("two label checks are already running", Code.ResourceExhausted);
+        throw shipmentRefusal("two label checks are already running", Code.ResourceExhausted, { case: "checksBusy", value: { running: 2 } });
       }
 
       const result = RECEIPT_STUB_RESULTS[named] ?? ReceiptCheckResult.READ;
@@ -2654,9 +2667,10 @@ export const transport = createRouterTransport(({ service }) => {
       // pair must be negative, as the server reads it; the creditor and a square pair are refused alike.
       const owes = positionsFor(req.teamId).find((p) => p.counterpartyId === req.creditorTeamId)?.balance ?? 0;
       if (owes >= 0) {
-        throw new ConnectError(
+        throw liabilityRefusal(
           "your team owes this team nothing right now, so there is no payment to record — only the team that owes records a payment",
           Code.FailedPrecondition,
+          { case: "nothingToPay", value: { creditorTeamId: req.creditorTeamId } },
         );
       }
 
@@ -2700,11 +2714,14 @@ export const transport = createRouterTransport(({ service }) => {
       const row = paymentsTable.find((p) => p.id === req.paymentId);
 
       if (!row) {
-        throw new ConnectError("payment not found", Code.NotFound);
+        throw liabilityRefusal("payment not found", Code.NotFound, { case: "paymentNotFound", value: {} });
       }
 
       if (row.status !== 1) {
-        throw new ConnectError("only a recorded payment can be accepted", Code.FailedPrecondition);
+        throw liabilityRefusal("only a recorded payment can be confirmed", Code.FailedPrecondition, {
+          case: "paymentNotConfirmable",
+          value: {},
+        });
       }
 
       row.status = 2;
@@ -2731,7 +2748,10 @@ export const transport = createRouterTransport(({ service }) => {
       const owed = positionsFor(req.teamId).find((p) => p.counterpartyId === req.debtorTeamId)?.balance ?? 0;
 
       if (owed <= 0) {
-        throw new ConnectError("the debtor owes this team nothing now, so there is nothing to ask for", Code.FailedPrecondition);
+        throw liabilityRefusal("the debtor owes this team nothing now, so there is nothing to ask for", Code.FailedPrecondition, {
+          case: "nothingOwed",
+          value: { debtorTeamId: req.debtorTeamId },
+        });
       }
 
       const request = {
@@ -2756,11 +2776,14 @@ export const transport = createRouterTransport(({ service }) => {
       const row = paymentsTable.find((p) => p.id === req.paymentId);
 
       if (!row) {
-        throw new ConnectError("payment not found", Code.NotFound);
+        throw liabilityRefusal("payment not found", Code.NotFound, { case: "paymentNotFound", value: {} });
       }
 
       if (row.status !== 1) {
-        throw new ConnectError("only a recorded payment can be rejected", Code.FailedPrecondition);
+        throw liabilityRefusal("only a recorded payment can be rejected", Code.FailedPrecondition, {
+          case: "paymentNotRejectable",
+          value: {},
+        });
       }
 
       row.status = 4;
@@ -2778,13 +2801,14 @@ export const transport = createRouterTransport(({ service }) => {
       const row = paymentsTable.find((p) => p.id === req.paymentId && p.payerTeamId === req.teamId);
 
       if (!row) {
-        throw new ConnectError("payment not found", Code.NotFound);
+        throw liabilityRefusal("payment not found", Code.NotFound, { case: "paymentNotFound", value: {} });
       }
 
       if (row.status !== 1) {
-        throw new ConnectError(
+        throw liabilityRefusal(
           "only a pending payment can be cancelled — once the team you paid accepts or rejects it, or it is cancelled already, it stays as it is",
           Code.FailedPrecondition,
+          { case: "paymentNotCancellable", value: {} },
         );
       }
 
@@ -2812,15 +2836,25 @@ export const transport = createRouterTransport(({ service }) => {
       // An app's file (document_service's APP_FILE): the root team's alone, up to 50 MiB — as the server refuses it.
       if (req.resourceType === DocumentResourceType.APP_FILE) {
         if (req.teamId !== 1n) throw new ConnectError("an app file is uploaded by the root team only", Code.PermissionDenied);
-        if (req.sizeBytes > 50n * 1024n * 1024n) throw new ConnectError("the file is larger than 50 MiB", Code.InvalidArgument);
+        if (req.sizeBytes > 50n * 1024n * 1024n) {
+          throw documentRefusal("the file is larger than 50 MiB", Code.InvalidArgument, {
+            case: "fileTooLarge",
+            value: { sizeBytes: req.sizeBytes, maxBytes: 50n * 1024n * 1024n, resourceType: req.resourceType },
+          });
+        }
       }
       // An app's icon (APP_ICON): the root team's alone, a PNG / JPEG / WebP of at most 1 MiB — as the server refuses it.
       if (req.resourceType === DocumentResourceType.APP_ICON) {
         if (req.teamId !== 1n) throw new ConnectError("an app icon is uploaded by the root team only", Code.PermissionDenied);
         if (!["image/png", "image/jpeg", "image/webp"].includes(req.contentType)) {
-          throw new ConnectError("an app icon is a PNG, JPEG or WebP picture", Code.InvalidArgument);
+          throw documentRefusal("an app icon is a PNG, JPEG or WebP picture", Code.InvalidArgument, { case: "appIconWrongType", value: {} });
         }
-        if (req.sizeBytes > 1024n * 1024n) throw new ConnectError("the icon is larger than 1 MiB", Code.InvalidArgument);
+        if (req.sizeBytes > 1024n * 1024n) {
+          throw documentRefusal("the icon is larger than 1 MiB", Code.InvalidArgument, {
+            case: "fileTooLarge",
+            value: { sizeBytes: req.sizeBytes, maxBytes: 1024n * 1024n, resourceType: req.resourceType },
+          });
+        }
       }
       const token = `upload-${++uploadSeq}`;
       pendingUploads.set(token, {
@@ -2842,7 +2876,12 @@ export const transport = createRouterTransport(({ service }) => {
     confirmUpload: (req) => {
       const pending = pendingUploads.get(req.uploadToken);
       if (!pending?.objectUrl) {
-        throw new ConnectError("upload not found, or its bytes were never PUT", Code.NotFound);
+        // No upload for the token, or its bytes never landed — the server's two cases (no_pending_upload,
+        // file_not_uploaded), under the stub's one sentence and code.
+        throw documentRefusal("upload not found, or its bytes were never PUT", Code.NotFound, {
+          case: pending ? "fileNotUploaded" : "noPendingUpload",
+          value: {},
+        });
       }
       pendingUploads.delete(req.uploadToken);
 
@@ -2949,7 +2988,13 @@ export const transport = createRouterTransport(({ service }) => {
     expenseDaily: (req) => {
       statementCalls.expense.push(req.groupBy);
       statementAsks.expense.push({ groupBy: req.groupBy, from: req.filter?.from ?? "", to: req.filter?.to ?? "" });
-      refuseLongSpan(req.filter, req.groupBy);
+      // expense_service's own case for san_period's span (period_too_long), as refusals.go sends it.
+      refuseLongSpan(req.filter, req.groupBy, (sentence, maxBuckets) =>
+        expenseRefusal(sentence, Code.InvalidArgument, {
+          case: "periodTooLong",
+          value: { group: req.groupBy === GroupType.UNSPECIFIED ? GroupType.DAILY : req.groupBy, maxBuckets },
+        }),
+      );
       const wanted = req.filter?.kind ?? ExpenseKind.UNSPECIFIED;
       const byKindTotal: Record<number, number> = {};
 
@@ -3013,7 +3058,7 @@ export const transport = createRouterTransport(({ service }) => {
 
       // ⚠ ABSENT IS NOT EMPTY — the real service answers NotFound for an order never settled, and
       // the tab renders "not settled yet" rather than a zeroed panel.
-      if (!found) throw new ConnectError("no settlement account", Code.NotFound);
+      if (!found) throw settlementRefusal("no settlement account", Code.NotFound, { case: "noAccount", value: {} });
 
       // ⚠ THE ACCOUNT IS THE ORDER'S SELLING TEAM'S (settlement_detail.go `errWrongTeam`): asked as any other team — the
       // root team's own id, a warehouse — the real service refuses it, and never answers NotFound.

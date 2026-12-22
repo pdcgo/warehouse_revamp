@@ -198,6 +198,10 @@ func TestPaymentDecision_ARefusedActStampsNothing(t *testing.T) {
 			t.Fatalf("%s after %s: err = %v, want FailedPrecondition", c.then, c.first, err)
 		}
 
+		wantRefusal(t, err, map[string]string{
+			"accept": "payment_not_confirmable", "reject": "payment_not_rejectable", "cancel": "payment_not_cancellable",
+		}[c.then])
+
 		row := storedPayment(t, db, payment.GetId())
 		if row.DecidedBy != firstBy || row.DecidedIsOverride || row.DecidedAt == nil ||
 			!row.DecidedAt.Equal(*decided.DecidedAt) {
@@ -216,6 +220,8 @@ func TestPaymentDecision_ARefusedActStampsNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a stranger's reject: err = %v, want NotFound", err)
 	}
+
+	wantRefusal(t, err, "payment_not_found")
 
 	row := storedPayment(t, db, waiting.GetId())
 	if row.DecidedBy != 0 || row.DecidedIsOverride || row.DecidedAt != nil {

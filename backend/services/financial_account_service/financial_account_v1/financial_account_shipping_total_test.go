@@ -238,5 +238,12 @@ func TestFinancialAccountShippingTotal_RefusesABadWindow(t *testing.T) {
 		if connectCode(t, err) != connect.CodeInvalidArgument {
 			t.Fatalf("window %v: err = %v, want InvalidArgument", w, err)
 		}
+
+		want := "bad_day"
+		if w[0] == "2026-03-02" {
+			want = "shipping_window_backwards"
+		}
+
+		wantRefusal(t, err, want)
 	}
 }

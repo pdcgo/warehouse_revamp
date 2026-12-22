@@ -129,11 +129,13 @@ func TestRestockRequestNoteAdd_AnotherTeamsRestockIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d adding to another team's restock: %v, want NotFound", team, err)
 		}
+		wantCase(t, err, "restock_not_found")
 
 		_, err = rnList(svc, rnStranger, team, r.GetId(), 1, 20)
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d reading another team's restock's notes: %v, want NotFound", team, err)
 		}
+		wantCase(t, err, "restock_not_found")
 	}
 
 	if got := rnRows(t, db, r.GetId()); len(got) != 0 {
@@ -154,6 +156,7 @@ func TestRestockRequestNoteAdd_AnEmptyOrBlankNoteIsRefused(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("adding %q: %v, want InvalidArgument", blank, err)
 		}
+		wantCase(t, err, "restock_note_empty")
 	}
 
 	if got := rnRows(t, db, r.GetId()); len(got) != 0 {

@@ -209,6 +209,7 @@ func TestRestockRequestTagAdd_AnotherTeamsRestockIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d tags another team's restock: err = %v, want NotFound", team, err)
 		}
+		wantCase(t, err, "restock_not_found")
 
 		tagOn(t, db, raised.GetId(), tag)
 
@@ -216,6 +217,7 @@ func TestRestockRequestTagAdd_AnotherTeamsRestockIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d takes a tag off another team's restock: err = %v, want NotFound", team, err)
 		}
+		wantCase(t, err, "restock_not_found")
 
 		if n := tagRowsOf(t, db, raised.GetId()); n != 1 {
 			t.Fatalf("after team %d's refused calls the restock has %d tags, want the 1 laid", team, n)
@@ -231,11 +233,13 @@ func TestRestockRequestTagAdd_AnotherTeamsRestockIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown restock: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_not_found")
 
 	_, err = tgAdd(svc, tgSeller, arrSellingTeam, raised.GetId(), 999_999)
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_tag_not_found")
 }
 
 // A SYSTEM TAG IS NOT A TEAM'S TO MOVE: an admin's system tag and the app's problem tags are PermissionDenied through the

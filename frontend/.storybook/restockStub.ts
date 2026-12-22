@@ -27,10 +27,10 @@
 //   a-reference-in-use-stops-the-restock-form               Create, and an ongoing Update, refuse a resi or an Order ID
 //                                                           another restock of the team holds, not cancelled, letter
 //                                                           case and spaces aside — AlreadyExists with
-//                                                           RestockReferenceInUse, naming the holder (00048's indexes).
+//                                                           restock_reference_in_use, naming the holder (00048's indexes).
 //   a-restock-names-its-paying-account                      Create, and an ongoing Update that CHANGES the account,
 //                                                           refuse one that is not one of the team's active
-//                                                           accounts (activeAccountRefusal, the server's words).
+//                                                           accounts (inventoryAccountRefusal, the server's words).
 //   the-received-count-prototype-is-accepted                Koreksi Jumlah Terima: the receiving warehouse's Owner or
 //                                                           Admin (or Root, stamped) corrects an accepted restock —
 //                                                           receivedCountScenario.ts plays the server's rules; the
@@ -59,15 +59,15 @@ import {
   RestockNoteSide,
   RestockProblemType,
   RestockReference,
-  RestockReferenceInUseSchema,
   RestockRequestByIdsDataType,
   RestockRequestListDataType,
   RestockRequestService,
   RestockRequestStatus as S,
 } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { unitHpp } from "../src/features/restock/counting";
-import { activeAccountRefusal } from "./financialAccountStub";
+import { inventoryAccountRefusal } from "./financialAccountStub";
 import { racks } from "./fixtures";
+import { inventoryRefusal } from "./refusalStub";
 import {
   type ChangeFixture,
   type LineFixture,
@@ -377,16 +377,16 @@ function pageOf<R>(all: R[], page: PageReq) {
   };
 }
 
-const notFound = () => new ConnectError("restock request not found", Code.NotFound);
+const notFound = () => inventoryRefusal("restock request not found", Code.NotFound, { case: "restockNotFound", value: {} });
 const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
 
 // a-restock-names-its-paying-account, any-active-account-pays: the account must be one of the team's active ones — the
-// server's FailedPrecondition sentence, from the financial account stub's live table (so a story may archive one
-// mid-flight).
+// server's FailedPrecondition sentence and InventoryServiceError's account_not_active case, from the financial account
+// stub's live table (so a story may archive one mid-flight).
 function refuseAccount(teamId: bigint, accountId: bigint) {
-  const refused = activeAccountRefusal(teamId, accountId);
-  if (refused) throw precondition(refused);
+  const refused = inventoryAccountRefusal(teamId, accountId);
+  if (refused) throw refused;
 }
 
 // Either side may READ a restock; a third team reads NotFound.
@@ -599,7 +599,7 @@ function onceEach(items: LineIn[]) {
   const seen = new Set<string>();
   for (const it of items) {
     const key = it.productId.toString();
-    if (seen.has(key)) throw invalid("a product appears once per restock");
+    if (seen.has(key)) throw inventoryRefusal("a restock lists each product once", Code.InvalidArgument, { case: "restockProductTwice", value: {} });
     seen.add(key);
   }
 }
@@ -669,7 +669,7 @@ export function raiseTwinRestockForStory(teamId: bigint, refs: { receipt?: strin
 
 // a-reference-in-use-stops-the-restock-form, as inventory 00048's unique indexes keep it: each reference on its own,
 // against the team's other restocks that are not cancelled, letter case and the spaces around it aside; an empty one
-// holds nothing. The server's AlreadyExists and its RestockReferenceInUse detail, naming each holder.
+// holds nothing. The server's AlreadyExists and InventoryServiceError's restock_reference_in_use case, naming each holder.
 function refuseHeldReferences(teamId: bigint, exceptId: bigint, receipt: string, invoiceRefId: string) {
   const bare = (v: string) => v.replace(/^ +| +$/g, "").toLowerCase();
   const holderOf = (pick: (r: RestockFixture) => string, value: string) =>
@@ -688,18 +688,15 @@ function refuseHeldReferences(teamId: bigint, exceptId: bigint, receipt: string,
 
   const words = held.map((h) => `the ${h.word} is already on restock #${h.holder!.id} (${S[h.holder!.status].toLowerCase()})`);
 
-  throw new ConnectError(
+  throw inventoryRefusal(
     `a resi or an Order ID of this restock is already on another restock of this team: ${words.join("; ")}`,
     Code.AlreadyExists,
-    undefined,
-    [
-      {
-        desc: RestockReferenceInUseSchema,
-        value: {
-          held: held.map((h) => ({ reference: h.reference, holderId: h.holder!.id, holderStatus: h.holder!.status })),
-        },
+    {
+      case: "restockReferenceInUse",
+      value: {
+        held: held.map((h) => ({ reference: h.reference, holderId: h.holder!.id, holderStatus: h.holder!.status })),
       },
-    ],
+    },
   );
 }
 
@@ -728,7 +725,7 @@ function correctRestock(
   req: { reason: string; lines: { itemId: bigint; expectedReceivedCount: bigint; receivedCount: bigint; placementId: bigint }[] },
 ) {
   if (r.status !== S.ACCEPTED) {
-    throw precondition(`only an accepted stock-in's received count is corrected: this restock is ${S[r.status].toLowerCase()}`);
+    throw inventoryRefusal(`only an accepted stock-in's received count is corrected: this restock is ${S[r.status].toLowerCase()}`, Code.FailedPrecondition, { case: "countNotAccepted", value: { restockStatus: r.status } });
   }
 
   const made = postCorrection(
@@ -1030,7 +1027,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       return { request: toWire(r, true, req.teamId) };
     }
 
-    if (r.status !== S.ARRIVED) throw precondition("restock request is not ongoing");
+    if (r.status !== S.ARRIVED) throw inventoryRefusal("restock request is not ongoing", Code.FailedPrecondition, { case: "restockNotOngoing", value: {} });
 
     // ARRIVED: the parcel and its payment are closed; only the lines move.
     const headerChanged =
@@ -1041,16 +1038,23 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       req.invoiceRefId !== r.invoiceRefId ||
       req.financeAccountId !== r.financeAccountId ||
       req.shipmentCost !== r.shipmentCost;
-    if (headerChanged) throw precondition("only the lines can change once the box has arrived");
+    if (headerChanged) {
+      throw inventoryRefusal("the box has arrived — only its lines can change", Code.FailedPrecondition, { case: "restockArrivedLinesOnly", value: {} });
+    }
 
     const changes = editChanges(r, req);
     const next: LineFixture[] = [];
 
     for (const existing of r.items) {
       const incoming = req.items.find((it) => it.productId === existing.productId);
-      if (!incoming) throw precondition("a line cannot be removed once the box has arrived — it is written as missing");
+      if (!incoming) {
+        throw inventoryRefusal("the box has arrived — a line can be added, not removed", Code.FailedPrecondition, { case: "restockLineRemoved", value: {} });
+      }
       if (incoming.supplierId !== existing.supplierId || incoming.supplierChannelId !== existing.supplierChannelId) {
-        throw precondition("a line's store cannot change once the box has arrived");
+        throw inventoryRefusal("the box has arrived — a stored line keeps its supplier and store", Code.FailedPrecondition, {
+          case: "restockArrivedSupplierLocked",
+          value: {},
+        });
       }
       next.push({ ...existing, count: incoming.count, total: incoming.total, note: incoming.note });
     }
@@ -1086,7 +1090,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       throw precondition(message);
     }
     const note = req.note.trim();
-    if (note === "") throw invalid("the note is empty");
+    if (note === "") throw inventoryRefusal("the note is empty", Code.InvalidArgument, { case: "restockNoteEmpty", value: {} });
     if ([...req.note].length > 1000) throw invalid("note: value length must be at most 1000 characters");
     const r = visible(req.teamId, req.requestId);
     const side = r.requestingTeamId === req.teamId ? RestockNoteSide.SELLING : RestockNoteSide.WAREHOUSE;
@@ -1142,7 +1146,12 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockRequestArrive(req) {
     const r = comingTo(req.teamId, req.requestId);
-    if (r.status !== S.ONGOING && r.status !== S.LOST) throw precondition("only an ongoing or lost restock can be set arrived");
+    if (r.status !== S.ONGOING && r.status !== S.LOST) {
+      throw inventoryRefusal("only a restock on its way, or given up as lost, can be set arrived", Code.FailedPrecondition, {
+        case: "restockNotArrivable",
+        value: {},
+      });
+    }
     // THE COURIER'S CHARGE NOTED AT THE DOOR, as the server keeps it (the-courier-charge-is-noted-at-tiba-and-final-at-terima):
     // Terima's rules — its note optional (the-couriers-charge-note-is-optional), the slip only with a charge. A story may
     // call the stub with a plain object, so an absent field reads as none.
@@ -1164,31 +1173,31 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
   restockRequestAccept(req) {
     const r = comingTo(req.teamId, req.requestId);
     if (r.status !== S.ONGOING && r.status !== S.ARRIVED) {
-      throw precondition("restock request can only be accepted while ongoing or arrived");
+      throw inventoryRefusal("restock request can only be accepted while ongoing or arrived", Code.FailedPrecondition, { case: "restockNotAcceptable", value: {} });
     }
     // What the courier's charge was for is optional (the-couriers-charge-note-is-optional) — never refused.
 
     const counted = new Map(req.lines.map((l) => [l.itemId.toString(), l]));
     if (counted.size !== req.lines.length || counted.size !== r.items.length) {
-      throw invalid("every line of the request must be counted exactly once");
+      throw inventoryRefusal("every line of the request must be counted exactly once", Code.InvalidArgument, { case: "restockCountIncomplete", value: {} });
     }
 
     for (const l of r.items) {
       const c = counted.get(l.id.toString());
-      if (!c) throw invalid("every line of the request must be counted exactly once");
-      if (c.receivedCount > l.count) throw invalid("more arrived than ordered — ask the selling team to add them");
-      if (c.brokenCount > c.receivedCount) throw invalid("broken cannot be more than received");
+      if (!c) throw inventoryRefusal("every line of the request must be counted exactly once", Code.InvalidArgument, { case: "restockCountIncomplete", value: {} });
+      if (c.receivedCount > l.count) throw inventoryRefusal("more arrived than ordered — ask the selling team to add them", Code.InvalidArgument, { case: "restockOverCount", value: {} });
+      if (c.brokenCount > c.receivedCount) throw inventoryRefusal("broken cannot be more than received", Code.InvalidArgument, { case: "restockBrokenOverReceived", value: {} });
 
       const good = c.receivedCount - c.brokenCount;
       const placed = c.placements.reduce((s, p) => s + p.quantity, 0n);
-      if (good > 0n && c.placements.length === 0) throw invalid("a line with good units must say which placement they went to");
+      if (good > 0n && c.placements.length === 0) throw inventoryRefusal("a line with good units must say which placement they went to", Code.InvalidArgument, { case: "restockLineNoPlace", value: {} });
       // The expiry read off the box: a Jakarta day or nothing (the proto's pattern, then the handler's calendar check).
       // A story may call the stub with a plain object (no proto defaults), so an absent expiry is undefined as well as "".
-      if (c.expiresOn && !isCalendarDay(c.expiresOn)) throw invalid("the expiry is not a day on the calendar");
-      if (placed !== good) throw invalid("the placements must add up to the good units");
+      if (c.expiresOn && !isCalendarDay(c.expiresOn)) throw inventoryRefusal("the expiry is not a day on the calendar", Code.InvalidArgument, { case: "restockExpiryInvalid", value: { expiry: c.expiresOn } });
+      if (placed !== good) throw inventoryRefusal("the placements must add up to the good units", Code.InvalidArgument, { case: "restockPlacementMismatch", value: {} });
       for (const p of c.placements) {
         if (!racks.some((rack) => rack.id === p.placementId && rack.warehouseId === r.warehouseId)) {
-          throw new ConnectError("rack not found", Code.NotFound);
+          throw inventoryRefusal("rack not found", Code.NotFound, { case: "rackNotFound", value: {} });
         }
       }
     }
@@ -1250,7 +1259,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockRequestMarkLost(req) {
     const r = raisedBy(req.teamId, req.requestId);
-    if (r.status !== S.ONGOING) throw precondition("only an ongoing restock can be marked lost");
+    if (r.status !== S.ONGOING) throw inventoryRefusal("restock request is not ongoing", Code.FailedPrecondition, { case: "restockNotOngoing", value: {} });
 
     r.status = S.LOST;
     r.lostByUserId = SELF_ID;
@@ -1262,7 +1271,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockRequestCancel(req) {
     const r = raisedBy(req.teamId, req.requestId);
-    if (r.status !== S.ONGOING) throw precondition("restock request is not ongoing");
+    if (r.status !== S.ONGOING) throw inventoryRefusal("restock request is not ongoing", Code.FailedPrecondition, { case: "restockNotOngoing", value: {} });
 
     r.status = S.CANCELLED;
     r.cancelledByUserId = SELF_ID;
@@ -1274,7 +1283,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockRequestLabels(req) {
     const r = comingTo(req.teamId, req.requestId);
-    if (r.status !== S.ACCEPTED) throw precondition("restock request is not accepted");
+    if (r.status !== S.ACCEPTED) throw inventoryRefusal("restock request is not accepted", Code.FailedPrecondition, { case: "restockNotAccepted", value: {} });
 
     return { restockId: r.id, ...labelSetOf(r) };
   },
@@ -1342,7 +1351,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockReceiptPhoto(req) {
     const r = comingTo(req.teamId, req.requestId);
-    if (!r.receiptFile) throw precondition("this restock has no label photo");
+    if (!r.receiptFile) throw inventoryRefusal("this restock has no label photo", Code.FailedPrecondition, { case: "restockNoLabelPhoto", value: {} });
 
     return {
       url: `https://example.invalid/restock-photo/${r.receiptFile}`,

@@ -239,5 +239,7 @@ func TestOrderSettlementAwaitingAsOf_RefusesANonDay(t *testing.T) {
 		if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeInvalidArgument {
 			t.Fatalf("day %q: err = %v, want InvalidArgument", day, err)
 		}
+
+		wantRefusal(t, err, "bad_date")
 	}
 }

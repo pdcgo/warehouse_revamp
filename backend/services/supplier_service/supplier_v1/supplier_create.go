@@ -24,7 +24,7 @@ func (s *Service) SupplierCreate(
 	}
 
 	if !selling {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errNotSelling)
+		return nil, notSellingTeam()
 	}
 
 	supplier := &supplier_service_models.Supplier{

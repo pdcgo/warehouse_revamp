@@ -162,7 +162,7 @@ sequenceDiagram
 | | |
 | --- | --- |
 | which rows ask | every shop row — imported or by hand — asks whether the shop is the team's; only an IMPORTED one takes the primary CS as its `user_id` (a row by hand counts for its actor). An order row asks nothing: its shop comes from the order, which its own service checked |
-| not the team's shop | another team's or an unknown shop is **NotFound** *"shop #N is not one of this team's shops"* — the same words for both, so the answer confirms no id. When the account already exists under another team, NotFound still wins over PermissionDenied |
+| not the team's shop | another team's or an unknown shop is **NotFound** *"shop #N is not one of this team's shops"* (`SettlementServiceError.shop_not_the_teams`, which carries no id) — the same words for both, so the answer confirms no id. When the account already exists under another team, NotFound still wins over PermissionDenied |
 | when | ⚠ **before** the transaction — never while the shop's account row is locked `FOR UPDATE`, or every post on the shop waits on the network |
 | how | `ShopPrimary`, an interface settlement owns; the composition root answers it with a Connect client to `ShopAccessCheck` that forwards the caller's token (`san_auth.ForwardBearer`). A client, not the handler in-process: the shop lives in `selling_service`, which calls settlement on every placed order, so holding it would be a cycle — and the shop moving to its own service (the-shop-gets-its-own-service) changes only the adapter |
 | a failed ask | a NEW row is **refused**, with the ask's reason — never a quiet fallback to the actor, which would count the row for the wrong person for good. ⚠ The failure is **held** until the transaction's idempotency check, so a RETRY of a stored row is answered from the ledger whatever the shop says: the retry this RPC absorbs, and the re-post that republishes a lost event, never depend on the shop being up |
@@ -210,11 +210,16 @@ logged and never fails the post; re-posting the same `unique_id` republishes it.
 
 | code | when |
 | --- | --- |
-| `NotFound` | a shop row naming another team's shop or one that never existed — *"shop #N is not one of this team's shops"*, nothing written (2026-11-18) |
+| `NotFound` | a shop row naming another team's shop or one that never existed — *"shop #N is not one of this team's shops"* (`shop_not_the_teams`), nothing written (2026-11-18) |
 | `PermissionDenied` | a new `initial_total` from a selling admin · a cancel from a non-`order` source · the order account belongs to another team · a shop account another team opened before the shop was asked (not re-homed) |
-| `FailedPrecondition` | a second live sale · a cancel exceeding the live sale · `CancelSale` with nothing live (`ErrNothingToCancel`) · a reversal of a row already reversed |
-| `InvalidArgument` | a `change` that is NaN or infinite · unknown type or source · a bad date · a NEW row naming a shop that disagrees with the account (a retry of a row already written is answered first; an ORDER EVENT naming a shop the order was in before a recorded fix posts under the account's shop instead — see *A late order event lands on the moved account* and *A fix that comes before the account is kept*) · `reverses_id` naming nothing on this account · a reversal that is not the reversed row's type and opposite amount · a sale with no order · a `system_adjustment` on an order · a `unique_id` already used on another account |
+| `FailedPrecondition` | a second live sale (`sale_already_open`) · a cancel exceeding the live sale (`cancel_exceeds_sale`) · `CancelSale` with nothing live (`ErrNothingToCancel`, `nothing_to_cancel`) · a reversal of a row already reversed (`already_reversed`) · an imported shop row on a shop with no primary CS (`no_primary_cs`) |
+| `InvalidArgument` | a `change` that is NaN or infinite (`change_not_finite`) · unknown type or source (`unknown_settlement_type`, `unknown_source_type`) · a bad date (`bad_date`) · a NEW row naming a shop that disagrees with the account (`wrong_shop`; a retry of a row already written is answered first; an ORDER EVENT naming a shop the order was in before a recorded fix posts under the account's shop instead — see *A late order event lands on the moved account* and *A fix that comes before the account is kept*) · `reverses_id` naming nothing on this account (`reverses_unknown`) · a reversal that is not the reversed row's type and opposite amount (`reversal_not_opposite`) · a sale with no order (`initial_needs_order`) · a `deduction` with no order (`deduction_needs_order`) · a `system_adjustment` or a `withdrawal` on an order (`adjustment_is_shop_wide`, `withdrawal_is_shop_wide`) · a `unique_id` already used on another account (`unique_id_taken`) |
 | `Internal` | the database |
+
+Every refusal above — all but `PermissionDenied` and `Internal` — is typed: its English sentence as the message and
+ONE `SettlementServiceError` case as the error's detail, the case named in brackets
+([settlement_error.proto](../../../proto/warehouse/settlement/v1/settlement_error.proto),
+[each-service-declares-its-refusals-as-one-error-oneof](../../technical/architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof)).
 
 ---
 
@@ -453,11 +458,11 @@ sequenceDiagram
 
 | refused when | |
 | --- | --- |
-| the window cannot be read | a guard that guesses deletes days nothing can rebuild — [the-replay-is-bounded-by-the-subscription-retention](../../business/settlement/context_decision.md#the-replay-is-bounded-by-the-subscription-retention) |
-| the window is zero | a seek would deliver nothing, and the replay would only delete. The local Pub/Sub emulator always lands here: it reports no topic retention |
-| `start_date` is older than the window | older damage is repaired with a `system_adjustment` |
-| the lock is already held | another replay, under a minute old — past that it is a dead replay's and is taken over ([a-dead-replays-lock-expires-after-a-minute](../../business/settlement/meta_context_decision.md#a-dead-replays-lock-expires-after-a-minute)) |
-| the broker cannot seek | the local Pub/Sub emulator answers a seek with *Unimplemented* on an ordered subscription — every fold's is — so a cleared range would never come back. The broker learns it ONCE, by a probe seek to now, and keeps the answer; it is asked last, under the lock, right before the delete, because a seek to now is a real seek on a broker that can seek — the replay's own seek to `start_date` follows at once, and the two together are that seek alone (backlog #341, [the-replay-seeks-the-broker](../../business/settlement/context_decision.md#the-replay-seeks-the-broker)) |
+| the window cannot be read (`retention_unreadable`) | a guard that guesses deletes days nothing can rebuild — [the-replay-is-bounded-by-the-subscription-retention](../../business/settlement/context_decision.md#the-replay-is-bounded-by-the-subscription-retention) |
+| the window is zero (`retention_empty`) | a seek would deliver nothing, and the replay would only delete. The local Pub/Sub emulator always lands here: it reports no topic retention |
+| `start_date` is older than the window (`outside_retention`, naming the earliest day and the start) | older damage is repaired with a `system_adjustment` |
+| the lock is already held (`replay_lock_held`; a lock value it cannot read: `event_lock_unreadable`) | another replay, under a minute old — past that it is a dead replay's and is taken over ([a-dead-replays-lock-expires-after-a-minute](../../business/settlement/meta_context_decision.md#a-dead-replays-lock-expires-after-a-minute)) |
+| the broker cannot seek (`broker_cannot_seek`) | the local Pub/Sub emulator answers a seek with *Unimplemented* on an ordered subscription — every fold's is — so a cleared range would never come back. The broker learns it ONCE, by a probe seek to now, and keeps the answer; it is asked last, under the lock, right before the delete, because a seek to now is a real seek on a broker that can seek — the replay's own seek to `start_date` follows at once, and the two together are that seek alone (backlog #341, [the-replay-seeks-the-broker](../../business/settlement/context_decision.md#the-replay-seeks-the-broker)) |
 
 ⚠ **"started", never "done"** — the seek is asynchronous. ⚠ The state tables are not in the delete: they
 are derived from the newest daily row on every fold, so each redelivered event re-derives them. The one exception is
@@ -490,7 +495,7 @@ page.
   **left out of both sums** — its balance is payout with nothing to measure against. `total_unrecorded`
   counts it.
 - `order_id` breaks ties, so equal rows keep one order across pages. `OrderSettlementDetail` returns the log **oldest first and unpaginated** — it grows with one order's
-activity — and an order with no account is **`NotFound`**, never a zeroed row.
+activity — and an order with no account is **`NotFound`** (`SettlementServiceError.no_account`), never a zeroed row.
 
 ### The tab row — `filter.tab` (2026-12-01, #212)
 
@@ -667,7 +672,7 @@ so the ranking and the numbers beside it cannot disagree, and `received` is Σ t
 
 | error | when |
 | --- | --- |
-| `InvalidArgument` | a shop and a person in one request · a metric or field this service does not serve, or a field that cannot sort · a filter or group a metric does not list · a missing date range · a period key that is not its period's first day · a time-group search over the span cap |
+| `InvalidArgument` | a shop and a person in one request (`SettlementServiceError.shop_and_person`; the rest are the generated reads' `san_metric` refusals) · a metric or field this service does not serve, or a field that cannot sort · a filter or group a metric does not list · a missing date range · a period key that is not its period's first day · a time-group search over the span cap |
 
 ✅ **Not heavy since 2026-11-05** — the position is ONE running sum (`timeBase`: `carried` once, `days` once,
 `SUM(change) OVER (ORDER BY day)`; `idBase`: one hash aggregate per key), the shape financial_account's series took
@@ -694,7 +699,7 @@ pays out — Order C: Penjualan 100.000, Biaya marketplace 12.000).
 | scope | the team's own rows (`shop_settlement_daily_reports_team_day_idx`); the root team holds no order, so its own reads 0 |
 | roles | MetricData's — Root, Administrator, a selling team's owner, admin, CS; a read (`NO_SIDE_EFFECTS`) |
 | the window | both ends inclusive, any length — one number bounded by the team's report rows (one per shop and day), so the report asks it ONCE for Laba ditahan's seven-year window, where the metric is chunked by year |
-| errors | `InvalidArgument` — a day that is not one (checked by the handler: an in-process call has no validator), a `to` before `from` |
+| errors | `InvalidArgument` — a day that is not one (`bad_date`, checked by the handler: an in-process call has no validator), a `to` before `from` (`window_backwards`) |
 
 Cost: one index aggregate — [audit](../../../audits/services/settlement_service/performances/SettlementDeductionTotal.md).
 

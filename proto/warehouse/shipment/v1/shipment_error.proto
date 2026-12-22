@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package warehouse.shipment.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/shipment/v1;shipmentv1";
+
+// HOW shipment_service REFUSES — ShipmentChannelService, ShipmentTrackingService and ReceiptService alike
+// (each-service-declares-its-refusals-as-one-error-oneof, docs/technical/architecture/context_decision.md; the how-to:
+// docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one ShipmentServiceError as the error's
+// detail, set by shipment_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.shipment.<case>` (frontend/src/api/serviceError/shipment.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses.
+message ShipmentServiceError {
+  oneof err {
+    ChannelNotFoundError channel_not_found = 1;
+    CodeExistsError code_exists = 2;
+    CodeOfDeletedChannelError code_of_deleted_channel = 3;
+    DuplicateCodeError duplicate_code = 4;
+    BiteshipCodeMalformedError biteship_code_malformed = 5;
+    TrackingUrlNotHttpsError tracking_url_not_https = 6;
+    TrackingUrlNoResiError tracking_url_no_resi = 7;
+    TrackingUrlNotWebAddressError tracking_url_not_web_address = 8;
+    ResiMalformedError resi_malformed = 9;
+    ChecksBusyError checks_busy = 10;
+  }
+}
+
+// NotFound — the shipment channel asked for was never there.
+message ChannelNotFoundError {}
+
+// AlreadyExists — ShipmentChannelCreate: a live channel already has the code.
+message CodeExistsError {
+  string code = 1;
+}
+
+// AlreadyExists — ShipmentChannelCreate: a deleted channel has the code — restore it instead.
+message CodeOfDeletedChannelError {
+  string code = 1;
+}
+
+// AlreadyExists — a write raced another to the same code, and the unique index refused it.
+message DuplicateCodeError {}
+
+// InvalidArgument — the Biteship courier code is not lower-case letters, digits or _, up to 50.
+message BiteshipCodeMalformedError {}
+
+// InvalidArgument — the tracking link does not start with https://.
+message TrackingUrlNotHttpsError {}
+
+// InvalidArgument — the tracking link holds no {resi}.
+message TrackingUrlNoResiError {}
+
+// InvalidArgument — the tracking link is not a web address (a space, no host).
+message TrackingUrlNotWebAddressError {}
+
+// InvalidArgument — ShipmentTrackingGet: the resi is not 1 to 100 characters.
+message ResiMalformedError {}
+
+// ResourceExhausted — ReceiptCheck: every label-check slot is taken — try again in a moment.
+message ChecksBusyError {
+  // How many label checks run at once (all of them busy).
+  uint32 running = 1;
+}

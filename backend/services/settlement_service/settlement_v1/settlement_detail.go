@@ -36,7 +36,7 @@ func (s *Service) OrderSettlementDetail(
 	// different statement from "settled to zero" — and the screens must say so rather than render a
 	// zero row that reads as a completed settlement.
 	if state.OrderID == 0 {
-		return nil, errNoAccount
+		return nil, noAccount()
 	}
 
 	// The scope proves the caller belongs to the team it named; this proves the ACCOUNT does. Without

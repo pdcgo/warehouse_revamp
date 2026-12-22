@@ -136,7 +136,7 @@ it was sent as the whole number 100.000 before). The IsWhole test is a check on 
 | --- | --- | --- |
 | `UploadedFileList` | the guideline List — `ids`, `GENERAL` (name = the statement's range) and `FILE` slices, paged; newest first, or by `period_to` | the team's rows only; the status filter draws RUNNING and INTERRUPTED on the same two-minute line |
 | `UploadedFileByIds` | the guideline ByIds — id → its slices | another team's file is absent |
-| `UploadedFileLineList` | the guideline List over one file's lines, filtered by outcomes AND reasons — the file page asks HELD, SKIPPED, and POSTED + NO_ORDER | another team's file is `NotFound` |
+| `UploadedFileLineList` | the guideline List over one file's lines, filtered by outcomes AND reasons — the file page asks HELD, SKIPPED, and POSTED + NO_ORDER | another team's file is `NotFound` (`SettlementImporterServiceError.uploaded_file_not_found`) |
 
 ### The statement a ledger row came from — `StatementLinesBySettlementLogIds` (in-process, 2026-11-07)
 
@@ -199,7 +199,7 @@ sequenceDiagram
   participant L as settlement_service
   P->>I: ShopeeWalletSync(team, shop, up to 200 transactions)
   I->>S: ShopAccessCheck — access, Shopee, a primary CS
-  S-->>I: refused → NotFound / PermissionDenied / FailedPrecondition, nothing recorded
+  S-->>I: refused → NotFound (shop_not_in_team) / PermissionDenied / FailedPrecondition (shop_wrong_marketplace, shop_no_primary_cs), nothing recorded
   I->>I: the shop's FILE line — newest occurred_at of its Shopee file lines posted or existing
   I->>O: OrderByExternalRefs(every order_sn, once)
   I->>I: uploaded_files row, kind extension, running
@@ -284,9 +284,9 @@ sequenceDiagram
   participant O as selling_service
   participant L as settlement_service
   P->>I: TiktokStatementSync(team, shop, up to 200 settled rows)
-  I->>I: a row not settled, or an order without its commission → InvalidArgument, nothing recorded
+  I->>I: a row not settled, or an order without its commission → InvalidArgument (row_not_settled, row_without_commission), nothing recorded
   I->>S: ShopAccessCheck — access, TikTok, a primary CS
-  S-->>I: refused → NotFound / PermissionDenied / FailedPrecondition, nothing recorded
+  S-->>I: refused → NotFound (shop_not_in_team) / PermissionDenied / FailedPrecondition (shop_wrong_marketplace, shop_no_primary_cs), nothing recorded
   I->>I: the shop's FILE line — newest occurred_at of its TikTok Order details file lines posted or existing
   I->>O: OrderByExternalRefs(every order_id, once)
   loop each row

@@ -39,7 +39,7 @@ sequenceDiagram
   recovers *which* document to promote without trusting a client-supplied id, and it can't be forged
   without the server secret. Verified in constant time.
 - **`GetDownloadUrl` is team-scoped** — the `team_id = ?` clause means another team's document reads
-  as `NotFound`, closing a cross-team read gap. Public resource types (e.g. profile pictures) get a
+  as `NotFound` (`DocumentServiceError.document_not_found`), closing a cross-team read gap. Public resource types (e.g. profile pictures) get a
   stable URL; private ones get a fresh short-lived signed URL each call.
 - **Image uploads get a thumbnail** generated on confirm — decoded, scaled so its longest side is
   ≤256px, re-encoded as JPEG, and stored beside the asset. `thumbnail_url` (public types) lets the
@@ -60,7 +60,8 @@ sequenceDiagram
   raised from 10 MiB on 2026-10-23). `docstore.DefaultMaxSizeBytes`, checked twice: `RequestUpload` on the size the
   client DECLARES (`InvalidArgument` before a byte is sent), and `ConfirmUpload` on the bytes that LANDED (`Stat`), so a
   file larger than it claimed is still refused. Both points ask one function, `maxSizeFor(type)`, and the refusal names
-  the type's own cap. The owner raised it for an order's file, and a payment proof, a product image, a profile picture
+  the type's own cap (`DocumentServiceError.file_too_large` declared, `.uploaded_file_too_large` landed — each carrying
+  the cap). The owner raised it for an order's file, and a payment proof, a product image, a profile picture
   and an order export got the same 15 MiB (a settlement statement stays at 10 MB, held by the importer's own `max_len`
   before it gets here). The exceptions are an app's: `app_file`, `docstore.AppFileMaxSizeBytes`, **50 MiB** (an extension's
   .zip, [root-publishes-apps-and-the-teams-download-them](../../business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them)),
@@ -123,8 +124,8 @@ same check: `LabelFiles(ctx, refs)` reads the BYTES of the asked labels — one 
 `order_receipt`), each row kept only when it is the named owner's, then one store read per file (capped at the upload
 limit; a row whose file is gone comes back with no content, which selling reports as *the file can't be read*) — and
 `StoreOrderLabels(ctx, team, filename, pdf)` writes the merged PDF straight to the asset prefix and an ACTIVE private
-`order_labels` row of the warehouse (`00011`), then signs its link. `RequestUpload` refuses `ORDER_LABELS`: only the
-order service makes one. Code: `label_files.go`, `order_labels_store.go`.
+`order_labels` row of the warehouse (`00011`), then signs its link. `RequestUpload` refuses `ORDER_LABELS`
+(`DocumentServiceError.order_labels_not_uploaded`): only the order service makes one. Code: `label_files.go`, `order_labels_store.go`.
 
 ## AppFile — the app files' door (not an RPC)
 
@@ -180,9 +181,9 @@ app service copies it onto the app. It reuses the app files' gate and seams rath
 | | |
 | --- | --- |
 | who uploads | the same gate as `APP_FILE` (`requireAppFileUploader`): `RequestUpload(team_id = 1, APP_ICON)` by **Root** only — the root team's Administrator, Root acting in another team and every team's own roles are refused (`PermissionDenied`), nothing written |
-| the types | a PNG, JPEG or WebP (`requireContentType`): the type the browser DECLARES at `RequestUpload` (`image/png`, `image/jpeg`, `image/webp`, any case, parameters ignored), and the bytes that LANDED at `ConfirmUpload` — its first 512 bytes sniffed with `http.DetectContentType` — else `InvalidArgument`, the row left pending. Every other type takes any content type |
+| the types | a PNG, JPEG or WebP (`requireContentType`): the type the browser DECLARES at `RequestUpload` (`image/png`, `image/jpeg`, `image/webp`, any case, parameters ignored), and the bytes that LANDED at `ConfirmUpload` — its first 512 bytes sniffed with `http.DetectContentType` — else `InvalidArgument` (`DocumentServiceError.app_icon_wrong_type`), the row left pending. Every other type takes any content type |
 | the cap | **1 MiB** (`docstore.AppIconMaxSizeBytes`) at both points, through `maxSizeFor` |
-| `AppIcon(ctx, documentID) (AppIconInfo{PublicURL, MimeType, SizeBytes}, error)` | what the icon is, for the app service to check it before it sets it: an ACTIVE document of team 1 of type `app_icon`. A typed answer otherwise — `NotFound` wrapping `ErrAppIconNotFound` (a pending upload, another team's, an id nothing holds) or `InvalidArgument` wrapping `ErrNotAnAppIcon` (a confirmed document of another type — an app's version file); the app service answers either INVALID_ARGUMENT |
+| `AppIcon(ctx, documentID) (AppIconInfo{PublicURL, MimeType, SizeBytes}, error)` | what the icon is, for the app service to check it before it sets it: an ACTIVE document of team 1 of type `app_icon`. A typed answer otherwise — `NotFound` wrapping `ErrAppIconNotFound` (`DocumentServiceError.app_icon_not_found`; a pending upload, another team's, an id nothing holds) or `InvalidArgument` wrapping `ErrNotAnAppIcon` (`.not_an_app_icon`; a confirmed document of another type — an app's version file); the app service answers either INVALID_ARGUMENT |
 | `AppIconDelete(ctx, documentIDs...) error` | `AppFileDelete` GENERALISED, not copied — both call `deleteRootTeamFiles(type, ids)`: only rows of THAT type in team 1 (an icon delete never takes an app file, nor the reverse), every stored key and a thumbnail, files first, then share rows and the row; idempotent; no lock across a store call |
 | never swept | the sweep's literal type list leaves `app_icon` out (`TestSweepGeneratedFiles_NeverTakesAnAppIcon`) |
 

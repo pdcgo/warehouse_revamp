@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
@@ -78,8 +78,13 @@ func requireCustomShipmentStatus(
 		}
 	}
 
-	return fmt.Errorf("%w: a custom shipment is %s only while %v, and this one is %s", errCustomShipmentWrongStatus,
-		action, allowed, cs.Status)
+	facts := &inventoryv1.CustomShipmentWrongStatusError{Status: customShipmentStatusToProto(cs.Status)}
+	for _, s := range allowed {
+		facts.Allowed = append(facts.Allowed, customShipmentStatusToProto(s))
+	}
+
+	return withFacts(fmt.Errorf("%w: a custom shipment is %s only while %v, and this one is %s", errCustomShipmentWrongStatus,
+		action, allowed, cs.Status), facts)
 }
 
 // customShipmentActorColumns is where each status keeps who moved the parcel there, and when.
@@ -152,19 +157,27 @@ func customShipmentCostText(oldCost, newCost float64) string {
 // knows (NotFound, a count's lock, an inactive account).
 func customShipmentMoveErr(err error) error {
 	switch {
-	case errors.Is(err, errCustomShipmentWrongStatus),
-		errors.Is(err, errCustomShipmentTeamPaysNot),
-		errors.Is(err, inventory_mutations.ErrNotARequestedParcelSample):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errCustomShipmentCostNeeded),
-		errors.Is(err, errCustomShipmentCostRefused),
-		// A goods-missing note naming what the parcel does not hold (CustomShipmentMissingReport).
-		errors.Is(err, errCustomShipmentMissingLineUnknown),
-		errors.Is(err, errCustomShipmentMissingLineTwice),
-		errors.Is(err, errCustomShipmentMissingRack),
-		errors.Is(err, errCustomShipmentMissingReshipRack),
-		errors.Is(err, errCustomShipmentMissingTooMany):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, errCustomShipmentWrongStatus):
+		return customShipmentWrongStatus(err)
+	case errors.Is(err, errCustomShipmentTeamPaysNot):
+		return customShipmentTeamPaysNot(err)
+	case errors.Is(err, inventory_mutations.ErrNotARequestedParcelSample):
+		return notARequestedParcelSample(err)
+	case errors.Is(err, errCustomShipmentCostNeeded):
+		return customShipmentCostNeeded(err)
+	case errors.Is(err, errCustomShipmentCostRefused):
+		return customShipmentCostRefused(err)
+	// A goods-missing note naming what the parcel does not hold (CustomShipmentMissingReport).
+	case errors.Is(err, errCustomShipmentMissingLineUnknown):
+		return missingLineUnknown(err)
+	case errors.Is(err, errCustomShipmentMissingLineTwice):
+		return missingLineTwice(err)
+	case errors.Is(err, errCustomShipmentMissingRack):
+		return missingRack(err)
+	case errors.Is(err, errCustomShipmentMissingReshipRack):
+		return missingReshipRack(err)
+	case errors.Is(err, errCustomShipmentMissingTooMany):
+		return missingTooMany(err)
 	default:
 		return customShipmentErr(err)
 	}

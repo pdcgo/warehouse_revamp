@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package warehouse.region.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/region/v1;regionv1";
+
+// HOW RegionService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one RegionServiceError as the error's
+// detail, set by region_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.region.<case>` (frontend/src/api/serviceError/region.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case.
+message RegionServiceError {
+  oneof err {
+    RegionNotFoundError region_not_found = 1;
+  }
+}
+
+// NotFound — the region code asked for is not a region (RegionResolve).
+message RegionNotFoundError {}

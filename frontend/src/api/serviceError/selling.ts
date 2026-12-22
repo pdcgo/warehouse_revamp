@@ -9,8 +9,9 @@ import { unhandledCase } from "./unhandledCase";
 // (proto/warehouse/selling/v1/selling_error.proto) — said from `serviceError.selling.*`. A sentence that names a product,
 // a team, a shop or a warehouse reads its name from the case, never its id; money is said as the app says money.
 //
-// Not here: a used order key and the take's own refusals still carry inventory's OrderTransactionRefusal (the order
-// form's takeRefusal.ts reads it), and a warehouse fee refusal is warehouse_service's, passed through as it came.
+// Not here: a used order key and the take's own refusals carry inventory's InventoryServiceError
+// (`orderTransactionRefused` — the order form's takeRefusal.ts reads it, inventory.ts says it elsewhere), and a warehouse
+// fee refusal is warehouse_service's, passed through as it came.
 
 /** The sentence for the SellingServiceError `err` carries, or undefined when it carries none. */
 export function sellingRefusal(err: ConnectError): string | undefined {

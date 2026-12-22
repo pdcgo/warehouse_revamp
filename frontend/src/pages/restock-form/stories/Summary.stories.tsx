@@ -114,9 +114,9 @@ export const ARefusedPayingAccountIsSaid: Story = {
     archiveAccountForStory(BCA_OPS);
     await userEvent.click(button);
 
-    await expect(await canvas.findByTestId("restock-create-error", {}, { timeout: 4000 })).toHaveTextContent(
-      "BCA Operasional is archived — it is not one of the team's active accounts",
-    );
+    const error = await canvas.findByTestId("restock-create-error", {}, { timeout: 4000 });
+    await expect(error).toHaveTextContent("BCA Operasional is archived — pick another of the team's active accounts.");
+    await expect(error).not.toHaveTextContent("is archived — it is not one of the team's active accounts");
     await expect(canvas.queryByTestId("at-restock-list")).toBeNull();
     await expect(canvas.getByTestId("submit-restock")).toBeInTheDocument();
   },

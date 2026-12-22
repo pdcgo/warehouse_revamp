@@ -31,8 +31,9 @@ const (
 // reader that does not know the case. A case carries the facts its sentence uses — a name beside an id when the sentence
 // names the thing, never a bare id.
 //
-// Not here: a used order key (AlreadyExists) and the take's own refusals still carry inventory's OrderTransactionRefusal
-// — the inventory sweep (#527) owns them; a warehouse fee refusal passes through as warehouse_service sent it.
+// Not here: a used order key (AlreadyExists) and the take's own refusals carry inventory's InventoryServiceError
+// (`order_transaction_refused`, a-used-key-reads-as-inventorys-refusal); a warehouse fee refusal passes through as
+// warehouse_service sent it.
 type SellingServiceError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Err:

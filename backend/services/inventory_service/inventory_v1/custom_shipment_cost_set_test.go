@@ -87,6 +87,7 @@ func TestCustomShipmentCostSet_EditsTheTeamsCostUntilTheHandover(t *testing.T) {
 
 	_, err = f.costSet(otMelati, id, wtAccount, 25000)
 	wantCode(t, err, connect.CodeFailedPrecondition, "a cost edit once handed over")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	f.db.First(&stored, id)
 	if stored.ShippingCost != 18000 || stored.CostRevision != 2 {
@@ -102,6 +103,7 @@ func TestCustomShipmentCostSet_OnlyTheOwningTeamOnlyWhenItPays(t *testing.T) {
 
 	_, err := f.costSet(otMelati, reship.GetId(), wtAccount, 10000)
 	wantCode(t, err, connect.CodeFailedPrecondition, "a cost edit when the warehouse pays")
+	wantCase(t, err, "custom_shipment_team_pays_not")
 
 	var stored models.CustomShipment
 	f.db.First(&stored, reship.GetId())
@@ -114,12 +116,15 @@ func TestCustomShipmentCostSet_OnlyTheOwningTeamOnlyWhenItPays(t *testing.T) {
 
 	_, err = f.costSet(wtA, sample.GetId(), wtAccount, 10000)
 	wantCode(t, err, connect.CodeNotFound, "a cost edit by the warehouse")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.costSet(otSinar, sample.GetId(), wtAccount, 10000)
 	wantCode(t, err, connect.CodeNotFound, "a cost edit by another team")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.costSet(otMelati, sample.GetId(), 0, 10000)
 	wantCode(t, err, connect.CodeInvalidArgument, "a cost edit naming no account")
+	wantCase(t, err, "custom_shipment_account_needed")
 
 	_, err = f.cancel(otMelati, sample.GetId())
 	if err != nil {
@@ -128,6 +133,7 @@ func TestCustomShipmentCostSet_OnlyTheOwningTeamOnlyWhenItPays(t *testing.T) {
 
 	_, err = f.costSet(otMelati, sample.GetId(), wtAccount, 10000)
 	wantCode(t, err, connect.CodeFailedPrecondition, "a cost edit once cancelled")
+	wantCase(t, err, "custom_shipment_wrong_status")
 }
 
 // A CHANGED account must be one of the team's active accounts, operational or not (as a transfer's shipping): an
@@ -144,6 +150,7 @@ func TestCustomShipmentCostSet_AChangedAccountMustBeActive(t *testing.T) {
 
 	_, err := f.costSet(otMelati, cs.GetId(), accountArchived, 20000)
 	wantCode(t, err, connect.CodeFailedPrecondition, "moved to an archived account")
+	wantCase(t, err, "account_not_active")
 
 	if !strings.Contains(err.Error(), "Mandiri Lama") {
 		t.Fatalf("refusal %q does not name the account", err)

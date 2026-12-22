@@ -127,7 +127,8 @@ export const SameRackTwiceIsOneLine: Story = {
 };
 
 // ALL OR NOTHING (a-move-is-all-or-nothing): somebody took two Gula a second before the click. The dialog allowed 5;
-// the server refuses the WHOLE move and names the product — Kopi did not move either.
+// the server refuses the WHOLE move and names the product — by its name (rack_short's product_name, #527), never its id
+// — and Kopi did not move either.
 export const RefusedWholeWhenALineChanged: Story = {
   name: "Refused whole",
   play: async () => {
@@ -140,7 +141,13 @@ export const RefusedWholeWhenALineChanged: Story = {
     rackStubScenario.raceBeforeNextWrite = { rackId: 41n, productId: 73n, onHand: 3n };
     await userEvent.click(screen.getByTestId("move-submit"));
 
-    await expect(await screen.findByTestId("move-error")).toHaveTextContent(/Gula Pasir 1kg: only 3 on A-01-1/);
+    await waitFor(() =>
+      expect(screen.getByTestId("move-error")).toHaveTextContent(
+        /The rack does not hold enough of Gula Pasir 1kg: 5 wanted, the rack holds 3\.$/,
+      ),
+    );
+    await expect(screen.getByTestId("move-error")).not.toHaveTextContent("product 73");
+    await expect(screen.getByTestId("move-error")).not.toHaveTextContent("only 3 on A-01-1");
     await expect(screen.getByTestId("move-goods-dialog")).toBeInTheDocument();
     await expect(rackShelf(41n, 71n)).toBe(12n);
     await expect(rackShelf(42n, 71n)).toBe(6n);

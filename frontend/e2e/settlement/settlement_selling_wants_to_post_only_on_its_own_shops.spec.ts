@@ -38,6 +38,18 @@ const UNKNOWN_SHOP = "987654321";
 
 const notTheTeams = (shop: string) => `shop #${shop} is not one of this team's shops`;
 
+// Since #530/#531 (each-service-declares-its-refusals-as-one-error-oneof) a refusal is TYPED: its code and the server's
+// English above stay as they were, and it carries ONE `warehouse.<pkg>.v1.<Service>Error` detail whose case — read from
+// the detail's protojson `debug` — says which refusal it is. The screen says the case's id/en sentence
+// (serviceError.<service>.<case>), never the server's English.
+function refusedAs(body: Record<string, any>, type: string, debug: Record<string, unknown>) {
+  const details = ((body.details ?? []) as { type?: string; debug?: unknown }[]).filter((d) => d.type === type);
+  expect(details, `one ${type} detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug).toEqual(debug);
+}
+const SETTLEMENT_ERROR = "warehouse.settlement.v1.SettlementServiceError";
+const EXPENSE_ERROR = "warehouse.expense.v1.ExpenseServiceError";
+
 /** Today, as a Jakarta day. */
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
@@ -165,12 +177,15 @@ test("Settlement: team A posting on team B's shop, or on a shop that never exist
   expect(claim.status).toBe(404);
   expect(claim.body.code).toBe("not_found");
   expect(claim.body.message).toBe(notTheTeams(state.shopB1));
+  refusedAs(claim.body, SETTLEMENT_ERROR, { shopNotTheTeams: {} });
 
   // The same words for a shop that does not exist — the answer confirms no id.
   const unknown = await call(page, POST, shopRow(state.teamA, UNKNOWN_SHOP, "unknown", 40_000));
   expect(unknown.status).toBe(404);
   expect(unknown.body.code).toBe("not_found");
   expect(unknown.body.message).toBe(notTheTeams(UNKNOWN_SHOP));
+  // …and the same case: the detail names no shop either.
+  refusedAs(unknown.body, SETTLEMENT_ERROR, { shopNotTheTeams: {} });
 
   // Nothing landed under team A.
   await page.goto("/settlement/shop-entries");
@@ -229,14 +244,16 @@ test("Expense: an ad naming another team's shop, or an unknown one, is NotFound 
   expect(other.status).toBe(404);
   expect(other.body.code).toBe("not_found");
   expect(other.body.message).toBe(notTheTeams(state.shopB1));
+  refusedAs(other.body, EXPENSE_ERROR, { shopNotFound: {} });
 
   const unknown = await call(page, EXPENSE, ad(UNKNOWN_SHOP));
   expect(unknown.status).toBe(404);
   expect(unknown.body.code).toBe("not_found");
   expect(unknown.body.message).toBe(notTheTeams(UNKNOWN_SHOP));
+  refusedAs(unknown.body, EXPENSE_ERROR, { shopNotFound: {} });
 
   // On the form: the picker offers only the team's shops, so the request is re-pointed at B1 on its way out — the
-  // server is the guard, and its sentence is what the person reads.
+  // server is the guard, and the case it answers is what the person reads.
   await page.goto("/expenses");
   await expect(page.getByTestId("expenses-empty")).toBeVisible();
 
@@ -260,7 +277,10 @@ test("Expense: an ad naming another team's shop, or an unknown one, is NotFound 
   await expect(page.getByTestId("submit-cost")).toBeEnabled();
   await page.getByTestId("submit-cost").click();
 
-  await expect(page.getByTestId("expense-form-error")).toHaveText(notTheTeams(state.shopB1));
+  // #530's *Breaks on purpose*: the dialog says ExpenseServiceError.shopNotFound's own sentence
+  // (serviceError.expense.shopNotFound), not the server's "shop #N is not one of this team's shops".
+  await expect(page.getByTestId("expense-form-error")).toHaveText("That shop is not one of your team's — pick another.");
+  await expect(page.getByTestId("expense-form-error")).not.toContainText("is not one of this team's shops");
   await page.unroute("**/warehouse.expense.v1.ExpenseService/ExpenseCreate");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();

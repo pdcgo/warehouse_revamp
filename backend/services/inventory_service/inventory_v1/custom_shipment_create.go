@@ -177,7 +177,7 @@ func (s *Service) createParcelSample(
 	for _, id := range ids {
 		fact, ok := facts[id]
 		if !ok || fact.TeamID != teamID {
-			return fmt.Errorf("%w: product %d", errCustomShipmentNotOwned, id)
+			return &inventory_mutations.NamedError{Err: fmt.Errorf("%w: product %d", errCustomShipmentNotOwned, id), ProductID: id}
 		}
 	}
 
@@ -293,7 +293,8 @@ func (s *Service) createReship(
 		}
 
 		if rr.Status != restockStatusAccepted {
-			return fmt.Errorf("%w: this restock is %s", errCustomShipmentNotReceived, rr.Status)
+			return withFacts(fmt.Errorf("%w: this restock is %s", errCustomShipmentNotReceived, rr.Status),
+				&inventoryv1.CustomShipmentNotReceivedError{RestockStatus: restockStatusFromText(rr.Status)})
 		}
 
 		if msg.GetWarehouseId() != 0 && msg.GetWarehouseId() != rr.WarehouseID {
@@ -425,7 +426,10 @@ func judgeReshipLines(
 	for i, w := range wanted {
 		item := byID[w.GetRestockItemId()]
 		if item == nil || (w.GetProductId() != 0 && w.GetProductId() != item.ProductID) {
-			return nil, 0, fmt.Errorf("%w: line %d", errCustomShipmentLineUnknown, w.GetRestockItemId())
+			return nil, 0, &inventory_mutations.NamedError{
+				Err:    fmt.Errorf("%w: line %d", errCustomShipmentLineUnknown, w.GetRestockItemId()),
+				LineID: w.GetRestockItemId(),
+			}
 		}
 
 		supplier := uint64(0)

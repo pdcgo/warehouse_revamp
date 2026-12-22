@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { spyOn } from "storybook/test";
 
+import { settlementImporterRefusal } from "../../../../../.storybook/refusalStub";
 import { settlementImporterClient } from "../../../../api/clients";
 import {
   TiktokStatementSyncOutcome,
@@ -206,7 +207,10 @@ async function answerSync(req: SyncAsk) {
   // As the server: an order row without its commission refuses the whole call.
   const bare = req.transactions.find((t) => t.tradeType === 1 && t.affiliateCommission === undefined);
   if (bare !== undefined) {
-    throw new ConnectError(`order row ${bare.statementDetailId} came without its affiliate_commission — nothing was synced`, Code.InvalidArgument);
+    throw settlementImporterRefusal(`order row ${bare.statementDetailId} came without its affiliate_commission — nothing was synced`, Code.InvalidArgument, {
+      case: "rowWithoutCommission",
+      value: { rowId: bare.statementDetailId },
+    });
   }
 
   const results = req.transactions.map((t) => {

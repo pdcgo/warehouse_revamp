@@ -55,7 +55,7 @@ func PostSample(tx *gorm.DB, s Sample) ([]models.InventoryTransaction, error) {
 
 	for _, id := range ids {
 		if _, ok := owner[id]; !ok {
-			return nil, fmt.Errorf("%w: product %d", ErrNotOnTheRack, id)
+			return nil, &NamedError{Err: fmt.Errorf("%w: product %d", ErrNotOnTheRack, id), ProductID: id}
 		}
 	}
 

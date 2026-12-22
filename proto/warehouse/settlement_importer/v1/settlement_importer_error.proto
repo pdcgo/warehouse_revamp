@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package warehouse.settlement_importer.v1;
+
+import "warehouse/marketplace/v1/marketplace.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1;settlement_importerv1";
+
+// HOW SettlementImporterService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one SettlementImporterServiceError as the
+// error's detail, set by settlement_importer_v1/refusals.go — one helper per case. The frontend says the case in id / en
+// from `serviceError.settlementImporter.<case>` (frontend/src/api/serviceError/settlementImporter.ts); the error's own
+// message stays the English sentence, for logs and for a reader that does not know the case. A case carries the facts
+// its sentence uses.
+//
+// The shop check's refusals are also an import's ERROR line (its text unchanged): an import never answers a Connect
+// error, the syncs and their state reads do.
+message SettlementImporterServiceError {
+  oneof err {
+    UploadedFileNotFoundError uploaded_file_not_found = 1;
+    ShopNotInTeamError shop_not_in_team = 2;
+    ShopWrongMarketplaceError shop_wrong_marketplace = 3;
+    ShopNoPrimaryCsError shop_no_primary_cs = 4;
+    StatementRowNotSettledError row_not_settled = 5;
+    StatementRowWithoutCommissionError row_without_commission = 6;
+  }
+}
+
+// NotFound — the uploaded file asked for is not this team's.
+message UploadedFileNotFoundError {}
+
+// NotFound — the shop asked for is not one of the team's shops; nothing was stored.
+message ShopNotInTeamError {}
+
+// FailedPrecondition — the shop is of another marketplace than the sync's (a Shopee wallet into a TikTok shop).
+message ShopWrongMarketplaceError {
+  uint64 shop_id = 1;
+  string shop_name = 2;
+  // The marketplace the sync is for — the shop is not one of its.
+  warehouse.marketplace.v1.Marketplace marketplace = 3;
+}
+
+// FailedPrecondition — the shop has no primary CS, and a shop with none cannot import
+// (a-shop-with-no-primary-cs-cannot-import).
+message ShopNoPrimaryCsError {
+  uint64 shop_id = 1;
+  string shop_name = 2;
+}
+
+// InvalidArgument — a TikTok statement row that is not settled; only a settled row syncs, and nothing was synced.
+message StatementRowNotSettledError {
+  // The row's statement detail id, as Seller Center shows it.
+  string row_id = 1;
+  // Its settlement_status.
+  int32 status = 2;
+}
+
+// InvalidArgument — a TikTok order row sent without its affiliate commission; nothing was synced.
+message StatementRowWithoutCommissionError {
+  // The row's statement detail id, as Seller Center shows it.
+  string row_id = 1;
+}

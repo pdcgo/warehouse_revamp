@@ -108,6 +108,7 @@ func TestRackMove_RefusesMoreThanTheRackHoldsAndMovesNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("err = %v, want FailedPrecondition — Rak A holds 2 Kaos Polos", err)
 	}
+	wantCase(t, err, "rack_short")
 
 	if a := rackCount(t, db, otKaosHitam, rakA); a != 10 {
 		t.Fatalf("Rak A holds %d Kaos Hitam, want 10 — the fitting line moved anyway", a)
@@ -129,9 +130,11 @@ func TestRackMove_RefusesTheSameRackAndAnotherWarehouses(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("to the same rack: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "move_to_itself")
 
 	_, err = move(svc, rakA, moveLine(otKaosHitam, 1, elsewhere))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("to another warehouse's rack: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "rack_not_found")
 }

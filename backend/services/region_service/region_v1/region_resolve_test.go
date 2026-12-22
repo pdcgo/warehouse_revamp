@@ -97,4 +97,8 @@ func TestRegionResolve_UnknownIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("unknown code = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetRegionNotFound() == nil {
+		t.Fatalf("unknown code = %v, want the region_not_found case", err)
+	}
 }

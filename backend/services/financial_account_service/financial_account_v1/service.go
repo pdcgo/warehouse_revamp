@@ -14,7 +14,6 @@ package financial_account_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -89,29 +88,25 @@ var jakarta = time.FixedZone("WIB", 7*60*60)
 const dateLayout = "2006-01-02"
 
 var (
-	errAccountNotFound = connect.NewError(connect.CodeNotFound, errors.New("account not found in this team"))
+	errAccountNotFound = errors.New("account not found in this team")
 
-	errArchived = func(name string) error {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is archived — restore it first", name))
-	}
+	errBadDay = errors.New("pick a day, as YYYY-MM-DD")
 
-	errBadDay = connect.NewError(connect.CodeInvalidArgument, errors.New("pick a day, as YYYY-MM-DD"))
+	errFutureDay = errors.New("the day cannot be in the future — money cannot have moved tomorrow")
 
-	errFutureDay = connect.NewError(connect.CodeInvalidArgument, errors.New("the day cannot be in the future — money cannot have moved tomorrow"))
+	errNeedsNumber = errors.New("a bank account or a wallet needs its number")
 
-	errNeedsNumber = connect.NewError(connect.CodeInvalidArgument, errors.New("a bank account or a wallet needs its number"))
+	errNoName = errors.New("name the account")
 
-	errNoName = connect.NewError(connect.CodeInvalidArgument, errors.New("name the account"))
-
-	errNoAmount = connect.NewError(connect.CodeInvalidArgument, errors.New("type an amount above zero"))
+	errNoAmount = errors.New("type an amount above zero")
 
 	errOpeningBelowZero = errors.New("an opening balance cannot be below zero")
 
-	errNameARealAccount = connect.NewError(connect.CodeInvalidArgument, errors.New("name a real account — a bank, a wallet or a cash box, never Lainnya again"))
+	errNameARealAccount = errors.New("name a real account — a bank, a wallet or a cash box, never Lainnya again")
 
-	errOtherIsAPair = connect.NewError(connect.CodeInvalidArgument, errors.New("type Lainnya sets provider Lainnya — the two come together"))
+	errOtherIsAPair = errors.New("type Lainnya sets provider Lainnya — the two come together")
 
-	errOtherProviderPair = connect.NewError(connect.CodeInvalidArgument, errors.New("provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet"))
+	errOtherProviderPair = errors.New("provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet")
 )
 
 func dbError(err error) error {
@@ -165,14 +160,14 @@ func (s *Service) today() string {
 func (s *Service) pickedDay(raw string) (time.Time, error) {
 	day, err := time.ParseInLocation(dateLayout, strings.TrimSpace(raw), jakarta)
 	if err != nil {
-		return time.Time{}, errBadDay
+		return time.Time{}, badDay()
 	}
 
 	today := s.today()
 	picked := day.Format(dateLayout)
 
 	if picked > today {
-		return time.Time{}, errFutureDay
+		return time.Time{}, futureDay()
 	}
 
 	if picked == today {

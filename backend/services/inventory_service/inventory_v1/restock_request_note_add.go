@@ -36,7 +36,7 @@ func (s *Service) RestockRequestNoteAdd(
 ) (*connect.Response[inventoryv1.RestockRequestNoteAddResponse], error) {
 	note := strings.TrimSpace(req.Msg.GetNote())
 	if note == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errRestockNoteEmpty)
+		return nil, restockNoteEmpty(errRestockNoteEmpty)
 	}
 
 	teamID := req.Msg.GetTeamId()

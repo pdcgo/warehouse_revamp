@@ -147,6 +147,19 @@ async function send(page: Page, method: string, body: unknown): Promise<{ status
   );
 }
 
+// Since #530 (each-service-declares-its-refusals-as-one-error-oneof) a refusal is TYPED: its code and English message
+// stay as they were, plus ONE ExpenseServiceError detail whose case — read from the detail's protojson `debug` — names
+// the refusal. Returns the case's fields.
+function refusedAs(json: Record<string, any>, kase: string): Record<string, unknown> {
+  const details = ((json.details ?? []) as { type?: string; debug?: Record<string, any> }[]).filter(
+    (d) => d.type === "warehouse.expense.v1.ExpenseServiceError",
+  );
+  expect(details, `one ExpenseServiceError detail — ${JSON.stringify(json)}`).toHaveLength(1);
+  expect(Object.keys(details[0]!.debug ?? {}), `its case is ${kase}`).toEqual([kase]);
+
+  return details[0]!.debug![kase] as Record<string, unknown>;
+}
+
 // The same, failing by name when refused.
 async function rpc<T = Record<string, any>>(page: Page, method: string, body: unknown): Promise<T> {
   const res = await send(page, method, body);
@@ -452,6 +465,7 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
         expect(refused.status, JSON.stringify(refused.json)).toBe(400);
         expect(refused.json.code).toBe("invalid_argument");
         expect(String(refused.json.message)).toContain("only an ads expense names a shop");
+        refusedAs(refused.json, "shopIsForAdsOnly");
       });
 
       await test.step("regression: the server refuses another team's shop on an Iklan marketplace", async () => {
@@ -464,6 +478,7 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
         expect(refused.status, JSON.stringify(refused.json)).toBe(404);
         expect(refused.json.code).toBe("not_found");
         expect(String(refused.json.message)).toContain(`shop #${other.shop} is not one of this team's shops`);
+        refusedAs(refused.json, "shopNotFound");
         // Neither refusal stored a row.
         expect(await storedRows(page, s.team)).toBe(2);
       });
@@ -666,6 +681,7 @@ test.describe("regression: any active account pays a Biaya (#247)", () => {
       expect(String(refused.json.message)).toContain(
         `${g.archivedName} is archived — it is not one of the team's active accounts`,
       );
+      expect(refusedAs(refused.json, "accountArchived")).toEqual({ accountId: g.archived, accountName: g.archivedName });
     });
 
     await test.step("regression: ExpenseCreate from the team's unknown account is failed_precondition (#247)", async () => {
@@ -673,6 +689,7 @@ test.describe("regression: any active account pays a Biaya (#247)", () => {
       expect(refused.status, JSON.stringify(refused.json)).toBe(400);
       expect(refused.json.code).toBe("failed_precondition");
       expect(String(refused.json.message)).toContain("has no bank named yet — it is not one of the team's active accounts");
+      expect(refusedAs(refused.json, "accountHasNoBank").accountId).toBe(g.unknown);
       // Neither refusal stored a row: the dialog's expense is the team's only one.
       expect(await storedRows(page, s.team)).toBe(1);
     });

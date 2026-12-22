@@ -114,12 +114,27 @@ test("delete is soft, re-create is refused, restore brings it back", async ({ pa
   await page.getByTestId("confirm-action").click();
   await expect(row(page, CODE)).toHaveCount(0);
 
-  // Re-creating the deleted code points at restore.
+  // Re-creating the deleted code points at restore. Since #531 (each-service-declares-its-refusals-as-one-error-oneof)
+  // the refusal is TYPED: on the wire the code and the server's English are as before, plus ONE ShipmentServiceError
+  // detail whose case is `codeOfDeletedChannel` naming the code; the form says the case's own sentence
+  // (serviceError.shipment.codeOfDeletedChannel), never the server's "… restore it instead".
   await page.getByTestId("open-create-shipment-channel").click();
   await page.getByTestId("shipment-channel-code").fill(CODE);
   await page.getByTestId("shipment-channel-name").fill("again");
-  await page.getByTestId("shipment-channel-save").click();
-  await expect(page.getByTestId("shipment-channel-form-error")).toContainText("restore it instead");
+  const [refused] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/warehouse.shipment.v1.ShipmentChannelService/ShipmentChannelCreate")),
+    page.getByTestId("shipment-channel-save").click(),
+  ]);
+  const body = (await refused.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+  expect(refused.status(), JSON.stringify(body)).toBe(409);
+  expect(body.code).toBe("already_exists");
+  expect(body.message).toBe(`code "${CODE}" belongs to a deleted channel — restore it instead`);
+  const details = (body.details ?? []).filter((d) => d.type === "warehouse.shipment.v1.ShipmentServiceError");
+  expect(details, `one ShipmentServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+  expect(details[0]!.debug, "its case is codeOfDeletedChannel, naming the code").toEqual({ codeOfDeletedChannel: { code: CODE } });
+  const error = page.getByTestId("shipment-channel-form-error");
+  await expect(error).toHaveText(`Code ${CODE} belongs to a deleted channel — restore that channel instead.`);
+  await expect(error).not.toContainText("restore it instead");
   await page.keyboard.press("Escape");
 
   await page.getByTestId("shipment-channel-show-deleted").click();
@@ -181,10 +196,14 @@ test("root keeps the Biteship code: set, left as it is, refused, cleared", async
   expect((await update({ name: `${BNAME} Express`, desc: "renamed" })).channel.biteshipCourierCode).toBe("jne");
   expect(await shown(), "left as it is").toEqual(["jne", "jne"]);
 
-  // A bad shape is refused and changes nothing.
-  for (const bad of ["JNE X!", "jne-reg", "a".repeat(51)]) {
-    await expect(update({ biteshipCourierCode: bad }), `'${bad}'`).rejects.toThrow(/: 400 .*"code":"invalid_argument"/);
+  // A bad shape is refused and changes nothing. The handler's own check is TYPED since #531 — ONE ShipmentServiceError
+  // detail whose case is `biteshipCodeMalformed`; 51 characters never reach it (the field's protovalidate max_len).
+  for (const bad of ["JNE X!", "jne-reg"]) {
+    await expect(update({ biteshipCourierCode: bad }), `'${bad}'`).rejects.toThrow(
+      /: 400 .*"code":"invalid_argument".*"type":"warehouse\.shipment\.v1\.ShipmentServiceError".*"debug":\s*\{\s*"biteshipCodeMalformed":\s*\{\s*\}\s*\}/,
+    );
   }
+  await expect(update({ biteshipCourierCode: "a".repeat(51) }), "51 characters").rejects.toThrow(/: 400 .*"code":"invalid_argument"/);
   expect(await shown(), "untouched by the refusals").toEqual(["jne", "jne"]);
 
   // "" clears it.

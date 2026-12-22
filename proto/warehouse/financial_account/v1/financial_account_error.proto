@@ -1,0 +1,232 @@
+syntax = "proto3";
+
+package warehouse.financial_account.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1";
+
+// HOW financial_account_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from FinancialAccountService or FinancialAccountAnalyticService, which share the
+// financial_account_v1 handler package — answers with its Connect code as before AND one FinancialAccountServiceError as
+// the error's detail, set by financial_account_v1/refusals.go — one helper per case. The frontend says the case in id /
+// en from `serviceError.financialAccount.<case>` (frontend/src/api/serviceError/financialAccount.ts); the error's own
+// message stays the English sentence, for logs and for a reader that does not know the case. A case carries the facts
+// its sentence uses — an account's name beside its id when the sentence names the account, never a bare id.
+//
+// The metric reads' own request checks are GENERATED (financial_accountv1metric, through san_metric) and keep
+// san_metric's errors; the cases below under the metric filters are the hand-written ones — the report's export, which
+// reads the metrics' filters itself, and the group a metric's query cannot answer.
+message FinancialAccountServiceError {
+  oneof err {
+    // ── any account ──
+    AccountNotFoundError account_not_found = 1;
+    AccountArchivedError account_archived = 2;
+    BadDayError bad_day = 3;
+    FutureDayError future_day = 4;
+    AmountMissingError amount_missing = 5;
+
+    // ── the account's identity: New Account, Ubah, and Tentukan Rekening's fill-in ──
+    TypeAndProviderMissingError type_and_provider_missing = 6;
+    AccountNumberMissingError account_number_missing = 7;
+    AccountNameMissingError account_name_missing = 8;
+    RealAccountNeededError real_account_needed = 9;
+    OtherTypeProviderPairError other_type_provider_pair = 10;
+    OtherProviderTypeError other_provider_type = 11;
+    AccountNumberRecordedError account_number_recorded = 12;
+    AccountNameTakenError account_name_taken = 13;
+    AccountJustRecordedError account_just_recorded = 14;
+    OpeningBelowZeroError opening_below_zero = 15;
+
+    // ── archive ──
+    AccountHoldsMoneyError account_holds_money = 16;
+
+    // ── Setor / Tarik Modal ──
+    CapitalDirectionMissingError capital_direction_missing = 17;
+    UnknownAccountHandRowError unknown_account_hand_row = 18;
+
+    // ── Tentukan Rekening ──
+    NotAnUnknownAccountError not_an_unknown_account = 19;
+    AccountRecordedMoveInError account_recorded_move_in = 20;
+    MoveIntoRealAccountError move_into_real_account = 21;
+    IdentifyTargetMissingError identify_target_missing = 22;
+
+    // ── Cocokkan Saldo ──
+    UnknownAccountNoStatementError unknown_account_no_statement = 23;
+    ReconcileReasonMissingError reconcile_reason_missing = 24;
+    BankFigureMissingError bank_figure_missing = 25;
+
+    // ── a shop's withdrawal account ──
+    ShopNotTeamsError shop_not_teams = 26;
+    ShopIntoUnknownAccountError shop_into_unknown_account = 27;
+
+    // ── Transfer ──
+    TransferSameAccountError transfer_same_account = 28;
+    TransferIntoUnknownAccountError transfer_into_unknown_account = 29;
+
+    // ── the shipping total ──
+    ShippingWindowBackwardsError shipping_window_backwards = 30;
+
+    // ── the metric filters (the report's export) and a metric's group ──
+    MetricFilterEmptyError metric_filter_empty = 31;
+    MetricFilterUnsupportedError metric_filter_unsupported = 32;
+    MetricFilterTwiceError metric_filter_twice = 33;
+    MetricFilterRequiredError metric_filter_required = 34;
+    RangeStartNotADayError range_start_not_a_day = 35;
+    RangeEndNotADayError range_end_not_a_day = 36;
+    RangeBackwardsError range_backwards = 37;
+    RangeTooLongError range_too_long = 38;
+    MetricGroupUnreadError metric_group_unread = 39;
+
+    // ── the report's export ──
+    ExportViewUnknownError export_view_unknown = 40;
+    ExportPeriodGroupError export_period_group = 41;
+    ExportGroupUnreadError export_group_unread = 42;
+  }
+}
+
+// NotFound — the account asked for is not this team's, or not there (another team's account reads as one that does not
+// exist).
+message AccountNotFoundError {}
+
+// FailedPrecondition — a transfer, a capital row, a reconcile, a move-in or a shop pointed at an archived account.
+message AccountArchivedError {
+  uint64 account_id = 1;
+  string account_name = 2;
+}
+
+// InvalidArgument — a day that is not YYYY-MM-DD (the day money moved, a log list's window, the shipping total's
+// window).
+message BadDayError {}
+
+// InvalidArgument — the day money moved is after today (Jakarta's).
+message FutureDayError {}
+
+// InvalidArgument — a transfer or a capital row of no amount, or one below zero.
+message AmountMissingError {}
+
+// InvalidArgument — the type or the provider is not one the form offers.
+message TypeAndProviderMissingError {}
+
+// InvalidArgument — a bank account or a wallet saved without its number.
+message AccountNumberMissingError {}
+
+// InvalidArgument — an account saved with a blank name.
+message AccountNameMissingError {}
+
+// InvalidArgument — Tentukan Rekening's fill-in names type or provider Lainnya: it exists to make an unknown account a
+// real one.
+message RealAccountNeededError {}
+
+// InvalidArgument — type Lainnya without provider Lainnya, or the other way round: the type sets the provider.
+message OtherTypeProviderPairError {}
+
+// InvalidArgument — provider Bank lain on an account that is not a bank account, or Dompet lain on one that is not a
+// digital wallet.
+message OtherProviderTypeError {}
+
+// AlreadyExists — this provider and number are recorded already, in any team, archived included.
+message AccountNumberRecordedError {}
+
+// AlreadyExists — the team already has an account of this name (case-blind).
+message AccountNameTakenError {
+  string name = 1;
+}
+
+// AlreadyExists — the name or the number was recorded by someone else between the checks and the save.
+message AccountJustRecordedError {}
+
+// InvalidArgument — New Account's opening balance is below zero.
+message OpeningBelowZeroError {}
+
+// FailedPrecondition — an archive of an account whose balance is not zero.
+message AccountHoldsMoneyError {
+  uint64 account_id = 1;
+  string account_name = 2;
+  // The balance it still holds, in rupiah — the wire type of every balance (rupiah-is-floating-point).
+  double balance = 3;
+}
+
+// InvalidArgument — Setor / Tarik Modal sent with neither direction.
+message CapitalDirectionMissingError {}
+
+// FailedPrecondition — a capital row by hand on an unknown account: it takes only a transfer out until its bank is named.
+message UnknownAccountHandRowError {}
+
+// FailedPrecondition — Tentukan Rekening on an account that is not an unknown one.
+message NotAnUnknownAccountError {}
+
+// AlreadyExists — Tentukan Rekening's fill-in names a number that is recorded already: move the money into that account
+// instead.
+message AccountRecordedMoveInError {}
+
+// InvalidArgument — Tentukan Rekening moves the money into the account itself, or into another unknown account.
+message MoveIntoRealAccountError {}
+
+// InvalidArgument — Tentukan Rekening sent with neither a fill-in nor an account to move into.
+message IdentifyTargetMissingError {}
+
+// FailedPrecondition — Cocokkan Saldo on an unknown account: it has no statement to read until its bank is named.
+message UnknownAccountNoStatementError {}
+
+// InvalidArgument — Cocokkan Saldo finds a difference and no note says why.
+message ReconcileReasonMissingError {}
+
+// InvalidArgument — Cocokkan Saldo sent a figure that is not a number.
+message BankFigureMissingError {}
+
+// NotFound — the shop is not one of this team's live shops.
+message ShopNotTeamsError {}
+
+// InvalidArgument — a shop pointed at an unknown account.
+message ShopIntoUnknownAccountError {}
+
+// InvalidArgument — a transfer from an account into itself.
+message TransferSameAccountError {}
+
+// InvalidArgument — a transfer into an unknown account: money only leaves one.
+message TransferIntoUnknownAccountError {}
+
+// InvalidArgument — the shipping total's window starts after it ends.
+message ShippingWindowBackwardsError {}
+
+// InvalidArgument — a filter item that carries no filter.
+message MetricFilterEmptyError {}
+
+// InvalidArgument — a filter the metric does not support.
+message MetricFilterUnsupportedError {}
+
+// InvalidArgument — one filter sent twice.
+message MetricFilterTwiceError {}
+
+// InvalidArgument — a filter the metric requires (the date range) is missing.
+message MetricFilterRequiredError {}
+
+// InvalidArgument — the date range's first day is not YYYY-MM-DD.
+message RangeStartNotADayError {}
+
+// InvalidArgument — the date range's last day is not YYYY-MM-DD.
+message RangeEndNotADayError {}
+
+// InvalidArgument — the date range starts after it ends.
+message RangeBackwardsError {}
+
+// InvalidArgument — the date range is longer than a metric reads (a-metric-reads-at-most-a-year; san_metric.CheckRange).
+message RangeTooLongError {
+  // The days the range asked for, both ends counted.
+  uint32 days = 1;
+  // The most a metric reads — san_metric.MaxRangeDays.
+  uint32 max_days = 2;
+}
+
+// InvalidArgument — a metric's query asked for a group the service does not read.
+message MetricGroupUnreadError {}
+
+// InvalidArgument — the report's export asked for a view that is neither Periode nor Rincian.
+message ExportViewUnknownError {}
+
+// InvalidArgument — the Periode export asked for a group that is not a day, a month or a year.
+message ExportPeriodGroupError {}
+
+// InvalidArgument — the Rincian export asked for a group it does not read.
+message ExportGroupUnreadError {}

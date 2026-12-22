@@ -43,7 +43,7 @@ func (s *Service) ExpenseDaily(
 
 	grain, err := san_period.Of(req.Msg.GetGroupBy())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, periodGrain(req.Msg.GetGroupBy(), err)
 	}
 
 	_, _, err = parsePeriod(filter.GetFrom(), filter.GetTo(), grain)
@@ -156,7 +156,7 @@ func foldDays(rows []expenseDayRow) []*expensev1.ExpenseDayItem {
 // handler directly gets no validation interceptor at all.
 func parsePeriod(rawFrom, rawTo string, grain san_period.Grain) (time.Time, time.Time, error) {
 	if rawFrom == "" || rawTo == "" {
-		return time.Time{}, time.Time{}, connect.NewError(connect.CodeInvalidArgument, errPeriodRequired)
+		return time.Time{}, time.Time{}, periodRequired()
 	}
 
 	from, err := parseDate(rawFrom)
@@ -172,13 +172,13 @@ func parsePeriod(rawFrom, rawTo string, grain san_period.Grain) (time.Time, time
 	if to.Before(from) {
 		// Refused rather than swapped. A reversed range is a bug in the caller, and silently correcting it
 		// would return a confident answer to a question nobody asked.
-		return time.Time{}, time.Time{}, connect.NewError(connect.CodeInvalidArgument, errPeriodInverted)
+		return time.Time{}, time.Time{}, periodInverted()
 	}
 
 	// Inclusive of both ends, so a single day is a span of 1 rather than 0 — 366 days, 60 months or 20 years.
 	err = san_period.CheckSpan(from, to, grain)
 	if err != nil {
-		return time.Time{}, time.Time{}, connect.NewError(connect.CodeInvalidArgument, err)
+		return time.Time{}, time.Time{}, periodTooLong(grain, err)
 	}
 
 	return from, to, nil

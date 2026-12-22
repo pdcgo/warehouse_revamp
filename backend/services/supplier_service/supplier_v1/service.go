@@ -102,10 +102,6 @@ var (
 	errNotSelling      = errors.New("only a selling team has suppliers")
 )
 
-func notFound(err error) error {
-	return connect.NewError(connect.CodeNotFound, err)
-}
-
 func internal(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
@@ -121,7 +117,7 @@ func ownLiveSupplier(tx *gorm.DB, teamID, supplierID uint64) (*supplier_service_
 		Take(&supplier).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound(errSupplierMissing)
+		return nil, supplierNotFound()
 	}
 	if err != nil {
 		return nil, internal(err)
@@ -139,7 +135,7 @@ func liveSupplier(tx *gorm.DB, supplierID uint64) (*supplier_service_models.Supp
 		Take(&supplier).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound(errSupplierMissing)
+		return nil, supplierNotFound()
 	}
 	if err != nil {
 		return nil, internal(err)
@@ -159,7 +155,7 @@ func ownLiveChannel(tx *gorm.DB, teamID, channelID uint64) (*supplier_service_mo
 		Take(&channel).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound(errChannelMissing)
+		return nil, channelNotFound()
 	}
 	if err != nil {
 		return nil, internal(err)

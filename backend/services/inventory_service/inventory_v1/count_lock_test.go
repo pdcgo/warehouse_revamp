@@ -133,7 +133,7 @@ func TestCountLock_AnOrderOnlyACountedRackHoldsIsRefused(t *testing.T) {
 	_, err := orderKaosHitam(f, "key-77", 1)
 	refusedByTheCount(t, "an order under the count", err)
 
-	r := refusalOf(t, err)
+	r := takeRefusalOf(t, err)
 	if r.GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_BEING_COUNTED {
 		t.Fatalf("reason %v, want BEING_COUNTED", r.GetReason())
 	}
@@ -205,7 +205,7 @@ func TestCountLock_ATakeSkipsTheCountedRacks(t *testing.T) {
 	_, err = orderKaosHitam(f, "key-79", 9)
 	refusedByTheCount(t, "an order of 9 under the count", err)
 
-	if lines := refusalOf(t, err).GetLines(); len(lines) != 1 || lines[0].GetAvailable() != 7 ||
+	if lines := takeRefusalOf(t, err).GetLines(); len(lines) != 1 || lines[0].GetAvailable() != 7 ||
 		lines[0].GetCountingSessionId() != s.GetId() {
 		t.Fatalf("refused lines %+v, want 7 free on Rak C, the rest held by count #%d", lines, s.GetId())
 	}

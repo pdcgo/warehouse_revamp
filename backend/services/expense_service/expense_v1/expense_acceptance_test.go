@@ -720,6 +720,8 @@ func TestExpenseAcceptance_50_CannotReduceBelowZero(t *testing.T) {
 			t.Fatalf("cannot reduce below Rp 0: got %v — want FailedPrecondition saying below 0", err)
 		}
 
+		wantRefusal(t, err, "below_zero")
+
 		if total := w.list(t, today, today, 0).GetTotals().GetTotal(); total != 400_000 {
 			t.Errorf("cannot reduce below Rp 0: the expense now counts %v — want its Rp 400.000", total)
 		}
@@ -757,6 +759,8 @@ func TestExpenseAcceptance_52_CancelOnceCountedOnTheDayMade(t *testing.T) {
 		_, err = w.adjust(expense.GetId(), -400_000, eaAt(cancelledOn, 11))
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "below 0") {
 			t.Errorf("cannot cancel again: the second cancel got %v — want FailedPrecondition saying below 0", err)
+		} else {
+			wantRefusal(t, err, "below_zero")
 		}
 
 		days := w.expensesByDay(t, spentOn, cancelledOn, spentOn, reducedOn, cancelledOn)

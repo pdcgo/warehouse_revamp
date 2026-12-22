@@ -1,5 +1,5 @@
 import { getOption } from "@bufbuild/protobuf";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Code, type ServiceImpl } from "@connectrpc/connect";
 
 import { bucketOfDay, timeSpine } from "../src/features/analytic/provider";
 import type { TimeGroup } from "../src/features/analytic/catalogue";
@@ -9,6 +9,7 @@ import {
   SettlementMetricSchema,
 } from "../src/gen/warehouse/settlement/v1/settlement_analytic_pb";
 import { type SettlementBookRow, dayKey, settlementBook, FOLDED_AS_OF } from "./fixtures";
+import { settlementRefusal } from "./refusalStub";
 
 // THE SETTLEMENT METRICS, as settlement_service serves them — folded from the ledger book in fixtures.ts with the
 // service's own rules, so a story checks the screen against the arithmetic the RPC keeps, not against itself:
@@ -57,7 +58,12 @@ function scopeOf(teamId: bigint, groupBy: GroupType, items: FilterItem[]): { sco
 
   const person = groupBy === GroupType.USER || scope.user !== undefined;
   const shop = groupBy === GroupType.SHOP || scope.shop !== undefined;
-  if (person && shop) throw new ConnectError("a shop and a person cannot be read together", Code.InvalidArgument);
+  if (person && shop) {
+    throw settlementRefusal("a shop and a person cannot be read together", Code.InvalidArgument, {
+      case: "shopAndPerson",
+      value: {},
+    });
+  }
 
   const rows = settlementBook
     .map((row) => ({ ...row, date: dayKey(row.ago) }))

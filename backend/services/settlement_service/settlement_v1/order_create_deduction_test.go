@@ -521,6 +521,8 @@ func TestOrderDeduction_OnlyThePlacementPostsADeduction(t *testing.T) {
 		t.Fatalf("a shop deduction: err %v, want InvalidArgument", err)
 	}
 
+	wantRefusal(t, err, "deduction_needs_order")
+
 	if logCount(t, db) != 1 {
 		t.Fatalf("%d rows, want the Estimasi alone — every refusal writes nothing", logCount(t, db))
 	}
@@ -535,6 +537,8 @@ func TestOrderDeduction_OnlyThePlacementPostsADeduction(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("Entri Toko filtered by deduction: err %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "unknown_settlement_type")
 }
 
 // THE REPORT AND THE METRICS: the deductions fold into their own column and the position; the headline's `sales` is the

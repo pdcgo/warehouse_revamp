@@ -21,6 +21,7 @@ func TestFoundRequestReject_NeedsAReasonAndPostsNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a blank reason: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "found_reason_missing")
 
 	got, err := f.reject(opAdmin(opBudi), r.GetId(), "  an order's parcel waiting for its pick ")
 	if err != nil {
@@ -45,6 +46,7 @@ func TestFoundRequestReject_NeedsAReasonAndPostsNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rejected twice: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 }
 
 // THE REPORTER WITHDRAWS THEIR OWN — the Admin who reported one, and staff — recorded as a rejection whose decider is the
@@ -99,9 +101,11 @@ func TestFoundRequestReject_NotWaitingIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rejecting an approved request: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 
 	_, err = f.reject(opAdmin(opBudi), 999999, "nothing")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown request: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "found_not_found")
 }

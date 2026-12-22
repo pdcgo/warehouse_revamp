@@ -118,8 +118,10 @@ func dbError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
+// The sentences of the refusals (refusals.go sends each through its helper, with its SettlementServiceError
+// case — each-service-declares-its-refusals-as-one-error-oneof) and the PermissionDenied answers, which stay bare.
 var (
-	errBadDate = connect.NewError(connect.CodeInvalidArgument, errors.New("date must be YYYY-MM-DD"))
+	errBadDate = errors.New("date must be YYYY-MM-DD")
 
 	// ⚠ THE ONE RULE THE DATA ENFORCES. A cancel zeroes the sale of an order the order service still
 	// believes is live, so a person must never be able to post one — the legitimate human need ("the
@@ -151,25 +153,16 @@ var (
 		errors.New("this order's settlement belongs to another team"),
 	)
 
-	errNoAccount = connect.NewError(
-		connect.CodeNotFound,
-		errors.New("this order has no settlement account"),
-	)
+	errNoAccount = errors.New("this order has no settlement account")
 
 	// The shop is set on the account by the FIRST post, and moved only when the order's shop is fixed
 	// (MoveOrderShop, an-orders-shop-is-fixed-and-counted-on-the-day). A post naming another shop is a
 	// caller with the wrong order — or an old shop's line arriving after the fix.
-	errWrongShop = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("this order's settlement belongs to another shop"),
-	)
+	errWrongShop = errors.New("this order's settlement belongs to another shop")
 
 	// A reversal points backwards at a row of the same order. An append-only ledger cannot repair a
 	// dangling pointer later, so it is refused at write time.
-	errReversesUnknown = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("reverses_id names no entry on this order"),
-	)
+	errReversesUnknown = errors.New("reverses_id names no entry on this order")
 
 	// `unique_id` is unique across the WHOLE log, not per order (#00002). So a key that already
 	// belongs to a DIFFERENT account — another order, or another shop's row — is a caller whose
@@ -177,39 +170,24 @@ var (
 	// worse than an error: the idempotency check would return that other account's entry as "already
 	// written", and the caller would read a success carrying a row it has never seen
 	// (#a-key-held-by-another-account-is-refused).
-	errUniqueIDTaken = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("unique_id already names an entry on another account"),
-	)
+	errUniqueIDTaken = errors.New("unique_id already names an entry on another account")
 
 	// THE GRAIN IS DECIDED BY THE TYPE (#an-entry-names-an-order-or-a-shop). Both directions are
 	// refused because each produces a row nothing can read correctly — a sale with no account to open,
 	// or a shop-wide repair filed against one arbitrary order whose balance it then moves.
-	errInitialNeedsOrder = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("initial_total and initial_total_cancel must name an order"),
-	)
+	errInitialNeedsOrder = errors.New("initial_total and initial_total_cancel must name an order")
 
 	// A deduction is a line of ONE order's payout (an-order-carries-its-marketplace-deductions) — a shop row of it would
 	// have no estimate to narrow.
-	errDeductionNeedsOrder = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("deduction must name an order"),
-	)
+	errDeductionNeedsOrder = errors.New("deduction must name an order")
 
-	errAdjustmentIsShopWide = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("system_adjustment is shop-addressed and must not name an order"),
-	)
+	errAdjustmentIsShopWide = errors.New("system_adjustment is shop-addressed and must not name an order")
 
 	// ⚠ A SECOND LIVE SALE ADDS RATHER THAN REPLACES (#initial-total-is-postable-by-cs-and-owners). The
 	// form hides the option once a sale is live, but that is a convenience — manual posting is the REPAIR
 	// path (#a-missing-account-is-fixed-by-hand), so the account itself must refuse. Reverse the live
 	// sale first, then post the corrected one.
-	errSaleAlreadyOpen = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("this order already has a live initial_total — reverse it before posting another"),
-	)
+	errSaleAlreadyOpen = errors.New("this order already has a live initial_total — reverse it before posting another")
 
 	// THE SALE IS NOT A TEAM ADMIN'S TO AUTHOR (#initial-total-is-postable-by-cs-and-owners): root, the
 	// administrator, the selling owner and CS may type an `initial_total`; the selling admin may post every other
@@ -221,31 +199,19 @@ var (
 
 	// A cancel undoes the LIVE sale and can never undo more than it, or the live sale goes negative and
 	// every screen reads the order as having sold for less than nothing.
-	errCancelExceedsSale = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("initial_total_cancel exceeds this order's live sale"),
-	)
+	errCancelExceedsSale = errors.New("initial_total_cancel exceeds this order's live sale")
 
 	// A change that is not a number cannot be frozen to a rupiah. The wire refuses it (double.finite); this holds an
 	// in-process caller — an order event, the importer — to the same.
-	errChangeNotFinite = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("change must be a finite amount of rupiah"),
-	)
+	errChangeNotFinite = errors.New("change must be a finite amount of rupiah")
 
 	// A ROW IS REVERSED ONCE (a-shop-entry-reverses-inline: "a row already reversed shows so and offers no second
 	// Reverse"). Checked under the account's lock, so two reversals at once cannot both find it unreversed.
-	errAlreadyReversed = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("this entry is already reversed"),
-	)
+	errAlreadyReversed = errors.New("this entry is already reversed")
 
 	// A reversal POSTS THE NEGATION, SAME settlement_type (a-correction-is-a-new-row) — anything else is a new entry
 	// pretending to undo an old one.
-	errReversalNotOpposite = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("a reversal must carry the reversed entry's type and the opposite amount"),
-	)
+	errReversalNotOpposite = errors.New("a reversal must carry the reversed entry's type and the opposite amount")
 
 	errUnknownType   = errors.New("unknown settlement_type")
 	errUnknownSource = errors.New("unknown source_type")
@@ -257,7 +223,7 @@ var (
 func parseJakartaDay(raw string) (time.Time, error) {
 	t, err := time.ParseInLocation(dateLayout, raw, jakarta)
 	if err != nil {
-		return time.Time{}, errBadDate
+		return time.Time{}, badDate()
 	}
 
 	return t, nil
@@ -266,7 +232,7 @@ func parseJakartaDay(raw string) (time.Time, error) {
 func parseDate(raw string) (time.Time, error) {
 	t, err := time.Parse(dateLayout, raw)
 	if err != nil {
-		return time.Time{}, errBadDate
+		return time.Time{}, badDate()
 	}
 
 	return t, nil

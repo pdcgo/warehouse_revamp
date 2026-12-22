@@ -55,11 +55,17 @@ func (s *Service) OpnameRowMarkCounted(
 
 		for _, need := range []struct {
 			kind string
+			typ  inventoryv1.OpnameDraftType
 			n    int64
 			note string
-		}{{"broken", broken, brokenNote}, {"lost", lost, lostNote}, {"surplus", surplus, surplusNote}} {
+		}{
+			{"broken", inventoryv1.OpnameDraftType_OPNAME_DRAFT_TYPE_BROKEN, broken, brokenNote},
+			{"lost", inventoryv1.OpnameDraftType_OPNAME_DRAFT_TYPE_LOST, lost, lostNote},
+			{"surplus", inventoryv1.OpnameDraftType_OPNAME_DRAFT_TYPE_SURPLUS, surplus, surplusNote},
+		} {
 			if need.n > 0 && need.note == "" {
-				return fmt.Errorf("%w: the %s draft has none", errOpnameReasonMissing, need.kind)
+				return withFacts(fmt.Errorf("%w: the %s draft has none", errOpnameReasonMissing, need.kind),
+					&inventoryv1.OpnameReasonMissingError{DraftType: need.typ})
 			}
 		}
 

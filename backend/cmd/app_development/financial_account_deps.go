@@ -20,6 +20,11 @@ type financialAccountShops struct {
 	shops sellingv1connect.ShopServiceClient
 }
 
+// errShopClosedForLink is a CLOSED shop asked for a new account link. Not a refusal — it never reaches a person:
+// FinancialAccountShopSet answers its own errShopNotTeams for ANY ShopOfTeam error — so a plain error, no Connect code
+// (each-service-declares-its-refusals-as-one-error-oneof: a refusal is what a person meets).
+var errShopClosedForLink = errors.New("shop not found")
+
 func NewFinancialAccountShopChecker(shops sellingv1connect.ShopServiceClient) financial_account_v1.ShopChecker {
 	return &financialAccountShops{shops: shops}
 }
@@ -28,7 +33,8 @@ func NewFinancialAccountShopChecker(shops sellingv1connect.ShopServiceClient) fi
 // A CLOSED shop it answers, with its status, and leaves the verdict to the caller
 // (a-closed-shop-refuses-only-new-selling); linking an account to a closed shop is refused here
 // (a-closed-shop-takes-no-new-account-link) — a new link is not a payout still running — so this adapter answers it
-// NotFound. Links made while it was open stay. Whether the CALLER has access to the shop
+// errShopClosedForLink, which ShopSet answers as its own not-the-team's-shop refusal. Links made while it was open
+// stay. Whether the CALLER has access to the shop
 // is not the question here; the account's policy already decided they may move the team's money.
 func (c *financialAccountShops) ShopOfTeam(ctx context.Context, teamID, shopID uint64) error {
 	identity, err := san_auth.GetIdentity(ctx)
@@ -46,7 +52,7 @@ func (c *financialAccountShops) ShopOfTeam(ctx context.Context, teamID, shopID u
 	}
 
 	if resp.Msg.GetShop().GetStatus() == sellingv1.ShopStatus_SHOP_STATUS_CLOSED {
-		return connect.NewError(connect.CodeNotFound, errors.New("shop not found"))
+		return errShopClosedForLink
 	}
 
 	return nil

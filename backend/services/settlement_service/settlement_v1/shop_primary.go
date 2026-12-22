@@ -39,17 +39,11 @@ var (
 	// A shop with no primary CS: its imported rows would count for nobody
 	// (#a-shop-with-no-primary-cs-cannot-import). The importer refuses such a shop before it stores the
 	// file; this catches a primary removed mid-import — the line is held, and the same file again posts it.
-	errNoPrimaryCS = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("the shop has no primary CS — choose one before importing its statements"),
-	)
+	errNoPrimaryCS = errors.New("the shop has no primary CS — choose one before importing its statements")
 
 	// withdrawal names no order (#withdrawal-is-a-settlement-type) — the wallet paying the bank is the
 	// shop's movement, and filing it against one order would move that order's balance for it.
-	errWithdrawalIsShopWide = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("withdrawal is shop-addressed and must not name an order"),
-	)
+	errWithdrawalIsShopWide = errors.New("withdrawal is shop-addressed and must not name an order")
 )
 
 // askShop asks the shop about a SHOP-ADDRESSED row before it is written (settlement-and-expense-ask-the-shop-first):
@@ -69,7 +63,7 @@ func (s *Service) askShop(ctx context.Context, in PostInput, sourceText string) 
 	primary, err := s.shops.PrimaryUser(ctx, in.TeamID, in.ShopID, in.ActorID)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
-			return 0, errShopNotTheTeams(in.ShopID)
+			return 0, shopNotTheTeams(in.ShopID)
 		}
 
 		return 0, connect.NewError(connect.CodeUnavailable,
@@ -83,16 +77,10 @@ func (s *Service) askShop(ctx context.Context, in PostInput, sourceText string) 
 	}
 
 	if primary == 0 {
-		return 0, errNoPrimaryCS
+		return 0, noPrimaryCS()
 	}
 
 	return primary, nil
-}
-
-// errShopNotTheTeams is the shop's NotFound in settlement's words: another team's shop reads exactly as one that never
-// existed, so the answer confirms no id (every-shop-call-is-scoped-to-its-team).
-func errShopNotTheTeams(shopID uint64) error {
-	return connect.NewError(connect.CodeNotFound, fmt.Errorf("shop #%d is not one of this team's shops", shopID))
 }
 
 // isShopNotTheTeams is whether a held ask said the shop is not the team's.

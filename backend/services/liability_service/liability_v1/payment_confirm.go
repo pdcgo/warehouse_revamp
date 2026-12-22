@@ -179,20 +179,23 @@ func stampDecision(ctx context.Context, p *liability_service_models.LiabilityPay
 	p.DecidedAt = &now
 }
 
-// paymentError maps the domain refusals to codes a screen can act on, and everything else to Internal.
+// paymentError maps the domain refusals to their typed refusal — each sentinel its own case — and everything else to
+// Internal.
 func paymentError(err error) error {
 	switch {
 	case errors.Is(err, errPaymentMissing):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, errPaymentNotWaiting),
-		errors.Is(err, errPaymentNotRejectable),
-		errors.Is(err, errPaymentNotCancellable):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return paymentNotFound()
+	case errors.Is(err, errPaymentNotWaiting):
+		return paymentNotConfirmable()
+	case errors.Is(err, errPaymentNotRejectable):
+		return paymentNotRejectable()
+	case errors.Is(err, errPaymentNotCancellable):
+		return paymentNotCancellable()
 	case errors.Is(err, ErrAlreadyPosted):
 		// The status guard above should make this unreachable. If it fires anyway the debt is already
 		// settled in the books, which is what the caller wanted — but it is NOT reported as success,
 		// because a payment whose row and whose ledger disagree is worth someone looking at.
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return paymentAlreadyPosted()
 	default:
 		return dbError(err)
 	}

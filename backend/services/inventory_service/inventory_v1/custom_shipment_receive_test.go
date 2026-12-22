@@ -106,6 +106,7 @@ func TestCustomShipmentReceive_TheGoodUnitsComeInAtTheSellersPrice(t *testing.T)
 
 	_, err = f.receive(cs.GetId(), 0, "", inLine(widget, 3, 0, f.rakB), inLine(kaos, 2, 0, f.rakB))
 	codeOf(t, "counted twice", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "custom_shipment_wrong_status")
 }
 
 // A LATE SHORTFALL REOPENS (a-restock-problem-is-settled-by-resolution-rows, 🔄 A): a settled received restock whose
@@ -194,6 +195,7 @@ func TestCustomShipmentReceive_RefusesAMalformedCount(t *testing.T) {
 		TeamId: otMelati, Id: cs.GetId(), Lines: []*inventoryv1.CustomShipmentReceivedLine{inLine(widget, 3, 0, f.rakA)},
 	}))
 	codeOf(t, "the selling team counting", err, connect.CodeNotFound)
+	wantCase(t, err, "custom_shipment_not_found")
 
 	// All good units broken: no stock-in at all, nothing linked — a count with nothing to shelve needs no rack.
 	got, err := f.receive(cs.GetId(), 0, "", inLine(widget, 3, 3, 0), inLine(kaos, 0, 0, 0))

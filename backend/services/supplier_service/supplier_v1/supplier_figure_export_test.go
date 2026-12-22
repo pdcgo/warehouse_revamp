@@ -264,6 +264,11 @@ func TestSupplierFigureExport_Refusals(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || store.content != nil {
 			t.Fatalf("%s: err %v — want InvalidArgument and no file", name, err)
 		}
+
+		wantRefusal(t, err, map[string]string{
+			"no supplier": "figure_export_needs_supplier",
+			"the ranking": "figure_export_group",
+		}[name])
 	}
 
 	assertExportPolicy(t, "warehouse.supplier.v1.SupplierFigureExportRequest",

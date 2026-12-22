@@ -63,7 +63,7 @@ func (s *Service) RackUpdate(
 	})
 	if err != nil {
 		if errors.Is(err, errRackMissing) {
-			return nil, rackNotFound()
+			return nil, rackNotFound(errRackMissing)
 		}
 
 		return nil, rackDBError(err)

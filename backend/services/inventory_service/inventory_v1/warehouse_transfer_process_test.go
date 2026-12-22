@@ -27,6 +27,7 @@ func TestWarehouseTransferProcess_OnlyTheSenderFromCreated(t *testing.T) {
 	for _, team := range []uint64{wtB, otMelati} {
 		_, err := process(team)
 		wantCode(t, err, connect.CodeNotFound, "processed by a team that is not A")
+		wantCase(t, err, "transfer_not_found")
 	}
 
 	got, err := process(wtA)
@@ -50,4 +51,5 @@ func TestWarehouseTransferProcess_OnlyTheSenderFromCreated(t *testing.T) {
 
 	_, err = process(wtA)
 	wantCode(t, err, connect.CodeFailedPrecondition, "processed twice")
+	wantCase(t, err, "transfer_wrong_status")
 }

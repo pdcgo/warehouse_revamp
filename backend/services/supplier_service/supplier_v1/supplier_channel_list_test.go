@@ -109,6 +109,8 @@ func TestSupplierChannelList_DeletedSupplierIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("stores of a deleted supplier = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "supplier_not_found")
 }
 
 // chipWarehouse1/2/3 are the Gudang terkait chips of the warehouse tests — 3 never received the supplier's goods.

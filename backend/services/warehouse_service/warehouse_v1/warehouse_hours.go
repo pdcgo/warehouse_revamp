@@ -3,7 +3,6 @@ package warehouse_v1
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	warehousev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/warehouse/v1"
@@ -21,7 +20,8 @@ type dayHoursJSON struct {
 // timeLayout is 24-hour "HH:MM".
 const timeLayout = "15:04"
 
-// validateSchedule checks a submitted weekly schedule and converts it to the storable form.
+// validateSchedule checks a submitted weekly schedule and converts it to the storable form, or answers the typed
+// refusal (InvalidArgument) naming the weekday at fault.
 //
 // Rules: at most one row per weekday; weekday in 1..7; on an OPEN day both times parse as HH:MM
 // and open is strictly before close. A CLOSED day ignores its times (stored blank), so the UI
@@ -34,11 +34,11 @@ func validateSchedule(rows []*warehousev1.DayHours) ([]dayHoursJSON, error) {
 		day := row.GetWeekday()
 
 		if day < warehousev1.Weekday_WEEKDAY_MONDAY || day > warehousev1.Weekday_WEEKDAY_SUNDAY {
-			return nil, fmt.Errorf("invalid weekday %v", day)
+			return nil, weekdayInvalid(day)
 		}
 
 		if seen[day] {
-			return nil, fmt.Errorf("weekday %v appears more than once", day)
+			return nil, weekdayRepeated(day)
 		}
 		seen[day] = true
 
@@ -47,16 +47,16 @@ func validateSchedule(rows []*warehousev1.DayHours) ([]dayHoursJSON, error) {
 		if row.GetOpen() {
 			openAt, err := time.Parse(timeLayout, row.GetOpenTime())
 			if err != nil {
-				return nil, fmt.Errorf("weekday %v: open_time must be HH:MM", day)
+				return nil, openTimeMalformed(day)
 			}
 
 			closeAt, err := time.Parse(timeLayout, row.GetCloseTime())
 			if err != nil {
-				return nil, fmt.Errorf("weekday %v: close_time must be HH:MM", day)
+				return nil, closeTimeMalformed(day)
 			}
 
 			if !openAt.Before(closeAt) {
-				return nil, fmt.Errorf("weekday %v: open_time must be before close_time", day)
+				return nil, opensAfterClose(day)
 			}
 
 			entry.OpenTime = row.GetOpenTime()

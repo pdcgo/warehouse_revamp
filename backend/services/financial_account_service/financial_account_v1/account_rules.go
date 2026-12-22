@@ -37,18 +37,18 @@ func checkIdentity(
 	provider, okProvider := providerText[p]
 
 	if !okType || !okProvider {
-		return identity{}, connect.NewError(connect.CodeInvalidArgument, errors.New("pick a type and a provider"))
+		return identity{}, typeAndProviderMissing()
 	}
 
 	number = strings.TrimSpace(number)
 
 	if accountType == m.TypeUnknown || provider == m.ProviderUnknown {
 		if !allowOther {
-			return identity{}, errNameARealAccount
+			return identity{}, realAccountNeeded()
 		}
 
 		if accountType != m.TypeUnknown || provider != m.ProviderUnknown {
-			return identity{}, errOtherIsAPair
+			return identity{}, otherTypeProviderPair()
 		}
 
 		return identity{accountType: accountType, provider: provider, number: number}, nil
@@ -57,27 +57,24 @@ func checkIdentity(
 	// AN OTHER PROVIDER GOES WITH ITS OWN TYPE (bank-and-wallet-offer-other): *Bank lain* is a bank account's,
 	// *Dompet lain* a wallet's — on New Account and on Tentukan Rekening's fill-in alike.
 	if provider == m.ProviderOtherBank && accountType != m.TypeBankAccount {
-		return identity{}, errOtherProviderPair
+		return identity{}, otherProviderType()
 	}
 
 	if provider == m.ProviderOtherWallet && accountType != m.TypeWallet {
-		return identity{}, errOtherProviderPair
+		return identity{}, otherProviderType()
 	}
 
 	if accountType == m.TypeCash {
 		// A cash box has no number to record (a-real-account-is-recorded-once exempts it).
 		number = ""
 	} else if number == "" {
-		return identity{}, errNeedsNumber
+		return identity{}, accountNumberMissing()
 	}
 
 	return identity{accountType: accountType, provider: provider, number: number}, nil
 }
 
-var errNumberRecorded = connect.NewError(
-	connect.CodeAlreadyExists,
-	errors.New("this account is already recorded — one real account, one row, in one team"),
-)
+var errNumberRecorded = errors.New("this account is already recorded — one real account, one row, in one team")
 
 // numberFree — one real account, one row (a-real-account-is-recorded-once): a provider and its number across
 // ALL teams, archived included. The unique index is the guarantee; this check is the readable refusal.
@@ -97,7 +94,7 @@ func numberFree(tx *gorm.DB, id identity, except uint64) error {
 	}
 
 	if count > 0 {
-		return errNumberRecorded
+		return accountNumberRecorded()
 	}
 
 	return nil
@@ -117,7 +114,7 @@ func nameFree(tx *gorm.DB, teamID uint64, name string, except uint64) error {
 	}
 
 	if count > 0 {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("the team already has an account named "+name))
+		return accountNameTaken(name)
 	}
 
 	return nil
@@ -127,7 +124,7 @@ func nameFree(tx *gorm.DB, teamID uint64, name string, except uint64) error {
 func cleanName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", errNoName
+		return "", accountNameMissing()
 	}
 
 	return name, nil
@@ -142,7 +139,7 @@ func uniqueOrInternal(err error) error {
 	}
 
 	if isUniqueViolation(err) {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("that name or number was just recorded by someone else"))
+		return accountJustRecorded()
 	}
 
 	return dbError(err)

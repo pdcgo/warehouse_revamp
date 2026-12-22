@@ -16,6 +16,7 @@
 // acted outside the owning team (an-override-is-stamped-in-every-service).
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { batchForPrice } from "./batchStub";
@@ -78,29 +79,34 @@ export function batchRevalue(req: {
   }
 
   const reason = req.reason.trim();
-  if (reason === "") throw new ConnectError("a price correction needs a reason", Code.InvalidArgument);
-  if (reason.length > REASON_MAX) throw new ConnectError("the reason is at most 200 characters", Code.InvalidArgument);
+  if (reason === "") throw inventoryRefusal("a price correction needs a reason", Code.InvalidArgument, { case: "revalueReasonMissing", value: {} });
+  if (reason.length > REASON_MAX) throw inventoryRefusal("the reason is at most 200 characters", Code.InvalidArgument, { case: "reasonTooLong", value: {} });
   if (!Number.isFinite(req.newPriceUnit) || !(req.newPriceUnit > 0)) {
-    throw new ConnectError("the new unit price must be above Rp 0", Code.InvalidArgument);
+    throw inventoryRefusal("the new unit price must be above Rp 0", Code.InvalidArgument, { case: "revaluePriceNotPositive", value: {} });
   }
 
   const b = factsOf(req.batchId);
-  if (!b || b.teamId !== req.teamId) throw new ConnectError("batch not found", Code.NotFound);
+  if (!b || b.teamId !== req.teamId) throw inventoryRefusal("batch not found", Code.NotFound, { case: "batchNotFound", value: {} });
 
   if (b.units <= 0n) {
-    throw new ConnectError(
+    throw inventoryRefusal(
       `batch #${req.batchId} has no units left — a price correction changes only the units left`,
       Code.FailedPrecondition,
+      { case: "revalueNoUnits", value: {} },
     );
   }
   if (Math.abs(b.price - req.expectedPriceUnit) >= SAME) {
-    throw new ConnectError(
+    throw inventoryRefusal(
       `batch #${req.batchId}'s price changed to ${rupiah(b.price)} since the form opened — check it and correct again`,
       Code.FailedPrecondition,
+      { case: "revaluePriceMoved", value: {} },
     );
   }
   if (Math.abs(req.newPriceUnit - b.price) < SAME) {
-    throw new ConnectError(`batch #${req.batchId} is already at ${rupiah(b.price)}`, Code.FailedPrecondition);
+    throw inventoryRefusal(`batch #${req.batchId} is already at ${rupiah(b.price)}`, Code.FailedPrecondition, {
+      case: "revalueSamePrice",
+      value: {},
+    });
   }
 
   // The person signed in — the stub's session is the first fixture user.

@@ -46,6 +46,7 @@ func TestOpnameRowCount_BlindThenOneRecount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a third count: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_recount_used")
 
 	other := f.row(t, s.GetId(), otKaosHitam, f.rakB)
 	f.countRow(t, opAni, s.GetId(), otKaosHitam, f.rakB, 5, 0)
@@ -54,4 +55,5 @@ func TestOpnameRowCount_BlindThenOneRecount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("counting a counted row: err = %v, want FailedPrecondition — the admin sends it back", err)
 	}
+	wantCase(t, err, "opname_row_counted")
 }

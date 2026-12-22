@@ -26,6 +26,7 @@ func TestFoundRequestApprove_TheReporterCannotTheOwnerCan(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "you reported") {
 		t.Fatalf("the reporter approving: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_own_report")
 
 	res, err := f.approve(opOwner(opDewi), r.GetId())
 	if err != nil {
@@ -202,6 +203,7 @@ func TestFoundRequestApprove_ACountedRackIsRefusedNamingTheCount(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "count #") {
 		t.Fatalf("approving on a counted rack: err = %v, want FailedPrecondition naming the count", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	if after := txCount(t, f.db); after != before {
 		t.Fatalf("a refused approval wrote %d transaction(s)", after-before)
@@ -232,6 +234,7 @@ func TestFoundRequestApprove_NotWaitingIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approved twice: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 
 	_, err = f.reject(opStaff(opAni), withdrawn.GetId(), "miscounted — it was on Rak A")
 	if err != nil {
@@ -242,6 +245,7 @@ func TestFoundRequestApprove_NotWaitingIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approving a withdrawn request: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_not_waiting")
 
 	if after := txCount(t, f.db); after != before {
 		t.Fatalf("the refused approvals wrote %d transaction(s)", after-before)
@@ -251,6 +255,7 @@ func TestFoundRequestApprove_NotWaitingIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown request: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "found_not_found")
 }
 
 // THE SAME FOUND, WHICHEVER DOOR (an-adjust-found-waits-for-the-owner-or-admin): from one state — a unit of batch 2
@@ -402,6 +407,7 @@ func TestFoundRequestApprove_NoPriceIsRefusedPostingNothing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approving with no price here: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "found_no_price")
 
 	if after := txCount(t, f.db); after != before {
 		t.Fatalf("a refused approval wrote %d transaction(s)", after-before)

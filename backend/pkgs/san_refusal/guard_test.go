@@ -24,21 +24,30 @@ import (
 var typed = []string{
 	"services/app_service",
 	"services/category_service",
+	"services/document_service",
+	"services/expense_service",
+	"services/financial_account_service",
+	"services/financial_report_service",
+	"services/inventory_service",
+	"services/liability_service",
+	"services/notification_service",
 	"services/product_service",
+	"services/region_service",
 	"services/selling_service",
+	"services/settlement_importer_service",
+	"services/settlement_service",
+	"services/shipment_service",
+	"services/supplier_service",
 	"services/team_service",
 	"services/user_service",
+	"services/warehouse_service",
+	"cmd/app_development",
 }
 
 // exempt are bare refusals in a typed service that ANOTHER sweep card converts, each keyed by its file (as a path under
 // backend/) and the function it sits in, with the card that owns it. An exemption that matches no bare refusal fails
 // the test, so the card that converts the site removes its line in the same change.
-var exempt = map[string]string{
-	// A used order key still carries inventory's OrderTransactionRefusal, so the order form says one *key already used*
-	// whichever service refused: the inventory sweep #527 (t_fe14f182) folds that detail into its InventoryServiceError
-	// and types this site.
-	"services/selling_service/selling_v1/order_idempotency_key.go keyUsed": "#527 inventory sweep",
-}
+var exempt = map[string]string{}
 
 // refusalCodes are the codes a person meets as a refusal. Each goes out through san_refusal.New.
 var refusalCodes = map[string]bool{

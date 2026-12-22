@@ -330,11 +330,13 @@ func TestBatchRevalue_RefusesAnotherTeamsBatchAndAnUnknownOne(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("another team's batch: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "batch_not_found")
 
 	_, err = revalue(svc, ctxUser(8), revalueRequest(999999, 10000, 12000))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown batch: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "batch_not_found")
 
 	assertNothingWritten(t, db, b)
 }
@@ -349,6 +351,7 @@ func TestBatchRevalue_RefusesAPriceAtOrBelowZero(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("price %v: err = %v, want InvalidArgument", price, err)
 		}
+		wantCase(t, err, "revalue_price_not_positive")
 	}
 
 	assertNothingWritten(t, db, b)
@@ -397,6 +400,7 @@ func TestBatchRevalue_RefusesTheSamePrice(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "already at Rp 10.000") {
 		t.Fatalf("err = %v, want FailedPrecondition: already at Rp 10.000", err)
 	}
+	wantCase(t, err, "revalue_same_price")
 
 	assertNothingWritten(t, db, b)
 }
@@ -411,6 +415,7 @@ func TestBatchRevalue_RefusesAStaleForm(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "changed to Rp 10.000") {
 		t.Fatalf("err = %v, want FailedPrecondition: the price changed to Rp 10.000", err)
 	}
+	wantCase(t, err, "revalue_price_moved")
 
 	assertNothingWritten(t, db, b)
 
@@ -423,6 +428,7 @@ func TestBatchRevalue_RefusesAStaleForm(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("the retry: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "revalue_price_moved")
 
 	txs, _, _ := writtenRevaluations(t, db)
 	if txs != 1 {
@@ -446,6 +452,7 @@ func TestBatchRevalue_RefusesABatchWithNoUnitsLeft(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "no units left") {
 		t.Fatalf("err = %v, want FailedPrecondition: no units left", err)
 	}
+	wantCase(t, err, "revalue_no_units")
 
 	assertNothingWritten(t, db, b)
 }

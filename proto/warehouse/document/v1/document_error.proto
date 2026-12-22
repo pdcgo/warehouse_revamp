@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package warehouse.document.v1;
+
+import "warehouse/document/v1/document.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/document/v1;documentv1";
+
+// HOW DocumentService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet answers with its Connect code as before AND one DocumentServiceError as the error's
+// detail, set by document_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.document.<case>` (frontend/src/api/serviceError/document.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses.
+//
+// AppIcon's two refusals (app_icon_not_found, not_an_app_icon) are a Go method's, called in-process by the app
+// service, which answers its own refusal for either; they are typed here all the same, so the rule holds everywhere.
+message DocumentServiceError {
+  oneof err {
+    DocumentNotFoundError document_not_found = 1;
+    ShareWithSelfError share_with_self = 2;
+    ResourceTypeUnknownError resource_type_unknown = 3;
+    OrderLabelsNotUploadedError order_labels_not_uploaded = 4;
+    AppIconWrongTypeError app_icon_wrong_type = 5;
+    FileTooLargeError file_too_large = 6;
+    UploadTokenMalformedError upload_token_malformed = 7;
+    UploadTokenInvalidError upload_token_invalid = 8;
+    UploadTokenExpiredError upload_token_expired = 9;
+    NoPendingUploadError no_pending_upload = 10;
+    FileNotUploadedError file_not_uploaded = 11;
+    UploadedFileTooLargeError uploaded_file_too_large = 12;
+    AppIconNotFoundError app_icon_not_found = 13;
+    NotAnAppIconError not_an_app_icon = 14;
+  }
+}
+
+// NotFound — the document asked for is not there, is another team's, or is not confirmed yet.
+message DocumentNotFoundError {}
+
+// InvalidArgument — a share with the team that already owns the document.
+message ShareWithSelfError {}
+
+// InvalidArgument — an upload names a resource type the server does not know.
+message ResourceTypeUnknownError {
+  DocumentResourceType resource_type = 1;
+}
+
+// InvalidArgument — an upload of an order labels file, which only the order service makes.
+message OrderLabelsNotUploadedError {}
+
+// InvalidArgument — an app icon declared, or landed, as anything but a PNG, JPEG or WebP image.
+message AppIconWrongTypeError {}
+
+// InvalidArgument — RequestUpload: the size declared is above the cap of the file's type.
+message FileTooLargeError {
+  // The size the upload declared, in bytes.
+  int64 size_bytes = 1;
+  // The cap of the file's type, in bytes.
+  int64 max_bytes = 2;
+  DocumentResourceType resource_type = 3;
+}
+
+// InvalidArgument — ConfirmUpload: the upload token cannot be read.
+message UploadTokenMalformedError {}
+
+// InvalidArgument — ConfirmUpload: the upload token's signature does not match.
+message UploadTokenInvalidError {}
+
+// InvalidArgument — ConfirmUpload: the upload token is past its expiry.
+message UploadTokenExpiredError {}
+
+// FailedPrecondition — ConfirmUpload: no pending upload has the token (confirmed already, or never requested).
+message NoPendingUploadError {}
+
+// FailedPrecondition — ConfirmUpload: the file's bytes never reached storage.
+message FileNotUploadedError {}
+
+// InvalidArgument — ConfirmUpload: the bytes that landed are above the cap of the file's type.
+message UploadedFileTooLargeError {
+  // The cap of the file's type, in bytes.
+  int64 max_bytes = 1;
+  DocumentResourceType resource_type = 2;
+}
+
+// NotFound — AppIcon: no confirmed app icon of the root team has the id.
+message AppIconNotFoundError {}
+
+// InvalidArgument — AppIcon: the id is a confirmed document of the root team, but not an app icon.
+message NotAnAppIconError {}

@@ -54,13 +54,13 @@ func (s *Service) AppIcon(ctx context.Context, documentID string) (AppIconInfo, 
 	}
 
 	if len(docs) == 0 {
-		return AppIconInfo{}, connect.NewError(connect.CodeNotFound, ErrAppIconNotFound)
+		return AppIconInfo{}, appIconNotFound()
 	}
 
 	doc := docs[0]
 
 	if doc.ResourceType != resourceAppIcon {
-		return AppIconInfo{}, connect.NewError(connect.CodeInvalidArgument, ErrNotAnAppIcon)
+		return AppIconInfo{}, notAnAppIcon()
 	}
 
 	publicURL := doc.PublicURL
@@ -92,7 +92,7 @@ func (s *Service) requireLandedContentType(doc document_service_models.Document)
 
 	src, err := s.store.Open(doc.ObjectKey)
 	if err != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the file was not uploaded to storage"))
+		return fileNotUploaded()
 	}
 	defer src.Close()
 

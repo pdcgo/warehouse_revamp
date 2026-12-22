@@ -109,7 +109,7 @@ var (
 	errOnlySellingRecordsAds         = errors.New("only a selling team records an ads expense — this team sells nothing and has no shops")
 	errOnlySellingRecordsCapitalHere = errors.New("only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page")
 	// The account is not one the team may pay an expense from — archived, `unknown` or another team's; any ACTIVE
-	// account of the team pays (any-active-account-pays). Wrapped with its name (checkPayingAccount).
+	// account of the team pays (any-active-account-pays). Wrapped with its name (accountArchived, accountHasNoBank).
 	errNotActive = errors.New("not one of the team's active accounts")
 
 	// Every expense a person types names its type (expense-types-sit-under-groups) — the interceptor says it first
@@ -119,23 +119,36 @@ var (
 	errTypeNotInGroup = errors.New("kind: the type sits under another group")
 )
 
+// costErr is what a handler answers for err: each rule's sentinel as its refusal (refusals.go), a refusal built where
+// its facts are known (the paying account, the shop, the correction) as it is, and anything else a fault.
 func costErr(err error) error {
 	switch {
-	case errors.Is(err, errBadDate), errors.Is(err, errZeroCorrection), errors.Is(err, errZeroExpense), errors.Is(err, errNoAccount),
-		errors.Is(err, errShopIsForAdsOnly), errors.Is(err, errNoType), errors.Is(err, errTypeNotInGroup),
-		errors.Is(err, errWarehouseRecordsNoAds), errors.Is(err, errWarehouseCapitalOnTheAccountPage),
-		errors.Is(err, errOnlySellingRecordsAds), errors.Is(err, errOnlySellingRecordsCapitalHere):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+	case isOwnRefusal(err):
+		return err
+	case errors.Is(err, errBadDate):
+		return badDate()
+	case errors.Is(err, errZeroCorrection):
+		return zeroCorrection()
+	case errors.Is(err, errZeroExpense):
+		return zeroExpense()
+	case errors.Is(err, errNoAccount):
+		return noAccount()
+	case errors.Is(err, errShopIsForAdsOnly):
+		return shopIsForAdsOnly()
+	case errors.Is(err, errNoType):
+		return noType()
+	case errors.Is(err, errTypeNotInGroup):
+		return typeNotInGroup()
+	case errors.Is(err, errWarehouseRecordsNoAds):
+		return warehouseRecordsNoAds()
+	case errors.Is(err, errWarehouseCapitalOnTheAccountPage):
+		return warehouseCapitalOnAccountPage()
+	case errors.Is(err, errOnlySellingRecordsAds):
+		return onlySellingRecordsAds()
+	case errors.Is(err, errOnlySellingRecordsCapitalHere):
+		return onlySellingRecordsCapital()
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		// NotFound, never PermissionDenied: another team's cost must be indistinguishable from one that
-		// does not exist, or the error itself confirms the id.
-		return connect.NewError(connect.CodeNotFound, errCostMissing)
-	case errors.Is(err, errShopNotTheTeams):
-		// The same rule for the shop an expense names: another team's shop reads as one that never existed
-		// (settlement-and-expense-ask-the-shop-first).
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, errAdjustsAnAdjustment), errors.Is(err, errBelowZero), errors.Is(err, errNotActive):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return expenseNotFound()
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

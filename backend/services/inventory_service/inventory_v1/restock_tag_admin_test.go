@@ -105,6 +105,7 @@ func TestRestockRequestSystemTagAdd_TheAppsTagsAreLocked(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("admin puts %s on: err = %v, want FailedPrecondition", task, err)
 		}
+		wantCase(t, err, "restock_tag_app_owned")
 
 		tagOn(t, db, raised.GetId(), tag)
 
@@ -112,16 +113,19 @@ func TestRestockRequestSystemTagAdd_TheAppsTagsAreLocked(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("admin takes %s off: err = %v, want FailedPrecondition", task, err)
 		}
+		wantCase(t, err, "restock_tag_app_owned")
 
 		_, err = tgRename(svc, tag, "Kurang Lagi")
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("admin renames %s: err = %v, want FailedPrecondition", task, err)
 		}
+		wantCase(t, err, "restock_tag_app_owned")
 
 		_, err = tgDelete(svc, tag)
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("admin deletes %s: err = %v, want FailedPrecondition", task, err)
 		}
+		wantCase(t, err, "restock_tag_app_owned")
 	}
 
 	if n := tagRowsOf(t, db, raised.GetId()); n != 2 {
@@ -138,6 +142,7 @@ func TestRestockRequestSystemTagAdd_TheAppsTagsAreLocked(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a custom tag through the admins' RPC: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_tag_not_system")
 
 	audit := seedTag(t, db, "Audit Gudang", "system")
 
@@ -145,6 +150,7 @@ func TestRestockRequestSystemTagAdd_TheAppsTagsAreLocked(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("another team's restock: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_not_found")
 }
 
 // RENAME: a custom or an admin's system tag; every restock carrying it reads the new name; a change of case alone is a
@@ -182,6 +188,7 @@ func TestRestockTagRename_OneNameOneTag(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeAlreadyExists {
 			t.Fatalf("rename to %q: err = %v, want AlreadyExists", taken, err)
 		}
+		wantCase(t, err, "restock_tag_name_taken")
 	}
 
 	var row inventory_service_models.Tag
@@ -200,11 +207,13 @@ func TestRestockTagRename_OneNameOneTag(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("spaces only: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_tag_name_empty")
 
 	_, err = tgRename(svc, 999_999, "Apa Saja")
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_tag_not_found")
 }
 
 // DELETE: the tag leaves the list AND comes off every restock carrying it, every team's — the answer says how many; the
@@ -257,6 +266,7 @@ func TestRestockTagDelete_OffEveryRestock(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("delete again: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_tag_not_found")
 
 	unused, err := tgDelete(svc, lebaran)
 	if err != nil || unused != 1 {

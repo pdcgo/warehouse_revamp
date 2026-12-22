@@ -26,6 +26,8 @@ func TestFinancialAccountRestore_PutsItBack(t *testing.T) {
 		t.Fatalf("an archived account took a hand row: %v", err)
 	}
 
+	wantRefusal(t, transfer(svc, teamA, b.GetId(), a.GetId(), 10, day(0)), "account_archived")
+
 	resp, err := svc.FinancialAccountRestore(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountRestoreRequest{TeamId: teamA, AccountId: a.GetId()}))
 	if err != nil {
 		t.Fatalf("restore: %v", err)

@@ -501,60 +501,6 @@ func (x *OrderTransactionRefusedLine) GetCountingSessionId() uint64 {
 	return 0
 }
 
-// OrderTransactionRefusal rides on the Connect error of a refused take.
-type OrderTransactionRefusal struct {
-	state  protoimpl.MessageState        `protogen:"open.v1"`
-	Reason OrderTransactionRefusalReason `protobuf:"varint,1,opt,name=reason,proto3,enum=warehouse.inventory.v1.OrderTransactionRefusalReason" json:"reason,omitempty"`
-	// Every line refused for that reason; empty for KEY_USED.
-	Lines         []*OrderTransactionRefusedLine `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *OrderTransactionRefusal) Reset() {
-	*x = OrderTransactionRefusal{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OrderTransactionRefusal) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OrderTransactionRefusal) ProtoMessage() {}
-
-func (x *OrderTransactionRefusal) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OrderTransactionRefusal.ProtoReflect.Descriptor instead.
-func (*OrderTransactionRefusal) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *OrderTransactionRefusal) GetReason() OrderTransactionRefusalReason {
-	if x != nil {
-		return x.Reason
-	}
-	return OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_UNSPECIFIED
-}
-
-func (x *OrderTransactionRefusal) GetLines() []*OrderTransactionRefusedLine {
-	if x != nil {
-		return x.Lines
-	}
-	return nil
-}
-
 type OrderTransactionReleaseRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	TeamId         uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -565,7 +511,7 @@ type OrderTransactionReleaseRequest struct {
 
 func (x *OrderTransactionReleaseRequest) Reset() {
 	*x = OrderTransactionReleaseRequest{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[6]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +523,7 @@ func (x *OrderTransactionReleaseRequest) String() string {
 func (*OrderTransactionReleaseRequest) ProtoMessage() {}
 
 func (x *OrderTransactionReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[6]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +536,7 @@ func (x *OrderTransactionReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReleaseRequest.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{6}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *OrderTransactionReleaseRequest) GetTeamId() uint64 {
@@ -619,7 +565,7 @@ type OrderTransactionReleaseResponse struct {
 
 func (x *OrderTransactionReleaseResponse) Reset() {
 	*x = OrderTransactionReleaseResponse{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[7]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +577,7 @@ func (x *OrderTransactionReleaseResponse) String() string {
 func (*OrderTransactionReleaseResponse) ProtoMessage() {}
 
 func (x *OrderTransactionReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[7]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +590,7 @@ func (x *OrderTransactionReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReleaseResponse.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{7}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *OrderTransactionReleaseResponse) GetTransactionId() uint64 {
@@ -681,7 +627,7 @@ type OrderTransactionReturnRequest struct {
 
 func (x *OrderTransactionReturnRequest) Reset() {
 	*x = OrderTransactionReturnRequest{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[8]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +639,7 @@ func (x *OrderTransactionReturnRequest) String() string {
 func (*OrderTransactionReturnRequest) ProtoMessage() {}
 
 func (x *OrderTransactionReturnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[8]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +652,7 @@ func (x *OrderTransactionReturnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReturnRequest.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReturnRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{8}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OrderTransactionReturnRequest) GetTeamId() uint64 {
@@ -770,7 +716,7 @@ type OrderTransactionReturnLine struct {
 
 func (x *OrderTransactionReturnLine) Reset() {
 	*x = OrderTransactionReturnLine{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[9]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +728,7 @@ func (x *OrderTransactionReturnLine) String() string {
 func (*OrderTransactionReturnLine) ProtoMessage() {}
 
 func (x *OrderTransactionReturnLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[9]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +741,7 @@ func (x *OrderTransactionReturnLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReturnLine.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReturnLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{9}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OrderTransactionReturnLine) GetProductId() uint64 {
@@ -864,7 +810,7 @@ type OrderTransactionReturnPlacement struct {
 
 func (x *OrderTransactionReturnPlacement) Reset() {
 	*x = OrderTransactionReturnPlacement{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[10]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +822,7 @@ func (x *OrderTransactionReturnPlacement) String() string {
 func (*OrderTransactionReturnPlacement) ProtoMessage() {}
 
 func (x *OrderTransactionReturnPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[10]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +835,7 @@ func (x *OrderTransactionReturnPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReturnPlacement.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReturnPlacement) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OrderTransactionReturnPlacement) GetPlacementId() uint64 {
@@ -922,7 +868,7 @@ type OrderTransactionReturnProblem struct {
 
 func (x *OrderTransactionReturnProblem) Reset() {
 	*x = OrderTransactionReturnProblem{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[11]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +880,7 @@ func (x *OrderTransactionReturnProblem) String() string {
 func (*OrderTransactionReturnProblem) ProtoMessage() {}
 
 func (x *OrderTransactionReturnProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[11]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +893,7 @@ func (x *OrderTransactionReturnProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReturnProblem.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReturnProblem) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *OrderTransactionReturnProblem) GetProductId() uint64 {
@@ -999,7 +945,7 @@ type OrderTransactionReturnResponse struct {
 
 func (x *OrderTransactionReturnResponse) Reset() {
 	*x = OrderTransactionReturnResponse{}
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[12]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +957,7 @@ func (x *OrderTransactionReturnResponse) String() string {
 func (*OrderTransactionReturnResponse) ProtoMessage() {}
 
 func (x *OrderTransactionReturnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[12]
+	mi := &file_warehouse_inventory_v1_order_transaction_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +970,7 @@ func (x *OrderTransactionReturnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransactionReturnResponse.ProtoReflect.Descriptor instead.
 func (*OrderTransactionReturnResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *OrderTransactionReturnResponse) GetTransactionId() uint64 {
@@ -1083,10 +1029,7 @@ const file_warehouse_inventory_v1_order_transaction_proto_rawDesc = "" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x16\n" +
 	"\x06wanted\x18\x02 \x01(\x03R\x06wanted\x12\x1c\n" +
 	"\tavailable\x18\x03 \x01(\x03R\tavailable\x12.\n" +
-	"\x13counting_session_id\x18\x04 \x01(\x04R\x11countingSessionId\"\xb3\x01\n" +
-	"\x17OrderTransactionRefusal\x12M\n" +
-	"\x06reason\x18\x01 \x01(\x0e25.warehouse.inventory.v1.OrderTransactionRefusalReasonR\x06reason\x12I\n" +
-	"\x05lines\x18\x02 \x03(\v23.warehouse.inventory.v1.OrderTransactionRefusedLineR\x05lines\"\x88\x01\n" +
+	"\x13counting_session_id\x18\x04 \x01(\x04R\x11countingSessionId\"\x88\x01\n" +
 	"\x1eOrderTransactionReleaseRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x123\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\n" +
@@ -1157,7 +1100,7 @@ func file_warehouse_inventory_v1_order_transaction_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_inventory_v1_order_transaction_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_warehouse_inventory_v1_order_transaction_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_warehouse_inventory_v1_order_transaction_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_warehouse_inventory_v1_order_transaction_proto_goTypes = []any{
 	(OrderTransactionRefusalReason)(0),      // 0: warehouse.inventory.v1.OrderTransactionRefusalReason
 	(OrderTransactionReturnProblemType)(0),  // 1: warehouse.inventory.v1.OrderTransactionReturnProblemType
@@ -1166,35 +1109,32 @@ var file_warehouse_inventory_v1_order_transaction_proto_goTypes = []any{
 	(*OrderTransactionItem)(nil),            // 4: warehouse.inventory.v1.OrderTransactionItem
 	(*OrderTransactionCreateResponse)(nil),  // 5: warehouse.inventory.v1.OrderTransactionCreateResponse
 	(*OrderTransactionRefusedLine)(nil),     // 6: warehouse.inventory.v1.OrderTransactionRefusedLine
-	(*OrderTransactionRefusal)(nil),         // 7: warehouse.inventory.v1.OrderTransactionRefusal
-	(*OrderTransactionReleaseRequest)(nil),  // 8: warehouse.inventory.v1.OrderTransactionReleaseRequest
-	(*OrderTransactionReleaseResponse)(nil), // 9: warehouse.inventory.v1.OrderTransactionReleaseResponse
-	(*OrderTransactionReturnRequest)(nil),   // 10: warehouse.inventory.v1.OrderTransactionReturnRequest
-	(*OrderTransactionReturnLine)(nil),      // 11: warehouse.inventory.v1.OrderTransactionReturnLine
-	(*OrderTransactionReturnPlacement)(nil), // 12: warehouse.inventory.v1.OrderTransactionReturnPlacement
-	(*OrderTransactionReturnProblem)(nil),   // 13: warehouse.inventory.v1.OrderTransactionReturnProblem
-	(*OrderTransactionReturnResponse)(nil),  // 14: warehouse.inventory.v1.OrderTransactionReturnResponse
+	(*OrderTransactionReleaseRequest)(nil),  // 7: warehouse.inventory.v1.OrderTransactionReleaseRequest
+	(*OrderTransactionReleaseResponse)(nil), // 8: warehouse.inventory.v1.OrderTransactionReleaseResponse
+	(*OrderTransactionReturnRequest)(nil),   // 9: warehouse.inventory.v1.OrderTransactionReturnRequest
+	(*OrderTransactionReturnLine)(nil),      // 10: warehouse.inventory.v1.OrderTransactionReturnLine
+	(*OrderTransactionReturnPlacement)(nil), // 11: warehouse.inventory.v1.OrderTransactionReturnPlacement
+	(*OrderTransactionReturnProblem)(nil),   // 12: warehouse.inventory.v1.OrderTransactionReturnProblem
+	(*OrderTransactionReturnResponse)(nil),  // 13: warehouse.inventory.v1.OrderTransactionReturnResponse
 }
 var file_warehouse_inventory_v1_order_transaction_proto_depIdxs = []int32{
 	2,  // 0: warehouse.inventory.v1.OrderTransactionCreateRequest.lines:type_name -> warehouse.inventory.v1.OrderTransactionLine
 	4,  // 1: warehouse.inventory.v1.OrderTransactionCreateResponse.items:type_name -> warehouse.inventory.v1.OrderTransactionItem
-	0,  // 2: warehouse.inventory.v1.OrderTransactionRefusal.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
-	6,  // 3: warehouse.inventory.v1.OrderTransactionRefusal.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
-	11, // 4: warehouse.inventory.v1.OrderTransactionReturnRequest.lines:type_name -> warehouse.inventory.v1.OrderTransactionReturnLine
-	12, // 5: warehouse.inventory.v1.OrderTransactionReturnLine.placements:type_name -> warehouse.inventory.v1.OrderTransactionReturnPlacement
-	1,  // 6: warehouse.inventory.v1.OrderTransactionReturnProblem.type:type_name -> warehouse.inventory.v1.OrderTransactionReturnProblemType
-	13, // 7: warehouse.inventory.v1.OrderTransactionReturnResponse.problems:type_name -> warehouse.inventory.v1.OrderTransactionReturnProblem
-	3,  // 8: warehouse.inventory.v1.OrderTransactionService.OrderTransactionCreate:input_type -> warehouse.inventory.v1.OrderTransactionCreateRequest
-	8,  // 9: warehouse.inventory.v1.OrderTransactionService.OrderTransactionRelease:input_type -> warehouse.inventory.v1.OrderTransactionReleaseRequest
-	10, // 10: warehouse.inventory.v1.OrderTransactionService.OrderTransactionReturn:input_type -> warehouse.inventory.v1.OrderTransactionReturnRequest
-	5,  // 11: warehouse.inventory.v1.OrderTransactionService.OrderTransactionCreate:output_type -> warehouse.inventory.v1.OrderTransactionCreateResponse
-	9,  // 12: warehouse.inventory.v1.OrderTransactionService.OrderTransactionRelease:output_type -> warehouse.inventory.v1.OrderTransactionReleaseResponse
-	14, // 13: warehouse.inventory.v1.OrderTransactionService.OrderTransactionReturn:output_type -> warehouse.inventory.v1.OrderTransactionReturnResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	10, // 2: warehouse.inventory.v1.OrderTransactionReturnRequest.lines:type_name -> warehouse.inventory.v1.OrderTransactionReturnLine
+	11, // 3: warehouse.inventory.v1.OrderTransactionReturnLine.placements:type_name -> warehouse.inventory.v1.OrderTransactionReturnPlacement
+	1,  // 4: warehouse.inventory.v1.OrderTransactionReturnProblem.type:type_name -> warehouse.inventory.v1.OrderTransactionReturnProblemType
+	12, // 5: warehouse.inventory.v1.OrderTransactionReturnResponse.problems:type_name -> warehouse.inventory.v1.OrderTransactionReturnProblem
+	3,  // 6: warehouse.inventory.v1.OrderTransactionService.OrderTransactionCreate:input_type -> warehouse.inventory.v1.OrderTransactionCreateRequest
+	7,  // 7: warehouse.inventory.v1.OrderTransactionService.OrderTransactionRelease:input_type -> warehouse.inventory.v1.OrderTransactionReleaseRequest
+	9,  // 8: warehouse.inventory.v1.OrderTransactionService.OrderTransactionReturn:input_type -> warehouse.inventory.v1.OrderTransactionReturnRequest
+	5,  // 9: warehouse.inventory.v1.OrderTransactionService.OrderTransactionCreate:output_type -> warehouse.inventory.v1.OrderTransactionCreateResponse
+	8,  // 10: warehouse.inventory.v1.OrderTransactionService.OrderTransactionRelease:output_type -> warehouse.inventory.v1.OrderTransactionReleaseResponse
+	13, // 11: warehouse.inventory.v1.OrderTransactionService.OrderTransactionReturn:output_type -> warehouse.inventory.v1.OrderTransactionReturnResponse
+	9,  // [9:12] is the sub-list for method output_type
+	6,  // [6:9] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_order_transaction_proto_init() }
@@ -1208,7 +1148,7 @@ func file_warehouse_inventory_v1_order_transaction_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_order_transaction_proto_rawDesc), len(file_warehouse_inventory_v1_order_transaction_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   13,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

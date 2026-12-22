@@ -68,13 +68,14 @@ func refEdit(svc *inventory_v1.Service, id uint64, receipt, orderID string) erro
 	return err
 }
 
-// heldIn reads the refusal: AlreadyExists, and its RestockReferenceInUse detail as reference → holder.
+// heldIn reads the refusal: AlreadyExists, and its restock_reference_in_use case as reference → holder.
 func heldIn(t *testing.T, err error) map[inventoryv1.RestockReference]*inventoryv1.RestockReferenceHeld {
 	t.Helper()
 
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("code = %v (%v), want AlreadyExists", connect.CodeOf(err), err)
 	}
+	wantCase(t, err, "restock_reference_in_use")
 
 	var cerr *connect.Error
 	if !errors.As(err, &cerr) {
@@ -89,10 +90,12 @@ func heldIn(t *testing.T, err error) map[inventoryv1.RestockReference]*inventory
 			t.Fatalf("detail: %v", valueErr)
 		}
 
-		inUse, ok := v.(*inventoryv1.RestockReferenceInUse)
-		if !ok {
+		typed, ok := v.(*inventoryv1.InventoryServiceError)
+		if !ok || typed.GetRestockReferenceInUse() == nil {
 			continue
 		}
+
+		inUse := typed.GetRestockReferenceInUse()
 
 		for _, h := range inUse.GetHeld() {
 			out[h.GetReference()] = h
@@ -100,7 +103,7 @@ func heldIn(t *testing.T, err error) map[inventoryv1.RestockReference]*inventory
 	}
 
 	if len(out) == 0 {
-		t.Fatalf("the refusal carries no RestockReferenceInUse: %v", err)
+		t.Fatalf("the refusal carries no restock_reference_in_use case: %v", err)
 	}
 
 	return out

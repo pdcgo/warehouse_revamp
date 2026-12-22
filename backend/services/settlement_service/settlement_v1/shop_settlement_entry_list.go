@@ -45,7 +45,7 @@ func (s *Service) ShopSettlementEntryList(
 		// The sale and its cancel, and the order's create deductions, need an order — never a shop row (the proto refuses
 		// them; a direct caller too).
 		if !ok || isEstimateType(text) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errUnknownType)
+			return nil, unknownSettlementType()
 		}
 
 		types = append(types, text)

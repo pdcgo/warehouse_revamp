@@ -94,4 +94,5 @@ func TestBatchReceipt(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("cross-warehouse read: got %v, want NotFound", err)
 	}
+	wantCase(t, err, "delivery_not_found")
 }

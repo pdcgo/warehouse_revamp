@@ -50,7 +50,7 @@ func (s *Service) SupplierGoods(
 ) (*connect.Response[inventoryv1.SupplierGoodsResponse], error) {
 	key, err := supplierGoodsKey(req.Msg.GetGroup())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, supplierGoodsGroupUnknown(err)
 	}
 
 	ids := req.Msg.GetSupplierIds()
@@ -87,7 +87,7 @@ func supplierGoodsKey(group inventoryv1.SupplierGoodsGroup) (string, error) {
 		return "b.warehouse_id", nil
 	}
 
-	return "", fmt.Errorf("unknown group %v", group)
+	return "", withFacts(fmt.Errorf("unknown group %v", group), &inventoryv1.SupplierGoodsGroupUnknownError{Group: group})
 }
 
 type supplierGoodsKeyOf struct {

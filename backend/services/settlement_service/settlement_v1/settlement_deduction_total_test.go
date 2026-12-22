@@ -204,15 +204,17 @@ func TestSettlementDeductionTotal_Refusals(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := settlement_v1.NewService(db, nil, nil, nil, nil, nil, nil)
 
-	for _, w := range [][2]string{
-		{"2026-02-31", "2026-03-01"},
-		{"2026-03-01", "2026-13-01"},
-		{"", "2026-03-01"},
-		{"2026-03-02", "2026-03-01"},
+	for _, w := range [][3]string{
+		{"2026-02-31", "2026-03-01", "bad_date"},
+		{"2026-03-01", "2026-13-01", "bad_date"},
+		{"", "2026-03-01", "bad_date"},
+		{"2026-03-02", "2026-03-01", "window_backwards"},
 	} {
 		_, err := deductionTotal(t, svc, team, w[0], w[1])
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s..%s: err %v, want InvalidArgument", w[0], w[1], err)
 		}
+
+		wantRefusal(t, err, w[2])
 	}
 }

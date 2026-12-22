@@ -351,6 +351,7 @@ func TestRestockDoorPhotos_AnotherTeamIsRefused(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s: err = %v, want NotFound", name, err)
 		}
+		wantCase(t, err, "restock_not_found")
 	}
 
 	if len(linker.asked) != 0 {

@@ -48,9 +48,13 @@ func (noReplayBroker) CanSeek(context.Context) error {
 	return errNoReplayBroker
 }
 
-var errReplayLockHeld = connect.NewError(
-	connect.CodeFailedPrecondition,
-	errors.New("process_event_lock is already held — another replay or a developer's maintenance is in progress"),
+// The sentences of the replay's refusals (refusals.go sends each with its SettlementServiceError case).
+var (
+	errReplayLockHeld = errors.New("process_event_lock is already held — another replay or a developer's maintenance is in progress")
+
+	// The local Pub/Sub emulator reads so: it reports no topic retention (backlog #341).
+	errRetentionEmpty = errors.New("the subscription retains nothing a seek could redeliver — a replay would only delete " +
+		"(the local Pub/Sub emulator always reads so: it reports no topic retention, and cannot replay)")
 )
 
 // AnalyticReplayCompute rebuilds every report row from `start_date` onward
@@ -73,31 +77,26 @@ func (s *Service) AnalyticReplayCompute(
 	// guesses deletes days it cannot rebuild.
 	window, err := s.broker.ReplayWindow(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("cannot read how far back the subscription can redeliver — refusing rather than guessing: %w", err))
+		return nil, retentionUnreadable(err)
 	}
 
 	// The local Pub/Sub emulator lands here: it reports no topic retention, so every dev fold's window reads 0
 	// (measured 2026-12-09, backlog #341).
 	if window <= 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("the subscription retains nothing a seek could redeliver — a replay would only delete "+
-				"(the local Pub/Sub emulator always reads so: it reports no topic retention, and cannot replay)"))
+		return nil, retentionEmpty()
 	}
 
 	earliest := earliestReplayDay(time.Now(), window)
 
 	if start.Before(earliest) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"the replay can reach back to %s — %s is outside the subscription's retention; repair older damage with a system_adjustment",
-			earliest.Format(dateLayout), start.Format(dateLayout)))
+		return nil, outsideRetention(earliest, start)
 	}
 
 	// A lock on for longer than its lease is a dead replay's, and is taken over
 	// (a-dead-replays-lock-expires-after-a-minute).
 	takenAt, acquired, err := s.takeEventLock(ctx)
 	if errors.Is(err, errEventLockUnreadable) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, eventLockUnreadable(err)
 	}
 
 	if err != nil {
@@ -105,7 +104,7 @@ func (s *Service) AnalyticReplayCompute(
 	}
 
 	if !acquired {
-		return nil, errReplayLockHeld
+		return nil, replayLockHeld()
 	}
 
 	// Released whatever happens below, and on a context the caller's cancellation cannot abandon — a lock
@@ -130,8 +129,7 @@ func (s *Service) AnalyticReplayCompute(
 	// the lock, because the broker learns it by a probe seek to now — which only the seek below may follow.
 	err = s.broker.CanSeek(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("the replay is refused before deleting anything — the reports are as they were: %w", err))
+		return nil, brokerCannotSeek(err)
 	}
 
 	day := start.Format(dateLayout)

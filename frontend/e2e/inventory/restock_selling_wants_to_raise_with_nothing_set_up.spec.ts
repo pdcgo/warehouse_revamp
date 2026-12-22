@@ -782,9 +782,15 @@ test.describe("regression: four accounts nobody marked — all offered, no accou
         await select.click();
         await page.getByTestId(`restock-finance-account-option-${paying.id}`).click();
         await expect(select).toContainText(paying.name);
-        await page.getByTestId("restock-courier").getByRole("combobox").click();
-        await page.getByTestId("shipment-channel-option-jne").click();
         await page.getByTestId("restock-receipt").fill(`E2E-RS144-F${r.letter}-${SUFFIX}`);
+        // The courier last, retried until the form reads ready: under a full run's load the option click can land and
+        // leave the field empty (gate 20261222-230357, w5: the ready line said *Not filled in: courier*) — the
+        // reshipping forms' steadying (restock_selling_wants_to_resolve).
+        await expect(async () => {
+          await page.getByTestId("restock-courier").getByRole("combobox").click();
+          await page.getByTestId("shipment-channel-option-jne").click({ timeout: 3_000 });
+          await expect(page.getByTestId("restock-form-ready")).toBeVisible({ timeout: 5_000 });
+        }).toPass({ timeout: 30_000 });
 
         await expect(page.getByTestId("restock-form-ready")).toBeVisible();
         const created = page.waitForResponse((res) => res.url().endsWith("RestockRequestService/RestockRequestCreate"));

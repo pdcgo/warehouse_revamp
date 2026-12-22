@@ -62,6 +62,8 @@ func TestCostCreate_RefusesADateThatIsNotADay(t *testing.T) {
 		if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 			t.Fatalf("ExpenseCreate(%q) = %v, want InvalidArgument", bad, code)
 		}
+
+		wantRefusal(t, err, "bad_date")
 	}
 }
 
@@ -101,6 +103,8 @@ func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 			t.Fatalf("%v naming a shop = %v, want InvalidArgument \"only an ads expense names a shop\"", kind, err)
 		}
 
+		wantRefusal(t, err, "shop_is_for_ads_only")
+
 		got, err := create(kind, 0)
 		if err != nil || got.GetShopId() != 0 {
 			t.Fatalf("%v with no shop = %v, %v — want recorded with shop 0", kind, got, err)
@@ -135,6 +139,8 @@ func TestExpenseCreate_StoresTheAccountThatPaid(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("no account = %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "no_account")
 }
 
 // The account must be one of the TEAM'S ACTIVE accounts (any-active-account-pays) — another team's, an archived one, an
@@ -149,11 +155,14 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 		name    string
 		account uint64
 		says    string
+		refusal string
+		// The account's name the case carries — the screen names it, never its id.
+		named string
 	}{
-		{"another team's", otherTeamsAccount, "account #10"},
-		{"archived", archivedAccount, "Mandiri Lama is archived"},
-		{"unknown (Lainnya)", unknownAccount, "Lainnya Toko Melati has no bank named yet — it is not one of the team's active accounts"},
-		{"never existed", 999, "account #999 is not one of the team's active accounts"},
+		{"another team's", otherTeamsAccount, "account #10", "account_not_found", ""},
+		{"archived", archivedAccount, "Mandiri Lama is archived", "account_archived", "Mandiri Lama"},
+		{"unknown (Lainnya)", unknownAccount, "Lainnya Toko Melati has no bank named yet — it is not one of the team's active accounts", "account_has_no_bank", "Lainnya Toko Melati"},
+		{"never existed", 999, "account #999 is not one of the team's active accounts", "account_not_found", ""},
 	}
 
 	for _, tc := range cases {
@@ -163,6 +172,14 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 		}))
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), tc.says) {
 			t.Fatalf("%s account = %v, want FailedPrecondition saying %q", tc.name, err, tc.says)
+		}
+
+		wantRefusal(t, err, tc.refusal)
+
+		typed := refusal(t, err)
+		named := typed.GetAccountArchived().GetAccountName() + typed.GetAccountHasNoBank().GetAccountName()
+		if named != tc.named {
+			t.Fatalf("%s account: the case names %q, want %q", tc.name, named, tc.named)
 		}
 	}
 
@@ -317,6 +334,8 @@ func TestExpenseCreate_AFractionalAmountIsStoredExact(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an expense of float dust: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "zero_expense")
 }
 
 // reportRows is every Analytic report row, oldest key first.

@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { warehouseFeeClient, warehouseInfoClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
+import { warehouseRefusal } from "../../api/serviceError/warehouse";
 import type { WarehouseInfo } from "../../gen/warehouse/warehouse/v1/warehouse_info_pb";
 
 /** What the order form is told about the fee for the order on screen — a price, or the warehouse's refusal. */
@@ -10,7 +11,9 @@ export interface WarehouseFeeQuote {
   warehouseId: bigint;
   /** The fee, exact as the warehouse prices it — never rounded. `null` when refused. */
   fee: number | null;
-  /** "Gudang A has not set its fee" — the server's own sentence (a-warehouse-with-no-rate-takes-no-orders). */
+  /** "Gudang A has not set its fee yet, so it takes no orders." — the refusal's WarehouseServiceError case said in the
+   * person's language (a-warehouse-with-no-rate-takes-no-orders, each-service-declares-its-refusals-as-one-error-oneof);
+   * the server's own sentence only for a refusal with no case this app knows. */
   refusal: string | null;
 }
 
@@ -19,9 +22,9 @@ export interface WarehouseFeeQuote {
  * call order create makes before it freezes the fee (the-fee-is-priced-one-warehouse-at-a-time). So the figure on
  * the form is the figure the order will keep, not a guess beside it.
  *
- * ⚠ A REFUSAL IS AN ANSWER, NOT AN ERROR. A warehouse that never set its fee takes no orders, and the form shows the
- * server's sentence and keeps Save off — so `FailedPrecondition` is returned as `refusal`, while anything else
- * (the server unreachable) stays a query error.
+ * ⚠ A REFUSAL IS AN ANSWER, NOT AN ERROR. A warehouse that never set its fee takes no orders, and the form says the
+ * refusal and keeps Save off — so `FailedPrecondition` is returned as `refusal` (its typed case, said in id / en),
+ * while anything else (the server unreachable) stays a query error.
  *
  * ⚠ THE PREVIOUS PRICE STAYS ON SCREEN while a changed quantity re-prices it — the same question asked of a new basis —
  * but never across warehouses, where the previous figure would be another building's.
@@ -52,7 +55,7 @@ export function useWarehouseFeeQuote(args: {
       } catch (err) {
         const connectErr = ConnectError.from(err);
         if (connectErr.code === Code.FailedPrecondition) {
-          return { warehouseId, fee: null, refusal: connectErr.rawMessage };
+          return { warehouseId, fee: null, refusal: warehouseRefusal(connectErr) ?? connectErr.rawMessage };
         }
 
         throw err;

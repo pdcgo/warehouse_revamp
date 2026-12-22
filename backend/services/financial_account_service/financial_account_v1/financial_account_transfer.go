@@ -12,9 +12,9 @@ import (
 )
 
 var (
-	errSameAccount = connect.NewError(connect.CodeInvalidArgument, errors.New("pick two different accounts"))
+	errSameAccount = errors.New("pick two different accounts")
 
-	errIntoUnknown = connect.NewError(connect.CodeInvalidArgument, errors.New("money cannot go INTO an unknown account — name its bank first"))
+	errIntoUnknown = errors.New("money cannot go INTO an unknown account — name its bank first")
 )
 
 // FinancialAccountTransfer moves money between two of the team's accounts: two rows, one act — `transfer`
@@ -30,11 +30,11 @@ func (s *Service) FinancialAccountTransfer(
 	msg := req.Msg
 
 	if msg.GetFromAccountId() == msg.GetToAccountId() {
-		return nil, errSameAccount
+		return nil, transferSameAccount()
 	}
 
 	if !validAmount(msg.GetAmount()) {
-		return nil, errNoAmount
+		return nil, amountMissing()
 	}
 
 	occurredAt, err := s.pickedDay(msg.GetOccurredOn())
@@ -56,12 +56,12 @@ func (s *Service) FinancialAccountTransfer(
 		to := locked[msg.GetToAccountId()]
 
 		if to.Type == m.TypeUnknown {
-			return errIntoUnknown
+			return transferIntoUnknownAccount()
 		}
 
 		for _, a := range []*m.FinancialAccount{from, to} {
 			if a.Status != m.StatusActive {
-				return errArchived(a.Name)
+				return accountArchived(a.ID, a.Name)
 			}
 		}
 

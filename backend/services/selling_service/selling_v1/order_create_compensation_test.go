@@ -192,8 +192,12 @@ func TestOrderCreate_AKeyUsedRefusalReleasesAndPublishesNothing(t *testing.T) {
 
 	used := connect.NewError(connect.CodeAlreadyExists, errors.New("order transaction refused: KEY_USED"))
 
-	detail, err := connect.NewErrorDetail(&inventoryv1.OrderTransactionRefusal{
-		Reason: inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED,
+	detail, err := connect.NewErrorDetail(&inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_OrderTransactionRefused{
+			OrderTransactionRefused: &inventoryv1.OrderTransactionRefusedError{
+				Reason: inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED,
+			},
+		},
 	})
 	if err != nil {
 		t.Fatalf("detail: %v", err)

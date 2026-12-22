@@ -65,6 +65,7 @@ func TestRackSample_RefusesAProductNotOnTheRack(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("err = %v, want FailedPrecondition — Kaos Hitam is not on Rak B", err)
 	}
+	wantCase(t, err, "not_on_the_rack")
 
 	var samples int64
 	db.Model(&models.InventoryTransaction{}).Where("tx_type = ?", models.TxSample).Count(&samples)

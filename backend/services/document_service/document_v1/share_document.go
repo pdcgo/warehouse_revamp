@@ -35,7 +35,7 @@ func (s *Service) ShareDocument(
 	// Sharing with yourself is not a share. It would be a no-op row that makes "is this shared?" answer
 	// yes for a document that never left its team.
 	if msg.GetWithTeamId() == msg.GetTeamId() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errShareWithSelf)
+		return nil, shareWithSelf()
 	}
 
 	// THE OWNERSHIP CHECK IS THE WHERE CLAUSE, not a comparison after loading. A document belonging to

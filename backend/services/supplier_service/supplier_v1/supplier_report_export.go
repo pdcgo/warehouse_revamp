@@ -51,11 +51,11 @@ func (s *Service) SupplierReportExport(
 
 	// The report ranks EVERY supplier: one supplier's file is its Statistik tab's (SupplierFigureExport).
 	if scope.supplierID != 0 {
-		return invalid("the Supplier Report ranks every supplier — one supplier's figures are its Statistik tab's export")
+		return reportOneSupplier()
 	}
 
 	if msg.GetSort().GetMetricId() != supplierMetricOption.GetMetricId() {
-		return invalid("the Supplier Report ranks by a field of %q", supplierMetricOption.GetMetricId())
+		return reportSortMetric()
 	}
 
 	ranked, err := s.rankedSuppliers(ctx, scope, msg.GetSort())
@@ -174,7 +174,7 @@ type rankedSupplier struct {
 func (s *Service) rankedSuppliers(ctx context.Context, scope metricScope, sort *analytic_basev1.MetricSort) ([]rankedSupplier, error) {
 	field, option, err := san_metric.SortField(supplierMetricDesc, sort.GetField())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, sortNotSortable(sort.GetField(), err)
 	}
 
 	order := san_metric.Sort{

@@ -36,7 +36,7 @@ func (s *Service) LiabilityTermsSet(
 	// The DB has the same CHECK, but a constraint violation reaches the caller as an internal error.
 	// A team configuring terms against itself made a mistake worth naming.
 	if counterpartyID == teamID {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errSameTeam)
+		return nil, sameTeam()
 	}
 
 	var row liability_service_models.LiabilityTerms
@@ -96,4 +96,3 @@ func (s *Service) LiabilityTermsSet(
 		Terms: termsToProto(&row),
 	}), nil
 }
-

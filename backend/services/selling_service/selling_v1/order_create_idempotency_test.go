@@ -226,6 +226,11 @@ func TestOrderCreate_AKeyHeldByAnotherTeamIsRefusedWithoutItsOrder(t *testing.T)
 		t.Fatalf("code = %v, want AlreadyExists: %v", connect.CodeOf(err), err)
 	}
 
+	// Inventory's refusal, as the take would have said it (a-used-key-reads-as-inventorys-refusal).
+	if refusalIn(t, err).GetReason() != inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+		t.Fatalf("reason = %v, want KEY_USED", refusalIn(t, err).GetReason())
+	}
+
 	if res != nil {
 		t.Fatalf("a refused key answered order %d", res.Msg.GetOrder().GetId())
 	}

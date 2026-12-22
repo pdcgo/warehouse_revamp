@@ -52,7 +52,7 @@ func (s *Service) SupplierChannelUpdate(
 			}
 
 			if res.RowsAffected == 0 {
-				return notFound(errChannelMissing)
+				return channelNotFound()
 			}
 		}
 

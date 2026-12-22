@@ -229,6 +229,7 @@ func TestStockTakeQuote_RefusesAProductListedTwice(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a product listed twice: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "order_line_twice")
 }
 
 // The contract: a team, a warehouse, 1 to 100 lines, each a product and a quantity of at least one.

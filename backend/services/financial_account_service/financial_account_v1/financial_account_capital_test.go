@@ -56,6 +56,8 @@ func TestFinancialAccountCapital_RefusesNoDirectionAndAnUnknownAccount(t *testin
 		t.Fatalf("no direction: code = %v", code)
 	}
 
+	wantRefusal(t, err, "capital_direction_missing")
+
 	unknown := m.FinancialAccount{TeamID: teamA, Type: m.TypeUnknown, Provider: m.ProviderUnknown, Status: m.StatusActive, Name: "Unknown — shop #502"}
 	if err := db.Create(&unknown).Error; err != nil {
 		t.Fatalf("seed unknown: %v", err)
@@ -67,4 +69,6 @@ func TestFinancialAccountCapital_RefusesNoDirectionAndAnUnknownAccount(t *testin
 	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("unknown: code = %v", code)
 	}
+
+	wantRefusal(t, err, "unknown_account_hand_row")
 }

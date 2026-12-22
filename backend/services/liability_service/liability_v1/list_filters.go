@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	teamv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1"
 )
 
@@ -35,7 +33,7 @@ func listPeriod(rawFrom, rawTo string) (*time.Time, *time.Time, error) {
 	if rawFrom != "" {
 		from, err := time.ParseInLocation(dateLayout, rawFrom, jakarta)
 		if err != nil {
-			return nil, nil, connect.NewError(connect.CodeInvalidArgument, errListBadDate)
+			return nil, nil, listBadDate()
 		}
 
 		start = &from
@@ -44,7 +42,7 @@ func listPeriod(rawFrom, rawTo string) (*time.Time, *time.Time, error) {
 	if rawTo != "" {
 		to, err := time.ParseInLocation(dateLayout, rawTo, jakarta)
 		if err != nil {
-			return nil, nil, connect.NewError(connect.CodeInvalidArgument, errListBadDate)
+			return nil, nil, listBadDate()
 		}
 
 		// The day AFTER `to`, so the last day counts in full — an entry at 23:59 WIB on it is inside.
@@ -53,7 +51,7 @@ func listPeriod(rawFrom, rawTo string) (*time.Time, *time.Time, error) {
 	}
 
 	if start != nil && end != nil && !end.After(*start) {
-		return nil, nil, connect.NewError(connect.CodeInvalidArgument, errListPeriodInverted)
+		return nil, nil, listPeriodInverted()
 	}
 
 	return start, end, nil

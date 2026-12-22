@@ -88,6 +88,8 @@ func TestSettlementPost_RefusesASecondReversal(t *testing.T) {
 		t.Fatalf("second reversal: got %v, want FailedPrecondition", err)
 	}
 
+	wantRefusal(t, err, "already_reversed")
+
 	// The order ledger holds the same rule.
 	_, err = post(t, svc, initialTotal("order-5001-initial"))
 	if err != nil {
@@ -119,6 +121,10 @@ func TestSettlementPost_RefusesASecondReversal(t *testing.T) {
 		if i == 1 && connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("second order reversal: got %v, want FailedPrecondition", err)
 		}
+
+		if i == 1 {
+			wantRefusal(t, err, "already_reversed")
+		}
 	}
 }
 
@@ -140,6 +146,8 @@ func TestSettlementPost_RefusesAReversalThatIsNotTheOpposite(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: got %v, want InvalidArgument", in.UniqueID, err)
 		}
+
+		wantRefusal(t, err, "reversal_not_opposite")
 	}
 }
 
@@ -165,6 +173,8 @@ func TestSettlementPost_AShopReversalReachesOnlyItsShopsRows(t *testing.T) {
 		t.Errorf("a shop reversal of an order's sale: got %v, want InvalidArgument", err)
 	}
 
+	wantRefusal(t, err, "reverses_unknown")
+
 	elsewhere, err := postShop(t, svc, settlement_v1.PostInput{
 		UniqueID:       "elsewhere",
 		ShopID:         shop + 1,
@@ -186,6 +196,8 @@ func TestSettlementPost_AShopReversalReachesOnlyItsShopsRows(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a reversal on another shop's row: got %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "reverses_unknown")
 
 	_, err = postShop(t, svc, settlement_v1.PostInput{
 		UniqueID:       "a-cancel",

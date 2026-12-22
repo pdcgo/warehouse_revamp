@@ -8,7 +8,6 @@ package document_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -133,7 +132,7 @@ func requireContentType(resourceText, contentType string) error {
 	mediaType, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(contentType)), ";")
 
 	if !slices.Contains(appIconTypes, strings.TrimSpace(mediaType)) {
-		return connect.NewError(connect.CodeInvalidArgument, errAppIconType)
+		return appIconWrongType()
 	}
 
 	return nil
@@ -160,7 +159,7 @@ func resourceTypeToText(t documentv1.DocumentResourceType) (string, error) {
 	case documentv1.DocumentResourceType_DOCUMENT_RESOURCE_TYPE_ORDER_LABELS:
 		// The merged labels are the order service's answer (StoreOrderLabels), so RequestUpload refuses the type: a
 		// browser could otherwise store any file under the name of a print it never made.
-		return "", errOrderLabelsAreNotUploaded
+		return "", orderLabelsNotUploaded()
 	case documentv1.DocumentResourceType_DOCUMENT_RESOURCE_TYPE_APP_FILE:
 		// Uploaded, but only by Root in the root team — RequestUpload's requireAppFileUploader holds that.
 		return resourceAppFile, nil
@@ -168,7 +167,7 @@ func resourceTypeToText(t documentv1.DocumentResourceType) (string, error) {
 		// The same gate as an app file, and only a PNG, JPEG or WebP (requireContentType).
 		return resourceAppIcon, nil
 	default:
-		return "", fmt.Errorf("unknown resource type %v", t)
+		return "", resourceTypeUnknown(t)
 	}
 }
 
@@ -214,7 +213,3 @@ func isPublic(text string) bool {
 }
 
 var errDocumentMissing = errors.New("document not found")
-
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errDocumentMissing)
-}

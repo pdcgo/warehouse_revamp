@@ -139,7 +139,7 @@ const (
 type RestockRequestServiceClient interface {
 	// The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
 	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
-	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
+	// cancelled, is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
 	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
 	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
@@ -154,7 +154,7 @@ type RestockRequestServiceClient interface {
 	RestockRequestDetail(context.Context, *connect.Request[v1.RestockRequestDetailRequest]) (*connect.Response[v1.RestockRequestDetailResponse], error)
 	// The selling team edits — everything while ongoing, only the lines while arrived
 	// (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
-	// is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
+	// is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use, as for Create.
 	RestockRequestUpdate(context.Context, *connect.Request[v1.RestockRequestUpdateRequest]) (*connect.Response[v1.RestockRequestUpdateResponse], error)
 	// The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
 	RestockRequestArrive(context.Context, *connect.Request[v1.RestockRequestArriveRequest]) (*connect.Response[v1.RestockRequestArriveResponse], error)
@@ -675,7 +675,7 @@ func (c *restockRequestServiceClient) RestockRequestSettle(ctx context.Context, 
 type RestockRequestServiceHandler interface {
 	// The selling team raises a restock — the restock and its lines in one transaction, then Restock Created
 	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
-	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
+	// cancelled, is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
 	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
 	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
@@ -690,7 +690,7 @@ type RestockRequestServiceHandler interface {
 	RestockRequestDetail(context.Context, *connect.Request[v1.RestockRequestDetailRequest]) (*connect.Response[v1.RestockRequestDetailResponse], error)
 	// The selling team edits — everything while ongoing, only the lines while arrived
 	// (the-lines-stay-editable-until-accepted). An ongoing edit to a resi or an Order ID another restock of the team holds
-	// is ALREADY_EXISTS with RestockReferenceInUse, as for Create.
+	// is ALREADY_EXISTS with InventoryServiceError.restock_reference_in_use, as for Create.
 	RestockRequestUpdate(context.Context, *connect.Request[v1.RestockRequestUpdateRequest]) (*connect.Response[v1.RestockRequestUpdateResponse], error)
 	// The warehouse signs for the box: ongoing or lost → arrived (a-late-lost-box-is-signed-for-as-arrived).
 	RestockRequestArrive(context.Context, *connect.Request[v1.RestockRequestArriveRequest]) (*connect.Response[v1.RestockRequestArriveResponse], error)

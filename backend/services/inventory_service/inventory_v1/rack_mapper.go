@@ -28,16 +28,11 @@ var errRackMissing = errors.New("rack not found")
 // at a location that no longer appears in any list.
 var errRackHoldsStock = errors.New("this rack still holds stock — move it off the rack first")
 
-func rackNotFound() error {
-	return connect.NewError(connect.CodeNotFound, errRackMissing)
-}
-
 // rackDBError maps a duplicate label to AlreadyExists (a client error — someone already painted that
 // code on a shelf) and everything else to Internal.
 func rackDBError(err error) error {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return connect.NewError(connect.CodeAlreadyExists,
-			errors.New("a rack with this code already exists in this warehouse"))
+		return rackCodeTaken(errRackCodeTaken)
 	}
 
 	return connect.NewError(connect.CodeInternal, err)

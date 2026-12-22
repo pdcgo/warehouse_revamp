@@ -29,6 +29,7 @@
 // WRITEABLE, reset per story with the parcels (customShipmentStub `resetCustomShipmentStub`, from preview's beforeEach).
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import { cleanTagName, tagNameKey } from "../src/features/customShipment/tags/customShipmentTags";
 import { CustomShipmentTagType } from "../src/gen/warehouse/inventory/v1/custom_shipment_tag_pb";
@@ -175,7 +176,7 @@ export function refuseUnlessRole(admin: boolean) {
 
 function tagById(tagId: bigint): TagRow {
   const tag = tags.find((t) => t.id === tagId);
-  if (!tag) throw new ConnectError("custom shipment tag not found", Code.NotFound);
+  if (!tag) throw inventoryRefusal("custom shipment tag not found", Code.NotFound, { case: "customShipmentTagNotFound", value: {} });
 
   return tag;
 }
@@ -183,7 +184,7 @@ function tagById(tagId: bigint): TagRow {
 /** Makes a tag — or answers the one that already carries the name, whatever its case (never a twin). */
 export function createTag(name: string, type: CustomShipmentTagType) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw inventoryRefusal("a tag needs a name", Code.InvalidArgument, { case: "customShipmentTagNameEmpty", value: {} });
 
   customShipmentTagScenario.calls.push({
     rpc: type === CustomShipmentTagType.SYSTEM ? "CustomShipmentTagSystemCreate" : "CustomShipmentTagCreate",
@@ -201,13 +202,13 @@ export function createTag(name: string, type: CustomShipmentTagType) {
 
 export function renameTag(tagId: bigint, name: string) {
   const clean = cleanTagName(name);
-  if (clean === "") throw new ConnectError("a tag needs a name", Code.InvalidArgument);
+  if (clean === "") throw inventoryRefusal("a tag needs a name", Code.InvalidArgument, { case: "customShipmentTagNameEmpty", value: {} });
 
   customShipmentTagScenario.calls.push({ rpc: "CustomShipmentTagRename", tagId, name: clean });
 
   const tag = tagById(tagId);
   if (tags.some((other) => other.id !== tagId && tagNameKey(other.name) === tagNameKey(clean))) {
-    throw new ConnectError("another custom shipment tag already carries this name", Code.AlreadyExists);
+    throw inventoryRefusal("another custom shipment tag already carries this name", Code.AlreadyExists, { case: "customShipmentTagNameTaken", value: {} });
   }
   tag.name = clean;
 
@@ -249,7 +250,7 @@ export function setTag(teamId: bigint, parcelId: bigint, tagId: bigint, admin: b
     throw new ConnectError("a system tag is put on and taken off only by an admin", Code.PermissionDenied);
   }
   if (admin && tag.type !== CustomShipmentTagType.SYSTEM) {
-    throw new ConnectError("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument);
+    throw inventoryRefusal("a custom tag goes on and comes off as any tag does — this is for system tags", Code.InvalidArgument, { case: "customShipmentTagNotSystem", value: {} });
   }
 
   const key = parcelId.toString();

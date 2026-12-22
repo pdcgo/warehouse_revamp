@@ -213,10 +213,14 @@ func TestPaymentCancel_LeavesTheCreditorsListToAccept(t *testing.T) {
 		t.Fatalf("accepting a cancelled payment: %v, want FailedPrecondition", err)
 	}
 
+	wantRefusal(t, err, "payment_not_confirmable")
+
 	_, err = rejectPayment(t, svc, warehouse, payment.GetId(), "too late")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rejecting a cancelled payment: %v, want FailedPrecondition", err)
 	}
+
+	wantRefusal(t, err, "payment_not_rejectable")
 
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {
 		t.Fatalf("debt = %v, want 15000 — a cancelled claim settles nothing", debt)
@@ -316,6 +320,8 @@ func TestPaymentCancel_AnotherTeamGetsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("team %d cancelling another team's payment: %v, want NotFound", team, err)
 		}
+
+		wantRefusal(t, err, "payment_not_found")
 	}
 
 	if stored := statusOf(t, db, payment.GetId()); stored != "recorded" {
@@ -380,6 +386,8 @@ func TestPaymentCancel_RefusesAnAcceptedARejectedOrACancelledPayment(t *testing.
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("cancelling the %s payment: %v, want FailedPrecondition", c.name, err)
 		}
+
+		wantRefusal(t, err, "payment_not_cancellable")
 
 		if stored := statusOf(t, db, c.id); stored != c.status {
 			t.Fatalf("the %s payment reads %q after the refused cancel, want %q", c.name, stored, c.status)

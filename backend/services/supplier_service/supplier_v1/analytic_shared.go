@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
@@ -112,12 +111,12 @@ func metricToProto(sums supplier_service_models.SupplierFigureSums) *supplierv1.
 	}
 }
 
-var errBadDate = connect.NewError(connect.CodeInvalidArgument, errors.New("a date must be YYYY-MM-DD"))
+var errBadDate = errors.New("a date must be YYYY-MM-DD")
 
 func parseDate(raw string) (time.Time, error) {
 	t, err := time.Parse(dateLayout, raw)
 	if err != nil {
-		return time.Time{}, errBadDate
+		return time.Time{}, badDate()
 	}
 
 	return t, nil

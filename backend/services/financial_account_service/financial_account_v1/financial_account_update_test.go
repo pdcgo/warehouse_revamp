@@ -50,6 +50,12 @@ func TestFinancialAccountUpdate_RefusesANameTheTeamUses(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeAlreadyExists {
 		t.Fatalf("code = %v, want AlreadyExists", code)
 	}
+
+	wantRefusal(t, err, "account_name_taken")
+
+	if got := refusal(t, err).GetAccountNameTaken().GetName(); got != "KAS" {
+		t.Fatalf("name taken = %q, want KAS", got)
+	}
 }
 
 func TestFinancialAccountUpdate_AnotherTeamsAccountIsNotFound(t *testing.T) {
@@ -64,4 +70,6 @@ func TestFinancialAccountUpdate_AnotherTeamsAccountIsNotFound(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", code)
 	}
+
+	wantRefusal(t, err, "account_not_found")
 }

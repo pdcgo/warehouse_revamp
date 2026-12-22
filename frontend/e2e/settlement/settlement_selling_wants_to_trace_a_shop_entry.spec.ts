@@ -277,6 +277,12 @@ test("Reverse posts the opposite row, the entry reads Reversed, and the totals a
   );
   expect(again.status).toBe(400);
   expect(again.body).toContain("already reversed");
+  // Typed since #531 (each-service-declares-its-refusals-as-one-error-oneof): ONE SettlementServiceError detail whose
+  // case is `alreadyReversed`.
+  const refusal = JSON.parse(again.body) as { details?: { type?: string; debug?: Record<string, unknown> }[] };
+  const details = (refusal.details ?? []).filter((d) => d.type === "warehouse.settlement.v1.SettlementServiceError");
+  expect(details, `one SettlementServiceError detail — ${again.body}`).toHaveLength(1);
+  expect(Object.keys(details[0]!.debug ?? {}), "its case is alreadyReversed").toEqual(["alreadyReversed"]);
 });
 
 // The way in from the report: its By shop row opens this shop's entries (the report is fed by the fold's push, so it is

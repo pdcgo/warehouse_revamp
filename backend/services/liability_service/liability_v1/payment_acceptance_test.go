@@ -233,6 +233,8 @@ func TestPaymentAcceptance_6_OwesNothingIsRefusedInWords(t *testing.T) {
 			t.Fatalf("the record answered %v, want failed_precondition saying the team owes nothing", err)
 		}
 
+		wantRefusal(t, err, "nothing_to_pay")
+
 		if got := w.paymentsOf(t, balWarehouse1, nil); len(got) != 0 {
 			t.Errorf("Warehouse 1 lists %d payments after the refusal, want none", len(got))
 		}
@@ -364,6 +366,8 @@ func TestPaymentAcceptance_17_TwoAcceptsAcceptOnce(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("the second accept answered %v, want failed_precondition", err)
 			}
+
+			wantRefusal(t, err, "payment_not_confirmable")
 
 			if n := w.ledgerRows(t, balWarehouse1, balSelling1); n != legs+1 {
 				t.Errorf("the ledger gained %d legs on Warehouse 1's side, want the one payment", n-legs)

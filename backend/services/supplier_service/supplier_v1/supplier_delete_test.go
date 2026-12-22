@@ -40,6 +40,8 @@ func TestSupplierDelete_IsSoftAndKeepsTheStores(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("second delete = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "supplier_not_found")
 }
 
 func TestSupplierDelete_AnotherTeamsSupplierIsNotFound(t *testing.T) {
@@ -54,6 +56,8 @@ func TestSupplierDelete_AnotherTeamsSupplierIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team delete = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "supplier_not_found")
 
 	if row := loadSupplier(t, db, theirs.ID); row.DeletedAt != nil {
 		t.Fatal("a refused delete marked another team's supplier")

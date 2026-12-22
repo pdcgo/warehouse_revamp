@@ -12,12 +12,9 @@ import (
 )
 
 var (
-	errNoDirection = connect.NewError(connect.CodeInvalidArgument, errors.New("say whether the money goes in or out"))
+	errNoDirection = errors.New("say whether the money goes in or out")
 
-	errUnknownHandRow = connect.NewError(
-		connect.CodeFailedPrecondition,
-		errors.New("an unknown account takes no row by hand but a transfer out — name its bank first"),
-	)
+	errUnknownHandRow = errors.New("an unknown account takes no row by hand but a transfer out — name its bank first")
 )
 
 // FinancialAccountCapital records the business owner's own money, put in or taken out — one `capital` row
@@ -42,11 +39,11 @@ func (s *Service) FinancialAccountCapital(
 	case financial_accountv1.CapitalDirection_CAPITAL_DIRECTION_OUT:
 		sign = -1
 	default:
-		return nil, errNoDirection
+		return nil, capitalDirectionMissing()
 	}
 
 	if !validAmount(msg.GetAmount()) {
-		return nil, errNoAmount
+		return nil, amountMissing()
 	}
 
 	occurredAt, err := s.pickedDay(msg.GetOccurredOn())
@@ -66,11 +63,11 @@ func (s *Service) FinancialAccountCapital(
 		}
 
 		if account.Status != m.StatusActive {
-			return errArchived(account.Name)
+			return accountArchived(account.ID, account.Name)
 		}
 
 		if account.Type == m.TypeUnknown {
-			return errUnknownHandRow
+			return unknownAccountHandRow()
 		}
 
 		direction := "in"

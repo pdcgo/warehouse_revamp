@@ -61,31 +61,47 @@ func opnameErr(err error) error {
 
 	switch {
 	case errors.Is(err, errOpnameSessionMissing), errors.Is(err, gorm.ErrRecordNotFound):
-		return connect.NewError(connect.CodeNotFound, errOpnameSessionMissing)
-	case errors.Is(err, errOpnameRowMissing), errors.Is(err, errOpnameRackNotHere), errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, err)
+		return opnameNotFound(errOpnameSessionMissing)
+	case errors.Is(err, errOpnameRowMissing):
+		return opnameRowNotFound(err)
+	case errors.Is(err, errOpnameRackNotHere):
+		return opnameRackNotHere(err)
+	case errors.Is(err, errRackMissing):
+		return rackNotFound(err)
 	case errors.Is(err, errOpnameRowExists):
-		return connect.NewError(connect.CodeAlreadyExists, err)
-	case errors.Is(err, errOpnamePlanTarget), errors.Is(err, errOpnameReasonMissing):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return opnameRowExists(err)
+	case errors.Is(err, errOpnamePlanTarget):
+		return opnamePlanTarget(err)
+	case errors.Is(err, errOpnameReasonMissing):
+		return opnameReasonMissing(err)
 	case errors.Is(err, errOpnameNoPerson):
 		return connect.NewError(connect.CodePermissionDenied, err)
-	case errors.Is(err, errOpnameNotActive),
-		errors.Is(err, errOpnameActiveExists),
-		errors.Is(err, errOpnameNothingToCount),
-		errors.Is(err, errOpnameRowCounted),
-		errors.Is(err, errOpnameRecountUsed),
-		errors.Is(err, errOpnameNotRevealed),
-		errors.Is(err, errOpnameNotCounted),
-		errors.Is(err, errOpnameNeverHere),
-		errors.Is(err, errOpnameRowsLeft),
-		errors.Is(err, errOpnameOwnCount),
-		errors.Is(err, inventory_mutations.ErrCountTakesMoreThanHeld),
-		errors.Is(err, inventory_mutations.ErrNeverStockedHere):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, errOpnameNotActive):
+		return opnameNotActive(err)
+	case errors.Is(err, errOpnameActiveExists):
+		return opnameActiveExists(err, nil, "")
+	case errors.Is(err, errOpnameNothingToCount):
+		return opnameNothingToCount(err)
+	case errors.Is(err, errOpnameRowCounted):
+		return opnameRowCounted(err)
+	case errors.Is(err, errOpnameRecountUsed):
+		return opnameRecountUsed(err)
+	case errors.Is(err, errOpnameNotRevealed):
+		return opnameNotRevealed(err)
+	case errors.Is(err, errOpnameNotCounted):
+		return opnameNotCounted(err)
+	case errors.Is(err, errOpnameNeverHere):
+		return opnameNeverHere(err)
+	case errors.Is(err, errOpnameRowsLeft):
+		return opnameRowsLeft(err)
+	case errors.Is(err, errOpnameOwnCount):
+		return opnameOwnCount(err)
+	case errors.Is(err, inventory_mutations.ErrCountTakesMoreThanHeld):
+		return countTakesMoreThanHeld(err)
+	case errors.Is(err, inventory_mutations.ErrNeverStockedHere):
+		return neverStockedHere(err)
 	case errors.As(err, &short):
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("product %d: %d wanted, %d held", short.ProductID, short.Wanted, short.Available))
+		return notEnoughStock(short)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

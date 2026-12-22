@@ -127,6 +127,8 @@ func TestSettlementPost_RefusesAnImportedShopRowWhenTheShopHasNoPrimary(t *testi
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "no_primary_cs")
+
 	assertNoLog(t, db)
 }
 
@@ -202,6 +204,8 @@ func TestSettlementPost_RefusesAWithdrawalOnAnOrder(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "withdrawal_is_shop_wide")
 }
 
 // The event carries the person, so the fold counts the row for them without asking again — and a replay

@@ -113,6 +113,10 @@ func TestRequestUpload_AnAppIconIsUpTo1MiB(t *testing.T) {
 		t.Fatalf("a declared icon of 1 MiB + 1: %v, want InvalidArgument naming the %d-byte cap", err, appIconCap)
 	}
 
+	if refusalOf(t, err).GetFileTooLarge().GetResourceType() != documentv1.DocumentResourceType_DOCUMENT_RESOURCE_TYPE_APP_ICON {
+		t.Fatalf("refusal %v, want file_too_large of an app icon", refusalOf(t, err))
+	}
+
 	if n := filenameCount(t, db, "one-byte-over.png"); n != 0 {
 		t.Fatalf("a refused request left %d row(s)", n)
 	}
@@ -135,6 +139,10 @@ func TestRequestUpload_AnAppIconIsUpTo1MiB(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), fmt.Sprint(appIconCap)) {
 		t.Fatalf("1 MiB + 1 landed: %v, want InvalidArgument naming the %d-byte cap", err, appIconCap)
+	}
+
+	if refusalOf(t, err).GetUploadedFileTooLarge().GetMaxBytes() != appIconCap {
+		t.Fatalf("refusal %v, want uploaded_file_too_large naming the %d-byte cap", refusalOf(t, err), appIconCap)
 	}
 }
 
@@ -182,8 +190,8 @@ func TestRequestUpload_AnAppIconIsAPngJpegOrWebp(t *testing.T) {
 
 	for _, refused := range []string{"image/gif", "application/zip", "image/svg+xml", "text/html", "image/pngx"} {
 		_, err := requestAppIcon(svc, asRoot(), san_auth.RootTeamID, refused, 10, "declared.bin")
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("declared %s: %v, want InvalidArgument", refused, err)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || refusalOf(t, err).GetAppIconWrongType() == nil {
+			t.Errorf("declared %s: %v, want InvalidArgument app_icon_wrong_type", refused, err)
 		}
 	}
 
@@ -209,8 +217,8 @@ func TestRequestUpload_AnAppIconIsAPngJpegOrWebp(t *testing.T) {
 	// Declared a PNG, landed a zip — and a GIF: refused at the confirm, the row left pending.
 	for name, head := range map[string][]byte{"a zip": []byte("PK\x03\x04"), "a gif": []byte("GIF89a")} {
 		_, err := confirmAppIcon(t, svc, cfg, "image/png", iconBytes(head, 128), "liar.png")
-		if connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("%s declared image/png: %v, want InvalidArgument", name, err)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || refusalOf(t, err).GetAppIconWrongType() == nil {
+			t.Errorf("%s declared image/png: %v, want InvalidArgument app_icon_wrong_type", name, err)
 		}
 	}
 
@@ -286,6 +294,10 @@ func TestAppIcon_AnswersOnlyAConfirmedAppIconOfTheRootTeam(t *testing.T) {
 		t.Fatalf("an app file as an icon: %v, want InvalidArgument ErrNotAnAppIcon", err)
 	}
 
+	if refusalOf(t, err).GetNotAnAppIcon() == nil {
+		t.Fatalf("refusal %v, want not_an_app_icon", refusalOf(t, err))
+	}
+
 	up, err := requestAppIcon(svc, asRoot(), san_auth.RootTeamID, "image/png", 8, "pending.png")
 	if err != nil {
 		t.Fatalf("RequestUpload: %v", err)
@@ -310,6 +322,10 @@ func TestAppIcon_AnswersOnlyAConfirmedAppIconOfTheRootTeam(t *testing.T) {
 		_, err = svc.AppIcon(context.Background(), id)
 		if connect.CodeOf(err) != connect.CodeNotFound || !errors.Is(err, document_v1.ErrAppIconNotFound) {
 			t.Errorf("%s: %v, want NotFound ErrAppIconNotFound", name, err)
+		}
+
+		if refusalOf(t, err).GetAppIconNotFound() == nil {
+			t.Errorf("%s: refusal %v, want app_icon_not_found", name, refusalOf(t, err))
 		}
 	}
 }

@@ -72,7 +72,8 @@ func restockTakesResolutions(tx *gorm.DB, rr *models.Restock) error {
 		}
 	}
 
-	return fmt.Errorf("%w: this restock is %s", errResolutionNotAProblem, rr.Status)
+	return withFacts(fmt.Errorf("%w: this restock is %s", errResolutionNotAProblem, rr.Status),
+		&inventoryv1.ResolutionNotAProblemError{RestockStatus: restockStatusFromText(rr.Status)})
 }
 
 // restockHasProblemTag is whether *Barang kurang* or *Barang rusak* is on the restock. One statement on the key of

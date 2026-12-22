@@ -31,7 +31,7 @@ func (s *Service) FinancialAccountLogList(
 
 	err := db.Select("id").Where("id = ? AND team_id = ?", filter.GetAccountId(), msg.GetTeamId()).Take(&account).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errAccountNotFound
+		return nil, accountNotFound()
 	}
 
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *Service) FinancialAccountLogList(
 	if filter.GetOccurredFrom() != "" {
 		from, err := time.ParseInLocation(dateLayout, filter.GetOccurredFrom(), jakarta)
 		if err != nil {
-			return nil, errBadDay
+			return nil, badDay()
 		}
 
 		query = query.Where("occurred_at >= ?", from)
@@ -62,7 +62,7 @@ func (s *Service) FinancialAccountLogList(
 	if filter.GetOccurredTo() != "" {
 		to, err := time.ParseInLocation(dateLayout, filter.GetOccurredTo(), jakarta)
 		if err != nil {
-			return nil, errBadDay
+			return nil, badDay()
 		}
 
 		query = query.Where("occurred_at < ?", to.AddDate(0, 0, 1))

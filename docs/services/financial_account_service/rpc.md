@@ -133,7 +133,7 @@ sequenceDiagram
 | Rincian | three sheets, every row of each, in the screen's order (the largest movement either way first, the key breaking a tie): *Per Akun* — Akun (named as the report names it: an unknown account by its shops, a written `shop #<id>` by the shop's name — [the-unknown-account-reads-lainnya](../../technical/frontend/financial_accounts_decision.md#the-unknown-account-reads-lainnya)) · Penyedia · Status (*Diarsipkan*) · Saldo awal · Perubahan bersih · Saldo akhir, then a Total; *Per Penyedia* — the same by provider, then a Total; *Per Jenis* — the bridge: Saldo awal, each type that moved in (*Masuk*) by size, each that moved out (*Keluar*), Saldo akhir. All from `byAccount`, the read the ranking and the headline answer from |
 | an account picked | every sheet is that account's — the Periode balances its own, Rincian its one row, its provider, its types |
 | the figures | the exact doubles ([the-backend-never-rounds-money](../../business/order/context_decision.md#the-backend-never-rounds-money)) — a 0 is a figure, written 0; money out negative; Jakarta days |
-| refused | no view, Periode with no grain or a week, no window, over a year — InvalidArgument; no store — Unimplemented |
+| refused | no view, Periode with no grain or a week, no window, over a year — InvalidArgument, each its own `FinancialAccountServiceError` case (`export_view_unknown`, `export_period_group`, `metric_filter_required`, `range_too_long` — the last carrying the days asked and the 366 a metric reads); no store — Unimplemented |
 | the scope | `team_id`, always: another team's accounts are never in the file. The policy is MetricData's readers (selling and warehouse roles, Root, the Administrator); not `NO_SIDE_EFFECTS` — it stores a file, so a monitor and an agent are refused; the screen hides Export from a monitored team |
 | the store | `ExportStore` (`export_store.go`, the service's 3rd `NewService` dep), adapted at the composition root (`cmd/app_development/financial_account_exports.go`): the file through document_service as the caller, the shops through `ShopByIds` (BASIC) over the forwarding shop client. File `laporan-akun-periode-…` / `laporan-akun-rincian-…` |
 | measured (`-tags perfaudit`, 50 accounts × 365 days) | Periode a year by day 19.8 ms / 2 queries (one statement since #466 — MetricData's period read; within noise: 22.6 → 24.0 ms on one seed), by month 11 ms, a month 5.5 ms, one account's year 14 ms; Rincian a year 14.8 ms / 3, a month 7.2 ms — not heavy (the Go share is the file's encoding) |
@@ -174,7 +174,8 @@ and the twelve daily-report figures. The wire was already `double`. `post` is th
 EXACT ([the-backend-never-rounds-money](../../business/order/context_decision.md#the-backend-never-rounds-money), 2026-11-06 — `rupiah()` rounded to whole rupiah before and is gone), so a balance equals the sum
 of its logs within the tolerance. The listeners hand `post` the event's double as it arrives and skip a zero with
 `san_money.IsZero`; Reconcile posts the exact difference (none when it is zero to 4 places); Archive and Identify test
-"holds nothing" with `IsZero`. A refusal or a log note writes a figure with `san_money.Text` (up to 3 decimals).
+"holds nothing" with `IsZero`. A log note, and a refusal's English sentence, write a figure with `san_money.Text` (up to 3
+decimals); the typed refusal (`account_holds_money`) carries the exact balance, and the screen writes it as it writes money.
 
 ---
 
@@ -193,7 +194,7 @@ sequenceDiagram
 ```
 
 Fill-in instead updates U's type, provider, number, holder and name in place — its rows stay. A number
-already recorded is refused, and the message points at move-in.
+already recorded is refused (`account_recorded_move_in`), and the sentence points at move-in.
 
 ---
 

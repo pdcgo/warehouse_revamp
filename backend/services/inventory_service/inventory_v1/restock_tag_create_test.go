@@ -159,11 +159,13 @@ func TestRestockTagCreate_SpacesAreNoName(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantCase(t, err, "restock_tag_name_empty")
 
 		_, err = tgSystemCreate(svc, name)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("system create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantCase(t, err, "restock_tag_name_empty")
 	}
 
 	var after int64

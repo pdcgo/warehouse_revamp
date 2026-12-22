@@ -34,4 +34,5 @@ func TestOpnameSessionDetail_ProgressAndScope(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("another warehouse: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "opname_not_found")
 }

@@ -266,6 +266,7 @@ func TestFoundRequestOrder_TwoFoundsFillTheTakeOldestFirst(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "more units") {
 		t.Fatalf("a tenth unit while 4 wait: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "order_found_more_than_taken")
 
 	res, err := f.approve(opAdmin(opBudi), second.GetId())
 	if err != nil {
@@ -279,6 +280,7 @@ func TestFoundRequestOrder_TwoFoundsFillTheTakeOldestFirst(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "more units") {
 		t.Fatalf("a tenth unit after all 9: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "order_found_more_than_taken")
 
 	if ledgersAgree(t, f.db, otKaosHitam) != 10 {
 		t.Fatalf("Kaos Hitam does not total 10 (1 left + 9 back)")

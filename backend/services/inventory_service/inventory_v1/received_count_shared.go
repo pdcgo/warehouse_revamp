@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
@@ -80,21 +79,24 @@ func judgeCountLine(line *inventoryv1.ReceivedCountLine, code string, current, b
 	counted := line.GetReceivedCount()
 
 	if line.GetExpectedReceivedCount() != current {
-		return fmt.Errorf("%w: %s now reads %d received, not %d — someone corrected it first; reload and correct again",
-			errCountStale, code, current, line.GetExpectedReceivedCount())
+		return withFacts(fmt.Errorf("%w: %s now reads %d received, not %d — someone corrected it first; reload and correct again",
+			errCountStale, code, current, line.GetExpectedReceivedCount()),
+			&inventoryv1.CountStaleError{Received: current, Expected: line.GetExpectedReceivedCount()})
 	}
 
 	if counted == current {
-		return fmt.Errorf("%w: %s already reads %d received", errCountNoChange, code, current)
+		return withFacts(fmt.Errorf("%w: %s already reads %d received", errCountNoChange, code, current),
+			&inventoryv1.CountNoChangeError{Received: current})
 	}
 
 	if counted < broken {
-		return fmt.Errorf("%w: %s has %d broken in the box — the real count is at least %d", errCountBelowBroken, code, broken, broken)
+		return withFacts(fmt.Errorf("%w: %s has %d broken in the box — the real count is at least %d", errCountBelowBroken, code,
+			broken, broken), &inventoryv1.CountBelowBrokenError{Broken: broken})
 	}
 
 	if counted > ceiling {
-		return fmt.Errorf("%w: %s — %d %s; a unit over the line is found stock: Adjust › Found",
-			errCountOverLine, code, ceiling, ceilingWord)
+		return withFacts(fmt.Errorf("%w: %s — %d %s; a unit over the line is found stock: Adjust › Found",
+			errCountOverLine, code, ceiling, ceilingWord), &inventoryv1.CountOverLineError{LineCount: ceiling})
 	}
 
 	return nil
@@ -108,22 +110,31 @@ func countRefusal(err error) error {
 	}
 
 	switch {
-	case errors.Is(err, errCountReasonMissing),
-		errors.Is(err, errCountReasonTooLong),
-		errors.Is(err, errCountLineTwice),
-		errors.Is(err, errCountLineUnknown),
-		errors.Is(err, errCountNoChange),
-		errors.Is(err, errCountBelowBroken),
-		errors.Is(err, errCountOverLine):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, errCountNotAccepted),
-		errors.Is(err, errCountStale),
-		errors.Is(err, inventory_mutations.ErrCountOverBatch),
-		errors.Is(err, inventory_mutations.ErrCountOverRack):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, errCountReasonMissing):
+		return countReasonMissing(err)
+	case errors.Is(err, errCountReasonTooLong):
+		return reasonTooLong(err)
+	case errors.Is(err, errCountLineTwice):
+		return countLineTwice(err)
+	case errors.Is(err, errCountLineUnknown):
+		return countLineUnknown(err)
+	case errors.Is(err, errCountNoChange):
+		return countNoChange(err)
+	case errors.Is(err, errCountBelowBroken):
+		return countBelowBroken(err)
+	case errors.Is(err, errCountOverLine):
+		return countOverLine(err)
+	case errors.Is(err, errCountNotAccepted):
+		return countNotAccepted(err)
+	case errors.Is(err, errCountStale):
+		return countStale(err)
+	case errors.Is(err, inventory_mutations.ErrCountOverBatch):
+		return countOverBatch(err)
+	case errors.Is(err, inventory_mutations.ErrCountOverRack):
+		return countOverRack(err)
 	case errors.Is(err, errRackMissing):
 		// Another warehouse's rack is indistinguishable from one that does not exist.
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	default:
 		return nil
 	}

@@ -101,6 +101,8 @@ func TestExpenseCreate_TheFiveRefuseAShopAndAnotherGroup(t *testing.T) {
 				t.Fatalf("%v, %v with a shop: %v — want InvalidArgument", who.role, c.typ, err)
 			}
 
+			wantRefusal(t, err, "shop_is_for_ads_only")
+
 			wrong := kPay
 			if c.group == kPay {
 				wrong = kOps
@@ -112,6 +114,8 @@ func TestExpenseCreate_TheFiveRefuseAShopAndAnotherGroup(t *testing.T) {
 			if codeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("%v, %v sent under %v: %v — want InvalidArgument", who.role, c.typ, wrong, err)
 			}
+
+			wantRefusal(t, err, "type_not_in_group")
 		}
 	}
 

@@ -8,22 +8,19 @@ import (
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
-	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	m "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_service_models"
 )
 
 var (
-	errNotUnknown = connect.NewError(connect.CodeFailedPrecondition, errors.New("only an unknown account is identified"))
+	errNotUnknown = errors.New("only an unknown account is identified")
 
-	errRecordedMoveIn = connect.NewError(
-		connect.CodeAlreadyExists,
-		errors.New("this account is already recorded — choose it under “It is one we already have” to move the money into it"),
-	)
+	errRecordedMoveIn = errors.New("this account is already recorded — choose it under “It is one we already have” to move the money into it")
 
-	errMoveIntoReal = connect.NewError(connect.CodeInvalidArgument, errors.New("move it into a real account of this team"))
+	errMoveIntoReal = errors.New("move it into a real account of this team")
 
-	errNoTarget = connect.NewError(connect.CodeInvalidArgument, errors.New("fill it in, or move it into an account"))
+	errNoTarget = errors.New("fill it in, or move it into an account")
 )
 
 // FinancialAccountIdentify is the one way an `unknown` account becomes the real one
@@ -66,12 +63,12 @@ func (s *Service) FinancialAccountIdentify(
 			}
 
 			if unknown.Type != m.TypeUnknown {
-				return errNotUnknown
+				return notAnUnknownAccount()
 			}
 
 			err = numberFree(tx, id, unknown.ID)
 			if err != nil {
-				return errRecordedMoveIn
+				return accountRecordedMoveIn()
 			}
 
 			err = nameFree(tx, unknown.TeamID, name, unknown.ID)
@@ -93,7 +90,7 @@ func (s *Service) FinancialAccountIdentify(
 
 		case *financial_accountv1.FinancialAccountIdentifyRequest_MoveIntoAccountId:
 			if target.MoveIntoAccountId == msg.GetAccountId() {
-				return errMoveIntoReal
+				return moveIntoRealAccount()
 			}
 
 			// Both locked, in id order — the move is a transfer, and a transfer locks both.
@@ -106,15 +103,15 @@ func (s *Service) FinancialAccountIdentify(
 			real := locked[target.MoveIntoAccountId]
 
 			if unknown.Type != m.TypeUnknown {
-				return errNotUnknown
+				return notAnUnknownAccount()
 			}
 
 			if real.Type == m.TypeUnknown {
-				return errMoveIntoReal
+				return moveIntoRealAccount()
 			}
 
 			if real.Status != m.StatusActive {
-				return errArchived(real.Name)
+				return accountArchived(real.ID, real.Name)
 			}
 
 			if !san_money.IsZero(unknown.Balance) {
@@ -146,7 +143,7 @@ func (s *Service) FinancialAccountIdentify(
 			return nil
 
 		default:
-			return errNoTarget
+			return identifyTargetMissing()
 		}
 	})
 	if err != nil {

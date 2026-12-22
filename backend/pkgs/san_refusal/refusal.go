@@ -15,6 +15,8 @@
 package san_refusal
 
 import (
+	"errors"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -31,6 +33,26 @@ func New(code connect.Code, sentence error, detail proto.Message) *connect.Error
 	encoded, err := connect.NewErrorDetail(detail)
 	if err == nil {
 		out.AddDetail(encoded)
+	}
+
+	return out
+}
+
+// PassOn is an error a service passes on from another service it called in-process (financial_report reading its
+// sources): the ORIGIN's code and every detail it carries are kept — a typed refusal stays the origin service's
+// `<Service>Error`, which the screen says — with `sentence` (which should wrap `origin`, naming where it came from) as
+// the message. An origin that is not a Connect error reads Unknown, as connect.CodeOf says: a fault.
+//
+// The origin service typed its own refusal; the passing service declares no case for it (the decision's build default:
+// an error one service passes through from another keeps the origin service's wrapper).
+func PassOn(origin error, sentence error) *connect.Error {
+	out := connect.NewError(connect.CodeOf(origin), sentence)
+
+	var connectErr *connect.Error
+	if errors.As(origin, &connectErr) {
+		for _, detail := range connectErr.Details() {
+			out.AddDetail(detail)
+		}
 	}
 
 	return out

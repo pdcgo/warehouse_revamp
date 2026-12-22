@@ -144,6 +144,8 @@ func TestPaymentConfirm_ThePayerCannotConfirmTheirOwnPayment(t *testing.T) {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "payment_not_found")
+
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {
 		t.Fatalf("debt = %v, want 15000 — the refused confirm still moved money", debt)
 	}
@@ -172,6 +174,8 @@ func TestPaymentConfirm_CannotBeConfirmedTwice(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "payment_not_confirmable")
 
 	if debt := owed(t, db, selling, warehouse); debt != 0 {
 		t.Fatalf("debt = %v, want 0 — a double confirm overpaid the debt", debt)
@@ -299,6 +303,12 @@ func TestPaymentConfirm_RefusesAnAccountThatIsNotTheCreditors(t *testing.T) {
 	_, err = confirmInto(svc, warehouse, payment.GetId(), sellingBCA)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
+	}
+
+	wantRefusal(t, err, "account_not_usable")
+
+	if refusal(t, err).GetAccountNotUsable().GetAccountId() != sellingBCA {
+		t.Fatalf("account_not_usable names %v, want the account sent", refusal(t, err))
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {

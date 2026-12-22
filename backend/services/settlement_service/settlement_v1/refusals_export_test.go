@@ -1,0 +1,45 @@
+package settlement_v1
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// EveryRefusal is each refusal helper (refusals.go) called with sample facts, keyed by the SettlementServiceError case it
+// must set — for refusals_test.go's table (each-service-declares-its-refusals-as-one-error-oneof). Exported to the
+// external test package only.
+func EveryRefusal() map[string]error {
+	return map[string]error{
+		"bad_date":                badDate(),
+		"unknown_settlement_type": unknownSettlementType(),
+		"unknown_source_type":     unknownSourceType(),
+		"initial_needs_order":     initialNeedsOrder(),
+		"deduction_needs_order":   deductionNeedsOrder(),
+		"adjustment_is_shop_wide": adjustmentIsShopWide(),
+		"withdrawal_is_shop_wide": withdrawalIsShopWide(),
+		"change_not_finite":       changeNotFinite(),
+		"shop_not_the_teams":      shopNotTheTeams(21),
+		"no_primary_cs":           noPrimaryCS(),
+		"unique_id_taken":         uniqueIDTaken(),
+		"wrong_shop":              belongsToAnotherShop(),
+		"reverses_unknown":        reversesUnknown(),
+		"reversal_not_opposite":   reversalNotOpposite(),
+		"already_reversed":        alreadyReversed(),
+		"nothing_to_cancel":       nothingToCancel(),
+		"sale_already_open":       saleAlreadyOpen(),
+		"cancel_exceeds_sale":     cancelExceedsSale(),
+		"no_account":              noAccount(),
+		"shop_and_person":         shopAndPerson(),
+		"window_backwards":        windowBackwards(),
+		"retention_unreadable":    retentionUnreadable(errors.New("admin API down")),
+		"retention_empty":         retentionEmpty(),
+		"outside_retention": outsideRetention(
+			time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC),
+			time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC),
+		),
+		"event_lock_unreadable": eventLockUnreadable(fmt.Errorf("%w: %q", errEventLockUnreadable, "{}")),
+		"replay_lock_held":      replayLockHeld(),
+		"broker_cannot_seek":    brokerCannotSeek(errors.New("the emulator cannot replay")),
+	}
+}

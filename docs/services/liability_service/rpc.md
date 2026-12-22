@@ -904,7 +904,7 @@ sequenceDiagram
 | | |
 | --- | --- |
 | the rule | the payer's own row `(team_id = payer, counterparty_id = creditor)` must be **negative** — `san_money.Positive(-balance)`, the server's 4-place tolerance, so float dust is square. No row is a pair nothing ever moved on: square |
-| the refusal | `FailedPrecondition`, *"your team owes this team nothing right now, so there is no payment to record — only the team that owes records a payment"* — the same code `LiabilityPaymentRequestSend` gives a pair owing nothing |
+| the refusal | `FailedPrecondition`, *"your team owes this team nothing right now, so there is no payment to record — only the team that owes records a payment"* — the same code `LiabilityPaymentRequestSend` gives a pair owing nothing; typed as `LiabilityServiceError.nothing_to_pay` (`liability_error.proto`), which the screen says in id / en |
 | order | after the same-team check (`InvalidArgument`) and the *Paid from* check, before the amount check — a refused claim writes nothing and leaves the creditor's request standing |
 | the amount | not capped at the debt — the creditor still checks the transfer by hand and accepts or rejects it |
 | `FOR SHARE` | inside the claim's transaction, so a confirm squaring the pair at the same moment (PostEntry's upsert) is waited for and its result read; two claims by one debtor take SHARE locks and never queue. Proven by `TestInterleave_RecordWaitsForTheConfirmThatSquaresThePair` / `TestInterleave_RecordTwoClaimsDoNotQueue` (`-tags raceaudit`); the matrix row is in [lock-order.md](../../../audits/services/liability_service/concurrency/lock-order.md) |

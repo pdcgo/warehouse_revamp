@@ -1,10 +1,11 @@
-import type { ServiceImpl } from "@connectrpc/connect";
+import { Code, type ServiceImpl } from "@connectrpc/connect";
 
 import { type MetricDef, type TableGroup, EXPENSE_METRICS, EXPENSES_AS_SERVED, isTimeGroup } from "../src/features/analytic/catalogue";
 import { type MetricBody, type ReportFilters, sampleService } from "../src/features/analytic/provider";
 import { sampleFacts } from "../src/features/analytic/sample";
 import { type FilterItem, GroupType, SortType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import type { ExpenseAnalyticService } from "../src/gen/warehouse/expense/v1/expense_analytic_pb";
+import { expenseRefusal } from "./refusalStub";
 
 // ADS EXPENSE AND EXPENSES, as expense_service serves them — answered over the stub transport from the analytic sample's
 // expense facts (Toko Melati's ads and typed expenses, Toko Sinar's corrected ads on the day each correction was made,
@@ -96,7 +97,15 @@ export const expenseAnalyticService: Partial<ServiceImpl<typeof ExpenseAnalyticS
   expensePersonList: (req) => {
     const metricIds = req.filter?.metricIds ?? [];
     expensePersonCalls.push({ teamId: req.teamId, metricIds: [...metricIds] });
-    for (const id of metricIds) defOf(id);
+    // A metric this service does not serve is its own refusal (metric_shared.go metricOf → metricNotServed).
+    for (const id of metricIds) {
+      if (!SERVED.some((m) => m.metricId === id)) {
+        throw expenseRefusal(`this service does not serve "${id}"`, Code.InvalidArgument, {
+          case: "metricNotServed",
+          value: { metricId: id },
+        });
+      }
+    }
 
     const reader = String(req.teamId);
     const adsOnly = metricIds.length > 0 && metricIds.every((id) => id === "metrics/ads");

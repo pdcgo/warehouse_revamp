@@ -239,13 +239,13 @@ func returnErr(err error) error {
 
 	switch {
 	case errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	case errors.Is(err, errReturnTakeMissing):
-		return connect.NewError(connect.CodeNotFound, errReturnTakeMissing)
+		return returnTakeNotFound(errReturnTakeMissing)
 	case errors.Is(err, inventory_mutations.ErrReturnCount):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return returnCountMismatch(err)
 	case isUniqueViolation(err):
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("this order's return is already on the shelf"))
+		return returnAlreadyShelved(errReturnShelved)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

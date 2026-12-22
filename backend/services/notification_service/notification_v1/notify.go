@@ -3,12 +3,10 @@ package notification_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	notificationv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/notification/v1"
@@ -94,7 +92,7 @@ func (s *Service) Notify(ctx context.Context, items []NewNotification) ([]notifi
 
 	for _, item := range items {
 		if !item.valid() {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w (event %q, team %d)", errNotificationInvalid, item.EventID, item.TeamID))
+			return nil, notificationInvalid(item)
 		}
 
 		if item.TeamID == item.ActorTeamID {

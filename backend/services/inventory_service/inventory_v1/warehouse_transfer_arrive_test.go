@@ -28,6 +28,7 @@ func TestWarehouseTransferArrive_OnlyTheReceiverOnceShipped(t *testing.T) {
 
 	_, err := arrive(wtB)
 	wantCode(t, err, connect.CodeFailedPrecondition, "signed for while process")
+	wantCase(t, err, "transfer_wrong_status")
 
 	_, err = f.svc.WarehouseTransferShip(ctxUser(wtStaffA), connect.NewRequest(&inventoryv1.WarehouseTransferShipRequest{
 		TeamId: wtA, TransferId: tr.GetId(),
@@ -38,6 +39,7 @@ func TestWarehouseTransferArrive_OnlyTheReceiverOnceShipped(t *testing.T) {
 
 	_, err = arrive(wtA)
 	wantCode(t, err, connect.CodeNotFound, "signed for by A")
+	wantCase(t, err, "transfer_not_found")
 
 	got, err := arrive(wtB)
 	if err != nil {

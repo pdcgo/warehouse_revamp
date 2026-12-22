@@ -99,6 +99,7 @@ func TestWarehouseTransferCreate_TooFewAtAFailsAndWritesNothing(t *testing.T) {
 		Lines: []*inventoryv1.WarehouseTransferLine{wtLine(wtKaosHitam, 8), wtLine(wtKaosPolos, 5)},
 	}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "8 Kaos Hitam of 7, 5 Kaos Polos of 4")
+	wantCase(t, err, "transfer_short")
 
 	if msg := err.Error(); !strings.Contains(msg, itoa(wtKaosHitam)) || !strings.Contains(msg, itoa(wtKaosPolos)) {
 		t.Fatalf("refusal %q does not name both short lines", msg)
@@ -178,6 +179,7 @@ func TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive(t *testing.T) {
 	for _, c := range cases {
 		err := create(18000, c.account)
 		wantCode(t, err, connect.CodeFailedPrecondition, "shipping paid from account "+itoa(c.account))
+		wantCase(t, err, "account_not_active")
 
 		if !strings.Contains(err.Error(), c.names) || !strings.Contains(err.Error(), "active accounts") {
 			t.Fatalf("account %d: the refusal must name it: %v", c.account, err)

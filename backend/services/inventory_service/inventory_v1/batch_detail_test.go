@@ -90,4 +90,5 @@ func TestBatchDetailAndPlacements(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-warehouse BatchDetail = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "batch_not_found")
 }

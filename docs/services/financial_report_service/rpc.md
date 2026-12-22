@@ -53,7 +53,7 @@ sequenceDiagram
     end
     S-->>R: each field as its own service signs it
     alt any source fails
-        R-->>C: that source's error and code, the source named - never half a statement
+        R-->>C: that source's error, code and typed refusal (san_refusal.PassOn), the source named - never half a statement
     end
     R->>R: lines.go - each line's figure from its fields, every sign flip
     R->>R: Laba ditahan - the Laba Bersih before the previous period, chained into the current one

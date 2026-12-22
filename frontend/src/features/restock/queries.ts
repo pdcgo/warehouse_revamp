@@ -8,9 +8,9 @@ import type { RestockActorRole, RestockRequest } from "../../gen/warehouse/inven
 import {
   RestockDateField,
   RestockReference,
-  RestockReferenceInUseSchema,
   RestockRequestStatus,
 } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { InventoryServiceErrorSchema } from "../../gen/warehouse/inventory/v1/inventory_error_pb";
 import { firstOfMonthBack, jakartaDayEndUnix, jakartaDayStartUnix, jakartaToday } from "../../lib/jakartaDay";
 import { useDebounced } from "../../lib/useDebounced";
 import { RestockSettledFilter } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
@@ -224,12 +224,16 @@ export type RefRefusals = Partial<Record<RestockRef, RefRefusal>>;
 
 // THE SERVER'S HALF OF THE CHECK (a-reference-in-use-stops-the-restock-form). The list is asked before the save, so a
 // restock saved with the same resi or Order ID in between — another tab, the person beside you — passes the screen's
-// check. The server refuses it (inventory 00048's unique indexes) as AlreadyExists carrying a `RestockReferenceInUse`
-// detail: each reference held and its holder. Read here against the values the save SENT, so the refusal sticks to that
+// check. The server refuses it (inventory 00048's unique indexes) as AlreadyExists carrying InventoryServiceError's
+// `restock_reference_in_use` case (each-service-declares-its-refusals-as-one-error-oneof): each reference held and its
+// holder. Read here against the values the save SENT, so the refusal sticks to that
 // value and lets go the moment the field changes. `{}` for any other error.
 export function refusalsOf(err: unknown, sent: { receipt: string; invoiceRef: string }): RefRefusals {
-  const [inUse] = ConnectError.from(err).findDetails(RestockReferenceInUseSchema);
-  if (!inUse) return {};
+  const [wrapper] = ConnectError.from(err).findDetails(InventoryServiceErrorSchema);
+  const e = wrapper?.err;
+  if (e?.case !== "restockReferenceInUse") return {};
+
+  const inUse = e.value;
 
   const out: RefRefusals = {};
 

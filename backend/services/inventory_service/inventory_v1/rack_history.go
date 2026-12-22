@@ -34,7 +34,7 @@ func (s *Service) RackHistory(
 	}
 
 	if !exists {
-		return nil, rackNotFound()
+		return nil, rackNotFound(errRackMissing)
 	}
 
 	// The warehouse is in the WHERE as well as the rack. Belt and braces on a scoped read: the rack

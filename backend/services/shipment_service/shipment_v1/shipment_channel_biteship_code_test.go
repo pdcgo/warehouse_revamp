@@ -269,9 +269,17 @@ func TestShipmentChannelBiteshipCode_RefusesABadCode(t *testing.T) {
 			t.Fatalf("create %q refused for %q", bad, msg)
 		}
 
+		if refusalOf(t, err).GetBiteshipCodeMalformed() == nil {
+			t.Fatalf("create %q: refusal %v, want biteship_code_malformed", bad, refusalOf(t, err))
+		}
+
 		_, err = updateBiteship(svc, jne.ID, proto.String(bad))
 		if connectCode(t, err) != connect.CodeInvalidArgument {
 			t.Fatalf("update %q: %v, want InvalidArgument", bad, err)
+		}
+
+		if refusalOf(t, err).GetBiteshipCodeMalformed() == nil {
+			t.Fatalf("update %q: refusal %v, want biteship_code_malformed", bad, refusalOf(t, err))
 		}
 
 		if c := storedBiteship(t, db, jne.ID); c != "jne" {

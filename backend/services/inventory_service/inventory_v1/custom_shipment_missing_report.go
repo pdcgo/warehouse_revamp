@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
@@ -167,12 +168,19 @@ func judgeMissingLines(
 	for _, w := range wanted {
 		item := byID[w.GetItemId()]
 		if item == nil {
-			return nil, fmt.Errorf("%w: line %d", errCustomShipmentMissingLineUnknown, w.GetItemId())
+			return nil, &inventory_mutations.NamedError{
+				Err:    fmt.Errorf("%w: line %d", errCustomShipmentMissingLineUnknown, w.GetItemId()),
+				LineID: w.GetItemId(),
+			}
 		}
 
 		key := missingKey{itemID: item.ID, rackID: w.GetRackId()}
 		if seen[key] {
-			return nil, fmt.Errorf("%w: line %d, rack %d", errCustomShipmentMissingLineTwice, item.ID, w.GetRackId())
+			return nil, &inventory_mutations.NamedError{
+				Err:    fmt.Errorf("%w: line %d, rack %d", errCustomShipmentMissingLineTwice, item.ID, w.GetRackId()),
+				LineID: item.ID,
+				RackID: w.GetRackId(),
+			}
 		}
 
 		seen[key] = true
@@ -183,8 +191,14 @@ func judgeMissingLines(
 		}
 
 		if int64(w.GetQuantity()) > most {
-			return nil, fmt.Errorf("%w: line %d (product %d), rack %d — %d missing, %d there",
-				errCustomShipmentMissingTooMany, item.ID, item.ProductID, w.GetRackId(), w.GetQuantity(), most)
+			return nil, &inventory_mutations.NamedError{
+				Err: fmt.Errorf("%w: line %d (product %d), rack %d — %d missing, %d there",
+					errCustomShipmentMissingTooMany, item.ID, item.ProductID, w.GetRackId(), w.GetQuantity(), most),
+				LineID:    item.ID,
+				ProductID: item.ProductID,
+				RackID:    w.GetRackId(),
+				Facts:     &inventoryv1.MissingTooManyError{Missing: int64(w.GetQuantity()), There: most},
+			}
 		}
 
 		out = append(out, models.CustomShipmentMissingLine{
@@ -208,7 +222,10 @@ func missingMost(
 ) (int64, error) {
 	if cs.Kind == models.CustomShipmentReship {
 		if rackID != 0 {
-			return 0, fmt.Errorf("%w: line %d", errCustomShipmentMissingReshipRack, item.ID)
+			return 0, &inventory_mutations.NamedError{
+				Err:    fmt.Errorf("%w: line %d", errCustomShipmentMissingReshipRack, item.ID),
+				LineID: item.ID,
+			}
 		}
 
 		return item.Quantity, nil
@@ -216,8 +233,10 @@ func missingMost(
 
 	if rackID == 0 {
 		if len(racks) > 0 {
-			return 0, fmt.Errorf("%w: line %d names no rack, and its take drew from one", errCustomShipmentMissingRack,
-				item.ID)
+			return 0, &inventory_mutations.NamedError{
+				Err:    fmt.Errorf("%w: line %d names no rack, and its take drew from one", errCustomShipmentMissingRack, item.ID),
+				LineID: item.ID,
+			}
 		}
 
 		return item.Quantity, nil
@@ -225,7 +244,11 @@ func missingMost(
 
 	units, ok := racks[rackID]
 	if !ok {
-		return 0, fmt.Errorf("%w: line %d, rack %d", errCustomShipmentMissingRack, item.ID, rackID)
+		return 0, &inventory_mutations.NamedError{
+			Err:    fmt.Errorf("%w: line %d, rack %d", errCustomShipmentMissingRack, item.ID, rackID),
+			LineID: item.ID,
+			RackID: rackID,
+		}
 	}
 
 	return units, nil

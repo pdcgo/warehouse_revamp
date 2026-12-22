@@ -102,12 +102,13 @@ var refusedForAWarehouse = []struct {
 	shop    uint64
 	account uint64
 	words   string
+	refusal string
 }{
-	{"marketplace ads, no shop", tMarketplace, 0, payingAccount, "a warehouse records no ads expense"},
-	{"marketplace ads on a shop", tMarketplace, adsShop, payingAccount, "a warehouse records no ads expense"},
-	{"content · endorse", tContent, 0, payingAccount, "a warehouse records no ads expense"},
-	{"prive", tPrive, 0, plainAccount, "a warehouse records Prive and Setoran modal on its account page"},
-	{"setoran modal", tDeposit, 0, payingAccount, "a warehouse records Prive and Setoran modal on its account page"},
+	{"marketplace ads, no shop", tMarketplace, 0, payingAccount, "a warehouse records no ads expense", "warehouse_records_no_ads"},
+	{"marketplace ads on a shop", tMarketplace, adsShop, payingAccount, "a warehouse records no ads expense", "warehouse_records_no_ads"},
+	{"content · endorse", tContent, 0, payingAccount, "a warehouse records no ads expense", "warehouse_records_no_ads"},
+	{"prive", tPrive, 0, plainAccount, "a warehouse records Prive and Setoran modal on its account page", "warehouse_capital_on_account_page"},
+	{"setoran modal", tDeposit, 0, payingAccount, "a warehouse records Prive and Setoran modal on its account page", "warehouse_capital_on_account_page"},
 }
 
 // The Iklan group and the capital pair are refused for a warehouse — InvalidArgument naming why, asked before the shop
@@ -126,6 +127,8 @@ func TestExpenseCreate_AWarehouseIsRefusedIklanAndCapital(t *testing.T) {
 			if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.words) {
 				t.Fatalf("%v, %s: %v — want InvalidArgument %q", role, tc.name, err, tc.words)
 			}
+
+			wantRefusal(t, err, tc.refusal)
 		}
 	}
 

@@ -299,6 +299,8 @@ func TestMetricData_RefusesAShopAndAPersonTogether(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s: got %v, want InvalidArgument", name, err)
 		}
+
+		wantRefusal(t, err, "shop_and_person")
 	}
 }
 

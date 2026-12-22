@@ -67,6 +67,8 @@ func TestFinancialAccountCreate_RefusesANumberRecordedInAnotherTeam(t *testing.T
 		t.Fatalf("code = %v, want AlreadyExists", code)
 	}
 
+	wantRefusal(t, err, "account_number_recorded")
+
 	if !strings.Contains(err.Error(), "already recorded") {
 		t.Fatalf("message = %q", err.Error())
 	}
@@ -95,6 +97,12 @@ func TestFinancialAccountCreate_ANameIsUniqueInTheTeamOnly(t *testing.T) {
 		t.Fatalf("code = %v, want AlreadyExists", code)
 	}
 
+	wantRefusal(t, err, "account_name_taken")
+
+	if got := refusal(t, err).GetAccountNameTaken().GetName(); got != "kas" {
+		t.Fatalf("name taken = %q, want kas", got)
+	}
+
 	mustCreate(t, svc, cash(teamB, "Kas", 0))
 }
 
@@ -116,6 +124,18 @@ func TestFinancialAccountCreate_RefusesHalfALainnyaPairOrTomorrow(t *testing.T) 
 		"a bank with no number":           bca(teamA, "No number", "", 0),
 		"a day after today":               func() accountSpec { s := cash(teamA, "Tomorrow", 0); s.on = day(-1); return s }(),
 		"below zero":                      cash(teamA, "Negative", -1),
+		"no type and no provider":         accountSpec{team: teamA, name: "No type", on: day(0)},
+		"a blank name":                    cash(teamA, "   ", 0),
+	}
+
+	wantCase := map[string]string{
+		"type Lainnya at a bank provider": "other_type_provider_pair",
+		"a bank at provider Lainnya":      "other_type_provider_pair",
+		"a bank with no number":           "account_number_missing",
+		"a day after today":               "future_day",
+		"below zero":                      "opening_below_zero",
+		"no type and no provider":         "type_and_provider_missing",
+		"a blank name":                    "account_name_missing",
 	}
 
 	for name, spec := range cases {
@@ -123,6 +143,8 @@ func TestFinancialAccountCreate_RefusesHalfALainnyaPairOrTomorrow(t *testing.T) 
 		if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 			t.Errorf("%s: code = %v, want InvalidArgument", name, code)
 		}
+
+		wantRefusal(t, err, wantCase[name])
 	}
 }
 
@@ -166,6 +188,8 @@ func TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeAlreadyExists {
 		t.Fatalf("code = %v, want AlreadyExists", code)
 	}
+
+	wantRefusal(t, err, "account_number_recorded")
 }
 
 // A Lainnya account is allowed what any unknown one is (the-type-decides-the-provider): money does not go INTO it
@@ -180,6 +204,8 @@ func TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs(t *testing.T) {
 	if err := transfer(svc, teamA, kas.GetId(), lainnya.GetId(), 1_000, day(0)); connectCode(t, err) != connect.CodeInvalidArgument {
 		t.Fatalf("a transfer INTO a Lainnya account: %v", err)
 	}
+
+	wantRefusal(t, transfer(svc, teamA, kas.GetId(), lainnya.GetId(), 1_000, day(0)), "transfer_into_unknown_account")
 
 	if _, err := reconcile(svc, teamA, lainnya.GetId(), 90_000, "bank app"); err == nil {
 		t.Fatal("a Lainnya account was reconciled")
@@ -263,10 +289,14 @@ func TestFinancialAccountCreate_AnOtherBankStillNeedsAUniqueNumber(t *testing.T)
 		t.Fatalf("no number: code = %v, want InvalidArgument", code)
 	}
 
+	wantRefusal(t, err, "account_number_missing")
+
 	_, err = create(svc, otherWallet(teamA, "GoPay", "", 0))
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("a wallet with no number: code = %v, want InvalidArgument", code)
 	}
+
+	wantRefusal(t, err, "account_number_missing")
 
 	mustCreate(t, svc, otherBank(teamA, "Mandiri", "1370000004", 0))
 
@@ -274,6 +304,8 @@ func TestFinancialAccountCreate_AnOtherBankStillNeedsAUniqueNumber(t *testing.T)
 	if code := connectCode(t, err); code != connect.CodeAlreadyExists {
 		t.Fatalf("the same digits at Bank lain: code = %v, want AlreadyExists", code)
 	}
+
+	wantRefusal(t, err, "account_number_recorded")
 
 	mustCreate(t, svc, bca(teamB, "BCA Usaha", "1370000004", 0))
 }
@@ -311,6 +343,8 @@ func TestFinancialAccountCreate_AnOtherProviderGoesWithItsOwnTypeOnly(t *testing
 			continue
 		}
 
+		wantRefusal(t, err, "other_provider_type")
+
 		if !strings.Contains(err.Error(), "Bank lain goes only with a bank account") {
 			t.Errorf("%s: message = %q", name, err.Error())
 		}
@@ -324,6 +358,8 @@ func TestFinancialAccountCreate_AnOtherProviderGoesWithItsOwnTypeOnly(t *testing
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("type Lainnya at Bank lain: code = %v, want InvalidArgument", code)
 	}
+
+	wantRefusal(t, err, "other_type_provider_pair")
 
 	var count int64
 
@@ -362,4 +398,6 @@ func TestFinancialAccountCreate_AnOtherBankIsAnOrdinaryAccount(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("Tentukan Rekening on a Bank lain account: code = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, err, "not_an_unknown_account")
 }

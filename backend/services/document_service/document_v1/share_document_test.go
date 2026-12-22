@@ -137,6 +137,10 @@ func TestShareDocument_RefusesSharingSomebodyElsesDocument(t *testing.T) {
 		t.Fatalf("returned %v, want NotFound — ownership is the WHERE clause, not a later check",
 			connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetDocumentNotFound() == nil {
+		t.Fatalf("refusal %v, want document_not_found", refusalOf(t, err))
+	}
 }
 
 // GRANTING TWICE IS THE SAME FACT. A retried client, or a payer attaching the same file to a second
@@ -183,6 +187,10 @@ func TestShareDocument_RefusesSharingWithTheOwner(t *testing.T) {
 	}
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("returned %v, want InvalidArgument", connect.CodeOf(err))
+	}
+
+	if refusalOf(t, err).GetShareWithSelf() == nil {
+		t.Fatalf("refusal %v, want share_with_self", refusalOf(t, err))
 	}
 }
 
@@ -280,6 +288,10 @@ func TestShareDocument_LosingTheRaceToTheSweepAnswersNotFound(t *testing.T) {
 
 	if connect.CodeOf(lost) != connect.CodeNotFound {
 		t.Fatalf("a share that lost to the sweep: %v (%s), want NotFound", lost, connect.CodeOf(lost))
+	}
+
+	if refusalOf(t, lost).GetDocumentNotFound() == nil {
+		t.Fatalf("refusal %v, want document_not_found", refusalOf(t, lost))
 	}
 
 	// THE SAME ANSWER as a document already gone: the savepoint brought the row back, so the sweep takes it for good

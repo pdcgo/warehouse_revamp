@@ -181,6 +181,7 @@ func TestWarehouseTransferAccept_RefusesABadCount(t *testing.T) {
 
 	_, err := f.accept(tr.GetId(), 0, "", counted(hitam, 2, 0, f.rakB1), counted(polos, 1, 0, f.rakB1))
 	wantCode(t, err, connect.CodeFailedPrecondition, "accept while created")
+	wantCase(t, err, "transfer_wrong_status")
 
 	f.ship(t, tr.GetId())
 
@@ -188,6 +189,7 @@ func TestWarehouseTransferAccept_RefusesABadCount(t *testing.T) {
 		TeamId: wtA, TransferId: tr.GetId(), Lines: []*inventoryv1.WarehouseTransferCountedLine{counted(hitam, 2, 0, f.rakB1), counted(polos, 1, 0, f.rakB1)},
 	}))
 	wantCode(t, err, connect.CodeNotFound, "accepted by A")
+	wantCase(t, err, "transfer_not_found")
 
 	bad := map[string][]*inventoryv1.WarehouseTransferCountedLine{
 		"half the lines":           {counted(hitam, 2, 0, f.rakB1)},
@@ -207,6 +209,7 @@ func TestWarehouseTransferAccept_RefusesABadCount(t *testing.T) {
 
 	_, err = f.accept(tr.GetId(), 0, "", counted(hitam, 2, 0, foreign), counted(polos, 1, 0, f.rakB1))
 	wantCode(t, err, connect.CodeNotFound, "onto another warehouse's rack")
+	wantCase(t, err, "rack_not_found")
 
 	if minted := batchesAtB(t, f, wtKaosHitam); len(minted) != 0 {
 		t.Fatalf("%d batches minted at B by refused accepts", len(minted))
@@ -219,6 +222,7 @@ func TestWarehouseTransferAccept_RefusesABadCount(t *testing.T) {
 
 	_, err = f.accept(tr.GetId(), 0, "", counted(hitam, 2, 0, f.rakB1), counted(polos, 1, 0, f.rakB2))
 	wantCode(t, err, connect.CodeFailedPrecondition, "accepted twice")
+	wantCase(t, err, "transfer_wrong_status")
 
 	if b, _ := unitsAt(t, f.db, wtB, wtKaosHitam); b != 2 {
 		t.Fatalf("B holds %d Kaos Hitam after two accepts, want 2", b)

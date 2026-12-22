@@ -139,11 +139,9 @@ type CancelInput struct {
 // order with no platform total, a failed opening post) or was already zeroed by hand.
 //
 // Exported because it is a NORMAL answer for the one caller that posts cancels: there is nothing to
-// undo, and the order's own cancel has already committed.
-var ErrNothingToCancel = connect.NewError(
-	connect.CodeFailedPrecondition,
-	errors.New("this order has no live sale to cancel"),
-)
+// undo, and the order's own cancel has already committed. It goes out through nothingToCancel (refusals.go), so
+// errors.Is finds it through the Connect error.
+var ErrNothingToCancel = errors.New("this order has no live sale to cancel")
 
 type PostResult struct {
 	Entry settlement_service_models.SettlementLog
@@ -299,12 +297,12 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 
 	typeText, ok := settlementTypeText[in.SettlementType]
 	if !ok {
-		return out, connect.NewError(connect.CodeInvalidArgument, errUnknownType)
+		return out, unknownSettlementType()
 	}
 
 	sourceText, ok := sourceTypeText[in.SourceType]
 	if !ok {
-		return out, connect.NewError(connect.CodeInvalidArgument, errUnknownSource)
+		return out, unknownSourceType()
 	}
 
 	// ⚠ THE ONE RULE ENFORCED BY THE DATA RATHER THAN BY CONVENTION. A cancel zeroes the sale of an
@@ -328,19 +326,19 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 	//   - a system adjustment ON an order files a repair that spans many orders against one of them,
 	//     and moves that order's balance for something the marketplace never did.
 	if isInitialType(typeText) && in.OrderID == 0 {
-		return out, errInitialNeedsOrder
+		return out, initialNeedsOrder()
 	}
 
 	if typeText == typeDeduction && in.OrderID == 0 {
-		return out, errDeductionNeedsOrder
+		return out, deductionNeedsOrder()
 	}
 
 	if typeText == typeSystemAdjustment && in.OrderID != 0 {
-		return out, errAdjustmentIsShopWide
+		return out, adjustmentIsShopWide()
 	}
 
 	if typeText == typeWithdrawal && in.OrderID != 0 {
-		return out, errWithdrawalIsShopWide
+		return out, withdrawalIsShopWide()
 	}
 
 	occurred, err := parseDate(in.OccurredOn)
@@ -353,7 +351,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 	// doubles, and each equals the log's running sum within the tolerance (san_money.Equal). The wire refuses NaN and
 	// the infinities (double.finite); an in-process caller is held to the same.
 	if math.IsNaN(in.Change) || math.IsInf(in.Change, 0) {
-		return out, errChangeNotFinite
+		return out, changeNotFinite()
 	}
 
 	// A SHOP-ADDRESSED ROW ASKS THE SHOP FIRST, before the transaction (settlement-and-expense-ask-the-shop-first):
@@ -527,7 +525,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 
 		if existing.ID != 0 && !heldUnderNamedShop &&
 			(derefOrder(existing.OrderID) != in.OrderID || existing.ShopID != in.ShopID) {
-			return errUniqueIDTaken
+			return uniqueIDTaken()
 		}
 
 		if existing.ID != 0 {
@@ -540,7 +538,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		}
 
 		if wrongShop {
-			return errWrongShop
+			return belongsToAnotherShop()
 		}
 
 		// A NEW shop row the shop did not vouch for — another team's or an unknown shop, no answer, or an imported
@@ -571,12 +569,12 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			}
 
 			if reversed.ID == 0 {
-				return errReversesUnknown
+				return reversesUnknown()
 			}
 
 			// THE NEGATION, SAME TYPE (a-correction-is-a-new-row): a reversal undoes exactly the row it names.
 			if reversed.SettlementType != typeText || !san_money.Equal(in.Change, -reversed.Change) {
-				return errReversalNotOpposite
+				return reversalNotOpposite()
 			}
 
 			// ⚠ A ROW IS REVERSED ONCE (a-shop-entry-reverses-inline). Read under the ACCOUNT's lock — the row and its
@@ -596,7 +594,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			}
 
 			if reversal.ID != 0 {
-				return errAlreadyReversed
+				return alreadyReversed()
 			}
 		}
 
@@ -605,7 +603,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		if in.OrderID != 0 {
 			if opts.changeFromLiveSale {
 				if san_money.IsZero(orderState.InitialTotal) {
-					return ErrNothingToCancel
+					return nothingToCancel()
 				}
 
 				// The exact opposite of the live sale: `initial_total` is NEGATIVE on the log and the
@@ -616,12 +614,12 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			// A reversal (reverses_id set) is how a live sale is taken DOWN, so it is exempt — it is the
 			// first half of reverse-then-repost.
 			if typeText == typeInitialTotal && in.ReversesID == 0 && !san_money.IsZero(orderState.InitialTotal) {
-				return errSaleAlreadyOpen
+				return saleAlreadyOpen()
 			}
 
 			// Compared past san_money's tolerance, never a bare > on two doubles.
 			if typeText == typeInitialTotalCancel && in.Change > orderState.InitialTotal && !san_money.Equal(in.Change, orderState.InitialTotal) {
-				return errCancelExceedsSale
+				return cancelExceedsSale()
 			}
 		}
 
@@ -675,7 +673,7 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			// Under the account lock a same-account retry was always found by the lookup above, so a duplicate
 			// here can only be ANOTHER account's key, still uncommitted when we looked — refused exactly as the
 			// lookup refuses one committed a moment earlier, never a server fault.
-			return errUniqueIDTaken
+			return uniqueIDTaken()
 		}
 
 		if err != nil {

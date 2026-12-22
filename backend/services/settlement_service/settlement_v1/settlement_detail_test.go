@@ -98,6 +98,8 @@ func TestOrderSettlementDetail_DistinguishesNeverSettledFromZero(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "no_account")
 }
 
 // The scope proves the caller's team; this proves the ACCOUNT's. Without it an order id is enough to

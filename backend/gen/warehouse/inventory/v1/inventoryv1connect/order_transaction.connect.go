@@ -53,7 +53,7 @@ type OrderTransactionServiceClient interface {
 	// (an-order-is-one-inventory-transaction, an-order-transaction-is-the-ordering-teams).
 	//
 	// A refusal is ONE error with one reason, naming every refused line (a-refusal-names-its-reason-and-every-line): the
-	// Connect error carries an OrderTransactionRefusal detail.
+	// Connect error carries an InventoryServiceError detail, its case order_transaction_refused (inventory_error.proto).
 	OrderTransactionCreate(context.Context, *connect.Request[v1.OrderTransactionCreateRequest]) (*connect.Response[v1.OrderTransactionCreateResponse], error)
 	// The release by K, for an order cancelled or a create that failed after the take (the-key-is-claimed-in-its-own-table):
 	// K claimed with a transaction → that transaction is rolled back, once · claimed with none → nothing · not claimed
@@ -142,7 +142,7 @@ type OrderTransactionServiceHandler interface {
 	// (an-order-is-one-inventory-transaction, an-order-transaction-is-the-ordering-teams).
 	//
 	// A refusal is ONE error with one reason, naming every refused line (a-refusal-names-its-reason-and-every-line): the
-	// Connect error carries an OrderTransactionRefusal detail.
+	// Connect error carries an InventoryServiceError detail, its case order_transaction_refused (inventory_error.proto).
 	OrderTransactionCreate(context.Context, *connect.Request[v1.OrderTransactionCreateRequest]) (*connect.Response[v1.OrderTransactionCreateResponse], error)
 	// The release by K, for an order cancelled or a create that failed after the take (the-key-is-claimed-in-its-own-table):
 	// K claimed with a transaction → that transaction is rolled back, once · claimed with none → nothing · not claimed

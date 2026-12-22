@@ -60,7 +60,10 @@ func (s *Service) WarehouseTransferCreate(
 	for _, id := range ids {
 		fact, ok := facts[id]
 		if !ok || fact.TeamID != teamID {
-			return nil, transferErr(fmt.Errorf("%w: product %d", errTransferProductNotOwned, id))
+			return nil, transferErr(&inventory_mutations.NamedError{
+				Err:       fmt.Errorf("%w: product %d", errTransferProductNotOwned, id),
+				ProductID: id,
+			})
 		}
 	}
 

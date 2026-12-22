@@ -50,6 +50,8 @@ func TestSupplierCreate_RefusesANonSellingTeam(t *testing.T) {
 		t.Fatalf("warehouse team create = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "not_selling")
+
 	if n := countRows(t, db, &supplier_service_models.Supplier{}); n != 0 {
 		t.Fatalf("a refused create wrote %d suppliers", n)
 	}

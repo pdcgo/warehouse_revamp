@@ -82,6 +82,7 @@ func TestStockAvailability_AgreesWithWhatATakeCanTake(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("taking one more than it reported: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "order_transaction_refused")
 }
 
 // A product the warehouse holds none of comes back as a ZERO ROW, not as a gap. The caller is deciding whether it may

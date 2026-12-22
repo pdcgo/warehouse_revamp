@@ -82,11 +82,13 @@ func TestWarehouseTransferCancel_OnlyTheOwnerWhileCreated(t *testing.T) {
 
 	_, err := cancelTransfer(f, wtA, tr.GetId())
 	wantCode(t, err, connect.CodeNotFound, "cancelled by A")
+	wantCase(t, err, "transfer_not_found")
 
 	f.process(t, tr.GetId())
 
 	_, err = cancelTransfer(f, otMelati, tr.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "cancelled while process")
+	wantCase(t, err, "transfer_wrong_status")
 
 	if b, _ := unitsAt(t, f.db, wtA, wtKaosHitam); b != 5 {
 		t.Fatalf("A holds %d Kaos Hitam, want 5 — a refused cancel returned stock", b)

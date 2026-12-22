@@ -331,4 +331,6 @@ func TestTermsHistory_ADateRangeNarrowsBeforeThePage(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("30 days hath November: err = %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "list_bad_date")
 }

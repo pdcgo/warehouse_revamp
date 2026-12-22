@@ -1070,6 +1070,94 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
       });
     });
 
+    // #534 — docs/technical/architecture/context_decision.md#each-service-declares-its-refusals-as-one-error-oneof: the
+    // form and Unggah Versi read their save's AppServiceError CASE, never its Connect code. One ALREADY_EXISTS holds two
+    // cases on each: AppUpdate's taken name OR another app's icon (`icon_taken`), AppVersionCreate's taken version OR a file
+    // already another version's (`file_taken`). The screen never sends either by itself (each save uploads a fresh icon or
+    // file), so the screen's own request is rewritten on its way out to name the other app's icon / the used file, and the
+    // REAL server answers. Before #534 both read as the taken name / version.
+    test("regression: Ubah sending another app's icon and Unggah Versi another version's file are each said as their own case — never a taken name or version (#534)", async ({ page }) => {
+      const holderIcon = await rootUpload(APP_ICON, "image/png", RED_PNG, "applist-holder.png");
+      await ok(await root(), `${APP}/AppCreate`, { name: appName("Icon Holder"), showTo: [ROOT], iconDocumentId: holderIcon });
+      const name = appName("Crafted Refusal");
+      const app = String(((await ok(await root(), `${APP}/AppCreate`, { name, showTo: [ROOT], usage: GUIDE })).app as Json).id);
+      const usedFile = await rootUpload(APP_FILE, "application/zip", zipOf(`${app} 1.0.0 used ${SUFFIX}`), "applist-used.zip");
+      await ok(await root(), `${APP}/AppVersionCreate`, { appId: app, version: "1.0.0", note: "", documentId: usedFile });
+
+      /** The screen's POST to `method`, sent with `change` laid over its JSON body. */
+      const rewrite = (method: string, change: Json) =>
+        page.route(`**/warehouse.${method}`, async (route) => {
+          if (route.request().method() !== "POST") return route.continue();
+          await route.continue({ postData: JSON.stringify({ ...((route.request().postDataJSON() ?? {}) as Json), ...change }) });
+        });
+      /** The answer is `code` with ONE AppServiceError detail whose case is `kase`. */
+      const refusedWith = async (res: Awaited<ReturnType<typeof answerOf>>, code: string, kase: string) => {
+        const body = (await res.json()) as Json;
+        expect(body.code, `${res.url()}: ${res.status()} ${JSON.stringify(body)}`).toBe(code);
+        const details = ((body.details ?? []) as Json[]).filter((d) => d.type === "warehouse.app.v1.AppServiceError");
+        expect(details, `one AppServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+        expect(Object.keys((details[0]!.debug ?? {}) as Json), "its case").toEqual([kase]);
+      };
+
+      await asRootIn(page);
+      await openApps(page);
+      const form = page.getByTestId("app-form");
+      const picker = form.getByTestId("app-form-icon");
+
+      await test.step("regression: Ubah whose AppUpdate names another app's icon → iconTaken, said under the icon in its own words, the name not red", async () => {
+        await openEdit(page, app, GUIDE);
+        await picker.getByTestId("app-form-icon-input").setInputFiles({ name: "applist-crafted.png", mimeType: "image/png", buffer: BLUE_PNG });
+        await expect(picker.getByTestId("app-form-icon-caption")).toHaveText("applist-crafted.png · 1 KB");
+        await rewrite(`${APP}/AppUpdate`, { iconDocumentId: holderIcon });
+        try {
+          const updated = answerOf(page, `${APP}/AppUpdate`);
+          await form.getByTestId("app-form-save").click();
+          await refusedWith(await updated, "already_exists", "iconTaken");
+        } finally {
+          await page.unroute(`**/warehouse.${APP}/AppUpdate`);
+        }
+        const refusal = form.getByTestId("app-form-refusal");
+        await expect(refusal).toHaveAttribute("data-reason", "icon-refused");
+        await expect(refusal).toHaveText("The icon was not accepted: This icon is already another app's. — pick another picture.");
+        await expect(refusal).not.toContainText("already named");
+        await expect(form.getByTestId("app-form-name")).not.toHaveAttribute("aria-invalid");
+        await expect(form).toBeVisible();
+        await form.getByTestId("app-form-close").click();
+        await expect(form).toBeHidden();
+        expect(String((await rootGet(app)).iconUrl ?? ""), "the app still has no icon").toBe("");
+      });
+
+      await test.step("regression: Unggah Versi whose AppVersionCreate names another version's file → fileTaken, said in its own words, the version not red", async () => {
+        const up = page.getByTestId("app-version-form");
+        await rowMenu(page, app, "upload");
+        await expect(up).toBeVisible();
+        await up.getByTestId("app-version-form-version").fill("2.0.0");
+        await up.getByTestId("app-version-form-file").setInputFiles({
+          name: "applist-crafted.zip",
+          mimeType: "application/zip",
+          buffer: zipOf(`${name} 2.0.0 crafted`),
+        });
+        await rewrite(`${APP}/AppVersionCreate`, { documentId: usedFile });
+        try {
+          const created = answerOf(page, `${APP}/AppVersionCreate`);
+          await up.getByTestId("app-version-form-submit").click();
+          await refusedWith(await created, "already_exists", "fileTaken");
+        } finally {
+          await page.unroute(`**/warehouse.${APP}/AppVersionCreate`);
+        }
+        const refusal = up.getByTestId("app-version-form-refusal");
+        await expect(refusal).toHaveAttribute("data-reason", "failed");
+        await expect(refusal).toHaveText("This file is already another version's.");
+        await expect(refusal).not.toContainText("already exists for this app");
+        await expect(up.getByTestId("app-version-form-version")).not.toHaveAttribute("aria-invalid");
+        await up.getByTestId("app-version-form-close").click();
+        await expect(up).toBeHidden();
+        const latest = page.getByTestId(`apps-latest-${app}`);
+        await expect(latest).toContainText("1.0.0");
+        await expect(latest).not.toContainText("2.0.0");
+      });
+    });
+
     test("Root unticks Warehouse and the warehouse no longer lists the app", async ({ page, browser }) => {
       const name = appName("Untick Kit");
       const app = await publish(name, [SELLING, WAREHOUSE]);

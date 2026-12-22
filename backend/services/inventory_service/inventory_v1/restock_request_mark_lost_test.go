@@ -83,6 +83,7 @@ func TestRestockRequestMarkLost_OnlyWhileOngoing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("giving up a box already signed for = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 
 	called := arrRaise(t, svc)
 
@@ -97,6 +98,7 @@ func TestRestockRequestMarkLost_OnlyWhileOngoing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("giving up a cancelled restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 
 	twice := arrRaise(t, svc)
 
@@ -109,6 +111,7 @@ func TestRestockRequestMarkLost_OnlyWhileOngoing(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("giving up twice = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 }
 
 // THE SELLING TEAM'S CALL. The warehouse cannot give up a parcel it is waiting for; to it the restock reads as
@@ -123,6 +126,7 @@ func TestRestockRequestMarkLost_OnlyTheSellingTeam(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("the warehouse giving it up = %v, want NotFound", err)
 	}
+	wantCase(t, err, "restock_not_found")
 }
 
 // A LOST RESTOCK IS NEITHER COUNTED NOR CALLED OFF. The money left with the parcel; only signing for a late box brings
@@ -144,6 +148,7 @@ func TestRestockRequestMarkLost_ALostRestockIsNeitherAcceptedNorCancelled(t *tes
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("accepting a lost restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_acceptable")
 
 	_, err = svc.RestockRequestCancel(ctxUser(arrBuyer), connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{
 		TeamId: arrSellingTeam, RequestId: raised.GetId(),
@@ -151,4 +156,5 @@ func TestRestockRequestMarkLost_ALostRestockIsNeitherAcceptedNorCancelled(t *tes
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("cancelling a lost restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 }

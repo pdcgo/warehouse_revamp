@@ -82,35 +82,39 @@ func customShipmentErr(err error) error {
 
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, errCustomShipmentMissing):
-		return connect.NewError(connect.CodeNotFound, errCustomShipmentMissing)
+		return customShipmentNotFound(errCustomShipmentMissing)
 	case errors.Is(err, errCustomShipmentRestockMissing):
-		return connect.NewError(connect.CodeNotFound, errCustomShipmentRestockMissing)
+		return customShipmentRestockNotFound(errCustomShipmentRestockMissing)
 	case errors.Is(err, errCustomShipmentKeyUsed):
-		return connect.NewError(connect.CodeAlreadyExists, errCustomShipmentKeyUsed)
+		return customShipmentKeyUsed(errCustomShipmentKeyUsed)
 	case errors.As(err, &short):
 		// Too few in the warehouse fails the create and names every short line, as a transfer's out-leg.
-		msg := "not enough stock in the warehouse:"
-		for _, line := range short.Lines {
-			msg += fmt.Sprintf(" product %d wants %d, holds %d;", line.ProductID, line.Wanted, line.Available)
-		}
-
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
+		return customShipmentShort(short)
 	case errors.As(err, &reship):
-		return connect.NewError(connect.CodeFailedPrecondition, reship)
-	case errors.Is(err, errCustomShipmentNotReceived),
-		errors.Is(err, errAccountNotActive):
+		return reshipShort(reship)
+	case errors.Is(err, errCustomShipmentNotReceived):
+		return customShipmentNotReceived(err)
+	case errors.Is(err, errAccountNotActive):
 		// The courier's account must be one of the team's active ones: FailedPrecondition, naming it (paying_accounts.go).
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errCustomShipmentAccountNeeded),
-		errors.Is(err, errCustomShipmentWarehousePays),
-		errors.Is(err, errCustomShipmentSampleShape),
-		errors.Is(err, errCustomShipmentReshipShape),
-		errors.Is(err, errCustomShipmentLineTwice),
-		errors.Is(err, errCustomShipmentNotOwned),
-		errors.Is(err, errCustomShipmentWrongWarehouse),
-		errors.Is(err, errCustomShipmentLineUnknown),
-		errors.Is(err, errCustomShipmentTwoSuppliers):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return accountNotActive(err)
+	case errors.Is(err, errCustomShipmentAccountNeeded):
+		return customShipmentAccountNeeded(err)
+	case errors.Is(err, errCustomShipmentWarehousePays):
+		return customShipmentWarehousePays(err)
+	case errors.Is(err, errCustomShipmentSampleShape):
+		return customShipmentSampleShape(err)
+	case errors.Is(err, errCustomShipmentReshipShape):
+		return customShipmentReshipShape(err)
+	case errors.Is(err, errCustomShipmentLineTwice):
+		return customShipmentLineTwice(err)
+	case errors.Is(err, errCustomShipmentNotOwned):
+		return customShipmentNotOwned(err)
+	case errors.Is(err, errCustomShipmentWrongWarehouse):
+		return customShipmentWrongWarehouse(err)
+	case errors.Is(err, errCustomShipmentLineUnknown):
+		return customShipmentLineUnknown(err)
+	case errors.Is(err, errCustomShipmentTwoSuppliers):
+		return customShipmentTwoSuppliers(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

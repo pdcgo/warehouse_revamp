@@ -35,6 +35,8 @@ func TestSupplierChannelDelete_IsSoft(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("second delete = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "channel_not_found")
 }
 
 func TestSupplierChannelDelete_AnotherTeamsStoreIsNotFound(t *testing.T) {
@@ -50,6 +52,8 @@ func TestSupplierChannelDelete_AnotherTeamsStoreIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team delete = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "channel_not_found")
 
 	if row := loadChannel(t, db, store.ID); row.DeletedAt != nil {
 		t.Fatal("a refused delete marked another team's store")

@@ -289,4 +289,5 @@ func TestRackHistory_AnotherWarehousesRackIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", connect.CodeOf(err))
 	}
+	wantCase(t, err, "rack_not_found")
 }

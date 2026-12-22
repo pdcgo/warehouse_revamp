@@ -45,11 +45,11 @@ func (s *Service) checkPayingAccount(ctx context.Context, teamID, accountID uint
 	switch {
 	case !found:
 		// Another team's id reads as one that never existed.
-		return fmt.Errorf("account #%d is %w", accountID, errNotActive)
+		return accountNotFound(accountID)
 	case !account.Active:
-		return fmt.Errorf("%s is archived — it is %w", accountName(account, accountID), errNotActive)
+		return accountArchived(accountID, account)
 	case account.Unknown:
-		return fmt.Errorf("%s has no bank named yet — it is %w", accountName(account, accountID), errNotActive)
+		return accountHasNoBank(accountID, account)
 	}
 
 	return nil

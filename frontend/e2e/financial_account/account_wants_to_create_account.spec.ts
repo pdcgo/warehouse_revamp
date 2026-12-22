@@ -280,10 +280,18 @@ test.describe(`selling:owner wants to add an account (${C16})`, () => {
     await test.step("then: cannot create, message says one real account is recorded once", async () => {
       expect(answer.status(), "FinancialAccountCreate is refused").not.toBe(200);
       expect.soft(answer.status(), "already_exists").toBe(409);
+      // Since #530 (each-service-declares-its-refusals-as-one-error-oneof) the refusal is TYPED: the server's English is
+      // as before, plus ONE FinancialAccountServiceError detail whose case is `accountNumberRecorded`; the form says the
+      // case's own sentence (serviceError.financialAccount.accountNumberRecorded), never the server's English.
+      const body = (await answer.json()) as { code?: string; message?: string; details?: { type?: string; debug?: unknown }[] };
+      expect.soft(body.message).toBe("this account is already recorded — one real account, one row, in one team");
+      const details = (body.details ?? []).filter((d) => d.type === "warehouse.financial_account.v1.FinancialAccountServiceError");
+      expect(details, `one FinancialAccountServiceError detail — ${JSON.stringify(body)}`).toHaveLength(1);
+      expect(details[0]!.debug, "its case is accountNumberRecorded").toEqual({ accountNumberRecorded: {} });
       await expect(form).toBeVisible();
       const error = form.getByTestId("account-form-error");
-      await expect(error).toContainText("already recorded");
-      await expect(error).toContainText("one real account");
+      await expect(error).toHaveText("This account is already recorded — a real account is recorded once, in one team.");
+      await expect(error).not.toContainText("one real account, one row");
 
       // The dialog closed, the team's list holds no account — none named Account 5, none with that number — and a
       // fresh read says the same.

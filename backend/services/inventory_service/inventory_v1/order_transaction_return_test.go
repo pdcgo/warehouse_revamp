@@ -414,6 +414,7 @@ func TestOrderTransactionReturn_RefusesWhatDoesNotFit(t *testing.T) {
 		Lines: []*inventoryv1.OrderTransactionReturnLine{f.wholePolos()},
 	}))
 	wantCode(t, err, connect.CodeNotFound, "another team's take")
+	wantCase(t, err, "return_take_not_found")
 
 	if n := len(batchesAt(t, f.db, rtReturnWarehouse)); n != 0 {
 		t.Fatalf("%d batches at the return warehouse after refusals, want none", n)
@@ -440,6 +441,7 @@ func TestOrderTransactionReturn_RefusesARolledBackTake(t *testing.T) {
 
 	_, err = f.ret(rtReturnWarehouse, rtLine(otKaosHitam, otKaosHitam, 0, 3, 0, 0, f.rakR1), f.wholePolos())
 	wantCode(t, err, connect.CodeNotFound, "a rolled-back take")
+	wantCase(t, err, "return_take_not_found")
 }
 
 // A COUNT HOLDS THE RACK (a-lock-stops-sales-and-cancels-too): Melati's parcel back at Gudang 5 — her return warehouse is

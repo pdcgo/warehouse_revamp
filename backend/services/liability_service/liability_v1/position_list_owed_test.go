@@ -109,6 +109,10 @@ func TestPositionList_OwedOnlyIsExactlyWhoARecordAccepts(t *testing.T) {
 			t.Fatalf("record to %d: %v", id, err)
 		}
 
+		if !accepted {
+			wantRefusal(t, err, "nothing_to_pay")
+		}
+
 		if accepted != listed[id] {
 			t.Fatalf("pair %d: the record accepted=%v but owed-only listed=%v — the filter is not the record's rule",
 				id, accepted, listed[id])

@@ -71,6 +71,7 @@ func TestCustomShipmentHandover_TheWarehousesCostIsRequiredZeroAllowed(t *testin
 
 	_, err := f.handover(wtA, cs.GetId(), nil, "JNE-1")
 	wantCode(t, err, connect.CodeInvalidArgument, "the warehouse pays and typed no cost")
+	wantCase(t, err, "custom_shipment_cost_needed")
 
 	var stored models.CustomShipment
 	f.db.First(&stored, cs.GetId())
@@ -103,6 +104,7 @@ func TestCustomShipmentHandover_TheTeamPaysNoCostIsTaken(t *testing.T) {
 
 	_, err := f.handover(wtA, cs.GetId(), rupiah(9000), "")
 	wantCode(t, err, connect.CodeInvalidArgument, "a cost typed when the team pays")
+	wantCase(t, err, "custom_shipment_cost_refused")
 
 	handed, err := f.handover(wtA, cs.GetId(), nil, "")
 	if err != nil {
@@ -137,14 +139,17 @@ func TestCustomShipmentHandover_OnlyTheShippingWarehouseOnlyOncePicked(t *testin
 
 	_, err := f.handover(wtA, cs.GetId(), rupiah(5000), "")
 	wantCode(t, err, connect.CodeFailedPrecondition, "handed over while requested")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	f.mustPick(t, cs.GetId())
 
 	_, err = f.handover(otMelati, cs.GetId(), rupiah(5000), "")
 	wantCode(t, err, connect.CodeNotFound, "handed over by the owning team")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.handover(wtB, cs.GetId(), rupiah(5000), "")
 	wantCode(t, err, connect.CodeNotFound, "handed over by another warehouse")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.handover(wtA, cs.GetId(), rupiah(5000), "")
 	if err != nil {
@@ -153,6 +158,7 @@ func TestCustomShipmentHandover_OnlyTheShippingWarehouseOnlyOncePicked(t *testin
 
 	_, err = f.handover(wtA, cs.GetId(), rupiah(7000), "")
 	wantCode(t, err, connect.CodeFailedPrecondition, "handed over twice")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	var stored models.CustomShipment
 	f.db.First(&stored, cs.GetId())

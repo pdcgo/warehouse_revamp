@@ -137,6 +137,13 @@ func TestExpenseAdjust_NeverSumsBelowZero(t *testing.T) {
 		t.Fatalf("−1.000.000 on a net of 500.000: %v, want FailedPrecondition", err)
 	}
 
+	// The case says what the expense counts for now — the most a correction can take off.
+	wantRefusal(t, err, "below_zero")
+
+	if got := refusal(t, err).GetBelowZero(); got.GetCounted() != 500_000 || got.GetExpenseId() != expense.GetId() {
+		t.Fatalf("below_zero = %v, want expense %d counting 500.000", got, expense.GetId())
+	}
+
 	if total := september(t, svc).GetTotals().GetTotal(); total != 500_000 {
 		t.Fatalf("September = %v after the refusal, want 500.000 — nothing written", total)
 	}
@@ -156,6 +163,8 @@ func TestExpenseAdjust_RefusesToAdjustAnAdjustment(t *testing.T) {
 		t.Fatalf("adjusting an adjustment: %v, want FailedPrecondition", err)
 	}
 
+	wantRefusal(t, err, "adjusts_an_adjustment")
+
 	// The fix for a mistaken correction: a second correction of the expense.
 	if res := adjust(t, svc, expense.GetId(), 4_000_000); res.GetExpense().GetNetAmount() != 4_500_000 {
 		t.Fatalf("net after the second correction = %v, want 4.500.000", res.GetExpense().GetNetAmount())
@@ -174,10 +183,11 @@ func TestExpenseAdjust_Refuses(t *testing.T) {
 		team, id uint64
 		amount   float64
 		want     connect.Code
+		refusal  string
 	}{
-		"a missing expense": {teamA, expense.GetId() + 1000, -1, connect.CodeNotFound},
-		"another team's":    {teamA + 1, expense.GetId(), -1, connect.CodeNotFound},
-		"a correction of 0": {teamA, expense.GetId(), 0, connect.CodeInvalidArgument},
+		"a missing expense": {teamA, expense.GetId() + 1000, -1, connect.CodeNotFound, "expense_not_found"},
+		"another team's":    {teamA + 1, expense.GetId(), -1, connect.CodeNotFound, "expense_not_found"},
+		"a correction of 0": {teamA, expense.GetId(), 0, connect.CodeInvalidArgument, "zero_correction"},
 	}
 
 	for name, c := range cases {
@@ -185,6 +195,8 @@ func TestExpenseAdjust_Refuses(t *testing.T) {
 		if connect.CodeOf(err) != c.want {
 			t.Fatalf("%s: %v, want %v", name, err, c.want)
 		}
+
+		wantRefusal(t, err, c.refusal)
 	}
 }
 
@@ -211,6 +223,8 @@ func TestExpenseAdjust_AFractionalCorrectionIsStoredExact(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a correction of float dust: code = %v, want InvalidArgument", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "zero_correction")
 }
 
 // ANALYTIC, ON THE CORRECTION'S OWN DAY (an-expense-correction-counts-on-the-day-it-is-made,

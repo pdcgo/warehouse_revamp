@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
@@ -221,16 +220,21 @@ func customShipmentDirection(kind models.CustomShipmentKind) inventoryv1.CustomS
 func inboundErr(err error) error {
 	switch {
 	case errors.Is(err, errInboundOnly):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, errInboundLineUnknown),
-		errors.Is(err, errInboundLineTwice),
-		errors.Is(err, errInboundCountMissing),
-		errors.Is(err, errInboundOverCount),
-		errors.Is(err, errInboundBrokenOverRecv),
-		errors.Is(err, errInboundNoRack):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return inboundOnly(err)
+	case errors.Is(err, errInboundLineUnknown):
+		return inboundLineUnknown(err)
+	case errors.Is(err, errInboundLineTwice):
+		return inboundLineTwice(err)
+	case errors.Is(err, errInboundCountMissing):
+		return inboundCountMissing(err)
+	case errors.Is(err, errInboundOverCount):
+		return inboundOverCount(err)
+	case errors.Is(err, errInboundBrokenOverRecv):
+		return inboundBrokenOverReceived(err)
+	case errors.Is(err, errInboundNoRack):
+		return inboundNoRack(err)
 	case errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	default:
 		return customShipmentMoveErr(err)
 	}

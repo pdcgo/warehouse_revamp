@@ -28,11 +28,13 @@ func TestWarehouseTransferMarkLost_OnlyWhileShippedAndTheBoxMayTurnUp(t *testing
 
 	_, err := markTransferLost(f, otMelati, tr.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "lost while created")
+	wantCase(t, err, "transfer_wrong_status")
 
 	f.ship(t, tr.GetId())
 
 	_, err = markTransferLost(f, wtB, tr.GetId())
 	wantCode(t, err, connect.CodeNotFound, "set lost by B")
+	wantCase(t, err, "transfer_not_found")
 
 	var before int64
 	f.db.Model(&models.InventoryTransaction{}).Count(&before)
@@ -54,6 +56,7 @@ func TestWarehouseTransferMarkLost_OnlyWhileShippedAndTheBoxMayTurnUp(t *testing
 
 	_, err = f.accept(tr.GetId(), 0, "", counted(itemOf(t, tr, wtKaosHitam), 2, 0, f.rakB1))
 	wantCode(t, err, connect.CodeFailedPrecondition, "accepted while lost")
+	wantCase(t, err, "transfer_wrong_status")
 
 	_, err = f.svc.WarehouseTransferArrive(ctxUser(wtStaffB), connect.NewRequest(&inventoryv1.WarehouseTransferArriveRequest{
 		TeamId: wtB, TransferId: tr.GetId(),

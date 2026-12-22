@@ -49,7 +49,7 @@ sequenceDiagram
   C->>S: SupplierCreate — team_id, name, contact, address, description
   S->>T: TeamByIds — the team, under the caller's token
   alt the team is not a selling team, or unknown
-    S-->>C: FailedPrecondition — nothing written
+    S-->>C: FailedPrecondition (SupplierServiceError.not_selling) — nothing written
   else team_service unreachable
     S-->>C: Internal — nothing written, never read as selling
   else a selling team
@@ -70,7 +70,7 @@ sequenceDiagram
   C->>S: SupplierChannelCreate — supplier_id, channel_type, name, uri, description
   S->>DB: BEGIN, SELECT the team's live supplier FOR SHARE
   alt another team's, deleted, or unknown
-    S-->>C: NotFound
+    S-->>C: NotFound (SupplierServiceError.supplier_not_found)
   else
     S->>DB: INSERT the store, COMMIT
     S-->>C: the store
@@ -646,7 +646,7 @@ sequenceDiagram
 | the rows | every supplier the report ranks with these filters, in its order — by restocked value, or by broken rate with the 50-unit minimum ranking as on screen — read in ONE statement: supplier's metric query grouped by SUPPLIER (`supplierQuery`, metric_query.go — the statement the generated `MetricSearch` cuts its pages from), ordered by the same `san_metric.Sort` the proto's `rank_min_sample` / `rank_sample_field` give the search (since #469; `ranking()` before) |
 | the columns | sheet *Peringkat*: Peringkat (1-based across every page, as the screen counts) · Pemasok (`Pemasok #<id>` when unnamed) · Status (*Dihapus* for a deleted supplier, its figures kept — the badge) · Dikelola oleh (`Tim #<id>` when unnamed) · then the tabs' figure columns — Direstok, Penjualan, Hilang di pengiriman, Rusak di pengiriman, each units and Rp, each loss's rate after it |
 | the figures | the sums that same statement holds for each supplier (`g`, read with the key — `rankedSuppliers`): every figure of both tables over the scope, summed per supplier, which is what `MetricData` fills the screen's rows with — so no second read (since 2026-11-14; until then each step of 200 was filled by `MetricData`). The metric's exact doubles; a rate the exact share under `0.0%`, empty when nothing arrived; Jakarta days |
-| refused | a supplier filter (one supplier's figures are its Statistik tab's file), a sort of another metric or an unsortable field, no window — InvalidArgument; no store — Unimplemented |
+| refused | a supplier filter (one supplier's figures are its Statistik tab's file), a sort of another metric or an unsortable field, no window — InvalidArgument (`SupplierServiceError.report_one_supplier`, `report_sort_metric`, `sort_not_sortable`, `filter_required`); no store — Unimplemented |
 | the scope | the ranking's readers — Root, the Administrator, the selling roles; every selling team reads every team's figures, as the report does. Not `NO_SIDE_EFFECTS`: a monitor and an agent are refused; the screen hides Export from a monitored team |
 | the store | the tabs' `ExportStore` — file `laporan-pemasok-<yyyy-mm-dd-hhmmss>.xlsx`, a private `table_export` |
 | measured (`-tags perfaudit`, 2 000 suppliers) | a year 294–362 ms / 11 queries (by broken rate 305 ms, one team 181 ms / 6, a search 683–722 ms / 10; 30 days 301–319 ms) — was 1 139–1 171 ms / 31 with a `MetricData` fill per 200, same seed (2026-11-14). 🟡 the ranking statement alone is ≈ 210 ms ([SupplierReportExport.md](../../../audits/services/supplier_service/performances/SupplierReportExport.md), finding 1 applied; finding 3: a fractional Penjualan sum's last binary digit follows Postgres's parallel plan, in the old export too) |
@@ -659,18 +659,19 @@ marked; narrowed by broken rate, a search and a team exactly as the report; refu
 ## AnalyticReplayCompute — never into the backfilled past
 
 Settlement's replay, with one more refusal: figures folded by the backfill were never on the broker, so a replay must
-start AFTER the live fold's first day.
+start AFTER the live fold's first day. Each refusal carries its `SupplierServiceError` case (named on the chart; also
+`retention_unreadable`, `retention_empty` and `event_lock_unreadable` — the replay's cases are settlement's too).
 
 ```mermaid
 flowchart TD
   R["AnalyticReplayCompute — start_date"] --> W{"inside the subscription's retention?"}
-  W -->|"no"| X1["FailedPrecondition"]
+  W -->|"no"| X1["FailedPrecondition — outside_retention"]
   W -->|"yes"| L{"after the day of figures_live_since?"}
-  L -->|"no, or no live fold yet"| X2["FailedPrecondition — the backfilled past cannot be redelivered"]
+  L -->|"no, or no live fold yet"| X2["FailedPrecondition — the backfilled past cannot be redelivered: before_live_fold, nothing_live_yet"]
   L -->|"yes"| K{"process_event_lock FOR UPDATE — off, or on past its one-minute lease?"}
-  K -->|"held under a minute"| X3["FailedPrecondition"]
+  K -->|"held under a minute"| X3["FailedPrecondition — replay_lock_held"]
   K -->|"taken"| C{"can the broker seek? learnt once, by a probe seek of all four to now"}
-  C -->|"no — the local emulator answers Unimplemented"| X4["FailedPrecondition — nothing deleted"]
+  C -->|"no — the local emulator answers Unimplemented"| X4["FailedPrecondition — broker_cannot_seek, nothing deleted"]
   C -->|"yes"| D["delete the restock rows and claims, and Penjualan's rows and claims, from the day — one transaction"]
   D --> S["seek all four subscriptions to that Jakarta midnight"]
   S --> U["release the lock it took, by updated_at — started, never done"]

@@ -258,6 +258,7 @@ func TestRestockRequestAccept_AnExpiryNotOnTheCalendarIsRefused(t *testing.T) {
 		Lines: []*inventoryv1.RestockRequestReceivedLine{countedLine(req.GetItems()[0], 5, 0, rack, "2026-02-30")},
 	}))
 	wantCode(t, err, connect.CodeInvalidArgument, "an expiry of 30 Feb")
+	wantCase(t, err, "restock_expiry_invalid")
 
 	var batches int64
 

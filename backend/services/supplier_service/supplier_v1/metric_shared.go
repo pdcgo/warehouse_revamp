@@ -2,11 +2,9 @@ package supplier_v1
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
-	"connectrpc.com/connect"
 	"gorm.io/gorm"
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
@@ -23,10 +21,7 @@ var (
 	supplierMetricOption = san_metric.OptionOf(supplierMetricDesc)
 )
 
-var errRangeBackwards = connect.NewError(
-	connect.CodeInvalidArgument,
-	errors.New("date_min must not be after date_max"),
-)
+var errRangeBackwards = errors.New("date_min must not be after date_max")
 
 // metricScope is what a request's filters narrow the figures to. Every filter is the metric's own: the screen offers
 // only those (the-fill-step-scopes-its-numbers-by-the-filters).
@@ -54,17 +49,17 @@ func parseFilters(items []*analytic_basev1.FilterItem) (metricScope, error) {
 
 		set := reflected.WhichOneof(reflected.Descriptor().Oneofs().ByName("f"))
 		if set == nil {
-			return scope, invalid("a filter item carries no filter")
+			return scope, filterEmpty()
 		}
 
 		kind := analytic_basev1.FilterType(set.Number())
 
 		if !slices.Contains(supplierMetricOption.GetSupportedFilters(), kind) {
-			return scope, invalid("%s does not support %s", supplierMetricOption.GetMetricId(), kind)
+			return scope, filterUnsupported(kind)
 		}
 
 		if seen[kind] {
-			return scope, invalid("%s is sent twice", kind)
+			return scope, filterRepeated(kind)
 		}
 
 		seen[kind] = true
@@ -84,13 +79,13 @@ func parseFilters(items []*analytic_basev1.FilterItem) (metricScope, error) {
 			}
 
 			if start.After(end) {
-				return scope, errRangeBackwards
+				return scope, rangeBackwards()
 			}
 
 			// A YEAR AT MOST, both days counted (a-metric-reads-at-most-a-year) — a ranking reads every daily row in its window.
 			err = san_metric.CheckRange(start, end)
 			if err != nil {
-				return scope, connect.NewError(connect.CodeInvalidArgument, err)
+				return scope, rangeTooLong(start, end, err)
 			}
 
 			scope.start, scope.end = start, end
@@ -107,7 +102,7 @@ func parseFilters(items []*analytic_basev1.FilterItem) (metricScope, error) {
 
 	for _, required := range supplierMetricOption.GetRequiredFilters() {
 		if !seen[required] {
-			return scope, invalid("%s requires %s", supplierMetricOption.GetMetricId(), required)
+			return scope, filterRequired(required)
 		}
 	}
 
@@ -148,8 +143,4 @@ func (m metricScope) narrow(query *gorm.DB) *gorm.DB {
 	}
 
 	return query
-}
-
-func invalid(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 }

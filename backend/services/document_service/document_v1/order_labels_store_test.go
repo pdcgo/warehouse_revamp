@@ -81,4 +81,8 @@ func TestStoreOrderLabels_TheTypeIsNeverUploaded(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("RequestUpload ORDER_LABELS = %v, want InvalidArgument", err)
 	}
+
+	if refusalOf(t, err).GetOrderLabelsNotUploaded() == nil {
+		t.Fatalf("refusal %v, want order_labels_not_uploaded", refusalOf(t, err))
+	}
 }

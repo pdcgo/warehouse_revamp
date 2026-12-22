@@ -128,7 +128,8 @@ export const ADeletedChannelIsRestored: Story = {
   },
 };
 
-// a-deleted-code-is-restored-not-recreated: creating "pos" again is refused, and the message says restore.
+// a-deleted-code-is-restored-not-recreated: creating "pos" again is refused, and the message says restore — the refusal's
+// ShipmentServiceError case said in the person's language, naming the code (not the server's English sentence).
 export const RecreatingADeletedCodeIsRefused: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -142,7 +143,8 @@ export const RecreatingADeletedCodeIsRefused: Story = {
     await userEvent.click(screen.getByTestId("shipment-channel-save"));
 
     const error = await screen.findByTestId("shipment-channel-form-error");
-    await expect(error).toHaveTextContent("restore it instead");
+    await expect(error).toHaveTextContent(`Code ${pos!.code} belongs to a deleted channel — restore that channel instead.`);
+    await expect(error).not.toHaveTextContent("restore it instead");
   },
 };
 

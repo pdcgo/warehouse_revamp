@@ -203,7 +203,10 @@ func returnDoorRow(r Return, productID, supplierID uint64, broken, missing int64
 // (a-return-never-clones-a-product).
 func checkReturnLines(teamID uint64, lines []ReturnLine, layers map[uint64][]layer) error {
 	if len(layers) == 0 {
-		return fmt.Errorf("%w: the take drew nothing", ErrReturnCount)
+		return &NamedError{
+			Err:   fmt.Errorf("%w: the take drew nothing", ErrReturnCount),
+			Facts: ReturnCountFacts{Reason: ReturnNothingDrawn},
+		}
 	}
 
 	seen := make(map[uint64]bool, len(lines))
@@ -211,11 +214,19 @@ func checkReturnLines(teamID uint64, lines []ReturnLine, layers map[uint64][]lay
 	for _, line := range lines {
 		taken, ok := layers[line.ProductID]
 		if !ok {
-			return fmt.Errorf("%w: product %d is not one the order took", ErrReturnCount, line.ProductID)
+			return &NamedError{
+				Err:       fmt.Errorf("%w: product %d is not one the order took", ErrReturnCount, line.ProductID),
+				ProductID: line.ProductID,
+				Facts:     ReturnCountFacts{Reason: ReturnNotTaken},
+			}
 		}
 
 		if seen[line.ProductID] {
-			return fmt.Errorf("%w: product %d is counted twice", ErrReturnCount, line.ProductID)
+			return &NamedError{
+				Err:       fmt.Errorf("%w: product %d is counted twice", ErrReturnCount, line.ProductID),
+				ProductID: line.ProductID,
+				Facts:     ReturnCountFacts{Reason: ReturnCountedTwice},
+			}
 		}
 
 		seen[line.ProductID] = true
@@ -226,8 +237,14 @@ func checkReturnLines(teamID uint64, lines []ReturnLine, layers map[uint64][]lay
 		}
 
 		if line.Sound < 0 || line.Broken < 0 || line.Missing < 0 || line.Sound+line.Broken+line.Missing != drew {
-			return fmt.Errorf("%w: product %d — sound %d + broken %d + missing %d is not the %d the order took",
-				ErrReturnCount, line.ProductID, line.Sound, line.Broken, line.Missing, drew)
+			return &NamedError{
+				Err: fmt.Errorf("%w: product %d — sound %d + broken %d + missing %d is not the %d the order took",
+					ErrReturnCount, line.ProductID, line.Sound, line.Broken, line.Missing, drew),
+				ProductID: line.ProductID,
+				Facts: ReturnCountFacts{
+					Reason: ReturnUnitsDoNotAddUp, Sound: line.Sound, Broken: line.Broken, Missing: line.Missing, Drew: drew,
+				},
+			}
 		}
 
 		var placed int64
@@ -236,22 +253,37 @@ func checkReturnLines(teamID uint64, lines []ReturnLine, layers map[uint64][]lay
 		}
 
 		if placed != line.Sound {
-			return fmt.Errorf("%w: product %d — %d sound units, %d put away", ErrReturnCount, line.ProductID, line.Sound, placed)
+			return &NamedError{
+				Err:       fmt.Errorf("%w: product %d — %d sound units, %d put away", ErrReturnCount, line.ProductID, line.Sound, placed),
+				ProductID: line.ProductID,
+				Facts:     ReturnCountFacts{Reason: ReturnNotAllPutAway, Sound: line.Sound, Placed: placed},
+			}
 		}
 
 		own := taken[0].TeamID == teamID
 		if own && line.ReturnProductID != line.ProductID {
-			return fmt.Errorf("%w: product %d is the team's own and comes back as itself", ErrReturnCount, line.ProductID)
+			return &NamedError{
+				Err:       fmt.Errorf("%w: product %d is the team's own and comes back as itself", ErrReturnCount, line.ProductID),
+				ProductID: line.ProductID,
+				Facts:     ReturnCountFacts{Reason: ReturnOwnComesBackAsItself},
+			}
 		}
 
 		if !own && line.ReturnProductID == line.ProductID {
-			return fmt.Errorf("%w: product %d is borrowed and comes back as the team's mapped own product", ErrReturnCount,
-				line.ProductID)
+			return &NamedError{
+				Err: fmt.Errorf("%w: product %d is borrowed and comes back as the team's mapped own product", ErrReturnCount,
+					line.ProductID),
+				ProductID: line.ProductID,
+				Facts:     ReturnCountFacts{Reason: ReturnBorrowedComesBackMapped},
+			}
 		}
 	}
 
 	if len(seen) != len(layers) {
-		return fmt.Errorf("%w: %d of the %d products the order took are counted", ErrReturnCount, len(seen), len(layers))
+		return &NamedError{
+			Err:   fmt.Errorf("%w: %d of the %d products the order took are counted", ErrReturnCount, len(seen), len(layers)),
+			Facts: ReturnCountFacts{Reason: ReturnProductsUncounted, Counted: int64(len(seen)), Taken: int64(len(layers))},
+		}
 	}
 
 	return nil

@@ -1,6 +1,7 @@
 package financial_account_v1_test
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -60,6 +61,12 @@ func TestFinancialAccountReconcile_ADifferenceNeedsANote(t *testing.T) {
 		t.Fatalf("code = %v, want InvalidArgument", code)
 	}
 
+	wantRefusal(t, err, "reconcile_reason_missing")
+
+	// A figure that is no number — the request's own check, called here with no interceptor.
+	_, err = reconcile(svc, teamA, a.GetId(), math.NaN(), "bank app")
+	wantRefusal(t, err, "bank_figure_missing")
+
 	if len(logs(t, db, a.GetId())) != 1 {
 		t.Fatal("a refused reconcile posted a row")
 	}
@@ -106,4 +113,6 @@ func TestFinancialAccountReconcile_AnUnknownAccountHasNoStatement(t *testing.T) 
 	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, err, "unknown_account_no_statement")
 }

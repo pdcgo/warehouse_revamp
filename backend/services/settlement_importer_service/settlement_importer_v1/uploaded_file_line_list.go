@@ -37,7 +37,7 @@ func (s *Service) UploadedFileLineList(
 	}
 
 	if owned == 0 {
-		return nil, notFound()
+		return nil, uploadedFileNotFound()
 	}
 
 	query := db.

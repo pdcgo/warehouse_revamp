@@ -137,6 +137,11 @@ func TestNotify_AnIncompleteItemRefusesTheCall(t *testing.T) {
 
 		_, err := w.svc.Notify(context.Background(), []notification_v1.NewNotification{good, bad})
 		wantCode(t, what, err, connect.CodeInvalidArgument)
+
+		refused := refusalOf(t, err).GetNotificationInvalid()
+		if refused == nil || refused.GetEventId() != bad.EventID || refused.GetTeamId() != bad.TeamID {
+			t.Fatalf("%s: case %v, want notification_invalid naming event %q, team %d", what, refused, bad.EventID, bad.TeamID)
+		}
 	}
 
 	if n := count(t, w.db, `SELECT count(*) FROM notifications WHERE team_id IN ?`, testTeams); n != 0 {

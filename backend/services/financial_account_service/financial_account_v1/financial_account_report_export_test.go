@@ -590,17 +590,44 @@ func TestFinancialAccountReportExport_Refusals(t *testing.T) {
 	store := &fakeReportExports{}
 	svc := financial_account_v1.NewService(db, testShops, store, nil)
 
+	wantCase := map[string]string{
+		"no view":            "export_view_unknown",
+		"periode, no grain":  "export_period_group",
+		"periode by week":    "export_period_group",
+		"no window":          "metric_filter_required",
+		"over a year":        "range_too_long",
+		"an empty filter":    "metric_filter_empty",
+		"a shop filter":      "metric_filter_unsupported",
+		"the window twice":   "metric_filter_twice",
+		"a first day no day": "range_start_not_a_day",
+		"a last day no day":  "range_end_not_a_day",
+		"a window backwards": "range_backwards",
+	}
+
 	for name, req := range map[string]*financial_accountv1.FinancialAccountReportExportRequest{
-		"no view":           {TeamId: teamA, Filters: []*analytic_basev1.FilterItem{window(30, 0)}},
-		"periode, no grain": periodExport(teamA, analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, analytic_basev1.SortType_SORT_TYPE_DESC, window(30, 0)),
-		"periode by week":   periodExport(teamA, analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, analytic_basev1.SortType_SORT_TYPE_DESC, window(30, 0)),
-		"no window":         breakdownExport(teamA, accountsFilter(1)),
-		"over a year":       breakdownExport(teamA, window(400, 0)),
+		"no view":            {TeamId: teamA, Filters: []*analytic_basev1.FilterItem{window(30, 0)}},
+		"periode, no grain":  periodExport(teamA, analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, analytic_basev1.SortType_SORT_TYPE_DESC, window(30, 0)),
+		"periode by week":    periodExport(teamA, analytic_basev1.GroupType_GROUP_TYPE_WEEKLY, analytic_basev1.SortType_SORT_TYPE_DESC, window(30, 0)),
+		"no window":          breakdownExport(teamA, accountsFilter(1)),
+		"over a year":        breakdownExport(teamA, window(400, 0)),
+		"an empty filter":    breakdownExport(teamA, window(30, 0), &analytic_basev1.FilterItem{}),
+		"a shop filter":      breakdownExport(teamA, window(30, 0), &analytic_basev1.FilterItem{F: &analytic_basev1.FilterItem_ShopFilter{ShopFilter: &analytic_basev1.ShopFilter{}}}),
+		"the window twice":   breakdownExport(teamA, window(30, 0), window(10, 0)),
+		"a first day no day": breakdownExport(teamA, dateRange("2026-02-31", day(0))),
+		"a last day no day":  breakdownExport(teamA, dateRange(day(30), "2026-02-31")),
+		"a window backwards": breakdownExport(teamA, window(0, 30)),
 	} {
 		_, err := runReportExport(t, svc, store, req)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || store.content != nil {
 			t.Fatalf("%s: err %v — want InvalidArgument and no file", name, err)
 		}
+
+		wantRefusal(t, err, wantCase[name])
+	}
+
+	_, tooLong := runReportExport(t, svc, store, breakdownExport(teamA, window(400, 0)))
+	if long := refusal(t, tooLong).GetRangeTooLong(); long.GetDays() != 401 || long.GetMaxDays() != 366 {
+		t.Fatalf("over a year: %v, want 401 days of at most 366", long)
 	}
 
 	// The report's readers — every team's own, a warehouse's included — and NOT a read: it stores a file, so the admin

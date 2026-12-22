@@ -233,6 +233,7 @@ func TestRestockRequestArrive_MovesNoMoney(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("giving up a box signed for = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 
 	_, err = svc.RestockRequestCancel(ctxUser(arrBuyer), connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{
 		TeamId: arrSellingTeam, RequestId: raised.GetId(), MoneyReturned: true,
@@ -240,6 +241,7 @@ func TestRestockRequestArrive_MovesNoMoney(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("cancelling a box signed for = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_ongoing")
 
 	if after := sender.sent[created:]; len(after) != 0 {
 		t.Fatalf("the sign and the refusals published %v — want nothing: the debt is Terima's alone", after)
@@ -446,6 +448,7 @@ func TestRestockRequestArrive_RefusesAChargeOnACountedBox(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a charge noted on an accepted restock = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "restock_not_arrivable")
 
 	if rr := storedSlip(t, db, raised.GetId()); rr.WarehouseAdditionalCost != 5000 || rr.WarehouseAdditionalCostNote != terimaNote ||
 		rr.WarehouseAdditionalCostFile != terimaSlip {

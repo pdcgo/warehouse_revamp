@@ -43,7 +43,7 @@ func (s *Service) StockTakeQuote(
 
 	for _, line := range msg.GetLines() {
 		if _, dup := seen[line.GetProductId()]; dup {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errOrderLineTwice)
+			return nil, orderLineTwice(errOrderLineTwice)
 		}
 
 		seen[line.GetProductId()] = struct{}{}

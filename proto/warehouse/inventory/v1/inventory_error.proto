@@ -1,0 +1,1066 @@
+syntax = "proto3";
+
+package warehouse.inventory.v1;
+
+import "google/protobuf/timestamp.proto";
+import "warehouse/inventory/v1/custom_shipment.proto";
+import "warehouse/inventory/v1/inventory.proto";
+import "warehouse/inventory/v1/opname.proto";
+import "warehouse/inventory/v1/order_transaction.proto";
+import "warehouse/inventory/v1/restock_request.proto";
+import "warehouse/inventory/v1/warehouse_transfer.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1;inventoryv1";
+
+// HOW inventory_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal a person can meet — from any of inventory's services: stock, racks, restocks, transfers, counts, custom
+// shipments, the order's take — answers with its Connect code as before AND one InventoryServiceError as the error's
+// detail, set by inventory_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.inventory.<case>` (frontend/src/api/serviceError/inventory.ts); the error's own message stays the English
+// sentence, for logs and for a reader that does not know the case. A case carries the facts its sentence uses — a name
+// beside an id when the sentence names the thing and the refusal holds it; an id alone when it does not (the screen
+// says *the product*). selling's OrderCreate passes the take's refusal on unchanged, and answers its own used key with
+// order_transaction_refused too (a-used-key-reads-as-inventorys-refusal).
+message InventoryServiceError {
+  oneof err {
+    // ── the count lock — a stock count holds the units (a-lock-stops-sales-and-cancels-too) ──
+    StockOnOpnameError stock_on_opname = 1;
+    RackOnOpnameError rack_on_opname = 2;
+    LinesOnOpnameError lines_on_opname = 3;
+    OpnameActiveExistsError opname_active_exists = 4;
+
+    // ── the order's take and its release (order_transaction.proto) ──
+    OrderTransactionRefusedError order_transaction_refused = 5;
+    OrderLineTwiceError order_line_twice = 6;
+    OrderTransactionNotFoundError order_transaction_not_found = 7;
+
+    // ── the order's return (OrderTransactionReturn) ──
+    ReturnTakeNotFoundError return_take_not_found = 8;
+    ReturnCountMismatchError return_count_mismatch = 9;
+    ReturnAlreadyShelvedError return_already_shelved = 10;
+
+    // ── racks and moves ──
+    RackNotFoundError rack_not_found = 11;
+    RackCodeTakenError rack_code_taken = 12;
+    RackHoldsStockError rack_holds_stock = 13;
+    MoveToItselfError move_to_itself = 14;
+    MoveLineTwiceError move_line_twice = 15;
+    NotOnTheRackError not_on_the_rack = 16;
+    RackShortError rack_short = 17;
+
+    // ── stock adjustments ──
+    AdjustNoRackError adjust_no_rack = 18;
+    AdjustUnplacedError adjust_unplaced = 19;
+    AdjustFoundError adjust_found = 20;
+    AdjustBatchArgsError adjust_batch_args = 21;
+    BatchNotHereError batch_not_here = 22;
+    NeverStockedHereError never_stocked_here = 23;
+    NotEnoughStockError not_enough_stock = 24;
+    CountTakesMoreThanHeldError count_takes_more_than_held = 25;
+
+    // ── batches and their price ──
+    BatchNotFoundError batch_not_found = 26;
+    DeliveryNotFoundError delivery_not_found = 27;
+    RevalueReasonMissingError revalue_reason_missing = 28;
+    ReasonTooLongError reason_too_long = 29;
+    RevaluePriceNotPositiveError revalue_price_not_positive = 30;
+    RevalueNoUnitsError revalue_no_units = 31;
+    RevaluePriceMovedError revalue_price_moved = 32;
+    RevalueSamePriceError revalue_same_price = 33;
+
+    // ── found requests (a found stock-in) ──
+    FoundNotFoundError found_not_found = 34;
+    FoundArgsError found_args = 35;
+    FoundNotWaitingError found_not_waiting = 36;
+    FoundOwnReportError found_own_report = 37;
+    FoundReasonMissingError found_reason_missing = 38;
+    FoundProductNotFoundError found_product_not_found = 39;
+    FoundRackGoneError found_rack_gone = 40;
+    FoundNoPriceError found_no_price = 41;
+    FoundOrderNoTakeError found_order_no_take = 42;
+    FoundNeverStockedHereError found_never_stocked_here = 43;
+    FoundOrderNotFoundError found_order_not_found = 44;
+    FoundOrderNotLostError found_order_not_lost = 45;
+    FoundOrderOtherTeamError found_order_other_team = 46;
+    OrderFoundNotTakenError order_found_not_taken = 47;
+    OrderFoundMoreThanTakenError order_found_more_than_taken = 48;
+    OrderTakeGoneError order_take_gone = 49;
+    OrderFoundReturnedError order_found_returned = 50;
+
+    // ── stock counts (opname) ──
+    OpnameNotFoundError opname_not_found = 51;
+    OpnameRowNotFoundError opname_row_not_found = 52;
+    OpnameRackNotHereError opname_rack_not_here = 53;
+    OpnameRowExistsError opname_row_exists = 54;
+    OpnamePlanTargetError opname_plan_target = 55;
+    OpnameReasonMissingError opname_reason_missing = 56;
+    OpnameNotActiveError opname_not_active = 57;
+    OpnameNothingToCountError opname_nothing_to_count = 58;
+    OpnameRowCountedError opname_row_counted = 59;
+    OpnameRecountUsedError opname_recount_used = 60;
+    OpnameNotRevealedError opname_not_revealed = 61;
+    OpnameNotCountedError opname_not_counted = 62;
+    OpnameNeverHereError opname_never_here = 63;
+    OpnameRowsLeftError opname_rows_left = 64;
+    OpnameOwnCountError opname_own_count = 65;
+
+    // ── restocks ──
+    RestockNotFoundError restock_not_found = 66;
+    SupplierNotFoundError supplier_not_found = 67;
+    StoreNotFoundError store_not_found = 68;
+    RestockNotOngoingError restock_not_ongoing = 69;
+    RestockNotAcceptableError restock_not_acceptable = 70;
+    RestockNotAcceptedError restock_not_accepted = 71;
+    RestockNoItemsError restock_no_items = 72;
+    RestockNotEditableError restock_not_editable = 73;
+    RestockNotArrivableError restock_not_arrivable = 74;
+    RestockArrivedLinesOnlyError restock_arrived_lines_only = 75;
+    RestockLineRemovedError restock_line_removed = 76;
+    RestockArrivedSupplierLockedError restock_arrived_supplier_locked = 77;
+    RestockCountIncompleteError restock_count_incomplete = 78;
+    RestockOverCountError restock_over_count = 79;
+    RestockBrokenOverReceivedError restock_broken_over_received = 80;
+    RestockLineNoPlaceError restock_line_no_place = 81;
+    RestockPlacementMismatchError restock_placement_mismatch = 82;
+    RestockPlacementDuplicateError restock_placement_duplicate = 83;
+    RestockProductTwiceError restock_product_twice = 84;
+    RestockProductNotOwnedError restock_product_not_owned = 85;
+    RestockAccountRequiredError restock_account_required = 86;
+    RestockStoreWithoutSupplierError restock_store_without_supplier = 87;
+    RestockStoreNotTheSuppliersError restock_store_not_the_suppliers = 88;
+    RestockExpiryInvalidError restock_expiry_invalid = 89;
+    RestockNoteEmptyError restock_note_empty = 90;
+    RestockNoLabelPhotoError restock_no_label_photo = 91;
+    RestockReferenceInUseError restock_reference_in_use = 92;
+    AccountNotActiveError account_not_active = 93;
+
+    // ── restock tags ──
+    RestockTagNotFoundError restock_tag_not_found = 94;
+    RestockTagNameEmptyError restock_tag_name_empty = 95;
+    RestockTagNotSystemError restock_tag_not_system = 96;
+    RestockTagNameTakenError restock_tag_name_taken = 97;
+    RestockTagAppOwnedError restock_tag_app_owned = 98;
+
+    // ── received-count corrections (a restock's or a transfer's) ──
+    CountReasonMissingError count_reason_missing = 99;
+    CountLineTwiceError count_line_twice = 100;
+    CountLineUnknownError count_line_unknown = 101;
+    CountNoChangeError count_no_change = 102;
+    CountBelowBrokenError count_below_broken = 103;
+    CountOverLineError count_over_line = 104;
+    CountNotAcceptedError count_not_accepted = 105;
+    CountStaleError count_stale = 106;
+    CountOverBatchError count_over_batch = 107;
+    CountOverRackError count_over_rack = 108;
+
+    // ── warehouse transfers ──
+    TransferNotFoundError transfer_not_found = 109;
+    TransferShortError transfer_short = 110;
+    TransferWrongStatusError transfer_wrong_status = 111;
+    TransferToItselfError transfer_to_itself = 112;
+    TransferProductTwiceError transfer_product_twice = 113;
+    TransferProductNotOwnedError transfer_product_not_owned = 114;
+    TransferAccountRequiredError transfer_account_required = 115;
+    TransferCountEveryLineError transfer_count_every_line = 116;
+    TransferCountInvalidError transfer_count_invalid = 117;
+    TransferNoLabelPhotoError transfer_no_label_photo = 118;
+
+    // ── custom shipments (a sample, a reship, a supplier's reshipping) ──
+    CustomShipmentNotFoundError custom_shipment_not_found = 119;
+    CustomShipmentRestockNotFoundError custom_shipment_restock_not_found = 120;
+    CustomShipmentKeyUsedError custom_shipment_key_used = 121;
+    CustomShipmentShortError custom_shipment_short = 122;
+    ReshipShortError reship_short = 123;
+    CustomShipmentNotReceivedError custom_shipment_not_received = 124;
+    CustomShipmentAccountNeededError custom_shipment_account_needed = 125;
+    CustomShipmentWarehousePaysError custom_shipment_warehouse_pays = 126;
+    CustomShipmentSampleShapeError custom_shipment_sample_shape = 127;
+    CustomShipmentReshipShapeError custom_shipment_reship_shape = 128;
+    CustomShipmentLineTwiceError custom_shipment_line_twice = 129;
+    CustomShipmentNotOwnedError custom_shipment_not_owned = 130;
+    CustomShipmentWrongWarehouseError custom_shipment_wrong_warehouse = 131;
+    CustomShipmentLineUnknownError custom_shipment_line_unknown = 132;
+    CustomShipmentTwoSuppliersError custom_shipment_two_suppliers = 133;
+    CustomShipmentWrongStatusError custom_shipment_wrong_status = 134;
+    CustomShipmentTeamPaysNotError custom_shipment_team_pays_not = 135;
+    NotARequestedParcelSampleError not_a_requested_parcel_sample = 136;
+    CustomShipmentCostNeededError custom_shipment_cost_needed = 137;
+    CustomShipmentCostRefusedError custom_shipment_cost_refused = 138;
+    MissingLineUnknownError missing_line_unknown = 139;
+    MissingLineTwiceError missing_line_twice = 140;
+    MissingRackError missing_rack = 141;
+    MissingReshipRackError missing_reship_rack = 142;
+    MissingTooManyError missing_too_many = 143;
+    InboundOnlyError inbound_only = 144;
+    InboundLineUnknownError inbound_line_unknown = 145;
+    InboundLineTwiceError inbound_line_twice = 146;
+    InboundCountMissingError inbound_count_missing = 147;
+    InboundOverCountError inbound_over_count = 148;
+    InboundBrokenOverReceivedError inbound_broken_over_received = 149;
+    InboundNoRackError inbound_no_rack = 150;
+
+    // ── custom shipment tags ──
+    CustomShipmentTagNotFoundError custom_shipment_tag_not_found = 151;
+    CustomShipmentTagNameEmptyError custom_shipment_tag_name_empty = 152;
+    CustomShipmentTagNotSystemError custom_shipment_tag_not_system = 153;
+    CustomShipmentTagNameTakenError custom_shipment_tag_name_taken = 154;
+    CustomShipmentTagAppOwnedError custom_shipment_tag_app_owned = 155;
+
+    // ── restock resolutions (a problem restock settled) ──
+    ResolutionKeyUsedError resolution_key_used = 156;
+    ResolutionParcelNotFoundError resolution_parcel_not_found = 157;
+    ResolutionNotAProblemError resolution_not_a_problem = 158;
+    ResolutionReturnOnLostError resolution_return_on_lost = 159;
+    ResolutionParcelTakenError resolution_parcel_taken = 160;
+    ResolutionParcelDeadError resolution_parcel_dead = 161;
+    RestockAlreadySettledError restock_already_settled = 162;
+    ResolutionShapeInvalidError resolution_shape_invalid = 163;
+    ReshippingNotOwnedError reshipping_not_owned = 164;
+    ReshippingLineTwiceError reshipping_line_twice = 165;
+    ReshippingSupplierInvalidError reshipping_supplier_invalid = 166;
+
+    // ── reads ──
+    StockSearchTooShortError stock_search_too_short = 167;
+    SupplierGoodsGroupUnknownError supplier_goods_group_unknown = 168;
+  }
+}
+
+// FailedPrecondition — a write that would move units of a product on a rack a stock count holds
+// (inventory_ledgers.CountedError).
+message StockOnOpnameError {
+  uint64 product_id = 1;
+  // The product's name as the count's snapshot row holds it.
+  string product_name = 2;
+  string rack_code = 3;
+  uint64 counting_session_id = 4;
+  // Who started the count: the display name — empty when it could not be read (the message then says `user #<id>`;
+  // the screen words it from started_by_id).
+  string started_by = 5;
+  google.protobuf.Timestamp started_at = 6;
+  uint64 started_by_id = 7;
+}
+
+// FailedPrecondition — a rack delete while a stock count holds the rack (a-rack-a-count-holds-cannot-be-deleted;
+// inventory_ledgers.RackCountedError).
+message RackOnOpnameError {
+  string rack_code = 1;
+  uint64 counting_session_id = 2;
+  // As StockOnOpnameError.started_by.
+  string started_by = 3;
+  google.protobuf.Timestamp started_at = 4;
+  uint64 started_by_id = 5;
+}
+
+// FailedPrecondition — a take (a transfer's out-leg, a sample) whose lines the racks no count holds cannot fill
+// (inventory_mutations.CountedLinesError).
+message LinesOnOpnameError {
+  // Every line a count blocks, each with the count holding it.
+  repeated LineOnOpname lines = 1;
+}
+
+// FailedPrecondition — a new count of a warehouse another count is active in — naming that count when it could be
+// read.
+message OpnameActiveExistsError {
+  // The active count; 0 (and the rest empty) when it could not be read.
+  uint64 counting_session_id = 1;
+  // As StockOnOpnameError.started_by.
+  string started_by = 2;
+  google.protobuf.Timestamp started_at = 3;
+  uint64 started_by_id = 4;
+}
+
+// FailedPrecondition / AlreadyExists — a refused take: ONE error with one reason, naming every refused line
+// (a-refusal-names-its-reason-and-every-line). AlreadyExists for KEY_USED — selling's OrderCreate answers its own
+// used key with it too (a-used-key-reads-as-inventorys-refusal); FailedPrecondition otherwise.
+message OrderTransactionRefusedError {
+  OrderTransactionRefusalReason reason = 1;
+  // Every line refused for that reason; empty for KEY_USED.
+  repeated OrderTransactionRefusedLine lines = 2;
+}
+
+// InvalidArgument — an order transaction (or a stock-take quote) lists a product twice.
+message OrderLineTwiceError {}
+
+// NotFound — no take under this idempotency key for the team.
+message OrderTransactionNotFoundError {}
+
+// NotFound — no order take with that id for this selling team.
+message ReturnTakeNotFoundError {}
+
+// InvalidArgument — the return's count does not fit what the take drew; product_id is the line it names, 0 when the
+// sentence names none.
+message ReturnCountMismatchError {
+  // The line the sentence names; 0 when it names none (NOTHING_DRAWN, PRODUCTS_UNCOUNTED).
+  uint64 product_id = 1;
+  // Which of the case's sentences — the fields it fills are named on each reason.
+  ReturnCountMismatchReason reason = 2;
+  // UNITS_DO_NOT_ADD_UP: the line's sound + broken + missing, and the units the take drew of it. NOT_ALL_PUT_AWAY: sound
+  // and the units the placements put away.
+  int64 sound = 3;
+  int64 broken = 4;
+  int64 missing = 5;
+  int64 drew = 6;
+  int64 placed = 7;
+  // PRODUCTS_UNCOUNTED: the products the count names, of the products the take drew.
+  int64 counted = 8;
+  int64 taken = 9;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 10;
+}
+
+// AlreadyExists — this order's return is already on the shelf (a twin's claim met at commit).
+message ReturnAlreadyShelvedError {}
+
+// NotFound — the rack is not this warehouse's, or not there (another warehouse's reads as one that does not exist).
+message RackNotFoundError {}
+
+// AlreadyExists — a rack with this code already exists in this warehouse.
+message RackCodeTakenError {}
+
+// FailedPrecondition — a rack delete while the rack still holds stock.
+message RackHoldsStockError {}
+
+// InvalidArgument — a move line ends on the rack it leaves.
+message MoveToItselfError {}
+
+// InvalidArgument — a move sends a product to a rack twice.
+message MoveLineTwiceError {}
+
+// FailedPrecondition — the product is not on the rack the move or sample takes it from.
+message NotOnTheRackError {
+  uint64 product_id = 1;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 2;
+}
+
+// FailedPrecondition — a move wants more units of a product than the rack holds (a-shelf-never-goes-below-zero).
+message RackShortError {
+  uint64 product_id = 1;
+  int64 wanted = 2;
+  // The units the rack holds.
+  int64 available = 3;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 4;
+}
+
+// InvalidArgument — a stock-take names no rack it counted.
+message AdjustNoRackError {}
+
+// InvalidArgument — an adjust names the unplaced pile — every unit is on a rack.
+message AdjustUnplacedError {}
+
+// InvalidArgument — a found sent as an adjustment — it is reported with FoundRequestCreate.
+message AdjustFoundError {}
+
+// InvalidArgument — a damaged / lost adjust names no batch or no positive quantity.
+message AdjustBatchArgsError {}
+
+// NotFound — the batch is not this product's in this warehouse.
+message BatchNotHereError {}
+
+// FailedPrecondition — the product has never been in this warehouse — it comes in by its team's restock.
+message NeverStockedHereError {
+  uint64 product_id = 1;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 2;
+}
+
+// FailedPrecondition — an adjust or a count wants more units of a product than its batches hold.
+message NotEnoughStockError {
+  uint64 product_id = 1;
+  int64 wanted = 2;
+  // The units held.
+  int64 available = 3;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 4;
+}
+
+// FailedPrecondition — a count's finalize takes more units than the product's batches hold.
+message CountTakesMoreThanHeldError {
+  uint64 product_id = 1;
+  // The units the count throws away and loses.
+  int64 wanted = 2;
+  // The units the product's batches hold.
+  int64 available = 3;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 4;
+}
+
+// NotFound — the batch asked for is not the team's, or not there.
+message BatchNotFoundError {}
+
+// NotFound — the delivery a batch came in by is not there.
+message DeliveryNotFoundError {}
+
+// InvalidArgument — a price correction gives no reason.
+message RevalueReasonMissingError {}
+
+// InvalidArgument — a reason (a price correction's, a received-count correction's) is over 200 characters.
+message ReasonTooLongError {}
+
+// InvalidArgument — the corrected unit price is not above Rp 0.
+message RevaluePriceNotPositiveError {}
+
+// FailedPrecondition — the batch has no units left to correct.
+message RevalueNoUnitsError {}
+
+// FailedPrecondition — the batch's price changed since the form opened.
+message RevaluePriceMovedError {}
+
+// FailedPrecondition — the batch is already at that price.
+message RevalueSamePriceError {}
+
+// NotFound — the found request is not this warehouse's, or not there.
+message FoundNotFoundError {}
+
+// InvalidArgument — a found names no product, no rack or no positive quantity.
+message FoundArgsError {}
+
+// FailedPrecondition — the found request is no longer waiting.
+message FoundNotWaitingError {}
+
+// FailedPrecondition — the approver reported this found — another Owner or Admin approves it.
+message FoundOwnReportError {}
+
+// InvalidArgument — a rejection gives no reason.
+message FoundReasonMissingError {}
+
+// NotFound — the found's product is not there.
+message FoundProductNotFoundError {}
+
+// FailedPrecondition — the found's rack was deleted — reject the request.
+message FoundRackGoneError {}
+
+// FailedPrecondition — nothing to claim and the team never had a batch of the product here.
+message FoundNoPriceError {}
+
+// FailedPrecondition — the lost order took no stock — no cost to bring its units back at.
+message FoundOrderNoTakeError {
+  uint64 order_id = 1;
+}
+
+// FailedPrecondition — a found of a product its owner team never had in this warehouse — it comes in by restock.
+message FoundNeverStockedHereError {
+  uint64 product_id = 1;
+  // The product as the found names it — its name, else its code.
+  string product_name = 2;
+  // The product's owner team.
+  uint64 team_id = 3;
+}
+
+// NotFound — no order of that number shipped from this warehouse.
+message FoundOrderNotFoundError {}
+
+// FailedPrecondition — the order named is not lost — a live order's parcel comes back as its return.
+message FoundOrderNotLostError {
+  uint64 order_id = 1;
+  // The order's status, as selling_service names it (e.g. `shipped`).
+  string order_status = 2;
+}
+
+// FailedPrecondition — the product is another team's than the lost order's.
+message FoundOrderOtherTeamError {
+  uint64 order_id = 1;
+  uint64 order_team_id = 2;
+  // The product as the found names it — its name, else its code.
+  string product_name = 3;
+  uint64 product_team_id = 4;
+}
+
+// FailedPrecondition — the lost order's take never drew this product for its team.
+message OrderFoundNotTakenError {
+  uint64 product_id = 1;
+  uint64 order_id = 2;
+  // When the take drew the product from another team's batches: that team, and the found's own team — both 0 when
+  // the take never drew the product at all.
+  uint64 taken_from_team_id = 3;
+  uint64 team_id = 4;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 5;
+}
+
+// FailedPrecondition — more units than the lost order took.
+message OrderFoundMoreThanTakenError {
+  uint64 order_id = 1;
+  uint64 product_id = 2;
+  // The units of the product the order took, those earlier founds already brought back, and what is left to report.
+  int64 took = 3;
+  int64 already_found = 4;
+  int64 at_most = 5;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 6;
+}
+
+// FailedPrecondition — the lost order's take is not a standing take of this warehouse.
+message OrderTakeGoneError {
+  uint64 order_id = 1;
+}
+
+// FailedPrecondition — the order's parcel already came back as its return.
+message OrderFoundReturnedError {
+  uint64 order_id = 1;
+}
+
+// NotFound — the count is not this warehouse's, or not there.
+message OpnameNotFoundError {}
+
+// NotFound — the count's row is not there.
+message OpnameRowNotFoundError {}
+
+// NotFound — the rack is not in this count.
+message OpnameRackNotHereError {}
+
+// AlreadyExists — the product already has a row on this rack.
+message OpnameRowExistsError {}
+
+// InvalidArgument — a plan names other than exactly its own target.
+message OpnamePlanTargetError {}
+
+// InvalidArgument — a draft has no reason.
+message OpnameReasonMissingError {
+  // The draft with no reason.
+  OpnameDraftType draft_type = 1;
+}
+
+// FailedPrecondition — the count is not active.
+message OpnameNotActiveError {}
+
+// FailedPrecondition — the plan selects no shelf row.
+message OpnameNothingToCountError {}
+
+// FailedPrecondition — the row is counted — the admin sends it back to count it again.
+message OpnameRowCountedError {}
+
+// FailedPrecondition — the one recount is used.
+message OpnameRecountUsedError {}
+
+// FailedPrecondition — the row is not counted yet.
+message OpnameNotRevealedError {}
+
+// FailedPrecondition — only a counted row is sent back.
+message OpnameNotCountedError {}
+
+// FailedPrecondition — its team never had this product in this warehouse.
+message OpnameNeverHereError {}
+
+// FailedPrecondition — rows of the count are not counted yet.
+message OpnameRowsLeftError {}
+
+// FailedPrecondition — the finalizer counted rows of this count — another Owner or Admin finalizes it.
+message OpnameOwnCountError {}
+
+// NotFound — the restock is not the team's, or not there.
+message RestockNotFoundError {}
+
+// NotFound — the supplier is not the team's, or not there.
+message SupplierNotFoundError {}
+
+// NotFound — the store is not the team's, or not there.
+message StoreNotFoundError {}
+
+// FailedPrecondition — the restock is not ongoing.
+message RestockNotOngoingError {}
+
+// FailedPrecondition — a restock is accepted only while ongoing or arrived.
+message RestockNotAcceptableError {}
+
+// FailedPrecondition — the restock is not accepted.
+message RestockNotAcceptedError {}
+
+// FailedPrecondition — the restock has no items.
+message RestockNoItemsError {}
+
+// FailedPrecondition — a restock is edited only while ongoing or arrived.
+message RestockNotEditableError {}
+
+// FailedPrecondition — only a restock on its way, or given up as lost, is set arrived.
+message RestockNotArrivableError {}
+
+// FailedPrecondition — the box has arrived — only its lines can change.
+message RestockArrivedLinesOnlyError {}
+
+// FailedPrecondition — the box has arrived — a line can be added, not removed.
+message RestockLineRemovedError {}
+
+// FailedPrecondition — the box has arrived — a stored line keeps its supplier and store.
+message RestockArrivedSupplierLockedError {}
+
+// InvalidArgument — a line of the restock is not counted exactly once.
+message RestockCountIncompleteError {}
+
+// InvalidArgument — more arrived than ordered.
+message RestockOverCountError {}
+
+// InvalidArgument — broken is more than received.
+message RestockBrokenOverReceivedError {}
+
+// InvalidArgument — a line with good units names no placement.
+message RestockLineNoPlaceError {}
+
+// InvalidArgument — the placements do not add up to the good units.
+message RestockPlacementMismatchError {}
+
+// InvalidArgument — a line names a placement twice.
+message RestockPlacementDuplicateError {}
+
+// InvalidArgument — a restock lists a product twice.
+message RestockProductTwiceError {}
+
+// InvalidArgument — a restock line names a product that is not the team's own (id only: another team's product name
+// is not the caller's to read).
+message RestockProductNotOwnedError {
+  uint64 product_id = 1;
+}
+
+// InvalidArgument — the restock names no account that paid.
+message RestockAccountRequiredError {}
+
+// InvalidArgument — a line names a store but no supplier.
+message RestockStoreWithoutSupplierError {}
+
+// InvalidArgument — the store is not the line's supplier's.
+message RestockStoreNotTheSuppliersError {}
+
+// InvalidArgument — the expiry is not a day on the calendar.
+message RestockExpiryInvalidError {
+  // The expiry as it was typed.
+  string expiry = 1;
+}
+
+// InvalidArgument — the note is empty.
+message RestockNoteEmptyError {}
+
+// FailedPrecondition — the restock has no label photo.
+message RestockNoLabelPhotoError {}
+
+// AlreadyExists — a create or an ongoing edit whose resi or Order ID is on another restock of the team that is not
+// cancelled (a-reference-in-use-stops-the-restock-form). One entry per reference held — never none.
+message RestockReferenceInUseError {
+  repeated RestockReferenceHeld held = 1;
+}
+
+// FailedPrecondition — the account named as paying (a restock, a transfer's shipping, a parcel's courier, a
+// resolution's money) is not one of the team's active accounts (any-active-account-pays). account_name is empty when
+// the account could not be read as the team's.
+message AccountNotActiveError {
+  uint64 account_id = 1;
+  // The account's name; empty when it was not read (NOT_THE_TEAMS, or an account with no name).
+  string account_name = 2;
+  AccountNotActiveReason reason = 3;
+}
+
+// NotFound — the tag is not there.
+message RestockTagNotFoundError {}
+
+// InvalidArgument — a tag needs a name.
+message RestockTagNameEmptyError {}
+
+// InvalidArgument — a custom tag sent to the system-tag call.
+message RestockTagNotSystemError {}
+
+// AlreadyExists — another tag already carries this name.
+message RestockTagNameTakenError {}
+
+// FailedPrecondition — the app puts this tag on — nobody does it by hand.
+message RestockTagAppOwnedError {}
+
+// InvalidArgument — a received-count correction gives no reason.
+message CountReasonMissingError {}
+
+// InvalidArgument — a line is corrected twice in one correction.
+message CountLineTwiceError {}
+
+// InvalidArgument — not a line of this restock or transfer.
+message CountLineUnknownError {}
+
+// InvalidArgument — the real count is the line's count — nothing to correct.
+message CountNoChangeError {
+  uint64 product_id = 1;
+  string product_name = 2;
+  // The line's received count — what the real count already reads.
+  int64 received = 3;
+}
+
+// InvalidArgument — the real count is below the line's broken units.
+message CountBelowBrokenError {
+  uint64 product_id = 1;
+  string product_name = 2;
+  // The line's broken units — the least the real count can be.
+  int64 broken = 3;
+}
+
+// InvalidArgument — the real count is above what the line says.
+message CountOverLineError {
+  uint64 product_id = 1;
+  string product_name = 2;
+  // What the line says: ordered, for a restock — sent, for a transfer.
+  int64 line_count = 3;
+}
+
+// FailedPrecondition — only an accepted stock-in's received count is corrected.
+message CountNotAcceptedError {
+  // The restock's status — or, for a transfer, the transfer's (the other one unset).
+  RestockRequestStatus restock_status = 1;
+  WarehouseTransferStatus transfer_status = 2;
+}
+
+// FailedPrecondition — the line's received count changed since the form opened.
+message CountStaleError {
+  uint64 product_id = 1;
+  string product_name = 2;
+  // The line's received count now, and the one the form showed.
+  int64 received = 3;
+  int64 expected = 4;
+}
+
+// FailedPrecondition — more units out than the batch still holds.
+message CountOverBatchError {}
+
+// FailedPrecondition — more units out than the rack holds.
+message CountOverRackError {}
+
+// NotFound — the transfer is not this team's side's, or not there.
+message TransferNotFoundError {}
+
+// FailedPrecondition — too few at the sending warehouse — every short line named.
+message TransferShortError {
+  repeated ShortLine lines = 1;
+}
+
+// FailedPrecondition — the transfer is not in a status that allows this.
+message TransferWrongStatusError {
+  // The transfer's status, and the statuses the change is allowed from (the change is the RPC the caller sent).
+  WarehouseTransferStatus status = 1;
+  repeated WarehouseTransferStatus allowed = 2;
+}
+
+// InvalidArgument — a transfer to its own warehouse.
+message TransferToItselfError {}
+
+// InvalidArgument — a transfer lists a product twice.
+message TransferProductTwiceError {}
+
+// InvalidArgument — a transfer line names a product that is not the team's own (id only, as
+// restock_product_not_owned).
+message TransferProductNotOwnedError {
+  uint64 product_id = 1;
+}
+
+// InvalidArgument — a shipment cost above 0 names no account.
+message TransferAccountRequiredError {}
+
+// InvalidArgument — a line of the transfer is not counted exactly once.
+message TransferCountEveryLineError {}
+
+// InvalidArgument — a counted line does not add up.
+message TransferCountInvalidError {
+  uint64 product_id = 1;
+  string product_name = 2;
+  TransferCountInvalidReason reason = 3;
+  // The line's units as counted: in the box, sent, broken, good (in the box less broken) and put away — the reason
+  // names the two its sentence compares.
+  int64 received = 4;
+  int64 sent = 5;
+  int64 broken = 6;
+  int64 good = 7;
+  int64 placed = 8;
+}
+
+// FailedPrecondition — the transfer has no label photo.
+message TransferNoLabelPhotoError {}
+
+// NotFound — the custom shipment is not the team's, or not there.
+message CustomShipmentNotFoundError {}
+
+// NotFound — the reship's restock is not there.
+message CustomShipmentRestockNotFoundError {}
+
+// AlreadyExists — the idempotency key is already another custom shipment's of the team.
+message CustomShipmentKeyUsedError {}
+
+// FailedPrecondition — too few in the warehouse — every short line named.
+message CustomShipmentShortError {
+  repeated ShortLine lines = 1;
+}
+
+// FailedPrecondition — a reship sends more of a restock line than its broken units left to send back — every line
+// over named.
+message ReshipShortError {
+  repeated ReshipShortLine lines = 1;
+}
+
+// FailedPrecondition — only a received restock's broken units are sent back.
+message CustomShipmentNotReceivedError {
+  // The restock's status.
+  RestockRequestStatus restock_status = 1;
+}
+
+// InvalidArgument — the selling team pays the courier and no account is named.
+message CustomShipmentAccountNeededError {}
+
+// InvalidArgument — a courier the warehouse pays names an account or a cost at create.
+message CustomShipmentWarehousePaysError {}
+
+// InvalidArgument — a sample names a restock or a restock line.
+message CustomShipmentSampleShapeError {}
+
+// InvalidArgument — a reship names no restock or none of its lines.
+message CustomShipmentReshipShapeError {}
+
+// InvalidArgument — a product or a restock line appears twice.
+message CustomShipmentLineTwiceError {}
+
+// InvalidArgument — a sample names a product that is not the team's own (id only, as restock_product_not_owned).
+message CustomShipmentNotOwnedError {
+  uint64 product_id = 1;
+}
+
+// InvalidArgument — a reship ships from another warehouse than its restock's.
+message CustomShipmentWrongWarehouseError {}
+
+// InvalidArgument — a line names a restock line that is not this restock's; line_id is it.
+message CustomShipmentLineUnknownError {
+  uint64 line_id = 1;
+}
+
+// InvalidArgument — the lines name different suppliers.
+message CustomShipmentTwoSuppliersError {}
+
+// FailedPrecondition — the custom shipment is in the wrong status for this.
+message CustomShipmentWrongStatusError {
+  // The custom shipment's status, and the statuses the move is allowed from (the move is the RPC the caller sent).
+  CustomShipmentStatus status = 1;
+  repeated CustomShipmentStatus allowed = 2;
+}
+
+// FailedPrecondition — only a courier the selling team pays has an account and a cost to edit.
+message CustomShipmentTeamPaysNotError {}
+
+// FailedPrecondition — only a requested custom shipment's sample take is undone.
+message NotARequestedParcelSampleError {
+  // The custom shipment that is not a requested sample: its kind and status.
+  uint64 custom_shipment_id = 1;
+  CustomShipmentKind kind = 2;
+  CustomShipmentStatus status = 3;
+  // Or — the parcel a requested sample — the take it points at is not its own sample: that transaction, its team and
+  // its warehouse (its type stays in the message's words: no enum names a transaction's type).
+  uint64 transaction_id = 4;
+  uint64 team_id = 5;
+  uint64 warehouse_id = 6;
+}
+
+// InvalidArgument — the warehouse pays this courier and no cost is typed.
+message CustomShipmentCostNeededError {}
+
+// InvalidArgument — the selling team pays this courier — the warehouse types no cost.
+message CustomShipmentCostRefusedError {}
+
+// InvalidArgument — a goods-missing line names a line that is not this parcel's; line_id is it.
+message MissingLineUnknownError {
+  uint64 line_id = 1;
+}
+
+// InvalidArgument — a goods-missing note names a line and rack twice.
+message MissingLineTwiceError {
+  uint64 line_id = 1;
+  uint64 rack_id = 2;
+  // The rack's code, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string rack_code = 3;
+}
+
+// InvalidArgument — a goods-missing line names a rack the line's take did not draw from (rack_id 0: it names none).
+message MissingRackError {
+  uint64 line_id = 1;
+  uint64 rack_id = 2;
+  // The rack's code, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read, or rack_id is 0.
+  string rack_code = 3;
+}
+
+// InvalidArgument — a reship's goods-missing line names a rack — its broken units were never on one.
+message MissingReshipRackError {
+  uint64 line_id = 1;
+}
+
+// InvalidArgument — more missing than the parcel holds there, on the line and rack named.
+message MissingTooManyError {
+  uint64 line_id = 1;
+  uint64 product_id = 2;
+  uint64 rack_id = 3;
+  // The units the note says are missing, and the units the parcel holds there.
+  int64 missing = 4;
+  int64 there = 5;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 6;
+  // The rack's code, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read, or rack_id is 0.
+  string rack_code = 7;
+}
+
+// FailedPrecondition — only an inbound parcel (a supplier's reshipping) is moved this way.
+message InboundOnlyError {}
+
+// InvalidArgument — a line names an item that is not this parcel's.
+message InboundLineUnknownError {}
+
+// InvalidArgument — a parcel line appears twice.
+message InboundLineTwiceError {}
+
+// InvalidArgument — a line of the parcel is not counted at Terima.
+message InboundCountMissingError {}
+
+// InvalidArgument — more in the box than the line says.
+message InboundOverCountError {}
+
+// InvalidArgument — broken is more than received.
+message InboundBrokenOverReceivedError {}
+
+// InvalidArgument — the good units name no rack of this warehouse.
+message InboundNoRackError {}
+
+// NotFound — the tag is not there.
+message CustomShipmentTagNotFoundError {}
+
+// InvalidArgument — a tag needs a name.
+message CustomShipmentTagNameEmptyError {}
+
+// InvalidArgument — a custom tag sent to the system-tag call.
+message CustomShipmentTagNotSystemError {}
+
+// AlreadyExists — another custom shipment tag already carries this name.
+message CustomShipmentTagNameTakenError {}
+
+// FailedPrecondition — the tag is the app's own — never by hand.
+message CustomShipmentTagAppOwnedError {}
+
+// AlreadyExists — the idempotency key is already another resolution's of this restock.
+message ResolutionKeyUsedError {}
+
+// NotFound — the return's outbound reship is not this restock's, or not there.
+message ResolutionParcelNotFoundError {}
+
+// FailedPrecondition — only a received restock carrying a problem tag is resolved.
+message ResolutionNotAProblemError {
+  // The restock's status.
+  RestockRequestStatus restock_status = 1;
+}
+
+// FailedPrecondition — a lost restock takes no return.
+message ResolutionReturnOnLostError {}
+
+// FailedPrecondition — this reship is already a resolution of the restock.
+message ResolutionParcelTakenError {}
+
+// FailedPrecondition — a cancelled reship cannot be a return.
+message ResolutionParcelDeadError {}
+
+// FailedPrecondition — this restock is already settled.
+message RestockAlreadySettledError {}
+
+// InvalidArgument — a resolution names fields of another kind.
+message ResolutionShapeInvalidError {}
+
+// InvalidArgument — a reshipping names a product that is not the team's own (id only, as restock_product_not_owned).
+message ReshippingNotOwnedError {
+  uint64 product_id = 1;
+}
+
+// InvalidArgument — a product appears twice in a reshipping.
+message ReshippingLineTwiceError {}
+
+// InvalidArgument — the reshipping's supplier is not one a line of the restock names.
+message ReshippingSupplierInvalidError {}
+
+// InvalidArgument — a stock search term is shorter than 2 characters.
+message StockSearchTooShortError {}
+
+// InvalidArgument — SupplierGoods asked for a grouping it does not know.
+message SupplierGoodsGroupUnknownError {
+  // The group the request named.
+  SupplierGoodsGroup group = 1;
+}
+
+// LineOnOpname is one line of a take a stock count blocks: what it wanted, what the racks no count holds have, and the
+// count holding the rest.
+message LineOnOpname {
+  uint64 product_id = 1;
+  // The product's name as the count's snapshot row holds it.
+  string product_name = 2;
+  int64 wanted = 3;
+  // The units on racks no count holds.
+  int64 free = 4;
+  string rack_code = 5;
+  uint64 counting_session_id = 6;
+  // As StockOnOpnameError.started_by.
+  string started_by = 7;
+  google.protobuf.Timestamp started_at = 8;
+  uint64 started_by_id = 9;
+}
+
+// ShortLine is one line a take wants more of than the warehouse holds.
+message ShortLine {
+  uint64 product_id = 1;
+  int64 wanted = 2;
+  // The units the warehouse holds.
+  int64 available = 3;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 4;
+}
+
+// ReshipShortLine is one restock line a reship asks more of than it may still send back.
+message ReshipShortLine {
+  uint64 restock_item_id = 1;
+  uint64 product_id = 2;
+  int64 wanted = 3;
+  // The line's broken units at Terima.
+  int64 broken = 4;
+  // The units another live reship already carries.
+  int64 already_sent = 5;
+  // The units a goods-missing note named on a cancelled reship of the line.
+  int64 not_found = 6;
+  // The product's name, read after the refusal (inventory_v1/refusal_names.go) — empty when it could not be read.
+  string product_name = 7;
+}
+
+// Which sentence a return_count_mismatch says.
+enum ReturnCountMismatchReason {
+  RETURN_COUNT_MISMATCH_REASON_UNSPECIFIED = 0;
+  // The take drew nothing.
+  RETURN_COUNT_MISMATCH_REASON_NOTHING_DRAWN = 1;
+  // product_id is not one the order took.
+  RETURN_COUNT_MISMATCH_REASON_NOT_TAKEN = 2;
+  // product_id is counted twice.
+  RETURN_COUNT_MISMATCH_REASON_COUNTED_TWICE = 3;
+  // sound + broken + missing is not the drew the order took.
+  RETURN_COUNT_MISMATCH_REASON_UNITS_DO_NOT_ADD_UP = 4;
+  // sound units, placed put away.
+  RETURN_COUNT_MISMATCH_REASON_NOT_ALL_PUT_AWAY = 5;
+  // product_id is the team's own and comes back as itself.
+  RETURN_COUNT_MISMATCH_REASON_OWN_COMES_BACK_AS_ITSELF = 6;
+  // product_id is borrowed and comes back as the team's mapped own product.
+  RETURN_COUNT_MISMATCH_REASON_BORROWED_COMES_BACK_MAPPED = 7;
+  // counted of the taken products the order took are counted.
+  RETURN_COUNT_MISMATCH_REASON_PRODUCTS_UNCOUNTED = 8;
+}
+
+// Why a paying account is not one of the team's active accounts.
+enum AccountNotActiveReason {
+  ACCOUNT_NOT_ACTIVE_REASON_UNSPECIFIED = 0;
+  // Not the team's — another team's id reads as one that never existed.
+  ACCOUNT_NOT_ACTIVE_REASON_NOT_THE_TEAMS = 1;
+  // Archived.
+  ACCOUNT_NOT_ACTIVE_REASON_ARCHIVED = 2;
+  // No bank named yet (`unknown`).
+  ACCOUNT_NOT_ACTIVE_REASON_NO_BANK = 3;
+}
+
+// Which sentence a transfer_count_invalid says.
+enum TransferCountInvalidReason {
+  TRANSFER_COUNT_INVALID_REASON_UNSPECIFIED = 0;
+  // More in the box (received) than sent.
+  TRANSFER_COUNT_INVALID_REASON_OVER_SENT = 1;
+  // More broken than in the box (received).
+  TRANSFER_COUNT_INVALID_REASON_BROKEN_OVER_RECEIVED = 2;
+  // The good units are not all put away (placed).
+  TRANSFER_COUNT_INVALID_REASON_NOT_ALL_PUT_AWAY = 3;
+}

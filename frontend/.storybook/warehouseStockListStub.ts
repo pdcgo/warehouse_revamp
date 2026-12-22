@@ -46,6 +46,7 @@
 // (a list longer than a page); `warehouseStockScenario.requests` is every request, as sent. preview.tsx resets them.
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import { WarehouseStockListDataType } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import type { WarehouseStockListRequest } from "../src/gen/warehouse/inventory/v1/inventory_pb";
@@ -149,7 +150,7 @@ export function warehouseStockList(req: WarehouseStockListRequest) {
 
   const term = (req.filter?.q ?? "").trim().toLowerCase();
   if (term !== "" && [...term].length < 2) {
-    throw new ConnectError("type at least 2 characters of a product's name or code, or clear the search", Code.InvalidArgument);
+    throw inventoryRefusal("type at least 2 characters of a product's name or code, or clear the search", Code.InvalidArgument, { case: "stockSearchTooShort", value: {} });
   }
 
   const extra = warehouseStockScenario.heldForStory.filter((h) => h.warehouseId === req.warehouseId);

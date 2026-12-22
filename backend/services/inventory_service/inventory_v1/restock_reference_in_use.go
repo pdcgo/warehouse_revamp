@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
@@ -71,8 +70,8 @@ func isReferenceClash(err error) bool {
 	return false
 }
 
-// referenceRefusal turns a save's unique violation into the refusal the form shows: AlreadyExists, carrying a
-// RestockReferenceInUse detail naming each reference held and the restock holding it. exceptID is the restock being
+// referenceRefusal turns a save's unique violation into the refusal the form shows: AlreadyExists, carrying the
+// restock_reference_in_use case naming each reference held and the restock holding it. exceptID is the restock being
 // edited, 0 on a create. A violation no reference explains — no other restock holds either value — stays the error it
 // was: it was not one of 00048's indexes (or its holder was cancelled in the meantime, and a second save passes).
 func (s *Service) referenceRefusal(
@@ -155,14 +154,7 @@ func referenceInUseError(held []*inventoryv1.RestockReferenceHeld) error {
 			referenceWord(h.GetReference()), h.GetHolderId(), restockStatusToText(h.GetHolderStatus())))
 	}
 
-	out := connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%w: %s", errRestockReferenceInUse, strings.Join(words, "; ")))
-
-	detail, detailErr := connect.NewErrorDetail(&inventoryv1.RestockReferenceInUse{Held: held})
-	if detailErr == nil {
-		out.AddDetail(detail)
-	}
-
-	return out
+	return restockReferenceInUse(fmt.Errorf("%w: %s", errRestockReferenceInUse, strings.Join(words, "; ")), held)
 }
 
 func referenceWord(ref inventoryv1.RestockReference) string {

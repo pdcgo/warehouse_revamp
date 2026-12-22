@@ -49,7 +49,7 @@ func (s *Service) RestockDoorPhotos(
 	}
 
 	if len(restocks) == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errRestockMissing)
+		return nil, restockNotFound(errRestockMissing)
 	}
 
 	restock := restocks[0]

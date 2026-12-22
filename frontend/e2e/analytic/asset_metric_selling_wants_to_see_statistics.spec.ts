@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
-import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
+import { addMetric, asRoot, call, login, rupiah, signInAs, slugOf, today } from "../shared/metric_ground";
 
 // ── add analytic metric, Assets — the e2e checks behind docs/acceptances/analytic/asset_metric.md ────────────────────
 //
@@ -17,18 +17,20 @@ import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/me
 // named as the given (its case VERBATIM as acceptance_mark.case_of joins the doc's list — `Warehouse 1 , ongoing` keeps
 // the space the stripped <code> leaves), one test for the row's one role, one test.step("then: …") per then.
 //
-// GIVEN 20 (e2e, selling:owner) — ⚠ ITS GROUND CANNOT BE SEEDED END TO END, so it gets NO `then:` step and its title
-// carries no given (acceptance_mark.py marks nothing from it; the four thens stay ⬜ and the question goes to the owner
-// in the report — the shape of #506's Hutang given 1). Its case is *20 Product 1 ready at YESTERDAY's end · a restock of
-// 10 accepted today*: stock at yesterday's end needs an inventory_stock_daily_changes row (and a batch) stamped before
-// today's Jakarta midnight, and no RPC back-dates one — the day is the stock transaction's clock
-// (inventory_ledgers.TxNow → time.Now(); only a Go test's WithNow moves it). What a run CAN make is both accepts TODAY,
-// and that is what the regression test proves on the wire: 20 accepted reads ready 20 · Rp 200.000 · change 20 ·
-// Rp 200.000; the restock of 10 then moves today's ready AND change by exactly +10 / +Rp 100.000 (30 · Rp 300.000 ·
-// 30 · Rp 300.000 — the arithmetic of the given's thens on the ground a run can make), and yesterday's row reads 0
-// (the day's change is its end minus its start). The day-edge rule itself is proven with back-dated rows in Go:
-// backend/services/inventory_service/inventory_v1/asset_metric_acceptance_test.go (givens 21–25).
-// Analytic writes a positive figure bare and a negative with − (every metric), so a then's *+10* reads the cell's 10.
+// GIVEN 20 (e2e, selling:owner) — group daily · add Ready stock · a restock of 20 Product 1 accepted today · a restock
+// of 10 Product 1 accepted today → ready count 30 · ready amount Rp 300.000 · change count +30 · change amount
+// +Rp 300.000. Reworded on the owner's A (2026-12-22, #536 — 🔄 under docs/business/analytic/rpc_provide_decision.md
+// #ready-stock-moves-to-assets-with-its-change): its old ground, 20 ready at YESTERDAY's end, needs stock stamped before
+// today's Jakarta midnight, and no RPC back-dates one (the day is the stock transaction's clock, inventory_ledgers.TxNow
+// → time.Now()). Same shape as given 1: one test.describe named as the given, one test for its one role, one
+// test.step("then: …") per then. Both accepts land in beforeAll — the given's ground, before the when — each waited for
+// through InventoryAnalyticService/MetricData as the seller's owner (today 20 · Rp 200.000 · change 20 · Rp 200.000,
+// then 30 · Rp 300.000 · 30 · Rp 300.000), so the restock of 10 moving today's ready AND change by exactly +10 /
+// +Rp 100.000 stays proven on the wire. The day-edge rule itself (a change is the position at the period's end minus at
+// its start) is proven with back-dated rows in Go: backend/services/inventory_service/inventory_v1/
+// asset_metric_acceptance_test.go (givens 21–25).
+// A rise reads without a + and a fall with − (the accepted Stok siap prototype, rpc_provide_decision.md 🔄 2026-12-22 —
+// "a rise reads without a +"), so a then's *+30* / *+Rp 300.000* reads the cell's 30 / Rp 300.000.
 //
 // Not here, each proven cheaper: given 19 (frontend · a warehouse has no ongoing amount column) →
 // frontend/src/pages/analytic/stories/OngoingStock.stories.tsx › "10 · Daily — as Gudang Pusat, no amount column";
@@ -41,7 +43,7 @@ import { addMetric, asRoot, rupiah, signInAs, slugOf, today } from "../shared/me
 //   given 1:  Selling 1 = "E2E Asset Metric S1 <SUFFIX>" with its owner, Warehouse 1 = "E2E Asset Metric W1 <SUFFIX>",
 //             Supplier 1, Product 1 at Rp 10.000 a unit; a restock of 10 raised (never accepted) — on the way.
 //   given 20: "E2E Asset Ready S1 <SUFFIX>" with its owner, "E2E Asset Ready W1 <SUFFIX>" with a rack, Product 1 at
-//             Rp 10.000 a unit; a restock of 20 accepted in beforeAll, the restock of 10 accepted inside the test.
+//             Rp 10.000 a unit; a restock of 20, then a restock of 10, each raised and accepted in beforeAll.
 // The figures are written in the create's / accept's own transaction, but a read is still re-loaded until it lands.
 
 const DIGITS = Date.now().toString().slice(-6);
@@ -65,7 +67,7 @@ type Product = { id: string; code: string; name: string };
 
 const ground = {
   ongoing: { seller: "", warehouse: "", supplier: "", product: { id: "", code: "", name: "" } as Product },
-  ready: { seller: "", warehouse: "", rack: "", account: "", product: { id: "", code: "", name: "" } as Product },
+  ready: { seller: "", warehouse: "", rack: "", account: "", ownerToken: "", product: { id: "", code: "", name: "" } as Product },
 };
 
 const team = async (name: string, teamCode: string, type: string) =>
@@ -126,6 +128,28 @@ async function acceptedToday(count: number) {
   });
 }
 
+const num = (v: unknown) => Number(v ?? 0);
+
+type Ready = { onHandCount?: string | number; onHandValue?: number; changeCount?: string | number; changeAmount?: number };
+
+/**
+ * Today's Stok siap as given 20's owner reads it, daily — [ready count, ready amount, change count, change amount] —
+ * the wait on an accept. A field left out of the JSON is 0 (proto3), an int64 comes as a string.
+ */
+async function readyToday(): Promise<number[]> {
+  const d = today();
+  const res = await call(ground.ready.ownerToken, "inventory.v1.InventoryAnalyticService/MetricData", {
+    teamId: ground.ready.seller,
+    groupBy: "GROUP_TYPE_DAILY",
+    filters: [{ dateRangeFilter: { dateMin: d, dateMax: d } }],
+    keys: { days: { days: [d] } },
+    metricIds: [READY],
+  });
+  const row = ((res.metricDatas?.[0]?.readyByDay?.items ?? {}) as Record<string, Ready>)[d];
+
+  return [num(row?.onHandCount), num(row?.onHandValue), num(row?.changeCount), num(row?.changeAmount)];
+}
+
 async function seed() {
   const category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Asset Metric ${SUFFIX}` })).category.id);
 
@@ -141,15 +165,26 @@ async function seed() {
   o.product = await product(o.seller, `AM1${DIGITS}`, `E2E Asset Metric Product 1 ${SUFFIX}`, category);
   await raise(o, await account(o.seller, "O"), o.product, 10, o.supplier);
 
-  // GIVEN 20's run-able ground — a restock of 20 Product 1 accepted today (the restock of 10 comes inside the test).
+  // GIVEN 20 — a restock of 20 Product 1 accepted today, then a restock of 10 Product 1 accepted today: both before the
+  // when. Each accept is waited for through MetricData, read as the seller's owner: the day started on 0, the 20 read
+  // 20 · Rp 200.000 · change 20 · Rp 200.000, and the 10 moves ready AND change by exactly +10 · +Rp 100.000.
   const r = ground.ready;
   r.seller = await team(`E2E Asset Ready S1 ${SUFFIX}`, `ARS${DIGITS}`, "TEAM_TYPE_SELLING");
   r.warehouse = await team(`E2E Asset Ready W1 ${SUFFIX}`, `ARW${DIGITS}`, "TEAM_TYPE_WAREHOUSE");
   await owner(r.seller, READY_OWNER);
+  r.ownerToken = await login(READY_OWNER, PASSWORD);
   r.rack = String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: r.warehouse, code: `am-${DIGITS}` })).rack.id);
   r.product = await product(r.seller, `AR1${DIGITS}`, `E2E Asset Ready Product 1 ${SUFFIX}`, category);
   r.account = await account(r.seller, "R");
+  expect(await readyToday(), "nothing ready before the restocks").toEqual([0, 0, 0, 0]);
   await acceptedToday(20);
+  await expect
+    .poll(readyToday, { timeout: 60_000, message: "the restock of 20 accepted today: ready 20 · Rp 200.000 · change 20 · Rp 200.000" })
+    .toEqual([20, 20 * PER_UNIT, 20, 20 * PER_UNIT]);
+  await acceptedToday(10);
+  await expect
+    .poll(readyToday, { timeout: 60_000, message: "the restock of 10 accepted today: ready 30 · Rp 300.000 · change 30 · Rp 300.000" })
+    .toEqual([30, 30 * PER_UNIT, 30, 30 * PER_UNIT]);
 }
 
 const cell = (page: Page, key: string, field: string) => page.getByTestId(`analytic-cell-${key}-${field}`);
@@ -242,48 +277,57 @@ test.describe(`${G1.role} wants to see statistics (${G1.case})`, () => {
   });
 });
 
-// ── given 20's arithmetic on the ground a run can make — regression only (see the head: its case is not seeded) ─────
-test("regression: selling:owner adds Stok siap under Aset — 20 then 10 accepted today move today's ready and change together (given 20's yesterday-end ground cannot be seeded)", async ({
-  page,
-}) => {
-  const d = today();
-  await signInAs(page, READY_OWNER, PASSWORD, ground.ready.seller);
-  await page.goto("/analytic?g=daily&r=7d");
-  await expect(page.getByTestId("current-user")).toHaveText(READY_OWNER);
+// ── given 20 · add analytic metric — Ready stock, under Aset ─────────────────────────────────────────────────────────
+const G20 = {
+  role: "selling:owner",
+  case: "group: daily · add type: ready stock · restock of 20 Product 1 accepted today · restock of 10 Product 1 accepted today",
+};
 
-  await test.step("regression: Stok siap is added from Aset — Add Metric › Aset › Stok siap, Done", async () => {
+test.describe(`${G20.role} wants to see statistics (${G20.case})`, () => {
+  test(`${G20.role} add analytic metric`, async ({ page }) => {
+    const d = today();
+    await signInAs(page, READY_OWNER, PASSWORD, ground.ready.seller);
+    // group: daily — Analitik over the last 7 days, a row a day.
+    await page.goto("/analytic?g=daily&r=7d");
+    await expect(page.getByTestId("current-user")).toHaveText(READY_OWNER);
+
+    // THE WHEN — add analytic metric, type: ready stock: Add Metric › Aset › Stok siap, Done.
     await addMetric(page, "asset", READY);
-    await lands(page, `analytic-cell-${d}-on_hand_count`, "20");
-  });
-
-  await test.step("regression: after the restock of 20 accepted today, today reads ready 20 · Rp 200.000 · change 20 · Rp 200.000 (the day started on 0)", async () => {
-    await expect(cell(page, d, "on_hand_count")).toHaveText("20");
-    await expect(cell(page, d, "on_hand_value")).toHaveText(rupiah(20 * PER_UNIT));
-    await expect(cell(page, d, "change_count")).toHaveText("20");
-    await expect(cell(page, d, "change_amount")).toHaveText(rupiah(20 * PER_UNIT));
-  });
-
-  await acceptedToday(10);
-
-  await test.step("regression: the restock of 10 accepted today moves today's ready AND change by +10 · +Rp 100.000 — 30 · Rp 300.000 · 30 · Rp 300.000, a rise drawn bare", async () => {
+    await expect(page).toHaveURL(new RegExp(`[?&]m=${READY.replaceAll("/", "(/|%2F)")}(&|$)`));
     await lands(page, `analytic-cell-${d}-on_hand_count`, "30");
-    await expect(cell(page, d, "on_hand_value")).toHaveText(rupiah(30 * PER_UNIT));
-    await expect(cell(page, d, "change_count")).toHaveText("30");
-    await expect(cell(page, d, "change_amount")).toHaveText(rupiah(30 * PER_UNIT));
-  });
 
-  await test.step("regression: yesterday's row reads 0 everywhere (nothing before today), and the headline holds the last day's ready with the window's change — 30 · Rp 300.000 · 30 · Rp 300.000", async () => {
-    for (const f of ["on_hand_count", "change_count"]) await expect.soft(cell(page, day(1), f), `yesterday ${f}`).toHaveText("0");
-    for (const f of ["on_hand_value", "change_amount"]) await expect.soft(cell(page, day(1), f), `yesterday ${f}`).toHaveText(rupiah(0));
-    await expect.soft(page.getByTestId("analytic-headline-on_hand_count-value")).toHaveText("30");
-    await expect.soft(page.getByTestId("analytic-headline-on_hand_value-value")).toHaveText(rupiah(30 * PER_UNIT));
-    await expect.soft(page.getByTestId("analytic-headline-change_count-value")).toHaveText("30");
-    await expect.soft(page.getByTestId("analytic-headline-change_amount-value")).toHaveText(rupiah(30 * PER_UNIT));
-  });
+    await test.step("then: ready count 30", async () => {
+      // 20 + 10, both accepted today, every unit good on the rack: on hand at today's end.
+      await expect(cell(page, d, "on_hand_count")).toHaveText("30");
+    });
 
-  await test.step("regression: a saved link carrying Stok siap still opens it, its chip on the bar", async () => {
-    await page.goto(`/analytic?g=daily&r=7d&m=${READY}`);
-    await expect(page.getByTestId(`analytic-chip-${slugOf(READY)}`)).toBeVisible();
-    await expect(cell(page, d, "on_hand_count")).toHaveText("30");
+    await test.step("then: ready amount Rp 300.000", async () => {
+      // Their value at today's end: 30 at Rp 10.000.
+      await expect(cell(page, d, "on_hand_value")).toHaveText(rupiah(30 * PER_UNIT));
+    });
+
+    await test.step("then: change count +30", async () => {
+      // Today's end minus today's start (0, nothing before the restocks) — a rise reads without a +.
+      await expect(cell(page, d, "change_count")).toHaveText("30");
+    });
+
+    await test.step("then: change amount +Rp 300.000", async () => {
+      await expect(cell(page, d, "change_amount")).toHaveText(rupiah(30 * PER_UNIT));
+    });
+
+    await test.step("regression: yesterday's row reads 0 everywhere (nothing before today), and the headline holds the last day's ready with the window's change — 30 · Rp 300.000 · 30 · Rp 300.000", async () => {
+      for (const f of ["on_hand_count", "change_count"]) await expect.soft(cell(page, day(1), f), `yesterday ${f}`).toHaveText("0");
+      for (const f of ["on_hand_value", "change_amount"]) await expect.soft(cell(page, day(1), f), `yesterday ${f}`).toHaveText(rupiah(0));
+      await expect.soft(page.getByTestId("analytic-headline-on_hand_count-value")).toHaveText("30");
+      await expect.soft(page.getByTestId("analytic-headline-on_hand_value-value")).toHaveText(rupiah(30 * PER_UNIT));
+      await expect.soft(page.getByTestId("analytic-headline-change_count-value")).toHaveText("30");
+      await expect.soft(page.getByTestId("analytic-headline-change_amount-value")).toHaveText(rupiah(30 * PER_UNIT));
+    });
+
+    await test.step("regression: a saved link carrying Stok siap still opens it, its chip on the bar", async () => {
+      await page.goto(`/analytic?g=daily&r=7d&m=${READY}`);
+      await expect(page.getByTestId(`analytic-chip-${slugOf(READY)}`)).toBeVisible();
+      await expect(cell(page, d, "on_hand_count")).toHaveText("30");
+    });
   });
 });

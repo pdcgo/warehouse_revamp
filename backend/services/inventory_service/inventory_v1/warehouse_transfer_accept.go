@@ -214,11 +214,25 @@ func countedLines(
 		arrived, broken := line.GetArrivedCount(), line.GetBrokenCount()
 
 		if arrived > item.Count {
-			return in, nil, fmt.Errorf("%w: %s — %d in the box, %d sent", errTransferCountInvalid, item.ProductCode, arrived, item.Count)
+			return in, nil, &inventory_mutations.NamedError{
+				Err:         fmt.Errorf("%w: %s — %d in the box, %d sent", errTransferCountInvalid, item.ProductCode, arrived, item.Count),
+				ProductID:   item.ProductID,
+				ProductName: item.Name,
+				Facts: &inventoryv1.TransferCountInvalidError{
+					Reason: inventoryv1.TransferCountInvalidReason_TRANSFER_COUNT_INVALID_REASON_OVER_SENT, Received: arrived, Sent: item.Count, Broken: broken,
+				},
+			}
 		}
 
 		if broken > arrived {
-			return in, nil, fmt.Errorf("%w: %s — %d broken, %d in the box", errTransferCountInvalid, item.ProductCode, broken, arrived)
+			return in, nil, &inventory_mutations.NamedError{
+				Err:         fmt.Errorf("%w: %s — %d broken, %d in the box", errTransferCountInvalid, item.ProductCode, broken, arrived),
+				ProductID:   item.ProductID,
+				ProductName: item.Name,
+				Facts: &inventoryv1.TransferCountInvalidError{
+					Reason: inventoryv1.TransferCountInvalidReason_TRANSFER_COUNT_INVALID_REASON_BROKEN_OVER_RECEIVED, Received: arrived, Sent: item.Count, Broken: broken,
+				},
+			}
 		}
 
 		good := arrived - broken
@@ -241,7 +255,14 @@ func countedLines(
 		}
 
 		if placed != good {
-			return in, nil, fmt.Errorf("%w: %s — %d good units, %d put away", errTransferCountInvalid, item.ProductCode, good, placed)
+			return in, nil, &inventory_mutations.NamedError{
+				Err:         fmt.Errorf("%w: %s — %d good units, %d put away", errTransferCountInvalid, item.ProductCode, good, placed),
+				ProductID:   item.ProductID,
+				ProductName: item.Name,
+				Facts: &inventoryv1.TransferCountInvalidError{
+					Reason: inventoryv1.TransferCountInvalidReason_TRANSFER_COUNT_INVALID_REASON_NOT_ALL_PUT_AWAY, Received: arrived, Sent: item.Count, Broken: broken, Good: good, Placed: placed,
+				},
+			}
 		}
 
 		notes[problemKey{item.ProductID, models.TransferProblemBroken}] = line.GetBrokenNote()

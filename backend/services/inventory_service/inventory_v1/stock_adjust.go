@@ -3,7 +3,6 @@ package inventory_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -59,23 +58,23 @@ func (s *Service) StockAdjust(
 	override := overrideFrom(ctx)
 
 	if msg.GetPlace() == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errAdjustNoPlace)
+		return nil, adjustNoRack(errAdjustNoPlace)
 	}
 
 	rackID := msg.GetRackId()
 	if rackID == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errAdjustUnplaced)
+		return nil, adjustUnplaced(errAdjustUnplaced)
 	}
 
 	reason := msg.GetReasonType()
 	if reason == inventoryv1.StockAdjustReason_STOCK_ADJUST_REASON_FOUND {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errAdjustFound)
+		return nil, adjustFound(errAdjustFound)
 	}
 
 	batchReason := isBatchAdjust(reason)
 
 	if batchReason && (msg.GetBatchId() == 0 || msg.GetQuantity() <= 0) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errAdjustBatchArgs)
+		return nil, adjustBatchArgs(errAdjustBatchArgs)
 	}
 
 	var (
@@ -242,14 +241,13 @@ func adjustErr(err error) error {
 
 	switch {
 	case errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	case errors.Is(err, inventory_mutations.ErrBatchNotHere):
-		return connect.NewError(connect.CodeNotFound, inventory_mutations.ErrBatchNotHere)
+		return batchNotHere(inventory_mutations.ErrBatchNotHere)
 	case errors.Is(err, inventory_mutations.ErrNeverStockedHere):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return neverStockedHere(err)
 	case errors.As(err, &short):
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("product %d: %d wanted, %d held", short.ProductID, short.Wanted, short.Available))
+		return notEnoughStock(short)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

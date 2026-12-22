@@ -57,7 +57,7 @@ func (s *Service) WarehouseStockList(
 	// No term lists everything held here; a term is at least 2 characters — the screen sends none until a second is
 	// typed.
 	if q != "" && utf8.RuneCountInString(q) < warehouseStockListMinQ {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errWarehouseStockListShort)
+		return nil, stockSearchTooShort(errWarehouseStockListShort)
 	}
 
 	db := s.db.WithContext(ctx)

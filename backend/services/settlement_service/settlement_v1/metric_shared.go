@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1/settlementv1metric"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
@@ -20,8 +18,7 @@ import (
 // (settlementv1metric): the request checks, the sort, the page and the answer are not written here.
 
 // one-settlement-metric-reads-both-tables: the shop table has no person and the person table no shop.
-var errShopAndPerson = connect.NewError(connect.CodeInvalidArgument,
-	errors.New("a shop and a person cannot be read together — no settlement report holds both"))
+var errShopAndPerson = errors.New("a shop and a person cannot be read together — no settlement report holds both")
 
 // ── the definition ───────────────────────────────────────────────────────────────────────────────
 
@@ -121,7 +118,7 @@ func tableOf(group analytic_basev1.GroupType, filters metricFilters) (reportGrai
 	shop := group == analytic_basev1.GroupType_GROUP_TYPE_SHOP || filters.shopID != 0
 
 	if person && shop {
-		return reportGrain{}, errShopAndPerson
+		return reportGrain{}, shopAndPerson()
 	}
 
 	if person {

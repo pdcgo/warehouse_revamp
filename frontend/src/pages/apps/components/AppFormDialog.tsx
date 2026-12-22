@@ -38,8 +38,9 @@ export const showToWord = (type: TeamType) => teamTypeLabel(type).toLowerCase();
 // a guide it has not read. A read that fails says so there, and Simpan stays off.
 //
 // The icon goes up on the SAVE (actions.ts — a pick uploaded as an APP_ICON, then named; Hapus on the app's icon takes it
-// off; an untouched icon sends neither). The server's refusals are said inside: a name another app has (the name field
-// turns red), an icon refused.
+// off; an untouched icon sends neither). The server's refusals are said inside, each read from its AppServiceError case
+// (actions.ts): a name another app has (the name field turns red), an icon refused — not confirmed, or another app's
+// (`icon_taken`, the same ALREADY_EXISTS as a taken name, said in its own words under the icon).
 //
 // Test ids: app-form (-close, -body: the part that scrolls, -footer), -refusal (`data-reason`), -name, -name-count,
 // -icon-field, -icon (the picker's own), -description, -description-count, -show-to(-field), -show-<type>, -usage-field,

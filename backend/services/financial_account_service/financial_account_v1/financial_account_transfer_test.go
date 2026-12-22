@@ -94,11 +94,22 @@ func TestFinancialAccountTransfer_Refusals(t *testing.T) {
 		{"into an unknown one", a.GetId(), unknown.ID, 10, day(0), connect.CodeInvalidArgument},
 	}
 
+	wantCase := map[string]string{
+		"the same account":    "transfer_same_account",
+		"nothing":             "amount_missing",
+		"tomorrow":            "future_day",
+		"another team's":      "account_not_found",
+		"an archived one":     "account_archived",
+		"into an unknown one": "transfer_into_unknown_account",
+	}
+
 	for _, c := range cases {
 		err := transfer(svc, teamA, c.from, c.to, c.amount, c.on)
 		if code := connectCode(t, err); code != c.want {
 			t.Errorf("%s: code = %v, want %v", c.name, code, c.want)
 		}
+
+		wantRefusal(t, err, wantCase[c.name])
 	}
 
 	if balance(t, db, a.GetId()) != 100 {

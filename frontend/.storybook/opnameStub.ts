@@ -21,6 +21,7 @@
 // WRITEABLE: a count made in one step is revealed in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import {
   OpnameDraftType as DT,
@@ -115,9 +116,7 @@ export function opnameAllMatch() {
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
-const notFound = () => new ConnectError("opname session not found", Code.NotFound);
-const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
-const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
+const notFound = () => inventoryRefusal("opname session not found", Code.NotFound, { case: "opnameNotFound", value: {} });
 
 // The admin's side — the book figure in full. Staff are refused it: it would undo the blind count.
 const isAdmin = () => sessionScenario.role !== Role.WAREHOUSE_STAFF;
@@ -150,14 +149,14 @@ function sessionOf(warehouseId: bigint, id: bigint): OpnameSessionFixture {
 
 function activeSessionOf(warehouseId: bigint, id: bigint): OpnameSessionFixture {
   const s = sessionOf(warehouseId, id);
-  if (s.status !== SS.ACTIVE) throw precondition("the session is not active");
+  if (s.status !== SS.ACTIVE) throw inventoryRefusal("the count is not active", Code.FailedPrecondition, { case: "opnameNotActive", value: {} });
 
   return s;
 }
 
 function rowOf(warehouseId: bigint, id: bigint): OpnameRowFixture {
   const row = rows.find((r) => r.id === id);
-  if (!row) throw new ConnectError("opname row not found", Code.NotFound);
+  if (!row) throw inventoryRefusal("opname row not found", Code.NotFound, { case: "opnameRowNotFound", value: {} });
   sessionOf(warehouseId, row.sessionId);
 
   return row;
@@ -424,6 +423,21 @@ function movedOf(its: OpnameRowFixture[], rest: bigint): bigint {
   return residual.reduce((a, e) => (e < 0n ? a - e : a), 0n);
 }
 
+/** A finalize's block, refused as opname_session_finalize.go refuses it. */
+function finalizeRefusal(block: FB): ConnectError {
+  switch (block) {
+    case FB.NOT_ACTIVE:
+      return inventoryRefusal("the count is not active", Code.FailedPrecondition, { case: "opnameNotActive", value: {} });
+    case FB.ROWS_NOT_COUNTED:
+      return inventoryRefusal("rows of the count are not counted yet", Code.FailedPrecondition, { case: "opnameRowsLeft", value: {} });
+    default:
+      return inventoryRefusal("you counted rows of this count — another Owner or Admin finalizes it", Code.FailedPrecondition, {
+        case: "opnameOwnCount",
+        value: {},
+      });
+  }
+}
+
 function blockOf(s: OpnameSessionFixture): FB {
   if (s.status !== SS.ACTIVE) return FB.NOT_ACTIVE;
   const its = rowsOf(s.id);
@@ -459,7 +473,7 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
   opnameSessionCreate(req) {
     adminOnly();
     if (sessions.some((s) => s.warehouseId === req.teamId && s.status === SS.ACTIVE)) {
-      throw precondition("another count of this warehouse is active");
+      throw inventoryRefusal("another count of this warehouse is active", Code.FailedPrecondition, { case: "opnameActiveExists", value: {} });
     }
 
     const target: Record<OpnamePlan, bigint> = {
@@ -469,7 +483,12 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
       [OpnamePlan.PRODUCT]: req.filterProductId,
       [OpnamePlan.PLACEMENT]: req.filterPlacementId,
     };
-    if (req.plan !== OpnamePlan.ALL && target[req.plan] === 0n) throw invalid("the plan needs its team, product or rack");
+    if (req.plan !== OpnamePlan.ALL && target[req.plan] === 0n) {
+      throw inventoryRefusal("a plan names exactly its own target: a team, a product or a rack — and `all` none", Code.InvalidArgument, {
+        case: "opnamePlanTarget",
+        value: {},
+      });
+    }
 
     const shelf = SHELF.filter((x) => x.warehouseId === req.teamId);
     let picked = shelf;
@@ -480,7 +499,7 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
       const onRack = new Set(shelf.filter((x) => x.placementId === req.filterPlacementId).map((x) => x.productId.toString()));
       picked = shelf.filter((x) => onRack.has(x.productId.toString()));
     }
-    if (picked.length === 0) throw precondition("the plan selects no shelf row — nothing to count");
+    if (picked.length === 0) throw inventoryRefusal("the plan selects no shelf row — nothing to count", Code.FailedPrecondition, { case: "opnameNothingToCount", value: {} });
 
     const session: OpnameSessionFixture = {
       id: nextSessionId++,
@@ -538,7 +557,7 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
     adminOnly();
     const row = rowOf(req.teamId, req.rowId);
     activeSessionOf(req.teamId, row.sessionId);
-    if (row.status !== RS.COUNTED) throw precondition("only a counted row is sent back");
+    if (row.status !== RS.COUNTED) throw inventoryRefusal("only a counted row is sent back", Code.FailedPrecondition, { case: "opnameNotCounted", value: {} });
 
     Object.assign(row, {
       status: RS.CREATED,
@@ -574,7 +593,7 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
     adminOnly();
     const s = sessionOf(req.teamId, req.sessionId);
     const block = blockOf(s);
-    if (block !== FB.UNSPECIFIED) throw precondition(`finalize refused: ${FB[block]}`);
+    if (block !== FB.UNSPECIFIED) throw finalizeRefusal(block);
 
     const settled = settle(s);
     for (const p of settled) {
@@ -623,7 +642,7 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
   opnameRackCount(req) {
     const s = sessionOf(req.teamId, req.sessionId);
     const rack = racksOfSession(s).find((r) => r.id === req.placementId);
-    if (!rack) throw new ConnectError("rack not in this session", Code.NotFound);
+    if (!rack) throw inventoryRefusal("the rack is not in this count", Code.NotFound, { case: "opnameRackNotHere", value: {} });
 
     return {
       rack: rackWire(s.id, rack),
@@ -637,8 +656,10 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
   opnameRowCount(req) {
     const row = rowOf(req.teamId, req.rowId);
     activeSessionOf(req.teamId, row.sessionId);
-    if (row.status === RS.COUNTED) throw precondition("the row is counted — the admin sends it back");
-    if (row.recounted) throw precondition("the one recount is used");
+    if (row.status === RS.COUNTED) {
+      throw inventoryRefusal("the row is counted — the admin sends it back to count it again", Code.FailedPrecondition, { case: "opnameRowCounted", value: {} });
+    }
+    if (row.recounted) throw inventoryRefusal("the one recount is used", Code.FailedPrecondition, { case: "opnameRecountUsed", value: {} });
 
     // The first count is the blind one; the second is the recount, which replaces it.
     if (row.revealed) row.recounted = true;
@@ -653,12 +674,19 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
   opnameRowMarkCounted(req) {
     const row = rowOf(req.teamId, req.rowId);
     activeSessionOf(req.teamId, row.sessionId);
-    if (row.status === RS.COUNTED) throw precondition("the row is counted already");
-    if (!row.revealed) throw precondition("count the row first");
+    if (row.status === RS.COUNTED) {
+      throw inventoryRefusal("the row is counted — the admin sends it back to count it again", Code.FailedPrecondition, { case: "opnameRowCounted", value: {} });
+    }
+    if (!row.revealed) throw inventoryRefusal("count the row first", Code.FailedPrecondition, { case: "opnameNotRevealed", value: {} });
 
     const next = { ...row, broken: req.brokenCount, brokenNote: req.brokenNote.trim(), lostNote: req.lostNote.trim(), surplusNote: req.surplusNote.trim() };
     for (const d of draftsOf(next)) {
-      if (d.note === "") throw invalid(`a ${DT[d.type].toLowerCase()} draft needs its reason`);
+      if (d.note === "") {
+        throw inventoryRefusal(`every draft needs its reason: the ${DT[d.type].toLowerCase()} draft has none`, Code.InvalidArgument, {
+          case: "opnameReasonMissing",
+          value: { draftType: d.type },
+        });
+      }
     }
 
     Object.assign(row, next, { status: RS.COUNTED, countedById: row.countedById || SELF_ID });
@@ -668,16 +696,22 @@ export const opnameService: Partial<ServiceImpl<typeof OpnameService>> = {
 
   opnameRowAddFound(req) {
     const s = activeSessionOf(req.teamId, req.sessionId);
-    if (!racksOfSession(s).some((r) => r.id === req.placementId)) throw new ConnectError("rack not in this session", Code.NotFound);
+    if (!racksOfSession(s).some((r) => r.id === req.placementId)) throw inventoryRefusal("the rack is not in this count", Code.NotFound, { case: "opnameRackNotHere", value: {} });
     if (rowsOf(s.id).some((r) => r.productId === req.productId && r.placementId === req.placementId)) {
-      throw new ConnectError("the product already has a row on this rack", Code.AlreadyExists);
+      throw inventoryRefusal("the product already has a row on this rack", Code.AlreadyExists, { case: "opnameRowExists", value: {} });
     }
 
     const product = productOf(req.productId);
     const stockedHere = batches.some(
       (b) => b.warehouseId === req.teamId && b.productId === req.productId && b.teamId === (product?.teamId ?? 0n),
     );
-    if (!stockedHere) throw precondition("its team never had this product in this warehouse");
+    if (!stockedHere) {
+      throw inventoryRefusal(
+        "its team never had this product in this warehouse — take it off the rack; the team restocks it",
+        Code.FailedPrecondition,
+        { case: "opnameNeverHere", value: {} },
+      );
+    }
 
     const added = [snapshotRow(s.id, req.productId, req.placementId, 0n, true)];
     // Its other racks join the session, so the move nets out (a-counter-may-add-a-product-found-here).

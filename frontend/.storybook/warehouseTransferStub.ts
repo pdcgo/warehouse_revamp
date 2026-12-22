@@ -13,7 +13,7 @@
 //   a-transfer-has-seven-statuses                           Process from created, Ship from process, Arrive from
 //                                                           shipped or lost, Accept from shipped or arrived.
 //   a-transfer-names-its-paying-account                     a cost above 0 needs an account, one of the paying
-//                                                           team's active accounts, never `unknown` (activeAccountRefusal,
+//                                                           team's active accounts, never `unknown` (inventoryAccountRefusal,
 //                                                           the server's words); an edit judges only a CHANGED one.
 //   the-shipping-expense-reaches-the-account-by-event       the cost is editable until accepted.
 //   the-on-site-charge-is-paid-by-b-at-accept               a charge above 0, its note optional (the-couriers-charge-note-is-optional).
@@ -27,6 +27,8 @@
 // WRITEABLE: a transfer opened in one step is on the list in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
+import { TransferCountInvalidReason } from "../src/gen/warehouse/inventory/v1/inventory_error_pb";
 
 import {
   WarehouseTransferDirection,
@@ -37,7 +39,7 @@ import {
 } from "../src/gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { products, racks, warehouseStock } from "./fixtures";
 import { type TransferFixture, type TransferLineFixture, transferFixtures } from "./warehouseTransferFixtures";
-import { activeAccountRefusal } from "./financialAccountStub";
+import { inventoryAccountRefusal } from "./financialAccountStub";
 import { SELF_ID } from "./userStub";
 import { correctionFieldsOf, correctionRowsOf, postCorrection } from "./receivedCountScenario";
 import { sessionScenario } from "./sessionScenario";
@@ -104,9 +106,31 @@ function pageOf<R>(all: R[], page: PageReq) {
   };
 }
 
-const notFound = () => new ConnectError("warehouse transfer not found", Code.NotFound);
-const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
+const notFound = () => inventoryRefusal("warehouse transfer not found", Code.NotFound, { case: "transferNotFound", value: {} });
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
+/** A status as the server's sentence says it — the model's text (`cancel` for a cancelled one). */
+const statusText = (s: S) => (s === S.CANCELLED ? "cancel" : S[s].toLowerCase());
+/** A change from a status it is not made from — requireStatus's refusal: `action` the change's words. */
+function wrongStatus(status: S, action: string, ...allowed: S[]): ConnectError {
+  return inventoryRefusal(
+    `the transfer is not in a status that allows this: a transfer is ${action} only while [${allowed.map(statusText).join(" ")}], ` +
+      `and this one is ${statusText(status)}`,
+    Code.FailedPrecondition,
+    { case: "transferWrongStatus", value: { status, allowed } },
+  );
+}
+/** A counted line that does not add up — warehouse_transfer_accept.go's three sentences, each with its reason. */
+function countInvalid(
+  item: { productId: bigint; productCode: string; name: string; count: bigint },
+  reason: TransferCountInvalidReason,
+  words: string,
+  facts: { received: bigint; broken: bigint; good?: bigint; placed?: bigint },
+): ConnectError {
+  return inventoryRefusal(`a counted line does not add up: ${item.productCode} — ${words}`, Code.InvalidArgument, {
+    case: "transferCountInvalid",
+    value: { productId: item.productId, productName: item.name, reason, sent: item.count, ...facts },
+  });
+}
 
 // Any side may READ: the owning team, A or B. A fourth team reads NotFound.
 function visible(teamId: bigint, id: bigint): TransferFixture {
@@ -182,7 +206,7 @@ export function transferWire(id: bigint) {
 }
 
 function requireAccount(cost: number, accountId: bigint) {
-  if (cost > 0 && accountId === 0n) throw invalid("finance_account_id: required when shipment_cost is above 0");
+  if (cost > 0 && accountId === 0n) throw inventoryRefusal("finance_account_id: required when shipment_cost is above 0", Code.InvalidArgument, { case: "transferAccountRequired", value: {} });
 }
 
 // The shipping's account must be one of the paying team's ACTIVE ones, never `unknown`
@@ -191,8 +215,8 @@ function requireAccount(cost: number, accountId: bigint) {
 // nothing.
 function refuseAccount(teamId: bigint, accountId: bigint) {
   if (accountId === 0n) return;
-  const refused = activeAccountRefusal(teamId, accountId);
-  if (refused) throw precondition(refused);
+  const refused = inventoryAccountRefusal(teamId, accountId);
+  if (refused) throw refused;
 }
 
 // One correction of transfer `r` by B — judged, posted, the lines' arrived counts moved.
@@ -201,7 +225,7 @@ function correctTransfer(
   req: { reason: string; lines: { itemId: bigint; expectedReceivedCount: bigint; receivedCount: bigint; placementId: bigint }[] },
 ) {
   if (r.status !== S.ACCEPTED) {
-    throw precondition(`only an accepted stock-in's received count is corrected: this transfer is ${S[r.status].toLowerCase()}`);
+    throw inventoryRefusal(`only an accepted stock-in's received count is corrected: this transfer is ${S[r.status].toLowerCase()}`, Code.FailedPrecondition, { case: "countNotAccepted", value: { transferStatus: r.status } });
   }
 
   const made = postCorrection(
@@ -270,13 +294,13 @@ export function transferCorrectedForStory(
 export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTransferService>> = {
   warehouseTransferCreate(req) {
     if (req.lines.length === 0) throw invalid("lines: at least one line is required");
-    if (req.fromWarehouseId === req.toWarehouseId) throw invalid("a transfer never goes to its own warehouse");
+    if (req.fromWarehouseId === req.toWarehouseId) throw inventoryRefusal("a transfer never goes to its own warehouse", Code.InvalidArgument, { case: "transferToItself", value: {} });
     requireAccount(req.shipmentCost, req.financeAccountId);
     refuseAccount(req.teamId, req.shipmentCost > 0 ? req.financeAccountId : 0n);
 
     const seen = new Set<string>();
     for (const l of req.lines) {
-      if (seen.has(l.productId.toString())) throw invalid("a product appears once per transfer");
+      if (seen.has(l.productId.toString())) throw inventoryRefusal("a product appears once per transfer", Code.InvalidArgument, { case: "transferProductTwice", value: {} });
       seen.add(l.productId.toString());
     }
 
@@ -284,7 +308,19 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
     for (const l of req.lines) {
       const held = req.fromWarehouseId === STOCKED_WAREHOUSE ? (warehouseStock[l.productId.toString()] ?? 0n) : 0n;
       if (l.count > held) {
-        throw precondition(`not enough stock at the sending warehouse: product ${l.productId} holds ${held}`);
+        throw inventoryRefusal(`not enough stock at the sending warehouse: product ${l.productId} wants ${l.count}, holds ${held};`, Code.FailedPrecondition, {
+          case: "transferShort",
+          value: {
+            lines: [
+              {
+                productId: l.productId,
+                productName: products.find((p) => p.id === l.productId)?.name ?? "",
+                wanted: l.count,
+                available: held,
+              },
+            ],
+          },
+        });
       }
     }
 
@@ -403,7 +439,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
   // so a story can tell this link from GetDownloadUrl's.
   warehouseTransferLabelPhoto(req) {
     const r = visible(req.teamId, req.transferId);
-    if (!r.receiptFile) throw precondition("this transfer has no label photo");
+    if (!r.receiptFile) throw inventoryRefusal("this transfer has no label photo", Code.FailedPrecondition, { case: "transferNoLabelPhoto", value: {} });
 
     return {
       url: `https://example.invalid/transfer-photo/${r.receiptFile}`,
@@ -414,7 +450,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
   warehouseTransferUpdate(req) {
     const r = ownedBy(req.teamId, req.transferId);
     if (r.status === S.ACCEPTED || r.status === S.CANCELLED) {
-      throw precondition("the cost can only change until the transfer is accepted");
+      throw wrongStatus(r.status, "edited", S.CREATED, S.PROCESS, S.SHIPPED, S.ARRIVED, S.LOST);
     }
     requireAccount(req.shipmentCost, req.financeAccountId);
     // Only a CHANGED account is judged: an unchanged one keeps what the transfer already holds.
@@ -430,7 +466,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
 
   warehouseTransferCancel(req) {
     const r = ownedBy(req.teamId, req.transferId);
-    if (r.status !== S.CREATED) throw precondition("a transfer is cancelled only while created");
+    if (r.status !== S.CREATED) throw wrongStatus(r.status, "cancelled", S.CREATED);
 
     r.cancelledByUserId = SELF_ID;
     r.cancelledAtUnix = now();
@@ -441,7 +477,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
 
   warehouseTransferMarkLost(req) {
     const r = ownedBy(req.teamId, req.transferId);
-    if (r.status !== S.SHIPPED) throw precondition("a transfer is set lost only while shipped");
+    if (r.status !== S.SHIPPED) throw wrongStatus(r.status, "set lost", S.SHIPPED);
 
     r.lostByUserId = SELF_ID;
     r.lostAtUnix = now();
@@ -452,7 +488,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
 
   warehouseTransferProcess(req) {
     const r = sentBy(req.teamId, req.transferId);
-    if (r.status !== S.CREATED) throw precondition("a transfer is processed only from created");
+    if (r.status !== S.CREATED) throw wrongStatus(r.status, "processed", S.CREATED);
 
     r.processedByUserId = SELF_ID;
     r.processedAtUnix = now();
@@ -463,7 +499,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
 
   warehouseTransferShip(req) {
     const r = sentBy(req.teamId, req.transferId);
-    if (r.status !== S.PROCESS) throw precondition("a transfer is shipped only from process");
+    if (r.status !== S.PROCESS) throw wrongStatus(r.status, "shipped", S.PROCESS);
 
     r.shipmentId = req.shipmentId;
     r.receipt = req.receipt;
@@ -478,7 +514,7 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
   warehouseTransferArrive(req) {
     const r = comingTo(req.teamId, req.transferId);
     if (r.status !== S.SHIPPED && r.status !== S.LOST) {
-      throw precondition("a box is set arrived only while shipped or lost");
+      throw wrongStatus(r.status, "set arrived", S.SHIPPED, S.LOST);
     }
 
     r.arrivedByUserId = SELF_ID;
@@ -491,25 +527,32 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
   warehouseTransferAccept(req) {
     const r = comingTo(req.teamId, req.transferId);
     if (r.status !== S.SHIPPED && r.status !== S.ARRIVED) {
-      throw precondition("a transfer is accepted only from shipped or arrived");
+      throw wrongStatus(r.status, "accepted", S.SHIPPED, S.ARRIVED);
     }
 
     // EVERY line exactly once — accepting is the count.
     const byItem = new Map(req.lines.map((l) => [l.itemId.toString(), l]));
     if (byItem.size !== req.lines.length || r.items.some((item) => !byItem.has(item.id.toString()))) {
-      throw invalid("lines: every line must be counted exactly once");
+      throw inventoryRefusal("lines: every line must be counted exactly once", Code.InvalidArgument, { case: "transferCountEveryLine", value: {} });
     }
 
     const ownRacks = new Set(racks.filter((rack) => rack.warehouseId === r.toWarehouseId).map((rack) => rack.id));
 
     for (const item of r.items) {
       const counted = byItem.get(item.id.toString())!;
-      if (counted.arrivedCount > item.count) throw invalid(`${item.productCode}: more arrived than was sent`);
-      if (counted.brokenCount > counted.arrivedCount) throw invalid(`${item.productCode}: more broken than arrived`);
+      const seen = { received: counted.arrivedCount, broken: counted.brokenCount };
+      if (counted.arrivedCount > item.count) {
+        throw countInvalid(item, TransferCountInvalidReason.OVER_SENT, `${counted.arrivedCount} in the box, ${item.count} sent`, seen);
+      }
+      if (counted.brokenCount > counted.arrivedCount) {
+        throw countInvalid(item, TransferCountInvalidReason.BROKEN_OVER_RECEIVED, `${counted.brokenCount} broken, ${counted.arrivedCount} in the box`, seen);
+      }
 
       const good = counted.arrivedCount - counted.brokenCount;
       const placed = counted.placements.reduce((sum, p) => sum + p.quantity, 0n);
-      if (placed !== good) throw invalid(`${item.productCode}: the good units must all be put away, exactly`);
+      if (placed !== good) {
+        throw countInvalid(item, TransferCountInvalidReason.NOT_ALL_PUT_AWAY, `${good} good units, ${placed} put away`, { ...seen, good, placed });
+      }
       if (counted.placements.some((p) => !ownRacks.has(p.placementId))) throw notFound();
     }
 

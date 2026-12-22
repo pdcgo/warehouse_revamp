@@ -105,11 +105,11 @@ func (s *Service) FinancialAccountReportExport(
 		case analytic_basev1.GroupType_GROUP_TYPE_DAILY, analytic_basev1.GroupType_GROUP_TYPE_MONTHLY,
 			analytic_basev1.GroupType_GROUP_TYPE_YEARLY:
 		default:
-			return invalidMetric("Periode is read at a day, a month or a year, not %s", group)
+			return exportPeriodGroup(group)
 		}
 	case financial_accountv1.FinancialAccountReportView_FINANCIAL_ACCOUNT_REPORT_VIEW_BREAKDOWN:
 	default:
-		return invalidMetric("the report's view is Periode or Rincian, not %s", view)
+		return exportViewUnknown(view)
 	}
 
 	progress := san_export.NewProgress(func(message string, done, total int64) error {

@@ -30,6 +30,7 @@ func TestOpnameRowMarkCounted_DraftsWithTheirReasons(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("closing an uncounted row: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_not_revealed")
 
 	_, err = f.count(opStaff(opAni), r.GetId(), 2)
 	if err != nil {
@@ -40,6 +41,7 @@ func TestOpnameRowMarkCounted_DraftsWithTheirReasons(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a lost draft with no reason: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "opname_reason_missing")
 
 	closed, err := markWith(f, r.GetId(), 1, "torn", "not found", "")
 	if err != nil {
@@ -60,6 +62,7 @@ func TestOpnameRowMarkCounted_DraftsWithTheirReasons(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("closing it twice: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_row_counted")
 }
 
 // Broken has no cap (broken-posts-as-written-the-rest-nets): a torn unit in hand on a rack that is not short is still
@@ -78,6 +81,7 @@ func TestOpnameRowMarkCounted_BrokenHasNoCap(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a surplus with no reason: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "opname_reason_missing")
 
 	closed, err := markWith(f, r.GetId(), 1, "torn", "", "behind the box")
 	if err != nil {

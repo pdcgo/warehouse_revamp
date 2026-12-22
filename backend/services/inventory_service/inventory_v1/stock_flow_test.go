@@ -224,12 +224,14 @@ func TestStockAdjust_RefusesNoPlaceAndTheUnplacedPile(t *testing.T) {
 		WarehouseId: warehouseA, ProductId: productX, OnHand: 5, Reason: "no idea where",
 	}))
 	wantCode(t, err, connect.CodeInvalidArgument, "a placeless stock-take")
+	wantCase(t, err, "adjust_no_rack")
 
 	_, err = svc.StockAdjust(ctx, connect.NewRequest(&inventoryv1.StockAdjustRequest{
 		WarehouseId: warehouseA, ProductId: productX, OnHand: 5, Reason: "the pile",
 		Place: &inventoryv1.StockAdjustRequest_Unplaced{Unplaced: true},
 	}))
 	wantCode(t, err, connect.CodeInvalidArgument, "a stock-take of the unplaced pile")
+	wantCase(t, err, "adjust_unplaced")
 
 	if on := onHand(t, svc, ctx, warehouseA, productX); on != 100 {
 		t.Fatalf("a refused stock-take still wrote: on_hand = %d, want 100", on)
@@ -251,6 +253,7 @@ func TestStockAdjust_CrossWarehouseRackIsNotFound(t *testing.T) {
 			Place: &inventoryv1.StockAdjustRequest_RackId{RackId: rack},
 		}))
 		wantCode(t, err, connect.CodeNotFound, "a rack that is not this warehouse's")
+		wantCase(t, err, "rack_not_found")
 	}
 }
 

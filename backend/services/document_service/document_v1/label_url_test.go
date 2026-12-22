@@ -89,8 +89,8 @@ func TestLabelURL_AnythingButTheOwnersOrderReceiptIsNotFound(t *testing.T) {
 		"no such document": {payerTeam, "nope"},
 	} {
 		_, _, err := svc.LabelURL(context.Background(), c.owner, c.id)
-		if connect.CodeOf(err) != connect.CodeNotFound {
-			t.Fatalf("%s: %v, want NotFound", name, err)
+		if connect.CodeOf(err) != connect.CodeNotFound || refusalOf(t, err).GetDocumentNotFound() == nil {
+			t.Fatalf("%s: %v, want NotFound document_not_found", name, err)
 		}
 	}
 }

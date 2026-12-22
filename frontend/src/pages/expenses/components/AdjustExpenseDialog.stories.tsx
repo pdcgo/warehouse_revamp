@@ -148,9 +148,9 @@ export const ACorrectionUpdatesTheList: Story = {
 };
 
 // THE SERVER REFUSES: the dialog still reads 850.000, but a colleague has meanwhile taken 100.000 off — so reducing by
-// 850.000 passes here and would take it to −100.000 there. The server's words are said in the dialog, which stays open
-// with the amount still typed; nothing is recorded — and the list behind REFETCHES on the refusal (queries.ts), so it
-// stops showing the stale 850.000 that caused it.
+// 850.000 passes here and would take it to −100.000 there. The refusal's case is said in the dialog — below_zero, with
+// the 750.000 the expense counts for now — which stays open with the amount still typed; nothing is recorded — and the
+// list behind REFETCHES on the refusal (queries.ts), so it stops showing the stale 850.000 that caused it.
 export const AServerRefusalIsShown: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -162,8 +162,9 @@ export const AServerRefusalIsShown: Story = {
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
     const said = await dialog.findByTestId("adjust-form-error");
-    await expect(said).toHaveTextContent("the correction would take the expense below 0");
-    // The server's sentence alone — never the Connect code in brackets before it.
+    await expect(said).toHaveTextContent("This expense counts for Rp 750.000 now — a correction cannot take it below 0.");
+    // The case's sentence — never the server's English, nor the Connect code in brackets before it.
+    await expect(said).not.toHaveTextContent("the correction would take the expense below 0");
     await expect(said).not.toHaveTextContent("[failed_precondition]");
     await expect(dialog.getByTestId("adjust-amount")).toHaveValue("850.000");
     await expect(canvas.queryByTestId("probe-closed")).toBeNull();

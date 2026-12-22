@@ -83,12 +83,6 @@ const receiptChecksAtOnce = 2
 
 var errChecksBusy = errors.New("two label checks are already running — try again in a moment")
 
-// checksBusy is built per call: a *connect.Error carries a metadata map, and one shared value would be one map
-// written by every refused call at once.
-func checksBusy() error {
-	return connect.NewError(connect.CodeResourceExhausted, errChecksBusy)
-}
-
 // tryHoldCheck takes a slot if one is free, and never waits for one.
 func (s *Service) tryHoldCheck() bool {
 	select {

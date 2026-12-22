@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { ConnectError } from "@connectrpc/connect";
 
 import {
   useAppCreate,
@@ -10,12 +10,15 @@ import {
 } from "../../features/apps/queries";
 import { useDocumentUpload } from "../../features/documents/useDocumentUpload";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
+import { AppServiceErrorSchema } from "../../gen/warehouse/app/v1/app_error_pb";
+import type { AppServiceError } from "../../gen/warehouse/app/v1/app_error_pb";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 
 // What the Apps page asks of its writer — app_service's writes (features/apps/queries.ts), each returning when the write
 // is done. A refusal the person can act on rejects with `AppsRefused`, which the dialog says inside itself (the
-// prototype's places); anything else rejects as the server answered it.
+// prototype's places); anything else rejects as the server answered it — rpcError says a typed case in its own words
+// (`serviceError.app.<case>`, api/serviceError/app.ts).
 
 /** An app as the Tambah / Ubah form sends it — the name, the description and the guide trimmed. */
 export interface AppDraft {
@@ -40,9 +43,9 @@ export interface VersionDraft {
 
 /**
  * The server's refusals a dialog says inside itself: a name another app has, a version the app already has, a file the
- * version refused (AppVersionCreate's INVALID_ARGUMENT — not a confirmed app file of the root team), an icon refused
+ * version refused (AppVersionCreate's `file_not_confirmed` — not a confirmed app file of the root team), an icon refused
  * (its upload — RequestUpload's type / size check, ConfirmUpload's sniff of the landed bytes — or the write's
- * INVALID_ARGUMENT: not a confirmed app icon).
+ * `icon_not_confirmed` / `icon_taken`: not a confirmed app icon, another app's icon).
  */
 export type AppsRefusal = "name-taken" | "version-taken" | "file-refused" | "icon-refused";
 
@@ -66,9 +69,41 @@ export interface AppsActions {
   deleteApp: (appId: bigint) => Promise<void>;
 }
 
-/** `err` as the refusal it stands for when the server answered `code`; else `err` itself. */
-const refusedAs = (err: unknown, code: Code, reason: AppsRefusal) =>
-  err instanceof ConnectError && err.code === code ? new AppsRefused(reason, err) : err;
+/** A case of app_service's typed refusal (proto/warehouse/app/v1/app_error.proto). */
+type AppCase = NonNullable<AppServiceError["err"]["case"]>;
+
+/**
+ * `err` as the dialog's refusal its AppServiceError CASE stands for in `said`; else `err` itself — another case, or an
+ * error carrying none, rejects as the server answered it. Read from the case, never from the Connect code: one code
+ * holds several cases (AppCreate's ALREADY_EXISTS is a taken name OR another app's icon, INVALID_ARGUMENT an icon not
+ * confirmed OR a contract cap), and each is said in its own words.
+ */
+function refusedAs(err: unknown, said: Partial<Record<AppCase, AppsRefusal>>): unknown {
+  const [refusal] = ConnectError.from(err).findDetails(AppServiceErrorSchema);
+  const reason = refusal?.err.case === undefined ? undefined : said[refusal.err.case];
+
+  return reason === undefined ? err : new AppsRefused(reason, err);
+}
+
+/**
+ * AppCreate / AppUpdate: a name another app has goes under the name; an icon not confirmed or another app's goes under
+ * the icon, said in the case's own words. `icon_both_ways` (an update replacing AND removing it — the form never sends
+ * both) and the rest reject as the server answered them.
+ */
+const WRITE_REFUSALS: Partial<Record<AppCase, AppsRefusal>> = {
+  nameTaken: "name-taken",
+  iconNotConfirmed: "icon-refused",
+  iconTaken: "icon-refused",
+};
+
+/**
+ * AppVersionCreate: a version text the app already has, a file not confirmed. A file already another version's
+ * (`file_taken` — a double submit) rejects as the server answered it, in its own words, never as a taken version.
+ */
+const VERSION_REFUSALS: Partial<Record<AppCase, AppsRefusal>> = {
+  versionTaken: "version-taken",
+  fileNotConfirmed: "file-refused",
+};
 
 /** The page's writer: app_service's writes, their refusals turned into the dialogs' words. */
 export function useAppsActions(): AppsActions {
@@ -99,13 +134,6 @@ export function useAppsActions(): AppsActions {
     return id;
   }
 
-  /** A write's refusal as the dialog says it — INVALID_ARGUMENT is the icon's only when one was sent. */
-  const refusedWrite = (err: unknown, sentIcon: boolean) => {
-    const named = refusedAs(err, Code.AlreadyExists, "name-taken");
-
-    return sentIcon ? refusedAs(named, Code.InvalidArgument, "icon-refused") : named;
-  };
-
   return {
     createApp: async (draft) => {
       const { icon, ...fields } = draft;
@@ -113,7 +141,7 @@ export function useAppsActions(): AppsActions {
       try {
         await create.mutateAsync({ ...fields, iconDocumentId });
       } catch (err) {
-        throw refusedWrite(err, iconDocumentId !== undefined);
+        throw refusedAs(err, WRITE_REFUSALS);
       }
     },
     updateApp: async (appId, draft) => {
@@ -123,7 +151,7 @@ export function useAppsActions(): AppsActions {
       try {
         await update.mutateAsync({ appId, ...fields, ...iconChange });
       } catch (err) {
-        throw refusedWrite(err, "iconDocumentId" in iconChange);
+        throw refusedAs(err, WRITE_REFUSALS);
       }
     },
     uploadVersion: async (appId, draft, onProgress) => {
@@ -132,7 +160,7 @@ export function useAppsActions(): AppsActions {
       try {
         await createVersion.mutateAsync({ appId, version: draft.version, note: draft.note, documentId: document.id });
       } catch (err) {
-        throw refusedAs(refusedAs(err, Code.AlreadyExists, "version-taken"), Code.InvalidArgument, "file-refused");
+        throw refusedAs(err, VERSION_REFUSALS);
       }
     },
     deleteVersion: async (versionId) => {

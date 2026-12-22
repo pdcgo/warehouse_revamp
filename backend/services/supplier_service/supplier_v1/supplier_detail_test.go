@@ -45,5 +45,7 @@ func TestSupplierDetail_DeletedOrUnknownIsNotFound(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("detail of %d = %v, want NotFound", id, connect.CodeOf(err))
 		}
+
+		wantRefusal(t, err, "supplier_not_found")
 	}
 }

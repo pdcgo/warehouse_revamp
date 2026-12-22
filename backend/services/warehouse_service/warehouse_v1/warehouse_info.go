@@ -72,12 +72,12 @@ func (s *Service) WarehouseInfoUpdate(
 
 	operating, err := validateSchedule(req.Msg.GetOperatingHours())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	receiving, err := validateSchedule(req.Msg.GetReceivingHours())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
 
 	operatingJSON, err := encodeSchedule(operating)
@@ -135,20 +135,20 @@ func (s *Service) WarehouseClosureAdd(
 ) (*connect.Response[warehousev1.WarehouseClosureAddResponse], error) {
 	first, err := time.Parse(dayLayout, req.Msg.GetFirstDay())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errBadDay)
+		return nil, dayMalformed()
 	}
 
 	last, err := time.Parse(dayLayout, req.Msg.GetLastDay())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errBadDay)
+		return nil, dayMalformed()
 	}
 
 	if last.Before(first) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a closure's last day is before its first"))
+		return nil, closureEndsBeforeStart()
 	}
 
 	if req.Msg.GetReason() == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a closure names its reason — the warning shows it"))
+		return nil, closureReasonMissing()
 	}
 
 	row := warehouse_service_models.WarehouseClosure{
@@ -180,7 +180,7 @@ func (s *Service) WarehouseClosureDelete(
 	}
 
 	if result.RowsAffected == 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("closure not found"))
+		return nil, closureNotFound()
 	}
 
 	return connect.NewResponse(&warehousev1.WarehouseClosureDeleteResponse{}), nil

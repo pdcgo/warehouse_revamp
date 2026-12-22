@@ -172,15 +172,18 @@ export const WarehouseReportsALostOrdersParcelFound: Story = {
     await waitFor(() => expect(notes).toHaveTextContent("found request #400"));
     await expect(canvas.getByTestId(`order-status-${OrderStatus.LOST}`)).toBeInTheDocument();
 
-    // The same unit twice is more than the order took — the server says so.
+    // The same unit twice is more than the order took — the server says so (order_found_more_than_taken, typed).
     await userEvent.click(canvas.getByTestId("order-report-found"));
     const again = within(await screen.findByTestId("report-found-order-dialog"));
     await userEvent.click(again.getByTestId("report-found-order-rack"));
     await userEvent.click(await screen.findByTestId("rack-select-option-43"));
     await userEvent.click(again.getByTestId("report-found-order-submit"));
-    await expect(await again.findByTestId("report-found-order-error")).toHaveTextContent(
-      "more units than the lost order took",
+    const refused = await again.findByTestId("report-found-order-error");
+    await expect(refused).toHaveTextContent(
+      "More units than the lost order took: order #106 took 1 of Beras Pandan Wangi 5kg and 1 are already reported found — 0 more at most.",
     );
+    await expect(refused).not.toHaveTextContent("of product");
+    await expect(refused).not.toHaveTextContent("of the product");
   },
 };
 

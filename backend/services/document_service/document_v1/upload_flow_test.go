@@ -188,6 +188,10 @@ func TestConfirmUpload_MissingBytes(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetFileNotUploaded() == nil {
+		t.Fatalf("refusal %v, want file_not_uploaded", refusalOf(t, err))
+	}
 }
 
 // A forged/garbage token is rejected — the HMAC guards it.
@@ -200,6 +204,11 @@ func TestConfirmUpload_ForgedTokenRejected(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
+	}
+
+	// "not" decodes, so the signature is what fails.
+	if refusalOf(t, err).GetUploadTokenInvalid() == nil {
+		t.Fatalf("refusal %v, want upload_token_invalid", refusalOf(t, err))
 	}
 }
 
@@ -228,6 +237,10 @@ func TestGetDownloadUrl_CrossTeamIsolation(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-team download code = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	if refusalOf(t, err).GetDocumentNotFound() == nil {
+		t.Fatalf("refusal %v, want document_not_found", refusalOf(t, err))
+	}
 }
 
 // An over-limit upload is refused up front — on the size the browser DECLARES, before a byte is sent. The ceiling is
@@ -253,6 +266,11 @@ func TestRequestUpload_TooLarge(t *testing.T) {
 	err = ask(15<<20 + 1)
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", connect.CodeOf(err))
+	}
+
+	tooLarge := refusalOf(t, err).GetFileTooLarge()
+	if tooLarge.GetSizeBytes() != 15<<20+1 || tooLarge.GetMaxBytes() != 15<<20 {
+		t.Fatalf("refusal %v, want file_too_large of 15 MiB + 1 against 15 MiB", refusalOf(t, err))
 	}
 }
 

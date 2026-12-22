@@ -25,6 +25,7 @@ import {
   ShipmentTrackingState,
   type ShipmentTrackingGetResponse,
 } from "../src/gen/warehouse/shipment/v1/tracking_pb";
+import { shipmentRefusal } from "./refusalStub";
 
 /** The Biteship codes the fixture couriers start with — as shipment 00004 seeds them (pos keeps its own, deleted). */
 export const seededBiteshipCodes: Record<string, string> = { jne: "jne", jnt: "jnt", sicepat: "sicepat", pos: "pos" };
@@ -103,7 +104,7 @@ function trail(history: StoryTrackingEvent[], readMinutesAgo: number, state: Shi
 export function storyTrackingAnswer(channelId: bigint, biteshipCode: string, rawResi: string): ShipmentTrackingGetResponse {
   const resi = rawResi.trim();
   if (resi === "" || resi.length > 100) {
-    throw new ConnectError("the resi must be 1 to 100 characters", Code.InvalidArgument);
+    throw shipmentRefusal("the resi must be 1 to 100 characters", Code.InvalidArgument, { case: "resiMalformed", value: {} });
   }
 
   trackingScenario.asked.push({ channelId, resi });
@@ -135,7 +136,10 @@ export function storyTrackingAnswer(channelId: bigint, biteshipCode: string, raw
 export function checkedBiteshipCode(raw: string): string {
   const code = raw.trim();
   if (!/^[a-z0-9_]{0,50}$/.test(code)) {
-    throw new ConnectError("the Biteship courier code must be lower-case letters, digits or _, up to 50", Code.InvalidArgument);
+    throw shipmentRefusal("the Biteship courier code must be lower-case letters, digits or _, up to 50", Code.InvalidArgument, {
+      case: "biteshipCodeMalformed",
+      value: {},
+    });
   }
   return code;
 }

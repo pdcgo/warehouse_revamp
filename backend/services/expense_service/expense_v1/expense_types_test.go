@@ -177,14 +177,15 @@ func TestExpenseCreate_ATypeIsRequiredAndDecidesTheGroup(t *testing.T) {
 	svc := newService(t, db)
 
 	cases := []struct {
-		name string
-		kind expensev1.ExpenseKind
-		typ  T
+		name    string
+		kind    expensev1.ExpenseKind
+		typ     T
+		refusal string
 	}{
-		{"no type", kOps, expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED},
-		{"no type, no kind", expensev1.ExpenseKind_EXPENSE_KIND_UNSPECIFIED, expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED},
-		{"a type under another group", kPay, tElectricity},
-		{"an unknown type", kOps, T(99)},
+		{"no type", kOps, expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED, "no_type"},
+		{"no type, no kind", expensev1.ExpenseKind_EXPENSE_KIND_UNSPECIFIED, expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED, "no_type"},
+		{"a type under another group", kPay, tElectricity, "type_not_in_group"},
+		{"an unknown type", kOps, T(99), "no_type"},
 	}
 
 	for _, c := range cases {
@@ -194,6 +195,8 @@ func TestExpenseCreate_ATypeIsRequiredAndDecidesTheGroup(t *testing.T) {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s: err = %v, want InvalidArgument", c.name, err)
 		}
+
+		wantRefusal(t, err, c.refusal)
 	}
 
 	// The group sent with its own type is taken.
@@ -227,6 +230,8 @@ func TestExpenseCreate_OnlyTheMarketplacesAdsNameAShop(t *testing.T) {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s: err = %v, want InvalidArgument", name, err)
 		}
+
+		wantRefusal(t, err, "shop_is_for_ads_only")
 	}
 
 	refuse("content with a shop", tContent, adsShop)
@@ -271,11 +276,17 @@ func TestExpenseCreate_EveryTypeTakesAnyActiveAccount(t *testing.T) {
 			}
 		}
 
-		for _, account := range []uint64{archivedAccount, unknownAccount, otherTeamsAccount} {
+		for account, refused := range map[uint64]string{
+			archivedAccount:   "account_archived",
+			unknownAccount:    "account_has_no_bank",
+			otherTeamsAccount: "account_not_found",
+		} {
 			err := try(typ, account)
 			if codeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("%v on account %d: %v, want FailedPrecondition", typ, account, err)
 			}
+
+			wantRefusal(t, err, refused)
 		}
 	}
 }

@@ -317,6 +317,7 @@ func TestWarehouseTransferReceivedCountCorrect_Refusals(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "accepted") {
 		t.Fatalf("a shipped transfer: %v — want FailedPrecondition", err)
 	}
+	wantCase(t, err, "count_not_accepted")
 
 	// An empty reason, before anything is locked.
 	_, err = f.svc.WarehouseTransferReceivedCountCorrect(asOwnerOfB(), connect.NewRequest(&inventoryv1.WarehouseTransferReceivedCountCorrectRequest{
@@ -326,6 +327,7 @@ func TestWarehouseTransferReceivedCountCorrect_Refusals(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an empty reason: %v — want InvalidArgument", err)
 	}
+	wantCase(t, err, "count_reason_missing")
 }
 
 // ROOT FROM OUTSIDE is stamped (an-override-is-stamped-in-every-service).

@@ -3,7 +3,6 @@ package inventory_v1
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -44,12 +43,12 @@ func (s *Service) RackMove(
 
 	for _, line := range msg.GetLines() {
 		if line.GetToRackId() == msg.GetFromRackId() {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errMoveToItself)
+			return nil, moveToItself(errMoveToItself)
 		}
 
 		key := inventory_ledgers.RackKey{ProductID: line.GetProductId(), PlacementID: line.GetToRackId()}
 		if _, dup := seen[key]; dup {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errMoveLineTwice)
+			return nil, moveLineTwice(errMoveLineTwice)
 		}
 
 		seen[key] = struct{}{}
@@ -108,12 +107,11 @@ func placementErr(err error) error {
 
 	switch {
 	case errors.Is(err, errRackMissing):
-		return connect.NewError(connect.CodeNotFound, errRackMissing)
+		return rackNotFound(errRackMissing)
 	case errors.Is(err, inventory_mutations.ErrNotOnTheRack):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return notOnTheRack(err)
 	case errors.As(err, &short):
-		return connect.NewError(connect.CodeFailedPrecondition,
-			fmt.Errorf("product %d: %d wanted, the rack holds %d", short.ProductID, short.Wanted, short.Available))
+		return rackShort(short)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

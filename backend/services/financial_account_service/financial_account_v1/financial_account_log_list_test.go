@@ -103,6 +103,8 @@ func TestFinancialAccountLogList_AnotherTeamsAccountIsNotFound(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", code)
 	}
+
+	wantRefusal(t, err, "account_not_found")
 }
 
 // THE STATEMENT READS THE OVERRIDE STAMP (an-override-shows-a-platform-badge): the capital Root put in from outside the

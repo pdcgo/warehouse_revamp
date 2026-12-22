@@ -57,11 +57,13 @@ func TestCustomShipmentInbound_TheSellersEditsAndGivingItUp(t *testing.T) {
 		TeamId: otMelati, Id: cs.GetId(), Lines: []*inventoryv1.CustomShipmentLinePrice{{ItemId: 999999, PriceUnit: 1}},
 	}))
 	codeOf(t, "a line not the parcel's", err, connect.CodeInvalidArgument)
+	wantCase(t, err, "inbound_line_unknown")
 
 	_, err = f.svc.CustomShipmentResiSet(ctxUser(wtStaffA), connect.NewRequest(&inventoryv1.CustomShipmentResiSetRequest{
 		TeamId: wtA, Id: cs.GetId(), Resi: "x",
 	}))
 	codeOf(t, "the warehouse editing the resi", err, connect.CodeNotFound)
+	wantCase(t, err, "custom_shipment_not_found")
 
 	// Tiba: the resi is closed, the prices are not, and it can no longer be given up.
 	f.arrive(t, cs.GetId(), 0, "")
@@ -70,6 +72,7 @@ func TestCustomShipmentInbound_TheSellersEditsAndGivingItUp(t *testing.T) {
 		TeamId: otMelati, Id: cs.GetId(), Resi: "late",
 	}))
 	codeOf(t, "a resi after Tiba", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	if w := csItemOf(t, f.prices(t, otMelati, cs.GetId(), widget, 8000), csWidget); w.GetPriceUnit() != 8000 {
 		t.Fatalf("a price at the door = %v", w.GetPriceUnit())
@@ -77,12 +80,14 @@ func TestCustomShipmentInbound_TheSellersEditsAndGivingItUp(t *testing.T) {
 
 	_, err = f.markLost(otMelati, cs.GetId())
 	codeOf(t, "lost after Tiba", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	// An outbound parcel is never moved this way.
 	reship := f.mustCreate(t, f.csReship("outbound", csRestockLine(f.line[csWidget], 1)))
 
 	_, err = f.markLost(otMelati, reship.GetId())
 	codeOf(t, "an outbound parcel lost", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "inbound_only")
 }
 
 // Hilang while on its way (lost-is-set-only-before-the-box-arrives, alike): the seller gives it up with a reason, nothing
@@ -108,11 +113,13 @@ func TestCustomShipmentInbound_LostThenSignedForWithTheDoorCharge(t *testing.T) 
 		TeamId: otMelati, Id: cs.GetId(),
 	}))
 	codeOf(t, "the selling team signing", err, connect.CodeNotFound)
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.svc.CustomShipmentArrive(ctxUser(wtStaffB), connect.NewRequest(&inventoryv1.CustomShipmentArriveRequest{
 		TeamId: wtB, Id: cs.GetId(),
 	}))
 	codeOf(t, "another warehouse signing", err, connect.CodeNotFound)
+	wantCase(t, err, "custom_shipment_not_found")
 
 	arrived := f.arrive(t, cs.GetId(), 8000, "COD asked by the courier")
 	if arrived.GetStatus() != inventoryv1.CustomShipmentStatus_CUSTOM_SHIPMENT_STATUS_ARRIVED || arrived.GetArrivedByUserId() != wtStaffA ||
@@ -140,6 +147,7 @@ func TestCustomShipmentInbound_LostThenSignedForWithTheDoorCharge(t *testing.T) 
 
 	_, err = f.markLost(otMelati, cs.GetId())
 	codeOf(t, "lost again after Tiba", err, connect.CodeFailedPrecondition)
+	wantCase(t, err, "custom_shipment_wrong_status")
 }
 
 // A DOOR CHARGE WITH NO NOTE IS KEPT (the-couriers-charge-note-is-optional — inverted from "a charge without its note

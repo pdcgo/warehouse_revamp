@@ -278,16 +278,17 @@ func TestLiabilityDaily_RefusesAnUnboundedOrOversizedPeriod(t *testing.T) {
 	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	cases := []struct {
-		name string
-		from string
-		to   string
+		name    string
+		from    string
+		to      string
+		refusal string
 	}{
-		{"no bounds at all", "", ""},
-		{"an open lower end", "", "2026-07-31"},
-		{"an open upper end", "2026-07-01", ""},
-		{"longer than a year", "2020-01-01", "2026-07-31"},
-		{"the ends the wrong way round", "2026-07-31", "2026-07-01"},
-		{"a date that is not a day", "2026-02-31", "2026-03-01"},
+		{"no bounds at all", "", "", "period_required"},
+		{"an open lower end", "", "2026-07-31", "period_required"},
+		{"an open upper end", "2026-07-01", "", "period_required"},
+		{"longer than a year", "2020-01-01", "2026-07-31", "period_too_long"},
+		{"the ends the wrong way round", "2026-07-31", "2026-07-01", "period_inverted"},
+		{"a date that is not a day", "2026-02-31", "2026-03-01", "bad_date"},
 	}
 
 	for _, tc := range cases {
@@ -304,6 +305,8 @@ func TestLiabilityDaily_RefusesAnUnboundedOrOversizedPeriod(t *testing.T) {
 			if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
 				t.Fatalf("LiabilityDaily(%q..%q) = %v, want InvalidArgument", tc.from, tc.to, code)
 			}
+
+			wantRefusal(t, err, tc.refusal)
 		})
 	}
 }
@@ -532,6 +535,12 @@ func TestLiabilityDaily_TheSpanFollowsTheGrain(t *testing.T) {
 			if tc.refused {
 				if connect.CodeOf(err) != connect.CodeInvalidArgument {
 					t.Fatalf("%s..%s %s = %v, want InvalidArgument", tc.from, tc.to, tc.grain, err)
+				}
+
+				if tc.grain == analytic_basev1.GroupType_GROUP_TYPE_WEEKLY {
+					wantRefusal(t, err, "period_grain")
+				} else {
+					wantRefusal(t, err, "period_too_long")
 				}
 
 				return

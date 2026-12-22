@@ -105,12 +105,13 @@ var refusedForTheRootTeam = []struct {
 	shop    uint64
 	account uint64
 	words   string
+	refusal string
 }{
-	{"marketplace ads, no shop", tMarketplace, 0, payingAccount, "only a selling team records an ads expense"},
-	{"marketplace ads on a shop", tMarketplace, adsShop, payingAccount, "only a selling team records an ads expense"},
-	{"content · endorse", tContent, 0, payingAccount, "only a selling team records an ads expense"},
-	{"prive", tPrive, 0, plainAccount, "only a selling team records Prive and Setoran modal on Biaya"},
-	{"setoran modal", tDeposit, 0, payingAccount, "only a selling team records Prive and Setoran modal on Biaya"},
+	{"marketplace ads, no shop", tMarketplace, 0, payingAccount, "only a selling team records an ads expense", "only_selling_records_ads"},
+	{"marketplace ads on a shop", tMarketplace, adsShop, payingAccount, "only a selling team records an ads expense", "only_selling_records_ads"},
+	{"content · endorse", tContent, 0, payingAccount, "only a selling team records an ads expense", "only_selling_records_ads"},
+	{"prive", tPrive, 0, plainAccount, "only a selling team records Prive and Setoran modal on Biaya", "only_selling_records_capital"},
+	{"setoran modal", tDeposit, 0, payingAccount, "only a selling team records Prive and Setoran modal on Biaya", "only_selling_records_capital"},
 }
 
 // Iklan, Prive and Setoran modal are refused for the root team — InvalidArgument naming the rule, asked before the shop
@@ -131,6 +132,8 @@ func TestExpenseCreate_TheRootTeamIsRefusedIklanAndCapital(t *testing.T) {
 			if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.words) {
 				t.Fatalf("%v, %s: %v — want InvalidArgument %q", role, tc.name, err, tc.words)
 			}
+
+			wantRefusal(t, err, tc.refusal)
 		}
 	}
 
@@ -295,6 +298,9 @@ func TestExpense_TheRootTeamsRootAndAdministratorUseItsBiaya(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.words) {
 				t.Fatalf("%s, %s through the chain: %v — want InvalidArgument %q", who.name, tc.name, err, tc.words)
 			}
+
+			// The case rides the wire as the error's detail.
+			wantRefusal(t, err, tc.refusal)
 		}
 
 		// The contrast: in a selling team they hold no role in, the same person's expense IS an override.

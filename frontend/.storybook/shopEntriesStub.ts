@@ -27,6 +27,7 @@ import {
   type SettlementPostRequest,
   type ShopSettlementEntryListRequest,
 } from "../src/gen/warehouse/settlement/v1/settlement_pb";
+import { settlementRefusal } from "./refusalStub";
 
 /** `days` ago as a JAKARTA `yyyy-mm-dd` — the calendar the list's window resolves on. */
 export const wibDayKey = (days: number): string => addDays(jakartaToday(), -days);
@@ -323,11 +324,21 @@ export function shopEntrySettlementPost(req: SettlementPostRequest) {
   if (!req.reversesId) return handPost(req);
 
   const target = book.find((e) => e.id === req.reversesId && e.shopId === req.shopId && e.teamId === req.teamId);
-  if (!target) throw new ConnectError("reverses_id names no entry on this order", Code.InvalidArgument);
-  if (target.settlementType !== req.settlementType || Math.abs(target.change + req.change) > 0.00005) {
-    throw new ConnectError("a reversal must carry the reversed entry's type and the opposite amount", Code.InvalidArgument);
+  if (!target) {
+    throw settlementRefusal("reverses_id names no entry on this order", Code.InvalidArgument, {
+      case: "reversesUnknown",
+      value: {},
+    });
   }
-  if (target.reversedById !== 0n) throw new ConnectError("this entry is already reversed", Code.FailedPrecondition);
+  if (target.settlementType !== req.settlementType || Math.abs(target.change + req.change) > 0.00005) {
+    throw settlementRefusal("a reversal must carry the reversed entry's type and the opposite amount", Code.InvalidArgument, {
+      case: "reversalNotOpposite",
+      value: {},
+    });
+  }
+  if (target.reversedById !== 0n) {
+    throw settlementRefusal("this entry is already reversed", Code.FailedPrecondition, { case: "alreadyReversed", value: {} });
+  }
 
   const id = nextId++;
   const reversal: ShopEntry = {
@@ -360,7 +371,7 @@ function handPost(req: SettlementPostRequest) {
   const refusal = shopEntryPostRefusal.next;
   if (refusal) throw refusal;
   if (req.settlementType === SettlementType.INITIAL_TOTAL || req.settlementType === SettlementType.INITIAL_TOTAL_CANCEL) {
-    throw new ConnectError("an estimate names an order", Code.InvalidArgument);
+    throw settlementRefusal("an estimate names an order", Code.InvalidArgument, { case: "initialNeedsOrder", value: {} });
   }
 
   const id = nextId++;

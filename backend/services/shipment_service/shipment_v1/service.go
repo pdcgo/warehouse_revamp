@@ -57,15 +57,11 @@ func NewService(db *gorm.DB, tracker Tracker) *Service {
 
 var errChannelMissing = errors.New("shipment channel not found")
 
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errChannelMissing)
-}
-
 // dbError maps a duplicate code to AlreadyExists — the unique index is the last word when two creates
 // race past the pre-check — and everything else to Internal.
 func dbError(err error) error {
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("a shipment channel with this code already exists"))
+		return duplicateCode()
 	}
 
 	return connect.NewError(connect.CodeInternal, err)

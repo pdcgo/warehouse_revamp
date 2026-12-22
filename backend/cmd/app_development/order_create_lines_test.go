@@ -65,7 +65,7 @@ func TestOrderCreate_OneProductOnTwoLinesThroughTheRealTake(t *testing.T) {
 }
 
 // A SHORT TAKE, THROUGH THE REAL TAKE: the warehouse holds 2 of the 3 the two lines ask for together, and the caller
-// hears the take's own answer — FailedPrecondition and its OrderTransactionRefusal naming the line — never Internal.
+// hears the take's own answer — FailedPrecondition and its InventoryServiceError (order_transaction_refused) naming the line — never Internal.
 func TestOrderCreate_AShortRealTakeKeepsItsCodeAndDetail(t *testing.T) {
 	const (
 		team      uint64 = 9_000_040
@@ -90,7 +90,7 @@ func TestOrderCreate_AShortRealTakeKeepsItsCodeAndDetail(t *testing.T) {
 		t.Fatalf("err %v is not a Connect error", err)
 	}
 
-	var refusal *inventoryv1.OrderTransactionRefusal
+	var refusal *inventoryv1.OrderTransactionRefusedError
 
 	for _, detail := range refused.Details() {
 		value, valueErr := detail.Value()
@@ -98,8 +98,8 @@ func TestOrderCreate_AShortRealTakeKeepsItsCodeAndDetail(t *testing.T) {
 			continue
 		}
 
-		if r, ok := value.(*inventoryv1.OrderTransactionRefusal); ok {
-			refusal = r
+		if r, ok := value.(*inventoryv1.InventoryServiceError); ok {
+			refusal = r.GetOrderTransactionRefused()
 		}
 	}
 

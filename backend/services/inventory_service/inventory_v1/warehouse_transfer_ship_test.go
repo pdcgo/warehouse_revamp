@@ -27,6 +27,7 @@ func TestWarehouseTransferShip_SavesTheTripFromProcess(t *testing.T) {
 
 	_, err := ship()
 	wantCode(t, err, connect.CodeFailedPrecondition, "shipped while created")
+	wantCase(t, err, "transfer_wrong_status")
 
 	f.process(t, tr.GetId())
 

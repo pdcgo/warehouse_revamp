@@ -30,7 +30,7 @@ func (s *Service) WarehouseFeeSet(
 	msg := req.Msg
 
 	if floorAboveCap(msg) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errFloorAboveCap)
+		return nil, feeFloorAboveCap()
 	}
 
 	now := time.Now()

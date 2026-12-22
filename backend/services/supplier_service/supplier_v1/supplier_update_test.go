@@ -49,6 +49,8 @@ func TestSupplierUpdate_AnotherTeamsSupplierIsNotFound(t *testing.T) {
 		t.Fatalf("cross-team update = %v, want NotFound", connect.CodeOf(err))
 	}
 
+	wantRefusal(t, err, "supplier_not_found")
+
 	if row := loadSupplier(t, db, theirs.ID); row.Name != "Theirs" {
 		t.Fatalf("a refused update changed the name to %q", row.Name)
 	}
@@ -67,6 +69,8 @@ func TestSupplierUpdate_DeletedSupplierIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deleted supplier update = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "supplier_not_found")
 }
 
 // Sending no field at all still answers with the record — and still checks the scope.
@@ -93,4 +97,6 @@ func TestSupplierUpdate_NoFieldsReturnsTheRecord(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("empty cross-team update = %v, want NotFound", connect.CodeOf(err))
 	}
+
+	wantRefusal(t, err, "supplier_not_found")
 }

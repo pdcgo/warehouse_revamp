@@ -129,7 +129,7 @@ sequenceDiagram
     participant DB as notification_heads, notifications
     participant S as Sender - PushSender, see The push below
     H->>N: items for one event - one per receiving team
-    N->>N: refuse an incomplete item (INVALID_ARGUMENT, nothing written) - skip one for the acting team itself
+    N->>N: refuse an incomplete item (INVALID_ARGUMENT, NotificationServiceError.notification_invalid, nothing written) - skip one for the acting team itself
     N->>DB: BEGIN
     loop each receiving team, ascending id
         N->>DB: SELECT last_seq FROM notification_heads FOR UPDATE (made first for a team never notified)

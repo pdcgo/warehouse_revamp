@@ -249,6 +249,48 @@ export const AnIconTheServerRefusesIsSaidInside: Story = {
   },
 };
 
+// AN ICON ANOTHER APP HAS (the write's ALREADY_EXISTS `icon_taken` — the same code as a taken name): read from its
+// AppServiceError case, it is said as the icon's refusal in its own words, never as a taken name — the name field is
+// not marked. Another picture picked, the refusal goes.
+export const AnIconAnotherAppHasIsNotATakenName: Story = {
+  name: "Tambah — an icon another app has, said as the icon's, not a taken name",
+  beforeEach: refuseAppIcons("taken"),
+  play: async ({ canvasElement }) => {
+    const dialog = await openAdd(canvasElement);
+    const d = within(dialog);
+    await typeInto(d.getByTestId("app-form-name"), "Stock Scanner");
+    await pickIcon(dialog, await pictureFile("scanner.png", "image/png"));
+    await userEvent.click(d.getByTestId("app-form-show-warehouse"));
+    await userEvent.click(d.getByTestId("app-form-save"));
+    const refusal = await d.findByTestId("app-form-refusal", {}, { timeout: 5000 });
+    await expect(refusal).toHaveAttribute("data-reason", "icon-refused");
+    await expect(refusal).toHaveTextContent(tr("apps.icon.refused", { reason: tr("serviceError.app.iconTaken") }));
+    await expect(refusal).not.toHaveTextContent(tr("apps.form.nameTaken", { name: "Stock Scanner" }));
+    await expect(d.getByTestId("app-form-name")).not.toHaveAttribute("aria-invalid");
+    await expect(appScenario.apps.some((app) => app.name === "Stock Scanner")).toBe(false);
+
+    await pickIcon(dialog, await pictureFile("scanner-baru.png", "image/png"));
+    await waitFor(() => expect(d.queryByTestId("app-form-refusal")).toBeNull(), { timeout: 5000 });
+  },
+};
+
+// UBAH, THE SAME: Ganti with an icon another app has — said as the icon's refusal, nothing written.
+export const EditAnIconAnotherAppHasIsNotATakenName: Story = {
+  name: "Ubah — an icon another app has, said as the icon's, not a taken name",
+  beforeEach: refuseAppIcons("taken"),
+  play: async ({ canvasElement }) => {
+    const dialog = await openEdit(canvasElement, "2");
+    const d = within(dialog);
+    await pickIcon(dialog, await pictureFile("printer.png", "image/png", 40 * 1024));
+    await userEvent.click(d.getByTestId("app-form-save"));
+    const refusal = await d.findByTestId("app-form-refusal", {}, { timeout: 5000 });
+    await expect(refusal).toHaveAttribute("data-reason", "icon-refused");
+    await expect(refusal).toHaveTextContent(tr("apps.icon.refused", { reason: tr("serviceError.app.iconTaken") }));
+    await expect(d.getByTestId("app-form-name")).not.toHaveAttribute("aria-invalid");
+    await expect(appScenario.apps.find((app) => app.id === 2n)!.iconDocumentId).toBe("");
+  },
+};
+
 // THE UPLOAD REFUSED (RequestUpload): said inside, as the icon's refusal; no write was sent.
 export const AnUploadRefusedIsSaidInside: Story = {
   name: "The icon's upload refused — said inside",

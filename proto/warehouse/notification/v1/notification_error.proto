@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package warehouse.notification.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/notification/v1;notificationv1";
+
+// HOW NotificationService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md; the how-to: docs/faq/contract.md#how-does-a-service-refuse-a-request).
+//
+// Every refusal answers with its Connect code as before AND one NotificationServiceError as the error's detail, set by
+// notification_v1/refusals.go — one helper per case. The frontend says the case in id / en from
+// `serviceError.notification.<case>` (frontend/src/api/serviceError/notification.ts); the error's own message stays the
+// English sentence, for logs and for a reader that does not know the case.
+//
+// Its one refusal today is Notify's — the in-process write other services' events reach through notification_service's
+// push handlers, never a browser — typed all the same, so a caller that passes it on passes this service's wrapper.
+message NotificationServiceError {
+  oneof err {
+    NotificationInvalidError notification_invalid = 1;
+  }
+}
+
+// InvalidArgument — a notification missing its event id, receiving team, kind, record, acting team or time; the WHOLE
+// call is refused, nothing written.
+message NotificationInvalidError {
+  string event_id = 1;
+  // The receiving team.
+  uint64 team_id = 2;
+}

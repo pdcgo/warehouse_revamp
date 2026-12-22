@@ -170,10 +170,6 @@ const (
 
 var errFileMissing = errors.New("uploaded file not found")
 
-func notFound() error {
-	return connect.NewError(connect.CodeNotFound, errFileMissing)
-}
-
 func dbError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }

@@ -503,13 +503,14 @@ func TestShopeeWalletSync_TheShopCheckRefusesTheWholeCall(t *testing.T) {
 	tx := walletTx("X-1", 101, 3, inFlow, 10_000, wib("2026-09-06", "10:00:00"), "")
 
 	for _, c := range []struct {
-		shop uint64
-		code connect.Code
+		shop    uint64
+		code    connect.Code
+		refusal string // its SettlementImporterServiceError case; "" = a fault, no case
 	}{
-		{strangerOne, connect.CodeNotFound},
-		{24, connect.CodePermissionDenied},
-		{tiktokShop, connect.CodeFailedPrecondition},
-		{26, connect.CodeFailedPrecondition},
+		{strangerOne, connect.CodeNotFound, "shop_not_in_team"},
+		{24, connect.CodePermissionDenied, ""},
+		{tiktokShop, connect.CodeFailedPrecondition, "shop_wrong_marketplace"},
+		{26, connect.CodeFailedPrecondition, "shop_no_primary_cs"},
 	} {
 		_, err := w.svc.ShopeeWalletSync(asCS(), connect.NewRequest(&settlement_importerv1.ShopeeWalletSyncRequest{
 			TeamId: team, ShopId: c.shop, Transactions: []*settlement_importerv1.ShopeeWalletTransaction{tx},
@@ -518,11 +519,19 @@ func TestShopeeWalletSync_TheShopCheckRefusesTheWholeCall(t *testing.T) {
 			t.Errorf("shop %d: %v, want %v", c.shop, err, c.code)
 		}
 
+		if c.refusal != "" {
+			wantRefusal(t, err, c.refusal)
+		}
+
 		_, err = w.svc.ShopeeWalletSyncState(asCS(), connect.NewRequest(&settlement_importerv1.ShopeeWalletSyncStateRequest{
 			TeamId: team, ShopId: c.shop, Rows: []*settlement_importerv1.ShopeeWalletSyncStateRow{stateRow(tx)},
 		}))
 		if connect.CodeOf(err) != c.code {
 			t.Errorf("state, shop %d: %v, want %v", c.shop, err, c.code)
+		}
+
+		if c.refusal != "" {
+			wantRefusal(t, err, c.refusal)
 		}
 	}
 

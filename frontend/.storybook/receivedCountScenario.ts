@@ -23,6 +23,7 @@
 // pull the whole stub into `npm run typecheck`.
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { inventoryRefusal } from "./refusalStub";
 
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { racks } from "./fixtures";
@@ -142,7 +143,6 @@ export interface CorrectionRequest {
 }
 
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
-const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 
 /**
  * KOREKSI JUMLAH TERIMA's rules in the server's order, then the posting — for RestockReceivedCountCorrect and
@@ -174,40 +174,34 @@ export function postCorrection(
   }
 
   const reason = req.reason.trim();
-  if (reason === "") throw invalid("a received-count correction needs a reason");
-  if ([...reason].length > 200) throw invalid("the reason is at most 200 characters");
+  if (reason === "") throw inventoryRefusal("a received-count correction needs a reason", Code.InvalidArgument, { case: "countReasonMissing", value: {} });
+  if ([...reason].length > 200) throw inventoryRefusal("the reason is at most 200 characters", Code.InvalidArgument, { case: "reasonTooLong", value: {} });
   if (req.lines.length === 0) throw invalid("lines: value must contain at least 1 item(s)");
   if (new Set(req.lines.map((l) => l.itemId.toString())).size !== req.lines.length) {
-    throw invalid("lines: a line is corrected at most once per correction");
+    throw inventoryRefusal("lines: a line is corrected at most once per correction", Code.InvalidArgument, { case: "countLineTwice", value: {} });
   }
 
   for (const l of req.lines) {
     const line = lineOf(l.itemId);
-    if (!line) throw invalid("lines: not a line of this restock or transfer");
+    if (!line) throw inventoryRefusal("lines: not a line of this restock or transfer", Code.InvalidArgument, { case: "countLineUnknown", value: {} });
 
     if (l.expectedReceivedCount !== line.received) {
-      throw precondition(
-        `the line's received count changed since the form opened: ${line.productCode} now reads ${line.received} received, not ${l.expectedReceivedCount} — someone corrected it first; reload and correct again`,
-      );
+      throw inventoryRefusal(`the line's received count changed since the form opened: ${line.productCode} now reads ${line.received} received, not ${l.expectedReceivedCount} — someone corrected it first; reload and correct again`, Code.FailedPrecondition, { case: "countStale", value: { productId: line.productId, productName: line.productCode, received: line.received, expected: l.expectedReceivedCount } });
     }
     if (l.receivedCount === line.received) {
-      throw invalid(`nothing to correct: ${line.productCode} already reads ${line.received} received`);
+      throw inventoryRefusal(`nothing to correct: ${line.productCode} already reads ${line.received} received`, Code.InvalidArgument, { case: "countNoChange", value: { productId: line.productId, productName: line.productCode, received: line.received } });
     }
     if (l.receivedCount < line.broken) {
-      throw invalid(
-        `the real count is below the broken units: ${line.productCode} has ${line.broken} broken in the box — the real count is at least ${line.broken}`,
-      );
+      throw inventoryRefusal(`the real count is below the broken units: ${line.productCode} has ${line.broken} broken in the box — the real count is at least ${line.broken}`, Code.InvalidArgument, { case: "countBelowBroken", value: { productId: line.productId, productName: line.productCode, broken: line.broken } });
     }
     if (l.receivedCount > line.ceiling) {
-      throw invalid(
-        `the real count is above what the line says: ${line.productCode} — ${line.ceiling} ${ceilingWord}; a unit over the line is found stock: Adjust › Found`,
-      );
+      throw inventoryRefusal(`the real count is above what the line says: ${line.productCode} — ${line.ceiling} ${ceilingWord}; a unit over the line is found stock: Adjust › Found`, Code.InvalidArgument, { case: "countOverLine", value: { productId: line.productId, productName: line.productCode, lineCount: line.ceiling } });
     }
   }
 
   for (const l of req.lines) {
     if (!racks.some((r) => r.id === l.placementId && r.warehouseId === warehouseId)) {
-      throw new ConnectError("rack not found", Code.NotFound);
+      throw inventoryRefusal("rack not found", Code.NotFound, { case: "rackNotFound", value: {} });
     }
   }
 
@@ -218,15 +212,25 @@ export function postCorrection(
 
     const facts = lineFacts(subject, l.itemId);
     if (!facts || facts.batchId === 0n) {
-      throw precondition("the line has no batch here (it holds 0) — a correction takes out only the units still there");
+      throw inventoryRefusal(
+        "the line has no batch here (it holds 0) — a correction takes out only the units still there",
+        Code.FailedPrecondition,
+        { case: "countOverBatch", value: {} },
+      );
     }
     if (out > facts.holds) {
-      throw precondition(`batch #${facts.batchId} holds only ${facts.holds} — a correction takes out only the units still there`);
+      throw inventoryRefusal(
+        `batch #${facts.batchId} holds only ${facts.holds} — a correction takes out only the units still there`,
+        Code.FailedPrecondition,
+        { case: "countOverBatch", value: {} },
+      );
     }
     const onRack = facts.shelves.find((s) => s.rackId === l.placementId)?.units ?? 0n;
     if (out > onRack) {
-      throw precondition(
+      throw inventoryRefusal(
         `rack #${l.placementId} holds only ${onRack} of this product — take the units off a rack that holds them`,
+        Code.FailedPrecondition,
+        { case: "countOverRack", value: {} },
       );
     }
   }

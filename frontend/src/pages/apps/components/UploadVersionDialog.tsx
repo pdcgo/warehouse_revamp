@@ -21,8 +21,9 @@ import { formatFileSize } from "./fileSize";
 // type up to 50 MB (⚠ my spec), picked the way the order form picks a receipt (ReceiptUpload's look). A file over the
 // limit is refused on the spot, before anything goes up. While the file goes up (an APP_FILE of the root team, through
 // useDocumentUpload — the bar follows the real bytes) the dialog shows its progress and takes no second press. The
-// server's refusals are said inside: a version the app already has (the version field turns red), a file the version
-// refused, or the upload's own words.
+// server's refusals are said inside, each read from its AppServiceError case (actions.ts): a version the app already has
+// (the version field turns red), a file the version refused, or — a file already another version's, the upload's own
+// words — as the server said it.
 export function UploadVersionDialog({
   app,
   phone,

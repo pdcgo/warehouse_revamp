@@ -26,7 +26,7 @@ import (
 )
 
 // keyUsedRefusal reports whether err is OrderCreate's used-key refusal: AlreadyExists carrying inventory's
-// OrderTransactionRefusal with KEY_USED (⚠ #10 Q9 default).
+// InventoryServiceError, its case order_transaction_refused with KEY_USED (a-used-key-reads-as-inventorys-refusal).
 func keyUsedRefusal(err error) bool {
 	var connectErr *connect.Error
 	if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeAlreadyExists {
@@ -39,8 +39,9 @@ func keyUsedRefusal(err error) bool {
 			continue
 		}
 
-		refusal, ok := value.(*inventoryv1.OrderTransactionRefusal)
-		if ok && refusal.GetReason() == inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
+		refusal, ok := value.(*inventoryv1.InventoryServiceError)
+		if ok && refusal.GetOrderTransactionRefused().GetReason() ==
+			inventoryv1.OrderTransactionRefusalReason_ORDER_TRANSACTION_REFUSAL_REASON_KEY_USED {
 			return true
 		}
 	}

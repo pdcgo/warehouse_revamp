@@ -33,16 +33,16 @@ func (s *Service) BatchRevalue(
 	// The proto's min_len counts spaces; a reason of spaces says nothing (the-owning-team-revalues-with-a-reason).
 	reason := strings.TrimSpace(msg.GetReason())
 	if reason == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a price correction needs a reason"))
+		return nil, revalueReasonMissing(errRevalueReasonMissing)
 	}
 
 	if utf8.RuneCountInString(reason) > revalueReasonMax {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the reason is at most 200 characters"))
+		return nil, reasonTooLong(errRevalueReasonTooLong)
 	}
 
 	// The proto refuses it first on the wire; a direct caller is refused here (a-corrected-price-is-above-zero).
 	if !san_money.Positive(msg.GetNewPriceUnit()) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the new unit price must be above Rp 0"))
+		return nil, revaluePriceNotPositive(errRevaluePriceNotPositive)
 	}
 
 	var posted inventory_mutations.Revalued
@@ -79,11 +79,13 @@ func (s *Service) BatchRevalue(
 func revalueErr(err error) error {
 	switch {
 	case errors.Is(err, inventory_mutations.ErrRevalueNotOwned):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, inventory_mutations.ErrRevalueNoUnits),
-		errors.Is(err, inventory_mutations.ErrRevaluePriceMoved),
-		errors.Is(err, inventory_mutations.ErrRevalueSamePrice):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return batchNotFound(err)
+	case errors.Is(err, inventory_mutations.ErrRevalueNoUnits):
+		return revalueNoUnits(err)
+	case errors.Is(err, inventory_mutations.ErrRevaluePriceMoved):
+		return revaluePriceMoved(err)
+	case errors.Is(err, inventory_mutations.ErrRevalueSamePrice):
+		return revalueSamePrice(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}

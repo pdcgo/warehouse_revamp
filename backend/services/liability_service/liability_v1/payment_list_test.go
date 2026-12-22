@@ -336,6 +336,8 @@ func TestPaymentList_ADateRangeNarrowsBeforeThePage(t *testing.T) {
 	if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("an inverted period: err = %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "list_period_inverted")
 }
 
 // ── who recorded each payment (the-team-balance-recorded-by-is-accepted) ────────────────────────────────────────────

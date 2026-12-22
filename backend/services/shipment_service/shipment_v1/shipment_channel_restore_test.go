@@ -58,4 +58,8 @@ func TestShipmentChannelRestore_UnknownIsNotFound(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeNotFound {
 		t.Fatalf("code = %v, want NotFound", code)
 	}
+
+	if refusalOf(t, err).GetChannelNotFound() == nil {
+		t.Fatalf("refusal %v, want channel_not_found", refusalOf(t, err))
+	}
 }

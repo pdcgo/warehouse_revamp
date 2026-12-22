@@ -352,7 +352,10 @@ export const TheServerRefusalIsShown: Story = {
     await userEvent.click(screen.getByTestId("correct-price-save"));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByTestId("confirm-action"));
 
-    await expect(await form.findByTestId("correct-price-error")).toHaveTextContent("batch #7001 has no units left");
+    // The typed refusal (revalue_no_units), said from the case — never the server's English.
+    const error = await form.findByTestId("correct-price-error");
+    await expect(error).toHaveTextContent("The batch has no units left — a price correction changes only the units left.");
+    await expect(error).not.toHaveTextContent("batch #7001 has no units left");
     await expect(batchPriceScenario.logs).toEqual([]);
   },
 };
@@ -374,9 +377,10 @@ export const AStaleFormIsRefused: Story = {
     await userEvent.click(screen.getByTestId("correct-price-save"));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByTestId("confirm-action"));
 
-    await expect(await form.findByTestId("correct-price-error")).toHaveTextContent(
-      "batch #7001's price changed to Rp 46.000 since the form opened",
-    );
+    // The typed refusal (revalue_price_moved), said from the case — never the server's English.
+    const error = await form.findByTestId("correct-price-error");
+    await expect(error).toHaveTextContent("The batch's price changed since the form opened — check it and correct again.");
+    await expect(error).not.toHaveTextContent("batch #7001's price changed to Rp 46.000");
     await expect(batchPriceScenario.logs.map((l) => l.to)).toEqual([46_000]);
     await expect(form.getByTestId("correct-price-new")).toHaveValue("44.500");
   },

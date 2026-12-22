@@ -556,6 +556,8 @@ func TestSupplierAcceptance_11_ItsStoresCanNoLongerBeChosen(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Errorf("after the delete team %d's store read answered %v (stores %v), want not_found — nothing to choose",
 					c.team, err, after.GetIds())
+			} else {
+				wantRefusal(t, err, "supplier_not_found")
 			}
 		}
 	})

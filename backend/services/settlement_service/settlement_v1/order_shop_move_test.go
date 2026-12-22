@@ -193,6 +193,8 @@ func TestMoveOrderShop_MovesTheAccountAndItsFigures(t *testing.T) {
 		t.Fatalf("the old shop's NEW line after the move: err %v, want InvalidArgument", err)
 	}
 
+	wantRefusal(t, err, "wrong_shop")
+
 	// Every moving row was announced, for the reports.
 	announced := 0
 
@@ -299,6 +301,8 @@ func TestMoveOrderShop_ARetryUnderTheOldShopIsAnswered(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a new old-shop row: err %v, want InvalidArgument", err)
 	}
+
+	wantRefusal(t, err, "wrong_shop")
 }
 
 // Another team's event on this order's account is refused, and nothing moves.

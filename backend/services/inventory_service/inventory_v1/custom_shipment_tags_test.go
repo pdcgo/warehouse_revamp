@@ -319,11 +319,13 @@ func TestCustomShipmentTagCreate_SpacesAreNoName(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantCase(t, err, "custom_shipment_tag_name_empty")
 
 		_, err = ctSystemCreate(f.svc, name)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("system create %q: err = %v, want InvalidArgument", name, err)
 		}
+		wantCase(t, err, "custom_shipment_tag_name_empty")
 	}
 
 	var n int64
@@ -705,6 +707,7 @@ func TestCustomShipmentTags_ThroughTheInterceptor(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Fatalf("team %d's tag on another team's parcel: %v, want NotFound", c.team, err)
 			}
+			wantCase(t, err, "custom_shipment_not_found")
 		}
 	}
 
@@ -732,6 +735,7 @@ func TestCustomShipmentTags_ThroughTheInterceptor(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("admin %d's add naming the root team: %v, want NotFound", user, err)
 		}
+		wantCase(t, err, "custom_shipment_not_found")
 
 		for i, err := range admins(user) {
 			if err != nil {
@@ -855,16 +859,19 @@ func TestCustomShipmentTagAdd_AnotherTeamsParcelIsNotFound(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Fatalf("parcel %d, team %d's add: err = %v, want NotFound", parcel, team, err)
 			}
+			wantCase(t, err, "custom_shipment_not_found")
 
 			_, err = ctRemove(f.svc, wtSeller, team, parcel, vip)
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Fatalf("parcel %d, team %d's remove: err = %v, want NotFound", parcel, team, err)
 			}
+			wantCase(t, err, "custom_shipment_not_found")
 
 			_, err = ctSystemSet(f.svc, team, parcel, audit, true)
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Fatalf("parcel %d, an admin's system tag add naming team %d: err = %v, want NotFound", parcel, team, err)
 			}
+			wantCase(t, err, "custom_shipment_not_found")
 		}
 
 		if n := ctLinks(t, f.db, parcel); n != 0 {
@@ -877,11 +884,13 @@ func TestCustomShipmentTagAdd_AnotherTeamsParcelIsNotFound(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown parcel: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = ctAdd(f.svc, wtSeller, otMelati, parcels[0], vip+1_000_000)
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_not_found")
 }
 
 // A SYSTEM TAG IS THE ADMINS': the team's add / remove refuses it (PermissionDenied), whoever calls — the seller, the
@@ -924,6 +933,7 @@ func TestCustomShipmentSystemTag_IsTheAdmins(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("the admins' RPC with a custom tag: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_not_system")
 
 	// System first, then by name, on every read.
 	ctOn(t, f.db, parcel, vip)
@@ -962,6 +972,7 @@ func TestCustomShipmentTag_AnAppsTagIsLockedForEveryone(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("the admin's add of the app's tag: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_app_owned")
 
 	ctOn(t, f.db, parcel, tag.ID)
 
@@ -969,16 +980,19 @@ func TestCustomShipmentTag_AnAppsTagIsLockedForEveryone(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || ctLinks(t, f.db, parcel) != 1 {
 		t.Fatalf("the admin's take-off of the app's tag: %v, %d links — want FailedPrecondition, kept", err, ctLinks(t, f.db, parcel))
 	}
+	wantCase(t, err, "custom_shipment_tag_app_owned")
 
 	_, err = f.svc.CustomShipmentTagRename(ctxUser(ctRoot), connect.NewRequest(&inventoryv1.CustomShipmentTagRenameRequest{TagId: tag.ID, Name: "Lain"}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("renaming the app's tag: %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_app_owned")
 
 	_, err = f.svc.CustomShipmentTagDelete(ctxUser(ctRoot), connect.NewRequest(&inventoryv1.CustomShipmentTagDeleteRequest{TagId: tag.ID}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || ctNamesCalled(t, f.db, "Paket Otomatis") != 1 {
 		t.Fatalf("deleting the app's tag: %v — want FailedPrecondition, the tag kept", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_app_owned")
 
 	cs, err := f.detail(otMelati, parcel)
 	if err != nil || len(cs.GetTags()) != 1 || cs.GetTags()[0].GetAppTask() != "custom_shipment.test" {
@@ -1022,6 +1036,7 @@ func TestCustomShipmentTagRename(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("rename to another tag's name: err = %v, want AlreadyExists", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_name_taken")
 
 	got, err = rename(audit, "AUDIT admin")
 	if err != nil || got.GetName() != "AUDIT admin" || got.GetType() != ctSystem {
@@ -1032,11 +1047,13 @@ func TestCustomShipmentTagRename(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown tag: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_not_found")
 
 	_, err = rename(vip, "   ")
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a name of spaces: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_name_empty")
 }
 
 // DELETE, the admins': the tag leaves the list AND comes off every parcel that carries it — every team's, outbound and
@@ -1103,6 +1120,7 @@ func TestCustomShipmentTagDelete_ComesOffEveryParcel(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a second delete: err = %v, want NotFound", err)
 	}
+	wantCase(t, err, "custom_shipment_tag_not_found")
 }
 
 // THE CUSTOM SHIPMENTS' LIST: every team's tags, the system's first then by name (any case), paged, narrowed by `q` (any

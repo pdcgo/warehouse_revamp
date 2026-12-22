@@ -79,11 +79,11 @@ func (s *Service) RackDelete(
 	})
 	if err != nil {
 		if errors.Is(err, errRackMissing) {
-			return nil, rackNotFound()
+			return nil, rackNotFound(errRackMissing)
 		}
 
 		if errors.Is(err, errRackHoldsStock) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errRackHoldsStock)
+			return nil, rackHoldsStock(errRackHoldsStock)
 		}
 
 		if refused := countedRefusal(err); refused != nil {

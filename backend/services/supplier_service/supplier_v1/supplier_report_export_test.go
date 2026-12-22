@@ -262,6 +262,13 @@ func TestSupplierReportExport_Refusals(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || store.content != nil {
 			t.Fatalf("%s: err %v — want InvalidArgument and no file", name, err)
 		}
+
+		wantRefusal(t, err, map[string]string{
+			"one supplier":   "report_one_supplier",
+			"no window":      "filter_required",
+			"another metric": "report_sort_metric",
+			"no such field":  "sort_not_sortable",
+		}[name])
 	}
 
 	assertExportPolicy(t, "warehouse.supplier.v1.SupplierReportExportRequest",

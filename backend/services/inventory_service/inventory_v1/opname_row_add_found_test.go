@@ -49,16 +49,19 @@ func TestOpnameRowAddFound_JoinsWithItsOtherRacks(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("twice: err = %v, want AlreadyExists", err)
 	}
+	wantCase(t, err, "opname_row_exists")
 
 	_, err = addFound(f, s.GetId(), f.rakB, opKaosUngu)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("never stocked here: err = %v, want FailedPrecondition", err)
 	}
+	wantCase(t, err, "opname_never_here")
 
 	err = f.moveOne(otKaosPolos, f.rakA, f.rakC)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("Kaos Polos on Rak A joined the count and must not move: err = %v", err)
 	}
+	wantCase(t, err, "stock_on_opname")
 
 	// Counted: Rak A 3, Rak B 1 — a move, no money.
 	f.countRow(t, opAni, s.GetId(), otKaosPolos, f.rakA, 3, 0)

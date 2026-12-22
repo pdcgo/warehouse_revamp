@@ -1092,6 +1092,7 @@ func TestSoldTotals_ATakeDrawsFromItsOwnWarehouseOnly(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("5 wanted at Gudang 5 holding 3 (10 at Gudang 6): %v, want refused for stock", err)
 	}
+	wantCase(t, err, "order_transaction_refused")
 
 	id := sstTake(t, svc, ctxUser(8), sgMelati, sstG5, "one-wh", sstLine{sstQ1, 3})
 

@@ -169,7 +169,8 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await waitFor(() => expect(canvas.getByTestId("transfer-form-submit")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("transfer-form-submit"));
 
-    await toastSays("BCA Operasional is archived — it is not one of the team's active accounts");
+    await toastSays("BCA Operasional is archived — pick another of the team's active accounts.");
+    await expect(screen.queryByText(/is archived — it is not one of the team.s active accounts/)).toBeNull();
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
     await expect(canvas.getByTestId("transfer-form")).toBeInTheDocument();
     await expect(() => transferWire(NEW_ID)).toThrow();

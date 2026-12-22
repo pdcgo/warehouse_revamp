@@ -67,6 +67,7 @@ func TestRestockCreate_AnotherTeamsProductIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("Melati restocking Sinar's product: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_product_not_owned")
 }
 
 func TestRestockCreate_AProductThatExistsNowhereIsRefused(t *testing.T) {
@@ -74,6 +75,7 @@ func TestRestockCreate_AProductThatExistsNowhereIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a product nobody owns: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_product_not_owned")
 }
 
 // An edit adding another team's product is refused the same way.
@@ -101,4 +103,5 @@ func TestRestockUpdate_AddingAnotherTeamsProductIsRefused(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an edit adding Sinar's product: err = %v, want InvalidArgument", err)
 	}
+	wantCase(t, err, "restock_product_not_owned")
 }

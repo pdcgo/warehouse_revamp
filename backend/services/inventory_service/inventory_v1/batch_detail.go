@@ -162,7 +162,7 @@ func (s *Service) BatchDetail(
 		Take(&r).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("batch not found"))
+		return nil, batchNotFound(errBatchMissing)
 	}
 
 	if err != nil {

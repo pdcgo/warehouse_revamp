@@ -54,14 +54,17 @@ func TestCustomShipmentPicked_OnlyTheShippingWarehouseOnlyWhileRequested(t *test
 
 	_, err := f.picked(otMelati, cs.GetId())
 	wantCode(t, err, connect.CodeNotFound, "picked by the owning team")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	_, err = f.picked(wtB, cs.GetId())
 	wantCode(t, err, connect.CodeNotFound, "picked by another warehouse")
+	wantCase(t, err, "custom_shipment_not_found")
 
 	f.mustPick(t, cs.GetId())
 
 	_, err = f.picked(wtA, cs.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "picked twice")
+	wantCase(t, err, "custom_shipment_wrong_status")
 
 	cancelled := f.mustCreate(t, csSample("k-2", csProduct(wtKaosPolos, 1)))
 
@@ -72,4 +75,5 @@ func TestCustomShipmentPicked_OnlyTheShippingWarehouseOnlyWhileRequested(t *test
 
 	_, err = f.picked(wtA, cancelled.GetId())
 	wantCode(t, err, connect.CodeFailedPrecondition, "picked once cancelled")
+	wantCase(t, err, "custom_shipment_wrong_status")
 }

@@ -2,7 +2,6 @@ package financial_account_v1
 
 import (
 	"context"
-	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -32,8 +31,7 @@ func (s *Service) FinancialAccountArchive(
 		}
 
 		if !san_money.IsZero(account.Balance) {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				fmt.Errorf("%s still holds %s — move it out first; an account is archived only at zero", account.Name, san_money.Text(account.Balance)))
+			return accountHoldsMoney(account.ID, account.Name, account.Balance)
 		}
 
 		return tx.Model(&m.FinancialAccount{}).

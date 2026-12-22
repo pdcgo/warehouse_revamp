@@ -14,17 +14,50 @@ import type { ConnectError } from "@connectrpc/connect";
 
 import { appRefusal } from "./app";
 import { categoryRefusal } from "./category";
+import { financialAccountRefusal } from "./financialAccount";
+import { inventoryRefusal } from "./inventory";
 import { productRefusal } from "./product";
 import { sellingRefusal } from "./selling";
 import { teamRefusal } from "./team";
 import { userRefusal } from "./user";
+import { financialReportRefusal } from "./financialReport";
+import { liabilityRefusal } from "./liability";
+import { expenseRefusal } from "./expense";
+import { settlementRefusal } from "./settlement";
+import { notificationRefusal } from "./notification";
+import { regionRefusal } from "./region";
+import { settlementImporterRefusal } from "./settlementImporter";
+import { supplierRefusal } from "./supplier";
+import { documentRefusal } from "./document";
+import { shipmentRefusal } from "./shipment";
+import { warehouseRefusal } from "./warehouse";
 
 /** One service's reader: the sentence for its typed refusal, or undefined when `err` carries none of its cases. */
 type Reader = (err: ConnectError) => string | undefined;
 
 // teamRefusal before userRefusal: a TeamCreate whose Owner user_service refused carries both wrappers, and team's
 // owner_refused says the user case as its reason.
-const READERS: Reader[] = [productRefusal, categoryRefusal, sellingRefusal, teamRefusal, userRefusal, appRefusal];
+const READERS: Reader[] = [
+  productRefusal,
+  categoryRefusal,
+  inventoryRefusal,
+  sellingRefusal,
+  teamRefusal,
+  userRefusal,
+  appRefusal,
+  financialAccountRefusal,
+  liabilityRefusal,
+  financialReportRefusal,
+  expenseRefusal,
+  settlementRefusal,
+  notificationRefusal,
+  regionRefusal,
+  settlementImporterRefusal,
+  supplierRefusal,
+  documentRefusal,
+  warehouseRefusal,
+  shipmentRefusal,
+];
 
 /** The sentence for the typed refusal `err` carries, or undefined when it carries none a reader knows. */
 export function typedRefusal(err: ConnectError): string | undefined {

@@ -91,6 +91,8 @@ func TestFinancialAccountIdentify_FillingInARecordedNumberPointsAtMoveIn(t *test
 		t.Fatalf("code = %v, want AlreadyExists", code)
 	}
 
+	wantRefusal(t, err, "account_recorded_move_in")
+
 	if !strings.Contains(err.Error(), "move the money into it") {
 		t.Fatalf("message = %q", err.Error())
 	}
@@ -139,6 +141,8 @@ func TestFinancialAccountIdentify_OnlyAnUnknownAccount(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
 		t.Fatalf("code = %v, want FailedPrecondition", code)
 	}
+
+	wantRefusal(t, err, "not_an_unknown_account")
 }
 
 // Tentukan Rekening names a REAL account — filling an unknown one in as type Lainnya again is refused, though New
@@ -156,6 +160,18 @@ func TestFinancialAccountIdentify_FillInIsNeverLainnyaAgain(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v, want InvalidArgument", code)
 	}
+
+	wantRefusal(t, err, "real_account_needed")
+
+	// Neither a fill-in nor an account to move into; the account moved into itself.
+	_, err = svc.FinancialAccountIdentify(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountIdentifyRequest{TeamId: teamA, AccountId: unknown}))
+	wantRefusal(t, err, "identify_target_missing")
+
+	_, err = svc.FinancialAccountIdentify(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountIdentifyRequest{
+		TeamId: teamA, AccountId: unknown,
+		Target: &financial_accountv1.FinancialAccountIdentifyRequest_MoveIntoAccountId{MoveIntoAccountId: unknown},
+	}))
+	wantRefusal(t, err, "move_into_real_account")
 }
 
 // bank-and-wallet-offer-other: Tentukan Rekening's fill-in offers the same lists, so an unknown account can become a
@@ -174,6 +190,8 @@ func TestFinancialAccountIdentify_FillInAsAnOtherBank(t *testing.T) {
 	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
 		t.Fatalf("Bank lain on a wallet: code = %v, want InvalidArgument", code)
 	}
+
+	wantRefusal(t, err, "other_provider_type")
 
 	got, err := identify(svc, unknown, &financial_accountv1.FinancialAccountIdentity{
 		Type:          financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT,

@@ -81,15 +81,17 @@ const customShipmentTagOrder = "(custom_shipment_tags.type = 'system') DESC, low
 func customShipmentTagErr(err error) error {
 	switch {
 	case errors.Is(err, errCustomShipmentTagMissing):
-		return connect.NewError(connect.CodeNotFound, errCustomShipmentTagMissing)
-	case errors.Is(err, errCustomShipmentTagNameEmpty), errors.Is(err, errCustomShipmentTagNotSystem):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return customShipmentTagNotFound(errCustomShipmentTagMissing)
+	case errors.Is(err, errCustomShipmentTagNameEmpty):
+		return customShipmentTagNameEmpty(err)
+	case errors.Is(err, errCustomShipmentTagNotSystem):
+		return customShipmentTagNotSystem(err)
 	case errors.Is(err, errCustomShipmentTagNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return customShipmentTagNameTaken(err)
 	case errors.Is(err, errCustomShipmentTagSystemAdmin):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, errCustomShipmentTagAppOwned):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return customShipmentTagAppOwned(err)
 	default:
 		return customShipmentErr(err)
 	}

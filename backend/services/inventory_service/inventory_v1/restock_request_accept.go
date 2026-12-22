@@ -485,7 +485,7 @@ func expiryDay(day string) (*time.Time, error) {
 
 	at, err := time.ParseInLocation("2006-01-02", day, jakarta)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %q", errRestockExpiryInvalid, day)
+		return nil, withFacts(fmt.Errorf("%w: %q", errRestockExpiryInvalid, day), &inventoryv1.RestockExpiryInvalidError{Expiry: day})
 	}
 
 	return &at, nil

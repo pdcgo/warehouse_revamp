@@ -4,8 +4,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-
-	"connectrpc.com/connect"
 )
 
 // THE CHANNEL'S BITESHIP CODE — the code Biteship knows a courier by (an-orders-tracking-is-read-through-biteship,
@@ -25,7 +23,7 @@ func checkBiteshipCode(raw string) (string, error) {
 	code := strings.TrimSpace(raw)
 
 	if !biteshipCodeShape.MatchString(code) {
-		return "", connect.NewError(connect.CodeInvalidArgument, errBiteshipCodeShape)
+		return "", biteshipCodeMalformed()
 	}
 
 	return code, nil

@@ -967,6 +967,7 @@ func TestOpnameAcceptance_25_SendBackGivesTheRecountBack(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("a third count after the send back: err = %v — want refused, one recount only", err)
 		}
+		wantCase(t, err, "opname_recount_used")
 	})
 }
 

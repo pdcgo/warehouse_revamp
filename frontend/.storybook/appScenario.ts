@@ -254,16 +254,22 @@ export const appScenario = {
   updates: [] as AppWriteAsk[],
   /** AppGet answers after this many ms — a story about what waits for it (Ubah's guide) sets it. */
   getLatencyMs: 0,
-  /** AppCreate / AppUpdate refuse the icon (INVALID_ARGUMENT), as the server does one that is not a confirmed app icon. */
-  refuseIcon: false,
+  /**
+   * AppCreate / AppUpdate refuse the icon, as the server does: `"not-confirmed"` INVALID_ARGUMENT (not a confirmed app
+   * icon), `"taken"` ALREADY_EXISTS (already another app's — the upload's fresh document posing as one an app holds).
+   */
+  refuseIcon: false as false | "not-confirmed" | "taken",
   /** Every AppList asked: the scoped team and the page. */
   listAsks: [] as { teamId: bigint; page: number; limit: number }[],
   /** Every AppVersionDownloadUrl asked — the version ids, in order. */
   downloadAsks: [] as bigint[],
   /** Every AppVersionCreate asked. */
   versionCreates: [] as { appId: bigint; version: string; note: string; documentId: string }[],
-  /** AppVersionCreate refuses the file (INVALID_ARGUMENT), as the server does a file that is not a confirmed app file. */
-  refuseFile: false,
+  /**
+   * AppVersionCreate refuses the file, as the server does: `"not-confirmed"` INVALID_ARGUMENT (not a confirmed app file),
+   * `"taken"` ALREADY_EXISTS (already another version's — a double submit).
+   */
+  refuseFile: false as false | "not-confirmed" | "taken",
   /** Who the stub records as a new version's uploader. */
   uploader: { userId: 1n, name: "Heri" },
 };
@@ -309,10 +315,10 @@ export function withVersions(appId: bigint, count: number) {
   };
 }
 
-/** A `beforeEach`: AppVersionCreate refuses every file. */
-export function refuseAppFiles() {
+/** A `beforeEach`: AppVersionCreate refuses every file — not confirmed (the default) or already another version's. */
+export function refuseAppFiles(how: "not-confirmed" | "taken" = "not-confirmed") {
   return () => {
-    appScenario.refuseFile = true;
+    appScenario.refuseFile = how;
   };
 }
 
@@ -331,9 +337,9 @@ export function slowAppGet(ms: number) {
   };
 }
 
-/** A `beforeEach`: AppCreate / AppUpdate refuse every icon. */
-export function refuseAppIcons() {
+/** A `beforeEach`: AppCreate / AppUpdate refuse every icon — not confirmed (the default) or already another app's. */
+export function refuseAppIcons(how: "not-confirmed" | "taken" = "not-confirmed") {
   return () => {
-    appScenario.refuseIcon = true;
+    appScenario.refuseIcon = how;
   };
 }

@@ -57,8 +57,8 @@ type StockPicker interface {
 	// NOTHING was taken — the pick is one transaction on the inventory side, across all lines. `lines`
 	// names each product once.
 	//
-	// A REFUSAL comes back as the take's own Connect error — its code and its OrderTransactionRefusal
-	// detail — and placeOrder hands it to the caller unchanged (takeError), so it must not be reshaped here.
+	// A REFUSAL comes back as the take's own Connect error — its code and its InventoryServiceError
+	// detail (order_transaction_refused) — and placeOrder hands it to the caller unchanged (takeError), so it must not be reshaped here.
 	//
 	// `key` is the ORDER'S OWN IDEMPOTENCY KEY K (the-frontend-mints-the-idempotency-key): the take is filed under it,
 	// once — a key already used is refused AlreadyExists with the KEY_USED detail — and Return names it to undo exactly
