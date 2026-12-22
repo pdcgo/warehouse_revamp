@@ -271,6 +271,19 @@ async function listTotal(page: Page, filter: Record<string, unknown>) {
   return Number(res.pageInfo?.totalItems ?? 0);
 }
 
+// A statistics card's count and the word after it — a-restock-pile-card-reads-count-then-badges: the count large, the
+// word (*transactions*) small after it, so the two are read apart (`-value`, `-unit`).
+async function expectPile(page: Page, testId: string, count: string, word: string) {
+  await expect(page.getByTestId(`${testId}-value`)).toHaveText(count);
+  await expect(page.getByTestId(`${testId}-unit`)).toHaveText(word);
+}
+
+// The two badges under a statistics card's count (a-restock-pile-card-reads-count-then-badges): the pieces, the value.
+async function expectPileBadges(page: Page, testId: string, units: string, amount: string) {
+  await expect(page.getByTestId(`${testId}-units`)).toHaveText(units);
+  await expect(page.getByTestId(`${testId}-amount`)).toHaveText(amount);
+}
+
 test.describe.configure({ mode: "serial" });
 
 test("Setup: a selling team, its warehouses, two paying accounts, three products, Sari, Gani and a monitor", async ({
@@ -453,15 +466,16 @@ test("Statistik: shut on a visit and nothing read; opened, the total and every s
   // Semua Status: the total, then one card per status, each led by its transactions.
   await expect(page.getByTestId("restock-summary-piles")).toBeVisible();
   expect(reads.length).toBeGreaterThanOrEqual(1);
-  await expect(page.getByTestId("restock-summary-total-value")).toHaveText("12 transactions");
-  // Under it, compact: the pieces ordered (24) and the value (Rp 200.000) — never the courier's charge at the door.
-  await expect(page.getByTestId("restock-summary-total")).toContainText("24 pcs · Rp 200rb");
-  await expect(page.getByTestId("restock-summary-pile-ongoing-value")).toHaveText("7 transactions");
-  await expect(page.getByTestId("restock-summary-pile-arrived-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-accepted-value")).toHaveText("2 transactions");
-  await expect(page.getByTestId("restock-summary-pile-lost-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-cancelled-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-accepted")).toContainText("9 pcs · Rp 92rb");
+  await expectPile(page, "restock-summary-total", "12", "transactions");
+  // Under it, compact: the pieces ordered (24) and the value (Rp 200.000) — never the courier's charge at the door —
+  // two badges now (a-restock-pile-card-reads-count-then-badges).
+  await expectPileBadges(page, "restock-summary-total", "24 pcs", "Rp 200rb");
+  await expectPile(page, "restock-summary-pile-ongoing", "7", "transactions");
+  await expectPile(page, "restock-summary-pile-arrived", "1", "transaction");
+  await expectPile(page, "restock-summary-pile-accepted", "2", "transactions");
+  await expectPile(page, "restock-summary-pile-lost", "1", "transaction");
+  await expectPile(page, "restock-summary-pile-cancelled", "1", "transaction");
+  await expectPileBadges(page, "restock-summary-pile-accepted", "9 pcs", "Rp 92rb");
 
   // A status tab: its six figures, whole. Diterima's pieces are those ORDERED (4 + 5), though C was counted in one short;
   // its products are P2 and P3; Ongkir COD is the warehouse's Rp 7.500, outside Nilai transaksi (goods + shipping).
@@ -518,12 +532,12 @@ test("Statistik: shut on a visit and nothing read; opened, the total and every s
   await expect(page.getByTestId("restock-summary-measure-value-value")).toHaveText("Rp 25.000");
 
   await page.getByTestId("restock-tab-all").click();
-  await expect(page.getByTestId("restock-summary-total-value")).toHaveText("3 transactions");
-  await expect(page.getByTestId("restock-summary-pile-ongoing-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-arrived-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-accepted-value")).toHaveText("1 transaction");
-  await expect(page.getByTestId("restock-summary-pile-lost-value")).toHaveText("0 transactions");
-  await expect(page.getByTestId("restock-summary-pile-cancelled-value")).toHaveText("0 transactions");
+  await expectPile(page, "restock-summary-total", "3", "transactions");
+  await expectPile(page, "restock-summary-pile-ongoing", "1", "transaction");
+  await expectPile(page, "restock-summary-pile-arrived", "1", "transaction");
+  await expectPile(page, "restock-summary-pile-accepted", "1", "transaction");
+  await expectPile(page, "restock-summary-pile-lost", "0", "transactions");
+  await expectPile(page, "restock-summary-pile-cancelled", "0", "transactions");
 });
 
 test("Statistik API: the exact figures, every filter counts what the list holds, and only the restocks the team raised", async ({
@@ -749,5 +763,5 @@ test("Monitor: the admin team reads the list and its statistics, and is offered 
 
   // The statistics are a read: they open for the monitor too.
   await page.getByTestId("restock-summary-toggle").click();
-  await expect(page.getByTestId("restock-summary-total-value")).toHaveText("12 transactions");
+  await expectPile(page, "restock-summary-total", "12", "transactions");
 });

@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+// What the generator refuses: a rate ranked above a minimum that names no sample.
+package bad.nosample.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "example.com/gen/bad/nosample/v1;nosamplev1";
+
+message RateMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/bad_rates"
+    supported_group_by: [GROUP_TYPE_SUMMARY]
+  };
+
+  double rate = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {
+      can_sort: true
+      rank_min_sample: 10
+    },
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
+  ];
+}

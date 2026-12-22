@@ -36,7 +36,8 @@
 //                                                           receivedCountScenario.ts plays the server's rules; the
 //                                                           detail serves corrected_from, missing_by_correction, the
 //                                                           money for the selling team only, the form's facts for the
-//                                                           receiving warehouse only, and count_corrections.
+//                                                           receiving warehouse only, and count_corrections; a list
+//                                                           row (accepted) its missing_by_correction alone (#479).
 //   a-restocks-notes-are-a-timeline-added-to-never-edited   NoteList: the restock's notes (restock_notes, 00068), newest
 //                                                           first, paged, read by either side (Detail's scope). NoteAdd:
 //                                                           one note, its SIDE from the team the call is scoped to,
@@ -277,6 +278,19 @@ export function restockCodPaidForStory(id: bigint, charge: number, acceptedAtUni
   row.warehouseAdditionalCost = charge;
   row.warehouseAdditionalCostNote = charge > 0 ? "Ongkos bongkar di gudang" : "";
   row.acceptedAtUnix = acceptedAtUnix;
+}
+
+/**
+ * For a story: the warehouse's note on restock `id`'s broken or missing units of `productId` — e.g. one longer than a
+ * detail page's badge shows (the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill).
+ */
+export function restockProblemNoteForStory(id: bigint, productId: bigint, type: RestockProblemType, note: string) {
+  const problem = rows
+    .find((r) => r.id === id)
+    ?.items.find((l) => l.productId === productId)
+    ?.problems.find((p) => p.type === type);
+  if (!problem) throw new Error(`no problem ${type} on product ${productId} of restock ${id} in the stub`);
+  problem.note = note;
 }
 
 /** For a story: who raised restock `id` — e.g. a former user, to show the list naming them (erase-keeps-the-row). */
@@ -524,7 +538,14 @@ function toWire(r: RestockFixture, withLogs: boolean, reader?: bigint) {
           ? listProblemCounts(l)
           : [],
       placements: withLogs ? l.placements : [],
-      ...(withLogs ? correctionFieldsOf("restock", r.id, l.id, withMoney, withFacts) : {}),
+      ...(withLogs
+        ? correctionFieldsOf("restock", r.id, l.id, withMoney, withFacts)
+        : // A LIST ROW carries a correction's net units alone, on an accepted restock (restock_request_list.go
+          // withRestockCorrectionCounts, backlog #479): no money, no corrected_from, no facts — the detail's.
+          {
+            missingByCorrection:
+              r.status === S.ACCEPTED ? correctionFieldsOf("restock", r.id, l.id, false, false).missingByCorrection : 0n,
+          }),
     };
   });
   const subtotal = r.items.reduce((s, l) => s + l.total, 0);
@@ -1276,9 +1297,13 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
       const raisedOrComing = r.requestingTeamId === req.teamId || r.warehouseId === req.teamId;
       if (types.includes(RestockRequestByIdsDataType.RESTOCK_REQUEST) && raisedOrComing) {
-        // As restock_request_by_ids.go builds it: the lines alone — no door rows at all (the labels read none).
+        // As restock_request_by_ids.go builds it: the lines alone — no door rows and no correction units (the labels read
+        // neither).
         const row = toWire(r, false, req.teamId);
-        add(id, { case: "restockRequest", value: { ...row, items: row.items.map((l) => ({ ...l, problems: [] })) } });
+        add(id, {
+          case: "restockRequest",
+          value: { ...row, items: row.items.map((l) => ({ ...l, problems: [], missingByCorrection: 0n })) },
+        });
       }
       if (types.includes(RestockRequestByIdsDataType.LABELS) && r.warehouseId === req.teamId && r.status === S.ACCEPTED) {
         add(id, { case: "labels", value: labelSetOf(r) });

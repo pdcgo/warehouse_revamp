@@ -551,6 +551,9 @@ erDiagram
         double      goods_cost         "the owner's goods_cost - sum of the lines' frozen total, a borrowed line WITH its markup; the warehouse fee's basis. Exact, never rounded; 0 = unknown, not free (cogs until 00027). A double since 00042"
         double      total_cost         "the owner's total_cost - goods_cost + warehouse_fee, frozen at create (00027). Unrounded, CHECK >= 0; back-filled with a NULL fee as 0"
         double      platform_total     "the owner's platform_total - what the buyer paid on the platform (marketplace_total until 00026). Required at placement since 00022, checked in code; 0 only before that. A double since 00041, frozen exact at placement"
+        double      income_sub_total   "the marketplace's income breakdown (00065) - its subtotal, Shopee's Subtotal Pesanan, the order's Harga jual once set. Kept from its draft at create (the draft row as its DELETE RETURNING read it). NULL = none - CHECK orders_income_breakdown_whole with the two below"
+        double      income_total       "what the marketplace says it will pay out (00065) - Shopee's ESCROW_AMOUNT. income_sub_total + the deductions' amounts = it, checked at the push. NULL with the other two"
+        jsonb       income_deductions  "the breakdown's lines (00065) - an array of name, code, signed amount in the marketplace's order. NULL with the other two, an empty array = a breakdown with no line"
         text        order_external_ref_id "the MARKETPLACE'S own id for this order, verbatim; '' = none. Indexed with team_id for the statement lookup (00014). NOT unique — a duplicate is warned by the order form, never refused (a-duplicate-ref-is-warned-not-refused)"
         text        idempotency_key     "UK - the key the submit that created it minted (00035). NOT NULL, UNIQUE. Older dev rows filled as order:id. The key its stock take is filed under"
         bigint      transaction_id      "the inventory transaction its stock take wrote (00036) - no FK, another service's id. NULL = none recorded, no backfill"
@@ -626,6 +629,9 @@ erDiagram
         text        buyer_username "the buyer's marketplace username (00021), trimmed — '' = none. Promote copies it. The customer and the address are its order_draft_addresses row since 00046. Searched with ILIKE through order_drafts_search_trgm_idx (00064)"
         bigint      shipment_channel_id "the courier as the app converted it or a person picked it (00044) - 0 = not known yet, allowed on a draft. Its own touched mark"
         double      platform_total "what the buyer paid on the platform, as pushed or typed (a double since 00041, kept as typed) (00022; marketplace_total until 00026). 0 allowed on a draft — Promote copies it, and refuses a 0"
+        double      income_sub_total  "the marketplace's income breakdown as the app last pushed it (00065) - its subtotal. Push writes the three whole, only when sent - never touched, OrderDraftUpdate does not take it. NULL = none - CHECK order_drafts_income_breakdown_whole with the two below"
+        double      income_total      "what the marketplace says it will pay out (00065) - subtotal + the deductions' amounts = it, else the push is refused. NULL with the other two"
+        jsonb       income_deductions "the lines (00065) - an array of name, code, signed amount in the marketplace's order. NULL with the other two. Create copies the three onto the order"
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
         text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique - searched with ILIKE through order_drafts_search_trgm_idx (00064)"
@@ -1155,6 +1161,23 @@ erDiagram
     draft that names a shop; one with no shop, or whose shop is gone, read `''`. The order form opened from the draft
     starts its Marketplace filter with it (the draft's shop's marketplace winning when they disagree). Not the order's:
     an order's marketplace is its shop's. No index: nothing reads drafts by it.
+- **The marketplace's income breakdown** *(00065, 2026-12-21)* — `income_sub_total`, `income_total` (`double
+  precision NULL`) and `income_deductions` (`jsonb NULL`) on BOTH `order_drafts` and `orders`: what the marketplace says
+  it will pay out for the order — its subtotal (Shopee's *Subtotal Pesanan*), each line it takes or adds as
+  `[{"name","code","amount"}]` in the marketplace's order (the amount SIGNED as given, exact), and the total
+  ([an-order-carries-its-marketplace-deductions](business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)).
+  - **All three NULL = no breakdown** — an order typed by hand, one from before `00065`, a file import, a marketplace not
+    read yet: today's behaviour, so nothing was backfilled. `CHECK <table>_income_breakdown_whole` keeps the three set
+    together; an empty array is a breakdown whose marketplace listed no line, never NULL.
+  - **Written** by `OrderDraftPush` only, whole, when the request sets `income_breakdown` (unset keeps the stored one),
+    after its check `sub_total + Σ amount = total` (`san_money.Equal` — a 4-place tolerance no CHECK can share); never a
+    touched field, and `OrderDraftUpdate` does not take it. `OrderCreate` with `order_draft_id` copies the three onto the
+    order from its draft's `DELETE … RETURNING`, in the order's transaction — the draft row as it stands when deleted.
+  - **Read** with the row (OrderDraftList / Detail, OrderList / Detail, Order Placed, `OrderSaleEventsOn`) — never
+    searched, filtered or joined, so the lines ride on the row rather than in a child table, and no index. Once set,
+    `income_sub_total` is the order's Harga jual
+    ([harga-jual-is-the-subtotal-when-the-order-has-its-deductions](business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions),
+    `Order.Sale()`).
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -2866,6 +2889,12 @@ erDiagram
   - Indexed on `(team_id, occurred_at DESC, id DESC)` — every screen and every total asks for one team's rows over a
     period — and on `adjusts_expense_id` where it is set, for an expense's net and the floor. Migration `00002` turned
     every row voided until then into its expense plus an adjustment of minus its amount.
+  - **`expense_records_team_expense_idx`** (`00010`, #460) on `(team_id, (CASE WHEN adjusts_expense_id > 0 THEN
+    adjusts_expense_id ELSE id END))` — the EXPENSE a row belongs to (`expenseOfRow` in `expense_v1/expense_list.go`):
+    Biaya's note search brings an expense and its corrections together by matching on it, and the index turns an
+    all-time search's semi join into one lookup per row (540–580 → 145 ms at 548 000 rows, `TestPerf_ExpenseListShape`;
+    its writers within noise). A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking));
+    the expression must stay the query's byte for byte or the planner stops using it.
 - **`expense_metric_daily_reports`** (`00006`, 2026-11-06) — the Analytic expense metrics, *Ads expense* `metrics/ads` and
   *Expenses* `metrics/expenses`, served by `ExpenseAnalyticService`
   ([expense-has-ads-and-expenses](business/analytic/rpc_provide_decision.md#expense-has-ads-and-expenses),
@@ -2981,6 +3010,9 @@ erDiagram
         timestamptz created_at
         timestamptz confirmed_at     "NULL until confirmed; SURVIVES a reversal. STAYS NULL on a reject"
         timestamptz updated_at
+        bigint      decided_by       "who decided it - accept, reject or cancel, 0 while waiting (00016)"
+        boolean     decided_is_override "the decider was Root or the Administrator, not a member of their side (00016)"
+        timestamptz decided_at       "when it was decided, NULL while waiting or decided before 00016 unless accepted"
     }
 
     liability_terms_logs {
@@ -3033,6 +3065,13 @@ erDiagram
     (`LiabilityDaily`, `team_id = ? AND created_at` in a Jakarta window, at a day, month or year grain); the pair index
     cannot narrow by time. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
     a month's read 22.6 → 2.5 ms at 575 000 legs ([audit](../audits/services/liability_service/performances/LiabilityDaily.md)).
+  - **`liability_logs_pair_covering_idx (team_id, counterparty_id, id DESC) INCLUDE (created_at, balance_after)`**
+    (`00018`) — the position probe's index: a pair's position at a moment is its last leg (by id) before it
+    (`LiabilityPositionAsOf`, every Hutang & Piutang figure). On the pair index the probe fetched each newer leg's heap
+    row to test its `created_at`; with the two columns included it walks the index alone (an index-only scan, once
+    autovacuum has set the visibility map). The pair index stays. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    the root team's headline 2.9 s → 0.18 s at 1 096 000 legs, every writer within noise
+    ([audit](../audits/services/liability_service/performances/MetricData.md)).
 - **The override stamps** (`00013`, beside `liability_terms_logs.override` from `00008`) — each actor column says
   whether that actor was Root or the Administrator inside a team they hold no role in
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).
@@ -3144,7 +3183,21 @@ erDiagram
     `confirmed_at` / `confirmed_by` SURVIVE a reversal: when it was agreed, and by whom, are facts.
   - **`liability_payments_awaiting_idx` is the badge query** — `(creditor_team_id, status, id DESC)`, the
     creditor's inbox of what is waiting on them. A payment nobody notices is a debt that stays open for
-    no reason.
+    no reason. It also serves the RECEIVED side of the payment list's status tabs.
+  - **`liability_payments_payer_status_idx (payer_team_id, status, id DESC)`** (`00017`) — its mirror for the PAID side:
+    *Pembayaran Saya*'s status tabs (`LiabilityPaymentListFilter.status`,
+    [each-payment-tab-splits-by-status](technical/frontend/liability_list_decision.md#each-payment-tab-splits-by-status)).
+    A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    Ditolak 25.2 → 2.1 ms, Dibatalkan 23.6 → 2.5 ms at 200 000 payments, every writer within noise
+    ([audit](../audits/services/liability_service/performances/LiabilityPaymentList.md)).
+  - **`decided_by` / `decided_is_override` / `decided_at` — who decided the claim, and when** (`00016`,
+    [a-payment-opens-in-a-popup](technical/frontend/liability_list_decision.md#a-payment-opens-in-a-popup)): EVERY
+    decision stamps them — the creditor's accept or reject, the payer's cancel — in the same UPDATE as the status, so the
+    row lock that settles two racing acts settles the stamp with them (`payment_decided_race_test.go`); the status says
+    which act it was. `confirmed_*` stay the ACCEPTANCE's alone — an accept fills both sets, a reject or a cancel only
+    these. `00016` backfilled the `confirmed` rows from their acceptance's stamp; a payment rejected or cancelled before
+    it reads `0` / `false` / `NULL` — who and when were never recorded, so they are not guessed (the popup shows its
+    outcome without a name).
   - ⚠ **Confirm locks the row `FOR UPDATE`.** It is a check-then-act on money, and two managers clicking
     Confirm in the same second is ordinary here — without the lock both reads see `recorded`, both post,
     and the debt is paid off twice. Proven against a real Postgres in `payment_confirm_race_test.go`
@@ -3195,11 +3248,11 @@ erDiagram
     bigint actor_id "the human accountable, even on machine rows"
     boolean is_override "posted by Root or the Administrator, not a member (00007). An order event's row takes the event's actor_is_override"
     bigint user_id "who the per-user report counts it for, when not the actor — an imported shop row's primary CS (00006). 0 otherwise"
-    text source_type "importer, manual or order"
-    text settlement_type "one of thirteen"
+    text source_type "importer, manual, order, extension, or order_create_deduction since #497"
+    text settlement_type "one of fourteen - deduction since #497"
     double change "signed. POSITIVE IS MONEY TOWARD US. Exact as posted, never rounded (00010)"
     double order_balance "the ORDER's running position after this row - the gap in the profit. NULL on a shop row (00014, was balance)"
-    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total and its cancel carry it unchanged (00014)"
+    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total, its cancel and the order create deductions carry it unchanged (00014, #497)"
     text unique_id "caller-generated. UNIQUE across the whole log"
     date occurred_on "the Jakarta day the money belongs to"
     date posted_on "the Jakarta day we learned it — CURRENT_DATE on a session pinned to Asia/Jakarta (00009)"
@@ -3211,6 +3264,7 @@ erDiagram
   order_settlements {
     bigint order_id PK "the row a writer LOCKS"
     double initial_total "the LIVE sale, stored POSITIVE. 0 means NOT RECORDED"
+    double deduction_total "the LIVE create deductions in the marketplace sign - 0 without a breakdown (00016)"
     double last_balance "the current position"
     bigint team_id
     bigint shop_id
@@ -3279,15 +3333,26 @@ rows got an account too.
 | --- | --- |
 | `settlement_logs.change` | **positive is money toward us** — so `initial_total` is NEGATIVE (the platform owes us the sale) and `fund` is POSITIVE |
 | `order_settlements.initial_total` | the sale as a **person** says it, **POSITIVE** |
+| `order_settlements.deduction_total` | the order's create deductions as the **marketplace** states them — *Biaya Platform* −8.000 is −8.000 here, +8.000 on its row (`00016`) |
 | where they meet | the projection, and nowhere else — no screen negates by hand |
 
-Both state figures are recomputable from the log alone, which is what makes the ledger auditable:
+Every state figure is recomputable from the log alone, which is what makes the ledger auditable:
 
 ```
-order  last_balance  =  SUM(change) over the order's rows
-order  initial_total = −SUM(change) over { initial_total, initial_total_cancel }
-shop   last_balance  =  SUM(change) over the shop's rows but { initial_total, initial_total_cancel }
+order  last_balance    =  SUM(change) over the order's rows
+order  initial_total   = −SUM(change) over { initial_total, initial_total_cancel }
+order  deduction_total = −SUM(change) over { deduction }                                (00016)
+shop   last_balance    =  SUM(change) over the shop's rows but the estimate
+                          { initial_total, initial_total_cancel, deduction }
+
+what reached the order = last_balance + initial_total + deduction_total
 ```
+
+⚠ **What reached the order leaves the create deductions out** (`00016`,
+[an-order-carries-its-marketplace-deductions](business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions)):
+a deduction is part of the estimate — it moves `last_balance` and never `initial_total` — so `last_balance + initial_total`
+alone would count it as received (Dana cair 88.000 read as 100.000). `00016` added the column and filled it from the
+log; the post keeps it, and the cancel's opposite rows bring it back to 0.
 
 The second line is why a **cancel needs no special case**: its `change` is the exact opposite of the
 sale's, so the running sum returns to zero on its own.
@@ -3328,6 +3393,7 @@ erDiagram
     double initial_total "one column per settlement_type, the log's sign"
     double fund "and eleven more tracked movements"
     double withdrawal "one of the five of 00006 — counts in the position like every column"
+    double deduction "the order create deductions (00015) — part of the estimate, in the position"
     double change "the day's net movement"
     double open_balance "STORED carry — the position before the day"
     double close_balance "the position after it"
@@ -3377,7 +3443,7 @@ erDiagram
 
 | | |
 | --- | --- |
-| **the tracked columns** | `initial_total`, `initial_total_cancel`, `other`, `fund`, `external_ads_fee`, `affiliate_fee`, `marketplace_adjustment`, `system_adjustment`, and since `00006` `withdrawal`, `shipment_adjustment`, `logistic_reimbursement`, `platform_reimbursement`, `marketplace_program` — the settlement_type TEXT is the column name — plus `change`. ⚠ **Widened WITH `SettlementPost`, never after**: the fold refuses a type it has no column for |
+| **the tracked columns** | `initial_total`, `initial_total_cancel`, `other`, `fund`, `external_ads_fee`, `affiliate_fee`, `marketplace_adjustment`, `system_adjustment`, and since `00006` `withdrawal`, `shipment_adjustment`, `logistic_reimbursement`, `platform_reimbursement`, `marketplace_program`, and since `00015` `deduction` (the order create deductions, part of the estimate — not a field of SettlementTypeMetric, so out of `received`) — the settlement_type TEXT is the column name — plus `change`. ⚠ **Widened WITH `SettlementPost`, never after**: the fold refuses a type it has no column for |
 | **`withdrawal` is in the position** | summed into `change` and the carry like every column ([withdrawal-counts-in-the-position](business/settlement/context_decision.md#withdrawal-counts-in-the-position)) — so `close_balance` is the shortfall PLUS what was withdrawn, and the report calls it *Position to date* |
 | **who a shop row counts for** | the user grain folds an order row for its creator, and a shop row for its `settlement_logs.user_id` when set — an imported shop row's primary CS, carried on the event — else for its actor ([settlement-asks-the-shop-for-its-primary-cs](business/settlement/settlement_importer_decision.md#settlement-asks-the-shop-for-its-primary-cs)) |
 | **the carry** | `open(D) = Σ change before D`, `close(D) = Σ change up to D` ([the-carry-materialises-the-day-boundary-position](business/settlement/context_decision.md#the-carry-materialises-the-day-boundary-position)). Maintained by increment: a late event shifts every later day |

@@ -225,6 +225,43 @@ func TestPostEntry_TheBalanceIsRecomputableFromTheEntries(t *testing.T) {
 	}
 }
 
+// EACH LEG CARRIES ITS OWN SIDE'S BALANCE, whichever row the posting locked first. PostEntry moves the pair's two
+// rows smaller team id first (#511) and writes the entries after, so each entry must be handed the balance of ITS
+// side — both ways round: the selling team (2) owing the warehouse (900) takes the debtor's row first, the warehouse
+// owing the selling team takes the creditor's.
+func TestPostEntry_EachLegCarriesItsOwnSidesBalance(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := liability_v1.NewService(db, nil, nil, nil)
+
+	for i, p := range []liability_v1.Posting{
+		codFee(15000, 300),
+		{DebtorTeamID: warehouse, CreditorTeamID: selling, Amount: 4000, SourceType: liability_v1.SourceTypeBrokenGood, SourceID: 301},
+	} {
+		groupID, err := post(t, svc, db, p)
+		if err != nil {
+			t.Fatalf("posting %d: %v", i, err)
+		}
+
+		var legs []liability_service_models.LiabilityLog
+
+		err = db.Where("group_id = ?", groupID).Order("id").Find(&legs).Error
+		if err != nil {
+			t.Fatalf("read legs: %v", err)
+		}
+
+		if len(legs) != 2 || legs[0].TeamID != p.CreditorTeamID {
+			t.Fatalf("posting %d: legs %+v — want two, the creditor's first", i, legs)
+		}
+
+		for _, leg := range legs {
+			if side := balanceOf(t, db, leg.TeamID, leg.CounterpartyID); leg.BalanceAfter != side {
+				t.Fatalf("posting %d: the leg of %d → %d says balance_after %v, its side holds %v",
+					i, leg.TeamID, leg.CounterpartyID, leg.BalanceAfter, side)
+			}
+		}
+	}
+}
+
 // AGEING. The clock starts as the balance leaves zero, survives further debt, and is cleared only
 // when the pair is square — which is what makes "oldest unsettled 47 days" mean anything.
 func TestPostEntry_TheAgeingClockStartsAndStops(t *testing.T) {

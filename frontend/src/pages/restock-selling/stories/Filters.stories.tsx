@@ -10,6 +10,7 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { RestockActorRole, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, loaded } from "./kit";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 
 // RESTOCK SELLING — the tabs, the search and the filters — in the URL, the empty hint, and the parts marked. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
@@ -92,7 +93,8 @@ export const NothingMatchesClearsTheFilters: Story = {
     await canvas.findByTestId("restock-row-501", {}, { timeout: 4000 });
     await expect(canvas.getByTestId("restock-search")).toHaveValue("");
     await expect(canvas.getByTestId("restock-tab-ongoing")).toHaveAttribute("aria-selected", "true");
-    await expect(canvas.queryByTestId("restock-filter-clear")).toBeNull();
+    // The strip's Reset stays where it is, disabled while nothing narrows (a-list-search-fills-the-strip-and-reset-ends-it).
+    await expect(canvas.getByTestId("restock-filter-clear")).toBeDisabled();
   },
 };
 
@@ -341,5 +343,21 @@ export const ThePeopleAreNamedOnce: Story = {
     await expect(
       (userClient.userByIDs as unknown as { mock: { calls: unknown[] } }).mock.calls,
     ).toHaveLength(1);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "restock-search",
+      strip: "restock-filter",
+      word: "orde",
+      reads: [[restockClient, "restockRequestList"]],
+    });
   },
 };

@@ -17,14 +17,17 @@ import (
 // set — still only `IDs`, never the rest of the catalogue. `TagIDs` keeps those carrying ANY of the product tags (the
 // warehouse's Products list's Tag filter, the-team-code-and-product-tags-prototype-is-accepted); `WithTags` fills each
 // row's tags — the warehouse's list asks for them (products-have-their-own-tag-list, its 🔄 *who sees*: every warehouse
-// holding the product), the picker does not.
+// holding the product), the picker does not. `OwnerTeamID` keeps those the selling team owns (`products.team_id` — the
+// warehouse's Products list's owner-team filter, the-warehouse-product-pages-take-the-selling-shape); 0 = every team's.
+// Every narrowing at once (AND).
 type ProductSearchAmong struct {
-	IDs      []uint64
-	Q        string
-	TagIDs   []uint64
-	WithTags bool
-	Offset   int
-	Limit    int
+	IDs         []uint64
+	Q           string
+	TagIDs      []uint64
+	OwnerTeamID uint64
+	WithTags    bool
+	Offset      int
+	Limit       int
 }
 
 // SearchAmong answers a warehouse's product picker (a-warehouse-picks-only-what-it-has-held) and its Stock screen
@@ -52,24 +55,11 @@ func (s *Service) SearchAmong(
 	ctx context.Context,
 	search ProductSearchAmong,
 ) ([]*productv1.ProductRowItem, int64, error) {
-	q := strings.TrimSpace(search.Q)
 	if len(search.IDs) == 0 || search.Limit <= 0 {
 		return nil, 0, nil
 	}
 
-	query := s.db.
-		WithContext(ctx).
-		Model(&product_service_models.Product{}).
-		Where("id = ANY(CAST(? AS bigint[]))", idArray(search.IDs))
-
-	// No term: the whole set, listed. A term: those of it whose name or code holds it, or which carried it as a former code
-	// (productTermClause, backlog #152).
-	if q != "" {
-		query = productTermClause(query, q)
-	}
-
-	// The Tag filter, inside the same statement as the window and its count — the total counts the narrowed set.
-	query = tagFilterClause(query, search.TagIDs)
+	query := searchAmongScope(s.db.WithContext(ctx), search)
 
 	var found []searchAmongRow
 
@@ -115,6 +105,53 @@ func (s *Service) SearchAmong(
 	}
 
 	return rows, total, nil
+}
+
+// SearchAmongIDs is EVERY match of a search among a known set — no window, no order, no row but its id: what the
+// warehouse's Products list sums its summary cards over (the-warehouse-product-pages-take-the-selling-shape — the totals
+// over the whole narrowed list, never the page). The same narrowing as SearchAmong's page (searchAmongScope), so the cards
+// and the list's total can never count two different lists. `Offset`, `Limit` and `WithTags` are ignored.
+func (s *Service) SearchAmongIDs(ctx context.Context, search ProductSearchAmong) ([]uint64, error) {
+	if len(search.IDs) == 0 {
+		return nil, nil
+	}
+
+	var ids []uint64
+
+	err := searchAmongScope(s.db.WithContext(ctx), search).
+		Pluck("products.id", &ids).
+		Error
+	if err != nil {
+		return nil, err
+	}
+
+	return ids, nil
+}
+
+// searchAmongScope is a search's narrowing among a known set, written ONCE: the given ids (one array parameter), the term
+// (productTermClause — name or code anywhere, or a former code whole; none lists the whole set), the Tag filter (ANY of),
+// and the owner team — every one at once. SearchAmong pages it; SearchAmongIDs reads all of it.
+func searchAmongScope(db *gorm.DB, search ProductSearchAmong) *gorm.DB {
+	query := db.
+		Model(&product_service_models.Product{}).
+		Where("products.id = ANY(CAST(? AS bigint[]))", idArray(search.IDs))
+
+	// No term: the whole set, listed. A term: those of it whose name or code holds it, or which carried it as a former code
+	// (productTermClause, backlog #152).
+	q := strings.TrimSpace(search.Q)
+	if q != "" {
+		query = productTermClause(query, q)
+	}
+
+	// The Tag filter, inside the same statement as the window and its count — the total counts the narrowed set.
+	query = tagFilterClause(query, search.TagIDs)
+
+	// The owner-team filter, the same way: a held product of that selling team only.
+	if search.OwnerTeamID > 0 {
+		query = query.Where("products.team_id = ?", search.OwnerTeamID)
+	}
+
+	return query
 }
 
 // searchAmongRow is a product row and the count of every match beside it.

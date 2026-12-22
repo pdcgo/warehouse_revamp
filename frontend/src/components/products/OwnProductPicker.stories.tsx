@@ -5,6 +5,7 @@ import { Button, Text } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
+import { stockAtWarehouses } from "../../features/products/ownerStockStory";
 import { OwnProductPicker, description } from "./OwnProductPicker";
 import type { PickedProduct } from "./ProductSelect";
 
@@ -112,19 +113,26 @@ export const ZeroIsPrintedRatherThanLeftBlank: Story = {
   },
 };
 
-// …and the other half: with no warehouse named, READY was never read, so it is "—" rather than a
-// fabricated 0. ONGOING is unaffected — it is totalled across EVERY warehouse, so it has an answer
-// whether or not a destination has been chosen.
-export const ReadyIsUnknownWithoutAWarehouse: Story = {
+// …and with no warehouse named, READY is EVERY warehouse together — what the team owns at all of them (owner,
+// 2026-12-01: acceptance inventory/restock.md § ready stock) — never "—". It comes from the same every-warehouse read
+// as ONGOING, so it costs no call of its own; a product with stock nowhere reads 0, none rather than unknown.
+export const ReadyIsEveryWarehouseWithoutOne: Story = {
   args: { stockWarehouseId: undefined },
+  beforeEach: () =>
+    stockAtWarehouses({
+      [products[1]!.id.toString()]: { team: teams[0]!.id, at: { "11": 3n, "14": 2n } },
+      [products[0]!.id.toString()]: { team: teams[0]!.id, at: {} },
+    }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await userEvent.click(canvas.getByTestId("product-picker-trigger"));
 
     await waitFor(async () => {
-      await expect(screen.getByTestId(`product-picker-ready-${products[1]!.id}`)).toHaveTextContent("—");
+      // Gudang Pusat's 3 and Gudang Cabang's 2.
+      await expect(screen.getByTestId(`product-picker-ready-${products[1]!.id}`)).toHaveTextContent(/^5$/);
       await expect(screen.getByTestId(`product-picker-ongoing-${products[1]!.id}`)).toHaveTextContent("6");
+      await expect(screen.getByTestId(`product-picker-ready-${products[0]!.id}`)).toHaveTextContent(/^0$/);
     });
   },
 };

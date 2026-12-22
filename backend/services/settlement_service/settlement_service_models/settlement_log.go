@@ -55,7 +55,8 @@ type SettlementLog struct {
 	OrderBalance *float64
 
 	// ShopBalance is the SHOP's running total after this row, over EVERY row of the shop — order rows and shop entries
-	// alike — LEAVING OUT THE ESTIMATE (`initial_total` and `initial_total_cancel`): the flow of money in the shop. An
+	// alike — LEAVING OUT THE ESTIMATE (`initial_total`, `initial_total_cancel` and the order's create deductions,
+	// `deduction`): the flow of money in the shop. An
 	// estimate row carries the previous value unchanged. Starts at 0 at the shop's first row (no opening balance).
 	ShopBalance float64
 

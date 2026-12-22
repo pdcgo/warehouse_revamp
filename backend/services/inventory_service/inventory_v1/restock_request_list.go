@@ -39,7 +39,8 @@ func (s *Service) RestockRequestList(
 		// Items only — NOT their placements or damage (#154). The list shows product names; loading
 		// every line's shelves for twenty requests would be weight nobody renders. A caller that needs
 		// them opens the request, where RestockRequestDetail loads them. What the rows DO draw of the
-		// damage — each line's missing and broken units — comes as counts below (withRestockProblemCounts).
+		// damage — each line's missing and broken units — comes as counts below (withRestockProblemCounts, and what a
+		// Koreksi Jumlah Terima took out since, withRestockCorrectionCounts).
 		Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("id ASC") }).
 		Order("id DESC").
 		Offset(pageOffset(page)).
@@ -78,6 +79,14 @@ func (s *Service) RestockRequestList(
 	// N · rusak N*; a-restock-problem-is-a-system-tag: *the problem list is the restock listed with missing and broken
 	// count*) — the page's, in ONE grouped statement.
 	err = withRestockProblemCounts(s.db.WithContext(ctx), rrs, out)
+	if err != nil {
+		return nil, restockErr(err)
+	}
+
+	// WHAT A KOREKSI JUMLAH TERIMA TOOK OUT SINCE, AS UNITS (a-wrong-stock-in-is-a-received-count-correction: *the
+	// restock's existing Kurang word, marked (koreksi)*; restock.md given 86, *missing items shown on its row*) — the
+	// lists add it to the door's missing under the one *kurang N*; the page's, in ONE grouped statement.
+	err = restockListCorrectionCounts(s.db.WithContext(ctx), rrs, out)
 	if err != nil {
 		return nil, restockErr(err)
 	}
@@ -222,6 +231,72 @@ func withRestockProblemCounts(db *gorm.DB, rows []inventory_service_models.Resto
 			Type:  restockProblemTypeFromText(c.ProblemType),
 			Count: c.Count,
 		})
+	}
+
+	return nil
+}
+
+// restockListCorrectionCounts is withRestockCorrectionCounts — a var so the perf probe times the list with and without it
+// on one seed (export_test.go WithoutRestockListCorrectionCounts).
+var restockListCorrectionCounts = withRestockCorrectionCounts
+
+// withRestockCorrectionCounts fills each line's `missing_by_correction` on a page of list rows — the net units the
+// Koreksi Jumlah Terima corrections took out of the line since the accept (negative when more went back in), which the
+// lists add to the door's missing units under the one *kurang N* (features/restock/summary.ts missingQuantity;
+// a-wrong-stock-in-is-a-received-count-correction: *the restock's existing Kurang word, marked (koreksi)*). Units only,
+// as the door's counts above: no `missing_by_correction_total` (a list row is read by both sides, and
+// a-warehouse-sees-no-seller-money), no `corrected_from`, no history rows, no form facts — those are the detail's
+// (restockCountCorrections).
+//
+// ONE grouped statement over the page's ACCEPTED restocks — a correction is refused on any other status, so a page with
+// none accepted asks nothing — served by `restock_count_corrections_restock_idx` (restock_id, id). Keyed by the line's
+// id, which no other restock's line shares.
+func withRestockCorrectionCounts(db *gorm.DB, rows []inventory_service_models.Restock, wire []*inventoryv1.RestockRequest) error {
+	ids := make([]uint64, 0, len(rows))
+	for i := range rows {
+		if rows[i].Status == restockStatusAccepted {
+			ids = append(ids, rows[i].ID)
+		}
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	var nets []struct {
+		RestockItemID uint64
+		UnitsOut      int64
+	}
+
+	err := db.
+		Model(&inventory_service_models.RestockCountCorrection{}).
+		Select("restock_item_id, SUM(units_out) AS units_out").
+		Where("restock_id IN ?", ids).
+		Group("restock_item_id").
+		Scan(&nets).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if len(nets) == 0 {
+		return nil
+	}
+
+	byItem := make(map[uint64]*inventoryv1.RestockRequestItem)
+	for _, r := range wire {
+		for _, item := range r.GetItems() {
+			byItem[item.GetId()] = item
+		}
+	}
+
+	for _, n := range nets {
+		item := byItem[n.RestockItemID]
+		if item == nil {
+			continue
+		}
+
+		item.MissingByCorrection = n.UnitsOut
 	}
 
 	return nil

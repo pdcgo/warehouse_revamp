@@ -13,7 +13,8 @@ import "time"
 //
 // Like OrderSettlement it is a PROJECTION and recomputable from the log alone:
 //
-//	LastBalance = SUM(Change) over every row with ShopID = this, but the estimate (initial_total, initial_total_cancel)
+//	LastBalance = SUM(Change) over every row with ShopID = this, but the estimate (initial_total, initial_total_cancel,
+//	deduction)
 type ShopSettlement struct {
 	// ⚠ THE SHOP IS THE KEY — one column, so the row is lockable by a single value. A shop belongs to
 	// one team, so TeamID rides along denormalised rather than joining the key.

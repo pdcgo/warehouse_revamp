@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { archiveAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { pickTeam } from "../../../../.storybook/pageStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { BERAS, CAHAYA, CAHAYA_STORE, type Canvas, EditOngoing, FORM_META, connectSupplier, loaded, pickProducts } from "./kit";
 
 // RESTOCK FORM — the money column — the checks in the form's order, the one line over Buat Restok, the totals, the
@@ -57,7 +58,9 @@ export const TheChecksRunProductsWarehouseAccountResi: Story = {
     // The count starts at 1; the TOTAL must be typed (the-count-and-total-are-required).
     await first("total");
     await expect(canvas.getByTestId("restock-total-required-0")).toBeVisible();
-    await userEvent.type(canvas.getByTestId("restock-total-price-0"), "650000", { delay: 20 });
+    // The total and the resi in one input event each (`fillIn`, #482): every typed key drew the form again, and the
+    // two together held this story at its 15 s on a busy run.
+    await fillIn(canvas.getByTestId("restock-total-price-0"), "650000");
     await first("warehouse");
 
     await pickTeam(canvas.getByTestId("restock-warehouse"), "WH-01");
@@ -73,7 +76,7 @@ export const TheChecksRunProductsWarehouseAccountResi: Story = {
     await expect(button).toBeDisabled();
 
     // A resi no restock holds — asked first, so Buat waits for the answer.
-    await userEvent.type(canvas.getByTestId("restock-receipt"), "JNE7000000001", { delay: 20 });
+    await fillIn(canvas.getByTestId("restock-receipt"), "JNE7000000001");
     await first("receiptChecking");
     await expect(button).toBeDisabled();
 
@@ -100,11 +103,12 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await pickProducts(canvas, [BERAS]);
     await userEvent.click(canvas.getByTestId("restock-line-0-picker-trigger"));
     await connectSupplier("restock-line-0-picker", "Cahaya", CAHAYA.id, CAHAYA_STORE);
-    await userEvent.type(canvas.getByTestId("restock-total-price-0"), "650000", { delay: 20 });
+    // In one input event each (`fillIn`, #482), as above.
+    await fillIn(canvas.getByTestId("restock-total-price-0"), "650000");
     await pickTeam(canvas.getByTestId("restock-warehouse"), "WH-01");
     await pickAccount(canvas, BCA_OPS);
     await pickCourier(canvas, "jne");
-    await userEvent.type(canvas.getByTestId("restock-receipt"), "JNE7000000002", { delay: 20 });
+    await fillIn(canvas.getByTestId("restock-receipt"), "JNE7000000002");
     await waitFor(() => expect(button).toBeEnabled(), { timeout: 4000 });
 
     archiveAccountForStory(BCA_OPS);
@@ -132,11 +136,9 @@ export const TotalsAreGoodsPlusShippingOnly: Story = {
     await expect(canvas.getByTestId("restock-summary-total")).toHaveTextContent("Rp 2.080.000");
 
     const total = canvas.getByTestId("restock-total-price-2");
-    await userEvent.clear(total);
-    await userEvent.type(total, "500000", { delay: 20 });
+    await fillIn(total, "500000");
     const shipping = canvas.getByTestId("restock-shipping-cost");
-    await userEvent.clear(shipping);
-    await userEvent.type(shipping, "25000", { delay: 20 });
+    await fillIn(shipping, "25000");
 
     await waitFor(() => expect(canvas.getByTestId("restock-summary-total")).toHaveTextContent("Rp 2.135.000"));
     await expect(canvas.getByTestId("restock-summary-products")).toHaveTextContent("Rp 2.110.000");

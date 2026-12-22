@@ -5,6 +5,7 @@ import { Button } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { teamClient, warehouseInfoClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
 import { TeamUpdateResponseSchema } from "../../gen/warehouse/team/v1/team_pb";
@@ -133,12 +134,6 @@ async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** A controlled field typed from empty — slowly enough that no keystroke is dropped. */
-async function retype(field: HTMLElement, text: string) {
-  await userEvent.clear(field);
-  await userEvent.type(field, text, { delay: 30 });
-}
-
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
 /**
@@ -188,8 +183,8 @@ export const ARereadKeepsWhatWasTyped: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await retype(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
-    await retype(canvas.getByTestId("warehouse-edit-location"), "Jl. Baru 7");
+    await fillIn(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
+    await fillIn(canvas.getByTestId("warehouse-edit-location"), "Jl. Baru 7");
 
     await userEvent.click(canvas.getByTestId("story-reread"));
     // The re-read landed: both reads answered again, and the list shows the closure the second answer carries.
@@ -210,7 +205,7 @@ export const ASaveAsksNothingMoreHere: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await retype(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
+    await fillIn(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
     await userEvent.click(canvas.getByTestId("warehouse-edit-save"));
 
     await waitFor(() => expect(canvas.getByTestId("at-team-detail")).toBeVisible(), { timeout: 5000 });
@@ -230,7 +225,7 @@ export const AClosureDeletedLeavesTheList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await retype(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
+    await fillIn(canvas.getByTestId("warehouse-edit-name"), "Gudang Utama");
     await userEvent.click(canvas.getByTestId("warehouse-closure-delete-1"));
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeVisible(), { timeout: 5000 });
     await userEvent.click(screen.getByTestId("confirm-action"));

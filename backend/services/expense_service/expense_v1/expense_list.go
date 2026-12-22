@@ -2,6 +2,7 @@ package expense_v1
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -61,9 +62,13 @@ func (s *Service) ExpenseList(
 
 	items, ids := expenseListItems(rows, adjusted, req.Msg.GetDataRequest())
 
-	totals, err := s.totals(ctx, req.Msg)
-	if err != nil {
-		return nil, err
+	// The card strip's figures — none while a phone's statistics are shut or the export walks the pages (skip_totals).
+	var totals *expensev1.ExpenseTotals
+	if !req.Msg.GetSkipTotals() {
+		totals, err = s.stripTotals(ctx, req.Msg)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return connect.NewResponse(&expensev1.ExpenseListResponse{
@@ -176,11 +181,79 @@ func expenseListItems(
 	return items, ids
 }
 
-// filtered builds the WHERE every read here shares.
+// filtered builds the WHERE the LIST reads — every filter, the group and the type (Jenis) included.
 //
 // One place, because the LIST and the TOTALS must agree about what the period contains. Two copies of
 // a date range is how a total starts describing a different set of rows than the table under it.
 func (s *Service) filtered(ctx context.Context, msg *expensev1.ExpenseListRequest) (*gorm.DB, error) {
+	return s.filteredBy(ctx, msg, true)
+}
+
+// filteredBy is `filtered` with Jenis (the group and the type) applied or left out. The TOTALS leave it out: Biaya's card
+// strip counts the period and every filter BUT Jenis, so every group keeps its figure while one is chosen
+// (the-expenses-list-takes-the-list-shape, its accepted README point 5) — the chosen one's own figure is its by_kind /
+// by_type entry. Every other filter is the same code for both reads.
+func (s *Service) filteredBy(ctx context.Context, msg *expensev1.ExpenseListRequest, jenis bool) (*gorm.DB, error) {
+	query, err := s.teamPeriod(ctx, msg)
+	if err != nil {
+		return nil, err
+	}
+
+	filter := msg.GetFilter()
+
+	if jenis {
+		if kind := filter.GetKind(); kind != expensev1.ExpenseKind_EXPENSE_KIND_UNSPECIFIED {
+			query = query.Where("kind = ?", int32(kind))
+		}
+
+		// ONE TYPE of a group (expense-types-sit-under-groups) — an adjustment carries its expense's, so the correction
+		// stays with the mistake here too.
+		if t := filter.GetType(); t != expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED {
+			query = query.Where("type = ?", int32(t))
+		}
+	}
+
+	if shop := filter.GetShopId(); shop != 0 {
+		query = query.Where("shop_id = ?", shop)
+	}
+
+	// THE ACCOUNT THAT PAID (Dibayar dari) — an adjustment carries its expense's account
+	// (a-correction-follows-the-expenses-account), so the correction is found with the mistake; an expense made before
+	// Paid from holds 0 and is found only with no account picked.
+	if account := filter.GetFinanceAccountId(); account != 0 {
+		query = query.Where("finance_account_id = ?", account)
+	}
+
+	// WORDS IN THE NOTE — an expense and its corrections MATCH TOGETHER: the words found in the expense's note or in any
+	// correction's note bring the expense and every correction of it (each row's expense is its own id, or the id it
+	// adjusts), so a figure never counts half an expense. ILIKE: case-insensitive; the term's own wildcards neutralised.
+	if words := strings.TrimSpace(filter.GetSearch()); words != "" {
+		matched, err := s.teamPeriod(ctx, msg)
+		if err != nil {
+			return nil, err
+		}
+
+		matched = matched.
+			Select(expenseOfRow).
+			Where(`note ILIKE ? ESCAPE '\'`, "%"+escapeLike(words)+"%")
+
+		query = query.Where(expenseOfRow+" IN (?)", matched)
+	}
+
+	return query, nil
+}
+
+// expenseOfRow is the expense a row belongs to — its own id, or the expense an adjustment corrects. Indexed per team by
+// expense 00010 (expense_records_team_expense_idx): keep the two expressions identical, or the planner stops using it.
+const expenseOfRow = "(CASE WHEN adjusts_expense_id > 0 THEN adjusts_expense_id ELSE id END)"
+
+// escapeLike neutralises LIKE wildcards so a search for "%" does not match every note.
+func escapeLike(q string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+}
+
+// teamPeriod is the team and the period — the scope every read here starts from.
+func (s *Service) teamPeriod(ctx context.Context, msg *expensev1.ExpenseListRequest) (*gorm.DB, error) {
 	query := s.db.
 		WithContext(ctx).
 		Model(&expense_service_models.ExpenseRecord{}).
@@ -213,20 +286,6 @@ func (s *Service) filtered(ctx context.Context, msg *expensev1.ExpenseListReques
 		query = query.Where("occurred_at <= ?", to)
 	}
 
-	if kind := filter.GetKind(); kind != expensev1.ExpenseKind_EXPENSE_KIND_UNSPECIFIED {
-		query = query.Where("kind = ?", int32(kind))
-	}
-
-	if shop := filter.GetShopId(); shop != 0 {
-		query = query.Where("shop_id = ?", shop)
-	}
-
-	// ONE TYPE of a group (expense-types-sit-under-groups) — an adjustment carries its expense's, so the correction
-	// stays with the mistake here too.
-	if t := filter.GetType(); t != expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED {
-		query = query.Where("type = ?", int32(t))
-	}
-
 	return query, nil
 }
 
@@ -236,13 +295,24 @@ type kindTotalRow struct {
 	Total float64
 }
 
-// totals sums the WHOLE filtered period, never the page.
+// totals sums the WHOLE filtered period, never the page — every filter, Jenis included (ExpenseDaily's footer, which
+// must equal its buckets).
 //
 // A page total is a different number wearing the same label: it changes when somebody picks a
 // different page size, and it is wrong in a way the reader cannot see. Same split RevenueTotals uses
 // (#78), and the same test to prove it — ask for a page smaller than the data.
 func (s *Service) totals(ctx context.Context, msg *expensev1.ExpenseListRequest) (*expensev1.ExpenseTotals, error) {
-	query, err := s.filtered(ctx, msg)
+	return s.totalsBy(ctx, msg, true)
+}
+
+// stripTotals is ExpenseList's `totals` — Biaya's card strip: every filter BUT Jenis (filteredBy), so every group keeps
+// its figure while one is chosen (the-expenses-list-takes-the-list-shape, its accepted README point 5).
+func (s *Service) stripTotals(ctx context.Context, msg *expensev1.ExpenseListRequest) (*expensev1.ExpenseTotals, error) {
+	return s.totalsBy(ctx, msg, false)
+}
+
+func (s *Service) totalsBy(ctx context.Context, msg *expensev1.ExpenseListRequest, jenis bool) (*expensev1.ExpenseTotals, error) {
+	query, err := s.filteredBy(ctx, msg, jenis)
 	if err != nil {
 		return nil, err
 	}

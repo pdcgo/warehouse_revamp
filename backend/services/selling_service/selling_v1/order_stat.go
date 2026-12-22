@@ -11,9 +11,12 @@ import (
 )
 
 // orderMeasurable is an order the margin can be taken over (the-margin-is-mp-minus-total-beli): its goods' cost is known
-// (a goods_cost of 0 is UNKNOWN, not free), the platform's figure is recorded (0 = nobody wrote it down) and its warehouse
-// fee was frozen (NULL = never priced). Missing any one, there is no total beli or no revenue to take it from.
-const orderMeasurable = "goods_cost > 0 AND platform_total > 0 AND warehouse_fee IS NOT NULL"
+// (a goods_cost of 0 is UNKNOWN, not free), its sale is recorded (orderSale — the breakdown's `sub_total`, else a
+// `platform_total` of 0 = nobody wrote it down) and its warehouse fee was frozen (NULL = never priced). Missing any one,
+// there is no total beli or no revenue to take it from.
+func orderMeasurable() string {
+	return "goods_cost > 0 AND " + orderSale("") + " > 0 AND warehouse_fee IS NOT NULL"
+}
 
 // The rolling window the preview's money figures use. Thirty days, the same span
 // OrderProductActivityByIds calls "lately" — two windows on one screen would be read as one.
@@ -56,18 +59,28 @@ func (s *Service) OrderStat(
 
 	// THE MARGIN'S INPUTS cover the MEASURABLE orders only (the-margin-is-mp-minus-total-beli): a cost, a marketplace
 	// figure and a frozen fee, all three — see OrderStatusCount. The units are every order's, and are one correlated
-	// sum per order on order_items_order_idx.
+	// sum per order on order_items_order_idx. Every money sum is of the order's SALE, its Harga jual (orderSale): the
+	// breakdown's `sub_total` where the order carries one, else `platform_total`.
+	sale := orderSale("")
+	measurable := orderMeasurable()
+
+	// THE SELLER'S MONEY, summed over the orders whose money this reader reads (sellerMoneyRows,
+	// a-warehouse-sees-no-seller-money): every one for a selling team, which reads only its own, and for the root team;
+	// none for a warehouse, whose census and units stay while every money figure — the sale, the margin's three inputs
+	// and the count of what they leave out — answers 0, unset on the wire.
+	own := sellerMoneyRows(req.Msg.GetTeamId())
+
 	err := query.
 		Select(`status,
 		        COUNT(*) AS count,
-		        COALESCE(SUM(platform_total), 0) AS value,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+`), 0) AS value,
 		        COALESCE(SUM((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = orders.id)), 0) AS item_count,
-		        COALESCE(SUM(platform_total) FILTER (WHERE `+orderMeasurable+`), 0) AS mp_value,
-		        COALESCE(SUM(goods_cost) FILTER (WHERE `+orderMeasurable+`), 0) AS goods_cost,
-		        COALESCE(SUM(warehouse_fee) FILTER (WHERE `+orderMeasurable+`), 0) AS fees,
-		        COUNT(*) FILTER (WHERE NOT (`+orderMeasurable+`)) AS margin_unknown,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS mp_value,
+		        COALESCE(SUM(goods_cost) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS goods_cost,
+		        COALESCE(SUM(warehouse_fee) FILTER (WHERE `+own+` AND `+measurable+`), 0) AS fees,
+		        COUNT(*) FILTER (WHERE `+own+` AND NOT (`+measurable+`)) AS margin_unknown,
 		        COUNT(*) FILTER (WHERE created_at >= ?) AS count30_d,
-		        COALESCE(SUM(platform_total) FILTER (WHERE created_at >= ?), 0) AS value30_d`,
+		        COALESCE(SUM(`+sale+`) FILTER (WHERE `+own+` AND created_at >= ?), 0) AS value30_d`,
 			since, since).
 		Group("status").
 		Scan(&rows).

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, marker, routedPage } from "../../../../.storybook/pageStory";
 import { liveProducts } from "../../../../.storybook/productStub";
-import { AtEditMinyak, PRODUCT_FORM_META, loaded, loadedMinyak, retype, routes } from "./kit";
+import { AtEditMinyak, PRODUCT_FORM_META, loaded, loadedMinyak, routes } from "./kit";
 
 // PRODUCT FORM — where the form returns (the-form-returns-where-it-was-opened): Back at the top and at the foot, and a
 // save, each to the product's page, the filtered list or the list it came from. The page's stories are grouped by the
@@ -38,7 +39,7 @@ export const SavingAnEditReturnsToTheProduct: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loadedMinyak(canvasElement);
 
-    await retype(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Botol");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Botol");
     await userEvent.click(canvas.getByTestId("product-edit-save"));
     await waitFor(() => expect(canvas.getByTestId("at-product-detail")).toBeInTheDocument());
 
@@ -79,7 +80,7 @@ export const ASaveFromTheListReturnsToTheList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loadedMinyak(canvasElement);
 
-    await retype(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Botol");
+    await fillIn(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Botol");
     await userEvent.click(canvas.getByTestId("product-edit-save"));
     await waitFor(() => expect(canvas.getByTestId("at-products")).toBeInTheDocument());
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("?q=minyak");

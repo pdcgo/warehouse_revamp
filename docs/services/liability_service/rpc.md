@@ -470,10 +470,12 @@ found", a date range reaching past page 1 showed only what page 1 held, and *The
 | `LiabilityPositionList` | `q` (≤ 100) | the counterparty TEAM's name or code, case-insensitive, anywhere in either, trimmed |
 | | `counterparty_type` | one kind of counterparty team (warehouse / selling); UNSPECIFIED = every kind |
 | | `awaiting_only` | pairs where the counterparty recorded a payment THIS team has not yet accepted or rejected — the rows the badge counts |
+| | `owed_only` | pairs THIS team owes — `balance <= -0.00005`, exactly `LiabilityPaymentRecord`'s own refusal (`payerOwes`: `san_money.Positive(-balance)`), so *Buat Pembayaran*'s team list never offers a team the record would refuse (#452) |
 | `LiabilityLogList` | `from`, `to` | the period, inclusive, as `YYYY-MM-DD` Jakarta days |
 | | `direction` | RECEIVABLE = `amount > 0`, PAYABLE = `amount < 0`, UNSPECIFIED = all (the All tab) |
 | `LiabilityPaymentList` | `from`, `to` | the day the payment was RECORDED, as Jakarta days |
 | | `side` | PAID = this team is the payer (*My payments*), RECEIVED = it is the creditor (*Their payments*) |
+| | `status` | ONE status — the Pembayaran page's status tabs (*Diterima* CONFIRMED, *Ditolak* REJECTED, *Dibatalkan* CANCELLED); UNSPECIFIED = every status (*Semua*), inside the scope the count and the page share (#452) |
 | `LiabilityTermsHistoryList` | `from`, `to` | the day a limit CHANGED, as Jakarta days — the pair page's one range narrows its limit log too |
 
 - **A day is a Jakarta day** ([the-liability-day-is-the-jakarta-day](../../business/balance/context_decision.md#the-liability-day-is-the-jakarta-day)).
@@ -814,6 +816,48 @@ sequenceDiagram
 | a lost publish | logged with its `event_id` and **not** retried — the accept is the truth ([no-outbox-the-publish-is-trusted](../../technical/event_architecture/context_decision.md#no-outbox-the-publish-is-trusted)), and a reconcile on either account finds the gap |
 | an older payment | recorded before migration `00009`, it has `from_account_id = 0`: its acceptance posts only the creditor's leg |
 
+### The paying account by name and number — the list's in-process read (#452)
+
+[a-payment-opens-in-a-popup](../../technical/frontend/liability_list_decision.md#a-payment-opens-in-a-popup): the popup's
+*Dibayar dari* names the account a payment left by name and number, on BOTH sides. The creditor cannot read the payer's
+accounts under its own token (`FinancialAccountByIds` is `use_scope` on `team_id`), so `LiabilityPaymentList` carries
+them: `from_account_name` / `from_account_number`, filled by the list alone (the write RPCs' answers leave them empty).
+
+```mermaid
+sequenceDiagram
+    participant U as Caller, either side
+    participant S as liability_service LiabilityPaymentList
+    participant A as composition root liabilityAccounts
+    participant F as financial_account_v1 handler, in-process
+
+    U->>S: list — a team, a side, a status, a page
+    S->>S: count and page of liability_payments, its documents
+    S->>A: PaymentAccountLabels — the page's non-zero from_account_id, each with its PAYER team, once per page
+    loop each distinct payer team on the page, its ids in batches of 200
+        A->>F: FinancialAccountByIds — team_id is the payer, ACCOUNT slice
+        F-->>A: the payer's own accounts among them, archived too
+    end
+    A-->>S: name and number per payer and account, an unknown one absent
+    S-->>U: each payment with from_account_name and from_account_number, empty when 0 or absent
+```
+
+| | |
+| --- | --- |
+| the seam | `AccountChecker.PaymentAccountLabels(refs []AccountRef) map[AccountRef]AccountLabel` — keyed by (payer team, account), so an account is only ever named from its own team's books. An unknown account, one the payer does not hold, or `from_account_id = 0` reads empty — never an error |
+| why in-process | the creditor's token cannot read the payer's accounts; the liability RPC has already run its own policy on the caller's team and names only the account a payment to or from that team says it left — as `expensePayingAccounts` calls the same handler |
+| asked when | only when the PAYMENT slice is asked for (a GENERAL-only page carries ids alone), and not at all when no row names an account |
+| a failed question | the account service's own code passes through; anything else is `Unavailable` — the page fails rather than silently dropping *Dibayar dari* |
+| cost | ONE ByIds call per distinct payer team on the page, 2 statements each (accounts, shop links): a RECEIVED page of 50 rows from 50 payers is 103 statements, 40.5 ms ([audit](../../../audits/services/liability_service/performances/LiabilityPaymentList.md), finding 1 — a batched read is the open question); *My payments* has one payer, 2 statements |
+
+### Who decided a payment, and when — the decider's stamp (#452, liability `00016`)
+
+Every act that ends a claim — the creditor's **accept** or **reject**, the payer's **cancel** — stamps `decided_by`,
+`decided_is_override` and `decided_at` in the **same UPDATE as its status**, under the row lock that already settles two
+racing acts, so the stamp is always the winner's (`payment_decided_race_test.go`: a reject by Root against a cancel by
+the payer's owner, both orders). A refused act writes nothing. `confirmed_by` / `confirmed_at` stay the acceptance's
+alone. `00016` backfilled accepted payments from their acceptance's stamp; one rejected or cancelled before it reads 0 /
+0 — its outcome shows without a name.
+
 ### The proof, and who can read it
 
 §Payment Flow's middle step is *"Team B check manually"*, which needs something to look at. A payment
@@ -1015,3 +1059,84 @@ figure could never be posted later. The reconciliation report (#187) is what nam
 
 The full flow, with what is and is not charged, is in
 [inventory_service/rpc.md](../inventory_service/rpc.md).
+
+## Analitik's Hutang & Piutang — `LiabilityAnalyticService` (#506)
+
+`MetricSearch` / `MetricData` over two metrics — **Hutang** `metrics/liabilities/payable` (what the reader's team owes)
+and **Piutang** `metrics/liabilities/receivable` (what the other teams owe it), each *Awal* · *Akhir* · *Perubahan*
+([analytic-gains-a-hutang-and-piutang-category](../../business/analytic/rpc_provide_decision.md#analytic-gains-a-hutang-and-piutang-category)).
+The request checks, the sort, the page and the answer are generated (`liabilityv1metric`); the service writes the
+queries (`liability_v1/metric_query.go`), read straight from the ledger — no report table, no backfill.
+
+| | |
+| --- | --- |
+| a pair's position at a moment | the `balance_after` of its last leg (by id) posted before it — `LiabilityPositionAsOf`'s read, one backward probe of `liability_logs_pair_covering_idx` (liability `00018`: the pair index with `created_at` and `balance_after` included, so the probe walks the index alone) |
+| *Awal* · *Akhir* | the position at the key's first and last edge in the window — Jakarta midnights (00:00 WIB of its first day, 00:00 WIB after its last); a period cut by the range has its edges at the range |
+| the split | per pair at each edge, then summed — Hutang Σ max(−balance, 0), Piutang Σ max(balance, 0), the tiles' `sumPositions`; never netted across pairs, so a pair turning over leaves one side and enters the other |
+| *Perubahan* | *Akhir* − *Awal* |
+| COUNTERPARTY | a team's: the other team of each of its pairs with a leg before the window's end (a quiet or square pair too). The ROOT team's: each team, its own pairs summed |
+| time groups | daily · weekly (Monday–Sunday) · monthly · yearly — every period of the window, a quiet one carrying its positions |
+| SUMMARY | the window's two edges over every pair of the scope — the sum of the COUNTERPARTY rows by construction |
+| scope | `team_id = <team>` — the scope check itself; the root team (`san_auth.RootTeamID`) reads every row |
+| `as_of_unix` | the read's own time: each leg is written in its posting's own transaction |
+
+```mermaid
+sequenceDiagram
+    participant A as Analitik
+    participant L as LiabilityAnalyticService
+    participant DB as liability_logs and liability_balances
+    A->>L: MetricSearch — one metric, one field, a page
+    L->>DB: one statement — the keys ranked by the field, limit + 1
+    A->>L: MetricData — both metrics, the page's keys
+    L->>DB: BEGIN READ ONLY, REPEATABLE READ
+    L->>DB: Hutang — one statement
+    L->>DB: Piutang — one statement, the same snapshot
+    L->>DB: COMMIT
+    L-->>A: one answer per asked metric, as of the read
+```
+
+### A time group is one running sum, streamed
+
+- **carried** — the side's total at the read's first edge: each pair's position there (one backward probe per pair),
+  split, summed — read once;
+- **moved** — every leg of the read (one range of `liability_logs_team_created_idx` for a team), put in its period by its
+  Jakarta day (`san_metric.PeriodStart`), carrying the step it made to its own pair's side:
+  `part(balance_after) − part(balance_after − amount)`. A leg's balance before it is `balance_after − amount`
+  (`moveBalance` adds the amount under the pair's row lock and the leg keeps both), so within a pair a period's steps
+  telescope to part(its position at the period's end) − part(at its start) — *Akhir* − *Awal*, split per pair;
+- **running** — the periods' sums carried on top, in period order.
+
+A fill's asked days narrow the read to the stretch from the first asked period to the last (`san_metric.Asker`): a
+period's figures are its own edges', whatever else is read — a page of 20 days of a year reads 20 days of legs.
+
+The legs are summed per Jakarta DAY first (a hash of a few hundred days) and the days joined to their periods — joined
+leg by leg, the planner sorted every leg of the window by its day (a 27 MB spill for the root team's year). The first cut
+read each pair's last leg per period (`DISTINCT ON` + `LAG` per pair); on the perf seed the telescoped shape gave the
+same figures and was faster on every read (a warehouse's year by day 153 → 70 ms, the root team's page of 200 days
+4 990 → 1 670 ms).
+
+### One snapshot per answer
+
+Each metric is its own statement (one-interface-per-metric), and a statement sees the ledger as of its own start. Asked
+together, Hutang and Piutang were read at two moments: the race audit (`metric_data_race_test.go`, legs posting beside
+root reads) found every team's Hutang ≠ every team's Piutang on 88 of 160 reads — the identity of acceptance given 11. So
+`MetricData` runs its statements in one `READ ONLY, REPEATABLE READ` transaction: one snapshot, no lock taken, nothing a
+writer waits on. `MetricSearch` is one statement already.
+
+### Performance (`TestPerf_LiabilityMetric`)
+
+1 096 000 legs — 40 selling teams × 25 warehouses moving every day for a year and a half — every read the last year,
+both metrics per `MetricData` (two statements):
+
+| read | ms | statements |
+| --- | --- | --- |
+| a warehouse — daily page 20 · page 200 · all 366 | 5.3 · 36.8 · 58.7 | 2 |
+| a warehouse — weekly · monthly (all) · daily search | 51.4 · 49.9 · 28.4 | 2 · 2 · 1 |
+| a warehouse — COUNTERPARTY search · page 20 · SUMMARY | 1.3 · 8.9 · 15.5 | 1 · 2 · 2 |
+| a selling team — daily page 20 · SUMMARY | 4.8 · 6.2 | 2 |
+| the ROOT team — daily page 20 · page 200 · monthly (all) | 419 · 1 118 · 3 125 | 2 |
+| the ROOT team — daily search · COUNTERPARTY search · page 20 · SUMMARY | 1 539 · 14.8 · 235 · 1 954 | 1 · 1 · 2 · 2 |
+
+A team's reads are fast. The root team's year-wide reads are HEAVY — each pair's opening probe walks back a year of its
+legs, and a time group reads every team's legs — written up with its options in
+[audits/services/liability_service/performances/MetricData.md](../../../audits/services/liability_service/performances/MetricData.md).

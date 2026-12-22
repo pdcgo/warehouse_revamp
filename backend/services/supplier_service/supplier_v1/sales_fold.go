@@ -301,18 +301,20 @@ SET sales_count  = d.sales_count + EXCLUDED.sales_count,
 
 // saleParts prices an order's take — the selling value (penjualan-is-the-selling-value-on-the-order-day):
 //
-//   - each LINE's share of what the order sold for, `platform_total` (the-total-is-ours-the-platform-total-is-theirs —
-//     an order line stores no platform price), split by the lines' frozen `total`; when no line has a total, by their
-//     quantities;
+//   - each LINE's share of what the order sold for, its HARGA JUAL (orderSaleOf: the income breakdown's `sub_total`
+//     when Order Placed carries one, else `platform_total` — harga-jual-is-the-subtotal-when-the-order-has-its-deductions,
+//     the-total-is-ours-the-platform-total-is-theirs — an order line stores no platform price), split by the lines'
+//     frozen `total`; when no line has a total, by their quantities;
 //   - a product's units each at its lines' share ÷ their quantity, so the supplier whose batches gave 8 of 9 units gets
 //     8 ninths of it.
 //
-// Exact, never rounded (the-backend-never-rounds-money). A platform total of 0 (not recorded) values the units at 0 and
-// still counts them. Each part keeps the warehouse its units were TAKEN from — the batches'
+// Exact, never rounded (the-backend-never-rounds-money). A sale of 0 (no breakdown and no platform total recorded)
+// values the units at 0 and still counts them. Each part keeps the warehouse its units were TAKEN from — the batches'
 // (the-supplier-reports-carry-the-warehouse); a take part reading none (a reader that cannot say) falls back to the
 // warehouse the order shipped from, the one its take drew in. Sorted by the row key, the fold's lock order.
 func saleParts(placed *eventsv1.OrderPlaced, take []SaleTakePart) []salePart {
 	lines := placed.GetLines()
+	sale := orderSaleOf(placed)
 
 	var totals float64
 
@@ -338,9 +340,9 @@ func saleParts(placed *eventsv1.OrderPlaced, take []SaleTakePart) []salePart {
 
 		switch {
 		case totals > 0 && line.GetTotal() > 0:
-			share = placed.GetPlatformTotal() * line.GetTotal() / totals
+			share = sale * line.GetTotal() / totals
 		case totals == 0 && quantities > 0:
-			share = placed.GetPlatformTotal() * float64(line.GetQuantity()) / float64(quantities)
+			share = sale * float64(line.GetQuantity()) / float64(quantities)
 		}
 
 		p := prices[line.GetProductId()]
@@ -394,4 +396,17 @@ func saleParts(placed *eventsv1.OrderPlaced, take []SaleTakePart) []salePart {
 	})
 
 	return parts
+}
+
+// orderSaleOf is what the order sold for, its HARGA JUAL (harga-jual-is-the-subtotal-when-the-order-has-its-deductions):
+// the marketplace's `sub_total` (Shopee's Subtotal Pesanan) when Order Placed carries the order's income breakdown
+// (an-order-carries-its-marketplace-deductions), else what the buyer paid, `platform_total` — selling's Order.Sale,
+// read off the event, since this service owns no order.
+func orderSaleOf(placed *eventsv1.OrderPlaced) float64 {
+	income := placed.GetIncomeBreakdown()
+	if income != nil {
+		return income.GetSubTotal()
+	}
+
+	return placed.GetPlatformTotal()
 }

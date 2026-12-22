@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { boxFiguresSayTheirTone } from "../../features/inventory/boxStatStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { ACCEPT_META, KAOS, lineOf, loaded, submitButton } from "./stories/kit";
 
@@ -78,9 +79,11 @@ export const Default: Story = {
     await expect(canvas.getByTestId("return-accept-stat-missing-value")).toHaveTextContent("0 pcs");
     await expect(canvas.queryByTestId("return-accept-stat-labels")).toBeNull();
     await expect(canvas.getByTestId("return-accept-stats")).not.toHaveTextContent("Not counted yet");
-    // The same colouring as Accept Delivery's (*"sama pewarnaan pcs nya"*): Produk is the lead card, every pcs plain.
+    // The same colouring as Accept Delivery's (*"sama pewarnaan pcs nya"*): Produk is the lead card; Baik's 4 in green,
+    // Rusak's and Kurang's 0 plain (a-box-cards-figure-is-coloured-when-there-is-one).
     await expect(canvas.getByTestId("return-accept-stat-products")).toHaveAttribute("data-emphasis", "true");
     await expect(canvas.getByTestId("return-accept-stat-good")).not.toHaveAttribute("data-emphasis");
+    await boxFiguresSayTheirTone(canvasElement, "return-accept", ["good"]);
     // It sits over the lines.
     const summary = canvas.getByTestId("return-accept-stats");
     await expect(

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { within } from "storybook/test";
 
 import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
+import { drawn } from "../../../lib/drawnStory";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -68,8 +69,11 @@ export async function pickProductAct(canvas: ReturnType<typeof within>, productC
   await pickRowMenuItem(menu, testId);
 }
 
-export async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("product-row-SL-03-ANG-001", {}, { timeout: 5000 });
-  return canvas;
+/**
+ * The list drawn — its first row there. Waited with `drawn` (#484): a `findBy…` that misses dumps the whole page into its
+ * error on every DOM change, and the 20-row list's first draw is the heaviest step a products story waits on (#486).
+ */
+export async function loaded(canvasElement: HTMLElement, first = "product-row-SL-03-ANG-001") {
+  await drawn(canvasElement, first);
+  return within(canvasElement);
 }

@@ -37,6 +37,7 @@ const settlementTypeOf: Record<number, SettlementType> = {
   [WireSettlementType.LOGISTIC_REIMBURSEMENT]: "logistic_reimbursement",
   [WireSettlementType.PLATFORM_REIMBURSEMENT]: "platform_reimbursement",
   [WireSettlementType.MARKETPLACE_PROGRAM]: "marketplace_program",
+  [WireSettlementType.DEDUCTION]: "deduction",
 };
 
 export const wireSettlementType: Record<SettlementType, WireSettlementType> = {
@@ -52,6 +53,7 @@ export const wireSettlementType: Record<SettlementType, WireSettlementType> = {
   logistic_reimbursement: WireSettlementType.LOGISTIC_REIMBURSEMENT,
   platform_reimbursement: WireSettlementType.PLATFORM_REIMBURSEMENT,
   marketplace_program: WireSettlementType.MARKETPLACE_PROGRAM,
+  deduction: WireSettlementType.DEDUCTION,
 };
 
 const sourceTypeOf: Record<number, SourceType> = {
@@ -61,6 +63,9 @@ const sourceTypeOf: Record<number, SourceType> = {
   // Synced from the extension — imported money, one transaction at a time: never a hand-typed entry
   // (the-extension-syncs-shopee-wallet-transactions). Its own value for its own badge, Ekstensi (the-source-is-a-badge).
   [WireSourceType.EXTENSION]: "extension",
+  // One of the marketplace's deductions, posted by the order's placement (the-create-deductions-are-sourced-order-create-
+  // deduction). Its own value for its own badge, *Rincian order* — read as `importer` until #498, so it drew *Impor*.
+  [WireSourceType.ORDER_CREATE_DEDUCTION]: "order_create_deduction",
 };
 
 /** The slices a settlement list needs. */
@@ -124,6 +129,7 @@ export function settlementFromWire(
     shopName: known.shopName ?? "",
     teamName: known.teamName ?? "",
     initialTotal: wire.initialTotal,
+    deductionTotal: wire.deductionTotal,
     lastBalance: wire.lastBalance,
     goodsCost: known.goodsCost ?? 0,
     entries,

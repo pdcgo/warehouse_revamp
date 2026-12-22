@@ -5,7 +5,7 @@ import { Badge, Box, Button, Flex, Heading, Spacer, Stack, Table, Tabs, Text } f
 import { PackageOpen, SearchX, Undo2 } from "lucide-react";
 
 import { HeaderActions } from "../../components/chrome/HeaderActions";
-import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { FilterGroup } from "../../components/chrome/FilterPanel";
 import { BrandLogo } from "../../components/badges/BrandLogo";
@@ -38,7 +38,6 @@ import { OrderDateField, OrderStatus } from "../../gen/warehouse/selling/v1/orde
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { ReturnAcceptButton, ReturnBlock, ReturnStateCell, type ReturnElsewhere } from "./components/ReturnRow";
 import { RETURNS_PENDING } from "./pending";
@@ -125,14 +124,16 @@ export function ReturnsPage() {
   // The warehouse's Owner, Admin and Staff accept and receive; a monitoring team reads only (the-admin-team-monitors-read-only).
   const mayWrite = canWrite(current);
 
-  const debouncedSearch = useDebounced(search.trim());
+  // Settled by the search box itself (SettledSearch, #500): a word is one read, and a key draws the box alone, never
+  // this page.
+  const settledSearch = search.trim();
   // ONE filter for the list and the counts, so a tab's number describes the rows under it.
   const filters: OrderFilters = useMemo(() => {
     // ⚠ With Diterima picked the window is thrown away (RETURNS_PENDING acceptedDate) — never read against Menunggu
     // under a trigger that says Diterima.
     const { fromUnix, toUnix } = resolveRange(dateField === "accepted" ? ALL_DATES : range);
     return {
-      search: debouncedSearch,
+      search: settledSearch,
       shopId: 0n,
       fromUnix,
       toUnix,
@@ -142,8 +143,8 @@ export function ReturnsPage() {
       // ALWAYS when the order entered `return`: it fills the row's Menunggu date, and the window reads it.
       dateField: OrderDateField.ENTERED_RETURN,
     };
-  }, [debouncedSearch, range, dateField, sellerId, marketplace, courier]);
-  const filterKey = [debouncedSearch, JSON.stringify(range), dateField, sellerId, marketplace, courier].join("|");
+  }, [settledSearch, range, dateField, sellerId, marketplace, courier]);
+  const filterKey = [settledSearch, JSON.stringify(range), dateField, sellerId, marketplace, courier].join("|");
   const filterCount = [search.trim() !== "", !isAllDates(range), sellerId > 0n, marketplace !== Marketplace.UNSPECIFIED, courier > 0n].filter(
     Boolean,
   ).length;
@@ -317,9 +318,9 @@ export function ReturnsPage() {
           return started waiting — or was accepted, retur-dates-follow-the-tabs — and the trigger says which. A phone
           keeps its sheet of pickers (a-phone-filters-from-a-sheet). */}
       <FilterBar active={filtered} count={filterCount} applied={applied} testId="return-list-filters" onClear={clearFilters}>
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("returnList.searchPlaceholder")}
           testId="return-list-search"
           fill

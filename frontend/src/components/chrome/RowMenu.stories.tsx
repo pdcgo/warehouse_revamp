@@ -262,7 +262,7 @@ export const PhoneDotsOpenASheet: Story = {
 
 /**
  * The hint, read in an open menu or sheet: on the label's line, after it, at the item's end (acceptance
- * financial_account/account.md #25 — *"only at zero" beside it*), smaller and muted.
+ * financial_account/account.md #27 — *"only at zero" beside it*), smaller and muted.
  */
 async function expectTheHintAfterItsLabel(item: HTMLElement, hintTestId: string) {
   const hint = within(item).getByTestId(hintTestId);

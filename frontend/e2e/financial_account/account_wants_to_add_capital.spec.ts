@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, call, root, login as tokenOf, signInAs, today } from "../shared/metric_ground";
+import { expenseCardValue, inExpenseDetails } from "../shared/expense_strip";
 
 // selling:owner wants to record the owner's capital — the e2e givens of docs/acceptances/financial_account/capital.md,
 // when *add capital*, run as ONE role, selling:owner (decision e2e-tests-one-role: who may do what is proven by the Go
@@ -343,11 +344,14 @@ test.describe(`selling:owner wants to record the owner's capital (${C1})`, () =>
     await expect(page.getByTestId("account-name-heading")).toHaveText(bcaName(1, SOWN.key));
     await expect(page.getByTestId("account-detail-balance")).toHaveText(rp(BCA_1M));
     await test.step("regression: before the WHEN Expenses' month reads Rp 0, its Spending Rp 0", async () => {
+      // The card strip (#460, the-expenses-list-takes-the-list-shape): the Total and Spending cards of this month. No
+      // Deposit line yet: the Other card reads Rp 0 and, with no type line at all, carries no Rincian › to open one.
       await page.goto("/expenses");
       await expect(page.getByTestId("expenses-empty")).toBeVisible();
-      await expect(page.getByTestId("expenses-total")).toHaveText(money(0));
-      await expect(page.getByTestId("expenses-total-spending")).toHaveText(money(0));
-      await expect(page.getByTestId("expenses-total-type-capitalDeposit")).toHaveCount(0);
+      await expect(expenseCardValue(page, "total")).toHaveText(money(0));
+      await expect(expenseCardValue(page, "spending")).toHaveText(money(0));
+      await expect(expenseCardValue(page, OTHER)).toHaveText(money(0));
+      await expect(page.getByTestId("expenses-card-other-detail")).toHaveCount(0);
       await page.goto(`/financial-accounts/${account}`);
       await expect(page.getByTestId("account-detail-balance")).toHaveText(rp(BCA_1M));
     });
@@ -390,16 +394,22 @@ test.describe(`selling:owner wants to record the owner's capital (${C1})`, () =>
     });
 
     await test.step("then: deposit and month total on expense decrease", async () => {
-      // From Rp 0 (the GIVEN above) down by the amount: the Deposit line under Other, the group and the month.
-      const line = page.getByTestId("expenses-total-type-capitalDeposit");
-      await expect(line).toContainText("Deposit · owner adds capital");
-      await expect(line.locator(":scope > p")).toHaveText(money(-ADD));
-      await expect(page.getByTestId("expenses-total")).toHaveText(money(-ADD));
-      await expect.soft(page.getByTestId(`expenses-total-kind-${OTHER}`)).toHaveText(money(-ADD));
+      // From Rp 0 (the GIVEN above) down by the amount: the Deposit line, the Other group and the month. Since #460
+      // (the-expenses-list-takes-the-list-shape, a-breakdown-opens-from-rincian) the type line sits behind the Other
+      // card's Rincian › (the dialog also holds the group's own figure); the group and the month are the Other and
+      // Total cards.
+      await inExpenseDetails(page, OTHER, async (dialog) => {
+        const line = dialog.getByTestId("expenses-total-type-capitalDeposit");
+        await expect(line).toContainText("Deposit · owner adds capital");
+        await expect(line.locator(":scope > p")).toHaveText(money(-ADD));
+        await expect.soft(dialog.getByTestId("expenses-breakdown-total")).toHaveText(money(-ADD));
+      });
+      await expect(expenseCardValue(page, "total")).toHaveText(money(-ADD));
+      await expect.soft(expenseCardValue(page, OTHER)).toHaveText(money(-ADD));
     });
 
     await test.step("then: spending on expense unchanged", async () => {
-      await expect(page.getByTestId("expenses-total-spending")).toHaveText(money(0));
+      await expect(expenseCardValue(page, "spending")).toHaveText(money(0));
     });
 
     await test.step("regression: the account still holds ONE capital row — Expenses posted nothing back", async () => {

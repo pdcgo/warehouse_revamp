@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Badge,
   Box,
@@ -34,8 +34,10 @@ import { useTranslation } from "react-i18next";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { useSettlingWord } from "../../lib/useSettlingWord";
+
 export const description =
-  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A strip with no panel gets the same Reset from `reset`. A search given `fill` takes all the room the strip leaves, so Reset ends the strip at its right. With `more`, the filters used now and then wait behind a More Filters button, counted, in a column under it — so a desktop keeps one row; on a phone they join the sheet. With `fold`, pickers sit right after the search while the row has room and fold into More Filters — the last first — when it would wrap; Clear's room is kept, so picking a filter never folds one away.";
+  "The strip above a data list: search, then the narrowing pickers, then Clear — with page actions pushed to the right. One layout for every list screen, so the same control is in the same place on all of them. Controls WRAP rather than squeeze: only the search box flexes, each FilterField keeps its width. The search carries a search icon and, once typed in, an × that empties it. Clear is rendered ONLY while something is actually narrowing the list, and fades in when it arrives. On a phone the search stays in the row and every other control moves into a bottom sheet behind a Filter button, full width, whose count pops when it changes. A desktop strip may fold its lesser filters too: wrapped in `FilterMore` they sit behind one Filter button, stacked in a panel — given `onApply`, a draft with Reset and Terapkan on the right of its foot, applied only on Terapkan — and the strip keeps only what is used every visit. Given `applied` — the panel's filters — a small line under the strip names each as a chip with its own ×, and the strip's Clear is Reset: an outlined red button with its icon, there from the start and disabled while nothing narrows the list; on a phone the line scrolls sideways and Reset stays at the sheet's foot. A strip with no panel gets the same Reset from `reset`. A search given `fill` takes all the room the strip leaves, so Reset ends the strip at its right. A list's search is a `SettledSearch`: it holds what is typed and hands the page the word once typing pauses (250 ms), so a key draws the box alone, never the page and its rows. With `more`, the filters used now and then wait behind a More Filters button, counted, in a column under it — so a desktop keeps one row; on a phone they join the sheet. With `fold`, pickers sit right after the search while the row has room and fold into More Filters — the last first — when it would wrap; Clear's room is kept, so picking a filter never folds one away.";
 
 /** One filter narrowing the list, as the active-filters line names it (active-filters-are-a-line-of-chips-under-the-strip). */
 export interface AppliedFilter {
@@ -89,6 +91,12 @@ export interface FilterBarProps {
    * a-list-search-fills-the-strip-and-reset-ends-it). `applied` implies it.
    */
   reset?: boolean;
+  /**
+   * The phone's sheet open, held by the caller — for a page that opens its filters from elsewhere (an empty list's
+   * *Perlebar Tanggal*, the-empty-list-says-to-widen-the-dates). Omitted, the bar holds it itself.
+   */
+  sheetOpen?: boolean;
+  onSheetOpenChange?: (open: boolean) => void;
   testId?: string;
 }
 
@@ -100,6 +108,16 @@ export interface FoldedFilter {
 // Whether the controls are being laid out inside the phone's sheet — where a FilterField takes the full
 // width instead of its fixed slot.
 const InSheet = createContext(false);
+
+/**
+ * Whether a control is laid out inside the phone's filter sheet — a full-width row. A control that wraps its own button
+ * (the date range: a box around the trigger, for its ×) reads this to stretch the BUTTON, which FilterField's width
+ * cannot reach (owner, on the warehouse's restock list: *"di mobile yang tanggal tidak penuh, buat penuh"*,
+ * the-phone-sheets-date-fills-its-row).
+ */
+export function useInFilterSheet(): boolean {
+  return useContext(InSheet);
+}
 // The bar's test id, so a FilterMore inside it names its button and its popover as the phone's button and sheet are named.
 const BarId = createContext("filter-bar");
 
@@ -149,18 +167,26 @@ export function FilterBar({
   fold,
   applied,
   reset = false,
+  sheetOpen,
+  onSheetOpenChange,
   testId = "filter-bar",
 }: FilterBarProps) {
   const { t } = useTranslation();
   const phone = useBreakpointValue(sheetBelow === "lg" ? { base: true, lg: false } : { base: true, md: false }) ?? false;
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = sheetOpen ?? openState;
+  const setOpen = (next: boolean) => {
+    if (sheetOpen === undefined) setOpenState(next);
+    onSheetOpenChange?.(next);
+  };
   // Clear is Reset on a strip with the active-filters line, or one that asks for it.
   const asReset = reset || applied !== undefined;
 
-  // The search is found by TYPE, so a caller writes one set of children for both layouts — and `fold` goes right after it.
+  // The search is found by TYPE — FilterSearch, or a list's SettledSearch — so a caller writes one set of children for both
+  // layouts, and `fold` goes right after it.
   const all = Children.toArray(children);
-  const search = all.filter((child) => isValidElement(child) && child.type === FilterSearch);
-  const rest = all.filter((child) => !(isValidElement(child) && child.type === FilterSearch));
+  const search = all.filter(isSearch);
+  const rest = all.filter((child) => !isSearch(child));
 
   // HOW MANY of `fold` stay in the strip. A width change tries them all again; then each render that finds the row wrapped
   // folds one more away. Layout effects, so a trial that wraps is never painted.
@@ -297,9 +323,7 @@ export function FilterBar({
   }
 
   // A search given `fill` takes the room the strip leaves, so nothing else may claim it.
-  const fills = Children.toArray(children).some(
-    (child) => isValidElement<FilterSearchProps>(child) && child.type === FilterSearch && child.props.fill === true,
-  );
+  const fills = Children.toArray(children).some((child) => isSearch(child) && child.props.fill === true);
 
   return (
     <Flex
@@ -516,7 +540,8 @@ export interface FilterSearchProps {
 
 // The free-text box, and the only control in the bar that flexes: it grows into whatever space is
 // left up to `sm`, and shrinks to 14rem before the row wraps. Debouncing belongs to the caller — the
-// bar lays controls out, it does not decide when a query runs.
+// bar lays controls out, it does not decide when a query runs. A list's search is the SettledSearch
+// below, which holds the word while it is typed and hands it on once typing pauses.
 //
 // IT SAYS IT SEARCHES, AND IT CLEARS (owner: *"search juga ada icon searchnya, ada clearablenya"*,
 // `every-filter-clears-from-its-own-x`):
@@ -564,6 +589,34 @@ export function FilterSearch({ value, onChange, placeholder, testId, full = fals
       />
     </InputGroup>
   );
+}
+
+export interface SettledSearchProps extends Omit<FilterSearchProps, "value" | "onChange"> {
+  /** The page's word — its `q`: the last word handed to it, or one the page set itself (Hapus Filter, Back). */
+  word: string;
+  /** A new word, once typing pauses — the page's new search: the address, back to page one, one read. */
+  onSearch: (word: string) => void;
+}
+
+// A LIST'S SEARCH, SETTLED IN THE BOX (#500, the-list-searches-settle-in-their-box-warehouse-first) — FilterSearch,
+// holding the word while it is typed and handing the page the word once typing pauses (250 ms, lib/useSettlingWord.ts):
+//
+//   key  key  key  key ─ 250 ms ─▶ onSearch("kopi") ─▶ ?q=kopi, page 1, one read
+//   (this box alone)                 (the page)
+//
+// A list page that held the typed word itself (`useUrlState("q")`) drew the whole page — every row, twice — on every key:
+// 0.7–1.8 s a key on a phone at 20 rows (#490). Here a key draws this box and nothing around it, the strip included —
+// the page's address, Hapus Filter and chips follow the word when it settles. The strip finds it by type, as it finds
+// FilterSearch, so on a phone it stays in the row. A word the page sets is shown at once and not handed back.
+export function SettledSearch({ word, onSearch, ...box }: SettledSearchProps) {
+  const [typed, setTyped] = useSettlingWord(word, onSearch);
+
+  return <FilterSearch {...box} value={typed} onChange={setTyped} />;
+}
+
+/** A strip's search, by TYPE — the plain box, or a list's settled one. */
+function isSearch(child: ReactNode): child is ReactElement<{ fill?: boolean }> {
+  return isValidElement(child) && (child.type === FilterSearch || child.type === SettledSearch);
 }
 
 export interface FilterFieldProps {
@@ -630,6 +683,8 @@ export interface FilterMoreProps {
   onApply?: () => void;
   // Reset: the page empties its draft — nothing is applied until Terapkan.
   onReset?: () => void;
+  // The panel's width on a desktop — 28rem by default; a panel of a few full-width fields asks for less.
+  width?: string;
 }
 
 // THE LESSER FILTERS, BEHIND ONE BUTTON (owner, on the warehouse order list: *"sekarang kita compact filternya, filter
@@ -658,7 +713,7 @@ export interface FilterMoreProps {
 // counts what is applied. In the phone's sheet, where every control but the search is already folded, it is nothing: its
 // children are laid out as the sheet's own. The button and the panel carry the bar's `-open`, `-count` and `-sheet`
 // test ids, as the phone's do, so one helper opens the controls on either shell; the foot's are `-reset` and `-apply`.
-export function FilterMore({ children, count = 0, onOpen, onApply, onReset }: FilterMoreProps) {
+export function FilterMore({ children, count = 0, onOpen, onApply, onReset, width = "28rem" }: FilterMoreProps) {
   const { t } = useTranslation();
   const inSheet = useContext(InSheet);
   const testId = useContext(BarId);
@@ -696,7 +751,7 @@ export function FilterMore({ children, count = 0, onOpen, onApply, onReset }: Fi
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content w="28rem" maxW="calc(100vw - 2rem)" data-testid={`${testId}-sheet`}>
+          <Popover.Content w={width} maxW="calc(100vw - 2rem)" data-testid={`${testId}-sheet`}>
             {/* The groups scroll inside when they outgrow the window; the foot stays (a-scrolling-list-keeps-away). */}
             <Popover.Body maxH="min(60dvh, 32rem)" layerStyle="scrollList">
               <InSheet.Provider value={true}>

@@ -71,6 +71,11 @@ export interface SettlementTabProps {
    * margins. Undefined when the page does not know it; the margins then stay off.
    */
   totalBeli?: number;
+  /**
+   * What the buyer paid — the order's `platform_total` — when the order carries the marketplace's breakdown, for the
+   * Harga jual card's *Dibayar pembeli* line (`OrderLedgerPanel`'s `buyerPaid`, #498). Undefined: today's card.
+   */
+  buyerPaid?: number;
   /** Drop the panel's own card — the host is already one. See `OrderLedgerPanel`. */
   bare?: boolean;
 }
@@ -81,6 +86,7 @@ export function SettlementTab({
   orderRef,
   orderTeamId,
   totalBeli,
+  buyerPaid,
   bare = false,
 }: SettlementTabProps) {
   const { t } = useTranslation();
@@ -194,6 +200,7 @@ export function SettlementTab({
         onReverse={reverse}
         bare={bare}
         totalBeli={totalBeli}
+        buyerPaid={buyerPaid}
       />
     </Stack>
   );

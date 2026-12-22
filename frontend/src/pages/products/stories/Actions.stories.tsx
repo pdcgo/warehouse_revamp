@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
-import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
+import { At, PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — what opens a page: a live row opens the product, Edit its form, New Product an empty one — and none of the
 // writes offered to the admin team monitoring. The page's stories are grouped by the part of the screen they are about
@@ -122,7 +122,59 @@ export const TheRowsMenu: Story = {
   },
 };
 
-/** ON A PHONE the block's ⋯ opens the same items as a sheet; Change Lock there opens the lock's modal, not the product. */
+/**
+ * The list the two focus-back stories open on: searched for *minyak* — three rows, SL-03-ANG-002 the second, so a focus
+ * given back to another row's ⋯ still fails. Each of their three round trips draws EVERY row of the list again (the menu
+ * closing, the layer opening, the layer closing): on the whole 20-row list the story took 10–11 s on one worker at CPU
+ * 3.5× and ran past its 15 s on six; on three rows 5–6 s (#486). Which rows are listed is not what these stories pin.
+ */
+const AtMinyak = At("/products?q=minyak");
+
+/** The list's rows, top to bottom, by code. */
+function listedCodes(canvasElement: HTMLElement): string[] {
+  return [...canvasElement.querySelectorAll('[data-testid^="product-row-SL-"]')].map((r) => r.getAttribute("data-testid")!.slice("product-row-".length));
+}
+
+/** Another row above SL-03-ANG-002: a focus given back to the first row's ⋯ is not this row's. */
+async function anotherRowAbove(canvasElement: HTMLElement) {
+  await expect(listedCodes(canvasElement).slice(0, 2)).toEqual(["SL-03-ANG-001", "SL-03-ANG-002"]);
+}
+
+/**
+ * ARCHIVE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): SL-03-ANG-002's ⋯ → Archive, then Esc,
+ * three times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ * (Change Lock opens a popover anchored to the Kunci cell on a desktop, not a dialog.)
+ */
+export const ArchiveGivesTheFocusBack: Story = {
+  name: "Desktop — Archive's confirm gives the focus back to the ⋯",
+  render: () => <AtMinyak />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "product-row-SL-03-ANG-002");
+    await anotherRowAbove(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "archive-SL-03-ANG-002");
+  },
+};
+
+/**
+ * CHANGE LOCK'S POPOVER GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#246): SL-03-ANG-002's ⋯ → Change Lock, then
+ * Esc, three times over; the focus is back on the ⋯ each time, never on the page. (The popover, anchored to the Kunci cell,
+ * has no trigger of its own, so on close it gave the focus to nothing and it fell to `<body>`; it now names the row's ⋯.)
+ */
+export const ChangeLockGivesTheFocusBack: Story = {
+  name: "Desktop — Change Lock gives the focus back to the ⋯",
+  render: () => <AtMinyak />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "product-row-SL-03-ANG-002");
+    await anotherRowAbove(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "edit-lock-SL-03-ANG-002");
+  },
+};
+
+/**
+ * ON A PHONE the block's ⋯ opens the same items as a sheet; Change Lock there opens the lock's modal, not the product.
+ * Last in the file: the desktop story run right after it — the viewport changing back — started 5–10 s late on a slow
+ * CPU (#486).
+ */
 export const PhoneSheet: Story = {
   name: "Phone — the block's ⋯",
   globals: { viewport: { value: "mobile2" } },
@@ -136,31 +188,5 @@ export const PhoneSheet: Story = {
     const dialog = await screen.findByTestId("lock-SL-03-ANG-002-panel");
     await waitFor(() => expect(within(dialog).getByTestId("lock-SL-03-ANG-002-field-mode-open")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-product-detail")).toBeNull();
-  },
-};
-
-/**
- * ARCHIVE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): SL-03-ANG-002's ⋯ → Archive, then Esc,
- * three times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
- * (Change Lock opens a popover anchored to the Kunci cell on a desktop, not a dialog.)
- */
-export const ArchiveGivesTheFocusBack: Story = {
-  name: "Desktop — Archive's confirm gives the focus back to the ⋯",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "archive-SL-03-ANG-002");
-  },
-};
-
-/**
- * CHANGE LOCK'S POPOVER GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#246): SL-03-ANG-002's ⋯ → Change Lock, then
- * Esc, three times over; the focus is back on the ⋯ each time, never on the page. (The popover, anchored to the Kunci cell,
- * has no trigger of its own, so on close it gave the focus to nothing and it fell to `<body>`; it now names the row's ⋯.)
- */
-export const ChangeLockGivesTheFocusBack: Story = {
-  name: "Desktop — Change Lock gives the focus back to the ⋯",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "edit-lock-SL-03-ANG-002");
   },
 };

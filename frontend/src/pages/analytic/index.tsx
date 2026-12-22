@@ -23,6 +23,8 @@ import {
   isTimeGroup,
   metricById,
   metricSlug,
+  groupOffered,
+  offeredTo,
   sharedFilters,
   tableGroups,
 } from "../../features/analytic/catalogue";
@@ -46,7 +48,7 @@ import {
   parseReportState,
 } from "../../features/analytic/url";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
-import { useTeam } from "../../features/team/TeamContext";
+import { ROOT_TEAM_ID, useTeam } from "../../features/team/TeamContext";
 import { useAuth } from "../../features/auth/AuthContext";
 import { AccountsFilter } from "../../features/financialAccount/AccountsFilter";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -87,8 +89,8 @@ function sortValue(sort: ReportSort | null): string {
 // table is GROUPED, which METRICS are its columns — from any service — one column to SORT by, and the filters every
 // chosen metric shares. One service ranks the rows; every service fills them (the-two-steps).
 //
-// Every metric is SERVED and read off its service's contract (features/analytic/catalogue.ts) — the expense metrics last,
-// 2026-11-06 — so the screen carries no pending mark any more. A new metric is drawn as a Storybook prototype first.
+// Every metric is SERVED and read off its service's contract (features/analytic/catalogue.ts) — Hutang & Piutang last,
+// 2026-12-21 — so the screen carries no pending mark any more. A new metric is drawn as a Storybook prototype first.
 //
 // The whole state lives in the URL (the-report-lives-in-the-url), so a second tab is the compare view
 // (compare-in-another-tab-for-now). A BARE link — the menu's entry — opens the person's remembered report, else the
@@ -110,7 +112,11 @@ export function AnalyticPage() {
   useEffect(() => {
     if (opening !== undefined) setParams(new URLSearchParams(opening), { replace: true });
   }, [opening, setParams]);
-  const state = parseReportState(reportParams);
+  // A METRIC THIS ROLE MAY NOT READ IS DROPPED FROM THE LINK (the-hutang-piutang-prototype-is-accepted, *a link a role may
+  // not read*): a CS or a warehouse's staff opening a link, a remembered report or a team default that carries Hutang or
+  // Piutang gets the report without them — the picker's own rule (offeredTo), read the way a metric the group cannot
+  // read is dropped — so the service is never asked for what it would refuse, and no red error shows.
+  const state = parseReportState(reportParams, (def) => offeredTo(def, current?.role));
 
   const defs = defsOf(state.metricIds);
   const shared: FilterType[] = defs.length > 0 ? sharedFilters(defs) : ["dateRange"];
@@ -384,7 +390,9 @@ export function AnalyticPage() {
           </Text>
           <Box w="10rem">
             <PlainSelect
-              items={tableGroups().map((g) => ({ value: g, label: t(`analytic.group.${g}`) }))}
+              items={tableGroups()
+                .filter((g) => groupOffered(g, (def) => offeredTo(def, current?.role)))
+                .map((g) => ({ value: g, label: t(`analytic.group.${g}`) }))}
               value={state.groupBy}
               onChange={(v) => setGroup(v as TableGroup)}
               ariaLabel={t("analytic.groupBy")}
@@ -508,15 +516,22 @@ export function AnalyticPage() {
             <RefreshOverlay busy={query.isFetching && !query.isPending}>
             <Stack gap="field" pt="card">
               {/* WHAT THE ROWS ARE, whenever a figure ranks them (the-rows-line-says-what-the-rows-are) — sorting by
-                  Profit hands the rows to settlement, and without the line a shop leaving reads as a shop lost. */}
+                  Profit hands the rows to settlement, and without the line a shop leaving reads as a shop lost. Under Tim
+                  (Hutang & Piutang's `counterparty`) a quiet or settled pair is a row too, so the line says so in its own
+                  words, never "the teams that owe" (the-hutang-piutang-prototype-is-accepted, its *rows line* row): the
+                  teams with a record with yours — or, for the root team, which reads every team, every team with one. */}
               {ranker && (
                 <HStack gap="2" color="fg.muted" fontSize="sm" data-testid="analytic-rows-line">
                   <Icon as={Info} boxSize="4" />
                   <Text>
-                    {t("analytic.rowsLine", {
-                      group: t(`analytic.groupPlural.${state.groupBy}`),
-                      metric: metricLabel(ranker).toLowerCase(),
-                    })}
+                    {state.groupBy === "counterparty"
+                      ? teamId === ROOT_TEAM_ID
+                        ? t("analytic.rowsLineCounterparty.root")
+                        : t("analytic.rowsLineCounterparty.team")
+                      : t("analytic.rowsLine", {
+                          group: t(`analytic.groupPlural.${state.groupBy}`),
+                          metric: metricLabel(ranker).toLowerCase(),
+                        })}
                   </Text>
                 </HStack>
               )}

@@ -104,3 +104,39 @@ Warehouse B signs for the box, counts it in, and corrects a wrong count.
 <tr><td>correction and its reason shown on the transfer</td><td>✅ ok</td></tr>
 <tr><td>received adjusted in transfer analytic metric</td><td>✅ ok</td></tr>
 </table>
+
+## send several
+
+Warehouse A ticks several transfers, picks them in one walk, scans the boxes into the *Pindai Paket* tab and ships them
+together, each box's label scanned into its own field
+([several-transfers-are-picked-in-one-walk](../../technical/frontend/warehouse_transfer_decision.md#several-transfers-are-picked-in-one-walk),
+[scanned-boxes-sort-themselves-by-status](../../technical/frontend/warehouse_transfer_decision.md#scanned-boxes-sort-themselves-by-status),
+[a-bulk-act-answers-box-by-box](../../technical/frontend/warehouse_transfer_decision.md#a-bulk-act-answers-box-by-box)).
+Each transfer is its own process and ship call, as in [send](#send).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td rowspan="2" valign="top">36</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: created</li><li>2 transfers to <code>Warehouse 2</code></li><li><code>Product 1</code> on <code>Rack 1</code> and <code>Rack 2</code></li><li>both ticked</li></ul></td><td rowspan="2" valign="top">process transfer</td><td>both transfers status process</td><td>✅ ok</td></tr>
+<tr><td>one pick list names the racks of both</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">37</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: process</li><li>2 transfers</li><li>courier</li><li>a label scanned for each</li></ul></td><td rowspan="3" valign="top">ship transfer</td><td>both transfers status shipped</td><td>✅ ok</td></tr>
+<tr><td>each transfer with the tracking number scanned for it</td><td>✅ ok</td></tr>
+<tr><td>courier on both</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">38</td><td rowspan="3" valign="top"><code>frontend</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code><br>wants to send several transfers<ul><li><code>Warehouse 1</code></li><li>status: process</li><li>3 transfers waiting</li><li>labels scanned</li></ul></td><td rowspan="3" valign="top">ship transfer</td><td>each scan fills the next transfer with no number</td><td>✅ ok</td></tr>
+<tr><td>same label scanned twice refused on the second transfer</td><td>✅ ok</td></tr>
+<tr><td>transfer's own number scanned adds it, ticked, under <code>Outgoing - Processed</code></td><td>✅ ok</td></tr>
+</table>
+
+## corrected count on the list
+
+Warehouse B corrects a received count on the transfer's page, as in [receive](#receive) — the transfer list keeps the
+correction itself off its rows
+([the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted)) —
+and the transfer's row on B's list then counts the units the correction took out with the door's missing, under the
+transfer's existing *Kurang* word
+([a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction)),
+as the restock list does ([restock.md given 86](restock.md#correct-from-the-list)).
+
+<table style="border-collapse: collapse; text-align: left;" border="1">
+<tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
+<tr><td>39</td><td><code>e2e</code></td><td><code>warehouse:owner</code><br>wants to correct a received count<ul><li><code>Warehouse 2</code></li><li>status: accepted</li><li>all arrived: 10 of 10</li><li>received count too high: 8</li><li><code>Product 1</code></li><li>reason</li></ul></td><td>correct received count transfer</td><td>missing items shown on its row</td><td>✅ ok</td></tr>
+</table>

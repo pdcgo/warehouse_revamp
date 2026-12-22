@@ -2,8 +2,9 @@ import { composeStory } from "storybook/preview-api";
 import { beforeAll } from "vitest";
 import { page } from "vitest/browser";
 
-// THE ORDER LIST'S, THE ORDER FORM'S AND TWO ANALYTIC STORY FILES DRAW THEIR PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK
-// STARTS (#404, #424, #433) — a setup file of the story run (vitest.config.ts), doing nothing for any other story file.
+// THE ORDER LIST'S, THE ORDER FORM'S, TWO ANALYTIC, THE PRODUCTS LIST'S AND THE PRODUCT PAGE'S STORY FILES DRAW THEIR
+// PAGE ONCE BEFORE THEIR FIRST STORY'S CLOCK STARTS (#404, #424, #433, #486, #508) — a setup file of the story run
+// (vitest.config.ts), doing nothing for any other story file.
 //
 // WHY. Every story file runs in a new iframe, so its FIRST story draws the page for the first time in that iframe: the
 // style engine works out every style the page uses (Chakra's style props merged, sorted and hashed — later draws find
@@ -51,6 +52,14 @@ import { page } from "vitest/browser";
 // render. With the meta's page, 20 runs of 20 green, the two first stories at most 3.1 s and 1.7 s (3.8 s and 2.7 s
 // without it), and the two files' own time, warm-up included, unchanged: 60 s a run either side.
 //
+// The product's page (#508): its index file's FIRST story, `Default`, ran past the 15 s once in a full run (19.0 s;
+// a median 1.1 s over 49 runs) while `Mobile` after it took 1.2 s. The CPU-throttle probe (the file alone, Chrome at
+// 10× slower, the warm-up throttled too, 4 rounds a side) put the time in the page's cold first draw: `Default` a median
+// 9.2 s (7.8–10.2) with no warm-up, 5.0 s (4.8–5.8) after it, `Mobile` 3.5 s either way; the warm-up itself 7.2–9.7 s
+// there. With it, 10 runs of 10 green at 10× under the real 15 s (`Default` 4.7–5.8 s). Unthrottled: `Default` 555 →
+// 320 ms, the warm-up ~0.7 s, the file 0.86 → 1.3 s. Only the index file is listed: the page's other files' first
+// stories peaked at 4.4 s across 110 full runs.
+//
 // It is a FILE hook (`beforeAll`), not a Storybook loader: a loader runs inside each story's test, on the story's clock.
 // The page is drawn from a second copy of the story file (a plain import, not the test run's own), which registers no
 // tests; its shared modules — the page, the stubs, the fixtures — are the run's own, which is what gets warmed. It never
@@ -58,12 +67,15 @@ import { page } from "vitest/browser";
 // WARM_UP_LIMIT is left to end off the document while the stories start. ⚠ Never name the addon's project-annotations
 // call in this file — the addon reads every setup file under .storybook/ for it (vitest.config.ts).
 
-/** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic. */
+/** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic, #486
+ * the products list, #508 the product's page. */
 const DRAWS_ITS_PAGE_FIRST = import.meta.glob([
   "../src/pages/orders/SellerOrderList*.stories.tsx",
   "../src/pages/order-create/**/*.stories.tsx",
   "../src/pages/analytic/expense.stories.tsx",
   "../src/pages/analytic/inventoryMetrics.stories.tsx",
+  "../src/pages/products/stories/{Actions,Filters,Rows,TagEdit,Tags}.stories.tsx",
+  "../src/pages/product-detail/index.stories.tsx",
 ]);
 
 // addon-vitest's size for a story with no `viewport` (its DEFAULT_VIEWPORT_DIMENSIONS): the first story of every file

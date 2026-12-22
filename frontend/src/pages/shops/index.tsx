@@ -22,7 +22,6 @@ import { canSetShopAccount } from "../../features/financialAccount/shopAccount";
 import { ShopAccountDialog } from "../../features/financialAccount/ShopAccountDialog";
 import { idsOnceRead, useNamedPeople, useScreenPeople } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { PRESSABLE } from "../../lib/motion";
 import {
   boolCodec,
@@ -39,7 +38,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
@@ -141,8 +140,9 @@ export function ShopsPage() {
   // The shop whose withdrawal account is being set — the dialog is mounted once, beside the list.
   const [settingAccount, setSettingAccount] = useState<Shop | null>(null);
 
-  // Typed, then settled — a word is one request, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request, not one per key. Settled by the search box itself (SettledSearch,
+  // #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
   const teamId = current?.teamId;
 
   const query = useShops({
@@ -497,9 +497,9 @@ export function ShopsPage() {
           marketplace and the primary CS, each with its own × (every-filter-clears-from-its-own-x); the sort is the
           headings'. */}
       <FilterBar testId="shops-filter" active={filterCount > 0} count={filterCount} onClear={clearFilters}>
-        <FilterSearch
-          value={q}
-          onChange={(value) => refilter(() => setQ(value))}
+        <SettledSearch
+          word={q}
+          onSearch={(word) => refilter(() => setQ(word))}
           placeholder={t("shops.searchPlaceholder")}
           testId="shop-search"
         />

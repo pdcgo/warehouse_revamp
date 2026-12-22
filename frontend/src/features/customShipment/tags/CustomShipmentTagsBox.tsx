@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
-import { Button, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
-import { Lock, Plus, Settings2 } from "lucide-react";
+import { Button, Card, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
+import { Lock, Plus, Settings2, Tags } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { SectionEmpty } from "../../../components/chrome/DetailSection";
+import { PhoneFoot } from "../../../components/chrome/PhoneFoot";
+import { EmptyHint } from "../../../components/feedback/EmptyHint";
+import { TagAddSheet } from "../../restock/RestockTagAdder";
 import { RestockTagChip } from "../../restock/RestockTagChips";
 import type { CustomShipmentTag, CustomShipmentTagType } from "./customShipmentTags";
 import { cleanTagName, tagNameKey, tagNamed } from "./customShipmentTags";
@@ -39,10 +42,17 @@ export function CustomShipmentTagsBox({
   tags,
   api,
   compact = false,
+  fill = false,
 }: {
   parcelId: bigint;
   tags: CustomShipmentTag[];
   api: CustomShipmentTagsApi;
+  /**
+   * A PHONE'S TAG TAB, as the restock page's (RestockTagsBox `fill`): the chips and the hint in a card, and the actions
+   * full-width buttons held at the foot of the screen — *Tambah Tag*, which opens the restock's own add sheet
+   * (TagAddSheet), and the admins' *Kelola Tag* under it.
+   */
+  fill?: boolean;
   /**
    * In a list row's dialog / phone sheet (#202, #230 — custom-shipment-tags-are-edited-in-the-row-too): the same chips, ×
    * and add box, without the hint line and *Kelola tag* — the admins' rename and delete stay on the parcel's page.
@@ -61,6 +71,64 @@ export function CustomShipmentTagsBox({
     : hasSystem
       ? `${t("customShipment.tags.shared")} ${t("customShipment.tags.lockedHint")}`
       : t("customShipment.tags.shared");
+
+  if (fill) {
+    return (
+      <Stack gap="card" flex="1" minW="0" data-testid="custom-shipment-tags-box">
+        <Card.Root data-testid="custom-shipment-tags-card">
+          <Card.Body>
+            <Stack gap="3">
+              {tags.length === 0 ? (
+                <EmptyHint icon={Tags} title={t("customShipment.tags.none")} size="sm" testId="custom-shipment-tags-empty" />
+              ) : (
+                <HStack gap="2" wrap="wrap" data-testid="custom-shipment-tags">
+                  {tags.map((tag) => (
+                    <RestockTagChip
+                      key={tag.id.toString()}
+                      tag={tag}
+                      maxW="full"
+                      size="lg"
+                      onRemove={removable(tag) ? () => void api.remove(parcelId, tag) : undefined}
+                      testId={`custom-shipment-tag-${tag.id}`}
+                    />
+                  ))}
+                </HStack>
+              )}
+              <Text fontSize="xs" color="fg.muted" data-testid="custom-shipment-tags-hint">
+                {hint}
+              </Text>
+            </Stack>
+          </Card.Body>
+        </Card.Root>
+
+        {(api.writable || api.admin) && (
+          <PhoneFoot testId="custom-shipment-tags-foot">
+            <Stack gap="2">
+              {/* The restock's own add sheet — a search over the parcels' list, one height, only its rows scroll. */}
+              {api.writable && (
+                <TagAddSheet
+                  requestId={parcelId}
+                  on={tags}
+                  // The parcels' api reads as the restocks': an admin makes a system tag here as in the add box.
+                  api={{ ...api, createSystem: api.admin }}
+                  big
+                  prefix="custom-shipment-tag"
+                />
+              )}
+              {api.admin && (
+                <Button variant="outline" w="full" size="md" onClick={() => setManaging(true)} data-testid="custom-shipment-tag-manage">
+                  <Icon as={Settings2} boxSize="4" />
+                  {t("customShipment.tags.manage.open")}
+                </Button>
+              )}
+            </Stack>
+          </PhoneFoot>
+        )}
+
+        {api.admin && <CustomShipmentTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+      </Stack>
+    );
+  }
 
   return (
     <Stack gap="3" data-testid="custom-shipment-tags-box">

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Avatar, Badge, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Package } from "lucide-react";
@@ -40,9 +40,10 @@ export interface ProductListItemProps {
    * A list cover is ~32px: enough to say "a product is here", not enough to tell two similar packs
    * apart, which is the decision being made while a line is being substituted. Omit it and the
    * avatar is exactly what it always was — static, not focusable, not announced as a control — so
-   * every screen already using this component is untouched.
+   * every screen already using this component is untouched. It is handed the click, so an item inside a row that opens
+   * its record stops it there (`event.stopPropagation()`) and the picture opens without the row.
    */
-  onImageClick?: () => void;
+  onImageClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   /**
    * Makes the SKU COPYABLE — a click puts it on the clipboard (`CopyText`), for a screen where the SKU is carried into
    * another system: a marketplace listing, a supplier's sheet (owner, on the products list: *"sku copyable"*). The click

@@ -223,17 +223,15 @@ test.describe(`${GIVEN} (${C1})`, () => {
 // the row's Siap cell is `product-picker-ready-<id>`:
 //   then: Product 1 ready shown as Warehouse 1 and Warehouse 2 together — My Product tab: 7 (4 + 3)
 //   then: Product 3 ready shown as on the shelf at Warehouse 1        — Other Product tab: 5
-// 🚧 both: the bundle form gives AllProductPicker no warehouse (pages/bundle-edit/index.tsx), so Siap reads "—". One
-// test.fail test per then, and test.fail is called only once the ground and the picker's row are proven — anything
-// before it fails loud, so the expected failure can only be the then's own read. The figure is matched as the whole
-// number 7 / 5 within the cell (a unit beside it still passes, 17 or 70 do not).
+// Built by #492 (2026-12-21): with no warehouse on the form, the bundle form's picker reads Siap as what a pick finds at
+// every warehouse together (one DiscoverStockByIds at warehouse 0 per page — another team's product included); it was
+// "—" before, and both checks were test.fail until then. One test per then; the ground and the picker's row are proven
+// first, so a red names the then's own read. The figure is matched as the whole number 7 / 5 within the cell (a unit
+// beside it still passes, 17 or 70 do not).
 
 const C15 = "Product 1 in stock at Warehouse 1 and Warehouse 2 · Product 3 of Selling 2 , open to other teams, in stock at Warehouse 1";
 const GIVEN15 = "selling:owner wants to sell products as a package";
 const WHEN15 = "add products to bundle";
-const UNBUILT15 =
-  "🚧 unimplemented — the bundle form gives AllProductPicker no warehouse (pages/bundle-edit/index.tsx), so Siap reads — " +
-  "instead of every warehouse's shelf stock summed (bundle.md given 15, owner 2026-12-01 A)";
 // Team codes "BN5" + S|T|W|X + SUFFIX (10 characters) — no other spec's codes start "BN5".
 const S15 = {
   selling1: `BN5S${SUFFIX}`,
@@ -342,7 +340,7 @@ test.describe(`${GIVEN15} (${C15})`, () => {
     return Object.fromEntries((res.items ?? []).map((it) => [String(it.productId), Number(it.available ?? 0)]));
   }
 
-  // The given on the server, then the WHEN up to the product's row in the picker — everything test.fail must not cover.
+  // The given on the server, then the WHEN up to the product's row in the picker — proven before the then's own read.
   async function pickerRow(page: Page, tab: "own" | "other", code: string, productId: string) {
     const w1 = await availableAt(g15.w1);
     const w2 = await availableAt(g15.w2);
@@ -364,7 +362,6 @@ test.describe(`${GIVEN15} (${C15})`, () => {
 
   test(`selling:owner ${WHEN15} (${C15}) — Product 1`, async ({ page }) => {
     const ready = await pickerRow(page, "own", S15.p1, g15.p1);
-    test.fail(true, UNBUILT15);
     await test.step("then: Product 1 ready shown as Warehouse 1 and Warehouse 2 together", async () => {
       await expect(ready).toHaveText(new RegExp(`(^|\\D)${READY15.p1w1 + READY15.p1w2}(\\D|$)`));
     });
@@ -372,7 +369,6 @@ test.describe(`${GIVEN15} (${C15})`, () => {
 
   test(`selling:owner ${WHEN15} (${C15}) — Product 3`, async ({ page }) => {
     const ready = await pickerRow(page, "other", S15.p3, g15.p3);
-    test.fail(true, UNBUILT15);
     await test.step("then: Product 3 ready shown as on the shelf at Warehouse 1", async () => {
       await expect(ready).toHaveText(new RegExp(`(^|\\D)${READY15.p3w1}(\\D|$)`));
     });

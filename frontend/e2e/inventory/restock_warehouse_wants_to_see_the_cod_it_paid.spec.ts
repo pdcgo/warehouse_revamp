@@ -18,7 +18,7 @@ import { API_URL } from "../env";
 //   R4  seller A → W    arrived, not accepted            not counted
 //   R5  seller A → W2   accepted, charge Rp 99.000       W2's, never W's
 //
-//   W:  Rp 20.500 · this month · 2 restocks          W2: Rp 99.000 · this month · 1 restock
+//   W:  Rp 20.500 · this month · from 2 restocks     W2: Rp 99.000 · this month · from 1 restock
 //
 // Teams of their own, owned by root; each seller pays from its own account — root's team 1 is never touched. The file
 // sorts after statement_wants_to_read_day_by_day.spec.ts.
@@ -201,8 +201,11 @@ test("The page: COD paid is Rp 20.500 over 2 restocks; From narrows the list, ne
   await page.goto("/inventories/restock?status=all");
   await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
   await expect(page.getByTestId(`restock-row-${state.r.r3}`)).toBeVisible();
-  await expectCard(page, "Rp 20.500", "this month · 2 restocks");
-  await expect(page.getByTestId("restock-stat-cod-note")).toHaveText("owed back by the selling teams");
+  // the-warehouse-restock-cards-say-not-finished: the COD's line reads "this month · from n restocks".
+  await expectCard(page, "Rp 20.500", "this month · from 2 restocks");
+  // the-warehouse-restock-cards-carry-an-icon-and-a-large-figure: the COD card has no note any more ("owed back by the
+  // selling teams" is gone from the screen).
+  await expect(page.getByTestId("restock-stat-cod-note")).toHaveCount(0);
   // The figure is real now — no sample mark on the card.
   await expect(page.getByTestId("not-implemented-cod")).toHaveCount(0);
 
@@ -210,11 +213,11 @@ test("The page: COD paid is Rp 20.500 over 2 restocks; From narrows the list, ne
   await page.goto(`/inventories/restock?status=all&from=${state.sellerA}`);
   await expect(page.getByTestId(`restock-row-${state.r.r1}`)).toBeVisible();
   await expect(page.getByTestId(`restock-row-${state.r.r3}`)).toHaveCount(0);
-  await expectCard(page, "Rp 20.500", "this month · 2 restocks");
+  await expectCard(page, "Rp 20.500", "this month · from 2 restocks");
 
   // The other warehouse's card is its own: R5 alone.
   await useTeam(page, state.w2);
   await page.goto("/inventories/restock?status=all");
   await expect(page.getByTestId(`restock-row-${state.r.r5}`)).toBeVisible();
-  await expectCard(page, "Rp 99.000", "this month · 1 restock");
+  await expectCard(page, "Rp 99.000", "this month · from 1 restock");
 });

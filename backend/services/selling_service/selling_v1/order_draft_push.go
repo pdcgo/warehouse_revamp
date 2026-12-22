@@ -44,6 +44,14 @@ func (s *Service) OrderDraftPush(
 		return nil, err
 	}
 
+	// THE MARKETPLACE'S INCOME BREAKDOWN, when sent, must add up (an-order-carries-its-marketplace-deductions):
+	// sub_total + Σ amount = total, else the WHOLE push is refused and nothing is written — as a non-finite
+	// platform_total is. The app runs the same check first and pushes without it when it fails, so no draft is lost.
+	err = incomeBreakdownError(req.Msg.GetIncomeBreakdown())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
 	// A draft pushed onto a shop is a write on it (a-write-needs-a-grant-or-a-manager): the app's login needs a grant
 	// or a manager role, and a closed shop takes no new drafts (a-closed-shop-refuses-only-new-selling). A draft with
 	// no shop yet (0) writes on none — it is checked when a shop is set, and again at Promote.
@@ -159,6 +167,12 @@ func createDraft(
 	// The label file the side panel uploaded (the-panel-uploads-the-label-file); unset = none yet. Through the one
 	// helper the merge and the edit use, so an empty document id carries no labels here either.
 	draft.ReceiptDocumentID, draft.ReceiptFilename, draft.ReceiptMimeType = draftReceiptOf(msg.GetReceipt())
+
+	// The marketplace's income breakdown (an-order-carries-its-marketplace-deductions), whole, when the app sent one;
+	// unset = none yet (the three columns NULL).
+	if msg.IncomeBreakdown != nil {
+		draft.IncomeSubTotal, draft.IncomeTotal, draft.IncomeDeductions = incomeColumns(msg.GetIncomeBreakdown())
+	}
 
 	err := tx.Create(draft).Error
 	if err != nil {
@@ -281,6 +295,17 @@ func mergeDraft(
 	if msg.GetMarketplace() != marketplacev1.Marketplace_MARKETPLACE_UNSPECIFIED {
 		draft.Marketplace = san_marketplace.ToText(msg.GetMarketplace())
 		updates["marketplace"] = draft.Marketplace
+	}
+
+	// The marketplace's income breakdown (an-order-carries-its-marketplace-deductions) goes by the marketplace's rule:
+	// unset keeps the draft's as stored; set replaces it WHOLE — subtotal, total and every line from this one push, in
+	// this one UPDATE, so no reader ever sees two pushes' halves together. ⚠ No touched check: it is the marketplace's
+	// read, never a person's edit — OrderDraftUpdate does not take it.
+	if msg.IncomeBreakdown != nil {
+		draft.IncomeSubTotal, draft.IncomeTotal, draft.IncomeDeductions = incomeColumns(msg.GetIncomeBreakdown())
+		updates["income_sub_total"] = draft.IncomeSubTotal
+		updates["income_total"] = draft.IncomeTotal
+		updates["income_deductions"] = draft.IncomeDeductions
 	}
 
 	err = tx.

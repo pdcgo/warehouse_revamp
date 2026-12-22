@@ -24,6 +24,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 //
 // ⚠ A CLICK LOCKS IT while the smooth scroll runs. Otherwise the highlight walks through every section in
 // between on the way down, which reads as the nav arguing with the click.
+//
+// ⚠ WITH REDUCED MOTION THE LOCK LASTS UNTIL THE JUMP HAS LANDED, COUNTED IN FRAMES — never a fixed time (#491). It was
+// 100 ms: on a slow or busy computer the click's own redraw took 200–260 ms, so the spy's first decision after the jump
+// came unlocked and lit by position: a side card, which scrolling never lights, lost the light at once to the first
+// section (#485). The smooth scroll keeps its 1 s lock.
 
 /** How far below the header's bottom edge the reading line sits. */
 const LINE_OFFSET = 24;
@@ -72,6 +77,40 @@ function flashWhenLanded(el: HTMLElement) {
     if (!moved) land();
   }, 120);
   window.setTimeout(land, LOCK_MS + 200);
+}
+
+/** The latest a reduced-motion jump holds the light, for a browser that never sends `scrollend` after a scroll. */
+const HOLD_CAP_MS = 3000;
+
+/**
+ * Calls `done` once a jump made WITHOUT smooth scrolling has LANDED and the frame deciding on its last scroll has run:
+ * on `scrollend`, or two frames on when nothing scrolled (the section was in place already), then two frames more — the
+ * spy asks for its decision in the frame of each scroll event. Counted in frames, never in milliseconds: a slow computer
+ * draws its frames late too, so the count holds however long the click's redraw takes. `HOLD_CAP_MS` at the latest.
+ */
+function afterTheJumpLands(done: () => void) {
+  let moved = false;
+  let finished = false;
+
+  const onScroll = () => {
+    moved = true;
+  };
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener("scroll", onScroll, { capture: true });
+    window.removeEventListener("scrollend", finish, { capture: true });
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  };
+
+  window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  window.addEventListener("scrollend", finish, { capture: true });
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!moved) finish();
+    }),
+  );
+  window.setTimeout(finish, HOLD_CAP_MS);
 }
 
 /** The style a jump's target needs to blink — `section-flash` (theme.ts) while `data-flash` is on it. */
@@ -128,6 +167,8 @@ export function useScrollSpy<K extends string>(
 
   const [active, setActive] = useState<K>(first);
   const lockedUntil = useRef(0);
+  // Which click holds the light now: a reduced-motion jump's hold ends only if no later click has taken it over.
+  const jumps = useRef(0);
 
   useEffect(() => {
     // The sections only exist once the order has loaded.
@@ -205,15 +246,24 @@ export function useScrollSpy<K extends string>(
       return;
     }
 
-    // Reduced motion means no smooth scroll — a jump, and only a moment's lock.
+    // Reduced motion means no smooth scroll — a jump, the light held until it has landed (afterTheJumpLands).
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const jump = ++jumps.current;
 
     setActive(key);
-    lockedUntil.current = Date.now() + (reduce ? 100 : LOCK_MS);
+    lockedUntil.current = reduce ? Number.POSITIVE_INFINITY : Date.now() + LOCK_MS;
 
     // `scrollMarginTop` on the section keeps its title clear of the sticky header.
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     flashWhenLanded(el);
+
+    if (reduce) {
+      afterTheJumpLands(() => {
+        if (jumps.current === jump) {
+          lockedUntil.current = 0;
+        }
+      });
+    }
   }, [domId]);
 
   return { active, scrollTo };

@@ -1,6 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { Box } from "@chakra-ui/react";
 
+import { fillIn } from "../../components/inputs/fillInStory";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { restockCorrectedForStory } from "../../../.storybook/restockStub";
@@ -226,7 +228,7 @@ export const NotBeforeTheAccept: Story = {
   },
 };
 
-/** THE SELLING TEAM DOES NOT CORRECT — it reads (the-warehouse-corrects-a-wrong-stock-in-alone: *"does not approve it"*). */
+/** THE SELLING TEAM DOES NOT CORRECT — it reads (the-warehouse-corrects-a-wrong-stock-in-alone). */
 export const NotForTheSellingTeam: Story = {
   name: "Who — not the selling team",
   render: () => <Selling503 />,
@@ -253,13 +255,176 @@ export const TheFormIsUnitsOnly: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
 
-    await expect(form.getByTestId("rc-line-5031-facts")).toHaveTextContent("Ordered 10 · Received 9 · broken 2");
-    await expect(form.getByTestId("rc-line-5032-facts")).toHaveTextContent("Ordered 20 · Received 20");
+    // Each figure its name and its number on a pill — the beras: 10 ordered, 9 received, 2 broken, 1 missing.
+    await expect(form.getByTestId("rc-line-5031-ceiling")).toHaveTextContent("Ordered10");
+    await expect(form.getByTestId("rc-line-5031-received-value")).toHaveTextContent("9");
+    await expect(form.getByTestId("rc-line-5031-broken-value")).toHaveTextContent("2");
+    await expect(form.getByTestId("rc-line-5031-missing-value")).toHaveTextContent("1");
+    await expect(form.getByTestId("rc-line-5032-ceiling-value")).toHaveTextContent("20");
+    await expect(form.getByTestId("rc-line-5032-received-value")).toHaveTextContent("20");
     await expect(form.getByTestId("rc-line-5032-real")).toHaveValue("20");
-    await expect(form.getByTestId("rc-line-5032-batch")).toHaveTextContent("Batch #5032 · 17 still in this warehouse");
-    await expect(form.getByTestId("rc-unchanged")).toBeVisible();
+    // The batch at the product's right, what it still holds in a badge under it.
+    await expect(form.getByTestId("rc-line-5032-batch")).toHaveTextContent("Batch #5032");
+    await expect(form.getByTestId("rc-line-5032-holds")).toHaveTextContent("17 left");
+    // Nothing changed: no note saying so, and none on the units already gone — Save just waits.
+    await expect(form.queryByTestId("rc-unchanged")).toBeNull();
+    await expect(screen.getByTestId("rc-dialog")).not.toHaveTextContent(/No count has changed|Units already gone/);
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
     await expect(screen.getByTestId("rc-dialog")).not.toHaveTextContent(/Rp\s/);
+  },
+};
+
+/**
+ * THE CHANGE FIRST, THEN WHAT IS CORRECTED (the-received-count-form-sums-the-change-above-the-restock) — one simple line
+ * under the title; three cards at the top: the units it comes to, more (green), less (red), a figure in its tone once
+ * there is one; then the restock's card as Ubah Tag shows it.
+ */
+export const TheChangeIsSummed: Story = {
+  name: "Form — the change summed, above the restock",
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    const form = await openForm(canvas, "restock", "503");
+
+    await expect(screen.getByTestId("rc-intro")).toHaveTextContent(
+      "Corrects how many units a received batch holds — after a typo or a miscount.",
+    );
+    await expect(form.getByTestId("rc-summary-units-value")).toHaveTextContent("29");
+    await expect(form.getByTestId("rc-summary-units")).toHaveTextContent("was 29 pcs");
+    await expect(form.getByTestId("rc-summary-more-value")).toHaveTextContent("0");
+    await expect(form.getByTestId("rc-summary-more-value")).not.toHaveAttribute("data-tone");
+    await expect(form.getByTestId("rc-summary-less-value")).toHaveTextContent("0");
+
+    // The restock, as Ubah Tag shows it — under the summary, above the lines.
+    const identity = form.getByTestId("rc-identity");
+    await expect(identity).toHaveTextContent("SCP5544332211");
+    await expect(form.queryByTestId("rc-subtitle")).toBeNull();
+    const top = (el: HTMLElement) => el.getBoundingClientRect().top;
+    await expect(top(form.getByTestId("rc-summary"))).toBeLessThan(top(identity));
+    await expect(top(identity)).toBeLessThan(top(form.getByTestId("rc-lines")));
+
+    // Tea 20 → 18: two less, in red.
+    await typeCount(form, 5032n, "18");
+    await expect(form.getByTestId("rc-summary-less-value")).toHaveTextContent("−2");
+    await expect(form.getByTestId("rc-summary-less-value")).toHaveAttribute("data-tone", "error");
+    // Beras 9 → 10: one more, in green — the units it comes to: 29 − 2 + 1.
+    await typeCount(form, 5031n, "10");
+    await expect(form.getByTestId("rc-summary-more-value")).toHaveTextContent("+1");
+    await expect(form.getByTestId("rc-summary-more-value")).toHaveAttribute("data-tone", "success");
+    await expect(form.getByTestId("rc-summary-units-value")).toHaveTextContent("28");
+    // A count that cannot be saved moves nothing, so it is not summed.
+    await typeCount(form, 5031n, "11");
+    await expect(form.getByTestId("rc-summary-more-value")).toHaveTextContent("0");
+
+    // THE SUMMARY DOES NOT SCROLL (owner) — it is in the header; the lines scroll under it.
+    const body = screen.getByTestId("rc-body");
+    const summary = form.getByTestId("rc-summary");
+    await expect(body.contains(summary)).toBe(false);
+    // A short screen: the body holds less than its lines, and scrolls.
+    body.style.maxHeight = "160px";
+    const before = top(summary);
+    body.scrollTop = body.scrollHeight;
+    await waitFor(() => expect(body.scrollTop).toBeGreaterThan(0));
+    await expect(top(summary)).toBe(before);
+  },
+};
+
+/**
+ * THE SUMMARY A LITTLE SMALLER, CLOSE TO WHAT SCROLLS UNDER IT (owner) — the figure 18px (Lato Black) where a page's
+ * strip has 20, and 12px from the
+ * cards to the restock's card, not the 24 a header's foot and a body's head made.
+ */
+export const TheSummaryIsSmallAndClose: Story = {
+  name: "Form — the summary small, close to the lines",
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    const form = await openForm(canvas, "restock", "503");
+    const card = form.getByTestId("rc-summary-units");
+
+    await expect(card).toHaveAttribute("data-compact");
+    await expect(getComputedStyle(form.getByTestId("rc-summary-units-value")).fontSize).toBe("18px");
+    const gap = form.getByTestId("rc-identity").getBoundingClientRect().top - form.getByTestId("rc-summary").getBoundingClientRect().bottom;
+    await expect(Math.round(gap)).toBe(12);
+  },
+};
+
+/**
+ * ONE LINE, AS THE OWNER LISTED IT (a-received-count-line-reads-product-batch-then-the-count) — the product with its
+ * picture and a SKU that copies, the batch at its right with what it still holds in a badge; under them the line's
+ * figures, each number in its tone on a grey pill, and at their right the count in Terima's box. Units out: a card under
+ * the line, saying they come off a rack, the rack picked in it.
+ */
+export const ALineReadsAsListed: Story = {
+  name: "Form — a line: the product, its batch, the count",
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    const form = await openForm(canvas, "restock", "503");
+    const line = within(form.getByTestId("rc-line-5032"));
+
+    await expect(line.getByTestId("product-list-item-sku-72")).toHaveTextContent("SKU-TEH-100");
+    await expect(line.getByTestId("product-list-item-sku-72").closest("button, [role='button']")).not.toBeNull();
+    // The batch at the product's right, its badge under it.
+    const product = line.getByTestId("product-list-item-72").getBoundingClientRect();
+    const batch = line.getByTestId("rc-line-5032-batch").getBoundingClientRect();
+    await expect(batch.left).toBeGreaterThanOrEqual(product.right - 1);
+    // The figures under the product, the box at their right, on the figures' line.
+    const facts = line.getByTestId("rc-line-5032-facts").getBoundingClientRect();
+    const box = line.getByTestId("rc-line-5032-real").getBoundingClientRect();
+    await expect(facts.top).toBeGreaterThanOrEqual(product.bottom - 1);
+    await expect(box.left).toBeGreaterThan(facts.left);
+    await expect(Math.abs(box.top + box.height / 2 - (facts.top + facts.height / 2))).toBeLessThan(6);
+    // A number in its tone on a grey pill — 0 stays grey.
+    await expect(line.getByTestId("rc-line-5032-received-value")).toHaveAttribute("data-tone", "success");
+    await expect(line.getByTestId("rc-line-5032-ceiling-value")).toHaveAttribute("data-tone", "primary");
+    await expect(line.getByTestId("rc-line-5032-broken-value")).not.toHaveAttribute("data-tone");
+    // Terima's box: one edge, as wide as what it holds — at sm (owner), 36px.
+    await expect(line.getByTestId("rc-line-5032-real").closest("[data-boxed]")).toHaveAttribute("data-size", "sm");
+    await expect(line.getByTestId("rc-line-5032-real").closest("[data-qty-box]")!.getBoundingClientRect().height).toBe(36);
+    // The figures sm too: the name 12px, the pill 20px with a 12px number.
+    const pill = line.getByTestId("rc-line-5032-received-value");
+    await expect(getComputedStyle(pill).fontSize).toBe("12px");
+    await expect(pill.getBoundingClientRect().height).toBe(20);
+    await expect(getComputedStyle(line.getByText("Received")).fontSize).toBe("12px");
+
+    // Two out: the card under the line, the rack picked in it.
+    await expect(line.queryByTestId("rc-line-5032-move")).toBeNull();
+    await typeCount(form, 5032n, "18");
+    const move = line.getByTestId("rc-line-5032-move");
+    await expect(move).toHaveTextContent("The units taken out come off a rack");
+    // Measured again: the body may have scrolled to the box while it was typed into.
+    await expect(move.getBoundingClientRect().top).toBeGreaterThan(line.getByTestId("rc-line-5032-real").getBoundingClientRect().bottom);
+    await expect(within(move).getByTestId("rc-line-5032-from")).toHaveAccessibleName("Take off rack");
+  },
+};
+
+/**
+ * A COUNT THAT CANNOT BE SAVED REDDENS ITS CARD, ITS WORDS SHORT AND UNDER THE BOX (owner) — the other line keeps its
+ * grey edge; put right, the red goes.
+ */
+export const AWrongCountIsRed: Story = {
+  name: "Form — a wrong count: the card red, the words under the box",
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    const form = await openForm(canvas, "restock", "503");
+    const card = form.getByTestId("rc-line-5031");
+    const other = form.getByTestId("rc-line-5032");
+    const edge = (el: HTMLElement) => getComputedStyle(el).borderTopColor;
+    const grey = edge(other);
+
+    await typeCount(form, 5031n, "11");
+    await expect(card).toHaveAttribute("data-invalid");
+    await waitFor(() => expect(edge(card)).not.toBe(grey));
+    await expect(edge(other)).toBe(grey);
+    const error = form.getByTestId("rc-line-5031-error");
+    await expect(error).toHaveTextContent("Not more than ordered (10)");
+    await expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      form.getByTestId("rc-line-5031-real").getBoundingClientRect().bottom,
+    );
+    // No rack card for a count that cannot happen.
+    await expect(form.queryByTestId("rc-line-5031-move")).toBeNull();
+
+    await typeCount(form, 5031n, "9");
+    await expect(card).not.toHaveAttribute("data-invalid");
+    await waitFor(() => expect(edge(card)).toBe(grey));
   },
 };
 
@@ -274,30 +439,30 @@ export const TheFormRefuses: Story = {
     const form = await openForm(canvas, "restock", "503");
 
     await typeCount(form, 5031n, "1");
-    await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("Not below the broken units (2)");
+    await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("Not below the broken (2)");
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
 
     await typeCount(form, 5031n, "11");
-    await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("More than ordered (10)");
+    await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("Not more than ordered (10)");
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
 
     await typeCount(form, 5031n, "9");
     await expect(form.queryByTestId("rc-line-5031-error")).toBeNull();
     await typeCount(form, 5032n, "18");
-    await expect(form.getByTestId("rc-line-5032-effect")).toHaveTextContent("2 Missing (correction) — out of batch #5032");
+    await expect(form.getByTestId("rc-line-5032-effect")).toHaveTextContent("Missing (correction)2 pcs");
     await userEvent.click(form.getByTestId("rc-reason"));
     await userEvent.tab();
     await expect(form.getByTestId("rc-reason-error")).toHaveTextContent("A reason is required");
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
 
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
     await expect(screen.getByTestId("rc-save")).toBeEnabled();
   },
 };
 
 /**
  * ONLY THE UNITS STILL THERE — restock 507's tea is all sold: taking 2 out is refused, saying what the batch holds
- * (a-stock-in-correction-keeps-the-batch-price: *"refused — taking out more units than the batch still holds"*).
+ * (a-stock-in-correction-keeps-the-batch-price).
  */
 export const NotMoreThanTheBatchHolds: Story = {
   name: "Form — refused: more out than the batch holds",
@@ -306,9 +471,11 @@ export const NotMoreThanTheBatchHolds: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "507");
 
-    await expect(form.getByTestId("rc-line-5071-batch")).toHaveTextContent("Batch #5071 · 0 still in this warehouse");
+    await expect(form.getByTestId("rc-line-5071-batch")).toHaveTextContent("Batch #5071");
+    await expect(form.getByTestId("rc-line-5071-holds")).toHaveTextContent("0 left");
     await typeCount(form, 5071n, "13");
-    await expect(form.getByTestId("rc-line-5071-error")).toHaveTextContent("Batch #5071 still holds 0 here");
+    await expect(form.getByTestId("rc-line-5071-error")).toHaveTextContent("None left — cannot take any out");
+    await expect(form.getByTestId("rc-line-5071")).toHaveAttribute("data-invalid");
     await expect(form.queryByTestId("rc-line-5071-effect")).toBeNull();
     await expect(screen.getByTestId("rc-save")).toBeDisabled();
   },
@@ -323,7 +490,7 @@ export const NotMoreThanTheRackHolds: Story = {
 
     // Beras: 9 → 6 takes 3 off; A-01-1 holds 5 of it, B-02-1 2 — the fullest rack is offered first.
     await typeCount(form, 5031n, "6");
-    await expect(form.getByTestId("rc-line-5031-effect")).toHaveTextContent("3 Missing (correction)");
+    await expect(form.getByTestId("rc-line-5031-effect")).toHaveTextContent("Missing (correction)3 pcs");
     const line = within(form.getByTestId("rc-line-5031"));
     await waitFor(() => expect(line.getByTestId("rc-line-5031-from")).toHaveTextContent("A-01-1 · holds 5"));
     const from = line.getByTestId("rc-line-5031-from");
@@ -345,7 +512,7 @@ export const AStaleFormIsRefused: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
 
     // Someone else, first.
     restockCorrectedForStory(503n, [{ itemId: 5032n, to: 19n, rackId: 42n }], "Rekan menghitung lebih dulu");
@@ -378,7 +545,7 @@ export const TooManyTyped: Story = {
     await waitFor(() =>
       expect(within(form.getByTestId("rc-line-5032")).getByTestId("rc-line-5032-from")).toHaveTextContent("A-01-2 · holds 17"),
     );
-    await userEvent.type(form.getByTestId("rc-reason"), TEA_REASON);
+    await fillIn(form.getByTestId("rc-reason"), TEA_REASON);
     await saveAndConfirm(/Teh Melati 100g 20 → 18/);
     await saved();
 
@@ -412,11 +579,14 @@ export const TooFewTyped: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5031n, "10");
-    await expect(form.getByTestId("rc-line-5031-effect")).toHaveTextContent("1 into batch #5031");
-    await expect(form.getByTestId("rc-line-5031-error")).toHaveTextContent("Pick the rack");
+    await expect(form.getByTestId("rc-line-5031-effect")).toHaveTextContent("Into batch #5031");
+    await expect(form.getByTestId("rc-line-5031-effect-pcs")).toHaveTextContent("1 pcs");
+    // A rack not picked yet is not a mistake: nothing reddens, Save waits for it.
+    await expect(form.queryByTestId("rc-line-5031-error")).toBeNull();
+    await expect(form.getByTestId("rc-line-5031")).not.toHaveAttribute("data-invalid");
     await pickToRack(form, 5031n, 43n);
     await expect(form.queryByTestId("rc-line-5031-error")).toBeNull();
-    await userEvent.type(form.getByTestId("rc-reason"), "Satu karung terselip di bawah palet, ketemu saat bongkar");
+    await fillIn(form.getByTestId("rc-reason"), "Satu karung terselip di bawah palet, ketemu saat bongkar");
     await saveAndConfirm(/Beras Pandan Wangi 5kg 9 → 10/);
     await saved();
 
@@ -440,7 +610,7 @@ export const RootIsStamped: Story = {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon");
+    await fillIn(form.getByTestId("rc-reason"), "Diminta pemilik gudang lewat telepon");
     await saveAndConfirm();
     await saved();
 
@@ -524,14 +694,16 @@ export const TheTransfersReceiverCorrects: Story = {
     const canvas = await page(canvasElement, "transfer-detail-page");
     const form = await openForm(canvas, "transfer", "605");
     await expect(form.getByTestId("rc-subtitle")).toHaveTextContent("Transfer #605");
-    await expect(form.getByTestId("rc-line-6052-facts")).toHaveTextContent("Sent 10 · Received 10");
-    await expect(form.getByTestId("rc-line-6052-batch")).toHaveTextContent("Batch #6152 · 7 still in this warehouse");
+    await expect(form.getByTestId("rc-line-6052-ceiling")).toHaveTextContent("Sent10");
+    await expect(form.getByTestId("rc-line-6052-received-value")).toHaveTextContent("10");
+    await expect(form.getByTestId("rc-line-6052-batch")).toHaveTextContent("Batch #6152");
+    await expect(form.getByTestId("rc-line-6052-holds")).toHaveTextContent("7 left");
 
     await typeCount(form, 6052n, "11");
-    await expect(form.getByTestId("rc-line-6052-error")).toHaveTextContent("More than sent (10)");
+    await expect(form.getByTestId("rc-line-6052-error")).toHaveTextContent("Not more than sent (10)");
     await typeCount(form, 6052n, "8");
-    await expect(form.getByTestId("rc-line-6052-effect")).toHaveTextContent("2 Missing (correction) — out of batch #6152");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang di C-01-1 — isi kotak 8, terketik 10");
+    await expect(form.getByTestId("rc-line-6052-effect")).toHaveTextContent("Missing (correction)2 pcs");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang di C-01-1 — isi kotak 8, terketik 10");
     await saveAndConfirm(/Teh Melati 100g 10 → 8/);
     await saved();
 
@@ -542,7 +714,7 @@ export const TheTransfersReceiverCorrects: Story = {
     await expect(within(rowEl).getByText("Received count corrected · 10 → 8")).toBeVisible();
     // Units only on the warehouse's side — no money in the row or the lines (a-warehouse-sees-no-seller-money).
     await expect(rowEl).not.toHaveTextContent(/Rp/);
-    await expect(canvas.getByTestId("transfer-lines-card")).not.toHaveTextContent(/Rp/);
+    await expect(canvas.getByTestId("transfer-detail-products")).not.toHaveTextContent(/Rp/);
   },
 };
 
@@ -558,9 +730,9 @@ export const TheTransfersReceiverPutsOneBack: Story = {
     const canvas = await page(canvasElement, "transfer-detail-page");
     const form = await openForm(canvas, "transfer", "605");
     await typeCount(form, 6051n, "6");
-    await expect(form.getByTestId("rc-line-6051-effect")).toHaveTextContent("1 into batch #6151");
+    await expect(form.getByTestId("rc-line-6051-effect")).toHaveTextContent("Into batch #61511 pcs");
     await pickToRack(form, 6051n, 45n);
-    await userEvent.type(form.getByTestId("rc-reason"), "Karung terselip di truk");
+    await fillIn(form.getByTestId("rc-reason"), "Karung terselip di truk");
     await saveAndConfirm(/Beras Pandan Wangi 5kg 5 → 6/);
     await saved();
 
@@ -581,7 +753,7 @@ export const NotForTheSender: Story = {
   },
 };
 
-/** B'S STAFF HAVE NO ACTION EITHER. */
+/** B'S STAFF CORRECT NOTHING EITHER — what they have is the labels, which change nothing. */
 export const NotForTheReceiversStaff: Story = {
   name: "Transfer — not the receiver's Staff",
   render: () => <Transfer605 />,
@@ -592,7 +764,8 @@ export const NotForTheReceiversStaff: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement, "transfer-detail-page");
     await canvas.findByTestId("transfer-line-6052-arrived");
-    await expect(canvasElement.querySelector("[data-testid^='transfer-action']")).toBeNull();
+    await expect(canvasElement.querySelector("[data-testid^='transfer-action-correct-count']")).toBeNull();
+    await expect(canvas.getByTestId("transfer-action-print-605")).toBeVisible();
   },
 };
 
@@ -647,16 +820,39 @@ export const TheBatchHistoryShowsIt: Story = {
 
 // ── A PHONE ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** ON A PHONE — the action is its icon in the header; the form a bottom sheet, Cancel | Save Correction as halves. */
+/** The phone shell's gutter — `Features/*` stories have none, and the page's foot runs over it to the screen's edges. */
+const inThePhonesGutter: Decorator = (Story) => (
+  <Box p="card" pb="12">
+    <Story />
+  </Box>
+);
+
+/** ON A PHONE — the action is at the foot of the screen; the form a bottom sheet, Cancel | Save Correction as halves. */
 export const OnAPhone: Story = {
-  name: "Phone — the icon, then a sheet",
+  name: "Phone — the foot, then a sheet",
+  decorators: [inThePhonesGutter],
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement, "restock-detail-page");
     const form = await openForm(canvas, "restock", "503");
     await expect(screen.getByTestId("rc-sheet")).toBeVisible();
+    // THE SUMMARY TWO LINES A CARD (the-received-count-summary-is-two-lines-on-a-phone) — the name and the figure, no line
+    // under it: no *was 29 pcs*, no *into the batch*, no *Missing (correction)*. In the sheet's header, over its body.
+    for (const [id, label] of [
+      ["rc-summary-units", "Units received"],
+      ["rc-summary-more", "Units more"],
+      ["rc-summary-less", "Units less"],
+    ] as const) {
+      await expect(screen.queryByTestId(`${id}-note`)).toBeNull();
+      await expect(screen.getByTestId(id)).toHaveTextContent(new RegExp(`^${label}-?\\+?\\d+ ?pcs$`));
+      // The icon on the figure's line — beside the name it pushed the name onto a second line.
+      const icon = screen.getByTestId(`${id}-icon`).getBoundingClientRect();
+      const value = screen.getByTestId(`${id}-value`).getBoundingClientRect();
+      await expect(icon.top).toBeGreaterThanOrEqual(value.top - 2);
+      await expect(icon.bottom).toBeLessThanOrEqual(value.bottom + 2);
+    }
     await typeCount(form, 5032n, "18");
-    await userEvent.type(form.getByTestId("rc-reason"), "Dihitung ulang");
+    await fillIn(form.getByTestId("rc-reason"), "Dihitung ulang");
 
     const cancel = screen.getByTestId("rc-cancel").getBoundingClientRect();
     const save = screen.getByTestId("rc-save").getBoundingClientRect();
@@ -668,13 +864,15 @@ export const OnAPhone: Story = {
     // The line's block says it, as the table does.
     await waitFor(() => expect(canvas.getByTestId("restock-detail-received-72")).toHaveTextContent("18"));
     await expect(canvas.getByTestId("restock-detail-received-72-was")).toHaveTextContent("corrected from 20");
-    await expect(canvas.getByTestId("restock-detail-missing-72-count")).toHaveTextContent("2 (correction)");
+    // Its Missing is the card under the counts (a-lines-problems-are-a-note-row-under-it).
+    await expect(canvas.getByTestId("restock-detail-missing-72-kind")).toHaveTextContent("Missing 2 (correction)");
   },
 };
 
-/** A TRANSFER ON A PHONE — the action sits in the header's ⋯; the same sheet. */
+/** A TRANSFER ON A PHONE — its action at the foot too; the same sheet. */
 export const TransferOnAPhone: Story = {
-  name: "Phone — a transfer: ⋯, then a sheet",
+  name: "Phone — a transfer: the foot, then a sheet",
+  decorators: [inThePhonesGutter],
   globals: { viewport: { value: "mobile1" } },
   render: () => <Transfer605 />,
   beforeEach: () => {
@@ -685,7 +883,29 @@ export const TransferOnAPhone: Story = {
     const canvas = await page(canvasElement, "transfer-detail-page");
     const form = await openForm(canvas, "transfer", "605");
     await expect(screen.getByTestId("rc-sheet")).toBeVisible();
-    await expect(form.getByTestId("rc-line-6052-facts")).toHaveTextContent("Sent 10 · Received 10");
+    await expect(form.getByTestId("rc-line-6052-ceiling")).toHaveTextContent("Sent10");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/**
+ * THE SUMMARY TWO LINES A CARD, ON A PHONE OF THE USUAL WIDTH (the-received-count-summary-is-two-lines-on-a-phone) — 414px:
+ * each card's name on one line, its figure and icon on the next, nothing under them. (On the narrowest phone, 320px, a long
+ * name still wraps — the three cards are 83px each.)
+ */
+export const OnAPhoneTheSummaryIsTwoLines: Story = {
+  name: "Phone — the summary, two lines a card",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await page(canvasElement, "restock-detail-page");
+    await openForm(canvas, "restock", "503");
+    for (const id of ["rc-summary-units", "rc-summary-more", "rc-summary-less"]) {
+      const card = screen.getByTestId(id);
+      const name = card.firstElementChild as HTMLElement;
+      const value = screen.getByTestId(`${id}-value`);
+      await expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(20);
+      // Two lines: the name, then the figure — the card's foot right under the figure.
+      await expect(card.getBoundingClientRect().bottom - value.getBoundingClientRect().bottom).toBeLessThanOrEqual(14);
+    }
   },
 };

@@ -10,7 +10,8 @@ import { SUFFIX, api } from "../shared/restock_helpers";
 //
 //   a-broken-product-carries-a-photo (docs/technical/frontend/restock_decision.md) — at Terima a line with broken units
 //     takes ONE optional photo, uploaded under the receiving warehouse the moment it is picked; Terima waits only while it
-//     is still on its way, and the accept keeps it on the line's broken row;
+//     is still on its way, and the accept keeps it on the line's broken row (since the-problem-notes-are-info-that-opens-a-dialog
+//     the photo and the slip are picked in a dialog whose Simpan is what waits — nothing half-kept reaches the page);
 //   the-courier-slip-has-an-optional-photo — the courier's slip, optional, kept with the charge — only with a charge
 //     above 0: a slip sent with none is dropped;
 //   the-detail-pages-show-the-broken-photo, the-detail-pages-show-the-slip-and-the-broken-rack (the slip part) — the
@@ -233,43 +234,70 @@ test.describe("the photos taken at the door are kept, and both sides of the rest
     // A: 10 arrived, 2 broken. B: 4 arrived, none broken — so B has no broken block and no photo to take.
     await countIn(door, g, g.a.id, 2);
     await countIn(door, g, g.b.id, 0);
+    // the-problem-notes-are-info-that-opens-a-dialog: the broken units' note and photo are written in the broken block's
+    // dialog (portalled — read from the page); Simpan writes them to the line.
+    const brokenBlock = `accept-broken-block-${g.a.id}`;
+    const brokenDialog = door.getByTestId(`${brokenBlock}-dialog`);
+    const brokenSave = door.getByTestId(`${brokenBlock}-save`);
+    await door.getByTestId(`${brokenBlock}-edit`).click();
+    await expect(brokenDialog).toBeVisible();
     await door.getByTestId(`accept-broken-note-${g.a.id}`).fill("karton sobek");
     await expect(door.getByTestId(`accept-broken-photo-${g.a.id}-pick`)).toBeVisible();
+    await expect(door.getByTestId(`accept-broken-block-${g.b.id}`)).toHaveCount(0);
     await expect(door.getByTestId(`accept-broken-photo-${g.b.id}`)).toHaveCount(0);
+    await brokenSave.click();
+    await expect(brokenDialog).toHaveCount(0);
+    await expect(door.getByTestId(`${brokenBlock}-note`)).toHaveText("karton sobek");
 
     // Optional: with no photo at all, Terima is already ready.
     const submit = door.getByTestId("accept-submit");
     await expect(submit).toBeEnabled();
 
-    // THE BROKEN UNITS' PHOTO — picked, it goes up at once; while it is on its way Terima waits and the ready line says why.
+    // THE BROKEN UNITS' PHOTO — picked (Ubah reopens the dialog, the note kept), it goes up at once; while it is on its way
+    // the dialog's Simpan waits — the-problem-notes-are-info-that-opens-a-dialog: *a photo uploading holds Simpan*, so a
+    // photo never reaches the line half-kept and Terima has nothing on the line to wait for (its ready line no longer
+    // names a photo).
+    await door.getByTestId(`${brokenBlock}-edit`).click();
+    await expect(brokenDialog).toBeVisible();
+    await expect(door.getByTestId(`accept-broken-note-${g.a.id}`)).toHaveValue("karton sobek");
     const brokenHold = await holdUploads(door);
     await door.getByTestId(`accept-broken-photo-${g.a.id}-input`).setInputFiles({ name: "rusak.png", mimeType: "image/png", buffer: PNG });
     const brokenShown = door.getByTestId(`accept-broken-photo-${g.a.id}-shown`);
     await expect(brokenShown).toHaveAttribute("data-state", "uploading");
     await expect(brokenShown).toContainText("rusak.png");
-    await expect(submit).toBeDisabled();
-    await expect(door.getByTestId(`accept-ready-line-missing-photo-line-${g.a.id}`)).toBeVisible();
+    await expect(brokenSave).toBeDisabled();
     brokenHold.release();
     await expect(brokenShown).toHaveAttribute("data-state", "kept");
     await brokenHold.done();
+    await expect(brokenSave).toBeEnabled();
+    await brokenSave.click();
+    await expect(brokenDialog).toHaveCount(0);
+    await expect(door.getByTestId(`${brokenBlock}-photo`)).toBeVisible();
     await expect(door.getByTestId(`accept-ready-line-missing-photo-line-${g.a.id}`)).toHaveCount(0);
     await expect(submit).toBeEnabled();
 
-    // THE COURIER'S CHARGE, and a photo of its slip — the same wait while it uploads.
-    await door.getByTestId("accept-courier-edit").click();
-    await door.getByTestId("accept-courier-asked-yes").click();
+    // THE COURIER'S CHARGE, and a photo of its slip — the same wait while it uploads. the-accept-cod-is-its-info-and-a-button:
+    // no charge yet, so Tambah opens a dialog holding the form alone; a slip still uploading holds its Simpan.
+    await door.getByTestId("accept-courier-add").click();
+    const chargeDialog = door.getByTestId("accept-courier-dialog");
+    await expect(chargeDialog).toBeVisible();
     await door.getByTestId("accept-courier-charge").fill("8000");
     await door.getByTestId("accept-courier-note").fill("COD diminta kurir di pintu");
-    await expect(submit).toBeEnabled();
+    const chargeSave = door.getByTestId("accept-courier-save");
+    await expect(chargeSave).toBeEnabled();
     const slipHold = await holdUploads(door);
     await door.getByTestId("accept-courier-photo-input").setInputFiles({ name: "nota.png", mimeType: "image/png", buffer: PNG });
     const slipShown = door.getByTestId("accept-courier-photo-shown");
     await expect(slipShown).toHaveAttribute("data-state", "uploading");
-    await expect(submit).toBeDisabled();
-    await expect(door.getByTestId("accept-ready-line-missing-photo-charge")).toBeVisible();
+    await expect(chargeSave).toBeDisabled();
     slipHold.release();
     await expect(slipShown).toHaveAttribute("data-state", "kept");
     await slipHold.done();
+    await expect(chargeSave).toBeEnabled();
+    await chargeSave.click();
+    await expect(chargeDialog).toHaveCount(0);
+    await expect(door.getByTestId("accept-courier-owed")).toContainText("8.000");
+    await expect(door.getByTestId("accept-ready-line-missing-photo-charge")).toHaveCount(0);
     await expect(submit).toBeEnabled();
 
     const accepted = door.waitForResponse((res) => res.url().endsWith(`/warehouse.${SERVICE}/RestockRequestAccept`));

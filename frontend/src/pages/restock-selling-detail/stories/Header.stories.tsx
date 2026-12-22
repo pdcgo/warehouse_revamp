@@ -4,8 +4,8 @@ import { expect } from "storybook/test";
 import { patchRestock } from "../../../../.storybook/restockStub";
 import { At502, At503, SELLING_DETAIL_META, loaded } from "./kit";
 
-// RESTOCK SELLING DETAIL — the title row (the-restock-detail-is-the-product-pages-shape) — the order ID leading, the references
-// copyable, and on a phone the bar that waits for the row and the one action as its icon.
+// RESTOCK SELLING DETAIL — the title row (the-restock-detail-is-the-product-pages-shape) — the restock's number as the title,
+// the references copyable pills under it, and on a phone the bar that waits for the row and the one action as its icon.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -44,10 +44,11 @@ export const OnAPhoneTheBarWaitsForTheWholeTitle: Story = {
   },
 };
 
-// ONE PAGE, NO TABS — every section on it, the left column only the navigation; the ORDER ID is the title, copyable,
-// with the tracking number under it; back is its icon; the restock's own number is not shown.
+// ONE PAGE, NO TABS — every section on it, the left column only the navigation; THE RESTOCK'S NUMBER IS THE TITLE
+// (a-restocks-title-is-its-number), and the order ID and the tracking number are copyable pills under it, never in the
+// heading (a-detail-shows-its-references-as-pills); back is its icon.
 export const OnePageLedByTheOrderId: Story = {
-  name: "Led by the order ID",
+  name: "Led by its number",
   render: () => <At503 />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -56,24 +57,28 @@ export const OnePageLedByTheOrderId: Story = {
     for (const key of ["delivery", "payment", "courier", "products", "note", "timeline"]) {
       await expect(canvas.getByTestId(`section-nav-${key}`)).toBeVisible();
     }
-    // The value alone, no label before it (the-title-is-the-reference-alone); the tracking number under it, labelled.
-    await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent(/^INV\/2026\/09\/0412$/);
+    const title = canvas.getByTestId("restock-detail-title");
+    await expect(title).toHaveTextContent(/^Restock #503$/);
+    await expect(canvas.getByTestId("restock-detail-invoice")).toHaveTextContent("INV/2026/09/0412");
     await expect(canvas.getByTestId("restock-detail-tracking")).toHaveTextContent("SCP5544332211");
-    await expect(canvas.getByTestId("restock-detail-page")).not.toHaveTextContent("#503");
+    // Under the heading, not in it.
+    const pills = canvas.getByTestId("reference-pills");
+    await expect(title).not.toContainElement(pills);
+    await expect(pills.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 1);
     await expect(canvas.getByTestId("restock-detail-back")).toHaveTextContent("");
     await expect(canvas.getByTestId("restock-detail-back")).toHaveAccessibleName("Back to Restock");
   },
 };
 
-// THE ORDER ID IS OPTIONAL — with none, the tracking number leads, alone, and there is no second line to repeat it
-// (the-title-is-the-reference-alone).
+// THE ORDER ID IS OPTIONAL — with none, the tracking number's pill is the only one; the title is still the number.
 export const WithNoOrderIdTheTrackingNumberLeads: Story = {
-  name: "No order ID, the resi leads",
+  name: "No order ID, the resi alone",
   beforeEach: () => patchRestock(501n, { invoiceRefId: "" }),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent(/^JNE0123456789$/);
+    await expect(canvas.getByTestId("restock-detail-title")).toHaveTextContent(/^Restock #501$/);
+    await expect(canvas.queryByTestId("restock-detail-invoice")).toBeNull();
     await expect(canvas.getByTestId("restock-detail-tracking-copy")).toHaveAccessibleName("Copy: JNE0123456789");
     await expect(canvas.getAllByTestId("restock-detail-tracking")).toHaveLength(1);
   },

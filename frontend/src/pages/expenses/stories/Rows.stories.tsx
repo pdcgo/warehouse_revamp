@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import {
@@ -16,7 +17,9 @@ import { pickOption } from "../../../components/chrome/layerStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { monthRange } from "../../../lib/period";
 import { ExpensesPage } from "../index";
+import { lastRead, openRincian } from "./kit";
 
 // BIAYA'S ROWS AND MONTH CARD AS THE ACCEPTANCE READS THEM — docs/acceptances/financial_account/expense.md, its
 // `frontend` thens (the-cheapest-test-proves-a-then): how the screen draws what the stub serves, as `selling:owner` (the
@@ -101,7 +104,7 @@ export const RecordedByIsShown: Story = {
     // Picked once the type list takes a click (pickOption): until its layer arms it inherits the record dialog's
     // `pointer-events: none`, and the amount is typed once the closed list has handed the focus back (#427).
     await pickOption(screen.getByTestId("expense-type-select"), payroll);
-    await userEvent.type(screen.getByTestId("expense-amount"), "1000000", { delay: 40 });
+    await fillIn(screen.getByTestId("expense-amount"), "1000000");
     await userEvent.click(screen.getByTestId("expense-paid-from"));
     const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);
     await waitFor(() => expect(bca).toBeVisible());
@@ -202,10 +205,13 @@ export const EachTypesTotal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "expense-row-9722");
 
-    await waitFor(() => expect(canvas.getByTestId("expenses-total-type-electricity")).toHaveTextContent(rp(200_000)));
-    await expect(canvas.getByTestId("expenses-total-type-electricity")).toHaveTextContent("Electricity · water");
-    await expect(canvas.getByTestId("expenses-total-type-internet")).toHaveTextContent(rp(300_000));
-    await expect(canvas.getByTestId("expenses-total-type-internet")).toHaveTextContent("Internet · data package");
+    // The types are a group's Rincian now (a-breakdown-opens-from-rincian — the month card's lines, the same test ids).
+    await waitFor(() => expect(canvas.getByTestId("expenses-card-operational-detail")).toBeVisible());
+    const rincian = await openRincian(canvasElement, "operational");
+    await expect(rincian.getByTestId("expenses-total-type-electricity")).toHaveTextContent(rp(200_000));
+    await expect(rincian.getByTestId("expenses-total-type-electricity")).toHaveTextContent("Electricity · water");
+    await expect(rincian.getByTestId("expenses-total-type-internet")).toHaveTextContent(rp(300_000));
+    await expect(rincian.getByTestId("expenses-total-type-internet")).toHaveTextContent("Internet · data package");
   },
 };
 
@@ -230,10 +236,13 @@ export const TheFilterOutlivesAReload: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "expense-row-9731");
 
-    await expect(canvas.getByTestId("expenses-month")).toHaveValue(LAST_MONTH);
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Internet · data package");
+    await expect({ from: lastRead().from, to: lastRead().to }).toEqual(monthRange(LAST_MONTH));
+    await expect(lastRead().type).toBe(ExpenseType.INTERNET);
+    await expect(canvas.getByTestId("expenses-filter-kind")).toHaveTextContent("Operational › Internet · data package");
     await expect(canvas.queryByTestId("expense-row-9732")).toBeNull();
     await expect(canvas.queryByTestId("expense-row-9733")).toBeNull();
-    await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(300_000));
+    // The cards count every filter but Jenis (the accept's row 5): the internet line is its Rincian's.
+    const rincian = await openRincian(canvasElement, "operational");
+    await expect(rincian.getByTestId("expenses-total-type-internet")).toHaveTextContent(rp(300_000));
   },
 };

@@ -255,7 +255,7 @@ sequenceDiagram
   participant W as supplier_service sales fold
   participant INV as inventory - in-process GoodsReader
   participant DB as supplier_service tables
-  SEL->>PS: OrderPlaced - lines with their frozen total, platform_total, transaction_id
+  SEL->>PS: OrderPlaced - lines with their frozen total, platform_total, income_breakdown.sub_total when set, transaction_id
   PS->>W: push to /event/supplier-order-placed/push
   W->>INV: OrderTakeSuppliers(transaction_id) - units per product, supplier, owning team, warehouse
   Note over W: before the transaction - an error NACKs, nothing written
@@ -275,14 +275,14 @@ sequenceDiagram
 | | |
 | --- | --- |
 | the goods | the units the order's take drew from batches carrying a supplier — inventory's `batch_logs` `order` rows of the event's `transaction_id`, gross (a release's rollback rows never subtracted), joined to `batches` for supplier, product and the batch's team. The same goods Terjual counts (`SupplierGoods`) |
-| the value | each line's share of the order's `platform_total` by its frozen `total` (by quantity when no line has one), spread over the line's units; a supplier's part = its units × that price. Exact, never rounded. A platform total of 0 values the units at 0 and still counts them |
+| the value | each line's share of what the order sold for — its Harga jual (`orderSaleOf`): `OrderPlaced.income_breakdown.sub_total` when the event carries the order's marketplace breakdown, else `platform_total` ([harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions), since #495) — by its frozen `total` (by quantity when no line has one), spread over the line's units; a supplier's part = its units × that price. Exact, never rounded. A sale of 0 (no breakdown, no platform total) values the units at 0 and still counts them. A cancel takes back the parts the placement stored, so it subtracts the same sale; a re-fold and the warehouse backfill price through the same `saleParts` from the replayed `OrderPlaced`, which carries the breakdown too |
 | the team | the batch's team — the team that restocked the goods, as Direstok's rows are keyed; the `TeamFilter` narrows it |
 | the warehouse | the one the take drew in (a take draws in ONE warehouse — the batches' `warehouse_id`), else `OrderPlaced.warehouse_id`; kept on the parts, so the cancel subtracts there ([§ The warehouse](#the-warehouse--both-reports-under-a-chip)) |
 | the days | the events' `occurred_at` in Asia/Jakarta (`saleDay`) — an order at 00:30 WIB is that day, on any host clock |
 | order of events | either: a cancel first leaves `cancelled_day` on the row and the late placement folds both days in one transaction |
 | idempotent | the order's row is the claim — a redelivery of either event writes nothing |
 | replay | replayed WITH the restock figures by `AnalyticReplayCompute` since 2026-11-21 ([§ AnalyticReplayCompute](#analyticreplaycompute--never-into-the-backfilled-past)): its one delete transaction clears Penjualan from the day the way the seek rebuilds it, and the broker seeks `supplier-order-placed` and `supplier-order-cancelled` too. The fold reads `process_event_lock` FOR SHARE first, as the restock fold does — while a replay holds it, both events are refused (500, redelivered after the release) |
-| tests | `sales_fold_test.go` (00:30 WIB on a UTC clock, the split by line total and by quantity, a cancel on its own day + redeliveries, a cancel first, another team's sale for every reader + the sort, an unread take NACKed, refused while a replay holds the lock, a warehouse role refused) · `sales_fold_race_test.go` (`-tags raceaudit`) · `register_test.go` (both routes mounted) · the replay: `analytic_replay_compute_test.go`, `analytic_replay_compute_sales_race_test.go` (`-tags raceaudit`) |
+| tests | `sales_fold_test.go` (00:30 WIB on a UTC clock, the split by line total and by quantity, a cancel on its own day + redeliveries, a cancel first, another team's sale for every reader + the sort, an unread take NACKed, refused while a replay holds the lock, a warehouse role refused) · `sales_fold_income_test.go` (an order with its breakdown valued at its `sub_total` beside one without at its `platform_total`, the cancel taking back the same) · `sales_fold_race_test.go` (`-tags raceaudit`) · `register_test.go` (both routes mounted) · the replay: `analytic_replay_compute_test.go`, `analytic_replay_compute_sales_race_test.go` (`-tags raceaudit`) |
 
 ## The range pills — SupplierList's `sold` and `ready`
 
@@ -450,7 +450,9 @@ ONE metric, `metrics/suppliers` — `SupplierMetric`, the six figures, the broke
 pattern every service's figures share ([rpc_provide.md](../../business/analytic/rpc_provide.md),
 [the-pattern-replaces-the-shipped-analytics](../../business/analytic/rpc_provide_decision.md#the-pattern-replaces-the-shipped-analytics));
 it replaced `AnalyticTimeSearch`, `AnalyticProductSearch`, `AnalyticGroupSearch` and `AnalyticGroupMetric` on
-2026-10-27. Every read is `listQuery` on the screen and reads the folded table only. **Every selling team reads every
+2026-10-27. Since #469 (2026-12-19) both reads are the generated `supplierv1metric.SupplierAnalyticServiceMetrics` — the
+request checks, the sort with `broken_rate`'s minimum, the page and the answer ([san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)); supplier writes only its
+query (`supplier_v1/metric_query.go`). Every read is `listQuery` on the screen and reads the folded table only. **Every selling team reads every
 team's figures** ([every-selling-team-sees-every-teams-figures](../../business/supplier/context_decision.md#every-selling-team-sees-every-teams-figures)) —
 a `TeamFilter` narrows to one restocking team
 ([the-team-filter-picks-any-selling-team](../../business/supplier/context_decision.md#the-team-filter-picks-any-selling-team)).
@@ -474,8 +476,8 @@ sequenceDiagram
 
 | read | groups | queries | note |
 | --- | --- | --- | --- |
-| `MetricSearch` | SUPPLIER, PRODUCT, DAILY … YEARLY — never SUMMARY | 1 — the scope grouped by the key, ordered, `limit + 1` | the sort is one `can_sort` field by its proto name; the key DESC breaks a tie; by `broken_rate`, units ≥ 50 ranked first ([rate-ranking-needs-50-units](../../business/supplier/context_decision.md#rate-ranking-needs-50-units)); no total, only `has_next` |
-| `MetricData` | the same, and SUMMARY | 2 — the restock table's, Penjualan's | every asked key comes back, zero when quiet; a period keyed by its first day — a Monday, the 1st, 1 January; SUMMARY takes no keys |
+| `MetricSearch` | SUPPLIER, PRODUCT, DAILY … YEARLY — never SUMMARY | 1 — the scope grouped by the key, ordered, `limit + 1`; only the sorted field summed (by `broken_rate` its broken units and `units`, the sample) | the sort is one `can_sort` field by its proto name; the key DESC breaks a tie; by `broken_rate`, units ≥ 50 ranked first ([rate-ranking-needs-50-units](../../business/supplier/context_decision.md#rate-ranking-needs-50-units)); no total, only `has_next` |
+| `MetricData` | the same, and SUMMARY | 1 — the restock table's and Penjualan's reads side by side (2 before #469); +1 for `as_of_unix` | every asked key comes back, zero when quiet; a period keyed by its first day — a Monday, the 1st, 1 January; SUMMARY takes no keys |
 
 | filter | narrows | screen |
 | --- | --- | --- |
@@ -485,8 +487,12 @@ sequenceDiagram
 | `WarehouseFilter` | the rows filed under one warehouse — a supplier page's Gudang terkait chip (`00006`, [§ The warehouse](#the-warehouse--both-reports-under-a-chip)); none = every warehouse | the Statistics tab |
 
 Each read narrows BOTH tables — `supplier_product_daily_reports` and `supplier_sale_daily_reports`, keyed alike, the
-warehouse included — by the same filters and sums them per key (over every warehouse when no chip narrows it): `MetricData` as two grouped statements added in Go, `MetricSearch` as one UNION ALL
-of the two GROUPED reads. Never a UNION ALL of the raw rows under one aggregate: Postgres plans that as a Parallel Append,
+warehouse included — by the same filters and sums them per key (over every warehouse when no chip narrows it), in ONE
+statement since #469: under a group the two GROUPED reads joined on the key — a FULL JOIN, so a key of either report is
+a key (a fill narrows each read to its asked keys — `Asked`) — the headline each table's one sum side by side. Not a
+UNION ALL of the two grouped reads, as the hand-written ranking read them: Postgres plans one as a Parallel Append under
+a Gather, whose workers' start-up cost ≈ 35 ms a read on this host (#469 measured it once the counts on both sides were
+bigints — the hand-written read escaped it only while they were a numeric and a bigint). Never a UNION ALL of the raw rows under one aggregate: Postgres plans that as a Parallel Append,
 and the workers' start-up alone took the 30-day headline from 9 to ≈ 40 ms. A supplier with sales and no restock in the
 window is a key of the ranking too.
 
@@ -637,7 +643,7 @@ sequenceDiagram
 
 | | |
 | --- | --- |
-| the rows | every supplier the report ranks with these filters, in its order — by restocked value, or by broken rate with the 50-unit minimum ranking as on screen — read in ONE statement: `ranking()` in metric_search.go, the statement `MetricSearch` cuts its pages from |
+| the rows | every supplier the report ranks with these filters, in its order — by restocked value, or by broken rate with the 50-unit minimum ranking as on screen — read in ONE statement: supplier's metric query grouped by SUPPLIER (`supplierQuery`, metric_query.go — the statement the generated `MetricSearch` cuts its pages from), ordered by the same `san_metric.Sort` the proto's `rank_min_sample` / `rank_sample_field` give the search (since #469; `ranking()` before) |
 | the columns | sheet *Peringkat*: Peringkat (1-based across every page, as the screen counts) · Pemasok (`Pemasok #<id>` when unnamed) · Status (*Dihapus* for a deleted supplier, its figures kept — the badge) · Dikelola oleh (`Tim #<id>` when unnamed) · then the tabs' figure columns — Direstok, Penjualan, Hilang di pengiriman, Rusak di pengiriman, each units and Rp, each loss's rate after it |
 | the figures | the sums that same statement holds for each supplier (`g`, read with the key — `rankedSuppliers`): every figure of both tables over the scope, summed per supplier, which is what `MetricData` fills the screen's rows with — so no second read (since 2026-11-14; until then each step of 200 was filled by `MetricData`). The metric's exact doubles; a rate the exact share under `0.0%`, empty when nothing arrived; Jakarta days |
 | refused | a supplier filter (one supplier's figures are its Statistik tab's file), a sort of another metric or an unsortable field, no window — InvalidArgument; no store — Unimplemented |

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Badge, Combobox, Portal, useListCollection } from "@chakra-ui/react";
+import type { ElementType } from "react";
+import { Badge, Combobox, Icon, Portal, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
@@ -22,6 +23,13 @@ export interface PersonFilterSelectProps {
   disabled?: boolean;
   /** Drop the picker's own border, to sit fused inside a bordered group (as UserSelect's `flush`). */
   flush?: boolean;
+  /**
+   * The list as wide as the GROUP the picker is fused into (the nearest `data-filter-group`), not the picker alone — on a
+   * phone the role takes a third of the row and the names were cut.
+   */
+  panelFillsGroup?: boolean;
+  /** A small icon at the field's start, for a FILTER on a strip (a-strip-filter-carries-its-icon). Nothing by default. */
+  icon?: ElementType;
 }
 
 // PersonFilterSelect is a "who" filter's picker: created by, accepted by. It offers the people who appear on the
@@ -47,6 +55,8 @@ export function PersonFilterSelect({
   placeholder,
   disabled,
   flush,
+  panelFillsGroup = false,
+  icon,
 }: PersonFilterSelectProps) {
   const { t } = useTranslation();
 
@@ -94,6 +104,14 @@ export function PersonFilterSelect({
       // SEARCH ONLY WHAT IS TYPED (a-search-select-reopens-whole) — the picked name the machine writes into the field is
       // not a search, so the list opened again shows everyone, not the one picked.
       {...searchOnlyWhatIsTyped(filter)}
+      positioning={
+        panelFillsGroup
+          ? {
+              getAnchorRect: (el) =>
+                (el instanceof HTMLElement ? (el.closest("[data-filter-group]") ?? el) : el)?.getBoundingClientRect() ?? null,
+            }
+          : undefined
+      }
       selectionBehavior="replace"
       openOnClick
       value={value !== undefined && value > 0n ? [value.toString()] : []}
@@ -105,8 +123,23 @@ export function PersonFilterSelect({
       data-testid="person-filter"
     >
       <ComboboxTextOnFill filled={filled ? "ready" : null} />
-      <Combobox.Control>
+      <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="person-filter-icon"
+          />
+        )}
         <Combobox.Input
+          ps={icon ? "9" : undefined}
           placeholder={error ? t("personFilter.unavailable") : placeholder}
           borderWidth={flush ? "0" : undefined}
           borderRadius={flush ? "0" : undefined}

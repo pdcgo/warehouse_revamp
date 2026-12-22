@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { Combobox, Flex, Tag, useComboboxContext, useListCollection } from "@chakra-ui/react";
+import { type ElementType, type ReactNode, useEffect, useState } from "react";
+import { Combobox, Flex, Icon, Tag, useComboboxContext, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { ComboboxTextOnFill } from "../../components/pickers/ComboboxTextOnFill";
@@ -23,6 +23,8 @@ export function RestockTagFilter({
   value,
   onChange,
   placeholder,
+  icon,
+  showAll = false,
 }: {
   /** The app-wide list — the system's first, then by name. */
   tags: RestockTag[];
@@ -30,6 +32,13 @@ export function RestockTagFilter({
   value: bigint[];
   onChange: (tagIds: bigint[]) => void;
   placeholder?: string;
+  /** A small icon at the field's start, so the filter is known by its look (a-restock-filter-carries-its-icon). */
+  icon?: ElementType;
+  /**
+   * EVERY PICK A CHIP, NONE FOLDED INTO "+N" — the field has the width of a filter panel, and the chips wrap (owner,
+   * 2026-12-21, on the selling restock list's panel). The strip's narrow field keeps three and "+N".
+   */
+  showAll?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -81,7 +90,10 @@ export function RestockTagFilter({
         _hover={{ borderColor: "border.fieldHover" }}
         _focusWithin={{ borderColor: "brand.focusRing" }}
       >
-        <Picks tags={tags} value={value}>
+        {icon && (
+          <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" ms="1" data-testid="restock-tag-filter-icon" />
+        )}
+        <Picks tags={tags} value={value} showAll={showAll}>
           <Combobox.Input
             flex="1"
             minW="2.5rem"
@@ -122,13 +134,23 @@ export function RestockTagFilter({
 const SHOWN = 3;
 
 /** The picks inside the field: up to three chips, "+N" past them (hover names the rest), the typing after them. */
-function Picks({ tags, value, children }: { tags: RestockTag[]; value: bigint[]; children: ReactNode }) {
+function Picks({
+  tags,
+  value,
+  showAll,
+  children,
+}: {
+  tags: RestockTag[];
+  value: bigint[];
+  showAll: boolean;
+  children: ReactNode;
+}) {
   const combobox = useComboboxContext();
 
   // A pick the list does not hold (yet) is not drawn — its id is still sent; the list fills it in when it lands.
   const picked = value.map((id) => tags.find((tag) => tag.id === id)).filter((tag): tag is RestockTag => tag !== undefined);
-  const shown = picked.slice(0, SHOWN);
-  const rest = picked.slice(SHOWN);
+  const shown = showAll ? picked : picked.slice(0, SHOWN);
+  const rest = showAll ? [] : picked.slice(SHOWN);
 
   return (
     <Flex

@@ -177,6 +177,11 @@ const (
 	GroupType_GROUP_TYPE_ACCOUNT     GroupType = 12
 	GroupType_GROUP_TYPE_PROVIDER    GroupType = 13
 	GroupType_GROUP_TYPE_CHANGE_TYPE GroupType = 14
+	// Hutang & Piutang's team (analytic-gains-a-hutang-and-piutang-category), keyed by team id: the OTHER team of each of
+	// the reader's pairs — a selling team's rows are warehouses, a warehouse's are selling teams, the rows of Kewajiban ▸
+	// Piutang & Hutang. The root team, a party to no pair, reads every team as a row, each with its own totals. Its own
+	// group because TEAM is the team whose fact it is, the same on every metric (the-warehouse-is-its-own-group).
+	GroupType_GROUP_TYPE_COUNTERPARTY GroupType = 15
 )
 
 // Enum value maps for GroupType.
@@ -197,23 +202,25 @@ var (
 		12: "GROUP_TYPE_ACCOUNT",
 		13: "GROUP_TYPE_PROVIDER",
 		14: "GROUP_TYPE_CHANGE_TYPE",
+		15: "GROUP_TYPE_COUNTERPARTY",
 	}
 	GroupType_value = map[string]int32{
-		"GROUP_TYPE_UNSPECIFIED": 0,
-		"GROUP_TYPE_SUMMARY":     1,
-		"GROUP_TYPE_DAILY":       2,
-		"GROUP_TYPE_WEEKLY":      3,
-		"GROUP_TYPE_MONTHLY":     4,
-		"GROUP_TYPE_YEARLY":      5,
-		"GROUP_TYPE_PRODUCT":     6,
-		"GROUP_TYPE_SHOP":        7,
-		"GROUP_TYPE_SUPPLIER":    8,
-		"GROUP_TYPE_TEAM":        9,
-		"GROUP_TYPE_USER":        10,
-		"GROUP_TYPE_WAREHOUSE":   11,
-		"GROUP_TYPE_ACCOUNT":     12,
-		"GROUP_TYPE_PROVIDER":    13,
-		"GROUP_TYPE_CHANGE_TYPE": 14,
+		"GROUP_TYPE_UNSPECIFIED":  0,
+		"GROUP_TYPE_SUMMARY":      1,
+		"GROUP_TYPE_DAILY":        2,
+		"GROUP_TYPE_WEEKLY":       3,
+		"GROUP_TYPE_MONTHLY":      4,
+		"GROUP_TYPE_YEARLY":       5,
+		"GROUP_TYPE_PRODUCT":      6,
+		"GROUP_TYPE_SHOP":         7,
+		"GROUP_TYPE_SUPPLIER":     8,
+		"GROUP_TYPE_TEAM":         9,
+		"GROUP_TYPE_USER":         10,
+		"GROUP_TYPE_WAREHOUSE":    11,
+		"GROUP_TYPE_ACCOUNT":      12,
+		"GROUP_TYPE_PROVIDER":     13,
+		"GROUP_TYPE_CHANGE_TYPE":  14,
+		"GROUP_TYPE_COUNTERPARTY": 15,
 	}
 )
 
@@ -1119,8 +1126,13 @@ type SortOption struct {
 	// A rate ranks only rows with at least this sample; the rest follow, unranked
 	// (a-rate-ranks-only-above-its-minimum-sample). 0 = no minimum. Only on a FIELD_STAT_TYPE_RATIO field.
 	RankMinSample int64 `protobuf:"varint,2,opt,name=rank_min_sample,json=rankMinSample,proto3" json:"rank_min_sample,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The sample `rank_min_sample` is counted in, by its proto name — the column a search compares with the minimum
+	// (the-sort-is-generated-whole): settlement's `take_rate` → `sales`, supplier's `broken_rate` → `units`. Required
+	// with a minimum, refused without one. A field of the same metric must be a single number; a name that is no field
+	// is a column the metric's query carries beside the rate (supplier's `units`). An option only: nothing on the wire.
+	RankSampleField string `protobuf:"bytes,3,opt,name=rank_sample_field,json=rankSampleField,proto3" json:"rank_sample_field,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SortOption) Reset() {
@@ -1165,6 +1177,13 @@ func (x *SortOption) GetRankMinSample() int64 {
 		return x.RankMinSample
 	}
 	return 0
+}
+
+func (x *SortOption) GetRankSampleField() string {
+	if x != nil {
+		return x.RankSampleField
+	}
+	return ""
 }
 
 // IDList — the keys of an id group: SHOP, PRODUCT, SUPPLIER, TEAM, USER, WAREHOUSE, ACCOUNT — and for PROVIDER and
@@ -1449,11 +1468,12 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x11supported_filters\x18\x01 \x03(\x0e2&.warehouse.analytic_base.v1.FilterTypeR\x10supportedFilters\x12Q\n" +
 	"\x10required_filters\x18\x02 \x03(\x0e2&.warehouse.analytic_base.v1.FilterTypeR\x0frequiredFilters\x12S\n" +
 	"\x12supported_group_by\x18\x03 \x03(\x0e2%.warehouse.analytic_base.v1.GroupTypeR\x10supportedGroupBy\x12\x1b\n" +
-	"\tmetric_id\x18\x04 \x01(\tR\bmetricId\"O\n" +
+	"\tmetric_id\x18\x04 \x01(\tR\bmetricId\"{\n" +
 	"\n" +
 	"SortOption\x12\x19\n" +
 	"\bcan_sort\x18\x01 \x01(\bR\acanSort\x12&\n" +
-	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\"'\n" +
+	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\x12*\n" +
+	"\x11rank_sample_field\x18\x03 \x01(\tR\x0frankSampleField\"'\n" +
 	"\x06IDList\x12\x1d\n" +
 	"\x03ids\x18\x01 \x03(\x04B\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x03ids\"L\n" +
 	"\aDayList\x12A\n" +
@@ -1479,7 +1499,7 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x10FILTER_TYPE_USER\x10\b\x12 \n" +
 	"\x1cFILTER_TYPE_SUPPLIER_KEYWORD\x10\t\x12\x17\n" +
 	"\x13FILTER_TYPE_ACCOUNT\x10\n" +
-	"\"\x04\b\x02\x10\x02*\x13FILTER_TYPE_KEYWORD*\xf2\x02\n" +
+	"\"\x04\b\x02\x10\x02*\x13FILTER_TYPE_KEYWORD*\x8f\x03\n" +
 	"\tGroupType\x12\x1a\n" +
 	"\x16GROUP_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12GROUP_TYPE_SUMMARY\x10\x01\x12\x14\n" +
@@ -1496,7 +1516,8 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\x14GROUP_TYPE_WAREHOUSE\x10\v\x12\x16\n" +
 	"\x12GROUP_TYPE_ACCOUNT\x10\f\x12\x17\n" +
 	"\x13GROUP_TYPE_PROVIDER\x10\r\x12\x1a\n" +
-	"\x16GROUP_TYPE_CHANGE_TYPE\x10\x0e*\xc2\x01\n" +
+	"\x16GROUP_TYPE_CHANGE_TYPE\x10\x0e\x12\x1b\n" +
+	"\x17GROUP_TYPE_COUNTERPARTY\x10\x0f*\xc2\x01\n" +
 	"\rFieldStatType\x12\x1f\n" +
 	"\x1bFIELD_STAT_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15FIELD_STAT_TYPE_RATIO\x10\x01\x12\x17\n" +

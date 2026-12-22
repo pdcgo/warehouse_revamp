@@ -56,16 +56,19 @@ export const TheWarehouseTagsToo: Story = {
   },
 };
 
-/** ON A PHONE — the box in the one column, before the note; nothing runs off. */
+/** ON A PHONE — its own tab, before the note's (the-phones-warehouse-restock-is-in-tabs); nothing runs off. Its card, and
+ *  its buttons at the foot, are in PhoneTabs. */
 export const OnAPhone: Story = {
-  name: "Phone — the box before the note",
+  name: "Phone — its own tab",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await canvas.findByTestId("restock-detail-tags-section", {}, { timeout: 4000 });
+    await userEvent.click(canvas.getByTestId("restock-detail-tab-tags"));
+    const section = await canvas.findByTestId("restock-detail-tags-section", {}, { timeout: 4000 });
     await expect(window.innerWidth).toBe(390);
-    const order = [...canvasElement.querySelectorAll("[id^='restock-section-']")].map((el) => el.id);
-    await expect(order.indexOf("restock-section-tags")).toBe(order.indexOf("restock-section-note") - 1);
+    await expect(within(section).getByTestId(`restock-tag-${TAG.missing}-lock`)).toBeInTheDocument();
+    // The floor crew manages no tags: nothing at the foot.
+    await expect(within(section).queryByTestId("restock-tag-manage")).toBeNull();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

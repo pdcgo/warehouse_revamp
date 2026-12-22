@@ -11,9 +11,10 @@ import type { OrderMoveField } from "../shared/order_moves_metric";
 // parentheses verbatim) and one test.step("then: …") per then, stored VERBATIM below (acceptance_mark.py matches the
 // literal text). A step that is no then is named `regression: …`.
 // - doc given 8 (e2e): 1 order confirmed today → confirmed 1 on today's row.
-// - doc given 10 (typed unittest, still ⬜): 1 order picked today → picked 1. Its Go test exists —
+// - doc given 10 (typed unittest, ✅ since #471): 1 order picked today → packed 1 (the then was reworded from "picked 1"
+//   to the screen's column, owner's A). Its Go test proves it —
 //   backend/services/selling_service/selling_v1/order_metric_acceptance_test.go › TestOrderMetricAcceptance_10_Picked —
-//   but the row stays ⬜ on a wording note ("picked" vs the screen's "Packed"), so its e2e test stays, at one role.
+//   and its e2e test stays at one role, the column read on the rendered screen.
 //
 // Removed: both givens' selling:admin, selling:cs and warehouse:owner/admin/staff tests, and every role's tests of the
 // moves typed unittest ✅, each proven in backend/services/selling_service/selling_v1/order_metric_acceptance_test.go ›
@@ -74,7 +75,7 @@ const GIVENS: {
     case: "group: daily · add type: order status moves · 1 order picked today",
     path: ["PROCESSED", "PACKED"],
     field: "packed_count",
-    then: "then: picked 1",
+    then: "then: packed 1",
     both: "confirmed_count",
   },
 ];

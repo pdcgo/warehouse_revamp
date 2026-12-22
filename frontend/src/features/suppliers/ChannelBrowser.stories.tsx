@@ -10,6 +10,8 @@ import { channelFixture, supplierFixture } from "../../../.storybook/supplierFix
 import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ChannelBrowser } from "./ChannelBrowser";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { supplierChannelClient } from "../../api/clients";
 
 // A supplier's Channels tab, shared by the manage detail (with its actions) and the discover detail (read-only)
 // — supplier-detail-has-channels-and-products-tabs. It reads its own page from SupplierChannelList, which searches,
@@ -110,20 +112,20 @@ export const SearchesNameLinkAndDescription: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("channels-search"), "tokopedia.com", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "tokopedia.com", { delay: null });
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
     await expect(canvas.getByTestId(`channel-row-${TOKOPEDIA_STORE.id}`)).toBeVisible();
 
     // "Cigondewah" is only in the website's description. The rows on screen are kept while the next answer
     // loads (HARD RULE 10), so wait for the answer itself, not for a count the previous one already had.
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "cigondewah", { delay: null });
     await canvas.findByTestId(`channel-row-${WEBSITE.id}`);
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 1));
 
     // Nothing matching says so, rather than reading as "no channels".
     await userEvent.clear(canvas.getByTestId("channels-search"));
-    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("channels-search"), "zzz", { delay: null });
     await canvas.findByTestId("channels-none-match");
   },
 };
@@ -300,5 +302,21 @@ export const NothingAtTheWarehouseOffersAll: Story = {
 
     await userEvent.click(within(hint).getByRole("button", { name: "All Warehouses" }));
     await expect(args.onClearWarehouse).toHaveBeenCalledOnce();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "channels-search",
+      strip: "channels-filter",
+      word: "sumb",
+      reads: [[supplierChannelClient, "supplierChannelList"]],
+    });
   },
 };

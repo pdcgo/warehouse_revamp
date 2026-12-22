@@ -137,7 +137,9 @@ type SettlementMetric struct {
 	// follow, in key order (a-take-rate-ranks-above-one-million-of-sales, a-rate-ranks-only-above-its-minimum-sample).
 	TakeRate *float64 `protobuf:"fixed64,5,opt,name=take_rate,json=takeRate,proto3,oneof" json:"take_rate,omitempty"`
 	// THE POSITION at the period's END, as a positive number: −close_balance — what buyers paid, less everything the
-	// platform moved, withdrawals included (#the-report-headline-is-position-to-date). A balance: it adds up across keys,
+	// platform moved, withdrawals included, and less the deductions it named at the order's placement (the estimate's
+	// own rows, the-create-deductions-are-sourced-order-create-deduction) (#the-report-headline-is-position-to-date). A
+	// balance: it adds up across keys,
 	// never across periods (a-position-is-its-own-stat-type). Never "outstanding" — nobody is going to collect it.
 	PositionToDate float64 `protobuf:"fixed64,6,opt,name=position_to_date,json=positionToDate,proto3" json:"position_to_date,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -310,7 +312,9 @@ func (x *SettlementMetricByDay) GetItems() map[string]*SettlementMetric {
 // moved toward us is positive, a fee it kept is negative. Σ of these ten IS `received`, by construction.
 //
 // Not here: the sale (`initial_total`, `initial_total_cancel`) and `withdrawal` — they are Settlement's `sales` and
-// `withdrawn` — nor the running balance, which is its `position_to_date`.
+// `withdrawn` — nor the running balance, which is its `position_to_date`. Nor the order's create deductions
+// (`deduction`, *Potongan*): they are part of the estimate, kept before the payout — so they stay in `gap` and the take
+// rate, while the position nets them (the-create-deductions-are-sourced-order-create-deduction).
 type SettlementTypeMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What actually arrived from the platform.
@@ -1359,11 +1363,142 @@ func (x *SettlementPersonListResponse) GetPageInfo() *v11.PageInfo {
 	return nil
 }
 
+// ── The order-create deductions over a window (#504) ─────────────────────────────────────────────────────────────
+//
+// Each deduction a marketplace names in an order's breakdown is posted at the placement as its own `deduction` row
+// (source `order_create_deduction`) and reversed by an opposite row on the order's cancel
+// (the-create-deductions-are-sourced-order-create-deduction). The metrics leave them out — `received` is money that
+// moved, and a deduction is part of the estimate — so the financial report's Biaya marketplace reads them here, from
+// the same folded report its Penjualan (`metrics/settlement` `sales`) reads:
+//
+//	the rows     the team's `deduction` column of `shop_settlement_daily_reports` — every log row is folded into it
+//	the day      `posted_on` (posted-on-buckets-the-report), as `sales` counts the order's Estimasi: the placement's day
+//	             for a deduction, the cancel's day for its opposite — so a cancel takes the deductions back on the day
+//	             it takes the sale back
+//	a cancel     its opposite rows NET the placement's: an order placed and cancelled inside the window reads 0
+//	no breakdown an order without one posted no deduction: it adds nothing
+//
+// The team's own rows only: the root team holds no order, so it reads 0 for itself. ⚠ A figure of the fold — it lags its
+// post by the broker's delivery, exactly as `sales` does, so the two always agree.
+//
+// Not paginated and not span-capped: one number — the read is bounded by the team's own report rows (one per shop and
+// day), not by the window.
+type SettlementDeductionTotalRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller's scope — and whose rows are read: never another team's.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days (`posted_on`). Both required; a `to` before `from` is
+	// refused.
+	From          string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To            string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SettlementDeductionTotalRequest) Reset() {
+	*x = SettlementDeductionTotalRequest{}
+	mi := &file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SettlementDeductionTotalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SettlementDeductionTotalRequest) ProtoMessage() {}
+
+func (x *SettlementDeductionTotalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SettlementDeductionTotalRequest.ProtoReflect.Descriptor instead.
+func (*SettlementDeductionTotalRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_analytic_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SettlementDeductionTotalRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *SettlementDeductionTotalRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *SettlementDeductionTotalRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type SettlementDeductionTotalResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Σ the window's create deductions in the MARKETPLACE's own sign, as OrderSettlement.deduction_total keeps them —
+	// *Biaya Platform* −8.000, *Biaya Layanan* −6.000 and *Voucher & Subsidi* +2.000 sum to −12.000: what the marketplace
+	// keeps is NEGATIVE, as a fee it kept is in SettlementTypeMetric. The inverse of their log rows. A cancel posted in the
+	// window brings its order's share back toward 0; 0 with none posted.
+	DeductionTotal float64 `protobuf:"fixed64,1,opt,name=deduction_total,json=deductionTotal,proto3" json:"deduction_total,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SettlementDeductionTotalResponse) Reset() {
+	*x = SettlementDeductionTotalResponse{}
+	mi := &file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SettlementDeductionTotalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SettlementDeductionTotalResponse) ProtoMessage() {}
+
+func (x *SettlementDeductionTotalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SettlementDeductionTotalResponse.ProtoReflect.Descriptor instead.
+func (*SettlementDeductionTotalResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_analytic_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SettlementDeductionTotalResponse) GetDeductionTotal() float64 {
+	if x != nil {
+		return x.DeductionTotal
+	}
+	return 0
+}
+
 var File_warehouse_settlement_v1_settlement_analytic_proto protoreflect.FileDescriptor
 
 const file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc = "" +
 	"\n" +
-	"1warehouse/settlement/v1/settlement_analytic.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a)warehouse/analytic_base/v1/analytic.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xc7\x02\n" +
+	"1warehouse/settlement/v1/settlement_analytic.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a)warehouse/analytic_base/v1/analytic.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\xce\x02\n" +
 	"\x10SettlementMetric\x12 \n" +
 	"\x05sales\x18\x01 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x05sales\x12&\n" +
@@ -1372,8 +1507,8 @@ const file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc = "" +
 	"\twithdrawn\x18\x03 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\twithdrawn\x12\x1c\n" +
 	"\x03gap\x18\x04 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x03gap\x120\n" +
-	"\ttake_rate\x18\x05 \x01(\x01B\x0e\x9a\xb5\x18\x06\b\x01\x10\xc0\x84=\xa0\xb5\x18\x01H\x00R\btakeRate\x88\x01\x01\x124\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x03gap\x127\n" +
+	"\ttake_rate\x18\x05 \x01(\x01B\x15\x9a\xb5\x18\r\b\x01\x10\xc0\x84=\x1a\x05sales\xa0\xb5\x18\x01H\x00R\btakeRate\x88\x01\x01\x124\n" +
 	"\x10position_to_date\x18\x06 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x04R\x0epositionToDate:+\x9a\xb5\x18'\n" +
 	"\x04\x01\x04\x05\b\x12\x01\x01\x1a\b\x01\x02\x03\x04\x05\t\a\n" +
@@ -1487,18 +1622,26 @@ const file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc = "" +
 	"\x1cSettlementPersonListResponse\x12O\n" +
 	"\x05items\x18\x01 \x03(\v29.warehouse.settlement.v1.SettlementPersonListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo*}\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xc2\x01\n" +
+	"\x1fSettlementDeductionTotalRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x127\n" +
+	"\x04from\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04from\x123\n" +
+	"\x02to\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x02to:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"K\n" +
+	" SettlementDeductionTotalResponse\x12'\n" +
+	"\x0fdeduction_total\x18\x01 \x01(\x01R\x0edeductionTotal*}\n" +
 	"\x1cSettlementPersonListDataType\x120\n" +
 	",SETTLEMENT_PERSON_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12+\n" +
 	"'SETTLEMENT_PERSON_LIST_DATA_TYPE_PERSON\x10\x01*c\n" +
 	"\x14SettlementPersonSort\x12&\n" +
 	"\"SETTLEMENT_PERSON_SORT_UNSPECIFIED\x10\x00\x12#\n" +
-	"\x1fSETTLEMENT_PERSON_SORT_LAST_DAY\x10\x012\x84\x03\n" +
+	"\x1fSETTLEMENT_PERSON_SORT_LAST_DAY\x10\x012\x9b\x04\n" +
 	"\x19SettlementAnalyticService\x12p\n" +
 	"\fMetricSearch\x12,.warehouse.settlement.v1.MetricSearchRequest\x1a-.warehouse.settlement.v1.MetricSearchResponse\"\x03\x90\x02\x01\x12j\n" +
 	"\n" +
 	"MetricData\x12*.warehouse.settlement.v1.MetricDataRequest\x1a+.warehouse.settlement.v1.MetricDataResponse\"\x03\x90\x02\x01\x12\x88\x01\n" +
-	"\x14SettlementPersonList\x124.warehouse.settlement.v1.SettlementPersonListRequest\x1a5.warehouse.settlement.v1.SettlementPersonListResponse\"\x03\x90\x02\x01BTZRgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1b\x06proto3"
+	"\x14SettlementPersonList\x124.warehouse.settlement.v1.SettlementPersonListRequest\x1a5.warehouse.settlement.v1.SettlementPersonListResponse\"\x03\x90\x02\x01\x12\x94\x01\n" +
+	"\x18SettlementDeductionTotal\x128.warehouse.settlement.v1.SettlementDeductionTotalRequest\x1a9.warehouse.settlement.v1.SettlementDeductionTotalResponse\"\x03\x90\x02\x01BTZRgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1b\x06proto3"
 
 var (
 	file_warehouse_settlement_v1_settlement_analytic_proto_rawDescOnce sync.Once
@@ -1513,7 +1656,7 @@ func file_warehouse_settlement_v1_settlement_analytic_proto_rawDescGZIP() []byte
 }
 
 var file_warehouse_settlement_v1_settlement_analytic_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_warehouse_settlement_v1_settlement_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_warehouse_settlement_v1_settlement_analytic_proto_goTypes = []any{
 	(SettlementPersonListDataType)(0),        // 0: warehouse.settlement.v1.SettlementPersonListDataType
 	(SettlementPersonSort)(0),                // 1: warehouse.settlement.v1.SettlementPersonSort
@@ -1535,33 +1678,35 @@ var file_warehouse_settlement_v1_settlement_analytic_proto_goTypes = []any{
 	(*SettlementPersonMapItem)(nil),          // 17: warehouse.settlement.v1.SettlementPersonMapItem
 	(*SettlementPersonListResponseItem)(nil), // 18: warehouse.settlement.v1.SettlementPersonListResponseItem
 	(*SettlementPersonListResponse)(nil),     // 19: warehouse.settlement.v1.SettlementPersonListResponse
-	nil,                                      // 20: warehouse.settlement.v1.SettlementMetricByID.ItemsEntry
-	nil,                                      // 21: warehouse.settlement.v1.SettlementMetricByDay.ItemsEntry
-	nil,                                      // 22: warehouse.settlement.v1.SettlementTypeMetricByID.ItemsEntry
-	nil,                                      // 23: warehouse.settlement.v1.SettlementTypeMetricByDay.ItemsEntry
-	nil,                                      // 24: warehouse.settlement.v1.SettlementPersonMapItem.MapDataEntry
-	(v1.GroupType)(0),                        // 25: warehouse.analytic_base.v1.GroupType
-	(*v1.FilterItem)(nil),                    // 26: warehouse.analytic_base.v1.FilterItem
-	(*v1.MetricSort)(nil),                    // 27: warehouse.analytic_base.v1.MetricSort
-	(*v1.PaginationFilter)(nil),              // 28: warehouse.analytic_base.v1.PaginationFilter
-	(*v1.MetricKeys)(nil),                    // 29: warehouse.analytic_base.v1.MetricKeys
-	(v11.CommonSortType)(0),                  // 30: warehouse.common.v1.CommonSortType
-	(*v11.CommonPagination)(nil),             // 31: warehouse.common.v1.CommonPagination
-	(*v11.PageInfo)(nil),                     // 32: warehouse.common.v1.PageInfo
+	(*SettlementDeductionTotalRequest)(nil),  // 20: warehouse.settlement.v1.SettlementDeductionTotalRequest
+	(*SettlementDeductionTotalResponse)(nil), // 21: warehouse.settlement.v1.SettlementDeductionTotalResponse
+	nil,                                      // 22: warehouse.settlement.v1.SettlementMetricByID.ItemsEntry
+	nil,                                      // 23: warehouse.settlement.v1.SettlementMetricByDay.ItemsEntry
+	nil,                                      // 24: warehouse.settlement.v1.SettlementTypeMetricByID.ItemsEntry
+	nil,                                      // 25: warehouse.settlement.v1.SettlementTypeMetricByDay.ItemsEntry
+	nil,                                      // 26: warehouse.settlement.v1.SettlementPersonMapItem.MapDataEntry
+	(v1.GroupType)(0),                        // 27: warehouse.analytic_base.v1.GroupType
+	(*v1.FilterItem)(nil),                    // 28: warehouse.analytic_base.v1.FilterItem
+	(*v1.MetricSort)(nil),                    // 29: warehouse.analytic_base.v1.MetricSort
+	(*v1.PaginationFilter)(nil),              // 30: warehouse.analytic_base.v1.PaginationFilter
+	(*v1.MetricKeys)(nil),                    // 31: warehouse.analytic_base.v1.MetricKeys
+	(v11.CommonSortType)(0),                  // 32: warehouse.common.v1.CommonSortType
+	(*v11.CommonPagination)(nil),             // 33: warehouse.common.v1.CommonPagination
+	(*v11.PageInfo)(nil),                     // 34: warehouse.common.v1.PageInfo
 }
 var file_warehouse_settlement_v1_settlement_analytic_proto_depIdxs = []int32{
-	20, // 0: warehouse.settlement.v1.SettlementMetricByID.items:type_name -> warehouse.settlement.v1.SettlementMetricByID.ItemsEntry
-	21, // 1: warehouse.settlement.v1.SettlementMetricByDay.items:type_name -> warehouse.settlement.v1.SettlementMetricByDay.ItemsEntry
-	22, // 2: warehouse.settlement.v1.SettlementTypeMetricByID.items:type_name -> warehouse.settlement.v1.SettlementTypeMetricByID.ItemsEntry
-	23, // 3: warehouse.settlement.v1.SettlementTypeMetricByDay.items:type_name -> warehouse.settlement.v1.SettlementTypeMetricByDay.ItemsEntry
-	25, // 4: warehouse.settlement.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	26, // 5: warehouse.settlement.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	27, // 6: warehouse.settlement.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
-	28, // 7: warehouse.settlement.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
-	29, // 8: warehouse.settlement.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
-	25, // 9: warehouse.settlement.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	26, // 10: warehouse.settlement.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	29, // 11: warehouse.settlement.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	22, // 0: warehouse.settlement.v1.SettlementMetricByID.items:type_name -> warehouse.settlement.v1.SettlementMetricByID.ItemsEntry
+	23, // 1: warehouse.settlement.v1.SettlementMetricByDay.items:type_name -> warehouse.settlement.v1.SettlementMetricByDay.ItemsEntry
+	24, // 2: warehouse.settlement.v1.SettlementTypeMetricByID.items:type_name -> warehouse.settlement.v1.SettlementTypeMetricByID.ItemsEntry
+	25, // 3: warehouse.settlement.v1.SettlementTypeMetricByDay.items:type_name -> warehouse.settlement.v1.SettlementTypeMetricByDay.ItemsEntry
+	27, // 4: warehouse.settlement.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	28, // 5: warehouse.settlement.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	29, // 6: warehouse.settlement.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
+	30, // 7: warehouse.settlement.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
+	31, // 8: warehouse.settlement.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	27, // 9: warehouse.settlement.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	28, // 10: warehouse.settlement.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	31, // 11: warehouse.settlement.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
 	3,  // 12: warehouse.settlement.v1.MetricData.settlement_by_id:type_name -> warehouse.settlement.v1.SettlementMetricByID
 	4,  // 13: warehouse.settlement.v1.MetricData.settlement_by_day:type_name -> warehouse.settlement.v1.SettlementMetricByDay
 	2,  // 14: warehouse.settlement.v1.MetricData.settlement_summary:type_name -> warehouse.settlement.v1.SettlementMetric
@@ -1569,16 +1714,16 @@ var file_warehouse_settlement_v1_settlement_analytic_proto_depIdxs = []int32{
 	7,  // 16: warehouse.settlement.v1.MetricData.types_by_day:type_name -> warehouse.settlement.v1.SettlementTypeMetricByDay
 	5,  // 17: warehouse.settlement.v1.MetricData.types_summary:type_name -> warehouse.settlement.v1.SettlementTypeMetric
 	11, // 18: warehouse.settlement.v1.MetricDataResponse.metric_datas:type_name -> warehouse.settlement.v1.MetricData
-	30, // 19: warehouse.settlement.v1.SettlementPersonListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	32, // 19: warehouse.settlement.v1.SettlementPersonListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
 	1,  // 20: warehouse.settlement.v1.SettlementPersonListFilterSort.person:type_name -> warehouse.settlement.v1.SettlementPersonSort
 	13, // 21: warehouse.settlement.v1.SettlementPersonListRequest.filter:type_name -> warehouse.settlement.v1.SettlementPersonListFilter
 	14, // 22: warehouse.settlement.v1.SettlementPersonListRequest.sort:type_name -> warehouse.settlement.v1.SettlementPersonListFilterSort
 	0,  // 23: warehouse.settlement.v1.SettlementPersonListRequest.data_request:type_name -> warehouse.settlement.v1.SettlementPersonListDataType
-	31, // 24: warehouse.settlement.v1.SettlementPersonListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	24, // 25: warehouse.settlement.v1.SettlementPersonMapItem.map_data:type_name -> warehouse.settlement.v1.SettlementPersonMapItem.MapDataEntry
+	33, // 24: warehouse.settlement.v1.SettlementPersonListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	26, // 25: warehouse.settlement.v1.SettlementPersonMapItem.map_data:type_name -> warehouse.settlement.v1.SettlementPersonMapItem.MapDataEntry
 	17, // 26: warehouse.settlement.v1.SettlementPersonListResponseItem.person:type_name -> warehouse.settlement.v1.SettlementPersonMapItem
 	18, // 27: warehouse.settlement.v1.SettlementPersonListResponse.items:type_name -> warehouse.settlement.v1.SettlementPersonListResponseItem
-	32, // 28: warehouse.settlement.v1.SettlementPersonListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	34, // 28: warehouse.settlement.v1.SettlementPersonListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	2,  // 29: warehouse.settlement.v1.SettlementMetricByID.ItemsEntry.value:type_name -> warehouse.settlement.v1.SettlementMetric
 	2,  // 30: warehouse.settlement.v1.SettlementMetricByDay.ItemsEntry.value:type_name -> warehouse.settlement.v1.SettlementMetric
 	5,  // 31: warehouse.settlement.v1.SettlementTypeMetricByID.ItemsEntry.value:type_name -> warehouse.settlement.v1.SettlementTypeMetric
@@ -1587,11 +1732,13 @@ var file_warehouse_settlement_v1_settlement_analytic_proto_depIdxs = []int32{
 	8,  // 34: warehouse.settlement.v1.SettlementAnalyticService.MetricSearch:input_type -> warehouse.settlement.v1.MetricSearchRequest
 	10, // 35: warehouse.settlement.v1.SettlementAnalyticService.MetricData:input_type -> warehouse.settlement.v1.MetricDataRequest
 	15, // 36: warehouse.settlement.v1.SettlementAnalyticService.SettlementPersonList:input_type -> warehouse.settlement.v1.SettlementPersonListRequest
-	9,  // 37: warehouse.settlement.v1.SettlementAnalyticService.MetricSearch:output_type -> warehouse.settlement.v1.MetricSearchResponse
-	12, // 38: warehouse.settlement.v1.SettlementAnalyticService.MetricData:output_type -> warehouse.settlement.v1.MetricDataResponse
-	19, // 39: warehouse.settlement.v1.SettlementAnalyticService.SettlementPersonList:output_type -> warehouse.settlement.v1.SettlementPersonListResponse
-	37, // [37:40] is the sub-list for method output_type
-	34, // [34:37] is the sub-list for method input_type
+	20, // 37: warehouse.settlement.v1.SettlementAnalyticService.SettlementDeductionTotal:input_type -> warehouse.settlement.v1.SettlementDeductionTotalRequest
+	9,  // 38: warehouse.settlement.v1.SettlementAnalyticService.MetricSearch:output_type -> warehouse.settlement.v1.MetricSearchResponse
+	12, // 39: warehouse.settlement.v1.SettlementAnalyticService.MetricData:output_type -> warehouse.settlement.v1.MetricDataResponse
+	19, // 40: warehouse.settlement.v1.SettlementAnalyticService.SettlementPersonList:output_type -> warehouse.settlement.v1.SettlementPersonListResponse
+	21, // 41: warehouse.settlement.v1.SettlementAnalyticService.SettlementDeductionTotal:output_type -> warehouse.settlement.v1.SettlementDeductionTotalResponse
+	38, // [38:42] is the sub-list for method output_type
+	34, // [34:38] is the sub-list for method input_type
 	34, // [34:34] is the sub-list for extension type_name
 	34, // [34:34] is the sub-list for extension extendee
 	0,  // [0:34] is the sub-list for field type_name
@@ -1623,7 +1770,7 @@ func file_warehouse_settlement_v1_settlement_analytic_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc), len(file_warehouse_settlement_v1_settlement_analytic_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

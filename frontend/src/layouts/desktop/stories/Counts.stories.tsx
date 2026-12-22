@@ -8,7 +8,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { Sidebar } from "../Sidebar";
 import { SELLING, SIDEBAR_META, WAREHOUSE, linkTo } from "./kit";
 
-// THE SIDEBAR — COUNTS: the number on Kewajiban and on Found Stock — who sees it, where it rides, never a 0.
+// THE SIDEBAR — COUNTS: the number on Kewajiban ▸ Pembayaran and on Found Stock — who sees it, where it rides, never a 0.
 
 const meta = {
   title: "Layouts/Desktop/Sidebar/Counts",
@@ -18,7 +18,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// THE COUNT ON KEWAJIBAN — payments waiting for this team to confirm. Gudang Pusat has one: Toko Melati's transfer
+// THE COUNT ON PEMBAYARAN — payments waiting for this team to confirm. Gudang Pusat has one: Toko Melati's transfer
 // of 2.000.000, recorded and not yet confirmed (fixtures, liabilityPayments 602). No found stock waits here, so
 // Kewajiban's is the only count.
 export const LiabilityCountsWhatAwaitsConfirmation: Story = {
@@ -29,16 +29,18 @@ export const LiabilityCountsWhatAwaitsConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Kewajiban sits in the accounts group (the-accounts-hold-what-moves-them): shut, the GROUP carries the count…
-    const groupCount = await canvas.findByTestId("nav-group-count-nav.financialAccounts", {}, { timeout: 4000 });
+    // Kewajiban is its own group (liability-is-its-own-menu-of-three): shut, the GROUP carries Pembayaran's count…
+    const groupCount = await canvas.findByTestId("nav-group-count-nav.liability", {}, { timeout: 4000 });
     await expect(groupCount).toHaveTextContent("1");
     await expect(groupCount).toBeVisible();
 
-    // …open, Kewajiban says it itself and the group's goes.
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.financialAccounts"));
-    await waitFor(() => expect(canvas.getByTestId("nav-count-/liability")).toBeVisible());
-    await expect(canvas.getByTestId("nav-count-/liability")).toHaveTextContent("1");
-    await expect(canvas.queryByTestId("nav-group-count-nav.financialAccounts")).toBeNull();
+    // …open, Pembayaran — the page where those payments are accepted — says it itself and the group's goes.
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.liability"));
+    await waitFor(() => expect(canvas.getByTestId("nav-count-/liability/payments")).toBeVisible());
+    await expect(canvas.getByTestId("nav-count-/liability/payments")).toHaveTextContent("1");
+    await expect(canvas.queryByTestId("nav-group-count-nav.liability")).toBeNull();
+    // Piutang & Hutang carries none any more — the count left it with the payments.
+    await expect(canvas.queryByTestId("nav-count-/liability")).toBeNull();
     // Nothing else counts — a 0 is never drawn.
     await expect(canvasElement.querySelectorAll("[data-testid^='nav-count-']")).toHaveLength(1);
   },
@@ -47,7 +49,7 @@ export const LiabilityCountsWhatAwaitsConfirmation: Story = {
 // THE COUNT ON FOUND STOCK (owner, `found-stock-sits-after-stock-opname-with-its-count`) — the warehouse's found requests
 // waiting for approval. Gudang Pusat has three (foundRequestFixtures.ts: #301, #302, #303). Found Stock sits right after
 // Stok Opname, the last of Inventaris (the-menu-is-back-to-inventaris-and-pesanan); shut, that group carries the count,
-// as the accounts group carries Kewajiban's.
+// as the Kewajiban group carries Pembayaran's.
 export const FoundStockCountsWhatWaits: Story = {
   name: "Found stock waiting",
   play: async ({ canvasElement }) => {
@@ -95,8 +97,8 @@ export const NothingWaitingCarriesNoFoundCount: Story = {
 
     await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.inventories"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Found Stock" })).toBeVisible());
-    // Kewajiban's count still arrives — so the reads have answered — and Found Stock's never does.
-    await canvas.findByTestId("nav-group-count-nav.financialAccounts", {}, { timeout: 4000 });
+    // Pembayaran's count still arrives — on the shut Kewajiban group — so the reads have answered, and Found Stock's never does.
+    await canvas.findByTestId("nav-group-count-nav.liability", {}, { timeout: 4000 });
     await expect(canvas.queryByTestId("nav-count-/inventories/found-stock")).toBeNull();
     await expect(canvas.queryByTestId("nav-group-count-nav.inventories")).toBeNull();
   },

@@ -39,6 +39,9 @@ const (
 	// OrderAnalyticServiceMetricDataProcedure is the fully-qualified name of the OrderAnalyticService's
 	// MetricData RPC.
 	OrderAnalyticServiceMetricDataProcedure = "/warehouse.selling.v1.OrderAnalyticService/MetricData"
+	// OrderAnalyticServiceOrderGoodsCostTotalProcedure is the fully-qualified name of the
+	// OrderAnalyticService's OrderGoodsCostTotal RPC.
+	OrderAnalyticServiceOrderGoodsCostTotalProcedure = "/warehouse.selling.v1.OrderAnalyticService/OrderGoodsCostTotal"
 )
 
 // OrderAnalyticServiceClient is a client for the warehouse.selling.v1.OrderAnalyticService service.
@@ -47,6 +50,10 @@ type OrderAnalyticServiceClient interface {
 	MetricSearch(context.Context, *connect.Request[v1.MetricSearchRequest]) (*connect.Response[v1.MetricSearchResponse], error)
 	// The figures of the keys a search returned — or, grouped by SUMMARY, the headline.
 	MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error)
+	// The GOODS COST of the team's own orders that moved in a window — placed, cancelled, return arrived — each on its
+	// move's Jakarta day by the order metrics' own move rule: the financial report's HPP (#450,
+	// the-financial-report-is-laba-rugi-and-neraca). Read from the orders and their timeline, not from the fold.
+	OrderGoodsCostTotal(context.Context, *connect.Request[v1.OrderGoodsCostTotalRequest]) (*connect.Response[v1.OrderGoodsCostTotalResponse], error)
 }
 
 // NewOrderAnalyticServiceClient constructs a client for the
@@ -74,13 +81,21 @@ func NewOrderAnalyticServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		orderGoodsCostTotal: connect.NewClient[v1.OrderGoodsCostTotalRequest, v1.OrderGoodsCostTotalResponse](
+			httpClient,
+			baseURL+OrderAnalyticServiceOrderGoodsCostTotalProcedure,
+			connect.WithSchema(orderAnalyticServiceMethods.ByName("OrderGoodsCostTotal")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // orderAnalyticServiceClient implements OrderAnalyticServiceClient.
 type orderAnalyticServiceClient struct {
-	metricSearch *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
-	metricData   *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	metricSearch        *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
+	metricData          *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	orderGoodsCostTotal *connect.Client[v1.OrderGoodsCostTotalRequest, v1.OrderGoodsCostTotalResponse]
 }
 
 // MetricSearch calls warehouse.selling.v1.OrderAnalyticService.MetricSearch.
@@ -93,6 +108,11 @@ func (c *orderAnalyticServiceClient) MetricData(ctx context.Context, req *connec
 	return c.metricData.CallUnary(ctx, req)
 }
 
+// OrderGoodsCostTotal calls warehouse.selling.v1.OrderAnalyticService.OrderGoodsCostTotal.
+func (c *orderAnalyticServiceClient) OrderGoodsCostTotal(ctx context.Context, req *connect.Request[v1.OrderGoodsCostTotalRequest]) (*connect.Response[v1.OrderGoodsCostTotalResponse], error) {
+	return c.orderGoodsCostTotal.CallUnary(ctx, req)
+}
+
 // OrderAnalyticServiceHandler is an implementation of the warehouse.selling.v1.OrderAnalyticService
 // service.
 type OrderAnalyticServiceHandler interface {
@@ -100,6 +120,10 @@ type OrderAnalyticServiceHandler interface {
 	MetricSearch(context.Context, *connect.Request[v1.MetricSearchRequest]) (*connect.Response[v1.MetricSearchResponse], error)
 	// The figures of the keys a search returned — or, grouped by SUMMARY, the headline.
 	MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error)
+	// The GOODS COST of the team's own orders that moved in a window — placed, cancelled, return arrived — each on its
+	// move's Jakarta day by the order metrics' own move rule: the financial report's HPP (#450,
+	// the-financial-report-is-laba-rugi-and-neraca). Read from the orders and their timeline, not from the fold.
+	OrderGoodsCostTotal(context.Context, *connect.Request[v1.OrderGoodsCostTotalRequest]) (*connect.Response[v1.OrderGoodsCostTotalResponse], error)
 }
 
 // NewOrderAnalyticServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -123,12 +147,21 @@ func NewOrderAnalyticServiceHandler(svc OrderAnalyticServiceHandler, opts ...con
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderAnalyticServiceOrderGoodsCostTotalHandler := connect.NewUnaryHandler(
+		OrderAnalyticServiceOrderGoodsCostTotalProcedure,
+		svc.OrderGoodsCostTotal,
+		connect.WithSchema(orderAnalyticServiceMethods.ByName("OrderGoodsCostTotal")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.selling.v1.OrderAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderAnalyticServiceMetricSearchProcedure:
 			orderAnalyticServiceMetricSearchHandler.ServeHTTP(w, r)
 		case OrderAnalyticServiceMetricDataProcedure:
 			orderAnalyticServiceMetricDataHandler.ServeHTTP(w, r)
+		case OrderAnalyticServiceOrderGoodsCostTotalProcedure:
+			orderAnalyticServiceOrderGoodsCostTotalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -144,4 +177,8 @@ func (UnimplementedOrderAnalyticServiceHandler) MetricSearch(context.Context, *c
 
 func (UnimplementedOrderAnalyticServiceHandler) MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderAnalyticService.MetricData is not implemented"))
+}
+
+func (UnimplementedOrderAnalyticServiceHandler) OrderGoodsCostTotal(context.Context, *connect.Request[v1.OrderGoodsCostTotalRequest]) (*connect.Response[v1.OrderGoodsCostTotalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderAnalyticService.OrderGoodsCostTotal is not implemented"))
 }

@@ -84,16 +84,21 @@ func (s *Service) OrderSettlementList(
 	// ⚠ AND THE SUMS SKIP AN UNRECORDED SALE. An account with `initial_total = 0` holds only payouts,
 	// so its balance is positive — summing it would shrink the loss by money that was never a gain.
 	// It is counted instead, so the screen can say how many it left out.
+	//
+	// The deductions' sum rides beside them, over the same accounts, so the summary's *Received* can leave the create
+	// deductions out exactly as each row's does (an-order-carries-its-marketplace-deductions).
 	var totals struct {
-		InitialTotal float64
-		LastBalance  float64
-		Unrecorded   int64
+		InitialTotal   float64
+		DeductionTotal float64
+		LastBalance    float64
+		Unrecorded     int64
 	}
 
 	err = query.
 		Session(&gorm.Session{}).
 		Select(
 			"COALESCE(SUM(initial_total) FILTER (WHERE " + recordedSale + "), 0) AS initial_total, " +
+				"COALESCE(SUM(deduction_total) FILTER (WHERE " + recordedSale + "), 0) AS deduction_total, " +
 				"COALESCE(SUM(last_balance) FILTER (WHERE " + recordedSale + "), 0) AS last_balance, " +
 				"COUNT(*) FILTER (WHERE NOT " + recordedSale + ") AS unrecorded",
 		).
@@ -161,9 +166,10 @@ func (s *Service) OrderSettlementList(
 			TotalPage:   totalPages(total, limit),
 			TotalItems:  uint64(total),
 		},
-		TotalInitialTotal: totals.InitialTotal,
-		TotalLastBalance:  totals.LastBalance,
-		TotalUnrecorded:   uint64(totals.Unrecorded),
+		TotalInitialTotal:   totals.InitialTotal,
+		TotalLastBalance:    totals.LastBalance,
+		TotalUnrecorded:     uint64(totals.Unrecorded),
+		TotalDeductionTotal: totals.DeductionTotal,
 	}), nil
 }
 
@@ -198,7 +204,9 @@ func sortClause(sort *settlementv1.OrderSettlementListFilterSort) string {
 	case settlementv1.OrderSettlementSort_ORDER_SETTLEMENT_SORT_INITIAL_TOTAL:
 		return unrecordedLast + "initial_total " + direction + tiebreak
 	case settlementv1.OrderSettlementSort_ORDER_SETTLEMENT_SORT_RECEIVED:
-		return unrecordedLast + "(last_balance + initial_total) " + direction + tiebreak
+		// What reached us — every row but the estimate: the sale's rows AND the create deductions
+		// (an-order-carries-its-marketplace-deductions), each kept beside the balance so this stays a one-row read.
+		return unrecordedLast + "(last_balance + initial_total + deduction_total) " + direction + tiebreak
 	default:
 		// Loss — `−last_balance`, so its direction is the balance's reversed. Unspecified lands here.
 		balance := "ASC"
@@ -226,12 +234,35 @@ const recordedSale = "abs(initial_total) >= " + san_money.ZeroBelow
 // payout rows. With it the team's constant reaches the log scan (measured at 100 000 orders a team, two teams: the
 // Belum cair count 240 → 102 ms; settlement_list_tab_perf_test.go). An `OFFSET 0` fence (a per-order probe) was
 // ~100× slower.
-const paidOut = "EXISTS (SELECT 1 FROM settlement_logs fund" +
-	" WHERE fund.order_id = order_settlements.order_id" +
-	" AND fund.team_id = order_settlements.team_id" +
-	" AND fund.settlement_type = '" + typeFund + "'" +
-	" AND fund.reverses_id IS NULL" +
-	" AND NOT EXISTS (SELECT 1 FROM settlement_logs undo WHERE undo.reverses_id = fund.id))"
+//
+// `postedBy` BOUNDS IT TO A PAST DAY (#450, OrderSettlementAwaitingAsOf): "" reads every row — the tab, now — and a SQL
+// date expression reads only the rows POSTED on or before it, the payout and its reversal alike
+// (posted-on-buckets-the-report): a payout posted after the day was not one yet, and a reversal posted after it had not
+// yet taken it back. One rule, so the tab and its past cannot read a payout two ways.
+func paidOutBy(postedBy string) string {
+	fundBound, undoBound := "", ""
+	if postedBy != "" {
+		fundBound = " AND fund.posted_on <= " + postedBy
+		undoBound = " AND undo.posted_on <= " + postedBy
+	}
+
+	return "EXISTS (SELECT 1 FROM settlement_logs fund" +
+		" WHERE fund.order_id = order_settlements.order_id" +
+		" AND fund.team_id = order_settlements.team_id" +
+		" AND fund.settlement_type = '" + typeFund + "'" +
+		" AND fund.reverses_id IS NULL" + fundBound +
+		" AND NOT EXISTS (SELECT 1 FROM settlement_logs undo WHERE undo.reverses_id = fund.id" + undoBound + "))"
+}
+
+// paidOut is the payout rule over the log as it stands — the tab row's.
+var paidOut = paidOutBy("")
+
+// awaitingClause is *Belum cair* — a recorded sale with no payout — over the rows posted by `postedBy` ("" = every
+// row, see paidOutBy): the tab row's own (tabClause) and the tab at a past day's end (OrderSettlementAwaitingAsOf),
+// over any relation named `order_settlements` that carries `order_id`, `team_id` and `initial_total`.
+func awaitingClause(postedBy string) string {
+	return "(" + recordedSale + ") AND NOT " + paidOutBy(postedBy)
+}
 
 // tabClause is the ONE SQL rule for the list's tab row (#the-settlement-list-prototype-is-accepted) — "" for Semua.
 // Besides Semua an order sits in at most one tab, checked in this order: no recorded sale → *Tanpa harga jual*; a
@@ -243,7 +274,7 @@ func tabClause(tab settlementv1.OrderSettlementListTab) string {
 	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_UNRECORDED:
 		return "NOT (" + recordedSale + ")"
 	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_AWAITING:
-		return "(" + recordedSale + ") AND NOT " + paidOut
+		return awaitingClause("")
 	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_MINUS:
 		return "(" + recordedSale + ") AND " + paidOut + " AND last_balance <= -" + san_money.ZeroBelow
 	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_PLUS:

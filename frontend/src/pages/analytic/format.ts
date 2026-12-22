@@ -101,12 +101,14 @@ export function formatFigure(kind: FieldKind, value: number | undefined): string
  * warehouses by TeamByIds, people by UserByIDs, products by ProductByIds and suppliers by SupplierByIds (both answer
  * any team's, archived or deleted ones included — a loss in a warehouse names the seller's product). One read per page, never one per row; a name lookup (referenceQuery), so
  * it labels and nobody works from it. An id nobody could name is simply absent, and keyLabel falls back.
+ * A Hutang & Piutang `counterparty` row is a team too — the other team of a pair, or for the root team any team — so it
+ * is named by the same TeamByIds read (TEAM_KEYED).
  */
 export function useKeyNames(group: TableGroup, keys: string[], teamId?: bigint): Map<string, string> {
   const ids = isTimeGroup(group) ? [] : keys.filter((k) => /^\d+$/.test(k)).map((k) => BigInt(k));
 
   const shops = useShopsByIds({ shopIds: group === "shop" ? ids : [] });
-  const teams = useTeamsByIds({ ids: group === "team" || group === "warehouse" ? ids : [] });
+  const teams = useTeamsByIds({ ids: TEAM_KEYED.has(group) ? ids : [] });
   // A Finance account by FinancialAccountByIds — the caller's own team's, archived ones included.
   const accounts = useFinancialAccountsByIds(teamId, group === "account" ? ids : []);
   const products = useProductsByIds({ teamId, productIds: group === "product" ? ids : [] });
@@ -116,7 +118,7 @@ export function useKeyNames(group: TableGroup, keys: string[], teamId?: bigint):
   const out = new Map<string, string>();
 
   if (group === "shop") for (const [id, shop] of shops.data ?? []) out.set(id, shop.name);
-  if (group === "team" || group === "warehouse") for (const [id, team] of Object.entries(teams.data ?? {})) out.set(id, team.name);
+  if (TEAM_KEYED.has(group)) for (const [id, team] of Object.entries(teams.data ?? {})) out.set(id, team.name);
   if (group === "user") for (const [id, person] of people.data ?? []) out.set(id, person.name);
   if (group === "account") for (const [id, account] of accounts.data ?? []) out.set(id, account.name);
   if (group === "product") for (const [id, product] of products.data ?? []) out.set(id, product.name);
@@ -133,6 +135,12 @@ function usersByIdsQuery(ids: bigint[]) {
     queryFn: () => fetchActors(ids),
   };
 }
+
+/**
+ * The groups whose rows are TEAMS, named by TeamByIds: the seller and the warehouse of every metric, and Hutang &
+ * Piutang's `counterparty` (the other team of a pair; for the root team, a team with its own totals).
+ */
+const TEAM_KEYED: ReadonlySet<TableGroup> = new Set<TableGroup>(["team", "warehouse", "counterparty"]);
 
 /**
  * THE NAMES OF SOME ROWS, read outside a component — the Excel export names each page of its file
@@ -153,7 +161,7 @@ export async function fetchKeyNames(
 
   if (group === "shop") {
     for (const [id, shop] of await queryClient.fetchQuery(shopsByIdsQuery(ids))) out.set(id, shop.name);
-  } else if (group === "team" || group === "warehouse") {
+  } else if (TEAM_KEYED.has(group)) {
     for (const [id, team] of Object.entries(await queryClient.fetchQuery(teamsByIdsQuery(ids)))) out.set(id, team.name);
   } else if (group === "user") {
     for (const [id, person] of await queryClient.fetchQuery(usersByIdsQuery(ids))) out.set(id, person.name);
@@ -172,7 +180,7 @@ export async function fetchKeyNames(
  * The groups whose row names useKeyNames reads through a lookup KEPT for a while (`referenceQuery`): shops, sellers and
  * warehouses, people, accounts. Products and suppliers are on the plain always-fresh default.
  */
-const NAMES_KEPT: ReadonlySet<TableGroup> = new Set<TableGroup>(["shop", "team", "warehouse", "user", "account"]);
+const NAMES_KEPT: ReadonlySet<TableGroup> = new Set<TableGroup>(["shop", "team", "warehouse", "user", "account", "counterparty"]);
 
 /**
  * A PAGE'S ROW NAMES, ASKED AHEAD of its rows (#134, the-speed-audits-old-findings-are-fixed-smallest-first) — the moment

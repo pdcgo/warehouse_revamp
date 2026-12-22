@@ -16,13 +16,12 @@ import {
   useSuppliers,
 } from "../../features/suppliers/queries";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { PRESSABLE } from "../../lib/motion";
 import { enumCodec, idCodec, nullableCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
@@ -102,8 +101,9 @@ export function SuppliersPage() {
   // The supplier whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
   const [deleting, setDeleting] = useState<ManagedSupplier | null>(null);
 
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. Settled by the search box itself
+  // (SettledSearch, #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
   const filtering =
     (q.trim() !== "" ? 1 : 0) +
     (warehouseId !== 0n ? 1 : 0) +
@@ -377,9 +377,9 @@ export function SuppliersPage() {
         count={filtering}
         onClear={clearFilters}
       >
-        <FilterSearch
-          value={q}
-          onChange={(value) => refilter(() => setQ(value))}
+        <SettledSearch
+          word={q}
+          onSearch={(word) => refilter(() => setQ(word))}
           placeholder={t("suppliers.search")}
           testId="supplier-search"
         />

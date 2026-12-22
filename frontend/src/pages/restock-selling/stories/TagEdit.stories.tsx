@@ -6,12 +6,12 @@ import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../..
 import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { restockClient } from "../../../api/clients";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockSellingDetailPage } from "../../restock-selling-detail";
 import { RestockSellingPage } from "../index";
-import { SELLING_META, loaded } from "./kit";
+import { SELLING_META, loaded, openActs } from "./kit";
 
 // RESTOCK SELLING — A RESTOCK'S TAGS EDITED FROM ITS ROW (backlog #234, ubah-tag-is-in-every-tagged-lists-row-menu). For
 // whoever may tag the restock — the restock pages' own gate (tagQueries `mayTagRestock`: every role on either side but a
@@ -70,7 +70,7 @@ const shownIds = (canvasElement: HTMLElement) =>
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(`restock-actions-${id}`), `restock-menu-${id}`)
+      ? await openActs(canvas, Number(id))
       : (await openRowMenu(canvas.getByTestId(`restock-row-${id}`), `restock-menu-${id}`)).menu;
   await pickRowMenuItem(menu, `restock-action-tags-${id}`);
   const popup = await screen.findByTestId(`restock-list-tag-popup-${id}`, {}, { timeout: 3000 });
@@ -154,15 +154,16 @@ export const AddFromTheRow: Story = {
 };
 
 /**
- * *CREATE TAG* FROM THE ROW — 505 is cancelled and carries none: its ⋯ still offers *Edit Tags* (every status), before
- * Notes. A new name offers *Create tag "…"*; picked, the tag is made (RestockTagCreate) and put on (RestockRequestTagAdd),
+ * *CREATE TAG* FROM THE ROW — 505 is cancelled and carries none, its cell only the round +: its ⋯ still offers *Edit Tags*
+ * (every status), before Notes. A new name offers *Create tag "…"*; picked, the tag is made (RestockTagCreate) and put on (RestockRequestTagAdd),
  * and the row shows it.
  */
 export const CreateFromTheRow: Story = {
   name: "Desktop — a cancelled row: Create tag from the row",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("restock-tags-cell-505")).toBeEmptyDOMElement();
+    await expect(canvas.queryByTestId("restock-tags-505")).toBeNull();
+    await expect(canvas.getByTestId("restock-tags-add-505")).toBeVisible();
 
     const { menu } = await openRowMenu(canvas.getByTestId("restock-row-505"), "restock-menu-505");
     await expect(rowMenuOrder(menu)).toEqual(["restock-menu-505-title", "restock-action-tags-505", "restock-action-notes-505"]);
@@ -225,10 +226,12 @@ export const AMonitorHasNoEditTags: Story = {
 
 /**
  * ROOT TAKES AN ADMIN'S SYSTEM TAG OFF — from outside Toko Melati: 501's *Audit Gudang* carries a × in the row's dialog
- * (RestockRequestSystemTagRemove); 503's problem tags, the app's, stay locked for Root too.
+ * (RestockRequestSystemTagRemove); 503's problem tags, the app's, stay locked for Root too. And Root MAKES NONE here —
+ * a new name offers *Create tag "…"* alone and the note says why (owner, 2026-12-15: *"tag sistem tidak boleh dibuat oleh
+ * selling dan warehouse"*, a-system-tag-is-not-made-from-a-selling-or-warehouse-team).
  */
 export const RootTakesASystemTagOff: Story = {
-  name: "Root — × on a system tag, the app's stay locked",
+  name: "Root — × on a system tag, makes none, the app's stay locked",
   beforeEach: () => {
     asPlatformOnly(Role.ROOT, [])();
     asTeam(12n)();
@@ -236,6 +239,20 @@ export const RootTakesASystemTagOff: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const dialog = await openRowTags(canvas, "501");
+    await expect(within(dialog).getByTestId("restock-tags-system-note")).toHaveTextContent(
+      "System tags can't be created by selling or warehouse teams",
+    );
+    await addBox(dialog, "Stok Opname");
+    const create = screen.getByTestId("restock-tag-add-create-custom");
+    await waitFor(() => expect(create).toBeVisible(), { timeout: 5000 });
+    await expect(screen.queryByTestId("restock-tag-add-create-system")).toBeNull();
+    await userEvent.clear(within(dialog).getByTestId("restock-tag-add-input"));
+    // The emptied box shows its whole list: shut it here, or it can still be open at the Esc below, which is then the
+    // list's and leaves the dialog standing.
+    const options = screen.getByTestId("restock-tag-add-options");
+    await comboboxListTakesAClick(options);
+    await userEvent.keyboard("{Escape}");
+    await comboboxPickSettled(options);
     await withTheListReReadHeld(async () => {
       await userEvent.click(within(dialog).getByTestId(`restock-tag-${TAG.audit}-remove`));
       await waitFor(() => expect(rowTags(canvas, "501")).toEqual(["Lebaran 2026", "Prioritas"]));
@@ -309,18 +326,18 @@ export const TheRestockPageFollows: Story = {
 };
 
 /**
- * ON A PHONE — 502's block: its ⋯ sheet holds *Edit Tags* after Edit Lines, which opens a bottom sheet holding the same
+ * ON A PHONE — 502's card, held: its sheet holds *Edit Tags* after Edit Lines, which opens a bottom sheet holding the same
  * box (the menu's sheet gone); Lebaran 2026 goes on and the block's chips show it; *Done* closes the sheet; the restock
  * never opened.
  */
 export const PhoneSheet: Story = {
-  name: "Phone — the block's ⋯ then Edit Tags opens a sheet",
+  name: "Phone — a held card's Edit Tags opens a sheet",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
 
-    const menu = await openRowSheet(canvas.getByTestId("restock-actions-502"), "restock-menu-502");
+    const menu = await openActs(canvas, 502);
     await expect(rowMenuOrder(menu).filter((id) => id.startsWith("restock-action-"))).toEqual([
       "restock-action-edit-lines-502",
       "restock-action-tags-502",

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+
+import type { DateRange } from "../../components/datetime/DateRangePicker";
+import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { type MetricDef, TABLE_GROUPS, groupOffered, offeredTo } from "./catalogue";
+import { DEFAULT_RANGE, formatReportState, parseReportState } from "./url";
+
+// THE PERIOD IN A REPORT'S LINK (the-report-lives-in-the-url, the-quick-ranges-are-days-then-months-then-years; backlog
+// #457). A month preset — Last 1 month up to Last 1 year — used to be written `r=undefinedd`, which nothing reads, so the
+// report snapped back to the last 30 days. It is `r=<n>m` now; the day and fixed-window links read as before.
+
+const rangeOf = (r: string) => parseReportState(new URLSearchParams({ g: "product", r })).range;
+const linkOf = (range: DateRange) =>
+  formatReportState({ ...parseReportState(new URLSearchParams("g=product")), range }).get("r");
+
+describe("the period in the link", () => {
+  it.each([1, 3, 6, 12])("keeps the last %i months as months, and reads them back as the same months", (months) => {
+    const range: DateRange = { kind: "relative", months };
+
+    expect(linkOf(range)).toBe(`${months}m`);
+    expect(rangeOf(`${months}m`)).toEqual(range);
+    expect(rangeOf(linkOf(range)!)).toEqual(range);
+  });
+
+  it("reads an old day link as before — 30d is the last 30 days, still the default", () => {
+    expect(rangeOf("30d")).toEqual({ kind: "relative", days: 30 });
+    expect(rangeOf("30d")).toEqual(DEFAULT_RANGE);
+    expect(rangeOf("7d")).toEqual({ kind: "relative", days: 7 });
+    expect(linkOf({ kind: "relative", days: 7 })).toBe("7d");
+  });
+
+  it("reads a fixed window as before", () => {
+    expect(rangeOf("2026-10-01..2026-10-31")).toEqual({ kind: "absolute", from: "2026-10-01", to: "2026-10-31" });
+    expect(linkOf({ kind: "absolute", from: "2026-10-01", to: "2026-10-31" })).toBe("2026-10-01..2026-10-31");
+  });
+
+  it("opens on the default for what a report cannot read — All dates, an open end, a reversed window, no count", () => {
+    for (const r of ["all", "..2026-10-31", "2026-10-01..", "2026-10-31..2026-10-01", "0m", "m", "12y", "undefinedd"]) {
+      expect(rangeOf(r), r).toEqual(DEFAULT_RANGE);
+    }
+  });
+
+  it("a month is never read as the default's 30 days", () => {
+    expect(rangeOf("1m")).not.toEqual(DEFAULT_RANGE);
+  });
+});
+
+// A METRIC THE READER'S ROLE MAY NOT READ (the-hutang-piutang-prototype-is-accepted, *a link a role may not read*): the
+// page passes offeredTo for the person's role, and a refused metric goes the way a metric the group cannot read goes —
+// dropped, its sort falling back with it. Without a reader, every metric is kept (the remembered report's own reading).
+describe("a metric the reader may not read", () => {
+  const PAYABLE = "metrics/liabilities/payable";
+  const CREATED = "metrics/orders/created";
+  const link = new URLSearchParams({ g: "daily", m: `${CREATED},${PAYABLE}`, r: "7d", s: `${PAYABLE}:payable_closing:desc` });
+  const forACs = (def: MetricDef) => offeredTo(def, Role.SELLING_CS);
+
+  it("is dropped from the link, and its sort with it", () => {
+    const state = parseReportState(link, forACs);
+
+    expect(state.metricIds).toEqual([CREATED]);
+    expect(state.sort).toBeNull();
+  });
+
+  it("is kept for a role its request admits, and without a reader", () => {
+    for (const state of [parseReportState(link, (def) => offeredTo(def, Role.SELLING_OWNER)), parseReportState(link)]) {
+      expect(state.metricIds).toEqual([CREATED, PAYABLE]);
+      expect(state.sort).toEqual({ by: "field", metricId: PAYABLE, field: "payable_closing", dir: "desc" });
+    }
+  });
+
+  // ⚠ My spec (#506): its group goes with it — Tim serves only Hutang and Piutang (groupOffered).
+  it("takes Tim with it: a CS's link grouped by Tim opens as an unknown group does", () => {
+    const byTim = new URLSearchParams({ g: "counterparty", m: PAYABLE, r: "7d" });
+
+    expect(parseReportState(byTim, forACs).groupBy).toBe("shop");
+    expect(parseReportState(byTim, (def) => offeredTo(def, Role.SELLING_OWNER)).groupBy).toBe("counterparty");
+    expect(parseReportState(byTim).groupBy).toBe("counterparty");
+  });
+
+  it("hides no other group from a CS, and none without a reader", () => {
+    expect(TABLE_GROUPS.filter((g) => !groupOffered(g, forACs))).toEqual(["counterparty"]);
+    expect(TABLE_GROUPS.filter((g) => !groupOffered(g, () => true))).toEqual([]);
+  });
+});

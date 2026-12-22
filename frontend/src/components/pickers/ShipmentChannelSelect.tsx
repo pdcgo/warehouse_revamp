@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Combobox, Portal, Spinner, useListCollection } from "@chakra-ui/react";
+import type { ElementType } from "react";
+import { Combobox, Icon, Portal, Spinner, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { useShipmentChannelOptions } from "../../features/shipment/queries";
@@ -13,6 +14,8 @@ export interface ShipmentChannelSelectProps {
   onChange?: (channelId: bigint) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** A small icon at the field's start, for a FILTER on a strip (a-strip-filter-carries-its-icon). Nothing by default. */
+  icon?: ElementType;
 }
 
 // ShipmentChannelSelect picks a courier for an order or a draft.
@@ -27,7 +30,7 @@ export interface ShipmentChannelSelectProps {
 export const description =
   "Searchable courier picker over live shipment channels — matches name or code, renders each option as its ShipmentChannelBadge (the courier's logo and name), emits the channel id, and can be cleared back to none.";
 
-export function ShipmentChannelSelect({ value, onChange, placeholder, disabled }: ShipmentChannelSelectProps) {
+export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, icon }: ShipmentChannelSelectProps) {
   const { t } = useTranslation();
   const query = useShipmentChannelOptions();
   const channels = query.data ?? [];
@@ -78,8 +81,23 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled }
       data-testid="shipment-channel-select"
     >
       <ComboboxTextOnFill filled={seeded ? "ready" : null} />
-      <Combobox.Control>
+      <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="shipment-channel-select-icon"
+          />
+        )}
         <Combobox.Input
+          ps={icon ? "9" : undefined}
           placeholder={error ? t("shipmentChannels.select.unavailable") : (placeholder ?? t("shipmentChannels.select.placeholder"))}
         />
         <Combobox.IndicatorGroup>

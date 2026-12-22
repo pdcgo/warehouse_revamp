@@ -638,6 +638,7 @@ func columnValues(c settlement_service_models.SettlementMetricColumns) map[strin
 		typeLogisticReimbursement: c.LogisticReimbursement,
 		typePlatformReimbursement: c.PlatformReimbursement,
 		typeMarketplaceProgram:    c.MarketplaceProgram,
+		typeDeduction:             c.Deduction,
 		"change":                  c.Change,
 		"open_balance":            c.OpenBalance,
 		"close_balance":           c.CloseBalance,
@@ -673,6 +674,8 @@ func addToColumn(c *settlement_service_models.SettlementMetricColumns, typeText 
 		c.PlatformReimbursement += change
 	case typeMarketplaceProgram:
 		c.MarketplaceProgram += change
+	case typeDeduction:
+		c.Deduction += change
 	}
 }
 

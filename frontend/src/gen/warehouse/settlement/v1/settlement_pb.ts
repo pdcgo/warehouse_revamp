@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/settlement/v1/settlement.proto.
  */
 export const file_warehouse_settlement_v1_settlement: GenFile = /*@__PURE__*/
-  fileDesc("Cih3YXJlaG91c2Uvc2V0dGxlbWVudC92MS9zZXR0bGVtZW50LnByb3RvEhd3YXJlaG91c2Uuc2V0dGxlbWVudC52MSLLAwoPU2V0dGxlbWVudEVudHJ5EgoKAmlkGAEgASgEEhEKCXVuaXF1ZV9pZBgCIAEoCRIQCghvcmRlcl9pZBgDIAEoBBIPCgdzaG9wX2lkGAQgASgEEg8KB3RlYW1faWQYBSABKAQSEAoIYWN0b3JfaWQYBiABKAQSOAoLc291cmNlX3R5cGUYByABKA4yIy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5Tb3VyY2VUeXBlEkAKD3NldHRsZW1lbnRfdHlwZRgIIAEoDjInLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRUeXBlEg4KBmNoYW5nZRgJIAEoARIaCg1vcmRlcl9iYWxhbmNlGAogASgBSACIAQESEwoLb2NjdXJyZWRfb24YCyABKAkSEQoJcG9zdGVkX29uGAwgASgJEhMKC3JldmVyc2VzX2lkGA0gASgEEgwKBG5vdGUYDiABKAkSEgoKYWN0b3JfbmFtZRgPIAEoCRIPCgd1c2VyX2lkGBAgASgEEhMKC2lzX292ZXJyaWRlGBEgASgIEhQKDHNob3BfYmFsYW5jZRgSIAEoAUIQCg5fb3JkZXJfYmFsYW5jZSKOAQoPT3JkZXJTZXR0bGVtZW50EhAKCG9yZGVyX2lkGAEgASgEEhUKDWluaXRpYWxfdG90YWwYAiABKAESFAoMbGFzdF9iYWxhbmNlGAMgASgBEg8KB3RlYW1faWQYBCABKAQSDwoHc2hvcF9pZBgFIAEoBBIaChJjcmVhdGVkX2J5X3VzZXJfaWQYBiABKAQivQMKFVNldHRsZW1lbnRQb3N0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIQCghvcmRlcl9pZBgCIAEoBBIYCgdzaG9wX2lkGAogASgEQge6SAQyAiAAEh0KCXVuaXF1ZV9pZBgDIAEoCUIKukgHcgUQARiAARJMCg9zZXR0bGVtZW50X3R5cGUYBCABKA4yJy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50VHlwZUIKukgHggEEEAEgABJECgtzb3VyY2VfdHlwZRgFIAEoDjIjLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNvdXJjZVR5cGVCCrpIB4IBBBABIAASFwoGY2hhbmdlGAYgASgBQge6SAQSAkABEjgKC29jY3VycmVkX29uGAcgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBITCgtyZXZlcnNlc19pZBgIIAEoBBIWCgRub3RlGAkgASgJQgi6SAVyAxj0AxIaChJjcmVhdGVkX2J5X3VzZXJfaWQYCyABKAQ6C5K1GAcKBQECAwQFIqABChZTZXR0bGVtZW50UG9zdFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5EjwKCnNldHRsZW1lbnQYAiABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnQSDwoHY3JlYXRlZBgDIAEoCCKZAQoZT3JkZXJTZXR0bGVtZW50TGlzdEZpbHRlchIPCgdzaG9wX2lkGAEgASgEEgwKBGZyb20YAiABKAkSCgoCdG8YAyABKAkSCQoBcRgEIAEoCRJGCgN0YWIYBSABKA4yLy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0VGFiQgi6SAWCAQIQASKTAQodT3JkZXJTZXR0bGVtZW50TGlzdEZpbHRlclNvcnQSOgoEc29ydBgBIAEoDjIsLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudFNvcnQSNgoJc29ydF90eXBlGAIgASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZSLiAgoaT3JkZXJTZXR0bGVtZW50TGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESSgoGZmlsdGVyGAIgASgLMjIud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdEZpbHRlckIGukgDyAEBEkoKDGRhdGFfcmVxdWVzdBgDIAMoDjI0LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3REYXRhVHlwZRI7CgRwYWdlGAQgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQESRAoEc29ydBgFIAEoCzI2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RGaWx0ZXJTb3J0OguStRgHCgUBAgMEBSLCAQoWT3JkZXJTZXR0bGVtZW50TWFwSXRlbRJOCghtYXBfZGF0YRgBIAMoCzI8LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudE1hcEl0ZW0uTWFwRGF0YUVudHJ5GlgKDE1hcERhdGFFbnRyeRILCgNrZXkYASABKAQSNwoFdmFsdWUYAiABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnQ6AjgBIqUBCh9PcmRlclNldHRsZW1lbnRMaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASRQoKc2V0dGxlbWVudBgCIAEoCzIvLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudE1hcEl0ZW1IAEIDCgFkIvgBChtPcmRlclNldHRsZW1lbnRMaXN0UmVzcG9uc2USRwoFaXRlbXMYASADKAsyOC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0UmVzcG9uc2VJdGVtEgsKA2lkcxgCIAMoBBIwCglwYWdlX2luZm8YAyABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvEhsKE3RvdGFsX2luaXRpYWxfdG90YWwYBCABKAESGgoSdG90YWxfbGFzdF9iYWxhbmNlGAUgASgBEhgKEHRvdGFsX3VucmVjb3JkZWQYBiABKAQiZAocT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIZCghvcmRlcl9pZBgCIAEoBEIHukgEMgIgADoLkrUYBwoFAQIDBAUimAEKHU9yZGVyU2V0dGxlbWVudERldGFpbFJlc3BvbnNlEjwKCnNldHRsZW1lbnQYASABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnQSOQoHZW50cmllcxgCIAMoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRFbnRyeSKNAgodU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RGaWx0ZXISDwoHc2hvcF9pZBgBIAEoBBJYChBzZXR0bGVtZW50X3R5cGVzGAIgAygOMicud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFR5cGVCFbpIEpIBDxALIguCAQgQASAAIAEgBxI7Cgtwb3N0ZWRfZnJvbRgDIAEoCUImukgjciEyH14oWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0pPyQSOQoJcG9zdGVkX3RvGAQgASgJQia6SCNyITIfXihbMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSk/JBIJCgFxGAUgASgJIqgCCh5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESTgoGZmlsdGVyGAIgASgLMjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RGaWx0ZXJCBrpIA8gBARJOCgxkYXRhX3JlcXVlc3QYAyADKA4yOC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToLkrUYBwoFAQIDBAUi+gIKElNob3BFbnRyeVN0YXRlbWVudBIYChB1cGxvYWRlZF9maWxlX2lkGAEgASgEEjcKCHBsYXRmb3JtGAIgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlEhMKC3BlcmlvZF9mcm9tGAMgASgJEhEKCXBlcmlvZF90bxgEIAEoCRINCgVzaGVldBgFIAEoCRITCgtkZXNjcmlwdGlvbhgGIAEoCRIRCglvcmRlcl9yZWYYByABKAkSQQoGcmVhc29uGAggASgOMjEud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcEVudHJ5U3RhdGVtZW50UmVhc29uEhcKD2ZvdW5kX29yZGVyX2lkcxgJIAMoBBIbChN1cGxvYWRlZF9ieV91c2VyX2lkGAogASgEEhgKEHVwbG9hZGVkX2J5X25hbWUYCyABKAkSHwoXdXBsb2FkZWRfYnlfaXNfb3ZlcnJpZGUYDCABKAgipgEKE1Nob3BTZXR0bGVtZW50RW50cnkSNwoFZW50cnkYASABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50RW50cnkSFgoOcmV2ZXJzZWRfYnlfaWQYAiABKAQSPgoJc3RhdGVtZW50GAMgASgLMisud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcEVudHJ5U3RhdGVtZW50Is4BChpTaG9wU2V0dGxlbWVudEVudHJ5TWFwSXRlbRJSCghtYXBfZGF0YRgBIAMoCzJALndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BTZXR0bGVtZW50RW50cnlNYXBJdGVtLk1hcERhdGFFbnRyeRpcCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeToCOAEicAojU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXNwb25zZUl0ZW0SRAoFZW50cnkYASABKAsyMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TWFwSXRlbUgAQgMKAWQi+gEKH1Nob3BTZXR0bGVtZW50RW50cnlMaXN0UmVzcG9uc2USSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlc3BvbnNlSXRlbRILCgNpZHMYAiADKAQSMAoJcGFnZV9pbmZvGAMgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbxIWCg50b3RhbF9yZWNlaXZlZBgEIAEoARIXCg90b3RhbF93aXRoZHJhd24YBSABKAESGgoSdG90YWxfc2hvcF9iYWxhbmNlGAYgASgBImEKHEFuYWx5dGljUmVwbGF5Q29tcHV0ZVJlcXVlc3QSNwoKc3RhcnRfZGF0ZRgBIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQ6CJK1GAQKAgECIp4BCh1BbmFseXRpY1JlcGxheUNvbXB1dGVSZXNwb25zZRIOCgZzdGF0dXMYASABKAkSGQoRZGVsZXRlZF9zaG9wX2RheXMYAiABKAMSGQoRZGVsZXRlZF91c2VyX2RheXMYAyABKAMSGgoSZGVsZXRlZF9ldmVudF9sb2dzGAQgASgDEhsKE2VhcmxpZXN0X3N0YXJ0X2RhdGUYBSABKAkiKQodQW5hbHl0aWNNYWludGVuYW5jZVJ1blJlcXVlc3Q6CJK1GAQKAgECIkwKHkFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXNwb25zZRIaChJkZWxldGVkX2V2ZW50X2xvZ3MYASABKAMSDgoGY3V0b2ZmGAIgASgJKpkECg5TZXR0bGVtZW50VHlwZRIfChtTRVRUTEVNRU5UX1RZUEVfVU5TUEVDSUZJRUQQABIhCh1TRVRUTEVNRU5UX1RZUEVfSU5JVElBTF9UT1RBTBABEhgKFFNFVFRMRU1FTlRfVFlQRV9GVU5EEAISJAogU0VUVExFTUVOVF9UWVBFX0VYVEVSTkFMX0FEU19GRUUQAxIhCh1TRVRUTEVNRU5UX1RZUEVfQUZGSUxJQVRFX0ZFRRAEEioKJlNFVFRMRU1FTlRfVFlQRV9NQVJLRVRQTEFDRV9BREpVU1RNRU5UEAUSGQoVU0VUVExFTUVOVF9UWVBFX09USEVSEAYSKAokU0VUVExFTUVOVF9UWVBFX0lOSVRJQUxfVE9UQUxfQ0FOQ0VMEAcSJQohU0VUVExFTUVOVF9UWVBFX1NZU1RFTV9BREpVU1RNRU5UEAgSHgoaU0VUVExFTUVOVF9UWVBFX1dJVEhEUkFXQUwQCRInCiNTRVRUTEVNRU5UX1RZUEVfU0hJUE1FTlRfQURKVVNUTUVOVBAKEioKJlNFVFRMRU1FTlRfVFlQRV9MT0dJU1RJQ19SRUlNQlVSU0VNRU5UEAsSKgomU0VUVExFTUVOVF9UWVBFX1BMQVRGT1JNX1JFSU1CVVJTRU1FTlQQDBInCiNTRVRUTEVNRU5UX1RZUEVfTUFSS0VUUExBQ0VfUFJPR1JBTRANKo0BCgpTb3VyY2VUeXBlEhsKF1NPVVJDRV9UWVBFX1VOU1BFQ0lGSUVEEAASGAoUU09VUkNFX1RZUEVfSU1QT1JURVIQARIWChJTT1VSQ0VfVFlQRV9NQU5VQUwQAhIVChFTT1VSQ0VfVFlQRV9PUkRFUhADEhkKFVNPVVJDRV9UWVBFX0VYVEVOU0lPThAEKt4BChZPcmRlclNldHRsZW1lbnRMaXN0VGFiEikKJU9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfVU5TUEVDSUZJRUQQABImCiJPUkRFUl9TRVRUTEVNRU5UX0xJU1RfVEFCX0FXQUlUSU5HEAESIwofT1JERVJfU0VUVExFTUVOVF9MSVNUX1RBQl9NSU5VUxACEiIKHk9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfUExVUxADEigKJE9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfVU5SRUNPUkRFRBAEKs0BChNPcmRlclNldHRsZW1lbnRTb3J0EiUKIU9SREVSX1NFVFRMRU1FTlRfU09SVF9VTlNQRUNJRklFRBAAEh4KGk9SREVSX1NFVFRMRU1FTlRfU09SVF9MT1NTEAESIgoeT1JERVJfU0VUVExFTUVOVF9TT1JUX09SREVSX0lEEAISJwojT1JERVJfU0VUVExFTUVOVF9TT1JUX0lOSVRJQUxfVE9UQUwQAxIiCh5PUkRFUl9TRVRUTEVNRU5UX1NPUlRfUkVDRUlWRUQQBCqrAQobT3JkZXJTZXR0bGVtZW50TGlzdERhdGFUeXBlEi8KK09SREVSX1NFVFRMRU1FTlRfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIrCidPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIuCipPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX1NFVFRMRU1FTlQQAiqHAQofU2hvcFNldHRsZW1lbnRFbnRyeUxpc3REYXRhVHlwZRI0CjBTSE9QX1NFVFRMRU1FTlRfRU5UUllfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIuCipTSE9QX1NFVFRMRU1FTlRfRU5UUllfTElTVF9EQVRBX1RZUEVfRU5UUlkQASrMAQoYU2hvcEVudHJ5U3RhdGVtZW50UmVhc29uEisKJ1NIT1BfRU5UUllfU1RBVEVNRU5UX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJVNIT1BfRU5UUllfU1RBVEVNRU5UX1JFQVNPTl9TSE9QX0xJTkUQARIoCiRTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fTk9fT1JERVIQAhIuCipTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fU0VWRVJBTF9PUkRFUlMQAzK9AwoRU2V0dGxlbWVudFNlcnZpY2UShQEKE09yZGVyU2V0dGxlbWVudExpc3QSMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0UmVxdWVzdBo0LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZSIDkAIBEosBChVPcmRlclNldHRsZW1lbnREZXRhaWwSNS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnREZXRhaWxSZXF1ZXN0GjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2UiA5ACARKRAQoXU2hvcFNldHRsZW1lbnRFbnRyeUxpc3QSNy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlcXVlc3QaOC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlc3BvbnNlIgOQAgEyiwEKFlNldHRsZW1lbnRXcml0ZVNlcnZpY2UScQoOU2V0dGxlbWVudFBvc3QSLi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50UG9zdFJlcXVlc3QaLy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50UG9zdFJlc3BvbnNlMrsCCiRTZXR0bGVtZW50QW5hbHl0aWNNYWludGVuYW5jZVNlcnZpY2UShgEKFUFuYWx5dGljUmVwbGF5Q29tcHV0ZRI1LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljUmVwbGF5Q29tcHV0ZVJlcXVlc3QaNi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY1JlcGxheUNvbXB1dGVSZXNwb25zZRKJAQoWQW5hbHl0aWNNYWludGVuYW5jZVJ1bhI2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXF1ZXN0Gjcud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNNYWludGVuYW5jZVJ1blJlc3BvbnNlQlRaUmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2Uvc2V0dGxlbWVudC92MTtzZXR0bGVtZW50djFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role]);
+  fileDesc("Cih3YXJlaG91c2Uvc2V0dGxlbWVudC92MS9zZXR0bGVtZW50LnByb3RvEhd3YXJlaG91c2Uuc2V0dGxlbWVudC52MSLLAwoPU2V0dGxlbWVudEVudHJ5EgoKAmlkGAEgASgEEhEKCXVuaXF1ZV9pZBgCIAEoCRIQCghvcmRlcl9pZBgDIAEoBBIPCgdzaG9wX2lkGAQgASgEEg8KB3RlYW1faWQYBSABKAQSEAoIYWN0b3JfaWQYBiABKAQSOAoLc291cmNlX3R5cGUYByABKA4yIy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5Tb3VyY2VUeXBlEkAKD3NldHRsZW1lbnRfdHlwZRgIIAEoDjInLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRUeXBlEg4KBmNoYW5nZRgJIAEoARIaCg1vcmRlcl9iYWxhbmNlGAogASgBSACIAQESEwoLb2NjdXJyZWRfb24YCyABKAkSEQoJcG9zdGVkX29uGAwgASgJEhMKC3JldmVyc2VzX2lkGA0gASgEEgwKBG5vdGUYDiABKAkSEgoKYWN0b3JfbmFtZRgPIAEoCRIPCgd1c2VyX2lkGBAgASgEEhMKC2lzX292ZXJyaWRlGBEgASgIEhQKDHNob3BfYmFsYW5jZRgSIAEoAUIQCg5fb3JkZXJfYmFsYW5jZSKnAQoPT3JkZXJTZXR0bGVtZW50EhAKCG9yZGVyX2lkGAEgASgEEhUKDWluaXRpYWxfdG90YWwYAiABKAESFAoMbGFzdF9iYWxhbmNlGAMgASgBEg8KB3RlYW1faWQYBCABKAQSDwoHc2hvcF9pZBgFIAEoBBIaChJjcmVhdGVkX2J5X3VzZXJfaWQYBiABKAQSFwoPZGVkdWN0aW9uX3RvdGFsGAcgASgBIr0DChVTZXR0bGVtZW50UG9zdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESEAoIb3JkZXJfaWQYAiABKAQSGAoHc2hvcF9pZBgKIAEoBEIHukgEMgIgABIdCgl1bmlxdWVfaWQYAyABKAlCCrpIB3IFEAEYgAESTAoPc2V0dGxlbWVudF90eXBlGAQgASgOMicud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFR5cGVCCrpIB4IBBBABIAASRAoLc291cmNlX3R5cGUYBSABKA4yIy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5Tb3VyY2VUeXBlQgq6SAeCAQQQASAAEhcKBmNoYW5nZRgGIAEoAUIHukgEEgJAARI4CgtvY2N1cnJlZF9vbhgHIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQSEwoLcmV2ZXJzZXNfaWQYCCABKAQSFgoEbm90ZRgJIAEoCUIIukgFcgMY9AMSGgoSY3JlYXRlZF9ieV91c2VyX2lkGAsgASgEOguStRgHCgUBAgMEBSKgAQoWU2V0dGxlbWVudFBvc3RSZXNwb25zZRI3CgVlbnRyeRgBIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRFbnRyeRI8CgpzZXR0bGVtZW50GAIgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50Eg8KB2NyZWF0ZWQYAyABKAgimQEKGU9yZGVyU2V0dGxlbWVudExpc3RGaWx0ZXISDwoHc2hvcF9pZBgBIAEoBBIMCgRmcm9tGAIgASgJEgoKAnRvGAMgASgJEgkKAXEYBCABKAkSRgoDdGFiGAUgASgOMi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdFRhYkIIukgFggECEAEikwEKHU9yZGVyU2V0dGxlbWVudExpc3RGaWx0ZXJTb3J0EjoKBHNvcnQYASABKA4yLC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRTb3J0EjYKCXNvcnRfdHlwZRgCIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUi4gIKGk9yZGVyU2V0dGxlbWVudExpc3RSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEkoKBmZpbHRlchgCIAEoCzIyLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RGaWx0ZXJCBrpIA8gBARJKCgxkYXRhX3JlcXVlc3QYAyADKA4yNC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0RGF0YVR5cGUSOwoEcGFnZRgEIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBEkQKBHNvcnQYBSABKAsyNi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyU29ydDoLkrUYBwoFAQIDBAUiwgEKFk9yZGVyU2V0dGxlbWVudE1hcEl0ZW0STgoIbWFwX2RhdGEYASADKAsyPC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRNYXBJdGVtLk1hcERhdGFFbnRyeRpYCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEjcKBXZhbHVlGAIgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50OgI4ASKlAQofT3JkZXJTZXR0bGVtZW50TGlzdFJlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEkUKCnNldHRsZW1lbnQYAiABKAsyLy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRNYXBJdGVtSABCAwoBZCKXAgobT3JkZXJTZXR0bGVtZW50TGlzdFJlc3BvbnNlEkcKBWl0ZW1zGAEgAygLMjgud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdFJlc3BvbnNlSXRlbRILCgNpZHMYAiADKAQSMAoJcGFnZV9pbmZvGAMgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbxIbChN0b3RhbF9pbml0aWFsX3RvdGFsGAQgASgBEhoKEnRvdGFsX2xhc3RfYmFsYW5jZRgFIAEoARIYChB0b3RhbF91bnJlY29yZGVkGAYgASgEEh0KFXRvdGFsX2RlZHVjdGlvbl90b3RhbBgHIAEoASKBAQoiT3JkZXJTZXR0bGVtZW50QXdhaXRpbmdBc09mUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIwCgNkYXkYAiABKAlCI7pIIHIeMhxeWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0kOguStRgHCgUBAgMEBSJhCiNPcmRlclNldHRsZW1lbnRBd2FpdGluZ0FzT2ZSZXNwb25zZRIbChN0b3RhbF9pbml0aWFsX3RvdGFsGAEgASgBEh0KFXRvdGFsX2RlZHVjdGlvbl90b3RhbBgCIAEoASJkChxPcmRlclNldHRsZW1lbnREZXRhaWxSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhkKCG9yZGVyX2lkGAIgASgEQge6SAQyAiAAOguStRgHCgUBAgMEBSKYAQodT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2USPAoKc2V0dGxlbWVudBgBIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudBI5CgdlbnRyaWVzGAIgAygLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5Io8CCh1TaG9wU2V0dGxlbWVudEVudHJ5TGlzdEZpbHRlchIPCgdzaG9wX2lkGAEgASgEEloKEHNldHRsZW1lbnRfdHlwZXMYAiADKA4yJy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50VHlwZUIXukgUkgEREAsiDYIBChABIAAgASAHIA4SOwoLcG9zdGVkX2Zyb20YAyABKAlCJrpII3IhMh9eKFswLTldezR9LVswLTldezJ9LVswLTldezJ9KT8kEjkKCXBvc3RlZF90bxgEIAEoCUImukgjciEyH14oWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0pPyQSCQoBcRgFIAEoCSKoAgoeU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEk4KBmZpbHRlchgCIAEoCzI2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BTZXR0bGVtZW50RW50cnlMaXN0RmlsdGVyQga6SAPIAQESTgoMZGF0YV9yZXF1ZXN0GAMgAygOMjgud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3REYXRhVHlwZRI7CgRwYWdlGAQgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6C5K1GAcKBQECAwQFIvoCChJTaG9wRW50cnlTdGF0ZW1lbnQSGAoQdXBsb2FkZWRfZmlsZV9pZBgBIAEoBBI3CghwbGF0Zm9ybRgCIAEoDjIlLndhcmVob3VzZS5tYXJrZXRwbGFjZS52MS5NYXJrZXRwbGFjZRITCgtwZXJpb2RfZnJvbRgDIAEoCRIRCglwZXJpb2RfdG8YBCABKAkSDQoFc2hlZXQYBSABKAkSEwoLZGVzY3JpcHRpb24YBiABKAkSEQoJb3JkZXJfcmVmGAcgASgJEkEKBnJlYXNvbhgIIAEoDjIxLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BFbnRyeVN0YXRlbWVudFJlYXNvbhIXCg9mb3VuZF9vcmRlcl9pZHMYCSADKAQSGwoTdXBsb2FkZWRfYnlfdXNlcl9pZBgKIAEoBBIYChB1cGxvYWRlZF9ieV9uYW1lGAsgASgJEh8KF3VwbG9hZGVkX2J5X2lzX292ZXJyaWRlGAwgASgIIqYBChNTaG9wU2V0dGxlbWVudEVudHJ5EjcKBWVudHJ5GAEgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5EhYKDnJldmVyc2VkX2J5X2lkGAIgASgEEj4KCXN0YXRlbWVudBgDIAEoCzIrLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BFbnRyeVN0YXRlbWVudCLOAQoaU2hvcFNldHRsZW1lbnRFbnRyeU1hcEl0ZW0SUgoIbWFwX2RhdGEYASADKAsyQC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TWFwSXRlbS5NYXBEYXRhRW50cnkaXAoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBI7CgV2YWx1ZRgCIAEoCzIsLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BTZXR0bGVtZW50RW50cnk6AjgBInAKI1Nob3BTZXR0bGVtZW50RW50cnlMaXN0UmVzcG9uc2VJdGVtEkQKBWVudHJ5GAEgASgLMjMud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeU1hcEl0ZW1IAEIDCgFkIvoBCh9TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlc3BvbnNlEksKBWl0ZW1zGAEgAygLMjwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8SFgoOdG90YWxfcmVjZWl2ZWQYBCABKAESFwoPdG90YWxfd2l0aGRyYXduGAUgASgBEhoKEnRvdGFsX3Nob3BfYmFsYW5jZRgGIAEoASJhChxBbmFseXRpY1JlcGxheUNvbXB1dGVSZXF1ZXN0EjcKCnN0YXJ0X2RhdGUYASABKAlCI7pIIHIeMhxeWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0kOgiStRgECgIBAiKeAQodQW5hbHl0aWNSZXBsYXlDb21wdXRlUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhkKEWRlbGV0ZWRfc2hvcF9kYXlzGAIgASgDEhkKEWRlbGV0ZWRfdXNlcl9kYXlzGAMgASgDEhoKEmRlbGV0ZWRfZXZlbnRfbG9ncxgEIAEoAxIbChNlYXJsaWVzdF9zdGFydF9kYXRlGAUgASgJIikKHUFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXF1ZXN0OgiStRgECgIBAiJMCh5BbmFseXRpY01haW50ZW5hbmNlUnVuUmVzcG9uc2USGgoSZGVsZXRlZF9ldmVudF9sb2dzGAEgASgDEg4KBmN1dG9mZhgCIAEoCSq4BAoOU2V0dGxlbWVudFR5cGUSHwobU0VUVExFTUVOVF9UWVBFX1VOU1BFQ0lGSUVEEAASIQodU0VUVExFTUVOVF9UWVBFX0lOSVRJQUxfVE9UQUwQARIYChRTRVRUTEVNRU5UX1RZUEVfRlVORBACEiQKIFNFVFRMRU1FTlRfVFlQRV9FWFRFUk5BTF9BRFNfRkVFEAMSIQodU0VUVExFTUVOVF9UWVBFX0FGRklMSUFURV9GRUUQBBIqCiZTRVRUTEVNRU5UX1RZUEVfTUFSS0VUUExBQ0VfQURKVVNUTUVOVBAFEhkKFVNFVFRMRU1FTlRfVFlQRV9PVEhFUhAGEigKJFNFVFRMRU1FTlRfVFlQRV9JTklUSUFMX1RPVEFMX0NBTkNFTBAHEiUKIVNFVFRMRU1FTlRfVFlQRV9TWVNURU1fQURKVVNUTUVOVBAIEh4KGlNFVFRMRU1FTlRfVFlQRV9XSVRIRFJBV0FMEAkSJwojU0VUVExFTUVOVF9UWVBFX1NISVBNRU5UX0FESlVTVE1FTlQQChIqCiZTRVRUTEVNRU5UX1RZUEVfTE9HSVNUSUNfUkVJTUJVUlNFTUVOVBALEioKJlNFVFRMRU1FTlRfVFlQRV9QTEFURk9STV9SRUlNQlVSU0VNRU5UEAwSJwojU0VUVExFTUVOVF9UWVBFX01BUktFVFBMQUNFX1BST0dSQU0QDRIdChlTRVRUTEVNRU5UX1RZUEVfREVEVUNUSU9OEA4qtQEKClNvdXJjZVR5cGUSGwoXU09VUkNFX1RZUEVfVU5TUEVDSUZJRUQQABIYChRTT1VSQ0VfVFlQRV9JTVBPUlRFUhABEhYKElNPVVJDRV9UWVBFX01BTlVBTBACEhUKEVNPVVJDRV9UWVBFX09SREVSEAMSGQoVU09VUkNFX1RZUEVfRVhURU5TSU9OEAQSJgoiU09VUkNFX1RZUEVfT1JERVJfQ1JFQVRFX0RFRFVDVElPThAFKt4BChZPcmRlclNldHRsZW1lbnRMaXN0VGFiEikKJU9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfVU5TUEVDSUZJRUQQABImCiJPUkRFUl9TRVRUTEVNRU5UX0xJU1RfVEFCX0FXQUlUSU5HEAESIwofT1JERVJfU0VUVExFTUVOVF9MSVNUX1RBQl9NSU5VUxACEiIKHk9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfUExVUxADEigKJE9SREVSX1NFVFRMRU1FTlRfTElTVF9UQUJfVU5SRUNPUkRFRBAEKs0BChNPcmRlclNldHRsZW1lbnRTb3J0EiUKIU9SREVSX1NFVFRMRU1FTlRfU09SVF9VTlNQRUNJRklFRBAAEh4KGk9SREVSX1NFVFRMRU1FTlRfU09SVF9MT1NTEAESIgoeT1JERVJfU0VUVExFTUVOVF9TT1JUX09SREVSX0lEEAISJwojT1JERVJfU0VUVExFTUVOVF9TT1JUX0lOSVRJQUxfVE9UQUwQAxIiCh5PUkRFUl9TRVRUTEVNRU5UX1NPUlRfUkVDRUlWRUQQBCqrAQobT3JkZXJTZXR0bGVtZW50TGlzdERhdGFUeXBlEi8KK09SREVSX1NFVFRMRU1FTlRfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIrCidPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIuCipPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX1NFVFRMRU1FTlQQAiqHAQofU2hvcFNldHRsZW1lbnRFbnRyeUxpc3REYXRhVHlwZRI0CjBTSE9QX1NFVFRMRU1FTlRfRU5UUllfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIuCipTSE9QX1NFVFRMRU1FTlRfRU5UUllfTElTVF9EQVRBX1RZUEVfRU5UUlkQASrMAQoYU2hvcEVudHJ5U3RhdGVtZW50UmVhc29uEisKJ1NIT1BfRU5UUllfU1RBVEVNRU5UX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJVNIT1BfRU5UUllfU1RBVEVNRU5UX1JFQVNPTl9TSE9QX0xJTkUQARIoCiRTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fTk9fT1JERVIQAhIuCipTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fU0VWRVJBTF9PUkRFUlMQAzLdBAoRU2V0dGxlbWVudFNlcnZpY2UShQEKE09yZGVyU2V0dGxlbWVudExpc3QSMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0UmVxdWVzdBo0LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZSIDkAIBEosBChVPcmRlclNldHRsZW1lbnREZXRhaWwSNS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnREZXRhaWxSZXF1ZXN0GjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2UiA5ACARKRAQoXU2hvcFNldHRsZW1lbnRFbnRyeUxpc3QSNy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlcXVlc3QaOC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlc3BvbnNlIgOQAgESnQEKG09yZGVyU2V0dGxlbWVudEF3YWl0aW5nQXNPZhI7LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudEF3YWl0aW5nQXNPZlJlcXVlc3QaPC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRBd2FpdGluZ0FzT2ZSZXNwb25zZSIDkAIBMosBChZTZXR0bGVtZW50V3JpdGVTZXJ2aWNlEnEKDlNldHRsZW1lbnRQb3N0Ei4ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXF1ZXN0Gi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXNwb25zZTK7AgokU2V0dGxlbWVudEFuYWx5dGljTWFpbnRlbmFuY2VTZXJ2aWNlEoYBChVBbmFseXRpY1JlcGxheUNvbXB1dGUSNS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY1JlcGxheUNvbXB1dGVSZXF1ZXN0GjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNSZXBsYXlDb21wdXRlUmVzcG9uc2USiQEKFkFuYWx5dGljTWFpbnRlbmFuY2VSdW4SNi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY01haW50ZW5hbmNlUnVuUmVxdWVzdBo3LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXNwb25zZUJUWlJnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3NldHRsZW1lbnQvdjE7c2V0dGxlbWVudHYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role]);
 
 /**
  * One row of the log. IMMUTABLE.
@@ -175,8 +175,9 @@ export type OrderSettlement = Message<"warehouse.settlement.v1.OrderSettlement">
   orderId: bigint;
 
   /**
-   * What the buyer paid, stored POSITIVE (#initial-total-is-stored-positive). The LIVE sale: a cancel
-   * zeroes it (#cancel-zeroes-the-live-sale).
+   * What the buyer paid, stored POSITIVE (#initial-total-is-stored-positive) — the order's `sub_total` instead when it
+   * carries the marketplace's breakdown (harga-jual-is-the-subtotal-when-the-order-has-its-deductions); its deductions
+   * are rows of their own and never move this figure. The LIVE sale: a cancel zeroes it (#cancel-zeroes-the-live-sale).
    *
    * ⚠ 0 MEANS NOT RECORDED, never "sold for nothing". A missing fact, not a zero one — so the screens
    * refuse to compute against it rather than reporting a total loss. A double: the exact sum of posted rows.
@@ -209,6 +210,21 @@ export type OrderSettlement = Message<"warehouse.settlement.v1.OrderSettlement">
    * @generated from field: uint64 created_by_user_id = 6;
    */
   createdByUserId: bigint;
+
+  /**
+   * The order's LIVE create deductions (the-create-deductions-are-sourced-order-create-deduction), summed in the
+   * MARKETPLACE's own sign — *Biaya Platform* −8.000, *Biaya Layanan* −6.000 and *Voucher & Subsidi* +2.000 sum to
+   * −12.000 — the inverse of their log rows, as `initial_total` is the inverse of its row. A cancel's opposite rows
+   * bring it back to 0; 0 for an order without the marketplace's breakdown.
+   *
+   * `initial_total + deduction_total` is what the marketplace said it would pay (the breakdown's `total`), and
+   * WHAT REACHED US is `last_balance + initial_total + deduction_total` — a deduction is part of the estimate, never
+   * money that reached us (an-order-carries-its-marketplace-deductions: Dana cair 88.000, not 100.000). A double: the
+   * exact sum of posted rows.
+   *
+   * @generated from field: double deduction_total = 7;
+   */
+  deductionTotal: number;
 };
 
 /**
@@ -539,7 +555,7 @@ export type OrderSettlementListResponse = Message<"warehouse.settlement.v1.Order
    * The summary over the list: these are the WHOLE FILTERED SET, not this page. A figure that changed
    * as you turned pages would be reporting the page, which nobody asked about.
    *
-   * ⚠ Both sums skip accounts whose sale was never recorded (`initial_total = 0`): such an account's
+   * ⚠ The sums skip accounts whose sale was never recorded (`initial_total = 0`): such an account's
    * balance is its payouts with nothing to measure them against, and adding it would shrink the loss
    * by money that was never a gain. They are counted instead, in `total_unrecorded`.
    *
@@ -554,11 +570,19 @@ export type OrderSettlementListResponse = Message<"warehouse.settlement.v1.Order
 
   /**
    * How many accounts in the filtered set have no recorded sale — counted in `page_info.total_items`,
-   * left out of the two sums.
+   * left out of the sums.
    *
    * @generated from field: uint64 total_unrecorded = 6;
    */
   totalUnrecorded: bigint;
+
+  /**
+   * Σ `deduction_total` over the same accounts as the two sums above, so the summary's *Received* is
+   * `total_last_balance + total_initial_total + total_deduction_total` — what reached us, without the deductions.
+   *
+   * @generated from field: double total_deduction_total = 7;
+   */
+  totalDeductionTotal: number;
 };
 
 /**
@@ -567,6 +591,83 @@ export type OrderSettlementListResponse = Message<"warehouse.settlement.v1.Order
  */
 export const OrderSettlementListResponseSchema: GenMessage<OrderSettlementListResponse> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 9);
+
+/**
+ * ── *Belum cair* AS OF A DAY (#450) ──────────────────────────────────────────────────────────────
+ *
+ * The financial report's Neraca stands at a period's LAST day, and the list's *Belum cair* tab answers only NOW (it
+ * reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` and
+ * `total_deduction_total` as the tab would have shown them at the END of a past day, from the log alone — the
+ * projection is recomputable from it:
+ *
+ *   sold by then       the order's sale as of the day, −Σ `change` of its `initial_total` / `initial_total_cancel`
+ *                      rows posted by then — exactly how the projection keeps `initial_total` — recorded when not zero
+ *                      within the tolerance (the tab's `recordedSale`); a cancel posted by then zeroes it
+ *   not paid out       no payout posted by then — the tab's payout rule (`paidOut`) read over the rows posted by then:
+ *                      a `fund` row that is not itself a reversal and not reversed by a row posted by then
+ *
+ * THE DAY IS `posted_on` (posted-on-buckets-the-report — "occurred_on is read by no aggregate"): the day the row was
+ * stored, the day the tab changed. A payout the platform dated earlier and the statement brought in later leaves its
+ * order in *Belum cair* until the day it was posted, as the tab showed it. A day not yet over reads the log as it
+ * stands, which is the tab's own figure.
+ *
+ * Not paginated: two numbers, whatever the log's length.
+ *
+ * @generated from message warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest
+ */
+export type OrderSettlementAwaitingAsOfRequest = Message<"warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * THE DAY, YYYY-MM-DD: the tab at its END — every row whose `posted_on` is on or before it.
+   *
+   * @generated from field: string day = 2;
+   */
+  day: string;
+};
+
+/**
+ * Describes the message warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest.
+ * Use `create(OrderSettlementAwaitingAsOfRequestSchema)` to create a new message.
+ */
+export const OrderSettlementAwaitingAsOfRequestSchema: GenMessage<OrderSettlementAwaitingAsOfRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_settlement_v1_settlement, 10);
+
+/**
+ * @generated from message warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse
+ */
+export type OrderSettlementAwaitingAsOfResponse = Message<"warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse"> & {
+  /**
+   * Σ of the sale of every order in *Belum cair* at the day's end, POSITIVE (#initial-total-is-stored-positive) — as
+   * OrderSettlementListResponse.total_initial_total under ORDER_SETTLEMENT_LIST_TAB_AWAITING.
+   *
+   * @generated from field: double total_initial_total = 1;
+   */
+  totalInitialTotal: number;
+
+  /**
+   * Σ of the same orders' create deductions as they stood at the day's end, in the MARKETPLACE's own sign (−12.000 for
+   * *Biaya Platform* −8.000 and *Biaya Layanan* −4.000) — −Σ `change` of each order's `deduction` rows posted by then,
+   * exactly how the projection keeps `deduction_total` — as OrderSettlementListResponse.total_deduction_total under
+   * ORDER_SETTLEMENT_LIST_TAB_AWAITING. 0 for orders without the marketplace's breakdown.
+   *
+   * `total_initial_total + total_deduction_total` is what the marketplace said it would pay for the awaiting orders —
+   * the Neraca's *Piutang marketplace* (an-order-carries-its-marketplace-deductions, 🔄 #505: Order C reads 88.000).
+   *
+   * @generated from field: double total_deduction_total = 2;
+   */
+  totalDeductionTotal: number;
+};
+
+/**
+ * Describes the message warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse.
+ * Use `create(OrderSettlementAwaitingAsOfResponseSchema)` to create a new message.
+ */
+export const OrderSettlementAwaitingAsOfResponseSchema: GenMessage<OrderSettlementAwaitingAsOfResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_settlement_v1_settlement, 11);
 
 /**
  * ⚠ THE LOG IS NOT PAGINATED, and that is a bounded choice rather than an oversight. Its length is
@@ -593,7 +694,7 @@ export type OrderSettlementDetailRequest = Message<"warehouse.settlement.v1.Orde
  * Use `create(OrderSettlementDetailRequestSchema)` to create a new message.
  */
 export const OrderSettlementDetailRequestSchema: GenMessage<OrderSettlementDetailRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 10);
+  messageDesc(file_warehouse_settlement_v1_settlement, 12);
 
 /**
  * @generated from message warehouse.settlement.v1.OrderSettlementDetailResponse
@@ -617,7 +718,7 @@ export type OrderSettlementDetailResponse = Message<"warehouse.settlement.v1.Ord
  * Use `create(OrderSettlementDetailResponseSchema)` to create a new message.
  */
 export const OrderSettlementDetailResponseSchema: GenMessage<OrderSettlementDetailResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 11);
+  messageDesc(file_warehouse_settlement_v1_settlement, 13);
 
 /**
  * @generated from message warehouse.settlement.v1.ShopSettlementEntryListFilter
@@ -631,7 +732,8 @@ export type ShopSettlementEntryListFilter = Message<"warehouse.settlement.v1.Sho
   shopId: bigint;
 
   /**
-   * Empty = every kind. Only the eleven a shop row can carry: never the sale or its cancel, which need an order.
+   * Empty = every kind. Only the eleven a shop row can carry: never the sale or its cancel, nor a deduction, which need
+   * an order.
    *
    * @generated from field: repeated warehouse.settlement.v1.SettlementType settlement_types = 2;
    */
@@ -666,7 +768,7 @@ export type ShopSettlementEntryListFilter = Message<"warehouse.settlement.v1.Sho
  * Use `create(ShopSettlementEntryListFilterSchema)` to create a new message.
  */
 export const ShopSettlementEntryListFilterSchema: GenMessage<ShopSettlementEntryListFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 12);
+  messageDesc(file_warehouse_settlement_v1_settlement, 14);
 
 /**
  * The settlement read set (the-write-set-is-cs-and-up names who writes; every settlement read takes the same five).
@@ -701,7 +803,7 @@ export type ShopSettlementEntryListRequest = Message<"warehouse.settlement.v1.Sh
  * Use `create(ShopSettlementEntryListRequestSchema)` to create a new message.
  */
 export const ShopSettlementEntryListRequestSchema: GenMessage<ShopSettlementEntryListRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 13);
+  messageDesc(file_warehouse_settlement_v1_settlement, 15);
 
 /**
  * THE STATEMENT A ROW CAME FROM — the importer's line whose `settlement_log_id` is the row, asked of the importer
@@ -788,7 +890,7 @@ export type ShopEntryStatement = Message<"warehouse.settlement.v1.ShopEntryState
  * Use `create(ShopEntryStatementSchema)` to create a new message.
  */
 export const ShopEntryStatementSchema: GenMessage<ShopEntryStatement> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 14);
+  messageDesc(file_warehouse_settlement_v1_settlement, 16);
 
 /**
  * @generated from message warehouse.settlement.v1.ShopSettlementEntry
@@ -821,7 +923,7 @@ export type ShopSettlementEntry = Message<"warehouse.settlement.v1.ShopSettlemen
  * Use `create(ShopSettlementEntrySchema)` to create a new message.
  */
 export const ShopSettlementEntrySchema: GenMessage<ShopSettlementEntry> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 15);
+  messageDesc(file_warehouse_settlement_v1_settlement, 17);
 
 /**
  * @generated from message warehouse.settlement.v1.ShopSettlementEntryMapItem
@@ -838,7 +940,7 @@ export type ShopSettlementEntryMapItem = Message<"warehouse.settlement.v1.ShopSe
  * Use `create(ShopSettlementEntryMapItemSchema)` to create a new message.
  */
 export const ShopSettlementEntryMapItemSchema: GenMessage<ShopSettlementEntryMapItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 16);
+  messageDesc(file_warehouse_settlement_v1_settlement, 18);
 
 /**
  * @generated from message warehouse.settlement.v1.ShopSettlementEntryListResponseItem
@@ -861,7 +963,7 @@ export type ShopSettlementEntryListResponseItem = Message<"warehouse.settlement.
  * Use `create(ShopSettlementEntryListResponseItemSchema)` to create a new message.
  */
 export const ShopSettlementEntryListResponseItemSchema: GenMessage<ShopSettlementEntryListResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 17);
+  messageDesc(file_warehouse_settlement_v1_settlement, 19);
 
 /**
  * @generated from message warehouse.settlement.v1.ShopSettlementEntryListResponse
@@ -915,7 +1017,7 @@ export type ShopSettlementEntryListResponse = Message<"warehouse.settlement.v1.S
  * Use `create(ShopSettlementEntryListResponseSchema)` to create a new message.
  */
 export const ShopSettlementEntryListResponseSchema: GenMessage<ShopSettlementEntryListResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 18);
+  messageDesc(file_warehouse_settlement_v1_settlement, 20);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticReplayComputeRequest
@@ -935,7 +1037,7 @@ export type AnalyticReplayComputeRequest = Message<"warehouse.settlement.v1.Anal
  * Use `create(AnalyticReplayComputeRequestSchema)` to create a new message.
  */
 export const AnalyticReplayComputeRequestSchema: GenMessage<AnalyticReplayComputeRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 19);
+  messageDesc(file_warehouse_settlement_v1_settlement, 21);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticReplayComputeResponse
@@ -979,7 +1081,7 @@ export type AnalyticReplayComputeResponse = Message<"warehouse.settlement.v1.Ana
  * Use `create(AnalyticReplayComputeResponseSchema)` to create a new message.
  */
 export const AnalyticReplayComputeResponseSchema: GenMessage<AnalyticReplayComputeResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 20);
+  messageDesc(file_warehouse_settlement_v1_settlement, 22);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticMaintenanceRunRequest
@@ -992,7 +1094,7 @@ export type AnalyticMaintenanceRunRequest = Message<"warehouse.settlement.v1.Ana
  * Use `create(AnalyticMaintenanceRunRequestSchema)` to create a new message.
  */
 export const AnalyticMaintenanceRunRequestSchema: GenMessage<AnalyticMaintenanceRunRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 21);
+  messageDesc(file_warehouse_settlement_v1_settlement, 23);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticMaintenanceRunResponse
@@ -1018,7 +1120,7 @@ export type AnalyticMaintenanceRunResponse = Message<"warehouse.settlement.v1.An
  * Use `create(AnalyticMaintenanceRunResponseSchema)` to create a new message.
  */
 export const AnalyticMaintenanceRunResponseSchema: GenMessage<AnalyticMaintenanceRunResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 22);
+  messageDesc(file_warehouse_settlement_v1_settlement, 24);
 
 /**
  * WHAT A ROW IS (#the-log-is-order-scoped-with-six-types, widened to seven by
@@ -1039,7 +1141,9 @@ export enum SettlementType {
   UNSPECIFIED = 0,
 
   /**
-   * The sale, frozen from `order.platform_total` when the order is created. `change` is NEGATIVE.
+   * The sale, frozen from `order.platform_total` when the order is created — or, when the order carries the
+   * marketplace's breakdown, its `sub_total` (harga-jual-is-the-subtotal-when-the-order-has-its-deductions), the
+   * deductions following as SETTLEMENT_TYPE_DEDUCTION rows. `change` is NEGATIVE.
    * Written only by `order_service` (source `order`) or by hand
    * (#initial-total-is-postable-by-cs-and-owners).
    *
@@ -1145,6 +1249,22 @@ export enum SettlementType {
    * @generated from enum value: SETTLEMENT_TYPE_MARKETPLACE_PROGRAM = 13;
    */
   MARKETPLACE_PROGRAM = 13,
+
+  /**
+   * ⚠ THE FOURTEENTH, *Potongan* (the-create-deductions-are-sourced-order-create-deduction): one line of what the
+   * marketplace says it will keep from an order's payout, read with the order's breakdown when its draft was pushed
+   * (an-order-carries-its-marketplace-deductions) — the marketplace's own words on the row's `note`. Posted only by
+   * the order's placement, source SOURCE_TYPE_ORDER_CREATE_DEDUCTION, and reversed by its cancel; it names an order.
+   *
+   * ⚠ IT IS PART OF THE ESTIMATE, not a movement of money: the payout that follows is already net of it. So its
+   * `change` is the marketplace's amount with the sign FLIPPED, as `initial_total`'s is — a fee of 8.000 posts +8.000,
+   * the estimate shrinking toward what will arrive (Estimasi −100.000, its deductions +12.000, the payout +88.000:
+   * the order's position ends at 0) — and, like the estimate, it leaves `shop_balance` unchanged (the flow of money
+   * in the shop) and is not part of the metrics' `received`.
+   *
+   * @generated from enum value: SETTLEMENT_TYPE_DEDUCTION = 14;
+   */
+  DEDUCTION = 14,
 }
 
 /**
@@ -1198,6 +1318,15 @@ export enum SourceType {
    * @generated from enum value: SOURCE_TYPE_EXTENSION = 4;
    */
   EXTENSION = 4,
+
+  /**
+   * The order's PLACEMENT posting the marketplace's deductions (the-create-deductions-are-sourced-order-create-deduction)
+   * — one SETTLEMENT_TYPE_DEDUCTION row each, beside the Estimasi it posts under `order`; the order's cancel reverses
+   * them under the same source. The ONLY source a deduction is accepted from, and it posts nothing else.
+   *
+   * @generated from enum value: SOURCE_TYPE_ORDER_CREATE_DEDUCTION = 5;
+   */
+  ORDER_CREATE_DEDUCTION = 5,
 }
 
 /**
@@ -1294,7 +1423,8 @@ export enum OrderSettlementSort {
   INITIAL_TOTAL = 3,
 
   /**
-   * What reached us: `last_balance + initial_total`.
+   * What reached us: `last_balance + initial_total + deduction_total` — the order's create deductions are part of the
+   * estimate, never money that reached us (an-order-carries-its-marketplace-deductions).
    *
    * @generated from enum value: ORDER_SETTLEMENT_SORT_RECEIVED = 4;
    */
@@ -1456,6 +1586,17 @@ export const SettlementService: GenService<{
     methodKind: "unary";
     input: typeof ShopSettlementEntryListRequestSchema;
     output: typeof ShopSettlementEntryListResponseSchema;
+  },
+  /**
+   * The *Belum cair* tab's `total_initial_total` AS OF THE END of a day — sold by then, not paid out by then, read from
+   * the log — the financial report's Piutang marketplace at a period's last day (#450).
+   *
+   * @generated from rpc warehouse.settlement.v1.SettlementService.OrderSettlementAwaitingAsOf
+   */
+  orderSettlementAwaitingAsOf: {
+    methodKind: "unary";
+    input: typeof OrderSettlementAwaitingAsOfRequestSchema;
+    output: typeof OrderSettlementAwaitingAsOfResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_warehouse_settlement_v1_settlement, 0);

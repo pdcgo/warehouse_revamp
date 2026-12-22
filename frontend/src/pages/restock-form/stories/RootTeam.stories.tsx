@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { LocationProbe, asTeam, markerWithSearch, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
@@ -169,7 +170,7 @@ export const RootTeamRaisesForThePickedTeam: Story = {
     await userEvent.click(await screen.findByTestId("product-picker-confirm"));
     await waitFor(() => expect(screen.queryByTestId("product-picker-dialog")).toBeNull());
 
-    await userEvent.type(canvas.getByTestId("restock-total-price-0"), "650000", { delay: 20 });
+    await fillIn(canvas.getByTestId("restock-total-price-0"), "650000");
     await pickTeam(canvas.getByTestId("restock-warehouse"), "WH-01");
 
     // Each pick settled before the next field (pickOption, comboboxPickSettled): a list hands the focus back to its
@@ -188,7 +189,7 @@ export const RootTeamRaisesForThePickedTeam: Story = {
     await comboboxPickSettled(couriers);
 
     const receipt = canvas.getByTestId("restock-receipt");
-    await userEvent.type(receipt, resi, { delay: 20 });
+    await fillIn(receipt, resi);
     await waitFor(() => expect(receipt).toHaveValue(resi));
     await waitFor(() => expect(canvas.getByTestId("submit-restock")).toBeEnabled(), { timeout: 5000 });
     await userEvent.click(canvas.getByTestId("submit-restock"));

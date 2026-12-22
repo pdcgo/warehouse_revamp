@@ -6,8 +6,10 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { teamClient, userClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { formatRupiah } from "../../../lib/money";
 import { PRODUCTS_META } from "./kit";
 import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 
 // PRODUCTS — a WAREHOUSE's Products: what it holds (a-warehouses-products-is-what-it-holds), a different screen on the
 // same path — other teams' goods with their owner and units on hand, none of the seller's columns, a row opening the
@@ -74,8 +76,9 @@ export const AWarehouseListsWhatItHolds: Story = {
 };
 
 /** The seller's columns leave a warehouse's view — no Cross markup, no Lock, no cost range, no catalogue figures, no
- * lens or lock filters, no New Product or Archive: six columns, the warehouse's own — the Tags a warehouse holding the
- * stock sees among them (products-have-their-own-tag-list, 🔄 who sees). */
+ * lens or lock filters, no New Product or Archive: seven columns, the warehouse's own — the product as one cell (its
+ * picture, name and code — #446 🔄), the Tags a warehouse holding the stock sees (products-have-their-own-tag-list, 🔄
+ * who sees), and the selling shape's Stock value and Last counted (the-warehouse-product-pages-take-the-selling-shape). */
 export const AWarehouseSeesNoSellerColumns: Story = {
   name: "No seller columns",
   play: async ({ canvasElement }) => {
@@ -84,7 +87,7 @@ export const AWarehouseSeesNoSellerColumns: Story = {
     const headers = within(canvas.getByTestId("inventory-table"))
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    await expect(headers).toEqual(["Product code", "Product", "Tags", "Owner", "On hand", "Actions"]);
+    await expect(headers).toEqual(["Product", "Tags", "Owner", "On hand", "Stock value", "Last counted", "Actions"]);
 
     await expect(canvas.queryByTestId("products-table")).toBeNull();
     await expect(canvas.queryAllByTestId(/^cross-/)).toHaveLength(0);
@@ -132,9 +135,12 @@ export const AWarehouseSearchNarrows: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await heldLoaded(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("inventory-search"), "tepung", { delay: 40 });
+    // The word in one input event (`fillIn`, #482): typed key by key on a busy run, the 250 ms debounce fired between
+    // keys and a prefix's answer passed for the word's while the URL still read the prefix.
+    await fillIn(canvas.getByTestId("inventory-search"), "tepung");
     await waitFor(() => expect(held(canvas)).toEqual(["SL-03-ANG-004", "SL-03-ANG-003"]));
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung");
+    // The address takes the word once it settles — written with the read, so it can land a beat after the rows (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung"));
   },
 };
 
@@ -151,7 +157,8 @@ export const AWarehouseSearchFindsAFormerCode: Story = {
 
     await userEvent.type(search, "Ta-Ang-001", { delay: 40 });
     await waitFor(() => expect(held(canvas)).toEqual(["SL-03-ANG-001"]), { timeout: 5000 });
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Ta-Ang-001");
+    // The address takes the word once it settles, a beat after the rows can (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Ta-Ang-001"));
 
     // A piece of the old code is no former code.
     await userEvent.type(search, "{Backspace}", { delay: 40 });
@@ -160,8 +167,8 @@ export const AWarehouseSearchFindsAFormerCode: Story = {
   },
 };
 
-/** On a phone each product is a block — name, code and owner, the units at the end; the block opens the product, its
- * ⋯ does not. */
+/** On a phone each product is a block — led by its picture, name and code (#446 🔄), then its owner and the units at
+ * the end, then its value and last count; the block opens the product, its ⋯ does not. */
 export const AWarehouseOnAPhone: Story = {
   name: "Phone",
   globals: { viewport: { value: "mobile2" } },
@@ -170,8 +177,15 @@ export const AWarehouseOnAPhone: Story = {
 
     await expect(canvas.queryByRole("table")).toBeNull();
     const beras = within(canvas.getByTestId("stock-row-SKU-BERAS-5K"));
+    await expect(beras.getByTestId("product-list-item-image-74")).toBeVisible();
+    await expect(beras.getByTestId("product-list-item-sku-74")).toHaveTextContent("SKU-BERAS-5K");
     await expect(beras.getByTestId("stock-owner-SKU-BERAS-5K")).toHaveTextContent("Toko Melati");
     await expect(beras.getByTestId("stock-onhand-SKU-BERAS-5K")).toHaveTextContent("8");
+    await expect(beras.getByTestId("stock-figures-SKU-BERAS-5K")).toHaveTextContent(formatRupiah(496_000));
+    await expect(beras.getByTestId("stock-counted-SKU-BERAS-5K")).toHaveAttribute("data-state", "fresh");
+    // The cards stay, two to a row (a phone drops their notes); the owner and the tags wait behind the Filter button.
+    await expect(canvas.getByTestId("inventory-stat-products-value")).toHaveTextContent("7");
+    await expect(canvas.getByTestId("inventory-filter-open")).toBeVisible();
 
     await userEvent.click(beras.getByTestId("row-actions-SKU-BERAS-5K"));
     await waitFor(() => expect(screen.getByTestId("adjust-SKU-BERAS-5K")).toBeVisible());
@@ -186,7 +200,8 @@ export const AWarehouseOnAPhone: Story = {
 // THE TEAM KNOWN LATE (#136): until the memberships answer, the page does not know it stands in a warehouse, so it draws
 // nothing and asks nothing — never the catalogue's branch for a beat (its warehouse lens's TeamList, its "no team" line),
 // which is what sent the warehouse's Products one TeamList too many on some loads. Once they answer, the held list, as
-// always — and no TeamList at all: the warehouse's screen has no lens.
+// always — and no TeamList at all: the warehouse's screen has no lens, and its owner filter (#446) reads the selling
+// teams only when it is opened (TeamSelect `loadOnOpen`).
 let membershipsHeld: HeldRpc | undefined;
 
 export const TheTeamKnownLate: Story = {

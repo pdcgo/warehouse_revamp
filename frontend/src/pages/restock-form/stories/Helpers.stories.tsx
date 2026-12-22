@@ -62,7 +62,9 @@ function recordReads() {
     return supplierList(req, options);
   });
   const a = spyOn(financialAccountClient, "financialAccountList").mockImplementation(async (req, options) => {
-    accountReads.push(req.filter !== undefined);
+    // Whether the read NARROWS the accounts — any filter but the archived ones the shared feed always asks (one read
+    // for the forms and a list's filter, #460; the forms leave the archived out on the screen).
+    accountReads.push(Object.entries(req.filter ?? {}).some(([k, v]) => k !== "includeArchived" && v !== undefined));
     return accountList(req, options);
   });
 

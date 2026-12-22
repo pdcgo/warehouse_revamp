@@ -1,8 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
-import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stories/kit";
+import { boxCardsCarryIconsAndBoldFigures, boxFiguresSayTheirTone } from "../../features/inventory/boxStatStory";
+import {
+  ACCEPT_META,
+  COFFEE,
+  RICE,
+  acceptControl,
+  lineOf,
+  loaded,
+  partsAreSections,
+  steppersAtTheEnds,
+} from "./stories/kit";
 
 // RESTOCK ACCEPT — the screen as it opens: Default and Mobile sit FIRST, straight under RestockAccept (owner: *"default
 // dan mobile taruh di depan saja"*). The same title also holds the folders below. Its rules are grouped by the part of
@@ -56,7 +67,11 @@ export const Default: Story = {
     // THE BOX'S COUNT IN ITS COLOUR (the-box-count-says-its-state-in-colour) — nothing counted yet: info.
     await expect(canvas.getByTestId("accept-restock-count")).toHaveAttribute("data-tone", "info");
     await expect(canvas.getByTestId("accept-restock-count-pcs")).toHaveTextContent("0 of 17 pcs");
-    await expect(canvas.getByTestId("accept-restock-count")).toHaveTextContent("in the box");
+    // Received, before the pcs (owner, 2026-12-16: *"di dalam paket di atas hilangkan, di sebelum n dari n pcs kasih
+    // diterima"*, the-header-count-reads-diterima) — no "in the box" after them.
+    const boxCount = canvas.getByTestId("accept-restock-count");
+    await expect(boxCount).toHaveTextContent(/^Received\s*0 of 17 pcs$/);
+    await expect(boxCount).not.toHaveTextContent("in the box");
 
     // THE ORDER ID, BY THAT NAME (terima-keeps-the-order-id) — never "Invoice".
     await expect(canvas.getByTestId("accept-invoice")).toHaveTextContent("INV/2026/10/0987");
@@ -69,10 +84,30 @@ export const Default: Story = {
     await expect(canvas.getByTestId("accept-stat-products")).toHaveTextContent("17 pcs ordered");
     await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("—");
     await expect(canvas.getByTestId("accept-stat-missing")).toHaveTextContent("Not counted yet");
+    // Each card an icon and the large, heavier figure (a-summary-card-carries-an-icon-and-a-bold-figure).
+    await boxCardsCarryIconsAndBoldFigures(canvasElement, "accept");
+    // Nothing counted: no figure in a tone (a-box-cards-figure-is-coloured-when-there-is-one).
+    await boxFiguresSayTheirTone(canvasElement, "accept", []);
     await expect(
       canvas.getByTestId("accept-stats").compareDocumentPosition(canvas.getByTestId("accept-lines")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+
+    // THE INFO CARDS TITLED AS THE ORDER DETAIL'S SECTIONS (the-accept-info-cards-are-titled-as-the-order-details) — an
+    // icon, then the title bold at the section's 15px: *Restok #502*, *Paket*, *Catatan* — the notes a card of their own,
+    // out of the parcel (the-accept-notes-are-a-card-of-their-own).
+    for (const [card, name] of [
+      ["accept-restock", "Restock #502"],
+      ["accept-parcel", "Parcel"],
+      ["accept-notes", "Notes"],
+    ] as const) {
+      const title = within(canvas.getByTestId(card)).getByRole("heading", { name });
+      const icon = title.parentElement!.querySelector(":scope > svg")!;
+      await expect(icon).not.toBeNull();
+      await expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
+      await expect(getComputedStyle(title).fontWeight).toBe("700");
+      await expect(getComputedStyle(title).fontSize).toBe("15px");
+    }
 
     // WHO, SIMPLY (the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) — the team and the person by name, small,
     // no type badge and no username.
@@ -111,10 +146,12 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the header is ONE row: back, the title, the status, and Terima as its icon,
-// not a ⋯ holding one item (the-phone-header-is-one-row, a-phone-header-action-is-an-icon); what Terima waits for comes
-// down under it; nothing runs past the screen's edge (nothing-runs-past-a-phones-edge); a card pads 16px
-// (a-phone-card-is-padded-less).
+// A PHONE (every-page-has-a-mobile-story) — the header is ONE row: back, the title, the status
+// (the-phone-header-is-one-row); Terima is across the foot of the screen, what it waits for over it
+// (a-foot-button-takes-the-tab-bars-place); nothing runs past the screen's edge (nothing-runs-past-a-phones-edge); a card pads 16px
+// (a-phone-card-is-padded-less), and its parts are sections of it, not cards in it
+// (a-phones-card-holds-no-cards), the − and + at the two ends of their box
+// (the-steppers-sit-at-the-ends-on-a-phone).
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
@@ -123,14 +160,9 @@ export const Mobile: Story = {
     await lineOf(canvasElement, COFFEE.productId);
 
     const accept = acceptControl(canvasElement);
-    await expect(accept).toHaveAccessibleName("Accept Delivery");
-    await expect(canvas.queryByRole("button", { name: "Actions" })).toBeNull();
-    // On the back arrow's row — their middles level, not a row of its own.
-    const middle = (el: HTMLElement) => {
-      const box = el.getBoundingClientRect();
-      return (box.top + box.bottom) / 2;
-    };
-    await expect(Math.abs(middle(accept) - middle(canvas.getByTestId("accept-back")))).toBeLessThan(4);
+    await expect(accept).toHaveTextContent("Accept Delivery");
+    await atThePhonesFoot(accept);
+    await expect(canvas.getByTestId("accept-foot")).toContainElement(canvas.getByTestId("accept-ready-line-missing"));
 
     await expect(canvas.getByTestId("accept-ready-line-missing")).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -138,5 +170,7 @@ export const Mobile: Story = {
     // A phone's card pads 16px, not Chakra's 24px (a-phone-card-is-padded-less).
     const body = canvas.getByTestId(`accept-line-${COFFEE.productId}`).querySelector<HTMLElement>(".chakra-card__body")!;
     await expect(getComputedStyle(body).paddingLeft).toBe("16px");
+    await partsAreSections(canvasElement, COFFEE.productId);
+    await steppersAtTheEnds(canvasElement, `accept-received-${COFFEE.productId}`);
   },
 };

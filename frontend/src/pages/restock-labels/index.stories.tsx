@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { LABELS_META, printedPaperMm, sheet } from "./stories/kit";
 
 // RESTOCK LABELS — the screen as it opens: Default and Mobile sit FIRST, straight under RestockLabels (owner: *"default
@@ -61,8 +62,8 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the title's row is one row and Cetak is its icon, alone
-// (a-phone-header-action-is-an-icon); the settings come before the preview; nothing runs past the screen's edge
+// A PHONE (every-page-has-a-mobile-story) — the title's row is one row; Cetak is across the foot of the screen, how many
+// will print over it (a-foot-button-takes-the-tab-bars-place); the settings come before the preview; nothing runs past the screen's edge
 // (nothing-runs-past-a-phones-edge).
 export const Mobile: Story = {
   name: "Mobile",
@@ -71,14 +72,10 @@ export const Mobile: Story = {
     const canvas = await sheet(canvasElement);
 
     const print = canvas.getByTestId("labels-print");
-    await expect(print).toHaveAccessibleName("Print");
-    await expect(print).toHaveTextContent("");
+    await expect(print).toHaveTextContent("Print");
+    await atThePhonesFoot(print);
+    await expect(canvas.getByTestId("labels-foot")).toContainElement(canvas.getByTestId("labels-count"));
     await expect(canvas.queryByTestId("labels-download")).toBeNull();
-    const middle = (el: HTMLElement) => {
-      const box = el.getBoundingClientRect();
-      return (box.top + box.bottom) / 2;
-    };
-    await expect(Math.abs(middle(print) - middle(canvas.getByTestId("labels-back")))).toBeLessThan(4);
     await expect(
       canvas.getByTestId("labels-settings").compareDocumentPosition(canvas.getByTestId("labels-sheet")) &
         Node.DOCUMENT_POSITION_FOLLOWING,

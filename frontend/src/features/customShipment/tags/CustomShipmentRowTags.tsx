@@ -46,7 +46,18 @@ export interface RowTagsEditing {
   onEditingChange: (open: boolean) => void;
 }
 
-export function CustomShipmentRowTags({ parcel, phone, tags }: { parcel: RowParcel; phone: boolean; tags?: RowTagsEditing }) {
+export function CustomShipmentRowTags({
+  parcel,
+  phone,
+  tags,
+  narrow = false,
+}: {
+  parcel: RowParcel;
+  phone: boolean;
+  tags?: RowTagsEditing;
+  /** A desktop table short of room: one chip and `+N` on one line (the restock lists' narrow Tag column). */
+  narrow?: boolean;
+}) {
   const { t } = useTranslation();
   const writable = useMayTagParcel(parcel);
   const chipsId = `custom-shipment-list-tags-${parcel.id}`;
@@ -54,7 +65,7 @@ export function CustomShipmentRowTags({ parcel, phone, tags }: { parcel: RowParc
   const chips = phone ? (
     parcel.tags.length > 0 && <RestockTagChips tags={parcel.tags} max={3} wrap testId={chipsId} />
   ) : (
-    <RestockTagChips tags={parcel.tags} testId={chipsId} />
+    <RestockTagChips tags={parcel.tags} narrow={narrow} testId={chipsId} />
   );
 
   if (!writable || !tags) return <>{chips}</>;

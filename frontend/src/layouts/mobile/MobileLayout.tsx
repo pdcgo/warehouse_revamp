@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import { NotMemberStrip } from "../NotMemberStrip";
 
 import { TeamSwitcher } from "../TeamSwitcher";
+import { fillsPhoneCss, usePhoneFootHeld } from "../shell";
 import { BottomNav } from "./BottomNav";
 import { MenuSheet } from "./MenuSheet";
 
@@ -27,7 +28,7 @@ import { MenuSheet } from "./MenuSheet";
 // what makes the bar reachable at every scroll position, and `dvh` is what keeps it above the
 // browser's own collapsing toolbar.
 //
-// NO TOP BAR (owner, on a phone: *"mobile tidak ada headernya"* — *"heading appshellnya"*,
+// NO TOP BAR (owner, on a phone,
 // `the-phone-shell-has-no-top-bar`), as the desktop has none (`the-desktop-shell-has-no-top-bar`). It named the screen
 // and only that, right above the page's own title naming it again; where you are is the lit tab and the page's title.
 export function MobileLayout() {
@@ -35,6 +36,8 @@ export function MobileLayout() {
   // is in the tab bar, and the things that close it (a link, the backdrop, Escape) are in the sheet.
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // A page's own act at the foot takes the tab bar's place (a-foot-button-takes-the-tab-bars-place).
+  const footHeld = usePhoneFootHeld();
 
   return (
     <Flex direction="column" h="100dvh">
@@ -42,17 +45,16 @@ export function MobileLayout() {
 
       {/* `p="card"` rather than the desktop's `p="page"` — a phone gutter is a gutter, not a margin;
           `page` spacing here would spend a tenth of the width on nothing.
-          ⚠ THE BOTTOM IS DEEPER (owner: *"mobile app, paginasinya ketutupan"*, `the-phone-page-clears-the-bubble`): the
+          ⚠ THE BOTTOM IS DEEPER (owner, `the-phone-page-clears-the-bubble`): the
           workspace bubble rises 28px out of the tab bar, over the end of this scroll region — and a page's last thing
           is often centred under it (the pager). `pb="12"` (48px) is that rise plus a gap, so the end always scrolls
           clear of the bubble.
           Unpainted, as the desktop's — no page has a canvas of its own (every-page-is-on-one-canvas, shell.ts).
-          ⚠ THE GUTTER IS ON A BOX INSIDE <main>, NEVER ON <main> ITSELF (owner, a batch's title bar on a phone: *"sticky
-          headernya ada jarak atas di mobile"*, a-phone-sticks-at-the-screens-top): <main> is the scroller, and a sticky
+          ⚠ THE GUTTER IS ON A BOX INSIDE <main>, NEVER ON <main> ITSELF (owner, a batch's title bar on a phone, a-phone-sticks-at-the-screens-top): <main> is the scroller, and a sticky
           element sticks at its scroller's PADDING edge — 12px under the screen's top, with the page showing through the
           gap. With no padding of its own, what sticks sticks at the top. */}
       <Box as="main" flex="1" minH="0" overflow="auto">
-        <Box p="card" pb="12">
+        <Box p="card" pb="12" css={fillsPhoneCss("100%")}>
           <Suspense fallback={<Spinner colorPalette="brand" />}>
             <Outlet />
           </Suspense>
@@ -61,11 +63,13 @@ export function MobileLayout() {
 
       {/* The workspace bubble in the bar's centre, opening its drawer from the bottom
           (`the-phone-opens-its-panels-from-the-bottom`) — the ONE place a phone switches team. */}
-      <BottomNav
-        menuOpen={menuOpen}
-        onMenuOpen={() => setMenuOpen(true)}
-        center={<TeamSwitcher bubble panel="drawer" />}
-      />
+      {!footHeld && (
+        <BottomNav
+          menuOpen={menuOpen}
+          onMenuOpen={() => setMenuOpen(true)}
+          center={<TeamSwitcher bubble panel="drawer" />}
+        />
+      )}
       <MenuSheet open={menuOpen} onClose={closeMenu} />
     </Flex>
   );

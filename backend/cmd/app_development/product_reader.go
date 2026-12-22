@@ -78,20 +78,26 @@ func (r *inventoryProductReader) Facts(
 // batch in the warehouse, and product_service searches its names and codes among them — or, with no term, lists them —
 // SearchAmong, a plain method, because the id list is inventory's and must never come from a browser. The warehouse's
 // own policy already ran on the RPC that asks. The Stock screen's Tag filter and its rows' tags ride the same call
-// (products-have-their-own-tag-list: every warehouse holding a product sees its tags, and every id here is held).
+// (products-have-their-own-tag-list: every warehouse holding a product sees its tags, and every id here is held), as do
+// its owner-team filter, each row's picture (read with the row) and — for the list's totals — every match's id
+// (SearchAmongIDs, the same narrowing; the-warehouse-product-pages-take-the-selling-shape).
 func (r *inventoryProductReader) Search(
 	ctx context.Context,
 	_ uint64,
 	search inventory_v1.ProductSearch,
 ) (inventory_v1.ProductSearchPage, error) {
-	rows, total, err := r.products.SearchAmong(ctx, product_v1.ProductSearchAmong{
-		IDs:      search.ProductIDs,
-		Q:        search.Q,
-		TagIDs:   search.TagIDs,
-		WithTags: search.WithTags,
-		Offset:   search.Offset,
-		Limit:    search.Limit,
-	})
+	// One question, asked of the page and — for the totals — of every match, so the two narrow alike.
+	asked := product_v1.ProductSearchAmong{
+		IDs:         search.ProductIDs,
+		Q:           search.Q,
+		TagIDs:      search.TagIDs,
+		OwnerTeamID: search.OwnerTeamID,
+		WithTags:    search.WithTags,
+		Offset:      search.Offset,
+		Limit:       search.Limit,
+	}
+
+	rows, total, err := r.products.SearchAmong(ctx, asked)
 	if err != nil {
 		return inventory_v1.ProductSearchPage{}, err
 	}
@@ -103,13 +109,24 @@ func (r *inventoryProductReader) Search(
 
 	for _, row := range rows {
 		page.Products = append(page.Products, inventory_v1.ProductMatch{
-			ID:          row.GetId(),
-			TeamID:      row.GetTeamId(),
-			ProductCode: row.GetProductCode(),
-			Name:        row.GetName(),
-			Archived:    row.GetArchived(),
-			Tags:        row.GetTags(),
+			ID:                       row.GetId(),
+			TeamID:                   row.GetTeamId(),
+			ProductCode:              row.GetProductCode(),
+			Name:                     row.GetName(),
+			Archived:                 row.GetArchived(),
+			Tags:                     row.GetTags(),
+			DefaultImageURL:          row.GetDefaultImageUrl(),
+			DefaultImageThumbnailURL: row.GetDefaultImageThumbnailUrl(),
 		})
+	}
+
+	// The list's totals over the whole narrowed list (the-warehouse-product-pages-take-the-selling-shape): every match's
+	// id, narrowed exactly as the page was (SearchAmongIDs shares SearchAmong's scope).
+	if search.AllIDs {
+		page.AllIDs, err = r.products.SearchAmongIDs(ctx, asked)
+		if err != nil {
+			return inventory_v1.ProductSearchPage{}, err
+		}
 	}
 
 	return page, nil

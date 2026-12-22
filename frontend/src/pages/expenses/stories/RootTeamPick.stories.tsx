@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { routedPage } from "../../../../.storybook/pageStory";
 import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory, expenseByForStory, expenseScenario } from "../../../../.storybook/expenseStub";
@@ -106,7 +107,7 @@ async function choose(testId: string) {
 
 /** Fill the amount, pick the paying account, save — and wait for the toast. */
 async function save(amount: string, accountId: bigint) {
-  await userEvent.type(screen.getByTestId("expense-amount"), amount, { delay: 40 });
+  await fillIn(screen.getByTestId("expense-amount"), amount);
   await userEvent.click(screen.getByTestId("expense-paid-from"));
   await choose(`expense-paid-from-option-${accountId}`);
   await userEvent.click(screen.getByTestId("submit-cost"));

@@ -10,7 +10,8 @@ import { CUSTOM_SHIPMENTS_PATH } from "../../../features/customShipment/customSh
 import { WAREHOUSE_META } from "../../../features/customShipment/storyKit";
 import { ByTeamType } from "../../../features/team/ByTeamType";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { CustomShipmentSellingPage, CustomShipmentWarehousePage } from "../index";
+import { CustomShipmentWarehousePage } from "../../custom-shipment-warehouse";
+import { CustomShipmentSellingPage } from "../index";
 
 // CUSTOM SHIPMENTS — THE TEAM KNOWN LATE (#352): /inventories/custom-shipments is two screens chosen by the current team's
 // type (router.tsx, CustomShipmentRoute — the same ByTeamType over the same two pages, mounted here as the route mounts

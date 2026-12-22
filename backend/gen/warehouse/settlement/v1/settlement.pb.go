@@ -37,7 +37,9 @@ type SettlementType int32
 
 const (
 	SettlementType_SETTLEMENT_TYPE_UNSPECIFIED SettlementType = 0
-	// The sale, frozen from `order.platform_total` when the order is created. `change` is NEGATIVE.
+	// The sale, frozen from `order.platform_total` when the order is created — or, when the order carries the
+	// marketplace's breakdown, its `sub_total` (harga-jual-is-the-subtotal-when-the-order-has-its-deductions), the
+	// deductions following as SETTLEMENT_TYPE_DEDUCTION rows. `change` is NEGATIVE.
 	// Written only by `order_service` (source `order`) or by hand
 	// (#initial-total-is-postable-by-cs-and-owners).
 	SettlementType_SETTLEMENT_TYPE_INITIAL_TOTAL SettlementType = 1
@@ -80,6 +82,17 @@ const (
 	SettlementType_SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT SettlementType = 12
 	// Earnings through a named platform PROGRAMME rather than an ordinary sale — Shopee's FLEXI export.
 	SettlementType_SETTLEMENT_TYPE_MARKETPLACE_PROGRAM SettlementType = 13
+	// ⚠ THE FOURTEENTH, *Potongan* (the-create-deductions-are-sourced-order-create-deduction): one line of what the
+	// marketplace says it will keep from an order's payout, read with the order's breakdown when its draft was pushed
+	// (an-order-carries-its-marketplace-deductions) — the marketplace's own words on the row's `note`. Posted only by
+	// the order's placement, source SOURCE_TYPE_ORDER_CREATE_DEDUCTION, and reversed by its cancel; it names an order.
+	//
+	// ⚠ IT IS PART OF THE ESTIMATE, not a movement of money: the payout that follows is already net of it. So its
+	// `change` is the marketplace's amount with the sign FLIPPED, as `initial_total`'s is — a fee of 8.000 posts +8.000,
+	// the estimate shrinking toward what will arrive (Estimasi −100.000, its deductions +12.000, the payout +88.000:
+	// the order's position ends at 0) — and, like the estimate, it leaves `shop_balance` unchanged (the flow of money
+	// in the shop) and is not part of the metrics' `received`.
+	SettlementType_SETTLEMENT_TYPE_DEDUCTION SettlementType = 14
 )
 
 // Enum value maps for SettlementType.
@@ -99,6 +112,7 @@ var (
 		11: "SETTLEMENT_TYPE_LOGISTIC_REIMBURSEMENT",
 		12: "SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT",
 		13: "SETTLEMENT_TYPE_MARKETPLACE_PROGRAM",
+		14: "SETTLEMENT_TYPE_DEDUCTION",
 	}
 	SettlementType_value = map[string]int32{
 		"SETTLEMENT_TYPE_UNSPECIFIED":            0,
@@ -115,6 +129,7 @@ var (
 		"SETTLEMENT_TYPE_LOGISTIC_REIMBURSEMENT": 11,
 		"SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT": 12,
 		"SETTLEMENT_TYPE_MARKETPLACE_PROGRAM":    13,
+		"SETTLEMENT_TYPE_DEDUCTION":              14,
 	}
 )
 
@@ -165,6 +180,10 @@ const (
 	// (docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions). A shop row
 	// from it counts for the shop's primary CS, as an imported one does.
 	SourceType_SOURCE_TYPE_EXTENSION SourceType = 4
+	// The order's PLACEMENT posting the marketplace's deductions (the-create-deductions-are-sourced-order-create-deduction)
+	// — one SETTLEMENT_TYPE_DEDUCTION row each, beside the Estimasi it posts under `order`; the order's cancel reverses
+	// them under the same source. The ONLY source a deduction is accepted from, and it posts nothing else.
+	SourceType_SOURCE_TYPE_ORDER_CREATE_DEDUCTION SourceType = 5
 )
 
 // Enum value maps for SourceType.
@@ -175,13 +194,15 @@ var (
 		2: "SOURCE_TYPE_MANUAL",
 		3: "SOURCE_TYPE_ORDER",
 		4: "SOURCE_TYPE_EXTENSION",
+		5: "SOURCE_TYPE_ORDER_CREATE_DEDUCTION",
 	}
 	SourceType_value = map[string]int32{
-		"SOURCE_TYPE_UNSPECIFIED": 0,
-		"SOURCE_TYPE_IMPORTER":    1,
-		"SOURCE_TYPE_MANUAL":      2,
-		"SOURCE_TYPE_ORDER":       3,
-		"SOURCE_TYPE_EXTENSION":   4,
+		"SOURCE_TYPE_UNSPECIFIED":            0,
+		"SOURCE_TYPE_IMPORTER":               1,
+		"SOURCE_TYPE_MANUAL":                 2,
+		"SOURCE_TYPE_ORDER":                  3,
+		"SOURCE_TYPE_EXTENSION":              4,
+		"SOURCE_TYPE_ORDER_CREATE_DEDUCTION": 5,
 	}
 )
 
@@ -295,7 +316,8 @@ const (
 	OrderSettlementSort_ORDER_SETTLEMENT_SORT_LOSS          OrderSettlementSort = 1
 	OrderSettlementSort_ORDER_SETTLEMENT_SORT_ORDER_ID      OrderSettlementSort = 2
 	OrderSettlementSort_ORDER_SETTLEMENT_SORT_INITIAL_TOTAL OrderSettlementSort = 3
-	// What reached us: `last_balance + initial_total`.
+	// What reached us: `last_balance + initial_total + deduction_total` — the order's create deductions are part of the
+	// estimate, never money that reached us (an-order-carries-its-marketplace-deductions).
 	OrderSettlementSort_ORDER_SETTLEMENT_SORT_RECEIVED OrderSettlementSort = 4
 )
 
@@ -708,8 +730,9 @@ func (x *SettlementEntry) GetShopBalance() float64 {
 type OrderSettlement struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	OrderId uint64                 `protobuf:"varint,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	// What the buyer paid, stored POSITIVE (#initial-total-is-stored-positive). The LIVE sale: a cancel
-	// zeroes it (#cancel-zeroes-the-live-sale).
+	// What the buyer paid, stored POSITIVE (#initial-total-is-stored-positive) — the order's `sub_total` instead when it
+	// carries the marketplace's breakdown (harga-jual-is-the-subtotal-when-the-order-has-its-deductions); its deductions
+	// are rows of their own and never move this figure. The LIVE sale: a cancel zeroes it (#cancel-zeroes-the-live-sale).
 	//
 	// ⚠ 0 MEANS NOT RECORDED, never "sold for nothing". A missing fact, not a zero one — so the screens
 	// refuse to compute against it rather than reporting a total loss. A double: the exact sum of posted rows.
@@ -721,8 +744,18 @@ type OrderSettlement struct {
 	// Who created the order, frozen when the account opened (#the-creator-is-stamped-on-the-state-row).
 	// 0 = not recorded — an account opened by anything other than the order's own opening post.
 	CreatedByUserId uint64 `protobuf:"varint,6,opt,name=created_by_user_id,json=createdByUserId,proto3" json:"created_by_user_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The order's LIVE create deductions (the-create-deductions-are-sourced-order-create-deduction), summed in the
+	// MARKETPLACE's own sign — *Biaya Platform* −8.000, *Biaya Layanan* −6.000 and *Voucher & Subsidi* +2.000 sum to
+	// −12.000 — the inverse of their log rows, as `initial_total` is the inverse of its row. A cancel's opposite rows
+	// bring it back to 0; 0 for an order without the marketplace's breakdown.
+	//
+	// `initial_total + deduction_total` is what the marketplace said it would pay (the breakdown's `total`), and
+	// WHAT REACHED US is `last_balance + initial_total + deduction_total` — a deduction is part of the estimate, never
+	// money that reached us (an-order-carries-its-marketplace-deductions: Dana cair 88.000, not 100.000). A double: the
+	// exact sum of posted rows.
+	DeductionTotal float64 `protobuf:"fixed64,7,opt,name=deduction_total,json=deductionTotal,proto3" json:"deduction_total,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *OrderSettlement) Reset() {
@@ -793,6 +826,13 @@ func (x *OrderSettlement) GetShopId() uint64 {
 func (x *OrderSettlement) GetCreatedByUserId() uint64 {
 	if x != nil {
 		return x.CreatedByUserId
+	}
+	return 0
+}
+
+func (x *OrderSettlement) GetDeductionTotal() float64 {
+	if x != nil {
+		return x.DeductionTotal
 	}
 	return 0
 }
@@ -1367,16 +1407,19 @@ type OrderSettlementListResponse struct {
 	// The summary over the list: these are the WHOLE FILTERED SET, not this page. A figure that changed
 	// as you turned pages would be reporting the page, which nobody asked about.
 	//
-	// ⚠ Both sums skip accounts whose sale was never recorded (`initial_total = 0`): such an account's
+	// ⚠ The sums skip accounts whose sale was never recorded (`initial_total = 0`): such an account's
 	// balance is its payouts with nothing to measure them against, and adding it would shrink the loss
 	// by money that was never a gain. They are counted instead, in `total_unrecorded`.
 	TotalInitialTotal float64 `protobuf:"fixed64,4,opt,name=total_initial_total,json=totalInitialTotal,proto3" json:"total_initial_total,omitempty"`
 	TotalLastBalance  float64 `protobuf:"fixed64,5,opt,name=total_last_balance,json=totalLastBalance,proto3" json:"total_last_balance,omitempty"`
 	// How many accounts in the filtered set have no recorded sale — counted in `page_info.total_items`,
-	// left out of the two sums.
+	// left out of the sums.
 	TotalUnrecorded uint64 `protobuf:"varint,6,opt,name=total_unrecorded,json=totalUnrecorded,proto3" json:"total_unrecorded,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Σ `deduction_total` over the same accounts as the two sums above, so the summary's *Received* is
+	// `total_last_balance + total_initial_total + total_deduction_total` — what reached us, without the deductions.
+	TotalDeductionTotal float64 `protobuf:"fixed64,7,opt,name=total_deduction_total,json=totalDeductionTotal,proto3" json:"total_deduction_total,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *OrderSettlementListResponse) Reset() {
@@ -1451,6 +1494,146 @@ func (x *OrderSettlementListResponse) GetTotalUnrecorded() uint64 {
 	return 0
 }
 
+func (x *OrderSettlementListResponse) GetTotalDeductionTotal() float64 {
+	if x != nil {
+		return x.TotalDeductionTotal
+	}
+	return 0
+}
+
+// ── *Belum cair* AS OF A DAY (#450) ──────────────────────────────────────────────────────────────
+//
+// The financial report's Neraca stands at a period's LAST day, and the list's *Belum cair* tab answers only NOW (it
+// reads `order_settlements`, the projection). This read answers the tab's `total_initial_total` and
+// `total_deduction_total` as the tab would have shown them at the END of a past day, from the log alone — the
+// projection is recomputable from it:
+//
+//	sold by then       the order's sale as of the day, −Σ `change` of its `initial_total` / `initial_total_cancel`
+//	                   rows posted by then — exactly how the projection keeps `initial_total` — recorded when not zero
+//	                   within the tolerance (the tab's `recordedSale`); a cancel posted by then zeroes it
+//	not paid out       no payout posted by then — the tab's payout rule (`paidOut`) read over the rows posted by then:
+//	                   a `fund` row that is not itself a reversal and not reversed by a row posted by then
+//
+// THE DAY IS `posted_on` (posted-on-buckets-the-report — "occurred_on is read by no aggregate"): the day the row was
+// stored, the day the tab changed. A payout the platform dated earlier and the statement brought in later leaves its
+// order in *Belum cair* until the day it was posted, as the tab showed it. A day not yet over reads the log as it
+// stands, which is the tab's own figure.
+//
+// Not paginated: two numbers, whatever the log's length.
+type OrderSettlementAwaitingAsOfRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// THE DAY, YYYY-MM-DD: the tab at its END — every row whose `posted_on` is on or before it.
+	Day           string `protobuf:"bytes,2,opt,name=day,proto3" json:"day,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderSettlementAwaitingAsOfRequest) Reset() {
+	*x = OrderSettlementAwaitingAsOfRequest{}
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderSettlementAwaitingAsOfRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderSettlementAwaitingAsOfRequest) ProtoMessage() {}
+
+func (x *OrderSettlementAwaitingAsOfRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderSettlementAwaitingAsOfRequest.ProtoReflect.Descriptor instead.
+func (*OrderSettlementAwaitingAsOfRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *OrderSettlementAwaitingAsOfRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderSettlementAwaitingAsOfRequest) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+type OrderSettlementAwaitingAsOfResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Σ of the sale of every order in *Belum cair* at the day's end, POSITIVE (#initial-total-is-stored-positive) — as
+	// OrderSettlementListResponse.total_initial_total under ORDER_SETTLEMENT_LIST_TAB_AWAITING.
+	TotalInitialTotal float64 `protobuf:"fixed64,1,opt,name=total_initial_total,json=totalInitialTotal,proto3" json:"total_initial_total,omitempty"`
+	// Σ of the same orders' create deductions as they stood at the day's end, in the MARKETPLACE's own sign (−12.000 for
+	// *Biaya Platform* −8.000 and *Biaya Layanan* −4.000) — −Σ `change` of each order's `deduction` rows posted by then,
+	// exactly how the projection keeps `deduction_total` — as OrderSettlementListResponse.total_deduction_total under
+	// ORDER_SETTLEMENT_LIST_TAB_AWAITING. 0 for orders without the marketplace's breakdown.
+	//
+	// `total_initial_total + total_deduction_total` is what the marketplace said it would pay for the awaiting orders —
+	// the Neraca's *Piutang marketplace* (an-order-carries-its-marketplace-deductions, 🔄 #505: Order C reads 88.000).
+	TotalDeductionTotal float64 `protobuf:"fixed64,2,opt,name=total_deduction_total,json=totalDeductionTotal,proto3" json:"total_deduction_total,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *OrderSettlementAwaitingAsOfResponse) Reset() {
+	*x = OrderSettlementAwaitingAsOfResponse{}
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderSettlementAwaitingAsOfResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderSettlementAwaitingAsOfResponse) ProtoMessage() {}
+
+func (x *OrderSettlementAwaitingAsOfResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderSettlementAwaitingAsOfResponse.ProtoReflect.Descriptor instead.
+func (*OrderSettlementAwaitingAsOfResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *OrderSettlementAwaitingAsOfResponse) GetTotalInitialTotal() float64 {
+	if x != nil {
+		return x.TotalInitialTotal
+	}
+	return 0
+}
+
+func (x *OrderSettlementAwaitingAsOfResponse) GetTotalDeductionTotal() float64 {
+	if x != nil {
+		return x.TotalDeductionTotal
+	}
+	return 0
+}
+
 // ⚠ THE LOG IS NOT PAGINATED, and that is a bounded choice rather than an oversight. Its length is
 // the number of times ONE order was settled — a handful, and the panel draws a running balance that a
 // page boundary would cut in half. HARD RULE 9 governs lists that grow with the DATA; this one grows
@@ -1465,7 +1648,7 @@ type OrderSettlementDetailRequest struct {
 
 func (x *OrderSettlementDetailRequest) Reset() {
 	*x = OrderSettlementDetailRequest{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[10]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1660,7 @@ func (x *OrderSettlementDetailRequest) String() string {
 func (*OrderSettlementDetailRequest) ProtoMessage() {}
 
 func (x *OrderSettlementDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[10]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1673,7 @@ func (x *OrderSettlementDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderSettlementDetailRequest.ProtoReflect.Descriptor instead.
 func (*OrderSettlementDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *OrderSettlementDetailRequest) GetTeamId() uint64 {
@@ -1518,7 +1701,7 @@ type OrderSettlementDetailResponse struct {
 
 func (x *OrderSettlementDetailResponse) Reset() {
 	*x = OrderSettlementDetailResponse{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[11]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1713,7 @@ func (x *OrderSettlementDetailResponse) String() string {
 func (*OrderSettlementDetailResponse) ProtoMessage() {}
 
 func (x *OrderSettlementDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[11]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1726,7 @@ func (x *OrderSettlementDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderSettlementDetailResponse.ProtoReflect.Descriptor instead.
 func (*OrderSettlementDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OrderSettlementDetailResponse) GetSettlement() *OrderSettlement {
@@ -1564,7 +1747,8 @@ type ShopSettlementEntryListFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One shop, or 0 for every shop the scope reads. NOT the scope — `team_id` is.
 	ShopId uint64 `protobuf:"varint,1,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
-	// Empty = every kind. Only the eleven a shop row can carry: never the sale or its cancel, which need an order.
+	// Empty = every kind. Only the eleven a shop row can carry: never the sale or its cancel, nor a deduction, which need
+	// an order.
 	SettlementTypes []SettlementType `protobuf:"varint,2,rep,packed,name=settlement_types,json=settlementTypes,proto3,enum=warehouse.settlement.v1.SettlementType" json:"settlement_types,omitempty"`
 	// The LEARNED day — `posted_on`, a Jakarta day (posted-on-buckets-the-report) — inclusive, YYYY-MM-DD. Empty ends are
 	// open. The report buckets by the same day, so a shop's entries add up to what the report folded for it.
@@ -1581,7 +1765,7 @@ type ShopSettlementEntryListFilter struct {
 
 func (x *ShopSettlementEntryListFilter) Reset() {
 	*x = ShopSettlementEntryListFilter{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[12]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1593,7 +1777,7 @@ func (x *ShopSettlementEntryListFilter) String() string {
 func (*ShopSettlementEntryListFilter) ProtoMessage() {}
 
 func (x *ShopSettlementEntryListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[12]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1606,7 +1790,7 @@ func (x *ShopSettlementEntryListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettlementEntryListFilter.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntryListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ShopSettlementEntryListFilter) GetShopId() uint64 {
@@ -1658,7 +1842,7 @@ type ShopSettlementEntryListRequest struct {
 
 func (x *ShopSettlementEntryListRequest) Reset() {
 	*x = ShopSettlementEntryListRequest{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[13]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1854,7 @@ func (x *ShopSettlementEntryListRequest) String() string {
 func (*ShopSettlementEntryListRequest) ProtoMessage() {}
 
 func (x *ShopSettlementEntryListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[13]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1867,7 @@ func (x *ShopSettlementEntryListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettlementEntryListRequest.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntryListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ShopSettlementEntryListRequest) GetTeamId() uint64 {
@@ -1743,7 +1927,7 @@ type ShopEntryStatement struct {
 
 func (x *ShopEntryStatement) Reset() {
 	*x = ShopEntryStatement{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[14]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1755,7 +1939,7 @@ func (x *ShopEntryStatement) String() string {
 func (*ShopEntryStatement) ProtoMessage() {}
 
 func (x *ShopEntryStatement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[14]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1768,7 +1952,7 @@ func (x *ShopEntryStatement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopEntryStatement.ProtoReflect.Descriptor instead.
 func (*ShopEntryStatement) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ShopEntryStatement) GetUploadedFileId() uint64 {
@@ -1869,7 +2053,7 @@ type ShopSettlementEntry struct {
 
 func (x *ShopSettlementEntry) Reset() {
 	*x = ShopSettlementEntry{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[15]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1881,7 +2065,7 @@ func (x *ShopSettlementEntry) String() string {
 func (*ShopSettlementEntry) ProtoMessage() {}
 
 func (x *ShopSettlementEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[15]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1894,7 +2078,7 @@ func (x *ShopSettlementEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettlementEntry.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntry) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ShopSettlementEntry) GetEntry() *SettlementEntry {
@@ -1927,7 +2111,7 @@ type ShopSettlementEntryMapItem struct {
 
 func (x *ShopSettlementEntryMapItem) Reset() {
 	*x = ShopSettlementEntryMapItem{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[16]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +2123,7 @@ func (x *ShopSettlementEntryMapItem) String() string {
 func (*ShopSettlementEntryMapItem) ProtoMessage() {}
 
 func (x *ShopSettlementEntryMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[16]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +2136,7 @@ func (x *ShopSettlementEntryMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettlementEntryMapItem.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntryMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ShopSettlementEntryMapItem) GetMapData() map[uint64]*ShopSettlementEntry {
@@ -1974,7 +2158,7 @@ type ShopSettlementEntryListResponseItem struct {
 
 func (x *ShopSettlementEntryListResponseItem) Reset() {
 	*x = ShopSettlementEntryListResponseItem{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[17]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1986,7 +2170,7 @@ func (x *ShopSettlementEntryListResponseItem) String() string {
 func (*ShopSettlementEntryListResponseItem) ProtoMessage() {}
 
 func (x *ShopSettlementEntryListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[17]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1999,7 +2183,7 @@ func (x *ShopSettlementEntryListResponseItem) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ShopSettlementEntryListResponseItem.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntryListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ShopSettlementEntryListResponseItem) GetD() isShopSettlementEntryListResponseItem_D {
@@ -2050,7 +2234,7 @@ type ShopSettlementEntryListResponse struct {
 
 func (x *ShopSettlementEntryListResponse) Reset() {
 	*x = ShopSettlementEntryListResponse{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[18]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2062,7 +2246,7 @@ func (x *ShopSettlementEntryListResponse) String() string {
 func (*ShopSettlementEntryListResponse) ProtoMessage() {}
 
 func (x *ShopSettlementEntryListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[18]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2075,7 +2259,7 @@ func (x *ShopSettlementEntryListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettlementEntryListResponse.ProtoReflect.Descriptor instead.
 func (*ShopSettlementEntryListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ShopSettlementEntryListResponse) GetItems() []*ShopSettlementEntryListResponseItem {
@@ -2131,7 +2315,7 @@ type AnalyticReplayComputeRequest struct {
 
 func (x *AnalyticReplayComputeRequest) Reset() {
 	*x = AnalyticReplayComputeRequest{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[19]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +2327,7 @@ func (x *AnalyticReplayComputeRequest) String() string {
 func (*AnalyticReplayComputeRequest) ProtoMessage() {}
 
 func (x *AnalyticReplayComputeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[19]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2156,7 +2340,7 @@ func (x *AnalyticReplayComputeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticReplayComputeRequest.ProtoReflect.Descriptor instead.
 func (*AnalyticReplayComputeRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AnalyticReplayComputeRequest) GetStartDate() string {
@@ -2183,7 +2367,7 @@ type AnalyticReplayComputeResponse struct {
 
 func (x *AnalyticReplayComputeResponse) Reset() {
 	*x = AnalyticReplayComputeResponse{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[20]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2195,7 +2379,7 @@ func (x *AnalyticReplayComputeResponse) String() string {
 func (*AnalyticReplayComputeResponse) ProtoMessage() {}
 
 func (x *AnalyticReplayComputeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[20]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2208,7 +2392,7 @@ func (x *AnalyticReplayComputeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticReplayComputeResponse.ProtoReflect.Descriptor instead.
 func (*AnalyticReplayComputeResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AnalyticReplayComputeResponse) GetStatus() string {
@@ -2254,7 +2438,7 @@ type AnalyticMaintenanceRunRequest struct {
 
 func (x *AnalyticMaintenanceRunRequest) Reset() {
 	*x = AnalyticMaintenanceRunRequest{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[21]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2266,7 +2450,7 @@ func (x *AnalyticMaintenanceRunRequest) String() string {
 func (*AnalyticMaintenanceRunRequest) ProtoMessage() {}
 
 func (x *AnalyticMaintenanceRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[21]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2279,7 +2463,7 @@ func (x *AnalyticMaintenanceRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticMaintenanceRunRequest.ProtoReflect.Descriptor instead.
 func (*AnalyticMaintenanceRunRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{23}
 }
 
 type AnalyticMaintenanceRunResponse struct {
@@ -2294,7 +2478,7 @@ type AnalyticMaintenanceRunResponse struct {
 
 func (x *AnalyticMaintenanceRunResponse) Reset() {
 	*x = AnalyticMaintenanceRunResponse{}
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[22]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2490,7 @@ func (x *AnalyticMaintenanceRunResponse) String() string {
 func (*AnalyticMaintenanceRunResponse) ProtoMessage() {}
 
 func (x *AnalyticMaintenanceRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[22]
+	mi := &file_warehouse_settlement_v1_settlement_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2503,7 @@ func (x *AnalyticMaintenanceRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticMaintenanceRunResponse.ProtoReflect.Descriptor instead.
 func (*AnalyticMaintenanceRunResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AnalyticMaintenanceRunResponse) GetDeletedEventLogs() int64 {
@@ -2366,14 +2550,15 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\vis_override\x18\x11 \x01(\bR\n" +
 	"isOverride\x12!\n" +
 	"\fshop_balance\x18\x12 \x01(\x01R\vshopBalanceB\x10\n" +
-	"\x0e_order_balance\"\xd3\x01\n" +
+	"\x0e_order_balance\"\xfc\x01\n" +
 	"\x0fOrderSettlement\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\x04R\aorderId\x12#\n" +
 	"\rinitial_total\x18\x02 \x01(\x01R\finitialTotal\x12!\n" +
 	"\flast_balance\x18\x03 \x01(\x01R\vlastBalance\x12\x17\n" +
 	"\ateam_id\x18\x04 \x01(\x04R\x06teamId\x12\x17\n" +
 	"\ashop_id\x18\x05 \x01(\x04R\x06shopId\x12+\n" +
-	"\x12created_by_user_id\x18\x06 \x01(\x04R\x0fcreatedByUserId\"\xb3\x04\n" +
+	"\x12created_by_user_id\x18\x06 \x01(\x04R\x0fcreatedByUserId\x12'\n" +
+	"\x0fdeduction_total\x18\a \x01(\x01R\x0edeductionTotal\"\xb3\x04\n" +
 	"\x15SettlementPostRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12 \n" +
@@ -2426,14 +2611,22 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\n" +
 	"settlement\x18\x02 \x01(\v2/.warehouse.settlement.v1.OrderSettlementMapItemH\x00R\n" +
 	"settlementB\x03\n" +
-	"\x01d\"\xc4\x02\n" +
+	"\x01d\"\xf8\x02\n" +
 	"\x1bOrderSettlementListResponse\x12N\n" +
 	"\x05items\x18\x01 \x03(\v28.warehouse.settlement.v1.OrderSettlementListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
 	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\x12.\n" +
 	"\x13total_initial_total\x18\x04 \x01(\x01R\x11totalInitialTotal\x12,\n" +
 	"\x12total_last_balance\x18\x05 \x01(\x01R\x10totalLastBalance\x12)\n" +
-	"\x10total_unrecorded\x18\x06 \x01(\x04R\x0ftotalUnrecorded\"u\n" +
+	"\x10total_unrecorded\x18\x06 \x01(\x04R\x0ftotalUnrecorded\x122\n" +
+	"\x15total_deduction_total\x18\a \x01(\x01R\x13totalDeductionTotal\"\x8e\x01\n" +
+	"\"OrderSettlementAwaitingAsOfRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x125\n" +
+	"\x03day\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x03day:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\x89\x01\n" +
+	"#OrderSettlementAwaitingAsOfResponse\x12.\n" +
+	"\x13total_initial_total\x18\x01 \x01(\x01R\x11totalInitialTotal\x122\n" +
+	"\x15total_deduction_total\x18\x02 \x01(\x01R\x13totalDeductionTotal\"u\n" +
 	"\x1cOrderSettlementDetailRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId:\v\x92\xb5\x18\a\n" +
@@ -2442,10 +2635,11 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\n" +
 	"settlement\x18\x01 \x01(\v2(.warehouse.settlement.v1.OrderSettlementR\n" +
 	"settlement\x12B\n" +
-	"\aentries\x18\x02 \x03(\v2(.warehouse.settlement.v1.SettlementEntryR\aentries\"\xbf\x02\n" +
+	"\aentries\x18\x02 \x03(\v2(.warehouse.settlement.v1.SettlementEntryR\aentries\"\xc1\x02\n" +
 	"\x1dShopSettlementEntryListFilter\x12\x17\n" +
-	"\ashop_id\x18\x01 \x01(\x04R\x06shopId\x12i\n" +
-	"\x10settlement_types\x18\x02 \x03(\x0e2'.warehouse.settlement.v1.SettlementTypeB\x15\xbaH\x12\x92\x01\x0f\x10\v\"\v\x82\x01\b\x10\x01 \x00 \x01 \aR\x0fsettlementTypes\x12G\n" +
+	"\ashop_id\x18\x01 \x01(\x04R\x06shopId\x12k\n" +
+	"\x10settlement_types\x18\x02 \x03(\x0e2'.warehouse.settlement.v1.SettlementTypeB\x17\xbaH\x14\x92\x01\x11\x10\v\"\r\x82\x01\n" +
+	"\x10\x01 \x00 \x01 \a \x0eR\x0fsettlementTypes\x12G\n" +
 	"\vposted_from\x18\x03 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\n" +
 	"postedFrom\x12C\n" +
 	"\tposted_to\x18\x04 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\bpostedTo\x12\f\n" +
@@ -2504,7 +2698,7 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\x02\x01\x02\"f\n" +
 	"\x1eAnalyticMaintenanceRunResponse\x12,\n" +
 	"\x12deleted_event_logs\x18\x01 \x01(\x03R\x10deletedEventLogs\x12\x16\n" +
-	"\x06cutoff\x18\x02 \x01(\tR\x06cutoff*\x99\x04\n" +
+	"\x06cutoff\x18\x02 \x01(\tR\x06cutoff*\xb8\x04\n" +
 	"\x0eSettlementType\x12\x1f\n" +
 	"\x1bSETTLEMENT_TYPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSETTLEMENT_TYPE_INITIAL_TOTAL\x10\x01\x12\x18\n" +
@@ -2520,14 +2714,16 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\x12*\n" +
 	"&SETTLEMENT_TYPE_LOGISTIC_REIMBURSEMENT\x10\v\x12*\n" +
 	"&SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT\x10\f\x12'\n" +
-	"#SETTLEMENT_TYPE_MARKETPLACE_PROGRAM\x10\r*\x8d\x01\n" +
+	"#SETTLEMENT_TYPE_MARKETPLACE_PROGRAM\x10\r\x12\x1d\n" +
+	"\x19SETTLEMENT_TYPE_DEDUCTION\x10\x0e*\xb5\x01\n" +
 	"\n" +
 	"SourceType\x12\x1b\n" +
 	"\x17SOURCE_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SOURCE_TYPE_IMPORTER\x10\x01\x12\x16\n" +
 	"\x12SOURCE_TYPE_MANUAL\x10\x02\x12\x15\n" +
 	"\x11SOURCE_TYPE_ORDER\x10\x03\x12\x19\n" +
-	"\x15SOURCE_TYPE_EXTENSION\x10\x04*\xde\x01\n" +
+	"\x15SOURCE_TYPE_EXTENSION\x10\x04\x12&\n" +
+	"\"SOURCE_TYPE_ORDER_CREATE_DEDUCTION\x10\x05*\xde\x01\n" +
 	"\x16OrderSettlementListTab\x12)\n" +
 	"%ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"ORDER_SETTLEMENT_LIST_TAB_AWAITING\x10\x01\x12#\n" +
@@ -2551,11 +2747,12 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"'SHOP_ENTRY_STATEMENT_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%SHOP_ENTRY_STATEMENT_REASON_SHOP_LINE\x10\x01\x12(\n" +
 	"$SHOP_ENTRY_STATEMENT_REASON_NO_ORDER\x10\x02\x12.\n" +
-	"*SHOP_ENTRY_STATEMENT_REASON_SEVERAL_ORDERS\x10\x032\xbd\x03\n" +
+	"*SHOP_ENTRY_STATEMENT_REASON_SEVERAL_ORDERS\x10\x032\xdd\x04\n" +
 	"\x11SettlementService\x12\x85\x01\n" +
 	"\x13OrderSettlementList\x123.warehouse.settlement.v1.OrderSettlementListRequest\x1a4.warehouse.settlement.v1.OrderSettlementListResponse\"\x03\x90\x02\x01\x12\x8b\x01\n" +
 	"\x15OrderSettlementDetail\x125.warehouse.settlement.v1.OrderSettlementDetailRequest\x1a6.warehouse.settlement.v1.OrderSettlementDetailResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
-	"\x17ShopSettlementEntryList\x127.warehouse.settlement.v1.ShopSettlementEntryListRequest\x1a8.warehouse.settlement.v1.ShopSettlementEntryListResponse\"\x03\x90\x02\x012\x8b\x01\n" +
+	"\x17ShopSettlementEntryList\x127.warehouse.settlement.v1.ShopSettlementEntryListRequest\x1a8.warehouse.settlement.v1.ShopSettlementEntryListResponse\"\x03\x90\x02\x01\x12\x9d\x01\n" +
+	"\x1bOrderSettlementAwaitingAsOf\x12;.warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest\x1a<.warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse\"\x03\x90\x02\x012\x8b\x01\n" +
 	"\x16SettlementWriteService\x12q\n" +
 	"\x0eSettlementPost\x12..warehouse.settlement.v1.SettlementPostRequest\x1a/.warehouse.settlement.v1.SettlementPostResponse2\xbb\x02\n" +
 	"$SettlementAnalyticMaintenanceService\x12\x86\x01\n" +
@@ -2575,7 +2772,7 @@ func file_warehouse_settlement_v1_settlement_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_settlement_v1_settlement_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_warehouse_settlement_v1_settlement_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_warehouse_settlement_v1_settlement_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_warehouse_settlement_v1_settlement_proto_goTypes = []any{
 	(SettlementType)(0),                         // 0: warehouse.settlement.v1.SettlementType
 	(SourceType)(0),                             // 1: warehouse.settlement.v1.SourceType
@@ -2594,26 +2791,28 @@ var file_warehouse_settlement_v1_settlement_proto_goTypes = []any{
 	(*OrderSettlementMapItem)(nil),              // 14: warehouse.settlement.v1.OrderSettlementMapItem
 	(*OrderSettlementListResponseItem)(nil),     // 15: warehouse.settlement.v1.OrderSettlementListResponseItem
 	(*OrderSettlementListResponse)(nil),         // 16: warehouse.settlement.v1.OrderSettlementListResponse
-	(*OrderSettlementDetailRequest)(nil),        // 17: warehouse.settlement.v1.OrderSettlementDetailRequest
-	(*OrderSettlementDetailResponse)(nil),       // 18: warehouse.settlement.v1.OrderSettlementDetailResponse
-	(*ShopSettlementEntryListFilter)(nil),       // 19: warehouse.settlement.v1.ShopSettlementEntryListFilter
-	(*ShopSettlementEntryListRequest)(nil),      // 20: warehouse.settlement.v1.ShopSettlementEntryListRequest
-	(*ShopEntryStatement)(nil),                  // 21: warehouse.settlement.v1.ShopEntryStatement
-	(*ShopSettlementEntry)(nil),                 // 22: warehouse.settlement.v1.ShopSettlementEntry
-	(*ShopSettlementEntryMapItem)(nil),          // 23: warehouse.settlement.v1.ShopSettlementEntryMapItem
-	(*ShopSettlementEntryListResponseItem)(nil), // 24: warehouse.settlement.v1.ShopSettlementEntryListResponseItem
-	(*ShopSettlementEntryListResponse)(nil),     // 25: warehouse.settlement.v1.ShopSettlementEntryListResponse
-	(*AnalyticReplayComputeRequest)(nil),        // 26: warehouse.settlement.v1.AnalyticReplayComputeRequest
-	(*AnalyticReplayComputeResponse)(nil),       // 27: warehouse.settlement.v1.AnalyticReplayComputeResponse
-	(*AnalyticMaintenanceRunRequest)(nil),       // 28: warehouse.settlement.v1.AnalyticMaintenanceRunRequest
-	(*AnalyticMaintenanceRunResponse)(nil),      // 29: warehouse.settlement.v1.AnalyticMaintenanceRunResponse
-	nil,                                         // 30: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
-	nil,                                         // 31: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
-	(v1.CommonSortType)(0),                      // 32: warehouse.common.v1.CommonSortType
-	(*v1.CommonPagination)(nil),                 // 33: warehouse.common.v1.CommonPagination
-	(*v1.GeneralMapItem)(nil),                   // 34: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                         // 35: warehouse.common.v1.PageInfo
-	(v11.Marketplace)(0),                        // 36: warehouse.marketplace.v1.Marketplace
+	(*OrderSettlementAwaitingAsOfRequest)(nil),  // 17: warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest
+	(*OrderSettlementAwaitingAsOfResponse)(nil), // 18: warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse
+	(*OrderSettlementDetailRequest)(nil),        // 19: warehouse.settlement.v1.OrderSettlementDetailRequest
+	(*OrderSettlementDetailResponse)(nil),       // 20: warehouse.settlement.v1.OrderSettlementDetailResponse
+	(*ShopSettlementEntryListFilter)(nil),       // 21: warehouse.settlement.v1.ShopSettlementEntryListFilter
+	(*ShopSettlementEntryListRequest)(nil),      // 22: warehouse.settlement.v1.ShopSettlementEntryListRequest
+	(*ShopEntryStatement)(nil),                  // 23: warehouse.settlement.v1.ShopEntryStatement
+	(*ShopSettlementEntry)(nil),                 // 24: warehouse.settlement.v1.ShopSettlementEntry
+	(*ShopSettlementEntryMapItem)(nil),          // 25: warehouse.settlement.v1.ShopSettlementEntryMapItem
+	(*ShopSettlementEntryListResponseItem)(nil), // 26: warehouse.settlement.v1.ShopSettlementEntryListResponseItem
+	(*ShopSettlementEntryListResponse)(nil),     // 27: warehouse.settlement.v1.ShopSettlementEntryListResponse
+	(*AnalyticReplayComputeRequest)(nil),        // 28: warehouse.settlement.v1.AnalyticReplayComputeRequest
+	(*AnalyticReplayComputeResponse)(nil),       // 29: warehouse.settlement.v1.AnalyticReplayComputeResponse
+	(*AnalyticMaintenanceRunRequest)(nil),       // 30: warehouse.settlement.v1.AnalyticMaintenanceRunRequest
+	(*AnalyticMaintenanceRunResponse)(nil),      // 31: warehouse.settlement.v1.AnalyticMaintenanceRunResponse
+	nil,                                         // 32: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
+	nil,                                         // 33: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
+	(v1.CommonSortType)(0),                      // 34: warehouse.common.v1.CommonSortType
+	(*v1.CommonPagination)(nil),                 // 35: warehouse.common.v1.CommonPagination
+	(*v1.GeneralMapItem)(nil),                   // 36: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                         // 37: warehouse.common.v1.PageInfo
+	(v11.Marketplace)(0),                        // 38: warehouse.marketplace.v1.Marketplace
 }
 var file_warehouse_settlement_v1_settlement_proto_depIdxs = []int32{
 	1,  // 0: warehouse.settlement.v1.SettlementEntry.source_type:type_name -> warehouse.settlement.v1.SourceType
@@ -2624,46 +2823,48 @@ var file_warehouse_settlement_v1_settlement_proto_depIdxs = []int32{
 	8,  // 5: warehouse.settlement.v1.SettlementPostResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
 	2,  // 6: warehouse.settlement.v1.OrderSettlementListFilter.tab:type_name -> warehouse.settlement.v1.OrderSettlementListTab
 	3,  // 7: warehouse.settlement.v1.OrderSettlementListFilterSort.sort:type_name -> warehouse.settlement.v1.OrderSettlementSort
-	32, // 8: warehouse.settlement.v1.OrderSettlementListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	34, // 8: warehouse.settlement.v1.OrderSettlementListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
 	11, // 9: warehouse.settlement.v1.OrderSettlementListRequest.filter:type_name -> warehouse.settlement.v1.OrderSettlementListFilter
 	4,  // 10: warehouse.settlement.v1.OrderSettlementListRequest.data_request:type_name -> warehouse.settlement.v1.OrderSettlementListDataType
-	33, // 11: warehouse.settlement.v1.OrderSettlementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	35, // 11: warehouse.settlement.v1.OrderSettlementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	12, // 12: warehouse.settlement.v1.OrderSettlementListRequest.sort:type_name -> warehouse.settlement.v1.OrderSettlementListFilterSort
-	30, // 13: warehouse.settlement.v1.OrderSettlementMapItem.map_data:type_name -> warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
-	34, // 14: warehouse.settlement.v1.OrderSettlementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	32, // 13: warehouse.settlement.v1.OrderSettlementMapItem.map_data:type_name -> warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
+	36, // 14: warehouse.settlement.v1.OrderSettlementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	14, // 15: warehouse.settlement.v1.OrderSettlementListResponseItem.settlement:type_name -> warehouse.settlement.v1.OrderSettlementMapItem
 	15, // 16: warehouse.settlement.v1.OrderSettlementListResponse.items:type_name -> warehouse.settlement.v1.OrderSettlementListResponseItem
-	35, // 17: warehouse.settlement.v1.OrderSettlementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	37, // 17: warehouse.settlement.v1.OrderSettlementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	8,  // 18: warehouse.settlement.v1.OrderSettlementDetailResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
 	7,  // 19: warehouse.settlement.v1.OrderSettlementDetailResponse.entries:type_name -> warehouse.settlement.v1.SettlementEntry
 	0,  // 20: warehouse.settlement.v1.ShopSettlementEntryListFilter.settlement_types:type_name -> warehouse.settlement.v1.SettlementType
-	19, // 21: warehouse.settlement.v1.ShopSettlementEntryListRequest.filter:type_name -> warehouse.settlement.v1.ShopSettlementEntryListFilter
+	21, // 21: warehouse.settlement.v1.ShopSettlementEntryListRequest.filter:type_name -> warehouse.settlement.v1.ShopSettlementEntryListFilter
 	5,  // 22: warehouse.settlement.v1.ShopSettlementEntryListRequest.data_request:type_name -> warehouse.settlement.v1.ShopSettlementEntryListDataType
-	33, // 23: warehouse.settlement.v1.ShopSettlementEntryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	36, // 24: warehouse.settlement.v1.ShopEntryStatement.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	35, // 23: warehouse.settlement.v1.ShopSettlementEntryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	38, // 24: warehouse.settlement.v1.ShopEntryStatement.platform:type_name -> warehouse.marketplace.v1.Marketplace
 	6,  // 25: warehouse.settlement.v1.ShopEntryStatement.reason:type_name -> warehouse.settlement.v1.ShopEntryStatementReason
 	7,  // 26: warehouse.settlement.v1.ShopSettlementEntry.entry:type_name -> warehouse.settlement.v1.SettlementEntry
-	21, // 27: warehouse.settlement.v1.ShopSettlementEntry.statement:type_name -> warehouse.settlement.v1.ShopEntryStatement
-	31, // 28: warehouse.settlement.v1.ShopSettlementEntryMapItem.map_data:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
-	23, // 29: warehouse.settlement.v1.ShopSettlementEntryListResponseItem.entry:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem
-	24, // 30: warehouse.settlement.v1.ShopSettlementEntryListResponse.items:type_name -> warehouse.settlement.v1.ShopSettlementEntryListResponseItem
-	35, // 31: warehouse.settlement.v1.ShopSettlementEntryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	23, // 27: warehouse.settlement.v1.ShopSettlementEntry.statement:type_name -> warehouse.settlement.v1.ShopEntryStatement
+	33, // 28: warehouse.settlement.v1.ShopSettlementEntryMapItem.map_data:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
+	25, // 29: warehouse.settlement.v1.ShopSettlementEntryListResponseItem.entry:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem
+	26, // 30: warehouse.settlement.v1.ShopSettlementEntryListResponse.items:type_name -> warehouse.settlement.v1.ShopSettlementEntryListResponseItem
+	37, // 31: warehouse.settlement.v1.ShopSettlementEntryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	8,  // 32: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.OrderSettlement
-	22, // 33: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.ShopSettlementEntry
+	24, // 33: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.ShopSettlementEntry
 	13, // 34: warehouse.settlement.v1.SettlementService.OrderSettlementList:input_type -> warehouse.settlement.v1.OrderSettlementListRequest
-	17, // 35: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:input_type -> warehouse.settlement.v1.OrderSettlementDetailRequest
-	20, // 36: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:input_type -> warehouse.settlement.v1.ShopSettlementEntryListRequest
-	9,  // 37: warehouse.settlement.v1.SettlementWriteService.SettlementPost:input_type -> warehouse.settlement.v1.SettlementPostRequest
-	26, // 38: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:input_type -> warehouse.settlement.v1.AnalyticReplayComputeRequest
-	28, // 39: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:input_type -> warehouse.settlement.v1.AnalyticMaintenanceRunRequest
-	16, // 40: warehouse.settlement.v1.SettlementService.OrderSettlementList:output_type -> warehouse.settlement.v1.OrderSettlementListResponse
-	18, // 41: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:output_type -> warehouse.settlement.v1.OrderSettlementDetailResponse
-	25, // 42: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:output_type -> warehouse.settlement.v1.ShopSettlementEntryListResponse
-	10, // 43: warehouse.settlement.v1.SettlementWriteService.SettlementPost:output_type -> warehouse.settlement.v1.SettlementPostResponse
-	27, // 44: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:output_type -> warehouse.settlement.v1.AnalyticReplayComputeResponse
-	29, // 45: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:output_type -> warehouse.settlement.v1.AnalyticMaintenanceRunResponse
-	40, // [40:46] is the sub-list for method output_type
-	34, // [34:40] is the sub-list for method input_type
+	19, // 35: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:input_type -> warehouse.settlement.v1.OrderSettlementDetailRequest
+	22, // 36: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:input_type -> warehouse.settlement.v1.ShopSettlementEntryListRequest
+	17, // 37: warehouse.settlement.v1.SettlementService.OrderSettlementAwaitingAsOf:input_type -> warehouse.settlement.v1.OrderSettlementAwaitingAsOfRequest
+	9,  // 38: warehouse.settlement.v1.SettlementWriteService.SettlementPost:input_type -> warehouse.settlement.v1.SettlementPostRequest
+	28, // 39: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:input_type -> warehouse.settlement.v1.AnalyticReplayComputeRequest
+	30, // 40: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:input_type -> warehouse.settlement.v1.AnalyticMaintenanceRunRequest
+	16, // 41: warehouse.settlement.v1.SettlementService.OrderSettlementList:output_type -> warehouse.settlement.v1.OrderSettlementListResponse
+	20, // 42: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:output_type -> warehouse.settlement.v1.OrderSettlementDetailResponse
+	27, // 43: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:output_type -> warehouse.settlement.v1.ShopSettlementEntryListResponse
+	18, // 44: warehouse.settlement.v1.SettlementService.OrderSettlementAwaitingAsOf:output_type -> warehouse.settlement.v1.OrderSettlementAwaitingAsOfResponse
+	10, // 45: warehouse.settlement.v1.SettlementWriteService.SettlementPost:output_type -> warehouse.settlement.v1.SettlementPostResponse
+	29, // 46: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:output_type -> warehouse.settlement.v1.AnalyticReplayComputeResponse
+	31, // 47: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:output_type -> warehouse.settlement.v1.AnalyticMaintenanceRunResponse
+	41, // [41:48] is the sub-list for method output_type
+	34, // [34:41] is the sub-list for method input_type
 	34, // [34:34] is the sub-list for extension type_name
 	34, // [34:34] is the sub-list for extension extendee
 	0,  // [0:34] is the sub-list for field type_name
@@ -2679,7 +2880,7 @@ func file_warehouse_settlement_v1_settlement_proto_init() {
 		(*OrderSettlementListResponseItem_General)(nil),
 		(*OrderSettlementListResponseItem_Settlement)(nil),
 	}
-	file_warehouse_settlement_v1_settlement_proto_msgTypes[17].OneofWrappers = []any{
+	file_warehouse_settlement_v1_settlement_proto_msgTypes[19].OneofWrappers = []any{
 		(*ShopSettlementEntryListResponseItem_Entry)(nil),
 	}
 	type x struct{}
@@ -2688,7 +2889,7 @@ func file_warehouse_settlement_v1_settlement_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_v1_settlement_proto_rawDesc), len(file_warehouse_settlement_v1_settlement_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

@@ -8,10 +8,9 @@ import { ChannelName } from "./ChannelBrowser";
 import { NO_STORE, type SupplierProductRow, useSupplierProductPage } from "./products";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { formatUnixDate } from "../../lib/datetime";
-import { useDebounced } from "../../lib/useDebounced";
 import { idCodec, textCodec, type UrlCodec, useUrlState } from "../../lib/urlState";
 import { useIsMobile } from "../../layouts/shell";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -117,7 +116,9 @@ export function ProductBrowser({ teamId, supplierId, channels, warehouseId = 0n,
   const [productTeamId, setProductTeamId] = useUrlState("product.team", 0n, idCodec);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const term = useDebounced(q.trim());
+  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
+  // this page.
+  const term = q.trim();
 
   // A filter change is a new question, so it starts again at page one.
   function refilter(change: () => void) {
@@ -298,9 +299,9 @@ export function ProductBrowser({ teamId, supplierId, channels, warehouseId = 0n,
         count={(q.trim() !== "" ? 1 : 0) + (storeId !== 0n ? 1 : 0) + (productTeamId !== 0n ? 1 : 0)}
         onClear={clearFilters}
       >
-        <FilterSearch
-          value={q}
-          onChange={(value) => refilter(() => setQ(value))}
+        <SettledSearch
+          word={q}
+          onSearch={(word) => refilter(() => setQ(word))}
           placeholder={t("supplierChannel.products.search")}
           testId="products-search"
         />

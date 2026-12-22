@@ -1,0 +1,3 @@
+version: v2
+# The generator's test module — rebuild its image after an edit (from backend/pkgs/san_analytic/metricgen):
+#   buf build testdata/proto -o testdata/image.binpb

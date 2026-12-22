@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { orderClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import {
   ACCEPTED_HERE,
@@ -46,7 +49,7 @@ export const TheTabAndFiltersLiveInTheUrl: Story = {
     await userEvent.click(canvas.getByTestId("return-list-tab-accepted"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("state=accepted"));
 
-    await userEvent.type(canvas.getByTestId("return-list-search"), "Citra", { delay: 30 });
+    await fillIn(canvas.getByTestId("return-list-search"), "Citra");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=Citra"));
 
     await pickTeam(canvas.getByTestId("return-list-team-filter"), "SL-01");
@@ -117,7 +120,7 @@ export const TheFiltersNarrowRowsAndCounts: Story = {
     // A resi from a parcel's label finds its one return.
     await userEvent.click(canvas.getByTestId("return-list-filters-clear"));
     await rowOf(canvasElement, 101n);
-    await userEvent.type(canvas.getByTestId("return-list-search"), orderById(102n).receiptCode, { delay: 20 });
+    await fillIn(canvas.getByTestId("return-list-search"), orderById(102n).receiptCode);
     await noRowOf(canvasElement, 101n);
     await rowOf(canvasElement, 102n);
     await counts(canvasElement, 1, 0);
@@ -264,5 +267,21 @@ export const TheMarketplaceAndCourierNarrow: Story = {
     await expect(canvas.getByTestId("return-list-tab-all")).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(listedIds(canvasElement)).toEqual(["104"]));
     await counts(canvasElement, 0, 1);
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "return-list-search",
+      strip: "return-list-filters",
+      word: "joko",
+      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+    });
   },
 };

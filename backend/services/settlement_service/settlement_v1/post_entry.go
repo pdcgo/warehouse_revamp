@@ -40,6 +40,15 @@ func (s *Service) SettlementPost(
 		return nil, errSaleNotTeamAdmins
 	}
 
+	// ⚠ NOBODY POSTS UNDER `order_create_deduction` ON THE WIRE (an-order-carries-its-marketplace-deductions): the
+	// order's placement posts its deductions in-process (OrderSaleHandler → PostEntry), and its cancel reverses them the
+	// same way — so a row of that source typed by a person or sent by any caller is refused here, before the pair guard
+	// in postEntry, whatever its type. A reversal by hand too: what the marketplace named at the order's creation is
+	// read once, and a later change shows as the payout's gap, never as an edit of the deduction.
+	if msg.GetSourceType() == settlementv1.SourceType_SOURCE_TYPE_ORDER_CREATE_DEDUCTION {
+		return nil, errCreateDeductionNotOnTheWire
+	}
+
 	result, err := s.postEntry(ctx, PostInput{
 		TeamID:          msg.GetTeamId(),
 		OrderID:         msg.GetOrderId(),
@@ -242,10 +251,11 @@ func lockShopAccount(tx *gorm.DB, shopID, teamID uint64) (settlement_service_mod
 }
 
 // shopBalanceAfter is a row's `shop_balance`: the shop's previous value plus the row's change — except the ESTIMATE
-// (`initial_total` and its cancel), which carries the previous value unchanged
-// (the-log-keeps-an-order-balance-and-a-shop-balance). A sum of exact doubles, no rounding of its own.
+// (`initial_total` and its cancel, and the order's create deductions — isEstimateType), which carries the previous value
+// unchanged (the-log-keeps-an-order-balance-and-a-shop-balance): no money moves when the marketplace names what it will
+// keep, the payout that follows is already net of it. A sum of exact doubles, no rounding of its own.
 func shopBalanceAfter(prev float64, settlementType string, change float64) float64 {
-	if isInitialType(settlementType) {
+	if isEstimateType(settlementType) {
 		return prev
 	}
 
@@ -254,13 +264,15 @@ func shopBalanceAfter(prev float64, settlementType string, change float64) float
 
 // PostEntry is the in-process write path. See PostInput.
 //
-// Its one production caller is the order's own placement event (openSale, topic `order-placed`), so a post from source
-// `order` here IS an order event (postOptions.orderEvent) — a placement delivered after a fix moved the account lands
-// on it, and one that opens the account opens it under the latest fix's shop. Every other source keeps the plain
-// rules; the wire (SettlementPost) never sets it, whatever source it names.
+// Its production callers are the order's own placement event (openSale, topic `order-placed`) — its Estimasi under
+// source `order` and its deductions under `order_create_deduction` — so a post from either source here IS an order
+// event (postOptions.orderEvent): a placement delivered after a fix moved the account lands on it, and one that opens
+// the account opens it under the latest fix's shop. Every other source keeps the plain rules; the wire
+// (SettlementPost) never sets it, whatever source it names.
 func (s *Service) PostEntry(ctx context.Context, in PostInput) (PostResult, error) {
 	return s.postEntry(ctx, in, postOptions{
-		orderEvent: in.SourceType == settlementv1.SourceType_SOURCE_TYPE_ORDER,
+		orderEvent: in.SourceType == settlementv1.SourceType_SOURCE_TYPE_ORDER ||
+			in.SourceType == settlementv1.SourceType_SOURCE_TYPE_ORDER_CREATE_DEDUCTION,
 	})
 }
 
@@ -303,6 +315,12 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		return out, errCancelNotMachine
 	}
 
+	// The order's create deductions and their source go together, both ways
+	// (the-create-deductions-are-sourced-order-create-deduction).
+	if (typeText == typeDeduction) != (sourceText == sourceOrderCreateDeduction) {
+		return out, errDeductionNotOrderCreate
+	}
+
 	// ⚠ THE GRAIN IS DECIDED BY THE TYPE, not left to the caller (#an-entry-names-an-order-or-a-shop).
 	// Both directions are refused, because each would produce a row nothing can read correctly:
 	//
@@ -311,6 +329,10 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 	//     and moves that order's balance for something the marketplace never did.
 	if isInitialType(typeText) && in.OrderID == 0 {
 		return out, errInitialNeedsOrder
+	}
+
+	if typeText == typeDeduction && in.OrderID == 0 {
+		return out, errDeductionNeedsOrder
 	}
 
 	if typeText == typeSystemAdjustment && in.OrderID != 0 {
@@ -663,12 +685,14 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		// THE PROJECTIONS — the order's account for an order row, and the shop's account for every row that moves the
 		// shop balance. Each is the same formula over the rows of its account:
 		//
-		//	order  last_balance  =  SUM(change) over the order's rows
-		//	order  initial_total = −SUM(change) over the two initial types
-		//	shop   last_balance  =  SUM(change) over the shop's rows but the two initial types (the estimate)
+		//	order  last_balance    =  SUM(change) over the order's rows
+		//	order  initial_total   = −SUM(change) over the two initial types
+		//	order  deduction_total = −SUM(change) over its `deduction` rows (00016)
+		//	shop   last_balance    =  SUM(change) over the shop's rows but the two initial types (the estimate)
 		//
 		// The second line is why a cancel needs no special case. Its `change` is the exact opposite of
-		// the sale's, so the running sum returns to zero on its own.
+		// the sale's, so the running sum returns to zero on its own — and the third returns to zero the same way, from the
+		// cancel's opposite of each deduction.
 		if in.OrderID != 0 {
 			orderState.LastBalance = *entry.OrderBalance
 
@@ -676,13 +700,21 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 				orderState.InitialTotal -= in.Change
 			}
 
+			// ⚠ WHAT REACHED US is `last_balance + initial_total + deduction_total`: a deduction moves the balance and
+			// never the sale, so without this sum every deduction would read as money received (Dana cair 88.000 read
+			// as 100.000 — an-order-carries-its-marketplace-deductions).
+			if typeText == typeDeduction {
+				orderState.DeductionTotal -= in.Change
+			}
+
 			err = tx.
 				Model(&settlement_service_models.OrderSettlement{}).
 				Where("order_id = ?", in.OrderID).
 				Updates(map[string]any{
-					"initial_total": orderState.InitialTotal,
-					"last_balance":  orderState.LastBalance,
-					"updated_at":    gorm.Expr("NOW()"),
+					"initial_total":   orderState.InitialTotal,
+					"deduction_total": orderState.DeductionTotal,
+					"last_balance":    orderState.LastBalance,
+					"updated_at":      gorm.Expr("NOW()"),
 				}).
 				Error
 			if err != nil {
@@ -691,8 +723,9 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		}
 
 		// ⚠ The ESTIMATE leaves the shop's account as it was — its row carried the value unchanged, so there is nothing
-		// to write. (A shop row is never an estimate: the type guard above refuses an initial row with no order.)
-		if !isInitialType(typeText) {
+		// to write. (A shop row is never an estimate: the type guards above refuse an initial row or a deduction with no
+		// order.)
+		if !isEstimateType(typeText) {
 			shopState.LastBalance = entry.ShopBalance
 
 			err = tx.

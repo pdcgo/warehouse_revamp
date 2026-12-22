@@ -69,6 +69,10 @@ inventory row they touch, which is what keeps the hierarchy a line rather than a
   then the DEBTOR leg, always — a fixed order chosen precisely so two concurrent postings for one pair
   cannot deadlock. `moveBalance` is an `ON CONFLICT` upsert rather than lock-then-read, so a pair with
   no row yet serialises in the database instead of losing one of two inserts.
+  🔄 *(2026-12-22, #511)*: creditor-then-debtor was NOT deadlock-free — two postings on one pair in OPPOSITE
+  directions take the two rows in opposite orders (40P01 in #506's race test). `PostEntry` now takes the pair's rows
+  smaller team id first, whatever the direction ([liability lock-order.md](../../liability_service/concurrency/lock-order.md)).
+  Still last, so this section's hierarchy stands.
 - **Two adjusts on different products of the same (owner, warehouse) pair** do contend on the same two
   balance rows — but they take them last and in the same order, so one simply waits.
 - ⚠ **Nothing may take a settlement lock and then an inventory one.** That is the inversion this

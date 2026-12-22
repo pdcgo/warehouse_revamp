@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Span, Stack } from "@chakra-ui/react";
 import type { RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -19,6 +20,9 @@ import { askedQuantity } from "./summary";
 export function RestockItemsCell({
   items,
   showPrices = true,
+  picturesFor,
+  identity,
+  title,
 }: {
   items: RestockRequestItem[];
   /**
@@ -28,6 +32,12 @@ export function RestockItemsCell({
    * is the warehouse's own.)
    */
   showPrices?: boolean;
+  /** The team reading the products — given, the dialog draws each with its picture, as the restock's own page does. */
+  picturesFor?: bigint;
+  /** The restock's identity card, over the dialog's lines. */
+  identity?: ReactNode;
+  /** The dialog's title — *Produk Restok #501*. */
+  title?: string;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -44,6 +54,7 @@ export function RestockItemsCell({
   // exactly what ProductLine wants — the per-piece figure is derived there.
   const lines: ProductLine[] = items.map((item) => ({
     id: item.id.toString(),
+    productId: item.productId,
     productCode: item.productCode,
     name: item.name,
     quantity: item.count,
@@ -71,6 +82,9 @@ export function RestockItemsCell({
         <ProductLinesDialog
           lines={lines}
           showPrices={showPrices}
+          picturesFor={picturesFor}
+          identity={identity}
+          title={title}
           label={t("restock.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="restock-items"
         />

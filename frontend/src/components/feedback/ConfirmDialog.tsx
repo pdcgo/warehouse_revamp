@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Button, CloseButton, Dialog, Portal, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, Dialog, Drawer, HStack, Portal, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
+
+import { useIsMobile } from "../../layouts/shell";
 
 interface ConfirmDialogProps {
   // Optional: when this dialog is opened from a menu item, the page controls `open` and there is
@@ -30,6 +32,16 @@ interface ConfirmDialogProps {
   onConfirm: () => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * ON A PHONE, A BOTTOM SHEET — Chakra's Drawer from the bottom, the buttons two halves of its width under the thumb, as
+   * Koreksi Jumlah Terima's (the-tandai-tiba-dialog-is-a-sheet-on-a-phone: Tandai Tiba first). A desktop keeps the dialog.
+   */
+  sheetOnPhone?: boolean;
+  /**
+   * The field that has the focus on opening — for a body that is typed or scanned into. Without it the dismiss button has
+   * it, where a scanner gun's Enter would close the dialog. Not on a sheet: a phone's keyboard would cover it.
+   */
+  initialFocusEl?: () => HTMLElement | null;
 }
 
 // Every destructive action goes through this. It is not decoration: delete and suspend are the
@@ -47,6 +59,8 @@ export function ConfirmDialog({
   onConfirm,
   open: openProp,
   onOpenChange,
+  sheetOnPhone = false,
+  initialFocusEl,
 }: ConfirmDialogProps) {
   // The defaults speak the screen's language — a hard-coded English "Cancel" sat on every Indonesian dialog that
   // named no dismiss of its own (the restock accept's confirm among them).
@@ -56,6 +70,8 @@ export function ConfirmDialog({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = isControlled ? openProp : uncontrolledOpen;
   const [busy, setBusy] = useState(false);
+  const isMobile = useIsMobile();
+  const sheet = sheetOnPhone && isMobile;
 
   function setOpen(next: boolean) {
     if (isControlled) {
@@ -76,8 +92,80 @@ export function ConfirmDialog({
     }
   }
 
+  const body = (
+    <Stack gap="field">
+      {message && <Text>{message}</Text>}
+      {children}
+    </Stack>
+  );
+  // On a sheet the buttons share its width; in a dialog they sit at its right, as they size themselves.
+  const half = sheet ? "1" : undefined;
+  const dismissButton = (
+    <Button variant="outline" flex={half} data-testid="confirm-dismiss">
+      {dismissLabel ?? t("common.cancel")}
+    </Button>
+  );
+  const others = (
+    <>
+      {extraAction && (
+        <Button
+          variant="outline"
+          flex={half}
+          disabled={busy}
+          onClick={() => void confirm(extraAction.onAction)}
+          data-testid={extraAction.testId ?? "confirm-extra"}
+        >
+          {extraAction.label}
+        </Button>
+      )}
+
+      <Button
+        colorPalette={destructive ? "error" : "brand"}
+        flex={half}
+        loading={busy}
+        disabled={confirmDisabled}
+        onClick={() => void confirm()}
+        data-testid="confirm-action"
+      >
+        {confirmLabel ?? t("common.confirm")}
+      </Button>
+    </>
+  );
+
+  if (sheet) {
+    return (
+      <Drawer.Root open={open} onOpenChange={(e) => setOpen(e.open)} placement="bottom" role="alertdialog">
+        {trigger && <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>}
+
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="confirm-sheet">
+              <Drawer.Header>
+                <Drawer.Title>{title}</Drawer.Title>
+              </Drawer.Header>
+
+              <Drawer.Body>{body}</Drawer.Body>
+
+              <Drawer.Footer>
+                <HStack gap="2" w="full">
+                  <Drawer.ActionTrigger asChild>{dismissButton}</Drawer.ActionTrigger>
+                  {others}
+                </HStack>
+              </Drawer.Footer>
+
+              <Drawer.CloseTrigger asChild>
+                <CloseButton size="sm" />
+              </Drawer.CloseTrigger>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
+    );
+  }
+
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} role="alertdialog">
+    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)} role="alertdialog" initialFocusEl={initialFocusEl}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
 
       <Portal>
@@ -88,40 +176,11 @@ export function ConfirmDialog({
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>
 
-            <Dialog.Body>
-              <Stack gap="field">
-                {message && <Text>{message}</Text>}
-                {children}
-              </Stack>
-            </Dialog.Body>
+            <Dialog.Body>{body}</Dialog.Body>
 
             <Dialog.Footer>
-              <Dialog.ActionTrigger asChild>
-                <Button variant="outline" data-testid="confirm-dismiss">
-                  {dismissLabel ?? t("common.cancel")}
-                </Button>
-              </Dialog.ActionTrigger>
-
-              {extraAction && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void confirm(extraAction.onAction)}
-                  data-testid={extraAction.testId ?? "confirm-extra"}
-                >
-                  {extraAction.label}
-                </Button>
-              )}
-
-              <Button
-                colorPalette={destructive ? "error" : "brand"}
-                loading={busy}
-                disabled={confirmDisabled}
-                onClick={() => void confirm()}
-                data-testid="confirm-action"
-              >
-                {confirmLabel ?? t("common.confirm")}
-              </Button>
+              <Dialog.ActionTrigger asChild>{dismissButton}</Dialog.ActionTrigger>
+              {others}
             </Dialog.Footer>
 
             <Dialog.CloseTrigger asChild>

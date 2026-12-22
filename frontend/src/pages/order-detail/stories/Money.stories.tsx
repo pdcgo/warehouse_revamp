@@ -3,6 +3,7 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { settlementScenario } from "../../../../.storybook/settlementScenario";
+import { formatRupiah } from "../../../lib/money";
 import { CANCELLED, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
 // ONE ORDER — the two totals, and the settlement ledger.
@@ -154,5 +155,36 @@ export const WarehouseHasNoSettlementTab: Story = {
     await expect(canvas.queryByTestId("settlement-absent")).toBeNull();
     await expect(canvas.queryByTestId("settlement-read-error")).toBeNull();
     await expect(settlementScenario.reads).toHaveLength(0);
+  },
+};
+
+/**
+ * THE WAREHOUSE'S INFO TAB SHOWS NONE OF THE SELLER'S MONEY (a-warehouse-sees-no-seller-money, 🔄 2026-12-21 — the old
+ * warehouse page too): the lines read SKU, name and quantity, with no Cost price and no Line total, and under them only
+ * Other costs — the warehouse's own fee. No Product total, no System total, no platform total. The stub answers the
+ * seller's figures here, so this pins the screen's half; the server's half leaves them unset for a warehouse.
+ */
+export const WarehouseInfoShowsNoSellerMoney: Story = {
+  name: "Warehouse: Info shows its fee, none of the seller's money",
+  beforeEach: asTeam(WAREHOUSE.id),
+  globals: { viewport: { value: "desktop1440" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const fee = await canvas.findByTestId("order-detail-fee", {}, { timeout: 5000 });
+
+    await expect(fee).toHaveTextContent(formatRupiah(FULL.warehouseFee!));
+    await expect(canvas.queryByTestId("order-detail-goods-cost")).toBeNull();
+    await expect(canvas.queryByTestId("order-detail-total")).toBeNull();
+    await expect(canvas.queryByTestId("order-detail-marketplace-total")).toBeNull();
+
+    // The lines: SKU, name, quantity — three columns, no figure of the seller's.
+    const table = canvas.getByTestId("order-detail-items");
+    await expect(table.querySelectorAll("thead th")).toHaveLength(3);
+    await expect(table).not.toHaveTextContent("Cost price");
+    await expect(table).not.toHaveTextContent("Line total");
+    await expect(table).not.toHaveTextContent("Rp");
+    for (const item of FULL.items) {
+      await expect(within(table).getByTestId(`order-item-${item.productCode}`)).toHaveTextContent(String(item.quantity));
+    }
   },
 };

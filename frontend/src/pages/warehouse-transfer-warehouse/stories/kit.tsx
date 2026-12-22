@@ -5,6 +5,8 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { transferLogByForStory, transferRaisedByForStory } from "../../../../.storybook/warehouseTransferStub";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { WarehouseTransferLabelsPage } from "../../warehouse-transfer-labels";
+import { WarehouseTransferPickPage } from "../../warehouse-transfer-pick";
 import { WarehouseTransferWarehousePage } from "../index";
 
 // WHAT EVERY TRANSFER-WAREHOUSE STORY FILE SHARES — the page's stories are split by the part of the screen they are
@@ -23,6 +25,8 @@ export function warehouseAt(entry: string) {
   return routedPage(
     [
       { path: "/inventories/transfer", element: <><WarehouseTransferWarehousePage /><LocationProbe hidden /></> },
+      { path: "/inventories/transfer/pick", element: <WarehouseTransferPickPage /> },
+      { path: "/inventories/transfer/labels", element: <WarehouseTransferLabelsPage /> },
       marker("/inventories/transfer/:transferId", "at-transfer-detail"),
       marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
     ],

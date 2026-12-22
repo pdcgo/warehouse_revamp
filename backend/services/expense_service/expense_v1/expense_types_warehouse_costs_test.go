@@ -200,13 +200,18 @@ func TestExpenseList_TheFiveTotalUnderTheirGroups(t *testing.T) {
 			}
 		}
 
-		// One type alone: Upah harian · lembur — its row, its figure as the total.
+		// One type alone: Upah harian · lembur — its row, its figure its by_type entry (the totals count every filter but
+		// Jenis, the-expenses-list-takes-the-list-shape — the month's strip stays whole).
 		f := november()
 		f.Type = tDailyWages
 
 		res := teamList(t, svc, team, f)
-		if len(expenseRows(res)) != 1 || !san_money.Equal(res.GetTotals().GetTotal(), fiveMonth[tDailyWages]) {
-			t.Fatalf("team %d, day wages alone: %d rows, total %v", team, len(expenseRows(res)), res.GetTotals().GetTotal())
+		if len(expenseRows(res)) != 1 || !san_money.Equal(res.GetTotals().GetByType()[int32(tDailyWages)], fiveMonth[tDailyWages]) {
+			t.Fatalf("team %d, day wages alone: %d rows, its figure %v", team, len(expenseRows(res)), res.GetTotals().GetByType()[int32(tDailyWages)])
+		}
+
+		if !san_money.Equal(res.GetTotals().GetTotal(), totals.GetTotal()) {
+			t.Fatalf("team %d, day wages alone: the strip's total %v, want the month's %v", team, res.GetTotals().GetTotal(), totals.GetTotal())
 		}
 
 		// Analytic's Expenses, the same month: the group fields, one field per type, the total.

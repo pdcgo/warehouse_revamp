@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { patchRestock } from "../../../../.storybook/restockStub";
 import { RestockLogChangeField as F, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -19,8 +19,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE TIMELINE LINES UP (the-timeline-is-centred-and-lines-up) — each step's icon at the middle of its step, not its top;
-// every person one width, so the rule beside them runs straight down; and the line runs from the first icon's centre to
-// the last's, unbroken — not above the first, not short of the last (owner: *"garis riwayatnya masih belum ngikut"*).
+// each step headed by its date with the person right after it, then what was done under them
+// (a-timeline-step-is-headed-by-its-date-and-person — it replaced the one-width person column); and the line runs from the
+// first icon's centre to the last's, unbroken — not above the first, not short of the last (owner: *"garis riwayatnya
+// masih belum ngikut"*).
 export const TheTimelineLinesUp: Story = {
   name: "Lines up",
   render: () => <At502 />,
@@ -29,8 +31,20 @@ export const TheTimelineLinesUp: Story = {
     await waitFor(() => expect(trailRows(canvasElement).length).toBeGreaterThanOrEqual(3));
     const steps = trailRows(canvasElement);
 
-    const widths = steps.map((step) => step.querySelector<HTMLElement>("[data-testid$='-by']")!.getBoundingClientRect().width);
-    await expect(new Set(widths.map(Math.round)).size).toBe(1);
+    for (const step of steps) {
+      const id = step.dataset.testid!;
+      const head = within(step).getByTestId(`${id}-head`);
+      const at = within(step).getByTestId(`${id}-at`).getBoundingClientRect();
+      // The page's Riwayat is wide: the date spelled out, every date at the same x, the person right after it.
+      await expect(head).toHaveAttribute("data-wide", "true");
+      await expect(within(step).getByTestId(`${id}-at`)).toHaveTextContent(/^\d{1,2} [A-Z][a-z]+ \d{4} \d{2}:\d{2}$/);
+      await expect(Math.abs(at.left - head.getBoundingClientRect().left)).toBeLessThan(1);
+      const by = within(step).queryByTestId(`${id}-by`);
+      if (by) await expect(by.getBoundingClientRect().left - at.right).toBeLessThanOrEqual(16);
+      // What was done sits under the head.
+      const title = step.querySelector<HTMLElement>(".chakra-timeline__title");
+      if (title) await expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(head.getBoundingClientRect().bottom - 1);
+    }
 
     for (const step of steps) {
       const indicator = step.querySelector<HTMLElement>(".chakra-timeline__indicator")!.getBoundingClientRect();
@@ -59,6 +73,26 @@ export const TheTimelineLinesUp: Story = {
   },
 };
 
+// NEWEST FIRST, TURNED OVER BY THE TOGGLE AT THE TITLE'S RIGHT (a-timeline-reads-newest-first) — the created step at
+// the foot until the toggle is tapped, then on top.
+export const NewestFirstTurnedOver: Story = {
+  name: "Newest first, turned over",
+  render: () => <At502 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(trailRows(canvasElement).length).toBeGreaterThanOrEqual(3));
+    const kinds = () => trailRows(canvasElement).map((row) => row.dataset.kind);
+    const newest = kinds();
+    await expect(newest.at(-1)).toBe("created");
+
+    const sort = canvas.getByTestId("restock-detail-timeline-sort");
+    await expect(sort).toHaveAttribute("data-order", "newest");
+    await userEvent.click(sort);
+    await waitFor(() => expect(kinds()).toEqual([...newest].reverse()));
+    await expect(sort).toHaveAttribute("data-order", "oldest");
+  },
+};
+
 // The server's bare "edited" is not shown on an edit's row — it says nothing the row's title does not. 501 is given the
 // row the server writes today: an edit, its description the one word.
 export const ABareEditSaysNoMore: Story = {
@@ -80,7 +114,8 @@ export const ABareEditSaysNoMore: Story = {
 };
 
 // edits-are-in-the-same-trail — 502's trail: raised, signed for, then the selling team's edit (status unchanged, the
-// change in its description), and a waiting step at the end.
+// change in its description), and a waiting step — read newest first (a-timeline-reads-newest-first), so the waiting
+// step is on top and the edit right under it.
 export const TheTrailShowsTheEdit: Story = {
   name: "Shows the edit",
   render: () => <At502 />,
@@ -89,9 +124,9 @@ export const TheTrailShowsTheEdit: Story = {
     await openTab(canvas, "timeline");
 
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(3));
-    await expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["created", "status", "edit"]);
+    await expect(trailRows(canvasElement).map((row) => row.dataset.kind)).toEqual(["edit", "status", "created"]);
 
-    const edit = trailRows(canvasElement)[2]!;
+    const edit = trailRows(canvasElement)[0]!;
     await expect(edit).toHaveTextContent("10 → 12");
     await expect(edit).toHaveTextContent("Edited");
     // The status move is drawn on the status row, not on the edit — an edit keeps its status.
@@ -130,7 +165,7 @@ export const AnEditMadeNowSaysWhatChanged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(4));
-    const edit = trailRows(canvasElement)[3]!;
+    const edit = trailRows(canvasElement)[0]!;
 
     await expect(edit).toHaveAttribute("data-kind", "edit");
     await expect(within(edit).getByTestId("restock-timeline-4-change-line-74")).toHaveTextContent("Beras Pandan Wangi 5kg · 5 → 6 pcs");

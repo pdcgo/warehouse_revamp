@@ -20,22 +20,24 @@ export function unitPrice(item: RestockRequestItem): number {
   return item.total / Number(item.count);
 }
 
-// Where a line's good units went, as a person would say it — "A-01-1 (60), B-02-1 (30)". Every unit in stock is on a
-// placement (there-is-no-unplaced-pile), so there are two cases:
+/** One place a line's good units went: the rack's code and how many went there. */
+export interface LinePlace {
+  key: string;
+  code: string;
+  quantity: bigint;
+}
+
+// Where a line's good units went — each rack drawn as a pill, its units in a coloured circle (owner, 2026-12-17,
+// the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill). Every unit in stock is on a placement
+// (there-is-no-unplaced-pile), so there are two cases:
 //
-//   nothing arrived good → "" (rendered "—").
+//   nothing arrived good → [] (rendered "—").
 //   a placement id       → its CODE, because "A-01-3" is painted on the aisle and "7" is not. An id that cannot be
 //                          resolved says so, rather than showing a number nobody can walk to.
-export function placementLabel(
-  t: TFunction,
-  item: RestockRequestItem,
-  codes: Record<string, string>,
-): string {
-  return item.placements
-    .map((p) => {
-      const where = codes[p.placementId.toString()] ?? t("restock.detail.rackUnknown");
-
-      return `${where} (${p.quantity})`;
-    })
-    .join(", ");
+export function linePlaces(t: TFunction, item: RestockRequestItem, codes: Record<string, string>): LinePlace[] {
+  return item.placements.map((p) => ({
+    key: p.placementId.toString(),
+    code: codes[p.placementId.toString()] ?? t("restock.detail.rackUnknown"),
+    quantity: p.quantity,
+  }));
 }

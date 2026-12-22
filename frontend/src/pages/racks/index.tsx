@@ -10,7 +10,7 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { canSetUpRacks } from "../../lib/roles";
 import { useDeleteRack, useRackStat, useRacks } from "./queries";
 import { CompactActions } from "../../components/chrome/CompactActions";
-import { FilterBar, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -21,7 +21,6 @@ import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
 import { PRESSABLE } from "../../lib/motion";
-import { useDebounced } from "../../lib/useDebounced";
 import { textCodec, useUrlState } from "../../lib/urlState";
 import { RackFormDialog } from "./components/RackFormDialog";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
@@ -70,8 +69,9 @@ export function RacksPage() {
   const [deleting, setDeleting] = useState<Rack | null>(null);
 
   const teamId = current?.teamId;
-  // Typed, then settled — a word is one request to the server, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request to the server, not one per key. The search box settles it itself
+  // (SettledSearch, #500), so a key draws the box alone, never this page.
+  const term = q.trim();
 
   // The server already orders by code — the code is how a person reads the warehouse.
   const query = useRacks({ teamId, q: term, page, pageSize });
@@ -402,7 +402,7 @@ export function RacksPage() {
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, clear-filters-is-red-and-bold, every-filter-clears-from-
           its-own-x) — the search alone; it stays in the row on a phone. */}
       <FilterBar testId="racks-filter" active={filtering} count={filtering ? 1 : 0} onClear={() => search("")}>
-        <FilterSearch value={q} onChange={search} placeholder={t("racks.searchPlaceholder")} testId="rack-search" />
+        <SettledSearch word={q} onSearch={search} placeholder={t("racks.searchPlaceholder")} testId="rack-search" />
       </FilterBar>
 
       {error && (

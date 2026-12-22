@@ -154,7 +154,7 @@ flowchart LR
 | | |
 | --- | --- |
 | what a row carries | per line and kind, the units — `RestockProblemItem.type` + `count` only: no `price_unit` / `total` (a list row is read by both sides, [a-warehouse-sees-no-seller-money](../../business/order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)), no `note`, no `photo_file`, no placements — the detail reads them whole |
-| which rows | accepted restocks only (the accept is the only write of problem rows); `missing_by_correction` stays the detail's — a list row's *kurang* is the door's |
+| which rows | accepted restocks only (the accept is the only write of problem rows). Since backlog #479 a row also carries each line's `missing_by_correction` — see the section below |
 | keyed by | restock AND product (a product appears once per restock): one restock's rows never land on another's line of the same product |
 | the stub | `.storybook/restockStub.ts` gives a list row the same shape (counts, accepted rows only, no placements) and a `RestockRequestByIds` row no door rows at all, as `restock_request_by_ids.go` builds it |
 | pinned by | `TestRestockRequestList_EveryAcceptedRowCarriesItsMissingAndBroken`: an accepted restock 3 missing + 2 broken on one line reads exactly that on both sides; a clean one and an ongoing one read none; another selling team's restock into the same warehouse is never on the seller's list and reads only its own on the warehouse's; no money, note or photo on a row; the list's counts = the detail's. Mutation-checked (no fill; keyed by product alone; a price on a row) |
@@ -166,6 +166,41 @@ statements in every case; median wall selling 20 4.98 → 5.20 ms, selling 200 1
 is an index scan on `restock_problem_items_one_per_kind` (restock_id, product_id, problem_type), 0.04 ms executed; a page
 of 200 the planner reads as a seq scan of the 20 834-row table (1.9 ms) — the key already serves, so **no index added**.
 No migration, no audit file.
+
+### RestockRequestList — a corrected line's units under the row's *kurang* (built 2026-12-19, backlog #479)
+
+A row's *N kurang* adds each line's door MISSING count and its `missing_by_correction` (`features/restock/summary.ts`
+`missingQuantity` / `shortfall`) — the units a Koreksi Jumlah Terima took out since the accept go under the restock's
+existing *Kurang* word, marked (koreksi)
+([a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction);
+[restock.md given 86](../../acceptances/inventory/restock.md#correct-from-the-list), *missing items shown on its row*).
+Until this only `RestockRequestDetail` filled the field, so a restock corrected 10 → 8 from the list's ⋯ read no
+missing on its row while its page read 2. `withRestockCorrectionCounts` (`restock_request_list.go`) fills it with ONE
+grouped statement per page, after the door's counts:
+
+```mermaid
+flowchart LR
+    P["the page's restocks"] --> A{"any accepted?"}
+    A -->|"no"| N["nothing asked"]
+    A -->|"yes"| Q["SELECT restock_item_id, SUM(units_out) FROM restock_count_corrections WHERE restock_id IN (accepted ids) GROUP BY restock_item_id"]
+    Q --> L["each net onto the line with that id - units only"]
+```
+
+| | |
+| --- | --- |
+| what a row carries | per line, the NET units out (`missing_by_correction`; negative when more went back in) — no `missing_by_correction_total` (a list row is read by both sides, [a-warehouse-sees-no-seller-money](../../business/order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)), no `corrected_from`, no `count_corrections`, no `correction_facts` — the detail's |
+| which rows | accepted restocks only (a correction is refused on any other status) |
+| keyed by | the line's id (`restock_item_id`): one restock's corrections never land on another's line of the same product |
+| the stub | `.storybook/restockStub.ts` gives an accepted list row the same net units, and a `RestockRequestByIds` row none, as `restock_request_by_ids.go` builds it; *Pages/Warehouse/Inventories/Restock/List/Received Count — Corrected from the list* reads the row's *1 missing* turn *3 missing* after Teh 20 → 18 |
+| pinned by | `TestRestockRequestList_ACorrectedRowCountsTheUnitsUnderKurang`: given 86's 10 → 8 reads 2 on the line and the row's kurang 2 + the door's 1 on both sides; a second correction nets per line (8 → 9 gives one back, 4 → 5 reads −1); an uncorrected accepted restock of the same products and an ongoing one read 0; no money, corrected_from, history or facts on a row; the list's units = the detail's. Mutation-checked (no fill; one row's units not the net; money on a row; keyed by product) |
+
+**Performance** — `TestPerf_RestockRequestListCorrectionCounts` (perfProblemBook's 50 000 restocks plus 5 336 correction
+rows: the first line of one accepted restock in ten per team, every third corrected twice). Without and with the fill on
+ONE seed in one process (without/with, then with/without, 7 runs each): 7 → 8 statements; median wall selling 20
+5.25 → 5.17 ms, selling 200 10.69 → 11.10 ms, page 100 of 20 7.13 → 7.59 ms, the Accepted tab 5.65 → 6.55 ms, a
+warehouse's 20 8.43 → 8.18 ms, its 200 13.53 → 14.13 ms. The statement is a bitmap scan on
+`restock_count_corrections_restock_idx` (restock_id, id), 0.04 ms executed on a page of 20 and 0.49 ms on 200 — the
+index already serves, so **no index added**. No migration, no audit file.
 
 ### RestockReceiptPhoto — the warehouse opens the label photo
 
@@ -741,7 +776,7 @@ it, A processes and ships it, B signs for it and counts it in. The design is
 | RPC | Who | From → to | What it does |
 | --- | --- | --- | --- |
 | `WarehouseTransferCreate` | selling team | → created | the transfer, its lines and its `transfer_out` at A in one transaction — below. With a cost, the paying account must be one of the team's ACTIVE accounts, never `unknown` (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays) — asked before anything is written (FailedPrecondition naming it, *"… is not one of the team's active accounts"*; [the paying account](#the-paying-account--one-of-the-teams-active-accounts) shows the seam) |
-| `WarehouseTransferList` / `Detail` | any side | — | rows where the team owns it, or is A, or is B; a fourth team reads **NotFound**. `direction` splits a warehouse's outgoing from its incoming |
+| `WarehouseTransferList` / `Detail` | any side | — | rows where the team owns it, or is A, or is B; a fourth team reads **NotFound**. `direction` splits a warehouse's outgoing from its incoming. Since backlog #480 an accepted list row's lines carry `missing_by_correction` (units only) — [below](#warehousetransferlist--a-corrected-lines-units-under-the-rows-missing-built-2026-12-19-backlog-480) |
 | `WarehouseTransferUpdate` | selling team | until accepted | the shipping cost, its account and the note — never the lines. A CHANGED account must be one of the team's active accounts, never `unknown` (asked before the lock, judged under it); an unchanged one is kept even if archived since. Not a status change: no trail row. An edit that moved money bumps `cost_revision` and publishes *Warehouse Transfer Updated* with both sides |
 | `WarehouseTransferCancel` | selling team | created → cancelled | rolls the `transfer_out` back (`RollbackTake`) under the transfer's lock; publishes *Warehouse Transfer Cancelled* — the cost back to its account |
 | `WarehouseTransferMarkLost` | selling team | shipped → lost | the loss is the team's |
@@ -750,6 +785,45 @@ it, A processes and ships it, B signs for it and counts it in. The design is
 | `WarehouseTransferArrive` | B | shipped / lost → arrived | signs for the box |
 | `WarehouseTransferAccept` | B | shipped / arrived → accepted | counts the box in — below |
 | `WarehouseTransferLabelPhoto` | any side (+ Root, Administrator) | any | a signed link to A's label photo, for A, B and the owning team — below |
+
+### WarehouseTransferList — a corrected line's units under the row's missing (built 2026-12-19, backlog #480)
+
+A row's missing adds each line's door MISSING count and its `missing_by_correction`
+(`features/warehouseTransfer/summary.ts` `missingOf` — the warehouse list's *N missing* badge, the selling list's *N
+units broken or missing*): the units a Koreksi Jumlah Terima took out since the accept go under the transfer's existing
+*Kurang* word, marked (koreksi)
+([a-wrong-stock-in-is-a-received-count-correction](../../business/inventory/adjustment_decision.md#a-wrong-stock-in-is-a-received-count-correction);
+[warehouse_transfer.md given 39](../../acceptances/inventory/warehouse_transfer.md#corrected-count-on-the-list), *missing
+items shown on its row*). Until this only `WarehouseTransferDetail` filled the field, so a transfer corrected down on its
+page read no corrected-out units on its list row. `withTransferCorrectionCounts` (`warehouse_transfer_list.go`) fills it
+with ONE grouped statement per page, after the rows are mapped — the restock list's twin
+([RestockRequestList](#restockrequestlist--a-corrected-lines-units-under-the-rows-kurang-built-2026-12-19-backlog-479)):
+
+```mermaid
+flowchart LR
+    P["the page's transfers"] --> A{"any accepted?"}
+    A -->|"no"| N["nothing asked"]
+    A -->|"yes"| Q["SELECT transfer_item_id, SUM(units_out) FROM warehouse_transfer_count_corrections WHERE transfer_id IN (accepted ids) GROUP BY transfer_item_id"]
+    Q --> L["each net onto the line with that id - units only"]
+```
+
+| | |
+| --- | --- |
+| what a row carries | per line, the NET units out (`missing_by_correction`; negative when more went back in) — a correction writes one row per batch it moved, so the SUM is the line's net. No `missing_by_correction_total` (a list row is read by every side, [a-warehouse-sees-no-seller-money](../../business/order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)), no `corrected_from`, no `count_corrections`, no `correction_facts` — the detail's |
+| who reads it | every side — the owning team, A and B — the same units, as the detail serves them |
+| which rows | accepted transfers only (a correction is refused on any other status) |
+| keyed by | the line's id (`transfer_item_id`): one transfer's corrections never land on another's line of the same product |
+| the stub | `.storybook/warehouseTransferStub.ts` gives an accepted list row the same net units; *Pages/Warehouse/Inventories/Transfers/List/Rows › Incoming — a received count corrected down counts on the row's missing* reads 605's row *3 missing* (the door's 1 + Teh 10 → 8) on Gudang Cabang's Masuk tab |
+| pinned by | `TestWarehouseTransferList_ACorrectedRowCountsTheUnitsUnderMissing`: 5 → 3 reads 2 on the line and the row's missing 2 + the door's 1, on all three sides; 3 → 1 (two batches, two rows) reads 4; 1 → 2 nets to 3; an uncorrected accepted transfer of the same product and a shipped one read 0; no money, corrected_from, history or facts on a row; the list's units = the detail's. Mutation-checked (no fill; MAX not the net; money on a row; keyed by product) |
+
+**Performance** — `TestPerf_WarehouseTransferListCorrectionCounts` (20 000 transfers — 4 in 5 accepted — of 3 lines
+each, 60 000 lines, 2 286 door rows, 2 132 correction rows: the first line of one accepted transfer in ten per team,
+every third corrected twice). Without and with the fill on ONE seed in one process (without/with, then with/without, 7
+runs each): 5 → 6 statements; median wall selling 20 3.50 → 3.24 ms, selling 200 6.58 → 7.31 ms, page 100 of 20 4.30 →
+4.84 ms, the Diterima filter 3.15 → 3.10 ms, a warehouse's 20 3.85 → 4.29 ms, its 200 7.56 → 8.15 ms, its Masuk 20
+3.09 → 3.53 ms — the one round trip, within the runs' noise. The statement is a bitmap scan on
+`warehouse_transfer_count_corrections_transfer_idx` (transfer_id, id), 0.03 ms executed on a page of 20 and 0.08 ms on
+200 — the index already serves, so **no index added**. No migration, no audit file.
 
 ### WarehouseTransferLabelPhoto — every side opens the label photo
 
@@ -2747,6 +2821,8 @@ sequenceDiagram
 | `RestockRequestDetail` · `WarehouseTransferDetail` (and the correct's answer) — each item | `corrected_from` (*dikoreksi dari*, the accept's count — unset when never corrected) · `missing_by_correction` (net units out, *Kurang (koreksi)*; negative when more came in) · `missing_by_correction_total` | units; total **unset** | the value it bears |
 | the same — each item, `correction_facts` | `batch_id` (the batch a correction takes from first), `batch_holds` (the most units out: the batch's units; a transfer: its newest good layers' batches in turn), `shelves[]` (`placement_id`, `units` of the product at this warehouse) | the RECEIVING warehouse, an accepted stock-in only | unset |
 | the same — the parent, `count_corrections[]` | `ReceivedCountCorrection`: id, item, product, from → to, `units_out`, batch, rack, reason, actor, `is_override`, `at_unix`, transaction; `price_unit` / `total` | money unset | money set |
+| `RestockRequestList` — each item of an accepted row (backlog #479) | `missing_by_correction` only — the row's *N kurang* adds it to the door's missing ([the list's section](#restockrequestlist--a-corrected-lines-units-under-the-rows-kurang-built-2026-12-19-backlog-479)) | units | units — no money on a list row |
+| `WarehouseTransferList` — each item of an accepted row (backlog #480) | `missing_by_correction` only — the row's missing adds it to the door's ([the list's section](#warehousetransferlist--a-corrected-lines-units-under-the-rows-missing-built-2026-12-19-backlog-480)) | units | units — no money on a list row |
 | `StockHistory` · `RackHistory` · `OwnerStockHistory` | a correction's rows are `MOVEMENT_KIND_ADJUST` (the ADJUST filter takes them) with `received_count_correction` (17): `from_count`, `to_count`, `reason`, `restock_id` or `transfer_id` | ✓ | ✓ |
 | `BatchDetail` | units a correction took out count as **Hilang** (`lost`, `lost_value` at the batch's price), never Terpakai; units it put in come off Hilang; Tiba (`arrived`) stays what the line said | ✓ | ✓ |
 | the trail | no `restock_logs` / `warehouse_transfer_logs` row — a correction must not read as the selling team's edit | | |
@@ -3025,7 +3101,7 @@ both land (the report takes no lock); the approval caps them. Proved through the
 Built 2026-11-05 ([inventory-lost-counts-the-warehouses-custody-losses](../../business/analytic/rpc_provide_decision.md#inventory-lost-counts-the-warehouses-custody-losses),
 [inventory-lost-is-gross](../../business/analytic/rpc_provide_decision.md#inventory-lost-is-gross),
 [a-warehouse-sees-its-lost-amount](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-its-lost-amount)) —
-[inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto), `inventory_v1/lost_metric_*.go`.
+[inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto), `inventory_v1/lost_metric_*.go`. Since #468 the request checks, the sort and the answer are generated (`inventoryv1metric`, [san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)); inventory writes the query (`inventory_metric_query.go`).
 
 | | |
 | --- | --- |
@@ -3058,8 +3134,8 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 [ready-stock-is-folded-in-the-stock-changes-own-step](../../business/analytic/rpc_provide_decision.md#ready-stock-is-folded-in-the-stock-changes-own-step)) —
 [inventory_analytic.proto](../../../proto/warehouse/inventory/v1/inventory_analytic.proto),
 `inventory_v1/inventory_metric_{shared,restock,return,transfer,ready}.go`, served by Lost stock's two RPCs
-(`lost_metric_search.go` / `lost_metric_data.go` dispatch by `metric_id`; MetricData answers every asked metric, in the
-asked order). The screens are not wired yet.
+(`lost_metric_search.go` / `lost_metric_data.go`; MetricData answers every asked metric, in the asked order). Since
+#468 both are the generated `inventoryv1metric.InventoryAnalyticServiceMetrics`; inventory writes each metric's query (`inventory_metric_query.go`) — one statement per asked metric, Transfer's movements and in transit included. The screens are not wired yet.
 
 | metric (`metric_id`, oneof prefix) | fields — `field_stat_type` | its day | warehouse · seller · supplier |
 | --- | --- | --- | --- |
@@ -3076,7 +3152,7 @@ asked order). The screens are not wired yet.
 | a warehouse caller | a WAREHOUSE role (`isWarehouseRole` of the caller's role) gets Restock's (ordered, lost and accepted), Transfer's and Returned stock's value fields **unset** (optional — absent, not 0) and cannot sort by one (InvalidArgument); Restock's courier COD it reads ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)), and Ready stock's value ([a-warehouse-sees-ready-value-but-a-shelf-only-units](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-ready-value-but-a-shelf-only-units)) |
 | movements | the window's sum (headline = the sum of its rows) |
 | **positions** (Ready's two fields, in transit) | read at an EDGE, never summed over time: the headline and an id row at the window's last day; a time row at its period's last day — both cut by the window's end and by today; keys add up. Ready is read **backwards from today**: Σ batches now (key) − Σ changes after the edge (key) — a window ending today reads the batches alone. In transit is read live from `warehouse_transfers` × the out-leg's `batch_logs` (⚠ a box set lost stays in transit until it turns up and is accepted) |
-| search | MetricSearch ranks every key of the scope with any figure, in Go, the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today |
+| search | MetricSearch ranks every key of the scope with any figure past dust (whichever field is sorted), in SQL — the generated search over the metric's query since #468 — the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today |
 | source | `inventory_stock_daily_changes` (00042: day × warehouse × owner × product × supplier × `change_type`, the signed units and value of every `batch_logs` row) — Restock = `restock` + `restock_correction`, Transfer = `transfer_out` negated / `transfer_in` + `transfer_correction` (a received-count correction on its own day, signed), Returned stock = `return`, Ready = all; `inventory_door_daily_reports` (00042: a restock's or a return's broken / missing; 00056: a restock's ordered, lost and COD). Both folded by `inventory_ledgers.StockTransaction` ([database-schema.md](../../database-schema.md#the-four-inventory-metrics-reports-00042)) |
 
 ```mermaid
@@ -3242,7 +3318,7 @@ the rpc is gone, its request and response are empty tombstones in `inventory.pro
 | term | `filter.q` ≤ 100 — EMPTY lists everything held; otherwise at least 2 characters after trimming (else InvalidArgument), anywhere in the name or the product code, case-insensitive |
 | set | `WarehouseProductSearch`'s: products with a row in `batches` for this warehouse, any `stock_count` |
 | order | by name, then product code, then id — paged (`CommonPagination`, limit ≤ 200; the screen asks 10/20/50) |
-| slices | `PRODUCT` (`WarehouseProductSearchItem`: id, owner `team_id`, `product_code`, `name`, `archived`) and `STOCK` (`StockLevel`: `on_hand`) by default; `GENERAL` on request |
+| slices | `PRODUCT` (`WarehouseProductSearchItem`: id, owner `team_id`, `product_code`, `name`, `archived`, tags, picture) and `STOCK` (`StockLevel`: `on_hand`) by default; `GENERAL`, `FIGURES`, `TOTALS`, `REPRINT_WAITING` on request (below) |
 | on hand | `StockList`'s formula, one helper (`warehouseOnHand`): `SUM(product_placements.stock_count)` over the warehouse's racks, for the page's products only; a held product with no rack row reads 0 |
 
 **Three steps, each over its own rows** (HARD RULE 3) — the picker's two, then the shelves. product_service's
@@ -3285,6 +3361,57 @@ reads one product's tags through product_service's `ProductTagsByIds`, whose hel
 (`StockNarrower.HeldAmong` → `inventory_v1.HeldAmong`, one read of `batches`). Measured through the real wiring
 (`cmd/app_development/product_tags_seam_perf_test.go`): at 10 000 held the search executes in 8.4 ms with no tag,
 2.8 ms rare, 5.1 ms common; the wall is this host's loopback carrying the held ids, as before.
+
+**The selling shape — picture, owner filter, figures, totals (built 2026-12-14, backlog #446 phase B).** The warehouse's
+product list takes the selling side's shape
+([the-warehouse-product-pages-take-the-selling-shape](../../technical/frontend/products_decision.md#the-warehouse-product-pages-take-the-selling-shape)):
+summary cards over the whole narrowed list, an owner-team filter, a *Stock value* and a *Last counted* column, the
+product's picture in its cell. All of it rides this one read — no new RPC.
+
+| | |
+| --- | --- |
+| the picture | `WarehouseProductSearchItem.default_image_url` / `default_image_thumbnail_url` — the product's cover, copied by the composition root's reader from the row `SearchAmong` already reads (`products.*`): no extra statement. The PRODUCT slice of this list only — the picker (`WarehouseProductSearch`) leaves both empty |
+| the owner filter | `WarehouseStockListFilter.owner_team_id` (0 = every team's) → `ProductSearch.OwnerTeamID` → `products.team_id = ?` inside `SearchAmong`'s one statement, AND with the term and the tags; `total_items` counts the narrowed list |
+| FIGURES (`= 5`) | `WarehouseHeldFiguresMapItem figures = 4` — per page row `WarehouseHeldFigures { product_id, stock_value, last_counted_unix }`, the product page's rules, ONE definition each (`warehouse_held_figures.go`, `ProductStockSummary` now reads the same helpers): **stock value** = `SUM(batches.stock_valuation)` of the product here (`ready_value` — every batch carries its price, so nothing is unknown; 0 at 0 units); **last counted** = the newer of a recount (`product_placement_logs`, `change_type = 'adjustment'`) and a FINISHED count holding a row of it (`opname_sessions.finalized_at` through `opname_session_snapshots`), this warehouse only, 0 = never. Two statements for the page, the ids as one array parameter, grouped by product |
+| TOTALS (`= 6`) | `WarehouseStockListTotals totals = 5` — `products` (= `page_info.total_items`), `at_zero` (products with 0 units here now), `units` (`warehouseOnHand` summed — the STOCK slice's figure), `value` (the batches' `stock_valuation` summed — the FIGURES rule) over the WHOLE narrowed list, never the page. Absent unless asked |
+| default | an empty `data_request` is still PRODUCT + STOCK — no figures, no totals |
+
+**How the narrowed set reaches inventory.** With nothing narrowing (no term, no tag, owner 0) the list IS every product
+held here, so the totals sum the warehouse directly — no id list. With a term, tags or an owner, product_service hands
+back every match's id (`ProductSearch.AllIDs` → `SearchAmongIDs`), narrowed by the SAME scope as the page's statement
+(`searchAmongScope` — the held ids, the term, the tags, the owner, written once), and inventory sums over those, bound
+once as an array and joined as a set. The totals statement is two one-row aggregates side by side (on hand, value) — never
+a join of two per-product aggregates, which a misjudged id list turns into a nested loop.
+
+```mermaid
+sequenceDiagram
+    participant A as Budi — warehouse Admin
+    participant I as WarehouseStockList — inventory
+    participant DB as Postgres
+    participant P as SearchAmong — product_service
+    A->>I: warehouse 11, owner Melati, PRODUCT STOCK FIGURES TOTALS, page 1 of 20
+    I->>DB: DISTINCT product_id FROM batches WHERE warehouse_id = 11
+    I->>P: Search — the held ids, owner Melati, the window, every id too
+    P->>DB: products WHERE id = ANY(held) AND team_id = Melati, COUNT(*) OVER (), LIMIT 20
+    P->>DB: products.id WHERE the same narrowing — every match
+    P-->>I: the page, the total, every match's id
+    I->>DB: on hand of the page — product_placements, grouped by product
+    I->>DB: stock value of the page — SUM(stock_valuation) FROM batches, grouped by product
+    I->>DB: last counted of the page — the adjustment rows UNION ALL the finished counts, MAX per product
+    alt nothing narrows
+        I->>DB: totals — the warehouse's on hand and value, no id list
+    else a term, tags or an owner
+        I->>DB: totals — WITH narrowed AS (every match) the same sums over them
+    end
+    I-->>A: the rows with picture, value and last count, the totals over the whole list
+```
+
+Measured at one warehouse holding 20 000 products × 5 batches (`cmd/app_development/warehouse_stock_list_figures_perf_test.go`,
+`-tags perfaudit`): the screen's request is 8 statements with no filter, 9 with one (today's: 5) — ≈ 77–141 ms median
+on a noisy host against today's ≈ 39–91 ms; the picture adds no statement. The new statements: totals ≈ 30 ms whole / ≈ 16 ms narrowed, the page's
+stock value ≈ 12 ms (a scan of the warehouse's batches — ≈ 1 ms with a `batches (warehouse_id, product_id)` index, not
+added), last counted ≈ 1.5 ms, every match's id ≈ 10 ms
+([performance audit](../../../audits/services/inventory_service/performances/WarehouseStockList.md)).
 
 ## Cetak Ulang Kode — `ProductReprintList` / `ProductReprintRecord` (built 2026-11-27, backlog #151)
 

@@ -74,6 +74,13 @@ service LiabilityService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The position list's two totals AS OF THE END of a Jakarta day, read from the ledger — the financial report's
+  // Piutang / Utang antar tim at a period's last day (#450).
+  rpc LiabilityPositionAsOf(LiabilityPositionAsOfRequest) returns (LiabilityPositionAsOfResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Liability is TWO-PHASE (#188): the payer records, the creditor confirms, and only the CONFIRM
@@ -391,12 +398,37 @@ message LiabilityPositionListFilter {
   // Only pairs where the counterparty has recorded a payment THIS team has not yet accepted or rejected — the
   // rows the nav badge counts.
   bool awaiting_only = 5;
+  // Only pairs where THIS team owes the counterparty — its balance negative past the money tolerance, as
+  // LiabilityPaymentRecord's own refusal reads it: the teams a payment can be recorded to (the Pembayaran page's
+  // Buat Pembayaran picks from them, each-payment-tab-splits-by-status).
+  bool owed_only = 6;
 }
 
 enum LiabilityPositionListDataType {
   LIABILITY_POSITION_LIST_DATA_TYPE_UNSPECIFIED = 0;
   LIABILITY_POSITION_LIST_DATA_TYPE_GENERAL = 1;
   LIABILITY_POSITION_LIST_DATA_TYPE_POSITION = 2;
+  // THE PAYMENTS STILL WAITING ON EACH PAIR OF THE PAGE, both ways (LiabilityPairWaiting) — the team page's two cards
+  // (the-team-page-links-its-payments-to-pembayaran). Only a read that shows them asks: it costs one more query, bounded
+  // by the page's counterparties.
+  LIABILITY_POSITION_LIST_DATA_TYPE_WAITING = 3;
+}
+
+// THE PAYMENTS STILL WAITING ON ONE PAIR, BOTH WAYS — recorded and not yet accepted, rejected or cancelled. The team
+// page's two cards read it (the-team-page-links-its-payments-to-pembayaran): *Pembayaran saya menunggu* and *Menunggu
+// persetujuan Anda*, each a count and a total, summed by the SERVER over every waiting payment of the pair — never a
+// sum of a loaded page.
+message LiabilityPairWaiting {
+  // The other team of the pair — the key.
+  uint64 counterparty_id = 1;
+  // THIS team's payments to the counterparty, waiting for the counterparty to accept or reject them.
+  uint32 mine_count = 2;
+  // Their total, exact (the-backend-never-rounds-money).
+  double mine_amount = 3;
+  // The counterparty's payments to THIS team, waiting for this team's accept — the pair's `awaiting_confirmation`.
+  uint32 theirs_count = 4;
+  // Their total, exact.
+  double theirs_amount = 5;
 }
 
 enum LiabilityPositionSort {
@@ -443,10 +475,16 @@ message LiabilityPositionMapItem {
   map<uint64, LiabilityPosition> map_data = 1;
 }
 
+// The WAITING slice, keyed by counterparty_id — every pair of the page, one with nothing waiting at zeros.
+message LiabilityPairWaitingMapItem {
+  map<uint64, LiabilityPairWaiting> map_data = 1;
+}
+
 message LiabilityPositionListResponseItem {
   oneof d {
     warehouse.common.v1.GeneralMapItem general = 1;
     LiabilityPositionMapItem position = 2;
+    LiabilityPairWaitingMapItem waiting = 3;
   }
 }
 
@@ -677,6 +715,52 @@ message LiabilityDailyResponse {
   LiabilityDailyTotals totals = 2;
 }
 
+// ── The positions AS OF A DAY (#450) ─────────────────────────────────────────────────────────────
+//
+// The financial report's Neraca stands at a period's LAST day, and LiabilityPositionList answers only NOW (its tiles
+// read `liability_balances`, the running projection). This read answers the same two tiles for the END of a past
+// Jakarta day, from the ledger itself: per counterparty, the `balance_after` of the pair's LAST leg posted on or before
+// that day (LiabilityLog.balance_after — the balance that leg left, read in posting order), then the tiles' own sums.
+//
+// ⚠ THE SAME SUMS AS THE LIST'S TILES, by the same code (`summarizePositions`' totals): a day at or after the last leg
+// reads exactly what LiabilityPositionList's `total_receivable` / `total_payable` read now. A pair with no leg by that
+// day is absent (it owed nothing yet); a pair squared by then counts 0.
+//
+// Not paginated: two numbers, whatever the ledger's length.
+message LiabilityPositionAsOfRequest {
+  // Read: LiabilityDaily's roles — the same people who read the team's positions and its ledger.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
+    ]
+  };
+
+  // The team whose positions these are, and the SCOPE.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE DAY, YYYY-MM-DD, a JAKARTA day (the-liability-day-is-the-jakarta-day): the positions at its END — every leg
+  // posted before the next Jakarta midnight counts, the day's own included. A day not yet over reads the ledger as it
+  // stands.
+  string day = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message LiabilityPositionAsOfResponse {
+  // Σ of every POSITIVE pair balance at the day's end — what the other teams owed this team. As
+  // LiabilityPositionListResponse.total_receivable.
+  double total_receivable = 1;
+  // Σ of every NEGATIVE pair balance at the day's end, AS A POSITIVE MAGNITUDE — what this team owed. As
+  // LiabilityPositionListResponse.total_payable.
+  double total_payable = 2;
+}
+
 // ── The DEBTOR's side of a limit ─────────────────────────────────────────────────────────────────
 //
 // the-debtor-sees-the-limits-set-on-it: a limit that can stop your orders is not kept from you. Every
@@ -880,6 +964,26 @@ message LiabilityPayment {
   // role in (an-override-is-stamped-in-every-service). The payments table names the person with the shared
   // "by Root team" badge beside them (the-team-balance-recorded-by-is-accepted).
   bool recorded_is_override = 15;
+
+  // WHO DECIDED THE CLAIM, AND WHEN — every decision: the creditor accepting or rejecting it, the payer cancelling it
+  // (a-payment-opens-in-a-popup: the popup's history names who decided and when). The STATUS says which act it was.
+  // 0 / 0 while the payment waits, and on a payment rejected or cancelled before the stamp existed (liability_service
+  // migration 00016) — its outcome is known, who and when were never recorded, so they are not guessed.
+  //
+  // ⚠ `confirmed_by` / `confirmed_at_unix` STAY THE ACCEPTANCE'S ALONE: an accept fills both pairs, a refusal or a
+  // take-back only this one — so "when was it agreed" never counts a refusal as an agreement.
+  uint64 decided_by = 16;
+  int64 decided_at_unix = 17;
+  // `decided_by` WAS AN OVERRIDE — Root or the System Administrator deciding inside a team they hold no role in, as
+  // `recorded_is_override` says of the record.
+  bool decided_is_override = 18;
+
+  // *Paid from* BY NAME AND NUMBER — the payer's account `from_account_id` names, read from financial_account_service
+  // by LiabilityPaymentList (a-payment-opens-in-a-popup); the write RPCs' answers leave them empty. The creditor cannot
+  // read the payer's accounts itself, so the payment carries them. Empty when `from_account_id` is 0, or the account is
+  // not found.
+  string from_account_name = 19;
+  string from_account_number = 20;
 }
 
 message LiabilityPaymentRecordRequest {
@@ -1050,6 +1154,11 @@ message LiabilityPaymentListFilter {
   // WHICH SIDE this team was on — the pair page's My payments and Their payments tabs, each its own page. They were
   // one read cut in the browser, so a tab showed only the part of a 50-row page its side happened to fill.
   LiabilityPaymentSide side = 5 [(buf.validate.field).enum.defined_only = true];
+
+  // ONE STATUS — the Pembayaran page's status tabs (each-payment-tab-splits-by-status): Semua is UNSPECIFIED (every
+  // status, the waiting ones included), Menunggu RECORDED, Diterima CONFIRMED, Ditolak REJECTED, Dibatalkan CANCELLED.
+  // Applied before the page, so each tab is the server's own page and count.
+  LiabilityPaymentStatus status = 6 [(buf.validate.field).enum.defined_only = true];
 }
 
 // Which side of a payment the asking team (`team_id`) was on.

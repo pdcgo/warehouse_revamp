@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, CloseButton, Dialog, Flex, HStack, Icon, Portal, Separator, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Button, CloseButton, Dialog, Drawer, Flex, HStack, Icon, Portal, Separator, Stack, Table, Text } from "@chakra-ui/react";
 import { CircleCheck } from "lucide-react";
 
 import type { RestockRequest, RestockRequestItem } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -25,6 +25,8 @@ import { type LineCorrectionView, lineCorrection } from "../../../features/recei
 import { missingMark } from "../../../features/receivedCount/marks";
 import { useRestockActors } from "../../../features/restock/queries";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
+import { CountPill, ProblemNoteCard } from "../../../features/inventory/LineOutcome";
+import { IconHint } from "../../../components/feedback/IconHint";
 
 export interface ProductsPanelProps {
   request: RestockRequest;
@@ -86,7 +88,7 @@ export function ProductsPanel({ request, teamId, brokenPhotos }: ProductsPanelPr
   return (
         <Stack gap="card" minW="0">
           {/* What the box is, in five cards — as the warehouse's page (the-restock-page-leads-with-the-box). */}
-          <BoxStats request={request} />
+          <BoxStats request={request} small={isMobile} />
 
           {isMobile ? (
             <Stack gap="3" data-testid="restock-detail-items">
@@ -155,6 +157,8 @@ export function ProductsPanel({ request, teamId, brokenPhotos }: ProductsPanelPr
                             defaultImageThumbnailUrl: cover?.defaultImageThumbnailUrl,
                           }}
                           action={item.note ? <LineNoteIcon note={item.note} productId={item.productId} /> : undefined}
+                          // The SKU copies on a click (a-sku-copies-on-a-click).
+                          productCodeCopyable
                         />
                       </Table.Cell>
                       <Table.Cell minW="48">
@@ -207,6 +211,7 @@ function AdjustmentCell({
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
+  const isMobile = useIsMobile();
 
   if (!counted) {
     return (
@@ -222,47 +227,59 @@ function AdjustmentCell({
   // The door's own Kurang — the correction's units are their own badge.
   const doorMissing = missing - (correction?.netOut ?? 0n);
 
+  const trigger = (
+    <Button
+      variant="plain"
+      size="xs"
+      h="auto"
+      px="0"
+      fontWeight="normal"
+      aria-label={t("restock.detail.adjustmentOpen", { name: item.name })}
+      data-testid={`restock-detail-adjustment-${pid}`}
+    >
+      {asOrdered ? (
+        <HStack gap="1" color="success.fg">
+          <Icon as={CircleCheck} boxSize="4" />
+          {t("restock.detail.asOrdered")}
+        </HStack>
+      ) : (
+        <HStack gap="1.5" wrap="wrap">
+          <Text as="span" textDecoration="underline" textDecorationStyle="dotted">
+            {t("restock.detail.goodShort", { count: goodQuantity(item).toString() })}
+          </Text>
+          {broken > 0n && (
+            <Badge colorPalette="error" size="sm">
+              {t("restock.problem.broken")} {broken.toString()}
+            </Badge>
+          )}
+          {doorMissing > 0n && (
+            <Badge colorPalette="warning" size="sm">
+              {t("restock.problem.missing")} {doorMissing.toString()}
+            </Badge>
+          )}
+          {correction && (
+            <Badge colorPalette="warning" variant="outline" size="sm" data-testid={`restock-detail-correction-badge-${pid}`}>
+              {t("receivedCount.badge", { count: signed(correction.netOut) })}
+            </Badge>
+          )}
+        </HStack>
+      )}
+    </Button>
+  );
+
+  // ON A PHONE, A DRAWER FROM THE BOTTOM (owner, 2026-12-21, a-phones-restock-acts-are-drawers).
+  if (isMobile) {
+    return (
+      <Drawer.Root placement="bottom" lazyMount unmountOnExit>
+        <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>
+        <AdjustmentDialog item={item} photo={photo} correction={correction} sheet />
+      </Drawer.Root>
+    );
+  }
+
   return (
     <Dialog.Root size="sm" lazyMount unmountOnExit>
-      <Dialog.Trigger asChild>
-        <Button
-          variant="plain"
-          size="xs"
-          h="auto"
-          px="0"
-          fontWeight="normal"
-          aria-label={t("restock.detail.adjustmentOpen", { name: item.name })}
-          data-testid={`restock-detail-adjustment-${pid}`}
-        >
-          {asOrdered ? (
-            <HStack gap="1" color="success.fg">
-              <Icon as={CircleCheck} boxSize="4" />
-              {t("restock.detail.asOrdered")}
-            </HStack>
-          ) : (
-            <HStack gap="1.5" wrap="wrap">
-              <Text as="span" textDecoration="underline" textDecorationStyle="dotted">
-                {t("restock.detail.goodShort", { count: goodQuantity(item).toString() })}
-              </Text>
-              {broken > 0n && (
-                <Badge colorPalette="error" size="sm">
-                  {t("restock.problem.broken")} {broken.toString()}
-                </Badge>
-              )}
-              {doorMissing > 0n && (
-                <Badge colorPalette="warning" size="sm">
-                  {t("restock.problem.missing")} {doorMissing.toString()}
-                </Badge>
-              )}
-              {correction && (
-                <Badge colorPalette="warning" variant="outline" size="sm" data-testid={`restock-detail-correction-badge-${pid}`}>
-                  {t("receivedCount.badge", { count: signed(correction.netOut) })}
-                </Badge>
-              )}
-            </HStack>
-          )}
-        </Button>
-      </Dialog.Trigger>
+      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <AdjustmentDialog item={item} photo={photo} correction={correction} />
     </Dialog.Root>
   );
@@ -274,11 +291,14 @@ function AdjustmentDialog({
   item,
   photo,
   correction,
+  sheet = false,
 }: {
   item: RestockRequestItem;
   /** The broken units' photo link — "" when none was kept. */
   photo: string;
   correction?: LineCorrectionView;
+  /** Inside a Drawer.Root — a phone's bottom sheet. */
+  sheet?: boolean;
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
@@ -335,40 +355,68 @@ function AdjustmentDialog({
     );
   };
 
+  const subtitle = (
+    <Text fontSize="sm" color="fg.muted" truncate>
+      {item.name} · {item.productCode}
+    </Text>
+  );
+  const body = (
+    <Stack gap="2" fontSize="sm">
+      {row(t("restock.detail.ordered"), item.count.toString(), `restock-detail-ordered-${pid}`)}
+      {row(
+        t("restock.detail.received"),
+        correction
+          ? `${item.receivedCount} (${t("receivedCount.was", { count: correction.was.toString() })})`
+          : item.receivedCount.toString(),
+        `restock-detail-received-${pid}`,
+      )}
+      {row(t("restock.detail.good"), goodQuantity(item).toString(), `restock-detail-good-${pid}`, true)}
+      <Separator />
+      {problem(RestockProblemType.BROKEN, t("restock.problem.broken"), `restock-detail-broken-${pid}`)}
+      {problem(RestockProblemType.MISSING, t("restock.problem.missing"), `restock-detail-missing-${pid}`)}
+      {correction && <CorrectionRows correction={correction} testId={`restock-detail-correction-${pid}`} />}
+    </Stack>
+  );
+  // A page may open from the row — no click in here reaches it.
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+  if (sheet) {
+    return (
+      <Portal>
+        <Drawer.Backdrop onClick={stop} />
+        <Drawer.Positioner onClick={stop}>
+          <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid={`restock-detail-adjustment-${pid}-dialog`}>
+            <Drawer.Header>
+              <Stack gap="0.5" minW="0">
+                <Drawer.Title>{t("restock.detail.adjustment")}</Drawer.Title>
+                {subtitle}
+              </Stack>
+            </Drawer.Header>
+            <Drawer.CloseTrigger asChild>
+              <CloseButton size="sm" />
+            </Drawer.CloseTrigger>
+            <Drawer.Body pb="6">{body}</Drawer.Body>
+          </Drawer.Content>
+        </Drawer.Positioner>
+      </Portal>
+    );
+  }
+
   return (
     <Portal>
-      {/* A page may open from the row — no click in here reaches it. */}
-      <Dialog.Backdrop onClick={(e) => e.stopPropagation()} />
-      <Dialog.Positioner onClick={(e) => e.stopPropagation()}>
+      <Dialog.Backdrop onClick={stop} />
+      <Dialog.Positioner onClick={stop}>
         <Dialog.Content data-testid={`restock-detail-adjustment-${pid}-dialog`}>
           <Dialog.Header>
             <Stack gap="0.5" minW="0">
               <Dialog.Title>{t("restock.detail.adjustment")}</Dialog.Title>
-              <Text fontSize="sm" color="fg.muted" truncate>
-                {item.name} · {item.productCode}
-              </Text>
+              {subtitle}
             </Stack>
           </Dialog.Header>
           <Dialog.CloseTrigger asChild>
             <CloseButton size="sm" />
           </Dialog.CloseTrigger>
-          <Dialog.Body pb="6">
-            <Stack gap="2" fontSize="sm">
-              {row(t("restock.detail.ordered"), item.count.toString(), `restock-detail-ordered-${pid}`)}
-              {row(
-                t("restock.detail.received"),
-                correction
-                  ? `${item.receivedCount} (${t("receivedCount.was", { count: correction.was.toString() })})`
-                  : item.receivedCount.toString(),
-                `restock-detail-received-${pid}`,
-              )}
-              {row(t("restock.detail.good"), goodQuantity(item).toString(), `restock-detail-good-${pid}`, true)}
-              <Separator />
-              {problem(RestockProblemType.BROKEN, t("restock.problem.broken"), `restock-detail-broken-${pid}`)}
-              {problem(RestockProblemType.MISSING, t("restock.problem.missing"), `restock-detail-missing-${pid}`)}
-              {correction && <CorrectionRows correction={correction} testId={`restock-detail-correction-${pid}`} />}
-            </Stack>
-          </Dialog.Body>
+          <Dialog.Body pb="6">{body}</Dialog.Body>
         </Dialog.Content>
       </Dialog.Positioner>
     </Portal>
@@ -376,9 +424,11 @@ function AdjustmentDialog({
 }
 
 
-// ONE LINE ON A PHONE (a-phone-reads-each-line-as-a-block) — the product at full width, where it was bought, the
-// arithmetic as a line, then what the box held and what went wrong, each a line of its own; its note, when it has one,
-// in words. Nothing is clamped into a narrow column.
+// ONE LINE ON A PHONE (a-phone-reads-each-line-as-a-block) — DRAWN AS THE WAREHOUSE'S (owner, 2026-12-21): the product at
+// full width, where it was bought and the arithmetic (this team's purchase), then the counts as pills — *Dipesan (10)*
+// *Datang (9)* *Baik (7)*, grey and green (a-phones-counts-are-pills) — the line's note in words, and what went wrong as
+// the warehouse's note cards: the broken units' photo, the warehouse's note, *Rusak (2)* / *Kurang (1)* and what it cost
+// (a-lines-problems-are-a-note-row-under-it). Nothing is clamped into a narrow column.
 function LineBlock({
   item,
   counted,
@@ -397,33 +447,43 @@ function LineBlock({
   correction?: LineCorrectionView;
 }) {
   const { t } = useTranslation();
-  const broken = brokenQuantity(item);
-  const missing = missingQuantity(item);
   const pid = item.productId;
 
-  const problem = (type: RestockProblemType, count: bigint, label: string, testId: string) => {
-    const corrected = type === RestockProblemType.MISSING ? correction : undefined;
+  const problem = (type: RestockProblemType) => {
+    const broken = type === RestockProblemType.BROKEN;
+    const count = broken ? brokenQuantity(item) : missingQuantity(item);
+    const corrected = broken ? undefined : correction;
     if (count === 0n && !corrected) return null;
-    const note = problemNotes(item, type);
+    const testId = `restock-detail-${broken ? "broken" : "missing"}-${pid}`;
+    const value = problemValue(item, type);
 
     return (
-      <Text fontSize="sm" color="error.fg" data-testid={testId}>
-        <Span fontWeight="semibold" data-testid={`${testId}-count`}>
-          {label} {corrected ? missingMark(t, count, corrected.netOut) : count.toString()}
-        </Span>
-        <Span color="fg.muted" data-testid={`${testId}-value`}>
-          {" · "}
-          {formatRupiahNumber(problemValue(item, type))}
-        </Span>
-        {note && (
-          <Span color="fg.muted" data-testid={`${testId}-note`}>
-            {" · "}
-            {note}
-          </Span>
-        )}
-      </Text>
+      <ProblemNoteCard
+        kind={broken ? "broken" : "missing"}
+        figure={corrected ? missingMark(t, count, corrected.netOut) : count}
+        note={problemNotes(item, type)}
+        photo={
+          broken
+            ? photo && (
+                <PhotoView
+                  url={photo}
+                  title={t("restock.detail.brokenPhoto.title")}
+                  alt={t("restock.detail.brokenPhoto.alt", { name: item.name })}
+                  subject={item.name}
+                  testId={`restock-detail-broken-photo-${pid}`}
+                />
+              )
+            : null
+        }
+        worth={value > 0 && <LossBadge type={type} value={value} testId={`${testId}-value`} />}
+        phone
+        testId={testId}
+      />
     );
   };
+
+  const broken = problem(RestockProblemType.BROKEN);
+  const missing = problem(RestockProblemType.MISSING);
 
   return (
     <Stack gap="2" borderWidth="1px" borderRadius="md" p="3" data-testid={`restock-detail-item-${pid}`}>
@@ -435,6 +495,7 @@ function LineBlock({
           defaultImageUrl: cover?.defaultImageUrl,
           defaultImageThumbnailUrl: cover?.defaultImageThumbnailUrl,
         }}
+        productCodeCopyable
       />
       {supplier}
       {/* The arithmetic: how many at what, and what the line came to. */}
@@ -446,41 +507,66 @@ function LineBlock({
           {formatRupiahNumber(lineTotal(item))}
         </Text>
       </Flex>
-      {counted && (
-        <Text fontSize="sm" color="fg.muted">
-          {t("restock.detail.received")}{" "}
-          <Span color="fg" fontWeight={item.receivedCount !== item.count ? "semibold" : undefined} data-testid={`restock-detail-received-${pid}`}>
-            {item.receivedCount.toString()}
-          </Span>
-          {correction && (
-            <Span color="fg.muted" data-testid={`restock-detail-received-${pid}-was`}>
-              {" "}({t("receivedCount.was", { count: correction.was.toString() })})
-            </Span>
-          )}
-          {" · "}
-          {t("restock.detail.good")}{" "}
-          <Span color="fg" data-testid={`restock-detail-good-${pid}`}>
-            {goodQuantity(item).toString()}
-          </Span>
+      {/* How many were ordered, came and were good — as the warehouse's block. */}
+      <Flex gap="1.5" wrap="wrap" data-testid={`restock-detail-counts-${pid}`}>
+        <CountPill
+          label={t("restock.detail.ordered")}
+          figure={item.count}
+          palette="gray"
+          testId={`restock-detail-ordered-${pid}-pill`}
+          figureTestId={`restock-detail-ordered-${pid}`}
+        />
+        {counted && (
+          <>
+            <CountPill
+              label={t("restock.detail.received")}
+              figure={item.receivedCount}
+              palette="gray"
+              testId={`restock-detail-received-${pid}-pill`}
+              figureTestId={`restock-detail-received-${pid}`}
+            />
+            <CountPill
+              label={t("restock.detail.good")}
+              figure={goodQuantity(item)}
+              palette="success"
+              testId={`restock-detail-good-${pid}-pill`}
+              figureTestId={`restock-detail-good-${pid}`}
+            />
+          </>
+        )}
+      </Flex>
+      {counted && correction && (
+        <Text fontSize="xs" color="fg.muted" data-testid={`restock-detail-received-${pid}-was`}>
+          {t("restock.detail.received")} {t("receivedCount.was", { count: correction.was.toString() })}
         </Text>
       )}
-      {problem(RestockProblemType.BROKEN, broken, t("restock.problem.broken"), `restock-detail-broken-${pid}`)}
-      {photo && (
-        <PhotoView
-          url={photo}
-          title={t("restock.detail.brokenPhoto.title")}
-          alt={t("restock.detail.brokenPhoto.alt", { name: item.name })}
-          subject={item.name}
-          testId={`restock-detail-broken-photo-${pid}`}
-        />
-      )}
-      {problem(RestockProblemType.MISSING, missing, t("restock.problem.missing"), `restock-detail-missing-${pid}`)}
       {item.note && (
-        <Text fontSize="sm" color="fg.muted" data-testid={`restock-detail-line-note-${pid}`}>
+        <Text fontSize="xs" color="fg.muted" data-testid={`restock-detail-line-note-${pid}`}>
           {t("restock.detail.lineNote", { note: item.note })}
         </Text>
       )}
+      {(broken || missing) && (
+        <Flex gap="2" wrap="wrap" data-testid={`restock-detail-problem-notes-${pid}`}>
+          {broken}
+          {missing}
+        </Flex>
+      )}
     </Stack>
+  );
+}
+
+// WHAT A PROBLEM COST, IN A GREY BADGE — *−Rp 132.333* alone, its words on hover, as the warehouse's block and Terima draw it
+// (the-line-outcomes-are-pills-and-the-loss-a-grey-badge).
+function LossBadge({ type, value, testId }: { type: RestockProblemType; value: number; testId: string }) {
+  const { t } = useTranslation();
+  const hint = type === RestockProblemType.BROKEN ? "restock.accept.lossBroken" : "restock.accept.lossMissing";
+
+  return (
+    <IconHint hint={t(hint, { value: formatRupiahNumber(value) })} testId={`${testId}-hint`}>
+      <Badge colorPalette="gray" variant="subtle" tabIndex={0} whiteSpace="nowrap" flexShrink={0} data-testid={testId}>
+        {formatRupiahNumber(-value)}
+      </Badge>
+    </IconHint>
   );
 }
 

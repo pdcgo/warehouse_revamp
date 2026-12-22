@@ -3,8 +3,20 @@ import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Button, Field, HStack, Icon, RadioGroup, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
-import { Ban, NotebookText, PackageX, Pencil, PencilLine, Tag } from "lucide-react";
+import { Alert, Box, Button, Field, Flex, HStack, Icon, RadioCard, SimpleGrid, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
+import {
+  ArrowRight,
+  Ban,
+  CircleCheck,
+  HandCoins,
+  Hourglass,
+  NotebookText,
+  PackageX,
+  Pencil,
+  PencilLine,
+  Tag,
+  TriangleAlert,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -16,10 +28,13 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { formatRupiahNumber } from "../../lib/money";
 import { CompactActions } from "../../components/chrome/CompactActions";
-import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { FootActions } from "../../components/chrome/FootActions";
+import { RowMenu, RowMenuButton, RowMenuDots, RowMenuSheet } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { fromHere } from "../../lib/cameFrom";
 import { RestockNotesDialog } from "./RestockNotesDialog";
+import { RestockIdentityCard } from "./RestockIdentityCard";
+import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 
 // WHAT THE SELLING TEAM MAY DO TO ITS RESTOCK, BY STATUS — the one matrix both the selling list's row menu and the
 // selling detail's header read (the-warehouse-signs-and-accepts-the-team-does-the-rest):
@@ -135,9 +150,11 @@ export interface SellingRestockActionsProps {
   /**
    * `buttons` — each action a labelled button (a desktop header, where there is room to name them). `compact` — a phone
    * header's: each action its icon, past two all of them in one ⋯ (a-phone-header-action-is-an-icon). A list row draws
-   * its menu with `SellingRestockRowMenu` / `SellingRestockRowDots`.
+   * its menu with `SellingRestockRowMenu` / `SellingRestockRowDots`. `foot` — a phone page's: the main act (the edit) a big button at the foot
+   * of the screen, a second its icon, the rest behind ⋯ in a drawer (FootActions,
+   * a-phone-pages-main-act-is-the-big-button-at-the-foot).
    */
-  variant: "buttons" | "compact";
+  variant: "buttons" | "compact" | "foot";
   /** Appended to every test id — a second copy of the same actions (a sticky title bar) passes `-sticky`. */
   idSuffix?: string;
   /** Offer Catatan, in every status (the-list-opens-the-notes-in-a-dialog). */
@@ -161,7 +178,23 @@ export function SellingRestockActions({
 
   return (
     <>
-      {variant === "compact" ? (
+      {variant === "foot" ? (
+        <FootActions
+          menuLabel={t("restock.actions.menu")}
+          menuTestId={`restock-actions-${id}${idSuffix}`}
+          testId="restock-detail-foot"
+          actions={actions.map((action) => ({
+            id: action,
+            label: t(LOOK[action].labelKey),
+            icon: LOOK[action].icon,
+            danger: LOOK[action].danger,
+            // The edit leads: it is what the team comes back to its restock to do.
+            primary: action === "edit" || action === "editLines",
+            testId: `restock-action-${LOOK[action].slug}-${id}${idSuffix}`,
+            onClick: () => run(action),
+          }))}
+        />
+      ) : variant === "compact" ? (
         <CompactActions
           menuLabel={t("restock.actions.menu")}
           menuTestId={`restock-actions-${id}${idSuffix}`}
@@ -277,6 +310,36 @@ export function SellingRestockRowDots({
   );
 }
 
+/**
+ * A PHONE BLOCK HELD (owner, 2026-12-21, a-phone-restock-card-opens-its-acts-when-held): the block draws no ⋯ — a tap opens
+ * the restock, a HOLD opens these items as a bottom sheet (`restock-menu-<id>`, the ⋯'s sheet). Mount it BESIDE the block:
+ * the sheet and the dialogs behind its items are portalled, and a click in them must not reach the block's own tap.
+ */
+export function SellingRestockRowSheet({
+  request,
+  teamId,
+  onTags,
+  open,
+  onOpenChange,
+}: {
+  request: RestockRequest;
+  teamId: bigint;
+  onTags?: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { title, items, dialogs } = useRowItems(request, teamId, onTags);
+
+  return (
+    <>
+      <RowMenuSheet title={title} items={items} open={open} onOpenChange={onOpenChange} menuTestId={`restock-menu-${request.id}`} />
+      <chakra.span display="contents" onClick={stop}>
+        {dialogs}
+      </chakra.span>
+    </>
+  );
+}
+
 // CANCEL — and it ASKS whether the money came back (a-restock-names-its-paying-account). Yes refunds the paying
 // account; no posts nothing. There is no default: either answer moves money differently, so the confirm waits.
 //
@@ -310,41 +373,44 @@ function CancelRestockDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("restock.cancel.title", { id: request.id.toString() })}
-      message={t("restock.cancel.message")}
       confirmLabel={t("restock.cancel.confirm")}
       dismissLabel={t("restock.cancel.keep")}
+      // A phone's acts open from the bottom (owner, 2026-12-21, a-phones-restock-acts-are-drawers).
+      sheetOnPhone
       confirmDisabled={answer === ""}
       onConfirm={confirm}
     >
-      <Field.Root required>
-        <Field.Label>
-          <HStack gap="1.5">
-            {t("restock.cancel.moneyQuestion")}
-            <Field.RequiredIndicator />
-          </HStack>
-        </Field.Label>
-        <RadioGroup.Root
-          value={answer}
-          onValueChange={(e) => setAnswer((e.value ?? "") as "yes" | "no")}
-          data-testid="restock-cancel-money"
-        >
-          <Stack gap="2" pt="1">
-            <RadioGroup.Item value="yes" data-testid="restock-cancel-money-yes">
-              <RadioGroup.ItemHiddenInput />
-              <RadioGroup.ItemIndicator />
-              <RadioGroup.ItemText>{t("restock.cancel.moneyYes")}</RadioGroup.ItemText>
-            </RadioGroup.Item>
-            <RadioGroup.Item value="no" data-testid="restock-cancel-money-no">
-              <RadioGroup.ItemHiddenInput />
-              <RadioGroup.ItemIndicator />
-              <RadioGroup.ItemText>{t("restock.cancel.moneyNo")}</RadioGroup.ItemText>
-            </RadioGroup.Item>
-          </Stack>
-        </RadioGroup.Root>
-        <Field.HelperText>
-          {t("restock.cancel.moneyHint", { amount: formatRupiahNumber(committedValue(request)) })}
-        </Field.HelperText>
-      </Field.Root>
+      <Stack gap="field">
+        <RestockIdentityCard request={request} testId="restock-cancel-identity" />
+        {/* A CANCEL CANNOT BE UNDONE — said as a warning on a grey ground under the restock's card, as Tandai Tiba's
+            check-first (owner, 2026-12-21, a-restock-cancel-warns-it-cannot-be-undone). */}
+        <Alert.Root status="warning" bg="bg.muted" color="fg" data-testid="restock-cancel-warning">
+          <Alert.Indicator color="warning.fg">
+            <Icon as={TriangleAlert} />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title fontWeight="bold">{t("restock.cancel.warnTitle")}</Alert.Title>
+            <Alert.Description color="fg.muted">{t("restock.cancel.warnLine")}</Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
+        {/* The money first, then what the status becomes (owner, 2026-12-21). */}
+        <Field.Root required>
+          <Field.Label>
+            <HStack gap="1.5">
+              {t("restock.cancel.moneyQuestion")}
+              <Field.RequiredIndicator />
+            </HStack>
+          </Field.Label>
+          <Text fontSize="xs" color="fg.muted" data-testid="restock-cancel-money-pick">
+            {t("restock.cancel.moneyPick")}
+          </Text>
+          <MoneyChoice answer={answer} onAnswer={setAnswer} />
+          <Field.HelperText>
+            {t("restock.cancel.moneyHint", { amount: formatRupiahNumber(committedValue(request)) })}
+          </Field.HelperText>
+        </Field.Root>
+        <StatusChange from={request.status} to={RestockRequestStatus.CANCELLED} testId="restock-cancel-status" />
+      </Stack>
     </ConfirmDialog>
   );
 }
@@ -382,26 +448,113 @@ function MarkLostDialog({
       message={t("restock.lost.message")}
       confirmLabel={t("restock.lost.confirm")}
       dismissLabel={t("restock.lost.keep")}
+      sheetOnPhone
       onConfirm={confirm}
     >
-      <Field.Root>
-        <Field.Label>
-          <HStack gap="1.5">
-            {t("restock.lost.reason")}
-          </HStack>
-        </Field.Label>
-        <Textarea
-          value={description}
-          maxLength={200}
-          rows={2}
-          placeholder={t("restock.lost.reasonPlaceholder")}
-          data-testid="restock-lost-reason"
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <Field.HelperText>
-          <Text as="span">{t("restock.lost.reasonHint")}</Text>
-        </Field.HelperText>
-      </Field.Root>
+      <Stack gap="field">
+        <RestockIdentityCard request={request} testId="restock-lost-identity" />
+        <StatusChange from={request.status} to={RestockRequestStatus.LOST} testId="restock-lost-status" />
+        <Field.Root>
+          <Field.Label>
+            <HStack gap="1.5">
+              {t("restock.lost.reason")}
+            </HStack>
+          </Field.Label>
+          <Textarea
+            value={description}
+            maxLength={200}
+            rows={2}
+            placeholder={t("restock.lost.reasonPlaceholder")}
+            data-testid="restock-lost-reason"
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <Field.HelperText>
+            <Text as="span">{t("restock.lost.reasonHint")}</Text>
+          </Field.HelperText>
+        </Field.Root>
+      </Stack>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * WHAT THE ACT DOES TO THE STATUS — *Status berubah*, the restock's badge now → the badge it will have (owner, 2026-12-21,
+ * a-status-move-says-from-what-to-what). Tandai Hilang and Batalkan Restok draw it under the restock's identity card.
+ */
+function StatusChange({ from, to, testId }: { from: RestockRequestStatus; to: RestockRequestStatus; testId: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <Stack gap="1.5" fontSize="sm" data-testid={testId}>
+      <Text fontWeight="bold">{t("restock.lost.statusChange")}</Text>
+      <Flex align="center" gap="2" wrap="wrap">
+        <Box display="inline-flex" data-testid={`${testId}-from`}>
+          <RestockStatusBadge status={from} />
+        </Box>
+        <Icon as={ArrowRight} boxSize="4" color="fg.muted" />
+        <Box display="inline-flex" data-testid={`${testId}-to`}>
+          <RestockStatusBadge status={to} />
+        </Box>
+      </Flex>
+    </Stack>
+  );
+}
+
+/**
+ * DID THE MONEY COME BACK — two cards side by side, as Tandai Tiba's Tanpa / Ada Ongkir COD
+ * (the-tandai-tiba-cod-choice-is-two-cards): each its icon over its label, the picked one in the main tone with a ✓ at its
+ * top-right. Nothing is picked at first — either answer moves money differently, so the confirm waits for one.
+ */
+function MoneyChoice({ answer, onAnswer }: { answer: "" | "yes" | "no"; onAnswer: (answer: "yes" | "no") => void }) {
+  const { t } = useTranslation();
+  const options = [
+    { value: "yes", icon: HandCoins, label: t("restock.cancel.moneyYesShort"), testId: "restock-cancel-money-yes" },
+    { value: "no", icon: Hourglass, label: t("restock.cancel.moneyNoShort"), testId: "restock-cancel-money-no" },
+  ] as const;
+
+  return (
+    <RadioCard.Root
+      value={answer || null}
+      onValueChange={(e) => e.value && onAnswer(e.value as "yes" | "no")}
+      aria-label={t("restock.cancel.moneyQuestion")}
+      w="full"
+      pt="1"
+      data-testid="restock-cancel-money"
+    >
+      <SimpleGrid columns={2} gap="3">
+        {options.map((option) => {
+          const picked = option.value === answer;
+
+          return (
+            <RadioCard.Item
+              key={option.value}
+              value={option.value}
+              // A card that is picked by a click says so under the pointer (owner, 2026-12-21).
+              cursor="pointer"
+              _checked={{ bg: "colorPalette.subtle" }}
+              data-testid={option.testId}
+            >
+              <RadioCard.ItemHiddenInput />
+              <RadioCard.ItemControl alignItems="flex-start" gap="2">
+                <Stack gap="2" flex="1" minW="0">
+                  <Icon as={option.icon} boxSize="5" color={picked ? "colorPalette.fg" : "fg.muted"} />
+                  <RadioCard.ItemText fontWeight="bold">{option.label}</RadioCard.ItemText>
+                </Stack>
+                {picked && (
+                  <Icon
+                    as={CircleCheck}
+                    boxSize="5"
+                    flexShrink={0}
+                    color="colorPalette.contrast"
+                    fill="colorPalette.solid"
+                    data-testid={`${option.testId}-check`}
+                  />
+                )}
+              </RadioCard.ItemControl>
+            </RadioCard.Item>
+          );
+        })}
+      </SimpleGrid>
+    </RadioCard.Root>
   );
 }

@@ -8,6 +8,7 @@ import { pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../components/c
 import { PHONE, SELLING_META, sellingAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 
 // KIRIM PAKET — the selling team's list of its custom shipments (docs/business/custom_shipments/context_decision.md,
 // the-custom-shipments-prototype-is-accepted), live: CustomShipmentList through the stub transport
@@ -257,5 +258,21 @@ export const NewParcelAndARowOpen: Story = {
 
     await userEvent.click(await canvas.findByTestId("open-create-custom-shipment"));
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-form")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "custom-shipment-search",
+      strip: "custom-shipment-filters",
+      word: "pick",
+      reads: [[customShipmentClient, "customShipmentList"]],
+    });
   },
 };

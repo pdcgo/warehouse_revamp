@@ -60,7 +60,8 @@ export const AStallWithNoStore: Story = { args: { supplierId: SINAR.id, supplier
 export const NotConnected: Story = {
   args: { supplierId: 0n, supplierChannelId: 0n },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId("line-supplier")).toHaveTextContent(/not connected/i);
+    // Said as the thing to do, not as a state (owner, 2026-12-21).
+    await expect(within(canvasElement).getByTestId("line-supplier")).toHaveTextContent("Supplier not set");
   },
 };
 

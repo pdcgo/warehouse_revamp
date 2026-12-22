@@ -33,6 +33,10 @@ type LiabilityPoster interface {
 	//
 	// `movementID` is the idempotency anchor: every adjust writes exactly one movement, so a retried
 	// adjust cannot charge twice, and a damage and its later find never collide.
+	//
+	// ⚠ SEVERAL TEAMS IN ONE TRANSACTION (#514): each call holds its pair's balance rows until the commit, so a
+	// caller posting for several owning teams in one transaction posts them by the pair's smaller team id, then the
+	// larger (postCountDebts) — two transactions in opposite orders deadlock otherwise.
 	PostStockDamage(
 		ctx context.Context,
 		tx *gorm.DB,

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { nextFrame } from "../../../components/chrome/rowMenuStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, pickProduct, typeQuantity } from "./kit";
@@ -40,7 +41,7 @@ async function warehouseLanded(canvasElement: HTMLElement) {
 async function fillAllButTheShop(canvasElement: HTMLElement) {
   const canvas = await warehouseLanded(canvasElement);
 
-  await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+  await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
   await pickCourier(canvasElement);
   await pickProduct(canvasElement, products[0]!.id);
   await pickOrderDate(canvasElement);

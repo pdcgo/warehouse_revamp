@@ -60,6 +60,19 @@ export function creditWarning(limit: Rupiah | undefined, debtAmount: Rupiah): {
   };
 }
 
+/**
+ * HOW MUCH OF A REAL CEILING IS USED, in percent — the exact figures (the-backend-never-rounds-money), the ratio cut to
+ * hundredths of a percent for the width of a bar and the words beside it only. The meter and the team page's limit card
+ * read it here, so the two never round apart. Only for a capped limit (`limitStateOf` = "capped").
+ */
+export function creditPercent(limit: Rupiah, debt: Rupiah): number {
+  const cap = rupiahNumber(limit);
+  const debtAmount = rupiahNumber(debt);
+  const owed = debtAmount > 0 ? debtAmount : 0;
+
+  return Math.floor((owed * 10000) / cap) / 100;
+}
+
 interface CreditMeterProps {
   /** undefined = unlimited, 0 = frozen, n = the ceiling. */
   limit: Rupiah | undefined;
@@ -115,8 +128,8 @@ export function CreditMeter({ limit, debt, testId, hideWarningBadge, setBy }: Cr
   const owed = debtAmount > 0 ? debtAmount : 0;
 
   // The exact figures (the-backend-never-rounds-money); the RATIO is cut to hundredths of a percent, for the width
-  // of a bar and the words beside it only.
-  const pct = Math.floor((owed * 10000) / cap) / 100;
+  // of a bar and the words beside it only (creditPercent — the limit card reads the same).
+  const pct = creditPercent(limit!, debt);
   // The two thresholds come from the exported helper, so the meter and any row marking itself beside
   // it can never disagree about what "near" means.
   const { near: warning, over } = creditWarning(limit, owed);

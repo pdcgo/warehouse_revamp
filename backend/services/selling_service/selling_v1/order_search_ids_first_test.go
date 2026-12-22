@@ -301,12 +301,15 @@ func TestOrderSearch_IdsFirstReadsTheSameRowsAsTheScan(t *testing.T) {
 	}
 
 	readers := []uint64{san_auth.RootTeamID, 2, 3, testWarehouse, 902}
+	// The readers of the seller's money, who may sort by it: root and the two sellers. The two warehouses are refused a
+	// money sort (a-warehouse-sees-no-seller-money), so they are compared on the default sort only.
+	sortsByMoney := map[uint64]bool{san_auth.RootTeamID: true, 2: true, 3: true}
 	compared, matched := 0, 0
 
 	for _, team := range readers {
 		for _, filter := range filters {
 			sorts := []*sellingv1.OrderListFilterSort{nil}
-			if filter.GetStatus() == 0 && len(filter.GetStatuses()) == 0 {
+			if filter.GetStatus() == 0 && len(filter.GetStatuses()) == 0 && sortsByMoney[team] {
 				sorts = append(sorts, byTotal)
 			}
 

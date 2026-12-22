@@ -14,6 +14,7 @@ import (
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/document/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
+	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_report/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1"
 	_ "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"

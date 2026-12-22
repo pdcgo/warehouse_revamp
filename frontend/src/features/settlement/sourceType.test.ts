@@ -35,6 +35,7 @@ describe("an extension-synced entry draws Ekstensi and stays imported money", ()
       shopName: "Melati Official",
       teamName: "Toko Melati",
       initialTotal: 0,
+      deductionTotal: 0,
       lastBalance: 0,
       goodsCost: 0,
       entries,

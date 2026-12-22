@@ -4,7 +4,14 @@ import { Box, CloseButton, Dialog, Drawer, Flex, Portal, Stack, Text } from "@ch
 
 import { useIsMobile } from "../../../layouts/shell";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
-import type { OrderSettlement, SettlementType } from "../model";
+import {
+  createDeductionSum,
+  hasLiveCreateDeductions,
+  isEstimate,
+  netReceived,
+  type OrderSettlement,
+  type SettlementType,
+} from "../model";
 
 // HOW THE TRUE MARGIN ADDS UP (owner: *"margin rill kasih opsi untuk mendetailkannya ke modal"*), opened from
 // the "Rincian ›" at the end of its card's label (`the-margin-breakdown-opens-from-rincian`).
@@ -23,13 +30,21 @@ import type { OrderSettlement, SettlementType } from "../model";
 // ⚠ BUILT FROM THE ENTRIES, NOT FROM "harga jual − potongan". Before any payout arrives, the sale less the
 // payouts is money still to come, not a deduction — so the deduction is shown only beside a real payout.
 // A dialog on a desktop, a bottom sheet on a phone: a modal squeezed to 390px reads as a cramped popup.
+//
+// ⚠ THE ORDER'S CREATE DEDUCTIONS ARE THE ESTIMATE, like the sale (an-order-carries-its-marketplace-deductions), so they
+// are no line ABOVE Diterima: the lines there are the money after the sale, and they add up to `netReceived`.
+//
+// THE FOOTER WITH CREATE DEDUCTIONS (#498, ⚠ my default) — the margins then differ by Σ Potongan + Penyesuaian:
+//
+//   Harga jual 100.000 · Estimasi margin 40.000 · Potongan rincian order −12.000 · Penyesuaian 0
+//   Selisih = potongan + penyesuaian −12.000                (Potongan saat cair left out: it would repeat the two)
 
 type Group = { type: SettlementType; total: number; count: number };
 
 function groupsOf(settlement: OrderSettlement): Group[] {
   const byType = new Map<SettlementType, Group>();
   for (const e of settlement.entries) {
-    if (e.settlementType === "initial_total" || e.settlementType === "initial_total_cancel") continue;
+    if (isEstimate(e.settlementType)) continue;
     const g = byType.get(e.settlementType) ?? { type: e.settlementType, total: 0, count: 0 };
     g.total += e.change;
     g.count += 1;
@@ -79,11 +94,16 @@ function Breakdown({ settlement, totalBeli }: { settlement: OrderSettlement; tot
   // Every figure is an exact double (settlement 00010, selling 00042, the-backend-never-rounds-money).
   const beli = totalBeli;
   const sale = settlement.initialTotal;
-  const received = settlement.lastBalance + sale;
+  const received = netReceived(settlement);
   const margin = received - beli;
   const estimated = sale - beli;
   const funded = groups.find((g) => g.type === "fund")?.total ?? 0;
   const pct = sale > 0 ? ((margin * 100) / sale).toFixed(2) : null;
+  // The order's create deductions, live — Σ in the marketplace's sign (−12.000 on Order C) — and the Penyesuaian card's
+  // own figure (`lastBalance`, signed), the two parts of the margins' difference when there are any.
+  const withCreateDeductions = hasLiveCreateDeductions(settlement);
+  const createDeductions = createDeductionSum(settlement);
+  const adjustment = settlement.lastBalance;
 
   return (
     <Stack gap="2" data-testid="margin-breakdown">
@@ -120,19 +140,48 @@ function Breakdown({ settlement, totalBeli }: { settlement: OrderSettlement; tot
       <Stack gap="1" mt="3" pt="3" borderTopWidth="1px" borderColor="border" borderStyle="dashed">
         <Line label={t("orderSettlement.estimate")} value={formatRupiah(sale)} muted />
         <Line label={t("orderSettlement.estimatedMargin")} value={formatRupiah(estimated)} muted />
-        <Line
-          label={t("orderSettlement.breakdown.difference")}
-          value={formatSignedRupiah(margin - estimated)}
-          muted
-          testId="breakdown-difference"
-        />
-        {funded > 0 && (
-          <Line
-            label={t("orderSettlement.breakdown.deducted")}
-            value={formatRupiah(sale - funded)}
-            muted
-            testId="breakdown-deducted"
-          />
+        {withCreateDeductions ? (
+          <>
+            {/* THE TWO MARGINS DIFFER BY Σ POTONGAN + PENYESUAIAN once the order carries its create deductions (#498,
+                ⚠ my default): the deductions are the estimate, so Estimasi margin counts the subtotal and Margin riil
+                what arrived. Potongan saat cair is left out here — it would repeat the itemised sum plus the
+                Penyesuaian. */}
+            <Line
+              label={t("orderSettlement.breakdown.createDeductions")}
+              value={formatSignedRupiah(createDeductions)}
+              muted
+              testId="breakdown-create-deductions"
+            />
+            <Line
+              label={t("orderSettlement.lost")}
+              value={formatSignedRupiah(adjustment)}
+              muted
+              testId="breakdown-adjustment"
+            />
+            <Line
+              label={t("orderSettlement.breakdown.differenceWithDeductions")}
+              value={formatSignedRupiah(margin - estimated)}
+              muted
+              testId="breakdown-difference"
+            />
+          </>
+        ) : (
+          <>
+            <Line
+              label={t("orderSettlement.breakdown.difference")}
+              value={formatSignedRupiah(margin - estimated)}
+              muted
+              testId="breakdown-difference"
+            />
+            {funded > 0 && (
+              <Line
+                label={t("orderSettlement.breakdown.deducted")}
+                value={formatRupiah(sale - funded)}
+                muted
+                testId="breakdown-deducted"
+              />
+            )}
+          </>
         )}
       </Stack>
     </Stack>

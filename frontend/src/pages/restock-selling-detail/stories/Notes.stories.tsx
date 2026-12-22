@@ -12,8 +12,10 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
 import { At503, SELLING_DETAIL_META, loaded, trailRows } from "./kit";
 
-// RESTOCK SELLING DETAIL — Catatan: the restock's notes as ONE timeline, the last added on top, with the box to add one
-// over it (a-restocks-notes-are-a-timeline-added-to-never-edited) — no Ubah; on a phone the add is a sheet.
+// RESTOCK SELLING DETAIL — Catatan: the restock's notes as ONE timeline, the NEWEST FIRST until the section's date toggle
+// turns it over (a-timeline-reads-newest-first — it replaced the chat order of the-restock-pages-notes-read-like-a-chat),
+// with the box to add one under it (a-restocks-notes-are-a-timeline-added-to-never-edited,
+// the-restock-pages-notes-sit-above-the-add-box) — no Ubah; on a phone the add is a sheet.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -29,7 +31,10 @@ const BUDI_AT = daysAgo(1);
 
 async function notesSection(canvasElement: HTMLElement) {
   const canvas = await loaded(canvasElement);
-  const section = canvas.getByTestId("restock-detail-note-section");
+  // A phone's Catatan is a tab — picked first.
+  const tab = canvas.queryByTestId("restock-detail-tab-note");
+  if (tab) await userEvent.click(tab);
+  const section = await canvas.findByTestId("restock-detail-note-section");
   await within(section).findByTestId("restock-note-list");
 
   return { canvas, section };
@@ -113,8 +118,8 @@ export const OneLookupOfThePeople: Story = {
   },
 };
 
-// THE SELLING TEAM ADDS ON THE PAGE — the box over the timeline: what it sends, the toast, the note on top as Penjual, the
-// box empty. The Riwayat gains NO row: the timeline is its own history.
+// THE SELLING TEAM ADDS ON THE PAGE — the box under the timeline: what it sends, the toast, the note on top as Penjual,
+// the box empty. The Riwayat gains NO row: the timeline is its own history.
 export const TheSellingTeamAddsOnThePage: Story = {
   name: "Add on the page",
   play: async ({ canvasElement }) => {

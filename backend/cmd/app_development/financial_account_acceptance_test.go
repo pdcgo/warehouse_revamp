@@ -39,7 +39,7 @@ import (
 
 // THE FINANCIAL ACCOUNT'S `integration` ACCEPTANCE GIVENS — the thens that need another service's event:
 //
-//   - docs/acceptances/financial_account/account.md ids 35, 36, 39 — a withdrawal posted on settlement
+//   - docs/acceptances/financial_account/account.md ids 35, 36, 38 — a withdrawal posted on settlement
 //     (SettlementWriteService/SettlementPost) lands in the account its shop withdraws into, through financial_account's
 //     withdrawal listener on `SettlementLogPosted`;
 //   - docs/acceptances/financial_account/capital.md ids 4, 13 — Add / Withdraw Capital
@@ -279,7 +279,7 @@ func faaCall[Req, Res any](
 	return resp.Msg
 }
 
-// ── account.md 35, 36, 39 — where the next withdrawal lands ───────────────────────────────────────────────────────
+// ── account.md 35, 36, 38 — where the next withdrawal lands ───────────────────────────────────────────────────────
 
 // withdrawal is a shop's withdrawal posted on settlement — a shop row (no order), its sign settlement's: money leaving
 // the marketplace wallet is negative there, and arrives in the account.
@@ -446,10 +446,10 @@ func TestAccountAcceptance_36_APointedShopWithdrawsThere(t *testing.T) {
 	})
 }
 
-// id 39 — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 withdraws into
+// id 38 — `selling:owner` `selling:admin` want a shop's withdrawals to land in an account (Shop 1 withdraws into
 // Account 1, Shop 1 pointed at Account 2, next withdrawal Rp 100.000 by Shop 1) → call API
 // SettlementWriteService/SettlementPost → Shop 1's withdrawals land in Account 2 from now on.
-func TestAccountAcceptance_39_ARepointedShopWithdrawsThere(t *testing.T) {
+func TestAccountAcceptance_38_ARepointedShopWithdrawsThere(t *testing.T) {
 	faaEachRole(t, &settlementv1.SettlementPostRequest{}, func(t *testing.T, role role_basev1.Role) {
 		w := faaSeed(t, role, nil)
 

@@ -146,6 +146,26 @@ export const AnAdminRemovesStaffButChangesNoRole: Story = {
   },
 };
 
+// docs/acceptances/user/member.md given 19 — a selling team's Owner (Toko Melati, team 12) on User 1, in the team as
+// Customer Service: Change Role is on that row's menu, and opens on the role they hold (change-role-only-below-your-own).
+export const ASellingOwnerIsOfferedChangeRoleOnACustomerService: Story = {
+  beforeEach: () => {
+    asTeam(12n)();
+    asRole(Role.SELLING_OWNER)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("role-eko")).toHaveTextContent("Customer Service"), { timeout: 4000 });
+
+    const menu = await openRowSheet(within(canvas.getByTestId("user-row-eko")).getByTestId("row-actions-eko"), "user-row-menu-eko");
+    await expect(within(menu).getByTestId("change-role-eko")).toHaveTextContent("Change Role");
+
+    await pickRowMenuItem(menu, "change-role-eko");
+    const dialog = await screen.findByTestId("change-role-dialog");
+    await expect(within(dialog).getByTestId("change-role-current")).toHaveTextContent("Customer Service");
+  },
+};
+
 // Change Role offers what is below the caller and not already held; the change lands in the row AND in
 // the history (every-role-change-is-logged).
 export const ChangeRoleIsLogged: Story = {

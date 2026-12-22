@@ -16,7 +16,8 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //   its rows *the lists* / *the parcel page* and the ✅ Built (#193) line — both lists (/inventories/custom-shipments: the
 //     selling team's and the warehouse's queue) carry a Tag column right before Created (two chips + N, the system's
 //     first, locked) and a Tag filter (several tags, ANY of them, `?tag=1,2`, cleared by Hapus Filter); the selling
-//     parcel page a Tag box in its parcel card, the warehouse's pick page a Tag card, an inbound reshipping's page a Tag
+//     parcel page a Tag box in its parcel card, the warehouse's pick page a Tag card (since #489 the warehouse's parcel
+//     page's Tag section — the-warehouses-parcel-page-is-in-sections), an inbound reshipping's page a Tag
 //     card; add from the list, Buat tag, × on a tag; Root / the Administrator also Buat tag sistem, × on a system tag and
 //     Kelola tag kirim paket (counts, rename — a taken name refused — delete with a count confirm); a monitor reads only;
 //   custom-shipment-tags-are-edited-in-the-row-too (#202; since #207/#208 opened from the row's ⋯ → Ubah Tag, a dialog
@@ -139,11 +140,15 @@ async function sellerParcel(page: Page, id: string) {
   return box;
 }
 
-// The warehouse's pick page — its Tag card.
+// The warehouse's page of the parcel — its Tag section. Since #489 the warehouse's `/inventories/custom-shipments/:id`
+// is the PARCEL page in sections (docs/technical/frontend/custom_shipment_warehouse_decision.md
+// the-warehouses-parcel-page-is-in-sections: Barang, Paket, Info, Tag, Catatan, Riwayat); its pick page is gone — picking
+// is the pick list (several-parcels-are-picked-in-one-walk). Where a test's title says "its pick page", this is the
+// warehouse's page of the parcel that carries the tags now.
 async function pickPage(page: Page, id: string) {
   await page.goto(`/inventories/custom-shipments/${id}`);
-  await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
-  const box = page.getByTestId("custom-shipment-tags-card").getByTestId("custom-shipment-tags-box");
+  await expect(page.getByTestId("custom-shipment-warehouse-page")).toBeVisible();
+  const box = page.getByTestId("custom-shipment-detail-tags").getByTestId("custom-shipment-tags-box");
   await expect(box).toBeVisible();
 
   return box;
@@ -375,7 +380,8 @@ test.describe("custom shipment tags", () => {
     expect(whHead.indexOf("Tags") + 1, JSON.stringify(whHead)).toBe(whHead.indexOf("Created"));
     await expect(whRow.getByTestId(`custom-shipment-list-tags-${id}-${first.id}`)).toHaveText(bySeller);
 
-    // The staff, on its pick page: the seller's chip, and Buat tag of its own.
+    // The staff, on its page of the parcel (the Tag section — the pick page's Tag card before #489): the seller's chip,
+    // and Buat tag of its own.
     const pickBox = await pickPage(staff, id);
     await expect(pickBox.getByTestId(`custom-shipment-tag-${first.id}`)).toHaveText(bySeller);
     await typeTag(staff, byWarehouse);
@@ -385,8 +391,14 @@ test.describe("custom shipment tags", () => {
     const second = await tagCalled(staff, ground.warehouse, byWarehouse);
     expect(second.type).toBe(CUSTOM);
     expect(ids(await tagsOn(staff, ground.warehouse, id))).toEqual([first.id, second.id].sort());
+    // The queue's row: since #489 the warehouse's table draws its Tag column NARROW — the first chip and a `+N` whose
+    // hover names the rest (custom_shipment_warehouse_decision.md the-warehouses-table-has-no-recipient; the restock
+    // lists' narrow Tag column) — so the seller's chip stays drawn and the warehouse's tag is the +1, named by its title.
     const whRowAfter = await listRow(staff, id);
-    await expect(whRowAfter.getByTestId(`custom-shipment-list-tags-${id}-${second.id}`)).toHaveText(byWarehouse);
+    await expect(whRowAfter.getByTestId(`custom-shipment-list-tags-${id}-${first.id}`)).toHaveText(bySeller);
+    const more = whRowAfter.getByTestId(`custom-shipment-list-tags-${id}-more`);
+    await expect(more).toHaveText("+1");
+    await expect(more).toHaveAttribute("title", byWarehouse);
 
     // The selling side reads the warehouse's tag — on the list and on its parcel page — and × takes it off, whoever put it on.
     const rowAgain = await listRow(page, id);
@@ -883,7 +895,7 @@ test.describe("custom shipment tags", () => {
       await closedToTheDots(page, id);
       await expect(row.getByTestId(`custom-shipment-list-tags-${id}-${tag.id}`)).toHaveText(tagName);
 
-      // The pick page carries it.
+      // The warehouse's page of the parcel carries it (its Tag section — the pick page's card before #489).
       const pick = await pickPage(page, id);
       await expect(pick.getByTestId(`custom-shipment-tag-${tag.id}`)).toHaveText(tagName);
       expect(ids(await tagsOn(page, ground.warehouse, id))).toEqual([tag.id]);

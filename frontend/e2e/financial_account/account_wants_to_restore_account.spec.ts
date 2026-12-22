@@ -31,7 +31,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // Account 1 = this test's "BCA Lama" (bank BCA; "BCA Utama", bank BCA, is the team's other account, its transfer's other side) · User 1 = the team's selling owner.
 //
 // Removed: the selling:admin, warehouse:owner and warehouse:admin tests of 30 and the teams seeded for them — who may
-// restore is the doc's unittest 31, proven by FA TestAccountAcceptance_26_Restore (backend/services/
+// restore is the doc's unittest 31, proven by FA TestAccountAcceptance_30_Restore (backend/services/
 // financial_account_service/financial_account_v1/account_acceptance_test.go, every owner and admin).
 //
 // The ground (root, once): a selling team of its own, its owner, and in it BCA Lama (Rp 100.000 → transferred to BCA

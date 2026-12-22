@@ -17,6 +17,7 @@ import {
 } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import type {
   WarehouseProductSearchItem,
+  WarehouseHeldFigures,
   WarehouseStockListResponse,
   StockLevel,
   StockHistoryResponse,
@@ -39,26 +40,49 @@ import type {
 
 /**
  * One row of the Stock screen (the-stock-screen-lists-what-the-warehouse-has-held): a product with a batch in this
- * warehouse — any team's, archived ones flagged — and its units on hand here. A product the stock slice does not name
- * reads 0: it is held, and has nothing on a shelf.
+ * warehouse — any team's, archived ones flagged, its picture on it — its units on hand here, and the selling shape's
+ * two figures (the-warehouse-product-pages-take-the-selling-shape): what those units are worth at their batches' cost,
+ * and its newest count here. A product the stock slice does not name reads 0: it is held, and has nothing on a shelf;
+ * one the figures slice does not name reads Rp 0 and never counted.
  */
 export interface WarehouseStockRow {
   product: WarehouseProductSearchItem;
   onHand: bigint;
+  /** Its batches' stock valuation here, rupiah — every batch carries its price, so 0 only at 0 units. */
+  stockValue: number;
+  /** Its newest count here (a recount or a finished stock count), unix seconds — 0n when never counted here. */
+  lastCountedUnix: bigint;
 }
 
-export const warehouseStockListRowData = () => [WarehouseStockListDataType.PRODUCT, WarehouseStockListDataType.STOCK];
+/** The row's slices: the product (with its picture), its units here, and its value + last count. */
+export const warehouseStockListRowData = () => [
+  WarehouseStockListDataType.PRODUCT,
+  WarehouseStockListDataType.STOCK,
+  WarehouseStockListDataType.FIGURES,
+];
 export function warehouseStockFromList(res: WarehouseStockListResponse): WarehouseStockRow[] {
   let products: { [k: string]: WarehouseProductSearchItem } = {};
   let stock: { [k: string]: StockLevel } = {};
+  let figures: { [k: string]: WarehouseHeldFigures } = {};
   for (const it of res.items) {
     if (it.d.case === "product") products = it.d.value.mapData;
     if (it.d.case === "stock") stock = it.d.value.mapData;
+    if (it.d.case === "figures") figures = it.d.value.mapData;
   }
 
   return res.ids.flatMap((id) => {
-    const product = products[id.toString()];
-    return product ? [{ product, onHand: stock[id.toString()]?.onHand ?? 0n }] : [];
+    const key = id.toString();
+    const product = products[key];
+    return product
+      ? [
+          {
+            product,
+            onHand: stock[key]?.onHand ?? 0n,
+            stockValue: figures[key]?.stockValue ?? 0,
+            lastCountedUnix: figures[key]?.lastCountedUnix ?? 0n,
+          },
+        ]
+      : [];
   });
 }
 

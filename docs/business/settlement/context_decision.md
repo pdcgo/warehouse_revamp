@@ -101,6 +101,9 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [a-fractional-statement-line-is-still-held](#a-fractional-statement-line-is-still-held) | a statement line with a real fraction is still held; reader float dust counts as whole | owner, as recommended | — |
 | [the-importer-posts-the-figure-it-read](#the-importer-posts-the-figure-it-read) | a statement figure within float dust of whole posts exactly as read, never snapped | owner, as recommended | — |
 | [the-log-keeps-an-order-balance-and-a-shop-balance](#the-log-keeps-an-order-balance-and-a-shop-balance) | every log row carries `order_balance` (the order's gap — today's `balance`) and `shop_balance` (the shop's money flow over every row of the shop, the estimate left out); `shop_settlements.last_balance` is that shop balance |
+| [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions) | discussed, not built: an order carries the marketplace's `sub_total`, deductions (`name`, `amount`) and `total`, read by the extension; settlement opens Estimasi on `sub_total` and records the deductions |
+| [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions) | an order carrying its deductions reads Harga jual = `sub_total` everywhere (list, order page, Analytic, margin); what the buyer paid stays as a smaller line; without the breakdown, `platform_total` as before |
+| [the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction) | the deductions posted at order create carry source `order_create_deduction`; each its own row (⚠ my reading), one *Potongan* type, zero lines skipped, a cancel reverses each |
 
 ---
 
@@ -892,6 +895,8 @@ to `orders` or to the log on every read — see [context_clarify.md](./context_c
 ⚠ **Named `order_settlements` here, `order_settlement` in the previous revision.** Plural is the
 convention every other table in this system follows, so plural is right.
 
+🔄 *(2026-12-21, #497's rework)* For an order carrying the marketplace's breakdown, **net actually received is `last_balance + initial_total + deduction_total`**: its create deductions are part of the estimate and move `last_balance` without moving `initial_total`, so the account keeps their sum beside the sale (`order_settlements.deduction_total`, 00016 — [the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction)). It is 0 for every other order, where the formula above reads as written.
+
 ---
 
 ## the-recipe-is-the-callers-problem
@@ -1062,6 +1067,8 @@ produces fiction, so the screen still refuses to compute.
 `subtotal + shipping` — our price. `marketplace_total` is what the storefront took after the platform's
 promotions. Both are facts, about different things, and `order.proto:226`'s *"never add it to margin or
 revenue"* still holds.
+
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): an order that carries its marketplace deductions opens `initial_total` on `sub_total` (Subtotal Pesanan); what the buyer paid stays stored as a smaller line. An order without them keeps this rule.
 
 ---
 
@@ -1444,6 +1451,8 @@ and turned every screen's formula into a subtraction that reads backwards.
 [the-state-holds-initial-total-and-last-balance](#the-state-holds-initial-total-and-last-balance), and
 the zeroing rule in [cancel-zeroes-the-live-sale](#cancel-zeroes-the-live-sale) is unaffected — zero has
 no sign.
+
+🔄 *(2026-12-21, #497's rework)* `deduction_total` (00016) is inverted the same way: the order's create deductions as the marketplace states them (−12.000), the opposite of their rows — and `net received` adds it: `last_balance + initial_total + deduction_total` ([the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction)).
 
 ---
 
@@ -4039,6 +4048,8 @@ flowchart LR
 | the cost, accepted | over a single day most shops fall under it and almost nobody ranks. That is right: a day's take rate is mostly timing, because the money lands days after the sale |
 | ✅ built *(2026-11-02)* | the proto option on `take_rate`; `rankSample` in `metric_shared.go` names `sales` as its sample, and its `init` refuses a rate with a minimum and no sample; `MetricSearch` orders the keys under the minimum after the rest, in key order; `TestMetricSearch_ATakeRateRanksOnlyAboveAMillionOfSales` is the example above, both ways; the Storybook stub ranks the same way. The Analytic screen offers the sort with no change of its own — it reads `can_sort` off the proto |
 
+🔄 *(2026-12-18, backlog #465)* **Where the sample is named moved into the proto** ([the-sort-is-generated-whole](../../technical/packages/san_analytic/context_decision.md#the-sort-is-generated-whole)): `take_rate`'s `metric_sort` names it, `rank_sample_field: "sales"`, and the generated search orders by it — `rankSample` in `metric_shared.go` is gone. The rule is unchanged: Toko C still follows, both ways.
+
 ## a-cancel-reverses-the-live-sale
 
 > Owner, in chat (2026-11-02): *"i follow your recomendation"* — confirming the overtaken list, which named [Q5](./context_clarify.md#question), *a cancel undoes
@@ -4190,3 +4201,178 @@ flowchart LR
 | the reports | unchanged — the daily fold sums `change`, never a stored balance |
 
 ✅ **Built 2026-12-07** (#288) — settlement `00014_the_log_keeps_an_order_and_a_shop_balance.sql` (`balance` → `order_balance`, NULL on a shop row; new `shop_balance`; every row and every shop's account recomputed); `postEntry` locks the shop's account after the order's (`lockShopAccount`, `shopBalanceAfter`), `MoveOrderShop` both shops' in shop-id order; `SettlementEntry` / `SettlementLogPosted` carry `order_balance` (optional) and `shop_balance`. Tests `TestShopBalance_*` (post_entry_balances_test.go), raceaudit `TestRace_SettlementPost_OrderRowsAndShopEntriesShareTheShopBalance` / `…ShopMovesBesidePostsNeverDeadlock`, perfaudit `TestPerf_BusyShop_AnImportBesideOrderEvents` (the lock's cost: import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms on one busy shop).
+
+---
+
+## an-order-carries-its-marketplace-deductions
+
+> Owner, in chat (2026-12-21), after *"lets talk about order settlement"*: *"we dont have order create deduction
+> detail"* — the extension captures, on Shopee, *Subtotal Pesanan · Estimasi Subtotal Ongkos Kirim · Voucher & Subsidi ·
+> Biaya Platform · Biaya Gratis Ongkir XTRA · Biaya Layanan · Biaya Promosi · Biaya Lainnya · Pajak · Subtotal Biaya
+> Layanan Tambahan*, on TikTok *"follow tiktok term"*, as `{ …, sub_total, deduction: [{ name, amount }, …], total }`;
+> and in order settlement *"estimate is subtotal, and it record deduction"*. Then: *"we discuss and plan first"*.
+
+**The verdict (discussed, not built).** An order carries what the marketplace says it will pay out for it: `sub_total`,
+a list of deductions (`name`, `amount`) and `total`. The extension reads it when it pushes a draft; the draft and the
+order keep it; *Order Placed* carries it to settlement, which opens the account with **Estimasi = `sub_total`** and
+records the deductions. Today the extension reads one number (`total_price` → `platform_total`, what the buyer paid),
+Estimasi is that number ([marketplace-total-is-a-fact-not-an-estimate](#marketplace-total-is-a-fact-not-an-estimate)),
+and every fee is the one unitemised *Potongan* gap
+([the-unitemised-take-is-a-deduction](../../technical/frontend/order_settlement_decision.md#the-unitemised-take-is-a-deduction)).
+
+| line (example) | today | with the deductions |
+| --- | --- | --- |
+| Estimasi | 105.000 — what the buyer paid | **100.000** — Subtotal Pesanan |
+| Biaya Platform | — | −8.000 |
+| Biaya Layanan | — | −4.000 |
+| still to come | — | 88.000 = `total` |
+| Dana cair | 88.000 | 88.000 |
+| the gap | 17.000 *Potongan*, unexplained | **0** — what is left is a real adjustment |
+
+**⚠ my spec** (said in chat as the defaults, not objected to):
+
+| point | default |
+| --- | --- |
+| the sign | each amount keeps its own sign — *Voucher & Subsidi* and the shipping line can be + |
+| the names | stored as the marketplace writes them (Shopee's words, TikTok's words); no mapping to our kinds |
+| the check | `sub_total` + Σ amounts = `total`, else the breakdown is refused |
+| when | read once, at the draft push; a later change on the marketplace shows as the payout's gap ([the-gap-is-an-adjustment](../../technical/frontend/order_settlement_decision.md#the-gap-is-an-adjustment)) — the ledger is append-only |
+| no breakdown | a hand-made order, an order from before this, a marketplace not read yet: today's behaviour |
+| a cancel | reverses Estimasi and every deduction ([a-cancel-is-an-opposite-row](#a-cancel-is-an-opposite-row)) |
+
+**The plan** — each step a card, paused until the owner says go: (0) a probe of the owner's signed-in Seller Centre
+(San Remote) for the call that gives an order's income breakdown, recorded in the extension's decisions — TikTok after
+its own probe; (1) selling: the draft and the order store the breakdown, *Order Placed* carries it
+([settlement-opens-the-sale-from-the-order-event](#settlement-opens-the-sale-from-the-order-event)); (2) the extension
+reads it on the draft push, Shopee first; (3) settlement posts Estimasi = `sub_total` and the deductions, a cancel
+reverses them; (4) the screens — prototype first, the owner's accept, then live.
+
+**Open, asked one at a time:** each deduction its own ledger row, or one *Potongan* row with the breakdown inside it ·
+whether a person types the breakdown on a hand-made order.
+
+⛔ **Not built** — discussion only; no card yet.
+
+🔄 *(2026-12-21)* Both open points closed: one row each → [the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction) (⚠ my reading of his source-type instruction); typing the breakdown on a hand-made order → ⚠ not in this build, a later card only if asked.
+
+🔄 *(2026-12-21)* Owner *"A"* to *"How do we start? A (recommended) file the 5 cards, only step 0 — the read-only probe — runs; steps 1–4 paused until you have seen what it found and say go · B file the 5 cards, all paused · C keep discussing first"*. ⛔ **Not built** — backlog #494 (step 0, the probe — released), #495 (selling: the draft and the order keep the breakdown), #496 (the extension reads it), #497 (settlement posts it), #498 (the screens, prototype first) — #495–#498 paused for his go after the probe.
+
+🔄 *(2026-12-21)* Step 0 done (probe #494): Shopee gives the breakdown from its order page's own call — the owner's ten lines and the total, the check held on 31/31 orders — recorded in [shopee-gives-an-orders-income-breakdown-from-its-order-page-call](../../technical/frontend/san_warehouse_extension_decision.md#shopee-gives-an-orders-income-breakdown-from-its-order-page-call). Each deduction also keeps Shopee's code beside its name (⚠ my spec). Not yet proven before an order ships; steps 1–4 wait for the owner's go.
+
+🔄 *(2026-12-21)* **#494's probe, recorded** (the owner's signed-in Seller Centre; shapes only — report
+`D:/hermes/profiles/revamp_dev/accepts/494/PROBE.md`). `get_one_order` carries no breakdown; the order page reads
+`POST /api/v4/accounting/pc/seller_income/income_detail/get_order_income_components` (`order_id` as a JSON number,
+`components: [2]` = `seller_income_breakdown`), amounts in **1/100 000 rupiah**. Its top lines are exactly the owner's
+ten plus the total (`ESCROW_AMOUNT`, *(Estimasi) Total Penghasilan*); each top line is a group over sub-lines (Σ held on
+232/232); `sub_total` + Σ top lines = total held on **31/31** live orders (1 *Sudah Kirim*, 30 *Selesai*). A cancelled
+order answers zeroed lines and **no total** → no breakdown, as decided. ⚠ Unproven: whether the fee lines are filled
+while an order is *Belum Bayar* / *Perlu Dikirim* (the shop had none) — the draft push happens there. ⚠ *Biaya Promosi*
+can hold *Biaya Isi Saldo Otomatis (dari Penghasilan)* — an ads-balance top-up taken from the payout — while the wallet
+sync already books Shopee's ads top-ups as `external_ads_fee` shop entries
+([settlement_importer_decision.md](./settlement_importer_decision.md)): a possible double count.
+
+| ⚠ my spec, from the probe | default |
+| --- | --- |
+| `sub_total` | `MERCHANDISE_SUBTOTAL` ÷ 100 000 |
+| `total` | `ESCROW_AMOUNT` ÷ 100 000 |
+| the deductions | every OTHER top line, sign kept, ÷ 100 000; sub-lines NOT stored (their group already counts them) |
+| each deduction | `name` = the top line's words as read at the push, AND Shopee's `code` (`field_name`, e.g. `PLATFORM_FEES`) — the words change with the state (*Estimasi …*), the code does not |
+| what the buyer paid | `platform_total` stays `get_one_order.total_price` (= `BUYER_PAID_AMOUNT`, 37/37) |
+
+🔄 *(2026-12-21)* Owner *"A"* to *"Go for the order-deductions build (#495–#498)? A (recommended) go for all four, with two safety checks: #496 first re-checks one Perlu Dikirim order once the shop has one; #497 first checks whether the ads top-up inside Biaya Promosi is also booked by the wallet sync, and stops to ask if it would count twice · B go for #495 and #497 only; #496 and #498 wait until a Perlu Dikirim order has been checked · C hold all four"*. As recommended: #495 released; #496 / #497 after #495's green, #498 after #495's and #497's green — no further go needed. The two checks are each card's first step; the probe's ⚠ table above is the stored shape.
+
+✅ Built 2026-12-21 (#495, step 1 of the plan — the screens, the extension's read and settlement's posting are #498, #496, #497) — selling `00065_order_income_breakdown`: `income_sub_total`, `income_total` (double, NULL) and `income_deductions` (jsonb `[{name, code, amount}]` in the marketplace's order, NULL) on `order_drafts` AND `orders`, a CHECK keeping the three all set or all NULL; existing rows stay NULL (no breakdown = today's behaviour, nothing backfilled). Contract: `OrderIncomeBreakdown { sub_total (> 0), deductions [OrderIncomeDeduction { name, code, amount (signed) }] (≤ 50), total }` on `Order.income_breakdown`, `OrderDraft.income_breakdown` and `OrderDraftPushRequest.income_breakdown` (OPTIONAL by presence: unset keeps the stored one, set writes it whole; never marked touched, OrderDraftUpdate does not take it), and `OrderPlaced.income_breakdown` (`OrderPlacedIncome`) for settlement. The push refuses a breakdown whose `sub_total` + Σ amounts ≠ `total` (`san_money.Equal`) with InvalidArgument naming the three figures and writes nothing — ⚠ my spec: the WHOLE push is refused, as a non-finite platform total already is; the extension checks first and pushes without it; ⚠ my spec: a name of spaces only is refused too (it would store an empty name). Create from a draft keeps the breakdown as the draft row stood when the order's transaction deleted it (`DELETE … RETURNING`), so a re-push landing meanwhile is the one kept — ⚠ my spec: the one thing an order takes from its draft ROW rather than from the request (it sits on no form); a typed order and a file import carry none. OrderList / OrderDetail send it where they send `platform_total`; Order Placed and its replay (`OrderSaleEventsOn`) carry it. Race: concurrent pushes keep one push's whole set; Create racing a push keeps one whole set. Perf: OrderDraftList / OrderList flat with 90% of rows carrying one, the push flat, Create from a draft +1 UPDATE (7.2 → 7.0 ms). Tests `order_draft_push_income_breakdown_test.go` (12), `order_create_income_breakdown_test.go` (5), `order_income_breakdown_race_test.go` (3), `order_income_breakdown_perf_test.go`; 20/20 mutants killed. [database-schema.md](../../database-schema.md#selling_service) · [rpc.md](../../services/selling_service/rpc.md).
+
+🔄 *(2026-12-21)* **#497's first step — the ads top-up inside *Biaya Promosi* is NOT counted twice** (read-only, in the owner's signed-in Seller Centre through San Remote; counts and booleans only — `D:/hermes/profiles/revamp_dev/accepts/497/p_topup.out`). Of 31 shipped or completed orders, 5 carry *Biaya Isi Saldo Otomatis (dari Penghasilan)* (184 ADS_ESCROW_TOP_UP_FEE) — in each it is the whole *Biaya Promosi* line. The 4 of them released inside the wallet's last 180 days each have ONE wallet line, the order's income (101), equal to the breakdown's `total` — already net of the top-up — never `total` + the top-up; the wallet holds no ads line at all in those 180 days (450, 451, 501–503: 0 of 45 transactions), and no line of the top-up's amount within 3 days of the income. So a top-up taken from an order's income never reaches the wallet as a transaction of its own: the wallet sync cannot book it as `external_ads_fee`, and it lands once — as the order's *Biaya Promosi* deduction (until now, inside the payout's unexplained gap). A top-up paid from the wallet balance (501–503 *Isi Ulang Saldo Iklan*, 450 *Isi Saldo Iklan Otomatis*) is a wallet line and is never in an order's breakdown. Built as specified.
+
+🔄 *(2026-12-21)* Owner **"A"** (revamp_dev's Telegram chat) to *"#504, Laba Rugi's Biaya marketplace — since #497 an order with Shopee's breakdown counts its full subtotal as Penjualan, and its fees don't reach Biaya marketplace. Take Order C (subtotal Rp 100.000, fees Rp 12.000, payout Rp 88.000): Laba Rugi shows Rp 100.000 of sales and none of the Rp 12.000 cost, so profit reads Rp 12.000 too high. A (recommended): build #504 — settlement serves the order fees, and Biaya marketplace includes them, so profit matches the payout · B: leave it for now; #504 stays paused"*. As recommended: for an order with its breakdown, the Laba Rugi's **Biaya marketplace** takes its create deductions, so Penjualan (the subtotal) less them is what the marketplace pays out; an order without one reads as before. Widens the Laba Rugi's marketplace fees in [the-financial-report-is-laba-rugi-and-neraca](../financial_report/context_decision.md#the-financial-report-is-laba-rugi-and-neraca).
+
+✅ Built 2026-12-21 (#504; the tester tests it next) — settlement serves the create deductions as ONE figure, `SettlementAnalyticService.SettlementDeductionTotal` ([settlement_analytic.proto](../../../proto/warehouse/settlement/v1/settlement_analytic.proto), [settlement_deduction_total.go](../../../backend/services/settlement_service/settlement_v1/settlement_deduction_total.go)): Σ the `deduction` column of the team's `shop_settlement_daily_reports` over a window of `posted_on` days — the rows Penjualan's `sales` sums — in the marketplace's sign (Order C −12.000), a cancel's opposite rows netted on the cancel's posted day, 0 (never −0) with none. The financial report's settlement source asks it once per window beside `MetricData` and Biaya marketplace adds it ([the source map](../../services/financial_report_service/rpc.md#laba-rugi--over-the-periods-window)), so Laba bersih, Laba periode ini and Laba ditahan follow. ⚠ my spec: a read of its own, not a field of `metrics/settlement` — every metric field is drawn on the Analytic screen, which the A did not ask; its sign is `OrderSettlement.deduction_total`'s. Until #505 lands, an awaiting order with its breakdown still sits in Piutang marketplace at its subtotal, so the Neraca shows its deductions as Selisih until it is paid out. Tests `settlement_deduction_total_test.go` (the placement and its cancel through the fold, the window and the team, the refusals), `TestFinancialReportAcceptance_AnOrderWithItsDeductions` (Order C: Penjualan 100.000, Biaya marketplace 12.000, Laba bersih 88.000 = its payout; an order placed and cancelled adds nothing; by month and by day; Laba periode ini 88.000), the Laba Rugi's line and totals tests, the adapter's seam test; mutation 12/12 killed. Perf: 2 ms a month, 24 ms a year, 71 ms Laba ditahan's window on a 200-shop team ([audit](../../../audits/services/settlement_service/performances/SettlementDeductionTotal.md)).
+
+🔄 *(2026-12-21)* Owner *"A"* to *"#505, *Neraca*'s *Piutang marketplace*: for orders still waiting for Shopee's payout, *Piutang marketplace* adds up their subtotals (`settlement_awaiting_as_of.go:50`). For Order C that's Rp 100.000, but Shopee will pay only Rp 88.000 after its Rp 12.000 of fees, so the asset reads Rp 12.000 too high per such order. A (recommended): build #505. For an order with a breakdown, the receivable is what Shopee will actually pay; other orders read as before. It also starts after #497 passes · B: leave it for now; #505 stays paused."* As recommended. **The verdict:** for an order not paid out that carries its breakdown, the Neraca's *Piutang marketplace* counts what the marketplace will pay — its `total`, the subtotal + the signed deductions (Order C: Rp 88.000, not Rp 100.000); an order without one counts its sale as before. It narrows the #497 line above (*"the Neraca's *Piutang marketplace* reads the awaiting orders' live sale — the subtotal"*) and the Neraca's source row in [the-financial-report-prototype-is-accepted](../financial_report/context_decision.md#the-financial-report-prototype-is-accepted).
+
+✅ Built 2026-12-21 (#505 — the tester tests it next): settlement's `OrderSettlementAwaitingAsOf` ([settlement_awaiting_as_of.go](../../../backend/services/settlement_service/settlement_v1/settlement_awaiting_as_of.go)) answers a second sum beside the sale, `total_deduction_total` — the awaiting orders' create deductions as they stood at the day's end, −Σ `change` of each order's `deduction` rows posted by then, in the marketplace's sign (Order C −12.000), the projection's own `deduction_total`; so at today it is the *Belum cair* tab's `total_deduction_total`, as its sale is the tab's `total_initial_total`. Each order still awaiting at the day has its deductions looked up by `settlement_logs_order_idx` after the payout's anti join (a LATERAL read) — the sale's grouping is the read before #505, unchanged; summing the deductions inside that grouping measured slower (it grouped every deduction row of the year and lost its parallel plan) — figures in [the audit](../../../audits/services/settlement_service/performances/OrderSettlementAwaitingAsOf.md). The financial report sums them ([lines.go](../../../backend/services/financial_report_service/financial_report_v1/lines.go): Piutang marketplace = `total_initial_total + total_deduction_total`) — the adapter only carries both. A paid-out order leaves both sums on its payout's posted day; a cancel posted by the day zeroes the sale and its opposite rows bring the deductions back to 0; an order without the breakdown adds 0. ⚠ my spec: the RPC stays the tab's twin (two figures, each as the tab signs it) and the Neraca's formula lives in the financial report, where every line's formula is (ports.go). **The Neraca's balance:** with #504 (*Biaya marketplace* takes the same deductions, queued before this) an awaiting order with its breakdown now meets on both sides — Aset holds 88.000 and Laba 100.000 − 12.000; #504 alone left Aset over by its deductions. Tests `settlement_awaiting_as_of_deductions_test.go` (4: an order with its breakdown carries its deductions, the twin of both sums at today, the payout and the cancel take them out), the balance sheet's *each line from its source* (88.000), the adapter's test (both carried), `TestFinancialReportAcceptance_AnAwaitingOrderWithItsDeductions` (Order C placed with its breakdown and not paid out: Piutang marketplace 88.000 = Laba periode ini, Selisih 0, by month and by day; a cancelled one adds nothing); mutation 12/12 killed (the lookup's team equality left out as equivalent — an order's rows are one team's). Perf: + ≈ 0.05–0.25 s per Neraca column on a busy seller's year-end where most orders carry a breakdown, one query as before.
+
+🔄 *(2026-12-22, #505's rework — the tester's red, `e2e_report/tester/20261222-024800-505-piutang-marketplace-reads-what-it-will-pay.md`)* The lookup sums `0 − Σ change`, never `−SUM`, as the projection's `deduction_total` already does (00016): an awaiting order whose lines net to nothing (+2.000 / −2.000) beside orders without a breakdown left the outer sum at the negated zero, so `OrderSettlementAwaitingAsOf` answered −0 where the *Belum cair* tab, its twin, answers 0. No figure moves (−0 and 0 are the same amount); only the sign the wire carries. Test `TestOrderSettlementAwaitingAsOf_DeductionsNettingToNothingReadZeroNotMinusZero` (a past day and today, the sign asserted on its own — `==` calls −0 equal to 0) and a sign check in the twin; mutation 2/2 killed.
+
+🔄 *(2026-12-21)* Prototype built (#498, step 4 of the plan) — awaiting the owner's accept. Drawn in the real components on #495's and #497's wire fields (pictures 01–20, BEFORE 90–93, README with every ⚠ default: `D:/hermes/profiles/revamp_dev/accepts/498/`): one *Potongan* row per deduction under its own source badge, the order list's and the order page's Harga jual on the subtotal with a smaller *Dibayar pembeli* line, the margin breakdown reconciling through Σ Potongan + Penyesuaian, Analytic unchanged.
+
+🔄 *(2026-12-22)* **The screens' prototype is accepted — owner A**, as recommended: [the-order-deductions-screens-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-order-deductions-screens-prototype-is-accepted) — the badge *Rincian order*, uncoloured Potongan rows with no *Balikkan*, *Dibayar pembeli* under the Harga jual on the ledger card, the order list and the order page, the margin footer's *Potongan rincian order*, Analytic unchanged. Built live under #498.
+
+✅ Built 2026-12-22 (#498, step 4 of the plan — the tester tests it next): the screens, as accepted in [the-order-deductions-screens-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-order-deductions-screens-prototype-is-accepted) — the Potongan rows under *Rincian order*, *Dibayar pembeli* under the Harga jual on the ledger card, the order list and the order page, every margin there on the Harga jual (`features/orders/orderSale.ts`, the server's rule mirrored), the margin footer's *Potongan rincian order*.
+
+---
+
+## harga-jual-is-the-subtotal-when-the-order-has-its-deductions
+
+> Owner, in chat (2026-12-21): *"A"* — to: once an order carries its deductions, what does its Harga jual read on the
+> order list, the order page and Analytic? (**A** Subtotal Pesanan everywhere, what the buyer paid kept as a smaller
+> line · B only settlement's Estimasi changes, the rest keep what the buyer paid · C something else).
+
+**The verdict.** For an order that carries its deductions
+([an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions)), **Harga jual is
+`sub_total`** (Shopee's *Subtotal Pesanan*) on every screen — the order list, the order page, Analytic, and the margin
+(Harga jual − Total Beli) — the same figure settlement's Estimasi opens on, so the order and its ledger agree. What the
+buyer paid (`platform_total`) is still stored and shown as a smaller line. An order without the breakdown keeps
+`platform_total` as its Harga jual.
+
+| order | Harga jual | Estimasi | the smaller line |
+| --- | --- | --- | --- |
+| pushed with its breakdown | `sub_total` 100.000 | 100.000 | what the buyer paid, 105.000 |
+| without it | `platform_total` 105.000 | 105.000 | — |
+
+| ⚠ my spec | default |
+| --- | --- |
+| the smaller line's words | *Dibayar pembeli* (EN *Paid by buyer*) — drawn in the prototype for his look |
+| Analytic's sums | Σ each order's own Harga jual — `sub_total` where it has one, else `platform_total` |
+
+**What it narrows** (not a reversal — orders without the breakdown keep the old rule):
+[marketplace-total-is-a-fact-not-an-estimate](#marketplace-total-is-a-fact-not-an-estimate) (`initial_total` = what the
+buyer paid), [the-sale-reads-harga-jual-everywhere](../../technical/frontend/order_settlement_decision.md#the-sale-reads-harga-jual-everywhere)
+(Harga jual names `initial_total`), and the order's margin
+([the-total-is-ours-the-platform-total-is-theirs](../order/context_decision.md#the-total-is-ours-the-platform-total-is-theirs),
+[an-order-records-no-shipping-cost](../order/context_decision.md#an-order-records-no-shipping-cost):
+margin = `platform_total` − `total_cost`).
+
+⛔ **Not built** — part of the plan in [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions).
+
+✅ Built 2026-12-21 (#495) — SERVER SIDE: an order carrying its breakdown counts its `sub_total` as its sale wherever the server sums or sorts it, one SQL expression `COALESCE(income_sub_total, platform_total)` (`selling_v1/order_sale.go`) beside `Order.Sale()`: the order list header's money and margin inputs (OrderStat `value`, `mp_value`, `revenue_30d`, the measurable test), the list's Harga jual sort (`ORDER_ROW_SORT_PLATFORM_TOTAL`, name and number kept), Analytic's order figures (`mp_total` in the fold, a shop fix and the day re-fold) and — ⚠ my spec — a supplier's *Penjualan* (its share of the order's Harga jual, from `OrderPlaced.income_breakdown`). `platform_total` stays stored and sent as what the buyer paid; an order without the breakdown reads exactly as before (every existing test unchanged). Perf: one process, 36 000 of 60 000 orders carrying one — OrderStat team +5–8 ms, root +45 ms (Postgres JIT compile time, plan unchanged), the sort page 500 +40 ms, the re-fold flat; no index (none served `platform_total`). Tests `order_sale_test.go` (4), `sales_fold_income_test.go` (1), `order_sale_perf_test.go`; 16/16 mutants killed. ⛔ Not built: the screens — the order list's cell, the order page's *Dibayar pembeli* line, Analytic's view (#498); settlement's Estimasi still opens on `platform_total` until #497.
+
+✅ Built 2026-12-21 (#497) — settlement's Estimasi: an order placed with its breakdown opens its account on `sub_total`, so `order_settlements.initial_total` — the panel's and the list's Harga jual — is the subtotal too; an order without one opens on `platform_total` as before ([the-create-deductions-are-sourced-order-create-deduction](#the-create-deductions-are-sourced-order-create-deduction) for the deductions and what each figure reads now). ⛔ Not built: the screens (#498).
+
+🔄 *(2026-12-21)* Prototype built (#498) — awaiting the owner's accept: *Dibayar pembeli* drawn under the order list's cell (two rows), the order page's money line and tile, and the ledger's Harga jual card; every Harga jual and margin on one mirrored rule, `features/orders/orderSale.ts`; Analytic unchanged (⚠ — a day's sum has no order to put the line under). Pictures and the ⚠ table: `D:/hermes/profiles/revamp_dev/accepts/498/`.
+
+🔄 *(2026-12-22)* The prototype is accepted — owner A ([the-order-deductions-screens-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-order-deductions-screens-prototype-is-accepted)): *Dibayar pembeli* (EN *Paid by buyer*) as drawn on the order list (two rows under the margin line), the order page (a smaller line under the *Total platform* line and tile, the label kept) and the ledger's Harga jual card; every margin on the Harga jual; Analytic unchanged.
+
+✅ Built 2026-12-22 (#498 — the tester tests it next): the order list, the order page and the ledger's card read the Harga jual through `orderSale` and draw *Dibayar pembeli* through `orderBuyerPaid` (`features/orders/orderSale.ts`) — [the-order-deductions-screens-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-order-deductions-screens-prototype-is-accepted).
+
+---
+
+## the-create-deductions-are-sourced-order-create-deduction
+
+> Owner, in chat (2026-12-21), right after [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](#harga-jual-is-the-subtotal-when-the-order-has-its-deductions):
+> *"and that deduction on create we have source type order_create_deduction"*.
+
+**The verdict.** The deductions settlement records when the order is created
+([an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions)) carry their own source,
+**`order_create_deduction`** — beside `importer`, `manual`, `order` and `extension` — so they are told apart from a fee
+the payout, a file, a sync or a person posts later. The Estimasi row itself keeps source `order`.
+
+| point | settled as |
+| --- | --- |
+| the source | `order_create_deduction`, a new source type (`SOURCE_TYPE_ORDER_CREATE_DEDUCTION`) |
+| ⚠ one row each | each deduction is its OWN ledger row, named as the marketplace writes it (*Biaya Layanan −4.000*) — my reading of a source given to *each* deduction and the `deduction: [ … ]` list; it closes the open point *one row each, or one Potongan row* |
+| ⚠ the row's type | one new type for them all, *Potongan* (the marketplace's name rides on the row); no mapping onto today's ads / affiliate / adjustment types |
+| ⚠ a zero line | not posted (Shopee shows every line, most at 0) |
+| ⚠ a cancel | each deduction reversed by its opposite row, same source ([a-cancel-is-an-opposite-row](#a-cancel-is-an-opposite-row)) |
+| ⚠ the badge | its own *Sumber* badge; the words are settled at the prototype's accept ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge)) |
+| ⚠ a hand-made order | no breakdown typed on the order form in this build — it keeps today's behaviour; a later card only if the owner asks |
+
+⛔ **Not built** — part of the plan in [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions).
+
+✅ Built 2026-12-21 (#497, step 3 of the plan in [an-order-carries-its-marketplace-deductions](#an-order-carries-its-marketplace-deductions) — the screens are #498) — settlement's `OrderSaleHandler` ([order_sale.go](../../../backend/services/settlement_service/settlement_v1/order_sale.go)): an *Order Placed* carrying `income_breakdown` opens the account on its `sub_total` (source `order`, key `order-placed:<id>` as ever), then posts each non-zero line as one `SETTLEMENT_TYPE_DEDUCTION` row (`deduction`, 14) under the new `SOURCE_TYPE_ORDER_CREATE_DEDUCTION` (`order_create_deduction`, 5) — the marketplace's words on its `note`, key `order-create-deduction:<order>:<the line's place in the breakdown>`, the placement's actor and day; *Order Cancelled* posts `initial_total_cancel` as before, then reverses every create deduction not yet reversed — the same type and source, `reverses_id` naming it, key `hash(order + the act's date + cancel + the deduction's key)`. No breakdown → today's posting, unchanged. Migration settlement `00015_the_create_deductions_fold`: a `deduction` column on both daily report tables (the fold refuses a type without one) and in `san report refold`'s columns. ⚠ my spec, each read from the decisions: **the sign is flipped**, as the Estimasi's is — a deduction is part of the estimate, so *Biaya Platform* −8.000 posts +8.000, and Estimasi −100.000, its deductions and the payout leave the order's position at 0 (the table above: *still to come = total, the gap 0*); **the shop balance does not move** on a deduction or its opposite — no money moves when the marketplace names what it will keep, the payout is already net of it ([the-log-keeps-an-order-balance-and-a-shop-balance](#the-log-keeps-an-order-balance-and-a-shop-balance): the flow of money, leaving out the estimate); **a deduction and its source go together** — `deduction` is refused from any other source and `order_create_deduction` with any other type (PermissionDenied), a deduction must name an order, and Entri Toko's type filter refuses it (never a shop row); **an account opened before this build** on what the buyer paid gets no deductions from a redelivered or replayed placement (Estimasi on the buyer's total less the lines would count their difference twice); **a cancel reverses the deductions even when the sale was already taken down by hand** (*nothing to cancel* is still ACKed); a fix of the order's shop carries the deductions with the account like every type (its moving rows keep source `order`, as every moving row does). **What the figures read now**, for an order with its breakdown (every other order as before): `metrics/settlement` *sales* — the live sale — is the subtotal (Harga jual); *received* is unchanged, Σ `metrics/settlement/types`, and the deductions are none of its fields (they never reached us); so *gap* and *take rate* are the marketplace's whole take from the subtotal (the deductions + any unexplained part), where they read from what the buyer paid; *position to date* nets the deductions — the unexplained part + what was withdrawn; the order's `last_balance` (the panel's running column, the hidden cost of [hidden-cost-is-left-in-the-balance](#hidden-cost-is-left-in-the-balance), the list's *Minus* / *Plus* tabs) nets them — an order whose payout matches its `total` reads 0 and is no longer *Minus*; the shop balance is unchanged. Outside settlement: the Laba Rugi's *Penjualan* (Σ sales) reads the subtotal and its *Biaya marketplace* does not take the deductions yet; the Neraca's *Piutang marketplace* reads the awaiting orders' live sale — the subtotal, not the `total` they will pay. Perf (one process, 10 000 accounts over 100 shops, Shopee's shape: 10 lines, 6 non-zero): the placement without a breakdown 9 statements, 3.5 ms — as before; with one 51 statements, 25.6 ms (seven posts, each its own transaction — an async push nobody waits on); the cancel without deductions 8 statements, 3.4 ms — +1 read of its deductions, 0.47 ms by `settlement_logs_order_idx`; with six 62 statements, 38 ms; no index. Tests `order_create_deduction_test.go` (13: each line once on the subtotal, the shop untouched, the payout to 0; the placement never writes the shop's account; no breakdown; zero lines; an old account; the cancel once, redelivered and on another day; a sale taken down by hand; the cancel and a shop fix in both arrival orders; a placement after a fix; the refusals; the fold and the metrics; the day re-fold), `order_create_deduction_race_test.go` (raceaudit, `-race`: 8 placements then 8 cancels at once × 10, the lines racing a payout and a fee on one shop × 10 — every running balance holds), `order_create_deduction_perf_test.go` (perfaudit); mutation 17/17 killed (m11 by the test that the placement never writes the shop's account). ⛔ Not built: the screens (#498).
+
+✅ Built 2026-12-21 (#497's rework — the tester's red, `e2e_report/tester/20261221-203000-497-order-create-deductions-posted.md`): **what reached the order leaves the create deductions out.** Each deduction moves `last_balance` and never `initial_total`, so the one-row read `last_balance + initial_total` counted them as received (Order C: Dana cair 88.000 read as 100.000 on the panel's *Diterima*, its *Margin riil*, the list's *Received* card and cells and its RECEIVED sort, while Analytic's `received` read 88.000). The account now keeps their live sum, `order_settlements.deduction_total` (settlement `00016`, filled from the log), in the marketplace's sign (−12.000) — the post keeps it, the cancel's opposite rows bring it back to 0 — on `OrderSettlement.deduction_total` and the list's `total_deduction_total`; what reached us is `last_balance + initial_total + deduction_total` in the RECEIVED sort, the list's summary and rows (`netReceived`), the panel's *Diterima* and so *Margin riil*. An order without a breakdown reads exactly as before. ⚠ my spec: the margin breakdown's lines above *Diterima* and the cards' *from N entries* leave the deductions out too (`isEstimate` — the estimate's rows, never money that moved), and the frontend names the type *Potongan* (`deduction`) instead of reading it as *Other*; how the rows are drawn stays #498's. And `SettlementPost` refuses the source `order_create_deduction` from every caller, whatever the type — a deduction, its reversal, anything named under it (`PermissionDenied`, *never through SettlementPost*): only the placement and its cancel post it, in-process.
+
+🔄 *(2026-12-21)* Prototype built (#498) — awaiting the owner's accept: the badge drawn as ⚠ **Rincian order** (purple, `ReceiptText`); a Potongan row's change uncoloured (the estimate) and without *Balikkan* (settlement refuses the source from every caller). Pictures: `D:/hermes/profiles/revamp_dev/accepts/498/`.
+
+🔄 *(2026-12-22)* The prototype is accepted — owner A ([the-order-deductions-screens-prototype-is-accepted](../../technical/frontend/order_settlement_decision.md#the-order-deductions-screens-prototype-is-accepted)): the badge is **Rincian order** (EN *Order breakdown*), purple, `ReceiptText`; a Potongan row's change uncoloured; no *Balikkan* on it.

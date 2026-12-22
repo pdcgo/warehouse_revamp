@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
@@ -144,7 +145,7 @@ export const TheButtonOpensTheShopForm: Story = {
     await expect(within(dialog).getByTestId("entry-type")).toHaveTextContent("Marketplace adjustment");
 
     // An amount alone is not enough — the shop is asked for.
-    await userEvent.type(within(dialog).getByTestId("entry-amount"), "5000", { delay: 20 });
+    await fillIn(within(dialog).getByTestId("entry-amount"), "5000");
     await expect(within(dialog).getByTestId("entry-preview")).toHaveTextContent(/take Rp\s5\.000 from the shop/i);
     await expect(within(dialog).getByTestId("entry-submit")).toBeDisabled();
     await pickShop(25n);
@@ -178,7 +179,7 @@ export const AClosedFilterShopIsNotPicked: Story = {
     // The page's filter offers it, badged; the form offers open shops only.
     await expect(within(field).queryByTestId("shop-select-option-22")).toBeNull();
     await expect(shopInput().value).toBe("");
-    await userEvent.type(within(dialog).getByTestId("entry-amount"), "5000", { delay: 20 });
+    await fillIn(within(dialog).getByTestId("entry-amount"), "5000");
     await expect(within(dialog).getByTestId("entry-submit")).toBeDisabled();
   },
 };
@@ -199,8 +200,8 @@ export const PostingAFeeAddsAManualRowAndMovesSaldo: Story = {
 
     await pickKind("external_ads_fee");
     await userEvent.click(within(dialog).getByTestId("direction-out"));
-    await userEvent.type(within(dialog).getByTestId("entry-amount"), "25000", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("entry-note"), "Top up iklan TikTok", { delay: 10 });
+    await fillIn(within(dialog).getByTestId("entry-amount"), "25000");
+    await fillIn(within(dialog).getByTestId("entry-note"), "Top up iklan TikTok");
     await userEvent.click(within(dialog).getByTestId("entry-submit"));
 
     await waitFor(() => expect(screen.queryByTestId("add-entry-dialog")).toBeNull(), { timeout: 5000 });
@@ -247,7 +248,7 @@ export const AWithdrawalByHandMovesWithdrawn: Story = {
     await pickShop(21n);
     await waitFor(() => expect(shopInput().value).toBe("Melati Official"));
     await pickKind("withdrawal");
-    await userEvent.type(within(dialog).getByTestId("entry-amount"), "300000", { delay: 20 });
+    await fillIn(within(dialog).getByTestId("entry-amount"), "300000");
     await userEvent.click(within(dialog).getByTestId("entry-submit"));
 
     await waitFor(() => expect(screen.queryByTestId("add-entry-dialog")).toBeNull(), { timeout: 5000 });
@@ -280,7 +281,7 @@ export const ARefusalShowsInTheDialog: Story = {
     const canvas = await loaded(canvasElement, 5);
     const dialog = await openForm(canvas);
     await waitFor(() => expect(shopInput().value).toBe("Melati Official"), { timeout: 5000 });
-    await userEvent.type(within(dialog).getByTestId("entry-amount"), "12000", { delay: 20 });
+    await fillIn(within(dialog).getByTestId("entry-amount"), "12000");
     await userEvent.click(within(dialog).getByTestId("entry-submit"));
 
     await waitFor(() => expect(within(dialog).getByTestId("entry-refusal")).toBeVisible(), { timeout: 5000 });

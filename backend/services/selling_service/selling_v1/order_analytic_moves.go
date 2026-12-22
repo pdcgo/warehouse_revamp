@@ -101,14 +101,16 @@ func isMoveReport(report string) bool {
 	return moveStatusOf(report) != ""
 }
 
-// moveFigures is what ONE move adds to its row: the order, and — on the five — its frozen `total_cost` and its
-// `platform_total` (a-total-is-the-total-cost). A status move is a count alone.
-func moveFigures(report string, totalCost, platformTotal float64) selling_service_models.OrderMetricColumns {
+// moveFigures is what ONE move adds to its row: the order, and — on the five — its frozen `total_cost` and its sale, its
+// Harga jual (Order.Sale / orderSale: the breakdown's `sub_total`, else `platform_total`;
+// harga-jual-is-the-subtotal-when-the-order-has-its-deductions, a-total-is-the-total-cost). A status move is a count
+// alone.
+func moveFigures(report string, totalCost, sale float64) selling_service_models.OrderMetricColumns {
 	if isMoveReport(report) {
 		return selling_service_models.OrderMetricColumns{OrderCount: 1}
 	}
 
-	return selling_service_models.OrderMetricColumns{OrderCount: 1, Total: totalCost, MpTotal: platformTotal}
+	return selling_service_models.OrderMetricColumns{OrderCount: 1, Total: totalCost, MpTotal: sale}
 }
 
 // afterThePlacementSQL is true of a timeline row (alias %[1]s) that is NOT the order's first status row. The
@@ -154,22 +156,28 @@ func resolvedAt(tx *gorm.DB, logID uint64) (bool, error) {
 // ordersMovesMetric is Order status moves as this service serves it: its eight fields, each the `order_count` of its
 // own report value. Read off the proto at startup — a field the table above does not map is a programming error.
 func ordersMovesMetric() *orderMetric {
-	metric := newMetricOf("moves", &sellingv1.OrderMovesMetric{})
+	desc := (&sellingv1.OrderMovesMetric{}).ProtoReflect().Descriptor()
+	metric := &orderMetric{}
 
-	numbers := san_metric.Fields(metric.desc)
+	numbers := san_metric.Fields(desc)
 	if len(numbers) != len(orderMoveCounts) {
 		panic(fmt.Sprintf("order metrics: OrderMovesMetric has %d number fields, the moves table %d", len(numbers),
 			len(orderMoveCounts)))
 	}
 
+	byName := make(map[string]san_metric.Field, len(numbers))
+	for _, number := range numbers {
+		byName[number.Name] = number
+	}
+
 	for _, count := range orderMoveCounts {
-		field := metric.desc.Fields().ByName(protoName(count.field))
-		if field == nil {
+		number, ok := byName[count.field]
+		if !ok {
 			panic("order metrics: OrderMovesMetric has no field " + count.field)
 		}
 
 		metric.reports = append(metric.reports, count.report)
-		metric.fields = append(metric.fields, metricField{desc: field, report: count.report, column: columnOrderCount})
+		metric.fields = append(metric.fields, numberField(desc, number, count.report, columnOrderCount))
 	}
 
 	// Counts only: a warehouse reads every field (a-warehouse-reads-the-orders-it-ships) — nothing here is money.

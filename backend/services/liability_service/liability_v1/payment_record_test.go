@@ -3,6 +3,7 @@ package liability_v1_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,6 +33,27 @@ func (a accountsOf) PaymentAccount(_ context.Context, teamID, accountID uint64) 
 	return a[accountID] == teamID, nil
 }
 
+// PaymentAccountLabels names the accounts the map gives to the asking team — "Akun <id>", number "<id>" — and leaves
+// any other absent, as financial_account_service's team-scoped read does.
+func (a accountsOf) PaymentAccountLabels(
+	_ context.Context,
+	refs []liability_v1.AccountRef,
+) (map[liability_v1.AccountRef]liability_v1.AccountLabel, error) {
+	out := map[liability_v1.AccountRef]liability_v1.AccountLabel{}
+
+	for _, ref := range refs {
+		team, known := a[ref.AccountID]
+		if known && team == ref.TeamID {
+			out[ref] = liability_v1.AccountLabel{
+				Name:   "Akun " + strconv.FormatUint(ref.AccountID, 10),
+				Number: strconv.FormatUint(ref.AccountID, 10),
+			}
+		}
+	}
+
+	return out, nil
+}
+
 var bothBanks = accountsOf{sellingBCA: selling, warehouseBCA: warehouse}
 
 // failingAccounts is an account service that cannot be asked.
@@ -39,6 +61,13 @@ type failingAccounts struct{ err error }
 
 func (f failingAccounts) PaymentAccount(context.Context, uint64, uint64) (bool, error) {
 	return false, f.err
+}
+
+func (f failingAccounts) PaymentAccountLabels(
+	context.Context,
+	[]liability_v1.AccountRef,
+) (map[liability_v1.AccountRef]liability_v1.AccountLabel, error) {
+	return nil, f.err
 }
 
 // recordingSender keeps what was published — after the library's own validation, so an event the broker would

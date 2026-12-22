@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { orderKeyScenario, takeRefusalScenario, withTakeRefusal } from "../../../../.storybook/sessionScenario";
 import { OrderTransactionRefusalReason } from "../../../gen/warehouse/inventory/v1/order_transaction_pb";
@@ -37,7 +38,7 @@ export const TheFormHasNoSaveAsDraft: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
     await expect(canvas.queryByTestId("order-create-save-draft")).toBeNull();
     // No shop, no lines — Create is still right to refuse.
@@ -53,7 +54,7 @@ export const PlacingTheOrderNavigatesWithoutAskingToDiscard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
     // ShopSelect renders INLINE (it has to work inside modal Dialogs), so its options are in the
     // canvas rather than a portal.
@@ -92,7 +93,7 @@ export const ARefusedTakeNamesItsReasonAndTheLine: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
@@ -133,7 +134,7 @@ export const TheSameNumberInBothBoxesPlaces: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
@@ -177,7 +178,7 @@ export const AThinMarginAsksFirstAndThenPlaces: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
 
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
@@ -189,7 +190,7 @@ export const AThinMarginAsksFirstAndThenPlaces: Story = {
     await pickOrderDate(canvasElement);
 
     // Sold for less than it cost — comfortably under the 35% floor.
-    await userEvent.type(canvas.getByTestId("order-marketplace-total"), "1000", { delay: 10 });
+    await fillIn(canvas.getByTestId("order-marketplace-total"), "1000");
     await fillOrderRef(canvasElement);
 
     const create = canvas.getByTestId("order-create-save");
@@ -213,7 +214,7 @@ export const TheMarketplaceOrderDateIsRequiredToPlace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
     await waitFor(() => expect(shop).toBeVisible());
@@ -241,7 +242,7 @@ export const CreateStaysOffUntilTheSellPriceIsFilled: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
     await waitFor(() => expect(shop).toBeVisible());
@@ -275,7 +276,7 @@ export const TheMarketplaceRefIsRequiredToPlace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
     await waitFor(() => expect(shop).toBeVisible());

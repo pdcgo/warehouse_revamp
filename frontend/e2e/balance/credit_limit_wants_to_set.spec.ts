@@ -33,28 +33,34 @@ import { listLanded, pickTeam } from "../shared/pickers";
 // - the-debtor-sees-the-limits-set-on-it (frontend) — the debtor reads the limit a creditor set on it on its own
 //   /liability/<creditor> page, worded from its side.
 //
-// The WHEN, as the person does it: the creditor's /liability/<debtor> page → Terms → Set Terms → Credit limit (Limit of
-// + the amount) → Save. The DEFAULT is set from the liability list's Default Terms.
+// The WHEN, as the person does it: Kewajiban ▸ Batas & Ketentuan (/liability/limits) → Set Terms → the team → Credit
+// limit (Limit of + the amount) → Save. The DEFAULT is the page's first row: its ⋯ → Edit Terms. (#448,
+// docs/technical/frontend/liability_list_decision.md#liability-is-its-own-menu-of-three, moved both there from the
+// creditor's /liability/<debtor> Terms tab and the liability list's Default Terms; the team page keeps the limit's meter,
+// `limit-you-set`.) ⚠ Set Terms offers the teams this one TRADES with (its positions) — so given 1's W1 gets a small
+// debt of S's (one earlier order, Rp 40.000) for S to be offered; the case's "no limit before" still holds.
 //
 // GROUND (beforeAll, as root, through the API) — every given its own warehouse, so no given's limit leaks into another:
 //   seller S (a selling:owner user, one shop, returning to W1) and seller S2 (no users);
-//   warehouses W1…W3, each with a warehouse:owner user; W3 also a rack, a 10% fee and 10 units of a product of S's own
-//   at Rp 400.000 a unit, so S can order there through its form;
-//   (debt) root places one earlier order of 2 units at W3 (Rp 800.000 of goods → Rp 80.000 fee owed to W3) and waits
-//   until LiabilityCreditByIds reads that debt. No limit stands anywhere before the WHEN.
+//   warehouses W1…W3, each with a warehouse:owner user; W1 and W3 also a rack, a 10% fee and 10 units of a product of
+//   S's own at Rp 400.000 a unit, so S can order there through its form;
+//   (debt) root places one earlier order at W1 (1 unit → Rp 40.000 fee owed to W1) and one of 2 units at W3 (Rp 800.000
+//   of goods → Rp 80.000 fee owed to W3) and waits until LiabilityCreditByIds reads each debt. No limit stands anywhere
+//   before the WHEN.
 //
 // How each then is read:
-// - `limit shown on the team` — the creditor's Terms tab: the meter reads "<debt> of <limit>" and its percentage, and the
-//   panel no longer says "no terms set".
-// - `limit recorded in history` — the creditor's Limit changes tab: ONE change row, Unlimited → the limit, by the owner,
-//   with the reason typed.
+// - `limit shown on the team` — W1's Batas & Ketentuan: S's own row with the limit and how much is used (Rp 40.000 ·
+//   40%); W1's page for S: the meter reads "<debt> of <limit>" and its percentage, not "Using the default terms".
+// - `limit recorded in history` — Batas & Ketentuan › Change history (every team's changes): ONE change row, S's,
+//   Unlimited → the limit, by the owner, with the reason typed.
 // - `selling team sees the limit set on it` — the seller's own /liability/<warehouse>: "Limit set on you" with the limit,
 //   naming the warehouse as who set it.
-// - `every team without its own limit follows the default` — S's and S2's Terms tabs both read the default's limit under
-//   "Using the default terms", and S's own page shows that limit set on it.
-// - `warning shown on liability and in the order form` — the warehouse's liability list marks S's row Near limit, its
-//   Terms meter reads 80% with the Near limit badge, the seller's own liability page reads 80% of the limit, and the
-//   seller's order form marks the warehouse's Debt Limits row Near limit with Create not held.
+// - `every team without its own limit follows the default` — the default row reads the limit, and W2's pages for S and
+//   S2 both read it under "Using the default terms"; S's own page shows that limit set on it.
+// - `warning shown on liability and in the order form` — W3's Batas & Ketentuan marks S's row 80% with Near limit, W3's
+//   page for S reads 80% with the Near limit badge, the warehouse's liability list marks S's row Near limit, the
+//   seller's own liability page reads 80% of the limit, and the seller's order form marks the warehouse's Debt Limits row
+//   Near limit with Create not held.
 
 const PASSWORD = "e2e-acceptance-pass-1";
 const STOCK = 10;
@@ -66,17 +72,21 @@ const PLATFORM_TOTAL = 100_000;
 const LIMIT = 100_000;
 // Given 5's debt — an earlier order's fee, 10% of 2 × Rp 400.000: 80% of LIMIT.
 const DEBT = 80_000;
+// Given 1's — one unit at W1, 10% of Rp 400.000: S trades with W1, so Set Terms offers it (40% of LIMIT).
+const DEBT_A = 40_000;
 
 const rp = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
 
 // The warehouses, one per given. `stock` = S has a product there (its form can order there).
 const WAREHOUSES = [
-  { key: "a", code: `KLA${SUFFIX}`, stock: false }, // given 1 (Selling 1 , no limit before · limit Rp 100.000)
+  { key: "a", code: `KLA${SUFFIX}`, stock: true }, // given 1 (Selling 1 , no limit before · limit Rp 100.000)
   { key: "b", code: `KLB${SUFFIX}`, stock: false }, // given 3 (default limit Rp 100.000 · Selling 1 without its own limit)
   { key: "c", code: `KLC${SUFFIX}`, stock: true }, // given 5 (Selling 1 owes us Rp 80.000 · new limit Rp 100.000, …)
 ] as const;
 type WKey = (typeof WAREHOUSES)[number]["key"];
 const codeOf = (k: WKey) => WAREHOUSES.find((w) => w.key === k)!.code;
+// Selling 1's team code — what the Set Terms dialog's team picker (a TeamSelect since #452) is picked by.
+const SELLER_CODE = `KLS${SUFFIX}`;
 const productOf = (k: WKey) => `KLP${k.toUpperCase()}${SUFFIX}`;
 
 const user = (tag: string) => `e2ekl${tag}${SUFFIX}`;
@@ -117,7 +127,7 @@ test.beforeAll(async ({ browser }) => {
   const member = async (teamId: string, tag: string, role: string) =>
     api(page, "user.v1.UserService/CreateUser", { teamId, username: user(tag), password: PASSWORD, name: personName(tag), role });
 
-  ground.seller = await team(ground.sellerName, `KLS${SUFFIX}`, "TEAM_TYPE_SELLING");
+  ground.seller = await team(ground.sellerName, SELLER_CODE, "TEAM_TYPE_SELLING");
   ground.seller2 = await team(`E2E Kl Seller Two ${SUFFIX}`, `KLT${SUFFIX}`, "TEAM_TYPE_SELLING");
   const sellerOwner = String((await member(ground.seller, "s", "ROLE_SELLING_OWNER")).user.id);
 
@@ -211,7 +221,7 @@ test.beforeAll(async ({ browser }) => {
   );
   await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId: ground.seller, shopId: ground.shop, userId: sellerOwner });
 
-  const earlier = async (debtor: string, shop: string, wh: string, code: string, tag: string) =>
+  const earlier = async (debtor: string, shop: string, wh: string, code: string, tag: string, quantity = QTY) =>
     api(page, "selling.v1.OrderService/OrderCreate", {
       idempotencyKey: `e2e-kl-${SUFFIX}-${tag}`,
       shipmentChannelId: "1",
@@ -222,14 +232,16 @@ test.beforeAll(async ({ browser }) => {
       platformTotal: PLATFORM_TOTAL,
       platformCreatedAtUnix: Math.floor(Date.now() / 1000),
       orderExternalRefId: `KL${SUFFIX}EARLY${tag.toUpperCase()}`,
-      items: [{ productId: products[code], productCode: code, name: `E2E ${code}`, quantity: QTY }],
+      items: [{ productId: products[code], productCode: code, name: `E2E ${code}`, quantity }],
     });
 
-  // GIVEN — S's debt at W3: one earlier order of 2 units.
+  // GIVEN — S's debt at W3: one earlier order of 2 units; and at W1 one of 1 unit, so W1's Set Terms offers S.
   await earlier(ground.seller, ground.shop, ground.warehouses.c!, productOf("c"), "c");
+  await earlier(ground.seller, ground.shop, ground.warehouses.a!, productOf("a"), "a", 1);
 
-  // The fee lands through the ledger's listener — wait until the debt reads.
+  // The fee lands through the ledger's listener — wait until each debt reads.
   await expect.poll(() => debtTo(page, ground.seller, ground.warehouses.c!), { timeout: 60_000 }).toBe(DEBT);
+  await expect.poll(() => debtTo(page, ground.seller, ground.warehouses.a!), { timeout: 60_000 }).toBe(DEBT_A);
 
   await page.close();
 });
@@ -239,12 +251,27 @@ async function signInAs(page: Page, tag: string, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-// The creditor's Terms tab on its page for `debtor`.
-async function openTerms(page: Page, debtor: string) {
+// Kewajiban ▸ Batas & Ketentuan, loaded: every limit this team set, the default row first.
+async function openLimits(page: Page) {
+  await page.goto("/liability/limits");
+  await expect(page.getByTestId("liability-limits-page")).toBeVisible();
+  await expect(page.getByTestId("liability-limits-list")).toBeVisible();
+  await expect(page.getByTestId("liability-limits-row-0")).toBeVisible();
+}
+
+// The creditor's page for `debtor`, its limit meter drawn (the meter stayed there when Terms moved).
+async function openPair(page: Page, debtor: string) {
   await page.goto(`/liability/${debtor}`);
   await expect(page.getByTestId("liability-detail-page")).toBeVisible();
-  await page.getByTestId("liability-detail-tab-terms").click();
-  await expect(page.getByTestId("terms-panel")).toBeVisible();
+  await expect(page.getByTestId("limit-you-set")).toBeVisible();
+}
+
+// Every team's change-log rows (Batas & Ketentuan › Change history), newest first.
+async function historyRows(page: Page) {
+  await openLimits(page);
+  await page.getByTestId("liability-limits-tab-history").click();
+  await expect(page.getByTestId("terms-history")).toBeVisible();
+  return page.getByTestId("terms-history-table").locator('[data-testid^="terms-change-"]');
 }
 
 // WHEN — the Terms dialog (already open): Limit of the amount, an optional reason, Save; the dialog closes.
@@ -256,11 +283,18 @@ async function saveLimit(page: Page, limit: number, reason = "") {
   await expect(page.getByTestId("terms-submit")).toBeHidden();
 }
 
-// WHEN — the creditor sets a debtor's own limit from the pair's Terms tab.
-async function setLimit(page: Page, debtor: string, limit: number) {
-  await openTerms(page, debtor);
-  await page.getByTestId("terms-edit").click();
-  await saveLimit(page, limit);
+// WHEN — the creditor sets a debtor's own limit: Batas & Ketentuan → Set Terms → the team → the limit → Save; the
+// team's own row lands on the page. Since #452 (the-liability-popups-pick-a-team-with-team-select) the team field is
+// the shared TeamSelect (picked by the team's code), and it starts EMPTY — Save stays off until a team is picked.
+async function setLimit(page: Page, debtor: string, debtorCode: string, limit: number, reason = "") {
+  await openLimits(page);
+  await page.getByTestId("liability-limits-set").click();
+  const team = page.getByTestId("terms-counterparty");
+  await expect(team).toBeVisible();
+  await expect.soft(page.getByTestId("terms-submit"), "Save before a team is picked").toBeDisabled();
+  await pickTeam(page, team, debtorCode);
+  await saveLimit(page, limit, reason);
+  await expect(page.getByTestId(`liability-limits-row-${debtor}`)).toBeVisible();
 }
 
 // The marketplace's order date — today's cell, in the browser's own clock (orders.spec.ts's pickOrderDate).
@@ -300,27 +334,48 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 , no limit 
     const reason = `agreed with their owner ${SUFFIX}`;
     await signInAs(page, "wa", ground.warehouses.a!);
 
-    // GIVEN — no limit before.
-    await openTerms(page, ground.seller);
-    await expect(page.getByTestId("terms-none")).toBeVisible();
+    // GIVEN — no limit before: no row of S's own on Batas & Ketentuan, and no default either (its row reads Unlimited).
+    await openLimits(page);
+    await expect(page.getByTestId(`liability-limits-row-${ground.seller}`)).toHaveCount(0);
+    await expect(page.getByTestId("liability-limits-limit-0")).toContainText("Unlimited");
 
-    // WHEN — Set Terms → Limit of Rp 100.000, a reason, Save.
-    await page.getByTestId("terms-edit").click();
-    await saveLimit(page, LIMIT, reason);
+    // WHEN — Set Terms → S → Limit of Rp 100.000, a reason, Save.
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT, reason);
 
     await test.step("then: limit shown on the team", async () => {
-      const meter = page.getByTestId("terms-panel-meter");
-      await expect.soft(meter).toContainText(`${rp(0)} of ${rp(LIMIT)}`);
-      await expect.soft(page.getByTestId("terms-panel-meter-pct")).toHaveText("0%");
-      await expect.soft(page.getByTestId("terms-none")).toHaveCount(0);
-      await expect.soft(page.getByTestId("terms-inherited")).toHaveCount(0);
+      // Batas & Ketentuan: S's own row — its limit, and how much of it S's Rp 40.000 uses.
+      await expect.soft(page.getByTestId(`liability-limits-limit-${ground.seller}`)).toContainText(rp(LIMIT));
+      await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}`)).toContainText(`${rp(DEBT_A)} · 40%`);
+      // W1's page for S: the limit card (#458 — the credit limit is a stat card among the pair's figures): S's own limit
+      // (not the default's) as its figure, and how much of it S's Rp 40.000 uses.
+      await openPair(page, ground.seller);
+      await expect.soft(page.getByTestId("liability-detail-summary").getByTestId("limit-you-set")).toBeVisible();
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
+      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT_A)} used`);
+      await expect.soft(page.getByTestId("limit-you-set-meter-pct")).toHaveText("40%");
+      await expect.soft(page.getByTestId("limit-you-set-inherited")).toHaveCount(0);
+    });
+
+    // regression (#458, the-team-page-links-its-payments-to-pembayaran): the team page's views are All · Receivable ·
+    // Payable · Limit changes — the last the pair's limit log, S's change in it.
+    await test.step("regression: W1's page for S lists the change under Limit changes (#458)", async () => {
+      const nav = page.locator('[role="tab"][data-testid^="liability-detail-tab-"]');
+      expect
+        .soft(await nav.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))))
+        .toEqual(["liability-detail-tab-all", "liability-detail-tab-receivable", "liability-detail-tab-payable", "liability-detail-tab-limits"]);
+      await expect.soft(page.getByTestId("liability-detail-tab-limits")).toContainText("Limit changes");
+      await page.getByTestId("liability-detail-tab-limits").click();
+      await expect(page.getByTestId("liability-detail-tab-limits")).toHaveAttribute("aria-selected", "true");
+      const changes = page.getByTestId("liability-detail-limits").locator('[data-testid^="terms-change-"]');
+      await expect.soft(changes).toHaveCount(1);
+      await expect.soft(changes.first()).toContainText(rp(LIMIT));
+      await expect.soft(changes.first()).toContainText(reason);
     });
 
     await test.step("then: limit recorded in history", async () => {
-      await page.getByTestId("liability-detail-tab-limits").click();
-      await expect.soft(page.getByTestId("terms-history")).toBeVisible();
-      const rows = page.getByTestId("terms-history-table").locator('[data-testid^="terms-change-"]');
+      const rows = await historyRows(page);
       await expect.soft(rows).toHaveCount(1);
+      await expect.soft(rows.first()).toContainText(ground.sellerName);
       await expect.soft(rows.first()).toContainText("Unlimited");
       await expect.soft(rows.first()).toContainText(rp(LIMIT));
       await expect.soft(rows.first()).toContainText(personName("wa"));
@@ -334,8 +389,8 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 , no limit 
       await expect.soft(seller.getByTestId("liability-detail-page")).toBeVisible();
       const onYou = seller.getByTestId("limit-on-you");
       await expect.soft(onYou).toBeVisible();
-      await expect.soft(seller.getByTestId("limit-on-you-meter")).toContainText(rp(LIMIT));
-      await expect.soft(onYou).toContainText(ground.warehouseNames.a!);
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-note")).toHaveText(`Set by ${ground.warehouseNames.a!}`);
       await seller.close();
     });
   });
@@ -345,25 +400,27 @@ test.describe("warehouse:owner wants to cap a team's debt (default limit Rp 100.
   test("warehouse:owner set credit limit (default limit Rp 100.000 · Selling 1 without its own limit)", async ({ page, browser }) => {
     await signInAs(page, "wb", ground.warehouses.b!);
 
-    // WHEN — the liability list's Default Terms → Limit of Rp 100.000, Save.
-    await page.goto("/liability");
-    await expect(page.getByTestId("liability-list-page")).toBeVisible();
-    await page.getByTestId("liability-default-terms").click();
+    // WHEN — Batas & Ketentuan → the default row's ⋯ → Edit Terms (pinned to the default) → Limit of Rp 100.000, Save.
+    await openLimits(page);
+    await page.getByTestId("liability-limits-actions-0").click();
+    await page.getByTestId("liability-limits-edit-0").click();
     await expect(page.getByTestId("terms-counterparty-fixed")).toContainText("Default");
     await saveLimit(page, LIMIT);
 
     await test.step("then: every team without its own limit follows the default", async () => {
-      // Both sellers, neither with a row of its own: the default's limit, said to be the default.
+      // The default row carries it…
+      await expect.soft(page.getByTestId("liability-limits-limit-0")).toContainText(rp(LIMIT));
+      // …and both sellers, neither with a row of its own, read the default's limit, said to be the default.
       for (const debtor of [ground.seller, ground.seller2]) {
-        await openTerms(page, debtor);
-        await expect.soft(page.getByTestId("terms-inherited")).toBeVisible();
-        await expect.soft(page.getByTestId("terms-panel-meter")).toContainText(`of ${rp(LIMIT)}`);
+        await openPair(page, debtor);
+        await expect.soft(page.getByTestId("limit-you-set-inherited")).toBeVisible();
+        await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
       }
       // And the seller reads that limit as set on it.
       const seller = await browser.newPage();
       await signInAs(seller, "s", ground.seller);
       await seller.goto(`/liability/${ground.warehouses.b}`);
-      await expect.soft(seller.getByTestId("limit-on-you-meter")).toContainText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
       await seller.close();
     });
   });
@@ -373,14 +430,19 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 owes us Rp 
   test("warehouse:owner set credit limit (Selling 1 owes us Rp 80.000 · new limit Rp 100.000, debt at 80% of it)", async ({ page, browser }) => {
     await signInAs(page, "wc", ground.warehouses.c!);
 
-    // WHEN — Set Terms → Limit of Rp 100.000 (the Rp 80.000 owed is 80% of it), Save.
-    await setLimit(page, ground.seller, LIMIT);
+    // WHEN — Set Terms → S → Limit of Rp 100.000 (the Rp 80.000 owed is 80% of it), Save.
+    await setLimit(page, ground.seller, SELLER_CODE, LIMIT);
 
     await test.step("then: warning shown on liability and in the order form", async () => {
-      // The warehouse's Terms meter: 80%, Near limit.
-      await expect.soft(page.getByTestId("terms-panel-meter")).toContainText(`${rp(DEBT)} of ${rp(LIMIT)}`);
-      await expect.soft(page.getByTestId("terms-panel-meter-pct")).toHaveText("80%");
-      await expect.soft(page.getByTestId("terms-panel-meter-warn")).toHaveText("Near limit");
+      // W3's Batas & Ketentuan: S's row at 80%, Near limit.
+      await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}`)).toContainText(`${rp(DEBT)} · 80%`);
+      await expect.soft(page.getByTestId(`liability-limits-used-${ground.seller}-warn`)).toHaveText("Near limit");
+      // W3's page for S — the limit card: Rp 100.000, Rp 80.000 used, 80%, Near limit.
+      await openPair(page, ground.seller);
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(LIMIT));
+      await expect.soft(page.getByTestId("limit-you-set-meter")).toContainText(`${rp(DEBT)} used`);
+      await expect.soft(page.getByTestId("limit-you-set-meter-pct")).toHaveText("80%");
+      await expect.soft(page.getByTestId("limit-you-set-meter-warn")).toHaveText("Near limit");
       // The warehouse's liability list: S's row marked near its limit.
       await page.goto("/liability");
       await expect.soft(page.getByTestId(`liability-row-${ground.seller}`)).toBeVisible();
@@ -388,9 +450,11 @@ test.describe("warehouse:owner wants to cap a team's debt (Selling 1 owes us Rp 
 
       const seller = await browser.newPage();
       await signInAs(seller, "s", ground.seller);
-      // The seller's own liability page: 80% of the limit the warehouse set.
+      // The seller's own liability page: the limit the warehouse set, 80% of it used, Near limit.
       await seller.goto(`/liability/${ground.warehouses.c}`);
-      await expect.soft(seller.getByTestId("limit-on-you-meter-warn")).toContainText("80% of the limit");
+      await expect.soft(seller.getByTestId("limit-on-you-value")).toHaveText(rp(LIMIT));
+      await expect.soft(seller.getByTestId("limit-on-you-meter-pct")).toHaveText("80%");
+      await expect.soft(seller.getByTestId("limit-on-you-meter-warn")).toHaveText("Near limit");
       // The seller's order form: the warehouse's Debt Limits row marked Near limit — a warning, never a hold.
       await fill(seller, "c", `KL${SUFFIX}C8`);
       const warn = seller.getByTestId(`credit-row-${ground.warehouses.c}`).getByTestId(`credit-warn-${ground.warehouses.c}`);

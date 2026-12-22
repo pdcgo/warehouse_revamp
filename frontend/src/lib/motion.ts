@@ -11,6 +11,15 @@ export const PRESSABLE = {
   _active: { bg: "bg.muted", scale: "0.99" },
 } as const;
 
+// A TABLE ROW THAT OPENS ITS RECORD (owner, 2026-12-16, on the warehouse's restock list: *"tabel hoverable, kayaknya semua
+// tabel yang bisa buka detail nantinya hoverable"*, a-row-that-opens-its-record-lights-up) — the hand, and under a pointer
+// every cell in bg.muted: set on the cells, so a held (sticky) cell turns with the rest, in the hover beat theme.ts sets on
+// a cell. A row that opens nothing takes neither. Spread on the `Table.Row` that carries the row's `onClick`.
+export const ROW_OPENS = {
+  cursor: "pointer",
+  _hover: { "& > td": { bg: "bg.muted" } },
+} as const;
+
 // A card that opens something — it rises a little and casts a shadow under a pointer, then settles back under the
 // press. For a grid of cards, where lighting up alone does not say which one is about to open.
 export const LIFTS = {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, Button, Checkbox, Flex, HStack, Icon, Input, Popover, Stack, Text } from "@chakra-ui/react";
-import { ChevronRight, Landmark, type LucideIcon, Package, Plus, Receipt, ShoppingCart, Wallet } from "lucide-react";
+import { ChevronRight, Handshake, Landmark, type LucideIcon, Package, Plus, Receipt, ShoppingCart, Wallet } from "lucide-react";
 
 import {
   METRIC_CATEGORIES,
@@ -11,7 +11,9 @@ import {
   catalogueMetrics,
   metricCategories,
   metricSlug,
+  offeredTo,
 } from "../../../features/analytic/catalogue";
+import { useTeam } from "../../../features/team/TeamContext";
 
 export const CATEGORY_ICON: Record<MetricCategory, LucideIcon> = {
   order: ShoppingCart,
@@ -19,6 +21,9 @@ export const CATEGORY_ICON: Record<MetricCategory, LucideIcon> = {
   inventory: Package,
   expense: Receipt,
   finance: Landmark,
+  // Hutang & Piutang wears the Kewajiban menu's own handshake (layouts/nav.ts), the menu its rows mirror, drawn in the
+  // Finance icon's line style (the-hutang-piutang-prototype-is-accepted, its *place* row).
+  liability: Handshake,
 };
 
 // ADD METRIC — picked the way a category is (owner: *"add metric is popup like selecting category"*): a popup with a
@@ -32,6 +37,10 @@ export const CATEGORY_ICON: Record<MetricCategory, LucideIcon> = {
 // shown, so the person learns it exists, never tickable: the group is what the rows are, it never changes for a column.
 //
 // Not portalled, as CategorySelect is not.
+//
+// A METRIC A ROLE MAY NOT READ IS NOT OFFERED TO IT (offeredTo — Hutang & Piutang's request admits only the Kewajiban
+// menu's readers and the root team): neither in its category nor in a search, and a category left with none is gone —
+// a CS or a warehouse's staff never meets a metric the server would refuse them. Every other metric is every member's.
 export function MetricPicker({
   groupBy,
   selected,
@@ -42,14 +51,17 @@ export function MetricPicker({
   onToggle: (metricId: string, on: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const { current } = useTeam();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<MetricCategory>(METRIC_CATEGORIES[0]!);
   const [query, setQuery] = useState("");
 
+  const offered = catalogueMetrics().filter((def) => offeredTo(def, current?.role));
+  const categories = metricCategories().filter((c) => offered.some((def) => def.category === c));
   const labelOf = (def: MetricDef) => t(`analytic.metric.${def.labelKey}`);
   const q = query.trim().toLowerCase();
   const matches = q
-    ? catalogueMetrics().filter((def) => `${t(`analytic.category.${def.category}`)} ${labelOf(def)}`.toLowerCase().includes(q))
+    ? offered.filter((def) => `${t(`analytic.category.${def.category}`)} ${labelOf(def)}`.toLowerCase().includes(q))
     : [];
 
   const row = (def: MetricDef, withPath: boolean) => {
@@ -130,7 +142,7 @@ export function MetricPicker({
                   {/* THE CATEGORIES — the chosen one in rose opens its metrics beside it. */}
                   <Box minW="180px" maxH="280px" overflowY="auto" borderRightWidth="1px" borderColor="border">
                     <Stack gap="0" p="1">
-                      {metricCategories().map((c) => (
+                      {categories.map((c) => (
                         <Button
                           key={c}
                           variant="ghost"
@@ -154,7 +166,7 @@ export function MetricPicker({
 
                   {/* THE CHOSEN CATEGORY'S METRICS — ticked when on the table. */}
                   <Box minW="220px" maxH="280px" overflowY="auto" data-testid={`analytic-category-${category}-metrics`}>
-                    <Stack gap="0" p="1">{catalogueMetrics().filter((def) => def.category === category).map((def) => row(def, false))}</Stack>
+                    <Stack gap="0" p="1">{offered.filter((def) => def.category === category).map((def) => row(def, false))}</Stack>
                   </Box>
                 </HStack>
               )}

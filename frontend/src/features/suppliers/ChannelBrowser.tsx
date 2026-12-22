@@ -6,11 +6,10 @@ import { ExternalLink, SearchX, Store, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { SupplierChannelRecord } from "./adapt";
 import { useSupplierChannelPage } from "./queries";
-import { useDebounced } from "../../lib/useDebounced";
 import { enumCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { useIsMobile } from "../../layouts/shell";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -131,7 +130,9 @@ export function ChannelBrowser({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const filtering = q.trim() !== "" || channelType !== Marketplace.UNSPECIFIED;
-  const term = useDebounced(q.trim());
+  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
+  // this page.
+  const term = q.trim();
 
   // A filter change is a new question, so it starts again at page one.
   function refilter(change: () => void) {
@@ -317,9 +318,9 @@ export function ChannelBrowser({
           )
         }
       >
-        <FilterSearch
-          value={q}
-          onChange={(value) => refilter(() => setQ(value))}
+        <SettledSearch
+          word={q}
+          onSearch={(word) => refilter(() => setQ(word))}
           placeholder={t("supplierChannel.filter.search")}
           testId="channels-search"
         />

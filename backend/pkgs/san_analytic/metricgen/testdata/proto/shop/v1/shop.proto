@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+// A file of the same package with no metric — the generator writes nothing for it.
+package shop.v1;
+
+option go_package = "example.com/gen/shop/v1;shopv1";
+
+message Shop {
+  uint64 id = 1;
+  string name = 2;
+}

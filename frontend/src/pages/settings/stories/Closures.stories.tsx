@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { warehouseInfoClient } from "../../../api/clients";
 import { SettingsPage } from "../index";
 import { WAREHOUSE, callsOf, hoursLoaded, lastCall, noHours, setProfile, settingsMeta, todayIso } from "./kit";
@@ -42,7 +43,7 @@ export const AClosureAddedIsListed: Story = {
       await waitFor(() => expect(content).not.toBeVisible());
     }
 
-    await userEvent.type(canvas.getByTestId("closure-reason"), "Idul Fitri", { delay: 30 });
+    await fillIn(canvas.getByTestId("closure-reason"), "Idul Fitri");
     await userEvent.click(canvas.getByTestId("closure-add"));
 
     await waitFor(() => expect(canvas.getByTestId("warehouse-closure-10")).toBeVisible(), { timeout: 5000 });

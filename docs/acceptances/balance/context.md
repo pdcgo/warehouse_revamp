@@ -7,7 +7,7 @@ checked in the feature it comes from. Rules: [guide.md](../guide.md).
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [payment](payment.md) | 51 | | | |
+| [payment](payment.md) | 59 | | | |
 | [credit_limit](credit_limit.md) | 14 | | | |
 | [position](position.md) | 27 | | | |
 

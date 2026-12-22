@@ -155,8 +155,8 @@ func balanceSeed(t *testing.T) *balanceWorld {
 	moneyForLiability := financial_accountv1connect.NewFinancialAccountServiceClient(server.Client(), server.URL,
 		connect.WithInterceptors(san_auth.ForwardBearer()))
 	sent := &baSender{}
-	liability := liability_v1.NewService(db, sent.send, NewLiabilityAccountChecker(moneyForLiability), nil)
 	accounts := financial_account_v1.NewService(db, nil, nil, nil)
+	liability := liability_v1.NewService(db, sent.send, NewLiabilityAccountChecker(moneyForLiability, accounts), nil)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	selling := selling_v1.NewService(db, NewStockPicker(inventory), nil, nil, NewCreditChecker(liability), runsEveryShop{},
 		nil, nil, nil, nil, nil)

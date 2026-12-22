@@ -53,6 +53,12 @@ export interface RackSelectProps {
    * first had answered asks again at `staleTime: 0` (#134).
    */
   racks?: { data: Rack[] | undefined; isError: boolean };
+  /**
+   * The trigger's size — the theme's `sm` when left out. Terima's put-away row asks for `md` (owner, 2026-12-16: *"input dan
+   * button di penempatan … ukurannya md saja"*, the-terima-put-away-row-is-md), so the picker stands as tall as the
+   * quantity and the buttons beside it.
+   */
+  size?: "sm" | "md";
 }
 
 // RackSelect is the shared place picker for a warehouse (#139) — the racks plus the unplaced pile.
@@ -88,6 +94,7 @@ export function RackSelect({
   onlyRackIds,
   testId = "rack-select",
   racks: given,
+  size,
 }: RackSelectProps) {
   const { t } = useTranslation();
   const resolvedPlaceholder = placeholder ?? t("racks.select.placeholder");
@@ -125,6 +132,7 @@ export function RackSelect({
   return (
     <Select.Root
       collection={collection}
+      size={size}
       disabled={disabled}
       value={value === "" ? [] : [value]}
       onValueChange={(e) => {

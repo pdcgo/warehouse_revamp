@@ -386,6 +386,46 @@ message OrderReceipt {
   string mime_type = 3 [(buf.validate.field).string.max_len = 128];
 }
 
+// ONE LINE OF WHAT THE MARKETPLACE TAKES OR ADDS on its way to the payout (an-order-carries-its-marketplace-deductions):
+// a top line of the marketplace's own income breakdown, as read when the app pushed the draft — on Shopee each of its
+// top lines but the Subtotal Pesanan and the total (Biaya Platform, Biaya Layanan, Voucher & Subsidi, …). The sub-lines
+// a top line groups are not kept: their group already counts them.
+message OrderIncomeDeduction {
+  // The marketplace's OWN WORDS for the line as read at the push — Shopee's top line `display_name`, e.g. *Biaya
+  // Layanan*. Never mapped onto our kinds. The words can change with the order's state (*Estimasi …*); `code` does not.
+  // Trimmed by the handler.
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // The marketplace's OWN CODE for the line — Shopee's `field_name`, e.g. `SERVICE_FEES`. "" = the marketplace gives
+  // none. Trimmed by the handler.
+  string code = 2 [(buf.validate.field).string.max_len = 64];
+  // SIGNED as the marketplace gives it: a fee is −, *Voucher & Subsidi* or the shipping line can be +. Exact, never
+  // rounded (the-backend-never-rounds-money).
+  double amount = 3 [(buf.validate.field).double.finite = true];
+}
+
+// WHAT THE MARKETPLACE SAYS IT WILL PAY OUT FOR AN ORDER (an-order-carries-its-marketplace-deductions): its subtotal,
+// each line it takes or adds, and the total — read by the app when it pushes the draft, kept by the draft and the order,
+// and carried by Order Placed to settlement, which opens the order's account on `sub_total`
+// (the-create-deductions-are-sourced-order-create-deduction posts each deduction as its own row). Read ONCE, at the
+// push: a later change on the marketplace shows as the payout's gap, never as an edit here.
+//
+//   sub_total + Σ deductions[].amount = total        (compared with san_money.Equal — else the breakdown is refused)
+message OrderIncomeBreakdown {
+  // Shopee's *Subtotal Pesanan* (MERCHANDISE_SUBTOTAL) — the order's HARGA JUAL once it carries this breakdown
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions); what the buyer paid stays `platform_total`.
+  double sub_total = 1 [(buf.validate.field).double = {
+    gt: 0
+    finite: true
+  }];
+  // The lines, in the marketplace's own order — kept in that order.
+  repeated OrderIncomeDeduction deductions = 2 [(buf.validate.field).repeated.max_items = 50];
+  // What the marketplace says it will pay out — Shopee's ESCROW_AMOUNT, *(Estimasi) Total Penghasilan*.
+  double total = 3 [(buf.validate.field).double.finite = true];
+}
+
 message Order {
   uint64 id = 1;
   uint64 team_id = 2;
@@ -619,6 +659,15 @@ message Order {
   // system's first, then by name; ONE set, the same on the selling side and the shipping warehouse's. OrderList fills it
   // on its rows and OrderDetail on its order (the pick page reads that). `order_count` is 0 here.
   repeated OrderTag tags = 42;
+
+  // WHAT THE MARKETPLACE SAYS IT WILL PAY OUT for this order (an-order-carries-its-marketplace-deductions): kept from
+  // the draft it was created from, as that draft's row stood when the order's transaction deleted it — the one thing an
+  // order takes from its draft rather than from the request (OrderCreateRequest.order_draft_id). Once set, its
+  // `sub_total` is the order's Harga jual (harga-jual-is-the-subtotal-when-the-order-has-its-deductions).
+  //
+  // UNSET = the order has none, today's behaviour: an order typed by hand, one from before this, a file import, a
+  // marketplace not read yet. Sent wherever `platform_total` is (OrderList rows, OrderDetail, the create answer).
+  OrderIncomeBreakdown income_breakdown = 43;
 }
 
 // WHICH DATE a list's date window reads (the-date-filter-switches-created-or-platform). The two answer different
@@ -748,7 +797,10 @@ message OrderCreateRequest {
   // (a-draft-becomes-an-order-through-order-create). Optional; 0 = an order typed from scratch. When set, the draft
   // must be the scoped team's and the caller's, and it is DELETED in the order's own transaction: a refused order
   // leaves it, and a draft already turned into an order refuses the second one. Everything the order says comes from
-  // the fields above, never from the draft — the page sends what is on its screen.
+  // the fields above, never from the draft — the page sends what is on its screen — with ONE exception: the draft's
+  // income breakdown (Order.income_breakdown, an-order-carries-its-marketplace-deductions). It is the marketplace's
+  // read and sits on no form, so the order takes it from the draft's row as the order's transaction deletes it — a
+  // re-push landing between the page's read and the commit is the one kept.
   uint64 order_draft_id = 21;
 
   // THE SUBMIT'S OWN KEY — minted by the browser inside every submit and never reused
@@ -931,8 +983,9 @@ enum OrderRowSort {
   ORDER_ROW_SORT_ID = 1;
   // TOTAL — `total_cost`: what the order cost the seller, goods cost + warehouse fee. Ours, never the platform's.
   ORDER_ROW_SORT_TOTAL = 2;
-  // PLATFORM TOTAL — `platform_total`: what the storefront took from the buyer. Its own sort, never mixed with TOTAL
-  // (the-total-is-ours-the-platform-total-is-theirs).
+  // PLATFORM TOTAL — the order's HARGA JUAL: the income breakdown's `sub_total` where the order carries one, else
+  // `platform_total`, what the storefront took from the buyer (harga-jual-is-the-subtotal-when-the-order-has-its-deductions
+  // — the name and number stay). Its own sort, never mixed with TOTAL (the-total-is-ours-the-platform-total-is-theirs).
   ORDER_ROW_SORT_PLATFORM_TOTAL = 3;
 }
 
@@ -1612,9 +1665,11 @@ message OrderStatRequest {
 message OrderStatusCount {
   OrderStatus status = 1;
   int64 count = 2;
-  // The sum of those orders' `platform_total` — what the buyers paid the platform for them. Every order in
-  // the pile, measurable or not (an order placed before platform-total-is-required-at-finalize adds its 0). It summed
-  // `total` until selling 00027 dropped that column. A double since selling 00041, a sum of whole-rupiah figures.
+  // The sum of those orders' sale, each its HARGA JUAL — the income breakdown's `sub_total` where the order carries one,
+  // else its `platform_total`, what the buyer paid the platform for it
+  // (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Every order in the pile, measurable or not (an
+  // order placed before platform-total-is-required-at-finalize adds its 0). It summed `total` until selling 00027
+  // dropped that column. A double since selling 00041, a sum of exact figures.
   double value = 3;
 
   // Σ line quantity over EVERY order in the pile — units, not lines, because units are what UPT counts
@@ -1623,14 +1678,16 @@ message OrderStatusCount {
 
   // ── The margin's inputs (the-margin-is-mp-minus-total-beli) ───────────────────────────────────────────────────
   //
-  // ⚠ SUMMED OVER THE MEASURABLE ORDERS ONLY — an order with a cost (`goods_cost` > 0), a platform figure
-  // (`platform_total` > 0) and a frozen `warehouse_fee`. The margin needs all three, and summing every order's
-  // revenue against only the costed orders' cost is what once put a 36% margin at 48%. Only the server knows the size
-  // of what it leaves out, so it does the leaving out.
+  // ⚠ SUMMED OVER THE MEASURABLE ORDERS ONLY — an order with a cost (`goods_cost` > 0), a sale (its Harga jual > 0:
+  // the breakdown's `sub_total`, else `platform_total`) and a frozen `warehouse_fee`. The margin needs all three, and
+  // summing every order's revenue against only the costed orders' cost is what once put a 36% margin at 48%. Only the
+  // server knows the size of what it leaves out, so it does the leaving out.
   //
   //   total beli = goods_cost + fees        margin = mp_value − total beli        % = margin ÷ mp_value
 
-  // Σ platform_total — what the buyers paid the platform. A double, like the figure it sums.
+  // Σ each order's HARGA JUAL — the income breakdown's `sub_total` where the order carries one, else `platform_total`,
+  // what the buyer paid (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). A double, like the figures it
+  // sums.
   double mp_value = 5;
   // Σ goods_cost — what the goods cost the seller, borrowed lines with their markup.
   double goods_cost = 6;
@@ -1651,7 +1708,9 @@ message OrderStatusCount {
 // whereas a third number computed here could, the moment either definition moved.
 message OrderStatPreview {
   int64 orders_30d = 1;
-  // Σ `platform_total` over the window — what the buyers paid. It summed `total` until selling 00027 dropped it.
+  // Σ each order's HARGA JUAL over the window — the income breakdown's `sub_total` where the order carries one, else
+  // `platform_total`, what the buyer paid (harga-jual-is-the-subtotal-when-the-order-has-its-deductions). It summed
+  // `total` until selling 00027 dropped it.
   double revenue_30d = 2;
 }
 

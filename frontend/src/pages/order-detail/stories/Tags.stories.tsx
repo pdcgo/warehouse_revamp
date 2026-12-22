@@ -48,7 +48,7 @@ async function box(canvasElement: HTMLElement) {
 async function typeTag(canvas: Canvas, text: string) {
   const input = canvas.getByTestId("order-tag-add-input");
   await userEvent.click(input);
-  await userEvent.type(input, text, { delay: 40 });
+  await userEvent.type(input, text, { delay: null });
   const list = await screen.findByTestId("order-tag-add-options", {}, { timeout: 3000 });
   await waitFor(() => expect(list).toBeVisible());
   return input;
@@ -283,12 +283,12 @@ export const TheAdminRenamesATag: Story = {
     await userEvent.click(dialog.getByTestId(`order-tag-manage-rename-${TAG.vip}`));
     const input = dialog.getByTestId("order-tag-manage-name-input");
     await userEvent.clear(input);
-    await userEvent.type(input, "kirim PAGI", { delay: 30 });
+    await userEvent.type(input, "kirim PAGI", { delay: null });
     await userEvent.click(dialog.getByTestId("order-tag-manage-save"));
     await expect(dialog.getByTestId("order-tag-manage-taken")).toHaveTextContent("Another order tag already has this name.");
 
     await userEvent.clear(input);
-    await userEvent.type(input, "Pelanggan VIP", { delay: 30 });
+    await userEvent.type(input, "Pelanggan VIP", { delay: null });
     await userEvent.click(dialog.getByTestId("order-tag-manage-save"));
     await waitFor(() => expect(dialog.queryByTestId("order-tag-manage-name-input")).toBeNull());
     await expect(section.getByTestId(`order-tag-${TAG.vip}`)).toHaveTextContent("Pelanggan VIP");

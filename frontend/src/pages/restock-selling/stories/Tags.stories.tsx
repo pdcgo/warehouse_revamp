@@ -11,8 +11,9 @@ import { SELLING_META, loaded, openStatistics } from "./kit";
 
 // RESTOCK SELLING — THE TAGS (backlog #87, live since the-restock-tags-prototype-is-accepted). The restock's tags as chips
 // on every row (a column after the status, ALWAYS drawn — the owner's 🔄; a line in a phone's block), the system's first
-// and locked, and a Tag filter beside the courier's — SEVERAL tags from the app-wide list, a restock in when it carries
-// ANY (the accept's amendment), kept in the address; the statistics and Ekspor follow it (one predicate on the server).
+// and locked, and a Tag filter behind the strip's Filter button, first in its panel — SEVERAL tags from the app-wide list,
+// a restock in when it carries ANY (the accept's amendment), kept in the address; the statistics and Ekspor follow it (one
+// predicate on the server).
 //
 // The scene (the stub, restockTagScenario.ts): Toko Melati's restocks — 501 Audit Gudang (an admin's system tag) +
 // Prioritas + Lebaran 2026, 502 Prioritas, 503 (2 broken, 1 missing: the app put Barang kurang AND Barang rusak on) +
@@ -32,9 +33,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The tag filter's options — the combobox opened by a click on its field. */
+/** The strip's Filter button's panel, open — the tag filter is its first field. */
+async function openFilterPanel(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByTestId("restock-filter-open"));
+  const panel = await screen.findByTestId("restock-filter-sheet", {}, { timeout: 3000 });
+  await waitFor(() => expect(panel).toBeVisible());
+  return panel;
+}
+
+/** The tag filter's options — the panel opened, then the combobox opened by a click on its field. */
 async function openTagFilter(canvas: ReturnType<typeof within>) {
-  const field = within(canvas.getByTestId("restock-tag-filter")).getByRole("combobox");
+  const panel = await openFilterPanel(canvas);
+  const field = within(within(panel).getByTestId("restock-tag-filter")).getByRole("combobox");
   await userEvent.click(field);
   const first = await screen.findByTestId(`restock-tag-filter-option-${TAG.missing}`, {}, { timeout: 3000 });
   await waitFor(() => expect(first).toBeVisible());
@@ -47,7 +57,8 @@ const rowIds = (canvasElement: HTMLElement) =>
 /**
  * CHIPS ON EVERY ROW — a Tags column after the status, two chips and a +N that names the rest on hover; the system's
  * first, locked: 501's admin-made *Audit Gudang*, 503's two problem tags. A custom tag is a plain chip; a restock with
- * none draws nothing. 503 says how many units were missing AND broken.
+ * none draws only the round + that opens Ubah Tag (a-tag-cell-offers-a-plus-and-opens-its-editor). 503 says how many
+ * units were missing AND broken.
  */
 export const ChipsOnEveryRow: Story = {
   name: "Chips on every row",
@@ -75,15 +86,17 @@ export const ChipsOnEveryRow: Story = {
 
     await expect(canvas.getByTestId("restock-missing-503")).toHaveTextContent("1 missing");
     await expect(canvas.getByTestId("restock-broken-503")).toHaveTextContent("2 broken");
-    await expect(canvas.getByTestId("restock-tags-cell-505")).toBeEmptyDOMElement();
+    await expect(canvas.queryByTestId("restock-tags-505")).toBeNull();
+    await expect(within(canvas.getByTestId("restock-tags-cell-505")).getByTestId("restock-tags-add-505")).toBeVisible();
   },
 };
 
 /**
- * THE PROBLEM LIST — the Tag filter, beside the courier's, picks *Barang kurang*: only the restocks the app tagged for
- * missing units are left, each with its missing and broken counts (a-restock-problem-is-a-system-tag: *"list problem
- * restock — restock listed with missing and broken count"*). *Barang rusak* picked too reads ANY of them — the same two
- * rows, 503 carrying both. The picks are kept in the address (`tag=1,2`) and counted by Clear filters.
+ * THE PROBLEM LIST — the Tag filter, first in the Filter button's panel, picks *Barang kurang*: only the restocks the app
+ * tagged for missing units are left, each with its missing and broken counts (a-restock-problem-is-a-system-tag: *"list
+ * problem restock — restock listed with missing and broken count"*). *Barang rusak* picked too reads ANY of them — the
+ * same two rows, 503 carrying both. The picks are kept in the address (`tag=1,2`), named as chips under the strip, and
+ * Reset takes them.
  */
 const ProblemList = routedPage(
   [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
@@ -97,11 +110,11 @@ export const TheProblemList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    // Beside the courier filter, in that order.
-    const strip = [...canvasElement.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
-    await expect(strip.indexOf("restock-tag-filter")).toBe(strip.indexOf("restock-courier-filter") + 1);
-
+    // Not on the strip — behind its Filter button, the panel's first field.
+    await expect(canvas.queryByTestId("restock-tag-filter")).toBeNull();
     await openTagFilter(canvas);
+    const panelFields = [...screen.getByTestId("restock-filter-sheet").querySelectorAll("[data-testid$='-filter']")];
+    await expect(panelFields[0]).toHaveAttribute("data-testid", "restock-tag-filter");
     await userEvent.click(screen.getByTestId(`restock-tag-filter-option-${TAG.missing}`));
 
     await waitFor(() => expect(canvas.queryByTestId("restock-row-501")).toBeNull());
@@ -117,12 +130,15 @@ export const TheProblemList: Story = {
     await expect(rowIds(canvasElement)).toEqual(["restock-row-503", "restock-row-507"]);
     await userEvent.keyboard("{Escape}");
 
-    // The picks sit in the field as the chips they are; × takes them all.
-    await expect(canvas.getByTestId(`restock-tag-filter-pick-${TAG.missing}`)).toHaveTextContent("Barang kurang");
-    await expect(canvas.getByTestId(`restock-tag-filter-pick-${TAG.broken}`)).toHaveTextContent("Barang rusak");
-    await expect(canvas.getByTestId("restock-filter-clear")).toBeVisible();
+    // The picks sit in the field as the chips they are, every one of them (showAll), and under the strip as chips.
+    await expect(screen.getByTestId(`restock-tag-filter-pick-${TAG.missing}`)).toHaveTextContent("Barang kurang");
+    await expect(screen.getByTestId(`restock-tag-filter-pick-${TAG.broken}`)).toHaveTextContent("Barang rusak");
+    await expect(screen.queryByTestId("restock-tag-filter-more")).toBeNull();
+    await expect(canvas.getByTestId(`restock-filter-applied-tag-${TAG.missing}`)).toHaveTextContent("Barang kurang");
+    await expect(canvas.getByTestId("restock-filter-clear")).toBeEnabled();
 
-    await userEvent.click(canvas.getByTestId("restock-tag-filter-clear"));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(canvas.getByTestId("restock-filter-clear"));
     await canvas.findByTestId("restock-row-501", {}, { timeout: 4000 });
     await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("tag="));
   },
@@ -142,7 +158,9 @@ export const OneTagFromTheAddress: Story = {
     const canvas = within(canvasElement);
     await canvas.findByTestId("restock-row-503", {}, { timeout: 4000 });
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["restock-row-503"]));
-    await expect(await canvas.findByTestId(`restock-tag-filter-pick-${TAG.broken}`)).toHaveTextContent("Barang rusak");
+    await expect(await canvas.findByTestId(`restock-filter-applied-tag-${TAG.broken}`)).toHaveTextContent("Barang rusak");
+    const panel = await openFilterPanel(canvas);
+    await expect(within(panel).getByTestId(`restock-tag-filter-pick-${TAG.broken}`)).toHaveTextContent("Barang rusak");
   },
 };
 
@@ -173,8 +191,8 @@ export const TheFilterOffersTheAppWideList: Story = {
 };
 
 /**
- * A TAG NONE OF OUR RESTOCKS CARRY — opened at `?tag=` Toko Kenanga's *Barang Promo*: nothing matches, the hint says so,
- * and Clear filters takes the tag away with the rest.
+ * A TAG NONE OF OUR RESTOCKS CARRY — opened at `?tag=` Toko Kenanga's *Barang Promo*: nothing matches, the hint says so
+ * and names it under the strip, and Clear filters takes the tag away with the rest.
  */
 const AtPromo = routedPage(
   [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
@@ -188,7 +206,7 @@ export const NothingCarriesTheTag: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const empty = await canvas.findByTestId("restock-requests-empty", {}, { timeout: 4000 });
-    await expect(await canvas.findByTestId(`restock-tag-filter-pick-${TAG.promo}`)).toHaveTextContent("Barang Promo");
+    await expect(await canvas.findByTestId(`restock-filter-applied-tag-${TAG.promo}`)).toHaveTextContent("Barang Promo");
 
     await userEvent.click(within(empty).getByRole("button", { name: /clear filters/i }));
     await canvas.findByTestId("restock-row-501", {}, { timeout: 4000 });
@@ -225,7 +243,10 @@ export const TheStatisticsAndExportFollow: Story = {
   },
 };
 
-/** ON A PHONE — each block carries its tags as a line of chips (they may wrap), the problem counts on its status line. */
+/**
+ * ON A PHONE — each block carries its tags on ONE line, last: two chips, their names giving way, then *+N more*; the
+ * problem counts on its status line.
+ */
 export const OnAPhone: Story = {
   name: "Phone — a line of chips in each block",
   globals: PHONE,
@@ -235,7 +256,8 @@ export const OnAPhone: Story = {
 
     const block = within(canvas.getByTestId("restock-row-503"));
     await expect(block.getByTestId(`restock-tags-503-${TAG.missing}`)).toBeVisible();
-    await expect(block.getByTestId(`restock-tags-503-${TAG.retur}`)).toBeVisible();
+    await expect(block.getByTestId(`restock-tags-503-${TAG.broken}`)).toBeVisible();
+    await expect(block.getByTestId("restock-tags-503-more")).toHaveTextContent("+1 more");
     await expect(block.getByTestId("restock-broken-503")).toHaveTextContent("2 broken");
     await expect(canvas.queryByTestId("restock-tags-505")).toBeNull();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

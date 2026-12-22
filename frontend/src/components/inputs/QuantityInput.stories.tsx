@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Field, Stack, Text } from "@chakra-ui/react";
-import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { QuantityInput, description } from "./QuantityInput";
 
@@ -124,5 +124,171 @@ export const ClearingLeavesItEmptyNotZero: Story = {
     await userEvent.clear(canvas.getByTestId("qty"));
 
     await expect(args.onChange).toHaveBeenLastCalledWith("");
+  },
+};
+
+// ACROSS THE FORM (`fill` — owner, on Terima, with a picture: *"form diterima / rusak jadi seperti digambar"*,
+// a-count-at-the-door-is-a-box-across-the-form): ONE box the field's width, the −, the figure and the + together in its
+// middle; the steppers still step, and an invalid field turns the box's edge red.
+export const AcrossTheForm: Story = {
+  name: "Across the form (fill)",
+  // On a desktop the three hug the figure; a phone sets the steppers at the ends (below).
+  globals: { viewport: { value: "desktop1440" } },
+  render: function Render(args) {
+    const [value, setValue] = useState("");
+
+    return (
+      <Stack gap="4" w="96">
+        <Field.Root>
+          <Field.Label>Received</Field.Label>
+          <QuantityInput {...args} fill value={value} onChange={setValue} />
+        </Field.Root>
+        <Field.Root invalid>
+          <Field.Label>Broken</Field.Label>
+          <QuantityInput {...args} fill value="9" testId="bad" />
+        </Field.Root>
+        <Text data-testid="readout">{value}</Text>
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!;
+    const field = box.parentElement!.getBoundingClientRect();
+    const rect = (el: HTMLElement) => el.getBoundingClientRect();
+
+    // The box is the field's width; the −, the figure and the + sit together in its middle.
+    await expect(Math.abs(rect(box).width - field.width)).toBeLessThan(1);
+    await expect(Math.abs(rect(box).width - 384)).toBeLessThan(1);
+    const minus = canvas.getByTestId("qty-minus");
+    const plus = canvas.getByTestId("qty-plus");
+    const middle = (rect(minus).left + rect(plus).right) / 2;
+    await expect(Math.abs(middle - (rect(box).left + rect(box).width / 2))).toBeLessThan(2);
+    // …a little off the figure (owner: *"masih terlalu jauh dari angkanya"*, *"cuma gap sedikit dari nilainya"*, then
+    // *"gapnya tambah sedikit"*): a 4px gap either side of the figure, whose box is as wide as its digits — an empty box's
+    // 0 included. Each button a 36px circle (*"hover effect bg lingkaran"*), never stretched by NumberInput's `flex: 1`;
+    // its glyph the put-away row's 14px (*"kelihatan kebesaran"*).
+    await expect(Math.round(rect(input).left - rect(minus).right)).toBe(4);
+    await expect(Math.round(rect(plus).left - rect(input).right)).toBe(4);
+    await expect(rect(input).width).toBeLessThan(16);
+    await expect(rect(minus).width).toBe(36);
+    await expect(rect(minus).height).toBe(36);
+    await expect(parseFloat(getComputedStyle(minus).borderTopLeftRadius)).toBeGreaterThanOrEqual(18);
+    const glyph = (button: HTMLElement) => button.querySelector("svg")!.getBoundingClientRect();
+    await expect(glyph(minus).width).toBe(14);
+    // An empty box shows its 0 as the placeholder, the figure a size up.
+    await expect(input).toHaveAttribute("placeholder", "0");
+    await expect(parseFloat(getComputedStyle(input).fontSize)).toBe(16);
+
+    await userEvent.click(plus);
+    await userEvent.click(plus);
+    await expect(canvas.getByTestId("readout")).toHaveTextContent("2");
+    await userEvent.click(minus);
+    await expect(canvas.getByTestId("readout")).toHaveTextContent("1");
+
+    // Invalid: the box's edge is the error's.
+    const bad = canvas.getByTestId("bad").closest<HTMLElement>("[data-qty-box]")!;
+    await expect(getComputedStyle(bad).borderTopColor).not.toBe(getComputedStyle(box).borderTopColor);
+  },
+};
+
+/**
+ * ACROSS THE FORM, ON A PHONE (the-steppers-sit-at-the-ends-on-a-phone) — the − at the box's left end, the + at its right, the
+ * figure in the middle with all the room between them: the two stay under the thumb in one place whatever the number, and a
+ * tap anywhere between them types.
+ */
+export const AcrossTheFormOnAPhone: Story = {
+  name: "Across the form, phone",
+  globals: { viewport: { value: "mobile2" } },
+  render: function Render(args) {
+    const [value, setValue] = useState("9");
+
+    return <QuantityInput {...args} fill value={value} onChange={setValue} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!.getBoundingClientRect();
+    const rect = (id: string) => canvas.getByTestId(id).getBoundingClientRect();
+
+    await expect(rect("qty-minus").left - box.left).toBeLessThan(8);
+    await expect(box.right - rect("qty-plus").right).toBeLessThan(8);
+    await expect(Math.round(rect("qty").left - rect("qty-minus").right)).toBe(4);
+    await expect(Math.round(rect("qty-plus").left - rect("qty").right)).toBe(4);
+    await expect(getComputedStyle(input).textAlign).toBe("center");
+
+    // A second digit moves neither of them.
+    const minusAt = rect("qty-minus").left;
+    const plusAt = rect("qty-plus").left;
+    await userEvent.click(canvas.getByTestId("qty-plus"));
+    await waitFor(() => expect(input).toHaveValue("10"));
+    await expect(rect("qty-minus").left).toBe(minusAt);
+    await expect(rect("qty-plus").left).toBe(plusAt);
+  },
+};
+
+/**
+ * BOXED — `fill`'s one box without the stretch, for a quantity in a ROW (owner, on Terima's put-away row: *"di penempatan -+
+ * juga sama seperti itu"*): as wide as what it holds, so it grows with the figure, 40px tall beside an md picker.
+ */
+export const BoxedInARow: Story = {
+  name: "Boxed (in a row)",
+  render: function Render(args) {
+    const [value, setValue] = useState("9");
+
+    return (
+      <Stack direction="row" align="center" gap="2" w="96">
+        <Text flex="1">A-01-1</Text>
+        <QuantityInput {...args} boxed value={value} onChange={setValue} testId="row-qty" />
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("row-qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!;
+    const one = box.getBoundingClientRect().width;
+
+    await expect(box.getBoundingClientRect().height).toBe(40);
+    // As wide as the two circles, the gaps and the figure — nowhere near the row's 384px.
+    await expect(one).toBeLessThan(110);
+    await userEvent.click(canvas.getByTestId("row-qty-plus"));
+    // The box writes the step back a frame later.
+    await waitFor(() => expect(input).toHaveValue("10"));
+    // A second digit, a wider box.
+    await waitFor(() => expect(box.getBoundingClientRect().width).toBeGreaterThan(one));
+  },
+};
+
+/**
+ * A SIZE DOWN — `size="sm"` on the one-box look (owner, on Koreksi Jumlah Terima: *"koreksi diterima dan input +- sm"*): the
+ * box a field's height at sm (36px), the circles 32px, the glyph 12px, the figure 14px.
+ */
+export const BoxedSmall: Story = {
+  name: "Boxed, sm",
+  render: function Render(args) {
+    const [value, setValue] = useState("9");
+
+    return (
+      <Stack direction="row" align="center" gap="2" w="96">
+        <Text flex="1">Koreksi diterima</Text>
+        <QuantityInput {...args} boxed size="sm" value={value} onChange={setValue} testId="small-qty" />
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByTestId("small-qty");
+    const box = input.closest<HTMLElement>("[data-qty-box]")!;
+    const minus = canvas.getByTestId("small-qty-minus").getBoundingClientRect();
+
+    await expect(box.getBoundingClientRect().height).toBe(36);
+    await expect(minus.width).toBe(32);
+    await expect(minus.height).toBe(32);
+    await expect(canvas.getByTestId("small-qty-minus").querySelector("svg")!.getBoundingClientRect().width).toBe(12);
+    await expect(getComputedStyle(input).fontSize).toBe("14px");
+    await userEvent.click(canvas.getByTestId("small-qty-plus"));
+    await waitFor(() => expect(input).toHaveValue("10"));
   },
 };

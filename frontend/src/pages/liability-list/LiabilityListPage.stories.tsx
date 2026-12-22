@@ -8,6 +8,8 @@ import { liabilityPositions, teams } from "../../../.storybook/fixtures";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { LiabilityListPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { liabilityClient } from "../../api/clients";
 
 const WAREHOUSE = teams.find((t) => t.id === 11n)!; // the creditor, watching its debtors
 
@@ -20,7 +22,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Every Team/Accounts/Liability/List",
+  title: "Pages/Every Team/Liability/List",
   component: LiabilityListPage,
   render: () => <Routed />,
   parameters: { signedIn: true, dataRouter: true },
@@ -124,12 +126,13 @@ export const BlockedAndFrozenTeamsAreBadgedUnlimitedIsNot: Story = {
   },
 };
 
-// the-warehouse-admin-equals-the-owner-except-money: the warehouse Admin sees the debtors, and no Default Terms.
-export const TheWarehouseAdminHasNoDefaultTerms: Story = {
-  beforeEach: asRole(Role.WAREHOUSE_ADMIN),
+// KEWAJIBAN ▸ PIUTANG & HUTANG (liability-is-its-own-menu-of-three): the list under its new name, and no *Default Terms*
+// for anybody any more — the default row leads Kewajiban ▸ Batas & Ketentuan, even for the Owner who may set it.
+export const ItIsPiutangAndHutangWithNoDefaultTerms: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    await expect(canvas.getByRole("heading", { name: "Receivable & Payable" })).toBeInTheDocument();
     await expect(canvas.queryByTestId("liability-default-terms")).toBeNull();
   },
 };
@@ -250,23 +253,6 @@ export const TheTeamTypeFilterNarrowsAndClearsFromItsX: Story = {
   },
 };
 
-// THE DEFAULT ROW'S ONLY HOME (the-default-terms-row-is-a-dialog-on-the-list). `counterparty_id = 0`
-// is not a pair, so no `/liability/:counterpartyId` page can ever show it — and deleting the terms
-// LIST left it settable nowhere in the running app at all.
-export const TheDefaultTermsRowIsEditableFromTheList: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("liability-default-terms"));
-
-    // The counterparty is PINNED, not picked — the dialog shows the default row rather than a
-    // dropdown that could quietly set one real team's terms instead.
-    const fixed = await screen.findByTestId("terms-counterparty-fixed");
-    await expect(fixed).toBeInTheDocument();
-    await expect(screen.queryByTestId("terms-counterparty")).not.toBeInTheDocument();
-  },
-};
-
 // THE OPEN PAYMENT REQUEST IS ON THE ROW (a-creditor-may-request-payment) — Gudang Pusat asked Toko Melati (12); Toko
 // Kenanga (13) owes too and was not asked, so its row carries nothing.
 export const ARequestedPairIsMarked: Story = {
@@ -281,7 +267,7 @@ export const ARequestedPairIsMarked: Story = {
 // ── MOBILE (every-page-has-a-mobile-story) — the phone's own arrangement (the-team-balance-phone-layout-is-accepted) ──
 //
 // ONE BLOCK PER PAIR (a-phone-reads-each-line-as-a-block): the name and what is owed, the kind and the age, the badges —
-// and a tap opens the pair. Default Terms is the header's icon (a-phone-header-action-is-an-icon). The tiles stay.
+// and a tap opens the pair. The tiles stay; the header has no action (Default Terms left for Batas & Ketentuan).
 export const Mobile: Story = {
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
@@ -302,7 +288,7 @@ export const Mobile: Story = {
 
     // No block is wider than the screen — nothing clipped off the edge.
     await expect(melati.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
-    await waitFor(() => expect(canvas.getByTestId("liability-default-terms")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("liability-default-terms")).toBeNull();
 
     await userEvent.click(melati);
     await expect(await canvas.findByTestId("at-pair-detail")).toBeInTheDocument();
@@ -333,5 +319,39 @@ export const MobileFiltersFromASheet: Story = {
     await waitFor(() => expect(canvas.getByTestId("liability-row-12")).toBeInTheDocument());
     await userEvent.click(within(sheet).getByTestId("liability-filters-done"));
     await waitFor(() => expect(screen.queryByTestId("liability-filters-sheet")).toBeNull());
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the page (its desktop row has no strip) or a row, and no
+// prefix of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "liability-search",
+      strip: "liability-list-page",
+      stripName: "LiabilityListPage",
+      word: "toko",
+      reads: [[liabilityClient, "liabilityPositionList"]],
+    });
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneReadOnAPhone: Story = {
+  name: "A typed word is one read, on a phone",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "liability-search",
+      strip: "liability-filters",
+      word: "toko",
+      reads: [[liabilityClient, "liabilityPositionList"]],
+    });
   },
 };

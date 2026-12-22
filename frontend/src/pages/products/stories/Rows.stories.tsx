@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { patchProduct } from "../../../../.storybook/productStub";
-import { PRODUCTS_META, loaded } from "./kit";
+import { drawn } from "../../../lib/drawnStory";
+import { At, PRODUCTS_META, loaded } from "./kit";
 
 // PRODUCTS — what a row shows: its dates under its stock, the cost range and the cross price under it, the SKU that
 // copies — and the heading that sorts, and the row lighting up. The page's stories are grouped by the part of the screen
@@ -118,7 +119,7 @@ export const TheProductCodeCopiesWithoutOpeningTheRow: Story = {
   },
 };
 
-/** The product heading sorts by name — A to Z first, then flipped; the server sorts, and the URL keeps it. */
+/** The product heading sorts by name — A to Z first; the server sorts, and the URL keeps it. */
 export const TheHeadingSortsByName: Story = {
   name: "Sort by name",
   play: async ({ canvasElement }) => {
@@ -128,6 +129,20 @@ export const TheHeadingSortsByName: Story = {
     await userEvent.click(canvas.getByTestId("product-sort-name"));
     await waitFor(() => expect(firstRow()).toHaveTextContent("Air Mineral Galon 19L — Karton"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("sort=name"));
+  },
+};
+
+/** …then flipped: a second click on the heading sorts Z to A. Opened sorted A to Z (its address), the flip is the story's
+ *  one click. */
+const AtSortedByName = At("/products?sort=name:asc");
+export const TheHeadingFlipsTheSort: Story = {
+  name: "Sort by name, flipped",
+  render: () => <AtSortedByName />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const firstRow = () => within(canvas.getByTestId("products-table")).getAllByRole("row")[1]!;
+    await drawn(canvasElement, "products-table");
+    await waitFor(() => expect(firstRow()).toHaveTextContent("Air Mineral Galon 19L — Karton"), { timeout: 8000 });
 
     await userEvent.click(canvas.getByTestId("product-sort-name"));
     await waitFor(() => expect(firstRow()).toHaveTextContent("Tisu Wajah Kotak 250 lembar — Satuan"));

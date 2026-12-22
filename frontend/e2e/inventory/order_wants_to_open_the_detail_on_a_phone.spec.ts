@@ -14,7 +14,7 @@ import type { Ground } from "../shared/settlement_import_helpers";
 //   the full width; Add Note and the Tags hint sit inside their cards; nothing runs past the screen edge at 390 or 320
 //   (nothing-runs-past-a-phones-edge). The desktop keeps the column.
 // - #105 the same page: the items are BLOCKS on a phone (a-phone-reads-each-line-as-a-block — the product, then
-//   "Rp … × qty" and the line total, no table), and the header is ONE row (the-phone-header-is-one-row): back as an icon,
+//   "Qty n", no table; since #503 no "Rp … × qty" and no line total: a-warehouse-sees-no-seller-money), and the header is ONE row (the-phone-header-is-one-row): back as an icon,
 //   the number and its status, the one applicable action as an icon named by its label (a-phone-header-action-is-an-icon).
 // - #106 the SELLER's order page: the six journey labels wrap under their dots (centred, at most two lines, 12px — 11px
 //   below 360px) so none runs into the next at 390 / 360 / 320; on a desktop each reads on one line.
@@ -156,13 +156,16 @@ test("warehouse:staff — on a phone the order detail's tabs run across the top,
         }
       });
 
-      await test.step(`${at}: the items are blocks — the product, then price × qty and the line total`, async () => {
+      await test.step(`${at}: the items are blocks — the product, then its quantity and no seller money`, async () => {
         const items = wh.getByTestId("order-detail-items");
         await expect.soft(items.locator("table")).toHaveCount(0);
         const line = items.getByTestId(`order-item-${g.code}`);
         await expect.soft(line).toBeVisible();
         await expect.soft(line).toContainText(`E2E ${g.code}`);
-        await expect.soft(line).toContainText(/Rp\s?[\d.]+ × 1/);
+        // #503 (a-warehouse-sees-no-seller-money, 🔄 2026-12-21): the warehouse's block reads "Qty 1", as its pick lines
+        // do — no harga beli × qty and no line total (it read "Rp 10.000 × 1 … Rp 10.000" before).
+        await expect.soft(line.getByTestId(`order-item-${g.code}-qty`)).toHaveText(/^Qty\s*1$/);
+        await expect.soft(line).not.toContainText("Rp");
         const l = await box(line);
         expect.soft(right(l), `${at}: the block ends on the screen`).toBeLessThanOrEqual(size.width);
       });

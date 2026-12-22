@@ -46,6 +46,9 @@ const BROKEN_NOTE = "kardus penyok, isi retak";
 
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 const MINUS = "\u2212";
+// An AMOUNT of money on a warehouse screen — *Rp* and a figure. The warehouse's freight cells read *Rp -* where there is
+// none to show (freight-is-the-amount-over-who-pays, #489): a dash, no amount — so "no amount anywhere" is no *Rp <digit>*.
+const AN_AMOUNT = /Rp\s*[−-]?\s*\d/;
 
 const ground = {
   seller: "",
@@ -160,6 +163,22 @@ async function submit(page: Page): Promise<string> {
 async function openDetail(page: Page, id: string) {
   await page.goto(`/inventories/custom-shipments/${id}`);
   await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
+}
+
+// The pick list's scan (#489: the parcel is picked on `/inventories/custom-shipments/pick?ids=…`, the orders' pick list):
+// no field — the scanner is heard from the whole window, the product's code typed in a burst then Enter, once a unit.
+// A burst a slow machine broke is scanned again (one past the need counts nothing).
+async function scanUnits(page: Page, code: string, productId: string, units: number) {
+  const line = page.getByTestId(`pick-scan-line-${productId}`);
+  for (let n = 1; n <= units; n += 1) {
+    await expect(async () => {
+      if ((await line.innerText()).trim() === `${n} / ${units}`) return;
+      await page.keyboard.type(code);
+      await page.keyboard.press("Enter");
+      await expect(line).toHaveText(`${n} / ${units}`, { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+  }
+  await expect(line).toHaveAttribute("data-exact", "true");
 }
 
 // A row of the account's history, by its exact description.
@@ -494,56 +513,78 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
       shippingCost: 15_000,
     });
 
-    // Wawan's queue: the parcel, no amount on its row.
+    // Wawan's queue: the parcel, no amount on its row. Its freight cell reads the amount over who pays
+    // (freight-is-the-amount-over-who-pays, #489) — *Rp -* over *Team pays*: a dash, never the team's cost.
     await as(page, WAWAN, PASSWORD, ground.warehouse);
     await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId("custom-shipments-warehouse")).toBeVisible();
     const row = page.getByTestId(`custom-shipment-row-${id}`);
     await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(row).not.toContainText("Rp");
+    await expect(row.getByTestId(`custom-shipment-pay-${id}`)).toHaveText(/^Rp -\s*Team pays$/);
+    await expect(row).not.toContainText(AN_AMOUNT);
 
-    // Its pick page: the broken units come from the restock, no rack to walk to; no amount anywhere; the cost edit is
-    // a row that says only that it changed.
+    // Its parcel page (the-warehouses-parcel-page-is-in-sections, #489 — the pick page it was is gone): the broken units
+    // come from the restock, no rack to walk to; no amount anywhere — its freight *Rp -*, paid by the team; the cost
+    // edit is a row that says only that it changed.
     await page.goto(`/inventories/custom-shipments/${id}`);
-    const pick = page.getByTestId("custom-shipment-pick-page");
-    await expect(pick).toBeVisible();
+    const parcel = page.getByTestId("custom-shipment-warehouse-page");
+    await expect(parcel).toBeVisible();
     await expect(page.getByTestId("custom-shipment-lines-broken-hint")).toContainText(`#${ground.restock}`);
     await expect(page.getByTestId(`custom-shipment-qty-${ground.product}`)).toHaveText("2");
     await expect(page.getByTestId(`custom-shipment-broken-${ground.product}`)).toHaveText(BROKEN_NOTE);
     await expect(page.locator(`[data-testid^="custom-shipment-rack-${ground.product}-"]`)).toHaveCount(0);
+    await expect(page.getByTestId("custom-shipment-detail-payer")).toHaveText("Paid by the team — not the warehouse's");
     const edit = page.getByTestId("custom-shipment-timeline").locator('[data-kind="edit"]');
     await expect(edit).toHaveCount(1);
     await expect(edit).toContainText("Shipping cost changed");
     await expect(edit.locator('[data-testid$="-description"]')).toHaveCount(0);
-    await expect(pick).not.toContainText("Rp");
+    await expect(parcel).not.toContainText(AN_AMOUNT);
 
     // The data it receives carries no seller money either.
     const seen = await api(page, `${SERVICE}/CustomShipmentDetail`, { teamId: ground.warehouse, id });
     expect(moneyKeys(seen), JSON.stringify(seen)).toEqual([]);
     expect(seen.customShipment.payer).toBe("CUSTOM_SHIPMENT_PAYER_TEAM");
 
-    // The item scans, then Sudah Diambil.
-    const scan = page.getByTestId("pick-scan-input");
-    for (let n = 0; n < 2; n++) {
-      await scan.fill(ground.productCode);
-      await scan.press("Enter");
-      await expect(scan).toHaveValue("");
-    }
+    // Ambil opens the parcel's pick list (a-parcels-step-is-ambil-then-serahkan, several-parcels-are-picked-in-one-walk):
+    // the item scans — the scanner heard from the whole window, the product's code then Enter, once a unit — then the
+    // parcel is ticked and *Picked* marks it (a-button-says-its-act-and-counts-in-a-circle: the act, its count in a circle).
+    await page.getByTestId("custom-shipment-pick-open").click();
+    await expect(page).toHaveURL(new RegExp(`/inventories/custom-shipments/pick\\?ids=${id}$`));
+    await expect(page.getByTestId("pick-order-page")).toBeVisible();
+    await expect(page.getByTestId(`pick-line-noshelf-${ground.product}`)).toHaveAttribute("data-quantity", "2");
+    await expect(page.locator(`[data-testid^="pick-shelf-${ground.product}-"]`)).toHaveCount(0);
+    await scanUnits(page, ground.productCode, ground.product, 2);
     await expect(page.getByTestId("pick-scan-complete")).toBeVisible();
-    await page.getByTestId("pick-order-set-picked").click();
+    const box = page.getByTestId(`pick-order-check-${id}`);
+    await expect(box.locator("input")).toBeEnabled();
+    await box.locator('[data-part="control"]').click();
+    const setPicked = page.getByTestId("pick-order-set-packed");
+    await expect(setPicked).toContainText("Picked");
+    await expect(page.getByTestId("pick-order-set-count")).toHaveText("1");
+    const [picked] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SERVICE}/CustomShipmentPicked`)),
+      setPicked.click(),
+    ]);
+    expect(picked.status(), await picked.text()).toBe(200);
+    await page.goto(`/inventories/custom-shipments/${id}`);
+    await expect(parcel).toBeVisible();
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-picked")).toBeVisible();
 
-    // Serahkan ke Kurir: the team pays — no cost field, no amount.
+    // Serahkan (serahkan-names-the-parcel-and-who-pays, #489): the parcel's identity card, then a grey alert before the
+    // form saying the team has paid the freight — no cost field, no amount.
     await page.getByTestId("custom-shipment-handover-open").click();
     const dialog = page.getByTestId("custom-shipment-handover");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("custom-shipment-handover-team-pays")).toBeVisible();
+    await expect(dialog.getByTestId("custom-shipment-handover-identity")).toContainText(new RegExp(`#${id}(?!\\d)`));
+    const pays = dialog.getByTestId("custom-shipment-handover-pay");
+    await expect(pays).toContainText("The team has paid the freight");
+    await expect(pays).toContainText("Enter the tracking number for the handover.");
     await expect(page.getByTestId("custom-shipment-handover-cost")).toHaveCount(0);
     await expect(dialog).not.toContainText("Rp");
     await dialog.getByTestId("custom-shipment-handover-resi").fill(`JNE-CSR-${SUFFIX}`);
     await page.getByTestId("confirm-action").click();
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-handed_over")).toBeVisible();
-    await expect(pick).not.toContainText("Rp");
+    await expect(parcel).not.toContainText(AN_AMOUNT);
 
     // THE LEDGER'S SYNC POINT — nothing is a positive sign that nothing posted, so a Gudang bayar reship of the last 2
     // broken units is handed over AFTER it, through the API (its debt itself is custom_shipments_selling_wants_to_send_a_sample.spec.ts's): once its

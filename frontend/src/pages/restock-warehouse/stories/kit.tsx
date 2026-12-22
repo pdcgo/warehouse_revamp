@@ -36,6 +36,8 @@ export const WAREHOUSE_META = {
   },
 };
 
+export { holdCard } from "../../../lib/holdStory";
+
 export async function loaded(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByTestId("restock-row-501", {}, { timeout: 4000 });

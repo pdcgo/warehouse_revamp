@@ -653,16 +653,17 @@
   },
   "expenses": {
     "screen": "expenses",
-    "date": "2026-12-11",
+    "date": "2026-12-22",
     "role": "seller",
     "url": "http://localhost:5251/expenses",
     "requests_shell": 3,
-    "requests_screen": 5,
+    "requests_screen": 7,
     "by_method": {
       "ExpenseService/ExpenseList": 1,
       "FinancialAccountService/FinancialAccountByIds": 1,
       "FinancialAccountService/FinancialAccountList": 1,
       "NotificationService/NotificationUnreadCount": 1,
+      "ShopService/ShopList": 2,
       "UserService/UserByIDs": 1
     },
     "duplicates": 0,
@@ -700,6 +701,9 @@
       "NotificationService/NotificationUnreadCount": [
         1
       ],
+      "ShopService/ShopList": [
+        1
+      ],
       "UserService/UserByIDs": [
         2
       ]
@@ -710,14 +714,14 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 567.7,
-      "min": 541.6,
-      "max": 597.3,
+      "median": 583.3,
+      "min": 573.6,
+      "max": 600.4,
       "n": 5
     },
-    "cold_usable_ms": 1130.6,
-    "cold_requests": 8,
-    "cold_preflights": 8,
+    "cold_usable_ms": 1308,
+    "cold_requests": 10,
+    "cold_preflights": 10,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
@@ -750,6 +754,15 @@
         "usable_ms": 567.7,
         "after_save": -1,
         "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-22",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 583.3,
+        "after_save": -1,
+        "change": "requests 5→7"
       }
     ]
   },
@@ -952,6 +965,74 @@
         "usable_ms": 568.2,
         "after_save": -1,
         "change": "no change past a threshold"
+      }
+    ]
+  },
+  "financial-report": {
+    "screen": "financial-report",
+    "date": "2026-12-15",
+    "role": "seller",
+    "url": "http://localhost:5251/financial-report",
+    "requests_shell": 3,
+    "requests_screen": 2,
+    "by_method": {
+      "FinancialReportService/FinancialReportIncomeStatement": 1,
+      "NotificationService/NotificationUnreadCount": 1
+    },
+    "duplicates": 0,
+    "preflights": 1,
+    "chain_depth": 1,
+    "chain": [
+      "FinancialReportService/FinancialReportIncomeStatement"
+    ],
+    "chains": [
+      [
+        "FinancialReportService/FinancialReportIncomeStatement"
+      ],
+      [
+        "NotificationService/NotificationUnreadCount"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      1,
+      1
+    ],
+    "waves": {
+      "FinancialReportService/FinancialReportIncomeStatement": [
+        1
+      ],
+      "NotificationService/NotificationUnreadCount": [
+        1
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "LiabilityService/LiabilityPositionList": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 396.5,
+      "min": 387.8,
+      "max": 411.5,
+      "n": 5
+    },
+    "cold_usable_ms": 919,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-15",
+        "requests": 2,
+        "dup": 0,
+        "chain": 1,
+        "usable_ms": 396.5,
+        "after_save": -1,
+        "change": "first baseline (P4)"
       }
     ]
   },

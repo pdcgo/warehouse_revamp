@@ -5,30 +5,26 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ── selling:all wants to record the supplier's solution, more than one way — docs/acceptances/inventory/restock.md ────
 //
-// WHEN `resolve restock problem`, givens 36 and 37 (33 and 34 are restock_selling_wants_to_resolve.spec.ts — split so
+// WHEN `resolve restock problem`, givens 79 and 82 (73 and 75 are restock_selling_wants_to_resolve.spec.ts — split so
 // neither file runs much past seven minutes alone), and the settle that closes a problem (Tandai Selesai):
-//   36 (status: accepted · 5 missing items · 3 resent · 2 refunded · operational account) — 10 × Rp 10.000 ordered, 5 in
-//      the box: the supplier sends 3 again (Kirim Ulang, the page opening on the 5 short, 3 typed) and pays Rp 20.000
-//      back for the other 2 (Refund).
-//   37 (status: accepted · 5 missing items · 3 resent · 2 not settled yet) — the same box: 3 sent again, nothing yet for
+//   79 (status: accepted · Product 1 10 pcs Rp 100.000 · 5 missing items · 3 resent · 2 refunded Rp 20.000 · Account 1)
+//      — 10 × Rp 10.000 ordered, 5 in the box: the supplier sends 3 again (Kirim Ulang, the page opening on the 5 short,
+//      3 typed) and pays Rp 20.000 back for the other 2 (Refund).
+//   82 (status: accepted · 5 missing items · 3 resent · 2 not settled yet) — the same box: 3 sent again, nothing yet for
 //      the other 2.
 //
 // BUILT by backlog #101 (a-restock-problem-is-settled-by-resolution-rows and every 🔄 under it, the-restock-resolutions-
 // prototype-is-accepted): a restock takes as many resolution rows as it needs; a refund posts into its account (async —
 // read polled); a reshipping creates an INBOUND custom shipment.
 //
-// What the rows ask that a later owner decision answers otherwise:
-//   - `resent goods arrive as new restock` (36) — ⚠ CONFLICT with a-suppliers-reshipping-comes-in-as-a-custom-shipment
-//     (owner, 2026-11-20, "B" against the recommendation of a new linked restock): the goods arrive as an inbound custom
-//     shipment. Its OWN test (selling:owner), its then looking for the new restock, marked test.fail with the conflict;
-//     the owner's test proves what IS built as `regression: resent goods arrive as an inbound parcel`.
-//   - `restock stays listed with 2 missing left` (37) — ⚠ CONFLICT with a-restock-problem-is-settled-by-resolution-rows
-//     (🔄 *"a resolution names no units"*, owner "B" against the recommendation; the decision itself says the row reads a
-//     count the app will not keep): a resolution names no product and no count, so nothing knows "2 left" — the restock
-//     stays on the problem list (its tags on) until the seller marks it settled, and its row's missing count is the one
-//     Terima wrote, 5. Its OWN test (selling:owner) reads the literal "2 missing" and is marked test.fail; the owner's
-//     test proves what IS built as `regression: restock stays in the problem list until Tandai Selesai`.
-// The rows come from a 2026-11-16 discussion (restock.md's 📝 note), not a decision.
+// The two thens #502 reworded to the owner's later decisions (each step's title is the row's text as the marker strips
+// it — ` : ` where the link's tag was; the test.fail CONFLICT tests on the old words went with them):
+//   - 79 `⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment: resent goods arrive as an inbound parcel,
+//     linked from the resolution and on its way in the warehouse's restock list` — the parcel exists, the row links it,
+//     its warehouse has it on its way.
+//   - 82 `⛔ replaced by a-restock-problem-is-settled-by-resolution-rows: restock stays on the problem list with its 5
+//     missing until the seller marks it settled` — a resolution names no units, so the restock stays on the problem list
+//     (its tag on, its row's missing count Terima's 5) — then Tandai Selesai takes it off.
 //
 // Each given runs as ONE sample selling role, selling:owner (e2e-tests-one-role, #445 realign — who may act is the Go
 // acceptance tests' job), on its OWN restock and its OWN operational account. Last, one regression
@@ -42,11 +38,13 @@ test.describe("resolve restock problem", () => {
   const PASSWORD = "e2e-acceptance-pass-1";
   const SERVICE = "inventory.v1.RestockRequestService";
   const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
-  const COND_BOTH = "status: accepted · 5 missing items · 3 resent · 2 refunded · operational account";
+  // Each given's case as its row writes it — the marker finds a test by it (`(…)` in the title).
+  const COND_BOTH = "status: accepted · Product 1 10 pcs Rp 100.000 · 5 missing items · 3 resent · 2 refunded Rp 20.000 · Account 1";
   const COND_OPEN = "status: accepted · 5 missing items · 3 resent · 2 not settled yet";
-  const CONFLICT_RESTOCK =
-    "conflict: a-suppliers-reshipping-comes-in-as-a-custom-shipment — resent goods arrive as an inbound parcel, not a new restock";
-  const CONFLICT_UNITS = "conflict: a-restock-problem-is-settled-by-resolution-rows — a resolution names no units";
+  const THEN_RESENT =
+    "then: ⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment : resent goods arrive as an inbound parcel, linked from the resolution and on its way in the warehouse's restock list";
+  const THEN_STAYS =
+    "then: ⛔ replaced by a-restock-problem-is-settled-by-resolution-rows : restock stays on the problem list with its 5 missing until the seller marks it settled";
 
   const ORDERED = 10;
   const TOTAL = 100_000; // Rp 10.000 a unit
@@ -60,10 +58,10 @@ test.describe("resolve restock problem", () => {
   const LOST = 5;
   const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
-  // One restock (and one paying account) per role and given; `*-new` are the conflict tests' own; `settle` (accepted,
-  // 2 missing + 1 broken — both tags) and `lost` are the settle regression's.
-  const BOTH_KEYS = [...ROLES.map((r) => `B-${r.key}`), "B-new"];
-  const OPEN_KEYS = [...ROLES.map((r) => `O-${r.key}`), "O-new"];
+  // One restock (and one paying account) per role and given; `settle` (accepted, 2 missing + 1 broken — both tags) and
+  // `lost` are the settle regression's.
+  const BOTH_KEYS = ROLES.map((r) => `B-${r.key}`);
+  const OPEN_KEYS = ROLES.map((r) => `O-${r.key}`);
   const SETTLE = "settle";
   const LOST_KEY = "lost";
 
@@ -151,7 +149,7 @@ test.describe("resolve restock problem", () => {
         await api(page, `${SERVICE}/RestockRequestMarkLost`, { teamId: ground.team, requestId, description: "paket hilang di kurir" });
         continue;
       }
-      // Counted in by the warehouse: 36 / 37 with 5 in the box (5 missing — Barang kurang); the settle regression's with
+      // Counted in by the warehouse: 79 / 82 with 5 in the box (5 missing — Barang kurang); the settle regression's with
       // 8, one broken (2 missing + 1 broken — Barang kurang and Barang rusak).
       const received = k === SETTLE ? 8 : ORDERED - MISSING;
       const broken = k === SETTLE ? 1 : 0;
@@ -303,14 +301,7 @@ test.describe("resolve restock problem", () => {
   const resolutionRows = (page: Page) => page.locator("[data-testid^='resolution-row-'][data-type]");
   const trail = (page: Page, kind: string) => page.locator(`[data-testid^='restock-timeline-'][data-kind='${kind}']`);
 
-  // The team's restock list, before — so a new restock would show as one more row.
-  async function restockCount(page: Page, id: string) {
-    await page.goto("/inventories/restock");
-    await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible();
-    return page.locator('[data-testid^="restock-row-"]').count();
-  }
-
-  // ── 36: 5 missing — 3 resent, 2 refunded ───────────────────────────────────────────────────────────────────────────
+  // ── 79: 5 missing — 3 resent, 2 refunded ───────────────────────────────────────────────────────────────────────────
   test.describe(`selling:all wants to record the supplier's solution (${COND_BOTH})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve restock problem (${COND_BOTH})`, async ({ page }) => {
@@ -338,8 +329,13 @@ test.describe("resolve restock problem", () => {
           await expect.soft(page.getByTestId(`${prefix}-parcel`).getByTestId("inbound-status-on_the_way")).toBeVisible();
           await expect.soft(page.getByTestId(`${prefix}-parcel`)).toContainText(`${RESENT} pcs`);
           await expect.soft(page.getByTestId(`resolution-row-${refund}`)).toHaveAttribute("data-type", "REFUND");
-          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund`)).toHaveText(`${rupiah(REFUND)} into ${account.name}`);
-          await expect.soft(page.getByTestId(`resolution-row-${refund}-when`)).toContainText(username(r.key));
+          // the-paying-account-is-an-identity, a-timelines-transaction-is-an-identity-card-under-its-note: the refund is the
+          // account's card under the note, the amount at its end.
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-account`)).toHaveText(account.name);
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-amount`)).toHaveText(rupiah(REFUND));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-when-at`)).toHaveText(/\d{2}:\d{2}/);
           // Both are in the Riwayat too.
           await expect.soft(trail(page, "resolution")).toHaveCount(2);
         });
@@ -351,8 +347,9 @@ test.describe("resolve restock problem", () => {
             })
             .toPass({ timeout: 30_000 });
         });
-        // What IS built for the goods sent again: the parcel exists, the row links it, its warehouse has it on its way.
-        await test.step("regression: resent goods arrive as an inbound parcel", async () => {
+        // The goods sent again (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the parcel exists, the row links it,
+        // its warehouse has it on its way on its restock list.
+        await test.step(THEN_RESENT, async () => {
           await page.goto(`/inventories/restock/${id}`);
           await page.getByTestId(`resolution-row-${sent.resolution}-parcel-link`).click();
           await expect.soft(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${sent.parcel}$`));
@@ -367,27 +364,9 @@ test.describe("resolve restock problem", () => {
         });
       });
     }
-
-    // ⚠ CONFLICT — its own test (test.fail flips a whole test): the row expects a new restock for the 3 sent again; the
-    // owner decided an inbound custom shipment. The then looks for the new restock on the team's list.
-    test(`selling:owner resolve restock problem (${COND_BOTH}): resent goods arrive as new restock`, async ({ page }) => {
-      test.fail(true, CONFLICT_RESTOCK);
-      const id = ground.restocks["B-new"];
-      await signIn(page, username("own"));
-      const before = await restockCount(page, id);
-
-      const sent = await recordReshipping(page, id, "B-new", `kirim ulang 3 new ${SUFFIX}`);
-      await expect(page.getByTestId(`resolution-row-${sent.resolution}`)).toHaveAttribute("data-type", "RESHIPPING");
-
-      await test.step("then: resent goods arrive as new restock", async () => {
-        await expect(async () => {
-          expect(await restockCount(page, id)).toBe(before + 1);
-        }).toPass({ timeout: 15_000 });
-      });
-    });
   });
 
-  // ── 37: 5 missing — 3 resent, 2 not settled yet ────────────────────────────────────────────────────────────────────
+  // ── 82: 5 missing — 3 resent, 2 not settled yet ────────────────────────────────────────────────────────────────────
   test.describe(`selling:all wants to record the supplier's solution (${COND_OPEN})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve restock problem (${COND_OPEN})`, async ({ page }) => {
@@ -405,9 +384,10 @@ test.describe("resolve restock problem", () => {
         const sent = await recordReshipping(page, id, k, `kirim ulang 3 dari 5 ${r.key} ${SUFFIX}`);
         await expect(page.getByTestId(`resolution-row-${sent.resolution}`)).toHaveAttribute("data-type", "RESHIPPING");
 
-        // What IS built (a resolution names no units): the restock stays a problem — its tag on, still on the problem
-        // list with its resolution counted — until the seller marks it settled; its missing count is Terima's.
-        await test.step("regression: restock stays in the problem list until Tandai Selesai", async () => {
+        // A resolution names no units (a-restock-problem-is-settled-by-resolution-rows): the restock stays a problem — its
+        // tag on, still on the problem list with its resolution counted and Terima's 5 missing — until the seller marks it
+        // settled; Tandai Selesai then takes it off the list.
+        await test.step(THEN_STAYS, async () => {
           await sellerList(page, problemList());
           await expect.soft(listed).toBeVisible();
           await expect.soft(listed.getByTestId(`restock-tags-${id}`).locator("[data-tag-type]")).toHaveText(["Barang kurang"]);
@@ -418,27 +398,15 @@ test.describe("resolve restock problem", () => {
           await page.goto(`/inventories/restock/${id}`);
           await expect.soft(page.getByTestId("resolution-settle")).toBeVisible();
           await expect.soft(page.getByTestId("restock-detail-settled")).toHaveCount(0);
+          // Until the seller marks it settled: Tandai Selesai, and it leaves the problem list (it stays under Semua).
+          await settle(page, false);
+          await sellerList(page, problemList());
+          await expect.soft(listed).toHaveCount(0);
+          await sellerList(page, "");
+          await expect.soft(listed.getByTestId(`restock-settled-${id}`)).toBeVisible();
         });
       });
     }
-
-    // ⚠ CONFLICT — its own test: the row expects the list to know 2 are left; a resolution names no units, so the row
-    // keeps Terima's 5.
-    test(`selling:owner resolve restock problem (${COND_OPEN}): restock stays listed with 2 missing left`, async ({ page }) => {
-      test.fail(true, CONFLICT_UNITS);
-      const id = ground.restocks["O-new"];
-      const listed = page.getByTestId(`restock-row-${id}`);
-      await signIn(page, username("own"));
-
-      const sent = await recordReshipping(page, id, "O-new", `kirim ulang 3 dari 5 new ${SUFFIX}`);
-      await expect(page.getByTestId(`resolution-row-${sent.resolution}`)).toHaveAttribute("data-type", "RESHIPPING");
-
-      await test.step("then: restock stays listed with 2 missing left", async () => {
-        await sellerList(page, problemList());
-        await expect(listed).toBeVisible();
-        await expect(listed.getByTestId(`restock-missing-${id}`)).toHaveText(`${MISSING - RESENT} missing`, { timeout: 5_000 });
-      });
-    });
   });
 
   // ── Tandai Selesai — a regression of a-restock-problem-is-settled-by-resolution-rows (no then of its own) ──────────

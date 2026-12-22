@@ -184,6 +184,8 @@ the server knows the size of what it left out, which is the argument for making 
 `margin_unknown`, how many it left out. The ~11% gap is gone with `summaryMock.ts`, and so is the `summaryCost` mark.
 ⚠ A third way to be unmeasurable joined the two above: a fee never priced.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): *harga MP* is the order's Harga jual — its `sub_total` when it carries its marketplace breakdown, else `platform_total`. Server side built by #495 (OrderStat's `mp_value` and measurable test); the row's cell follows in #498.
+
 ## every-date-gets-its-own-column
 
 > Owner, in chat (2026-09-28): *"tanggal bedakan saja columnnya"*.
@@ -650,6 +652,8 @@ flowchart LR
 🔄 *(2026-11-20)* An edit made after the warehouse printed the label now also tells the warehouse: a *Cetak ulang label* badge on its row and pick page until the next print — [a-changed-label-asks-the-warehouse-to-reprint](../../business/inventory/order_decision.md#a-changed-label-asks-the-warehouse-to-reprint).
 
 ✅ **Built 2026-11-20 (backlog #98).** A change stamps `orders.receipt_changed_at` (selling `00054`) — a request that changes nothing stamps nothing — and the dialog says so in one line (`edit-receipt-reprint-hint`) when the label was already printed (`Order.label_printed_at_unix`); a marked parcel is refused at the handover ([a-parcel-marked-for-reprint-is-not-handed-over](../../business/inventory/order_decision.md#a-parcel-marked-for-reprint-is-not-handed-over)).
+
+🔄 *(2026-12-09)* Edit Resi also opens from San Warehouse Extension's side panel — *Unggah Resi* / *Ganti Resi* on the order card of an order before handover (owner A): [the-panel-uploads-the-label-file](san_warehouse_extension_decision.md#the-panel-uploads-the-label-file), #337.
 
 ---
 

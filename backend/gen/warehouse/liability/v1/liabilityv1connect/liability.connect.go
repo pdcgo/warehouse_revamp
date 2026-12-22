@@ -49,6 +49,9 @@ const (
 	// LiabilityServiceLiabilityCreditByIdsProcedure is the fully-qualified name of the
 	// LiabilityService's LiabilityCreditByIds RPC.
 	LiabilityServiceLiabilityCreditByIdsProcedure = "/warehouse.liability.v1.LiabilityService/LiabilityCreditByIds"
+	// LiabilityServiceLiabilityPositionAsOfProcedure is the fully-qualified name of the
+	// LiabilityService's LiabilityPositionAsOf RPC.
+	LiabilityServiceLiabilityPositionAsOfProcedure = "/warehouse.liability.v1.LiabilityService/LiabilityPositionAsOf"
 	// LiabilityPaymentServiceLiabilityPaymentRecordProcedure is the fully-qualified name of the
 	// LiabilityPaymentService's LiabilityPaymentRecord RPC.
 	LiabilityPaymentServiceLiabilityPaymentRecordProcedure = "/warehouse.liability.v1.LiabilityPaymentService/LiabilityPaymentRecord"
@@ -92,6 +95,9 @@ type LiabilityServiceClient interface {
 	// The DEBTOR's side of a limit (the-debtor-sees-the-limits-set-on-it): for each team the asking team owes,
 	// the limit that team set on it, the debt it already carries, and how close it stands.
 	LiabilityCreditByIds(context.Context, *connect.Request[v1.LiabilityCreditByIdsRequest]) (*connect.Response[v1.LiabilityCreditByIdsResponse], error)
+	// The position list's two totals AS OF THE END of a Jakarta day, read from the ledger — the financial report's
+	// Piutang / Utang antar tim at a period's last day (#450).
+	LiabilityPositionAsOf(context.Context, *connect.Request[v1.LiabilityPositionAsOfRequest]) (*connect.Response[v1.LiabilityPositionAsOfResponse], error)
 }
 
 // NewLiabilityServiceClient constructs a client for the warehouse.liability.v1.LiabilityService
@@ -133,6 +139,13 @@ func NewLiabilityServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		liabilityPositionAsOf: connect.NewClient[v1.LiabilityPositionAsOfRequest, v1.LiabilityPositionAsOfResponse](
+			httpClient,
+			baseURL+LiabilityServiceLiabilityPositionAsOfProcedure,
+			connect.WithSchema(liabilityServiceMethods.ByName("LiabilityPositionAsOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -142,6 +155,7 @@ type liabilityServiceClient struct {
 	liabilityLogList      *connect.Client[v1.LiabilityLogListRequest, v1.LiabilityLogListResponse]
 	liabilityDaily        *connect.Client[v1.LiabilityDailyRequest, v1.LiabilityDailyResponse]
 	liabilityCreditByIds  *connect.Client[v1.LiabilityCreditByIdsRequest, v1.LiabilityCreditByIdsResponse]
+	liabilityPositionAsOf *connect.Client[v1.LiabilityPositionAsOfRequest, v1.LiabilityPositionAsOfResponse]
 }
 
 // LiabilityPositionList calls warehouse.liability.v1.LiabilityService.LiabilityPositionList.
@@ -164,6 +178,11 @@ func (c *liabilityServiceClient) LiabilityCreditByIds(ctx context.Context, req *
 	return c.liabilityCreditByIds.CallUnary(ctx, req)
 }
 
+// LiabilityPositionAsOf calls warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf.
+func (c *liabilityServiceClient) LiabilityPositionAsOf(ctx context.Context, req *connect.Request[v1.LiabilityPositionAsOfRequest]) (*connect.Response[v1.LiabilityPositionAsOfResponse], error) {
+	return c.liabilityPositionAsOf.CallUnary(ctx, req)
+}
+
 // LiabilityServiceHandler is an implementation of the warehouse.liability.v1.LiabilityService
 // service.
 type LiabilityServiceHandler interface {
@@ -176,6 +195,9 @@ type LiabilityServiceHandler interface {
 	// The DEBTOR's side of a limit (the-debtor-sees-the-limits-set-on-it): for each team the asking team owes,
 	// the limit that team set on it, the debt it already carries, and how close it stands.
 	LiabilityCreditByIds(context.Context, *connect.Request[v1.LiabilityCreditByIdsRequest]) (*connect.Response[v1.LiabilityCreditByIdsResponse], error)
+	// The position list's two totals AS OF THE END of a Jakarta day, read from the ledger — the financial report's
+	// Piutang / Utang antar tim at a period's last day (#450).
+	LiabilityPositionAsOf(context.Context, *connect.Request[v1.LiabilityPositionAsOfRequest]) (*connect.Response[v1.LiabilityPositionAsOfResponse], error)
 }
 
 // NewLiabilityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -213,6 +235,13 @@ func NewLiabilityServiceHandler(svc LiabilityServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	liabilityServiceLiabilityPositionAsOfHandler := connect.NewUnaryHandler(
+		LiabilityServiceLiabilityPositionAsOfProcedure,
+		svc.LiabilityPositionAsOf,
+		connect.WithSchema(liabilityServiceMethods.ByName("LiabilityPositionAsOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.liability.v1.LiabilityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LiabilityServiceLiabilityPositionListProcedure:
@@ -223,6 +252,8 @@ func NewLiabilityServiceHandler(svc LiabilityServiceHandler, opts ...connect.Han
 			liabilityServiceLiabilityDailyHandler.ServeHTTP(w, r)
 		case LiabilityServiceLiabilityCreditByIdsProcedure:
 			liabilityServiceLiabilityCreditByIdsHandler.ServeHTTP(w, r)
+		case LiabilityServiceLiabilityPositionAsOfProcedure:
+			liabilityServiceLiabilityPositionAsOfHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -246,6 +277,10 @@ func (UnimplementedLiabilityServiceHandler) LiabilityDaily(context.Context, *con
 
 func (UnimplementedLiabilityServiceHandler) LiabilityCreditByIds(context.Context, *connect.Request[v1.LiabilityCreditByIdsRequest]) (*connect.Response[v1.LiabilityCreditByIdsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.liability.v1.LiabilityService.LiabilityCreditByIds is not implemented"))
+}
+
+func (UnimplementedLiabilityServiceHandler) LiabilityPositionAsOf(context.Context, *connect.Request[v1.LiabilityPositionAsOfRequest]) (*connect.Response[v1.LiabilityPositionAsOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.liability.v1.LiabilityService.LiabilityPositionAsOf is not implemented"))
 }
 
 // LiabilityPaymentServiceClient is a client for the warehouse.liability.v1.LiabilityPaymentService

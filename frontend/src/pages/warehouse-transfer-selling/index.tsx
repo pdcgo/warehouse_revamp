@@ -348,7 +348,7 @@ export function WarehouseTransferSellingPage() {
                                 </Stack>
                               </Table.Cell>
                               <Table.Cell>
-                                <TransferItemsCell items={transfer.items} />
+                                <TransferItemsCell items={transfer.items} transferId={transfer.id} />
                               </Table.Cell>
                               <Table.Cell>
                                 <Stack gap="0">

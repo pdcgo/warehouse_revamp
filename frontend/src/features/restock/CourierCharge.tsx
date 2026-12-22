@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Field, Flex, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Field, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
@@ -18,9 +18,8 @@ const MAX_CHARGE_NOTE = 200;
 // so it lives here, in the domain, and both the sign dialog and the accept page draw it. Both KEEP it: Tiba's on the
 // restock, which Terima opens with and replaces (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
 //
-// ASKED FIRST, THEN FILLED (owner: *"default formnya ongkir dsb itu disabled, baru enabled saat interaksi tertentu"*,
-// the-charge-is-asked-for-before-it-is-filled) — a RADIO PILL, the owner's pick over a tick (*"desain kurir meminta ongkir
-// di tandai tiba aku belum suka"*), as every choice in a dialog is (a-dialog-choice-is-a-radio-pill):
+// ASKED FIRST, THEN FILLED (owner, the-charge-is-asked-for-before-it-is-filled) — a RADIO PILL, the owner's pick over a
+// tick, as every choice in a dialog is (a-dialog-choice-is-a-radio-pill):
 //
 //   Ongkir COD dari kurir
 //   (• Tidak ada) (  Ada  )                ← the default: nothing to fill, nothing checked, nothing sent
@@ -29,15 +28,14 @@ const MAX_CHARGE_NOTE = 200;
 //
 // The fields are HIDDEN until Ada, not disabled: the dialog is narrow, and a disabled field still reads as something to
 // fill. On Ada, the amount is REQUIRED — the person has said there was a charge; the note and the photo are optional
-// (the-couriers-charge-note-is-optional: *"note "what it was for" is optional too"*), so an amount alone saves.
-// The note is a textarea (owner: *"catatannya textarea"*): what the charge was for is a sentence, not a word.
+// (the-couriers-charge-note-is-optional), so an amount alone saves. The note is a textarea (owner): what the charge was
+// for is a sentence, not a word.
 //
 // It is NOT part of the restock's total (the-couriers-charge-stays-out-of-total): the summary shows it on its own line,
 // owed by the selling team. It IS in the unit price, so every HPP on the accept page moves as it is typed.
 //
-// A PHOTO OF THE COURIER'S SLIP, optional (owner: *"kurasa masuk akal kalau opsional"*,
-// the-courier-slip-has-an-optional-photo) — under the amount and the note, at both acts, and kept at both: uploaded as it
-// is picked (`photoUploadTo`, PhotoPick), under the warehouse.
+// A PHOTO OF THE COURIER'S SLIP, optional (owner, the-courier-slip-has-an-optional-photo) — under the amount and the
+// note, at both acts, and kept at both: uploaded as it is picked (`photoUploadTo`, PhotoPick), under the warehouse.
 export function CourierCharge({
   asked,
   onAsked,
@@ -101,59 +99,107 @@ export function CourierCharge({
       />
 
       {asked && (
-        <>
-          <Flex gap="field" wrap="wrap" align="flex-start">
-            <Field.Root required maxW={{ base: "full", md: "14rem" }}>
-              <Field.Label>
-                {t("restock.accept.courier.amount")}
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
-            </Field.Root>
-
-            {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
-            <Field.Root flex="1" minW={{ base: "full", md: "16rem" }} maxW="32rem">
-              <Field.Label>
-                {t("restock.accept.courier.note")}{" "}
-                <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
-                  {t("restock.accept.courier.optional")}
-                </Text>
-              </Field.Label>
-              <Textarea
-                value={note}
-                maxLength={MAX_CHARGE_NOTE}
-                rows={2}
-                autoresize
-                placeholder={t("restock.accept.courier.notePlaceholder")}
-                data-testid={`${testId}-note`}
-                onChange={(e) => onNote(e.target.value)}
-              />
-              {/* How much of the limit is used (a-limited-field-shows-its-count). */}
-              <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
-                {note.length}/{MAX_CHARGE_NOTE}
-              </Field.HelperText>
-            </Field.Root>
-          </Flex>
-
-          {onPhoto && (
-            <Field.Root>
-              <Field.Label>
-                {t("restock.accept.courier.photo")}{" "}
-                <Text as="span" color="fg.subtle" fontWeight="normal">
-                  {t("restock.accept.courier.optional")}
-                </Text>
-              </Field.Label>
-              <PhotoPick
-                value={photo}
-                onChange={onPhoto}
-                uploadTo={photoUploadTo}
-                alt={t("restock.accept.courier.photoAlt")}
-                testId={`${testId}-photo`}
-              />
-            </Field.Root>
-          )}
-        </>
+        <CourierChargeFields
+          amount={amount}
+          note={note}
+          onAmount={onAmount}
+          onNote={onNote}
+          photo={photo}
+          onPhoto={onPhoto}
+          photoUploadTo={photoUploadTo}
+          testId={testId}
+        />
       )}
     </Stack>
+  );
+}
+
+/**
+ * THE CHARGE'S FIELDS ALONE — the amount (required), what it was for and the slip's photo (both optional). CourierCharge
+ * draws them under its title and pills; the restock's Tandai Tiba dialog draws them under its own choice at the top
+ * (the-tandai-tiba-dialog-asks-the-cod-first), and Terima's dialog alone (the-accept-cod-is-its-info-and-a-button). Same
+ * test ids as CourierCharge's: `<testId>-charge`, `-note`, …
+ *
+ * DRAWN AFTER THE OWNER'S MOCK, ITS WORDS KEPT OURS (2026-12-16, the-cod-form-is-drawn-after-the-mock): one field a
+ * row, full width — the amount (its figure left, after the *Rp*); the note with its count under it; the slip as a box
+ * across the form, the whole box the button.
+ */
+export function CourierChargeFields({
+  amount,
+  note,
+  onAmount,
+  onNote,
+  photo = null,
+  onPhoto,
+  photoUploadTo,
+  photoMark,
+  testId,
+}: {
+  amount: string;
+  note: string;
+  onAmount: (value: string) => void;
+  onNote: (value: string) => void;
+  photo?: DoorPhoto | null;
+  onPhoto?: (photo: DoorPhoto | null) => void;
+  photoUploadTo?: bigint;
+  /** A pending mark beside the slip, where nothing keeps it yet. */
+  photoMark?: ReactNode;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Field.Root required>
+        <Field.Label>
+          {t("restock.accept.courier.amount")}
+          <Field.RequiredIndicator />
+        </Field.Label>
+        <CurrencyInput value={amount} onChange={onAmount} data-testid={`${testId}-charge`} />
+      </Field.Root>
+
+      {/* OPTIONAL (the-couriers-charge-note-is-optional) — said as the photo says it, never a red mark. */}
+      <Field.Root>
+        <Field.Label>
+          {t("restock.accept.courier.note")}{" "}
+          <Text as="span" color="fg.subtle" fontWeight="normal" data-testid={`${testId}-note-optional`}>
+            {t("restock.accept.courier.optional")}
+          </Text>
+        </Field.Label>
+        <Textarea
+          value={note}
+          maxLength={MAX_CHARGE_NOTE}
+          rows={2}
+          autoresize
+          placeholder={t("restock.accept.courier.notePlaceholder")}
+          data-testid={`${testId}-note`}
+          onChange={(e) => onNote(e.target.value)}
+        />
+        {/* How much of the limit is used (a-limited-field-shows-its-count). */}
+        <Field.HelperText alignSelf="end" data-testid={`${testId}-note-count`}>
+          {note.length}/{MAX_CHARGE_NOTE}
+        </Field.HelperText>
+      </Field.Root>
+
+      {onPhoto && (
+        <Field.Root>
+          <Field.Label>
+            {t("restock.accept.courier.photo")}{" "}
+            <Text as="span" color="fg.subtle" fontWeight="normal">
+              {t("restock.accept.courier.optional")}
+            </Text>
+            {photoMark}
+          </Field.Label>
+          <PhotoPick
+            value={photo}
+            onChange={onPhoto}
+            uploadTo={photoUploadTo}
+            alt={t("restock.accept.courier.photoAlt")}
+            box
+            testId={`${testId}-photo`}
+          />
+        </Field.Root>
+      )}
+    </>
   );
 }

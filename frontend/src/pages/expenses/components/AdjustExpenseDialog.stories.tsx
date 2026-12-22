@@ -13,6 +13,7 @@ import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expe
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
+import { monthRange } from "../../../lib/period";
 import { useExpenses } from "../queries";
 import { AdjustExpenseDialog } from "./AdjustExpenseDialog";
 
@@ -40,7 +41,18 @@ import { AdjustExpenseDialog } from "./AdjustExpenseDialog";
 const EXPENSE_ID = 503n;
 
 function Harness({ expenseId = EXPENSE_ID }: { expenseId?: bigint }) {
-  const query = useExpenses({ teamId: EXPENSE_TEAM, month: CURRENT_MONTH, kind: ExpenseKind.UNSPECIFIED, type: ExpenseType.UNSPECIFIED, page: 1, pageSize: 50 });
+  const query = useExpenses({
+    teamId: EXPENSE_TEAM,
+    ...monthRange(CURRENT_MONTH),
+    kind: ExpenseKind.UNSPECIFIED,
+    type: ExpenseType.UNSPECIFIED,
+    shopId: 0n,
+    accountId: 0n,
+    search: "",
+    page: 1,
+    pageSize: 50,
+    withTotals: true,
+  });
   // The row the page would have clicked — captured once, as `adjusting` is on the page.
   const [expense, setExpense] = useState<ExpenseRecord | null>(null);
   const [closed, setClosed] = useState(false);
@@ -117,9 +129,9 @@ export const ACorrectionUpdatesTheList: Story = {
     const dialog = await opened();
 
     await userEvent.click(dialog.getByTestId("adjust-direction-add"));
-    await userEvent.type(dialog.getByTestId("adjust-amount"), "100000", { delay: 40 });
+    await userEvent.type(dialog.getByTestId("adjust-amount"), "100000", { delay: null });
     await expect(dialog.getByTestId("adjust-after")).toHaveTextContent("Rp 950.000");
-    await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: 20 });
+    await userEvent.type(dialog.getByTestId("adjust-note"), "Late fee on the invoice", { delay: null });
     await userEvent.click(dialog.getByTestId("submit-adjust"));
 
     await toastSays("Adjustment recorded");

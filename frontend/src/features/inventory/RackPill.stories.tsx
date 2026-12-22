@@ -14,13 +14,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every form side by side: a code alone (the batch list), with its name (a batch's page), with ×units (a pick), the unplaced pile. */
+/**
+ * Every form side by side: a code alone (the batch list), with its name (a batch's page), with its units in a circle — blue
+ * where they are taken from it, green where they were put on it — and the unplaced pile.
+ */
 export const Forms: Story = {
   render: () => (
     <Flex gap="2" wrap="wrap">
       <RackPill label="A-01-1" testId="pill-code" />
       <RackPill label="A-01-1" name="Aisle A bawah" testId="pill-named" />
-      <RackPill label="A-01-1" name="Aisle A bawah" quantity={5} testId="pill-units" />
+      <RackPill label="A-01-1" name="Aisle A bawah" quantity={5} tone="primary" testId="pill-units" />
+      <RackPill label="A-01-1" name="Aisle A bawah" quantity={5} tone="success" testId="pill-put-away" />
       <RackPill label="Processing" rackCode="" quantity={1} warning testId="pill-unplaced" />
     </Flex>
   ),
@@ -34,11 +38,20 @@ export const Forms: Story = {
     await expect(getComputedStyle(code.querySelector("span") as HTMLElement).fontWeight).toBe("700");
     await expect(code).toHaveAttribute("data-rack-code", "A-01-1");
 
-    // The name beside the code, and the pill's title; ×units after it only when given.
+    // The name beside the code, and the pill's title; its units after it only when given.
     await expect(canvas.getByTestId("pill-named-name")).toHaveTextContent("Aisle A bawah");
     await expect(canvas.getByTestId("pill-named")).toHaveAttribute("title", "Aisle A bawah");
-    await expect(canvas.getByTestId("pill-named")).not.toHaveTextContent("×");
-    await expect(canvas.getByTestId("pill-units")).toHaveTextContent(/×5$/);
+    await expect(canvas.queryByTestId("pill-named-count")).toBeNull();
+
+    // The units in a circle filled with the pill's tone — at least as wide as it is high — and read apart from the code.
+    const units = canvas.getByTestId("pill-units-count");
+    await expect(units).toHaveTextContent(/^5$/);
+    await expect(canvas.getByTestId("pill-units")).toHaveTextContent(/ 5$/);
+    await expect(units.offsetWidth).toBeGreaterThanOrEqual(units.offsetHeight);
+    await expect(parseFloat(getComputedStyle(units).borderTopLeftRadius)).toBeGreaterThanOrEqual(units.offsetHeight / 2);
+    const groundOf = (el: HTMLElement) => getComputedStyle(el).backgroundColor;
+    await expect(groundOf(units)).not.toBe(groundOf(canvas.getByTestId("pill-units")));
+    await expect(groundOf(units)).not.toBe(groundOf(canvas.getByTestId("pill-put-away-count")));
 
     // The unplaced pile — its name, no rack code.
     await expect(canvas.getByTestId("pill-unplaced")).toHaveAttribute("data-rack-code", "");

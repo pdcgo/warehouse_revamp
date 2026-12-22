@@ -31,8 +31,9 @@ export function brokenQuantity(item: RestockRequestItem): bigint {
 }
 
 // A line's Kurang is the door's missing rows AND what a Koreksi Jumlah Terima took out since, net
-// (a-wrong-stock-in-is-a-received-count-correction: *"the restock's existing Kurang word, marked (koreksi)"*) — the detail
-// serves the second as `missing_by_correction` (negative when units went back in); a list row leaves it 0.
+// (a-wrong-stock-in-is-a-received-count-correction: *"the restock's existing Kurang word, marked (koreksi)"*) — the
+// server serves the second as `missing_by_correction` (negative when units went back in) on the detail AND on a list
+// row (restock_request_list.go withRestockCorrectionCounts, backlog #479), so a row's *kurang N* reads it too.
 export function missingQuantity(item: RestockRequestItem): bigint {
   return problemCount(item, RestockProblemType.MISSING) + item.missingByCorrection;
 }

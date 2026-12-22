@@ -21,7 +21,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const pileTransactions = (el: HTMLElement) => Number(/(\d+) transactions?/.exec(el.textContent ?? "")?.[1]);
+// The count, then "transactions" small after it (a-restock-pile-card-reads-count-then-badges) — no space in the text.
+const pileTransactions = (el: HTMLElement) => Number(/(\d+)\s*transactions?/.exec(el.textContent ?? "")?.[1]);
 
 // SHUT UNTIL OPENED, AND UNREAD UNTIL THEN (the-statistics-are-shut-and-read-when-opened) — opened on Semua Status, the
 // total and a card per status, each led by how many transactions, the units and the value compact under it. Real now:
@@ -39,9 +40,11 @@ export const TheStatisticsAreShutThenCountTransactions: Story = {
     await expect(restockReadScenario.sellingStatCalls.map((call) => call.teamId)).toEqual([12n]);
     await expect(summary.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
 
-    // Six restocks; 172 pieces ordered across their lines.
+    // Six restocks; 172 pieces ordered across their lines, and the value — the two as badges under the count.
     const total = within(summary).getByTestId("restock-summary-total");
-    await expect(total).toHaveTextContent(/^Total6 transactions172 pcs · Rp /);
+    await expect(pileTransactions(total)).toBe(6);
+    await expect(within(total).getByTestId("restock-summary-total-units")).toHaveTextContent("172 pcs");
+    await expect(within(total).getByTestId("restock-summary-total-amount")).toHaveTextContent(/^Rp /);
 
     // The piles add up to the total.
     let sum = 0;

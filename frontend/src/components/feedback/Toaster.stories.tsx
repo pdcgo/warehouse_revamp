@@ -78,6 +78,73 @@ export const ShowsAToast: Story = {
   },
 };
 
+/** EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — its × takes it away at once; a loading one has none. */
+export const ClosesOnItsCross: Story = {
+  render: () => (
+    <HStack gap="3">
+      <Button data-testid="fire" onClick={() => toaster.create({ title: "Nothing to do here", type: "info", duration: 60_000 })}>
+        Say it
+      </Button>
+      <Button data-testid="fire-loading" onClick={() => toaster.create({ title: "Saving the file…", type: "loading" })}>
+        Load
+      </Button>
+    </HStack>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rootOf = (text: string) => screen.getByText(text).closest<HTMLElement>('[data-scope="toast"][data-part="root"]')!;
+    const crossOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-part="close-trigger"]');
+    toaster.remove();
+
+    await userEvent.click(canvas.getByTestId("fire"));
+    await toastSays("Nothing to do here");
+    await userEvent.click(crossOf(rootOf("Nothing to do here"))!);
+    await waitFor(() => expect(screen.queryByText("Nothing to do here")).toBeNull(), { timeout: 5000 });
+
+    await userEvent.click(canvas.getByTestId("fire-loading"));
+    await toastSays("Saving the file…");
+    await expect(crossOf(rootOf("Saving the file…"))).toBeNull();
+    toaster.remove();
+  },
+};
+
+/** ON A PHONE THE × IS A THUMB'S — 44px, in the toast's right, level with its middle however tall its words make it. */
+export const TheCrossOnAPhone: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  render: () => (
+    <Button
+      data-testid="fire"
+      onClick={() =>
+        toaster.create({
+          title: "Could not ship the transfer",
+          description: "Transfer #602 is no longer waiting to ship, so it cannot be shipped again.",
+          type: "error",
+          duration: 60_000,
+        })
+      }
+    >
+      Say it
+    </Button>
+  ),
+  play: async ({ canvasElement }) => {
+    toaster.remove();
+    await userEvent.click(within(canvasElement).getByTestId("fire"));
+    await toastSays("Could not ship the transfer");
+
+    const root = screen.getByText("Could not ship the transfer").closest<HTMLElement>('[data-scope="toast"][data-part="root"]')!;
+    const cross = root.querySelector<HTMLElement>('[data-part="close-trigger"]')!;
+    await waitFor(async () => {
+      const [box, x] = [root.getBoundingClientRect(), cross.getBoundingClientRect()];
+      await expect(Math.round(x.width)).toBeGreaterThanOrEqual(44);
+      await expect(Math.round(x.height)).toBeGreaterThanOrEqual(44);
+      await expect(Math.abs(x.top + x.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
+      await expect(box.right - x.right).toBeLessThan(16);
+    });
+    await userEvent.click(cross);
+    await waitFor(() => expect(screen.queryByText("Could not ship the transfer")).toBeNull(), { timeout: 5000 });
+  },
+};
+
 // An error carries a DESCRIPTION as well as a title: "Could not cancel order" alone leaves the
 // operator with nothing to do next, and the reason is the actionable half.
 export const ErrorCarriesTheReason: Story = {

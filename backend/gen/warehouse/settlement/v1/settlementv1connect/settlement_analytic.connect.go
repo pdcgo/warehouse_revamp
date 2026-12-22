@@ -43,6 +43,9 @@ const (
 	// SettlementAnalyticServiceSettlementPersonListProcedure is the fully-qualified name of the
 	// SettlementAnalyticService's SettlementPersonList RPC.
 	SettlementAnalyticServiceSettlementPersonListProcedure = "/warehouse.settlement.v1.SettlementAnalyticService/SettlementPersonList"
+	// SettlementAnalyticServiceSettlementDeductionTotalProcedure is the fully-qualified name of the
+	// SettlementAnalyticService's SettlementDeductionTotal RPC.
+	SettlementAnalyticServiceSettlementDeductionTotalProcedure = "/warehouse.settlement.v1.SettlementAnalyticService/SettlementDeductionTotal"
 )
 
 // SettlementAnalyticServiceClient is a client for the
@@ -56,6 +59,10 @@ type SettlementAnalyticServiceClient interface {
 	// this team counts for (a-who-filter-lists-the-people-on-its-rows) — read off the person report, the rows the USER
 	// group and filter read.
 	SettlementPersonList(context.Context, *connect.Request[v1.SettlementPersonListRequest]) (*connect.Response[v1.SettlementPersonListResponse], error)
+	// The order-create deductions posted over a window — what the marketplaces named, at the orders' placement, that they
+	// will keep — as one figure: the financial report's Biaya marketplace takes it (#504). Neither metric serves it: they
+	// are part of the estimate, never money that moved (the-create-deductions-are-sourced-order-create-deduction).
+	SettlementDeductionTotal(context.Context, *connect.Request[v1.SettlementDeductionTotalRequest]) (*connect.Response[v1.SettlementDeductionTotalResponse], error)
 }
 
 // NewSettlementAnalyticServiceClient constructs a client for the
@@ -91,14 +98,22 @@ func NewSettlementAnalyticServiceClient(httpClient connect.HTTPClient, baseURL s
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		settlementDeductionTotal: connect.NewClient[v1.SettlementDeductionTotalRequest, v1.SettlementDeductionTotalResponse](
+			httpClient,
+			baseURL+SettlementAnalyticServiceSettlementDeductionTotalProcedure,
+			connect.WithSchema(settlementAnalyticServiceMethods.ByName("SettlementDeductionTotal")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // settlementAnalyticServiceClient implements SettlementAnalyticServiceClient.
 type settlementAnalyticServiceClient struct {
-	metricSearch         *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
-	metricData           *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
-	settlementPersonList *connect.Client[v1.SettlementPersonListRequest, v1.SettlementPersonListResponse]
+	metricSearch             *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
+	metricData               *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	settlementPersonList     *connect.Client[v1.SettlementPersonListRequest, v1.SettlementPersonListResponse]
+	settlementDeductionTotal *connect.Client[v1.SettlementDeductionTotalRequest, v1.SettlementDeductionTotalResponse]
 }
 
 // MetricSearch calls warehouse.settlement.v1.SettlementAnalyticService.MetricSearch.
@@ -117,6 +132,12 @@ func (c *settlementAnalyticServiceClient) SettlementPersonList(ctx context.Conte
 	return c.settlementPersonList.CallUnary(ctx, req)
 }
 
+// SettlementDeductionTotal calls
+// warehouse.settlement.v1.SettlementAnalyticService.SettlementDeductionTotal.
+func (c *settlementAnalyticServiceClient) SettlementDeductionTotal(ctx context.Context, req *connect.Request[v1.SettlementDeductionTotalRequest]) (*connect.Response[v1.SettlementDeductionTotalResponse], error) {
+	return c.settlementDeductionTotal.CallUnary(ctx, req)
+}
+
 // SettlementAnalyticServiceHandler is an implementation of the
 // warehouse.settlement.v1.SettlementAnalyticService service.
 type SettlementAnalyticServiceHandler interface {
@@ -128,6 +149,10 @@ type SettlementAnalyticServiceHandler interface {
 	// this team counts for (a-who-filter-lists-the-people-on-its-rows) — read off the person report, the rows the USER
 	// group and filter read.
 	SettlementPersonList(context.Context, *connect.Request[v1.SettlementPersonListRequest]) (*connect.Response[v1.SettlementPersonListResponse], error)
+	// The order-create deductions posted over a window — what the marketplaces named, at the orders' placement, that they
+	// will keep — as one figure: the financial report's Biaya marketplace takes it (#504). Neither metric serves it: they
+	// are part of the estimate, never money that moved (the-create-deductions-are-sourced-order-create-deduction).
+	SettlementDeductionTotal(context.Context, *connect.Request[v1.SettlementDeductionTotalRequest]) (*connect.Response[v1.SettlementDeductionTotalResponse], error)
 }
 
 // NewSettlementAnalyticServiceHandler builds an HTTP handler from the service implementation. It
@@ -158,6 +183,13 @@ func NewSettlementAnalyticServiceHandler(svc SettlementAnalyticServiceHandler, o
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	settlementAnalyticServiceSettlementDeductionTotalHandler := connect.NewUnaryHandler(
+		SettlementAnalyticServiceSettlementDeductionTotalProcedure,
+		svc.SettlementDeductionTotal,
+		connect.WithSchema(settlementAnalyticServiceMethods.ByName("SettlementDeductionTotal")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.settlement.v1.SettlementAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SettlementAnalyticServiceMetricSearchProcedure:
@@ -166,6 +198,8 @@ func NewSettlementAnalyticServiceHandler(svc SettlementAnalyticServiceHandler, o
 			settlementAnalyticServiceMetricDataHandler.ServeHTTP(w, r)
 		case SettlementAnalyticServiceSettlementPersonListProcedure:
 			settlementAnalyticServiceSettlementPersonListHandler.ServeHTTP(w, r)
+		case SettlementAnalyticServiceSettlementDeductionTotalProcedure:
+			settlementAnalyticServiceSettlementDeductionTotalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -185,4 +219,8 @@ func (UnimplementedSettlementAnalyticServiceHandler) MetricData(context.Context,
 
 func (UnimplementedSettlementAnalyticServiceHandler) SettlementPersonList(context.Context, *connect.Request[v1.SettlementPersonListRequest]) (*connect.Response[v1.SettlementPersonListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementAnalyticService.SettlementPersonList is not implemented"))
+}
+
+func (UnimplementedSettlementAnalyticServiceHandler) SettlementDeductionTotal(context.Context, *connect.Request[v1.SettlementDeductionTotalRequest]) (*connect.Response[v1.SettlementDeductionTotalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementAnalyticService.SettlementDeductionTotal is not implemented"))
 }

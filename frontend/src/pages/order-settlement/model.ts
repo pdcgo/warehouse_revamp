@@ -50,7 +50,11 @@ export type SettlementType =
   | "shipment_adjustment"
   | "logistic_reimbursement"
   | "platform_reimbursement"
-  | "marketplace_program";
+  | "marketplace_program"
+  // The fourteenth, *Potongan* (the-create-deductions-are-sourced-order-create-deduction): one line of what the
+  // marketplace said, at the order's creation, it will keep — part of the ESTIMATE, like `initial_total`, so it never
+  // counts as money that reached us (`netReceived`). Posted only by the order's placement, never offered on a form.
+  | "deduction";
 
 /**
  * How the row arrived (§Shapes 3, widened by `the-third-source-is-order`). THREE write paths, and the
@@ -64,8 +68,12 @@ export type SettlementType =
  * the-extension-syncs-shopee-wallet-transactions). Its own value only for its badge, *Ekstensi*
  * (the-source-is-a-badge): everywhere else it is imported money, exactly as `importer` — never a
  * hand-typed entry, so `manualEntries()` leaves it out.
+ *
+ * `order_create_deduction` — one of the marketplace's deductions, posted by the order's placement and reversed by its
+ * cancel (SOURCE_TYPE_ORDER_CREATE_DEDUCTION, the-create-deductions-are-sourced-order-create-deduction). Its own badge;
+ * settlement refuses the source from every caller of SettlementPost, so no row of it is ever offered a reversal.
  */
-export type SourceType = "importer" | "extension" | "manual" | "order";
+export type SourceType = "importer" | "extension" | "manual" | "order" | "order_create_deduction";
 
 /**
  * Who is looking at the form. DECIDED — `the-write-set-is-cs-and-up`.
@@ -130,6 +138,22 @@ export function hasLiveInitialTotal(settlement: OrderSettlement): boolean {
   );
 }
 
+/**
+ * Whether the account holds a live *Estimasi dibatalkan* — an `initial_total_cancel` row that is neither a reversal
+ * nor reversed: the ORDER WAS CANCELLED (#513). Its sale WAS recorded and the cancel took it back
+ * (a-cancel-is-an-opposite-row), so `initialTotal` reads 0 exactly as it does for an order whose marketplace price was
+ * never recorded (a phone order). This is what tells the two apart — read from the rows the panel already holds, never
+ * a request of its own.
+ */
+export function hasLiveCancel(settlement: OrderSettlement): boolean {
+  return settlement.entries.some(
+    (e) =>
+      e.settlementType === "initial_total_cancel" &&
+      e.reversesId === undefined &&
+      !isReversed(settlement, e),
+  );
+}
+
 /** The type list this person sees on this account — the five, plus the sale when both halves allow. */
 export function manualTypesFor(role: PostingRole, settlement: OrderSettlement): SettlementType[] {
   return canPostInitialTotal(role, settlement)
@@ -185,6 +209,13 @@ export interface OrderSettlement {
    * read as an addition and matches what the field is named after.
    */
   initialTotal: number;
+  /**
+   * The order's live create deductions, summed in the MARKETPLACE's sign — *Biaya Platform* −8.000, *Biaya Layanan*
+   * −6.000, *Voucher & Subsidi* +2.000 → −12.000 (`OrderSettlement.deduction_total`). 0 for an order without the
+   * marketplace's breakdown, and after a cancel. `initialTotal + deductionTotal` is what the marketplace said it would
+   * pay (an-order-carries-its-marketplace-deductions).
+   */
+  deductionTotal: number;
   /** The current position. Negative means part of what the buyer paid never reached us. */
   lastBalance: number;
   /**
@@ -199,13 +230,27 @@ export interface OrderSettlement {
 // ── The four numbers a person actually reads ────────────────────────────────────────────────────
 
 /**
- * What actually reached us, net of everything: `lastBalance + initialTotal`.
+ * What actually reached us, net of everything: `lastBalance + initialTotal + deductionTotal`.
  *
  * A SINGLE-ROW READ, which is the whole reason `order_settlements` keeps the estimate beside the
- * balance. On the worked example: `−10.000 + 120.000 = 110.000`, which is `100 − 10 + 20`.
+ * balance. On the worked example: `−10.000 + 120.000 + 0 = 110.000`, which is `100 − 10 + 20`.
+ *
+ * ⚠ THE DEDUCTIONS ARE THE ESTIMATE, NOT MONEY (an-order-carries-its-marketplace-deductions). An order placed with the
+ * marketplace's breakdown opens on its subtotal 100.000 and posts its deductions (−12.000) as rows of their own, which
+ * move the balance and never the sale — so once the payout of 88.000 arrives, `lastBalance + initialTotal` reads
+ * 100.000. Adding the deductions' sum back reads what arrived: `0 + 100.000 − 12.000 = 88.000`.
  */
 export function netReceived(s: OrderSettlement): number {
-  return s.lastBalance + s.initialTotal;
+  return s.lastBalance + s.initialTotal + s.deductionTotal;
+}
+
+/**
+ * The ESTIMATE's own rows — the sale, its cancel and the order's create deductions
+ * (an-order-carries-its-marketplace-deductions): what the order was expected to pay, never money that moved.
+ * `netReceived` is the sum of every OTHER row.
+ */
+export function isEstimate(type: SettlementType): boolean {
+  return type === "initial_total" || type === "initial_total_cancel" || type === "deduction";
 }
 
 /**
@@ -257,9 +302,14 @@ function sumOf(s: OrderSettlement, type: SettlementType): number {
  * ⚠ `initial_total` is deliberately NEITHER. It is an accrual, not a movement — colouring it red
  * beside a real charge would read as "the platform took 120.000 from us", which is the opposite of
  * what the opening sale means.
+ *
+ * ⚠ `deduction` is neither too — `"estimate"` (#498, ⚠ my default): a create deduction is the marketplace naming at the
+ * order's creation what it will keep, part of the ESTIMATE like the sale (`isEstimate`), so no money moved and its
+ * change stays uncoloured, as the Estimasi row's does. Its reversal on a cancel is the same type, and uncoloured too.
  */
-export function direction(e: SettlementEntry): "in" | "out" | "opening" {
+export function direction(e: SettlementEntry): "in" | "out" | "opening" | "estimate" {
   if (e.settlementType === "initial_total") return "opening";
+  if (e.settlementType === "deduction") return "estimate";
   return e.change >= 0 ? "in" : "out";
 }
 
@@ -282,4 +332,42 @@ export function manualEntries(s: OrderSettlement): SettlementEntry[] {
 /** Whether this row has already been undone by a later one. */
 export function isReversed(s: OrderSettlement, entry: SettlementEntry): boolean {
   return s.entries.some((e) => e.reversesId === entry.id);
+}
+
+/**
+ * THE ORDER'S LIVE CREATE DEDUCTIONS — its `deduction` rows that are neither a reversal nor reversed
+ * (an-order-carries-its-marketplace-deductions). Empty for an order without the marketplace's breakdown, and after its
+ * cancel, whose opposite rows undo every one.
+ *
+ * ⚠ READ FROM THE ROWS, not from `deductionTotal !== 0` (#498): a breakdown whose lines happen to sum to 0 still holds
+ * its rows, and the rows are what the screen draws beside the figure.
+ */
+export function liveCreateDeductions(s: OrderSettlement): SettlementEntry[] {
+  return s.entries.filter(
+    (e) => e.settlementType === "deduction" && e.reversesId === undefined && !isReversed(s, e),
+  );
+}
+
+/** Whether the account holds its create deductions — the test the Harga jual card and the margin breakdown read. */
+export function hasLiveCreateDeductions(s: OrderSettlement): boolean {
+  return liveCreateDeductions(s).length > 0;
+}
+
+/**
+ * Σ the live create deductions in the MARKETPLACE's sign — *Biaya Platform* −8.000, *Biaya Layanan* −6.000, *Voucher &
+ * Subsidi* +2.000 → −12.000. The ledger posts each one flipped, as it posts the Estimasi, so the sum is the rows'
+ * changes negated; on a consistent account it equals `deductionTotal`.
+ */
+export function createDeductionSum(s: OrderSettlement): number {
+  // Subtracted from 0, never negated: `-0` would print as "−Rp 0" beside an order with none.
+  return liveCreateDeductions(s).reduce((total, e) => total - e.change, 0);
+}
+
+/**
+ * Whether a person may be offered *Balikkan* on this row: not already reversed, not itself a reversal, and never a row of
+ * the source `order_create_deduction` — settlement's SettlementPost refuses that source from every caller
+ * (PermissionDenied, `settlement_v1/post_entry.go`), and only the order's cancel reverses it.
+ */
+export function canBeReversed(s: OrderSettlement, entry: SettlementEntry): boolean {
+  return entry.sourceType !== "order_create_deduction" && entry.reversesId === undefined && !isReversed(s, entry);
 }

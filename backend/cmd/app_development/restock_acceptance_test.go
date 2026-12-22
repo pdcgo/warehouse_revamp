@@ -796,9 +796,9 @@ func TestRestockAcceptance_59_ACountTooLowIsRecordedAtTheSupplier(t *testing.T) 
 	raiCorrectedAtSupplier(t, 7, 9)
 }
 
-// ═════ cancel — 64, 66 ═══════════════════════════════════════════════════════════════════════════════════════════
+// ═════ cancel — 66, 68 ═══════════════════════════════════════════════════════════════════════════════════════════
 
-// raiCancelled is 64 / 66: selling:all cancel an ongoing restock of Product 1 10 pcs Rp 100.000 with shipping Rp 10.000
+// raiCancelled is 66 / 68: selling:all cancel an ongoing restock of Product 1 10 pcs Rp 100.000 with shipping Rp 10.000
 // paid from Account 1, the money returned or not, call RestockRequestCancel.
 func raiCancelled(t *testing.T, returned bool, then func(t *testing.T, w *raiWorld, r *inventoryv1.RestockRequest)) {
 	t.Helper()
@@ -819,9 +819,9 @@ func raiCancelled(t *testing.T, returned bool, then func(t *testing.T, w *raiWor
 	})
 }
 
-// 64 — money returned → operational account balance increases by product total + shipping cost · cancel recorded in
+// 66 — money returned → operational account balance increases by product total + shipping cost · cancel recorded in
 // operational account history · cancel recorded in finance analytic metric.
-func TestRestockAcceptance_64_TheCancelReturnsTheMoney(t *testing.T) {
+func TestRestockAcceptance_66_TheCancelReturnsTheMoney(t *testing.T) {
 	raiCancelled(t, true, func(t *testing.T, w *raiWorld, r *inventoryv1.RestockRequest) {
 		raiWant(t, "operational account balance increases by product total + shipping cost", w.balance(t, "Account 1"), 0)
 
@@ -834,15 +834,15 @@ func TestRestockAcceptance_64_TheCancelReturnsTheMoney(t *testing.T) {
 	})
 }
 
-// 66 — money not returned → operational account balance unchanged.
-func TestRestockAcceptance_66_TheCancelKeepsTheMoney(t *testing.T) {
+// 68 — money not returned → operational account balance unchanged.
+func TestRestockAcceptance_68_TheCancelKeepsTheMoney(t *testing.T) {
 	raiCancelled(t, false, func(t *testing.T, w *raiWorld, _ *inventoryv1.RestockRequest) {
 		raiWant(t, "operational account balance unchanged", w.balance(t, "Account 1"), -110_000)
 		raiWant(t, "Account 1's restock rows", len(w.history(t, "Account 1", fam.ChangeRestock)), 1)
 	})
 }
 
-// ═════ resolve — 72, 76, 79, 82 ══════════════════════════════════════════════════════════════════════════════════
+// ═════ resolve — 74, 78, 81, 84 ══════════════════════════════════════════════════════════════════════════════════
 
 // raiResolved is a resolution given: Product 1 10 pcs Rp 100.000 from Account 1, accepted with `received` in the box
 // (status accepted), or reported lost when `received` is −1; the role records `requests` (RestockResolutionCreate, each
@@ -907,26 +907,26 @@ func raiResent(count uint64) *inventoryv1.RestockResolutionCreateRequest {
 	}
 }
 
-// 72 — selling:all record the supplier's solution, status accepted, Product 1 10 pcs Rp 100.000, missing items 2, money
+// 74 — selling:all record the supplier's solution, status accepted, Product 1 10 pcs Rp 100.000, missing items 2, money
 // refunded Rp 20.000 into Account 1, call RestockResolutionCreate → operational account balance increases by refund ·
 // refund recorded in operational account history.
-func TestRestockAcceptance_72_TheSuppliersRefundComesIn(t *testing.T) {
+func TestRestockAcceptance_74_TheSuppliersRefundComesIn(t *testing.T) {
 	raiResolved(t, 8, 20_000, true, raiRefund(20_000))
 }
 
-// 76 — the platform's solution, status lost, money refunded Rp 100.000 → operational account balance increases by refund.
-func TestRestockAcceptance_76_ThePlatformsRefundComesIn(t *testing.T) {
+// 78 — the platform's solution, status lost, money refunded Rp 100.000 → operational account balance increases by refund.
+func TestRestockAcceptance_78_ThePlatformsRefundComesIn(t *testing.T) {
 	raiResolved(t, -1, 100_000, false, raiRefund(100_000))
 }
 
-// 79 — the supplier's solution, status accepted, 5 missing items, 3 resent, 2 refunded Rp 20.000 → operational account
+// 81 — the supplier's solution, status accepted, 5 missing items, 3 resent, 2 refunded Rp 20.000 → operational account
 // balance increases by refund.
-func TestRestockAcceptance_79_ResentAndRefundedTheRefundComesIn(t *testing.T) {
+func TestRestockAcceptance_81_ResentAndRefundedTheRefundComesIn(t *testing.T) {
 	raiResolved(t, 5, 20_000, false, raiResent(3), raiRefund(20_000))
 }
 
-// 82 — the platform's solution, status lost, part refunded 4 pcs Rp 40.000, rest resent 6 pcs → operational account
+// 84 — the platform's solution, status lost, part refunded 4 pcs Rp 40.000, rest resent 6 pcs → operational account
 // balance increases by refund.
-func TestRestockAcceptance_82_PartRefundedTheRefundComesIn(t *testing.T) {
+func TestRestockAcceptance_84_PartRefundedTheRefundComesIn(t *testing.T) {
 	raiResolved(t, -1, 40_000, false, raiRefund(40_000), raiResent(6))
 }

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Button } from "@chakra-ui/react";
 import { expect, within } from "storybook/test";
 
 import { ScanHint, description } from "./ScanHint";
@@ -7,6 +8,9 @@ import { ScanHint, description } from "./ScanHint";
 // (both-scans-listen-with-a-pulse-under-the-manual-field):
 //   | ItSaysWhatAScanDoes | `line`: the line given, the scan icon on its ground, the ring that pulses behind it |
 //   | OnAScanDialogsStage | `stage`: no box — the icon big (40px on an 80px ground), centred, its words under it |
+//   | StageWithAnAction   | `stage` with a button under its words (Pindai Paket, nothing scanned yet) |
+//   | InAToolbar          | `small`: the icon and a short line, no box |
+//   | Busy                | a scan is being looked up: the icon turns |
 const meta = {
   title: "Features/Picking/ScanHint",
   component: ScanHint,
@@ -42,5 +46,33 @@ export const OnAScanDialogsStage: Story = {
     const words = canvas.getByText("Scan a label — its order is found by itself, nothing to click first.").getBoundingClientRect();
     await expect(words.top).toBeGreaterThanOrEqual(icon.bottom);
     await expect(Math.abs(words.left + words.width / 2 - (icon.left + icon.width / 2))).toBeLessThan(2);
+  },
+};
+
+export const StageWithAnAction: Story = {
+  args: { text: "Scan the boxes' labels.", testId: "story-scan-hint", size: "stage", action: <Button variant="outline">Manual Input</Button> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const words = canvas.getByText("Scan the boxes' labels.").getBoundingClientRect();
+    await expect(canvas.getByRole("button", { name: "Manual Input" }).getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
+  },
+};
+
+export const InAToolbar: Story = {
+  args: { text: "Add by scanning a label", testId: "story-scan-hint", size: "small" },
+  play: async ({ canvasElement }) => {
+    const hint = within(canvasElement).getByTestId("story-scan-hint");
+    await expect(hint).toHaveAttribute("data-size", "small");
+    await expect(getComputedStyle(hint).borderTopWidth).toBe("0px");
+    await expect(hint.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+  },
+};
+
+export const Busy: Story = {
+  args: { text: "Add by scanning a label", testId: "story-scan-hint", size: "small", busy: true },
+  play: async ({ canvasElement }) => {
+    const hint = within(canvasElement).getByTestId("story-scan-hint");
+    await expect(hint.querySelector("svg.lucide-scan-line")).toBeNull();
+    await expect(hint.querySelector(".chakra-spinner")).not.toBeNull();
   },
 };

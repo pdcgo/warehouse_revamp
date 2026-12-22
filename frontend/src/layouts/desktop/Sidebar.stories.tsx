@@ -31,7 +31,7 @@ import { SELLING, SIDEBAR_META } from "./stories/kit";
 //   | Menu       | the team's menu — a warehouse's, a seller's; in sections; a sub-menu item's icon       |
 //   | Finance    | the money section — the accounts group, settlement as one sub-menu, who sees what      |
 //   | Active     | the lit item — the longest route wins, its group opens itself, one group at a time     |
-//   | Counts     | the counts on Kewajiban and Found Stock — who sees them, asked again, never a 0        |
+//   | Counts     | the counts on Kewajiban ▸ Pembayaran and Found Stock — who sees them, asked again, never a 0 |
 //   | Collapsed  | the rail of icons — the toggle, remembered, Ctrl+B, a group's flyout, a count's corner |
 //   | Workspace  | the team switcher — every team, under its card, beside the rail when collapsed         |
 //   | User Card  | the account menu — theme, language, sign out, Profile                                  |

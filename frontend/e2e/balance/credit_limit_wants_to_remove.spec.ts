@@ -27,7 +27,10 @@ import { listLanded, pickTeam } from "../shared/pickers";
 //   limit is "they removed the limit", never "they froze the team".
 // - the-block-stops-orders-only — the next ORDER is refused only once the debt reaches the limit.
 //
-// The WHEN, as the person does it: the creditor's /liability/<debtor> page → Terms → Remove Terms → confirm Remove.
+// The WHEN, as the person does it: Kewajiban ▸ Batas & Ketentuan (/liability/limits) → the team's row ⋯ → Remove Terms
+// → confirm Remove. (#448, docs/technical/frontend/liability_list_decision.md#liability-is-its-own-menu-of-three, moved
+// it there from the creditor's /liability/<debtor> page, whose Terms and Limit changes tabs are gone; the team page keeps
+// the limit's meter — `limit-you-set`.)
 //
 // GROUND (beforeAll, as root, through the API):
 //   seller S (LRS…, a selling:owner user, one shop, returning to W1);
@@ -36,12 +39,13 @@ import { listLanded, pickTeam } from "../shared/pickers";
 //   (limits before the WHEN, root with a reason) W1's DEFAULT at Rp 100.000 and W1 → S at Rp 50.000 of its own.
 //
 // How each then is read:
-// - `the team follows the default again` — W1's Terms tab reads the default's Rp 100.000 under "Using the default
-//   terms", with Remove Terms gone; S's own /liability/<W1> reads that Rp 100.000 set on it; the credit S's form reads
+// - `the team follows the default again` — W1's Batas & Ketentuan has no row of S's own any more and its default row
+//   reads Rp 100.000; W1's page for S reads the default's Rp 100.000 under "Using the default terms"; S's own
+//   /liability/<W1> reads that Rp 100.000 set on it; the credit S's form reads
 //   for W1 carries the default's Rp 100.000; S's form order at W1 creates (200, its page, one line, pending) — a removal
 //   that zeroed the row instead would have frozen S.
-// - `removal recorded in history` — W1's Limit changes tab for S: one row more than before, the newest, by W1's owner,
-//   Rp 50.000 → Unlimited (the NULL a removal logs).
+// - `removal recorded in history` — W1's Batas & Ketentuan › Change history (every team's changes): one row more than
+//   before, the newest, S's, by W1's owner, Rp 50.000 → Unlimited (the NULL a removal logs).
 
 const PASSWORD = "e2e-acceptance-pass-1";
 const STOCK = 10;
@@ -185,27 +189,38 @@ async function signInAs(page: Page, tag: string, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-// The creditor's Terms tab on its page for `debtor`.
-async function openTerms(page: Page, debtor: string) {
-  await page.goto(`/liability/${debtor}`);
-  await expect(page.getByTestId("liability-detail-page")).toBeVisible();
-  await page.getByTestId("liability-detail-tab-terms").click();
-  await expect(page.getByTestId("terms-panel")).toBeVisible();
+// Kewajiban ▸ Batas & Ketentuan, loaded: every limit this team set, the default row first.
+async function openLimits(page: Page) {
+  await page.goto("/liability/limits");
+  await expect(page.getByTestId("liability-limits-page")).toBeVisible();
+  await expect(page.getByTestId("liability-limits-list")).toBeVisible();
+  await expect(page.getByTestId("liability-limits-row-0")).toBeVisible();
 }
 
-// The pair's change-log rows (Limit changes tab), newest first.
+// The creditor's page for `debtor`, its limit meter drawn (the meter stayed there when Terms moved).
+async function openPair(page: Page, debtor: string) {
+  await page.goto(`/liability/${debtor}`);
+  await expect(page.getByTestId("liability-detail-page")).toBeVisible();
+  await expect(page.getByTestId("limit-you-set")).toBeVisible();
+}
+
+// Every team's change-log rows (Batas & Ketentuan › Change history), newest first.
 async function historyRows(page: Page) {
-  await page.getByTestId("liability-detail-tab-limits").click();
+  await openLimits(page);
+  await page.getByTestId("liability-limits-tab-history").click();
   await expect(page.getByTestId("terms-history")).toBeVisible();
   return page.getByTestId("terms-history-table").locator('[data-testid^="terms-change-"]');
 }
 
-// WHEN — Terms → Remove Terms → confirm Remove; the pair's own row is gone, so the Remove button goes with it.
-async function removeLimit(page: Page) {
-  await page.getByTestId("terms-delete").click();
+// WHEN — Batas & Ketentuan → the team's row ⋯ → Remove Terms → confirm Remove; the team's own row is gone.
+async function removeLimit(page: Page, debtor: string) {
+  await openLimits(page);
+  await expect(page.getByTestId(`liability-limits-row-${debtor}`)).toBeVisible();
+  await page.getByTestId(`liability-limits-actions-${debtor}`).click();
+  await page.getByTestId(`liability-limits-remove-${debtor}`).click();
   await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId("confirm-action")).toBeHidden();
-  await expect(page.getByTestId("terms-delete")).toHaveCount(0);
+  await expect(page.getByTestId(`liability-limits-row-${debtor}`)).toHaveCount(0);
 }
 
 // The marketplace's order date — today's cell, in the browser's own clock (orders.spec.ts's pickOrderDate).
@@ -268,30 +283,35 @@ test.describe("warehouse:owner wants to lift a team's own limit (Selling 1 limit
     await signInAs(page, "wa", ground.warehouses.a!);
 
     // GIVEN — S's own Rp 50.000 at W1, not the default (Rp 100.000); one change logged so far.
-    await openTerms(page, ground.seller);
-    await expect(page.getByTestId("terms-panel-meter")).toContainText(`of ${rp(OWN_LIMIT)}`);
-    await expect(page.getByTestId("terms-inherited")).toHaveCount(0);
+    await openLimits(page);
+    await expect(page.getByTestId(`liability-limits-limit-${ground.seller}`)).toContainText(rp(OWN_LIMIT));
+    await expect(page.getByTestId("liability-limits-limit-0")).toContainText(rp(DEFAULT_LIMIT));
+    await openPair(page, ground.seller);
+    await expect(page.getByTestId("limit-you-set-value")).toHaveText(rp(OWN_LIMIT));
+    await expect(page.getByTestId("limit-you-set-inherited")).toHaveCount(0);
     // The history table fills after its own read: wait for the logged change before counting (a bare count() read 0
     // once, in the 20261119-205254 affected run, while the rows were still on their way).
     const logged = await historyRows(page);
     await expect(logged).not.toHaveCount(0);
     const before = await logged.count();
     expect(before).toBeGreaterThanOrEqual(1);
-    await page.getByTestId("liability-detail-tab-terms").click();
 
-    // WHEN — Remove Terms → Remove.
-    await removeLimit(page);
+    // WHEN — Batas & Ketentuan → S's row ⋯ → Remove Terms → Remove.
+    await removeLimit(page, ground.seller);
 
     await test.step("then: the team follows the default again", async () => {
-      // W1's Terms tab: the default's Rp 100.000, said to be the default.
-      await expect.soft(page.getByTestId("terms-inherited")).toBeVisible();
-      await expect.soft(page.getByTestId("terms-panel-meter")).toContainText(`of ${rp(DEFAULT_LIMIT)}`);
-      await expect.soft(page.getByTestId("terms-none")).toHaveCount(0);
+      // W1's Batas & Ketentuan: no row of S's own, the default row at Rp 100.000.
+      await expect.soft(page.getByTestId(`liability-limits-row-${ground.seller}`)).toHaveCount(0);
+      await expect.soft(page.getByTestId("liability-limits-limit-0")).toContainText(rp(DEFAULT_LIMIT));
+      // W1's page for S: the default's Rp 100.000, said to be the default.
+      await openPair(page, ground.seller);
+      await expect.soft(page.getByTestId("limit-you-set-inherited")).toBeVisible();
+      await expect.soft(page.getByTestId("limit-you-set-value")).toHaveText(rp(DEFAULT_LIMIT));
       // S's own page reads the default as set on it.
       const own = await browser.newPage();
       await signInAs(own, "s", ground.seller);
       await own.goto(`/liability/${ground.warehouses.a}`);
-      await expect.soft(own.getByTestId("limit-on-you-meter")).toContainText(rp(DEFAULT_LIMIT));
+      await expect.soft(own.getByTestId("limit-on-you-value")).toHaveText(rp(DEFAULT_LIMIT));
       // And it is what the create obeys: the credit S's order form reads for W1 carries the default's limit, not the
       // removed Rp 50.000…
       const credit = await api(own, "liability.v1.LiabilityService/LiabilityCreditByIds", {
@@ -313,12 +333,11 @@ test.describe("warehouse:owner wants to lift a team's own limit (Selling 1 limit
     });
 
     await test.step("then: removal recorded in history", async () => {
-      await page.goto(`/liability/${ground.seller}`);
-      await expect(page.getByTestId("liability-detail-page")).toBeVisible();
       const rows = await historyRows(page);
       await expect.soft(rows).toHaveCount(before + 1);
-      // The newest row is the removal: by W1's owner, Rp 50.000 → Unlimited (the NULL a removal logs).
+      // The newest row is the removal: S's, by W1's owner, Rp 50.000 → Unlimited (the NULL a removal logs).
       const removal = rows.first();
+      await expect.soft(removal).toContainText(ground.sellerName);
       await expect.soft(removal).toContainText(personName("wa"));
       await expect.soft(removal).toContainText(/Rp\s*50\.000\s*Unlimited/);
       await expect.soft(rows.filter({ hasText: personName("wa") })).toHaveCount(1);

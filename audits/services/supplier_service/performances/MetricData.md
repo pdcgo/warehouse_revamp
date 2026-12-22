@@ -9,6 +9,19 @@ statement (> 50 ms). Everything the Statistics tab asks is under 13 ms. New with
 headline is now its OWN scan of the window, beside the ranking's — the replaced read computed both in one statement.
 ✅ **Finding 1's page-turn half fixed the same day** — the headline is its own query, keyed without the page; the two
 scans per question remain, by design.
+**#469 (2026-12-19): answered by the generated code** ([san_analytic](../../../../docs/technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)): ONE statement where the hand-written fill read two (each report on its own, added in Go), plus `as_of` — 2 queries a call, was 3. Under a group the two grouped reads are joined on the key, each narrowed to the asked keys (the query is a `san_metric.Asker`: the generated `key IN` stops above the join); the headline is each report's one sum side by side. The hand-written read (base) vs the move on one seed, the supplier tables VACUUM FULLed before each test (a rolled-back 500k seed leaves ~1M dead rows that flip the plans of the next run), three rounds of the base and two of the move, each a median of 5; a range is the rounds' medians.
+
+| read | before → after |
+| --- | --- |
+| a page of 20 / 200 suppliers, 30 days | 4.5–5.0 → 4.9 ms · 12.0–12.6 → 12.8–13.3 ms |
+| a page of 20 / 200 suppliers, a year | 40.4–42.4 → 40.0–42.6 · 133.9–138.9 → 132.9–133.2 ms |
+| one team's 200 suppliers, a year | 58.8–61.6 → 63.8–64.4 ms (server 56.9–57.5 → 58.2–67.0 ms) |
+| one supplier: 20 / 200 products, a year | 14.0–14.8 → 13.8–15.5 · 21.2–22.2 → 21.3–26.8 ms |
+| one supplier: 10 / 200 days · 12 months | 1.5–2.0 → 1.5–1.8 · 10.0–10.5 → 10.2–12.2 · 28.6–30.6 → 33.3–35.5 ms (the same two plans and buffers, one statement) |
+| the headline: 30 days · a year · one supplier's year | 18.8–19.3 → 16.3–19.8 · 138.5–149.5 → 144.0–148.1 · 15.3–15.9 → 14.9–16.7 ms |
+
+⚠ **Two plans the move first had, fixed before the hand-off:** (1) the UNION ALL of the two grouped reads went Parallel Append (MetricSearch.md) — a fill of 20 suppliers over 30 days 5 → 43 ms; (2) with the reads joined, `supplier_id <> 0` on the scans (an asked 0 matches nothing) tipped one team's 200 suppliers over a year into a parallel bitmap scan per report, 59 → 97 ms — a fill now drops 0 from its asked list instead (`san_metric.IDsToFill`, as the hand-written fill did) and only a search filters `<> 0`.
+
 **Measured:** 2026-10-27 · `supplier_service/supplier_v1/metric_data.go` (+ `metric_shared.go`) · the same seed as
 [MetricSearch.md](./MetricSearch.md) — **522 070** report rows · warm, median of 5, a FRESH `warehouse_test` ·
 [`analytic_perf_test.go`](../../../../backend/services/supplier_service/supplier_v1/analytic_perf_test.go) (`-tags perfaudit`)
@@ -115,3 +128,4 @@ None.
 | --- | --- | --- | --- |
 | 2026-10-27 | SUMMARY 61 ms @ 366 d · 8 ms @ 30 d · 20 suppliers 19 ms @ 366 d | 1 | first audit — replaced `AnalyticGroupMetric`, `AnalyticTimeSearch` and the replaced ranking's headline |
 | 2026-10-27 | unchanged per call | 1 | ✅ finding 1: the headline keyed without the page — a page turn is one scan, not two |
+| 2026-12-19 | within noise of the base (a year's 200 suppliers 133 ms, a year's headline 144–148 ms on this host's larger seed) | 1 (+ `as_of`) | #469 — the generated fill over supplier's query: one statement where it was two |

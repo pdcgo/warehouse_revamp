@@ -204,4 +204,49 @@ func TestPerf_InventoryMetrics(t *testing.T) {
 	perfRun(t, db, probe, "ready data seller product at 180 days ago", 20, data(readyMetricID, 100, product, 364, 180, byProduct))
 	perfRun(t, db, probe, "ready data root summary-365d", 1, data(readyMetricID, 1, summary, 364, 0, nil))
 	perfRun(t, db, probe, "ready search root daily-365d", 20, search(readyMetricID, "on_hand_count", 1, daily, 364, 0))
+
+	// A YEAR BY DAY OR WEEK, THE SCREEN'S FIRST PAGE — the time spine sorted by period, newest first: the last 20 days
+	// or weeks of the year asked. A position read backwards from today needs the changes after the earliest ASKED period.
+	lastDays := make([]string, 0, 20)
+	for d := range 20 {
+		lastDays = append(lastDays, today.AddDate(0, 0, -d).Format("2006-01-02"))
+	}
+
+	lastWeeks := make([]string, 0, 20)
+	monday := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	monday = monday.AddDate(0, 0, -((int(monday.Weekday()) + 6) % 7))
+	for w := range 20 {
+		lastWeeks = append(lastWeeks, monday.AddDate(0, 0, -7*w).Format("2006-01-02"))
+	}
+
+	const weekly = analytic_basev1.GroupType_GROUP_TYPE_WEEKLY
+
+	perfRun(t, db, probe, "ready data seller daily-365d, the last 20 days", 20, data(readyMetricID, 100, daily, 364, 0, dayKeys(lastDays...)))
+	perfRun(t, db, probe, "ready data seller weekly-365d, the last 20 weeks", 20, data(readyMetricID, 100, weekly, 364, 0, dayKeys(lastWeeks...)))
+	perfRun(t, db, probe, "transfer data seller daily-365d, the last 20 days", 20, data(transferMetricID, 100, daily, 364, 0, dayKeys(lastDays...)))
+
+	// ALL FIVE IN ONE CALL — what a report showing every inventory metric asks: a query each
+	// (one-interface-per-metric — "up to 5 for inventory's five", the san_analytic decisions).
+	allFive := func(team uint64, group analytic_basev1.GroupType, from, to int, keys *analytic_basev1.MetricKeys) func(int) error {
+		ctx := seller
+		if team == otWarehouse {
+			ctx = warehouse
+		} else if team == 1 {
+			ctx = root
+		}
+
+		return func(int) error {
+			_, err := svc.MetricData(ctx, connect.NewRequest(&inventoryv1.MetricDataRequest{
+				TeamId: team, GroupBy: group, Filters: window(from, to), Keys: keys,
+				MetricIds: []string{lostMetricID, restockMetricID, transferMetricID, returnMetricID, readyMetricID},
+			}))
+
+			return err
+		}
+	}
+
+	perfRun(t, db, probe, "all five data seller product-365d", 20, allFive(100, product, 364, 0, byProduct))
+	perfRun(t, db, probe, "all five data warehouse daily-30d", 30, allFive(otWarehouse, daily, 29, 0, byDay))
+	perfRun(t, db, probe, "all five data seller monthly-365d", 12, allFive(100, monthly, 364, 0, byMonth))
+	perfRun(t, db, probe, "all five data root summary-365d", 1, allFive(1, summary, 364, 0, nil))
 }

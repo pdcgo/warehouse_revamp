@@ -11,6 +11,7 @@ import (
 	document_v1 "github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	expense_v1 "github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
+	financial_report_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_report_service/financial_report_v1"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	liability_v1 "github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
@@ -225,6 +226,17 @@ func InitializeApp() (*App, error) {
 		NewNotificationRecords,
 		wire.Bind(new(notification_service.RestockWarehouses), new(*notificationRecords)),
 		wire.Bind(new(notification_service.TransferWarehouses), new(*notificationRecords)),
+		// Laporan Keuangan (#450): it owns no table — each figure is read live, through one port per owning service, by an
+		// adapter calling that service's RPC handler in-process (the outer read has already run its policy) — see
+		// financial_report_deps.go.
+		financial_report_v1.NewService,
+		NewFinancialReportSettlement,
+		NewFinancialReportExpense,
+		NewFinancialReportLiability,
+		NewFinancialReportOrders,
+		NewFinancialReportInventory,
+		NewFinancialReportAccounts,
+		NewFinancialReportTeams,
 
 		NewServeMux,
 		NewServer,

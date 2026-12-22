@@ -20,6 +20,7 @@ that moves only with a log row ([context_decision.md](../../business/financial_a
 | | `FinancialAccountShopSet` | which account a shop withdraws into · `FinancialAccountOperationalSet` (the operational mark) is DELETED — any active account pays ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays)); #248 reserved its name and messages, the account's `operational` field and the list's `operational_only`, and dropped `operational_accounts` (`00007`) |
 | `FinancialAccountAnalyticService` | `MetricSearch` · `MetricData` | the Finance metrics `metrics/financial_accounts` and `metrics/financial_accounts/types` — the analytic pattern, read from one row per account per day, a balance as one running sum ([below](#the-finance-metrics--metricsearch--metricdata)). The three old reads `AnalyticTimeSearch` / `AnalyticGroupSearch` / `AnalyticGroupMetric` were removed 2026-11-05 ([the-pattern-replaces-the-shipped-analytics](../../business/analytic/rpc_provide_decision.md#the-pattern-replaces-the-shipped-analytics)) |
 | | `FinancialAccountReportExport` | the account report's view as a file — Periode (every period at the grain) or Rincian (one sheet per breakdown) ([below](#the-report-as-a-file--financialaccountreportexport)) |
+| | `FinancialAccountShippingTotal` | the shipping posted ONLY on the team's accounts over a window — the `expense` rows with `expense_id = 0` the two shipping listeners write (a transfer's, a *Kami bayar* parcel's), a Biaya-recorded expense never — as one positive cost, each row on its own Jakarta day; the financial report's Ongkos kirim (a) (#450). One aggregate through the team's accounts, ≈ 6 ms at a busy team's year |
 | *(push route)* | `/event/financial-account-withdrawal/push` | settlement's `withdrawal` rows into the shop's account |
 | *(push route)* | `/event/financial-account-team-payment/push` | liability's accepted team payments — out of the payer's account, into the creditor's |
 | *(push routes)* | `/event/financial-account-restock-{created,updated,cancelled}/push` | inventory's restock payments — out at create, the difference or the move on an edit, the refund on a cancel |
@@ -64,7 +65,7 @@ Built 2026-11-05 ([financial-accounts-serve-their-changes-and-their-types](../..
 [finance-filters-by-account](../../business/analytic/rpc_provide_decision.md#finance-filters-by-account),
 [every-team-reads-its-own-finance](../../business/analytic/rpc_provide_decision.md#every-team-reads-its-own-finance)) —
 [financial_account_analytic.proto](../../../proto/warehouse/financial_account/v1/financial_account_analytic.proto),
-`financial_account_v1/metric_{shared,search,data}.go`. Read by the Analytic composer (Finance) and the Financial Account Report.
+`financial_account_v1/metric_{query,shared}.go` — the request checks, the sort, the page and the answer are generated since #466 (`financial_accountv1metric`, [san_analytic](../../technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)); finance writes the queries. Read by the Analytic composer (Finance) and the Financial Account Report.
 
 | | |
 | --- | --- |
@@ -83,12 +84,11 @@ sequenceDiagram
   participant db as financial_account_daily_reports
   ui->>fa: MetricSearch or MetricData - team, group, date range, accounts
   alt a time group
-    fa->>db: once - each account's last row before the first day, summed
-    fa->>db: the window's rows, summed per day - one range of the team_day index
-    fa->>fa: the running sum - each period opens on the balance so far, closes on it plus its change
+    fa->>db: one statement - each account's last row before the first day summed once, the window's rows summed per day then per period
+    db-->>fa: the running sum - each period opens on the balance so far, closes on it plus its change
   else an id group or SUMMARY
-    fa->>db: per account - its last row before the window and the window's sums, one statement
-    fa->>fa: fold by provider or by type, closing = opening + change
+    fa->>db: one statement - per account its last row before the window and the window's sums
+    db-->>fa: folded by provider, by type or into the headline, closing = opening + change
   end
   fa-->>ui: keys ranked by the field, key DESC on a tie - or each key's figures
 ```
@@ -114,7 +114,7 @@ sequenceDiagram
   participant D as document_service
   C->>F: FinancialAccountReportExport - team_id, view, the window and account, the grain and order
   alt Periode
-    F->>F: series - the balance before the window, then the window's days summed, the running sum per period
+    F->>F: series - MetricData's period statement, the balance before the window, the window's days, the running sum
     loop 200 periods a step, the screen's order
       F-->>C: rows written - done of N
     end
@@ -136,7 +136,7 @@ sequenceDiagram
 | refused | no view, Periode with no grain or a week, no window, over a year — InvalidArgument; no store — Unimplemented |
 | the scope | `team_id`, always: another team's accounts are never in the file. The policy is MetricData's readers (selling and warehouse roles, Root, the Administrator); not `NO_SIDE_EFFECTS` — it stores a file, so a monitor and an agent are refused; the screen hides Export from a monitored team |
 | the store | `ExportStore` (`export_store.go`, the service's 3rd `NewService` dep), adapted at the composition root (`cmd/app_development/financial_account_exports.go`): the file through document_service as the caller, the shops through `ShopByIds` (BASIC) over the forwarding shop client. File `laporan-akun-periode-…` / `laporan-akun-rincian-…` |
-| measured (`-tags perfaudit`, 50 accounts × 365 days) | Periode a year by day 19.8 ms / 2 queries, by month 11 ms, a month 5.5 ms, one account's year 14 ms; Rincian a year 14.8 ms / 3, a month 7.2 ms — not heavy (the Go share is the file's encoding) |
+| measured (`-tags perfaudit`, 50 accounts × 365 days) | Periode a year by day 19.8 ms / 2 queries (one statement since #466 — MetricData's period read; within noise: 22.6 → 24.0 ms on one seed), by month 11 ms, a month 5.5 ms, one account's year 14 ms; Rincian a year 14.8 ms / 3, a month 7.2 ms — not heavy (the Go share is the file's encoding) |
 
 Tests: `financial_account_report_export_test.go` — Periode is every day of the window, each row the report's own
 `MetricData` paged 20 at a time, ASC the same rows reversed; a month and a year read as the table; Rincian's three

@@ -7,8 +7,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //
 // WHEN `resolve lost restock`, two givens: 10 × Rp 10.000 raised, paid from the team's operational account, given up as
 // lost (Hilang) — and the platform settles it:
-//   35 (status: lost · money refunded · operational account) — the whole Rp 100.000 comes back.
-//   38 (status: lost · part refunded · rest resent · operational account) — Rp 40.000 comes back for 4 units, the other 6
+//   (77/78 — status: lost · money refunded — are a unittest and an integration row today; the first describe stays as
+//      their screen-level check: the whole Rp 100.000 comes back.)
+//   83 (status: lost · Product 1 10 pcs Rp 100.000 · part refunded: 4 pcs Rp 40.000 · rest resent: 6 pcs · Account 1) —
+//      Rp 40.000 comes back for 4 units, the other 6
 //      are sent again.
 //
 // BUILT by backlog #101: a Hilang restock takes resolutions too (a-restock-problem-is-settled-by-resolution-rows, 🔄 *"a
@@ -23,12 +25,12 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   - `solution recorded on restock` / `both solutions recorded on restock` — the resolution rows on the restock's
 //     Resolusi section: a refund's amount and account, a reshipping's parcel with its step and its units.
 //   - `operational account balance increases by refund` — the paying account's balance on its page, + the refund.
-//   - `resent goods arrive as new restock` — ⚠ CONFLICT with a-suppliers-reshipping-comes-in-as-a-custom-shipment (owner,
-//     2026-11-20, "B" against the recommendation of a new linked restock): the goods sent again arrive as an INBOUND
-//     CUSTOM SHIPMENT; the row comes from a 2026-11-16 discussion, not a decision. Its OWN test (selling:owner), its
-//     then looking for the new restock and marked test.fail with the conflict; the owner's test proves what IS built
-//     as `regression: resent goods arrive as an inbound parcel` (the parcel exists, the resolution row links it, it is on
-//     the warehouse's Restok Masuk on its way — its Tiba / Terima are custom_shipments_*'s to drive).
+//   - `⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment: resent goods arrive as an inbound parcel,
+//     linked from the resolution and on its way in the warehouse's restock list` (83 — #502 reworded the old *resent
+//     goods arrive as new restock* to the owner's decision, so its test.fail CONFLICT test went): the parcel exists, the
+//     resolution row links it, it is on the warehouse's Restok Masuk on its way (its Tiba / Terima are
+//     custom_shipments_*'s to drive). The step's title is the row's text as the marker strips it (` : ` where the link's
+//     tag was).
 test.describe("resolve lost restock", () => {
   test.describe.configure({ timeout: 150_000 });
 
@@ -36,9 +38,10 @@ test.describe("resolve lost restock", () => {
   const SERVICE = "inventory.v1.RestockRequestService";
   const ROLES = [{ given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own" }] as const;
   const COND_REFUND = "status: lost · money refunded · operational account";
-  const COND_SPLIT = "status: lost · part refunded · rest resent · operational account";
-  const CONFLICT =
-    "conflict: a-suppliers-reshipping-comes-in-as-a-custom-shipment — resent goods arrive as an inbound parcel, not a new restock";
+  // Given 83's case as its row writes it — the marker finds a test by it (`(…)` in the title).
+  const COND_SPLIT = "status: lost · Product 1 10 pcs Rp 100.000 · part refunded: 4 pcs Rp 40.000 · rest resent: 6 pcs · Account 1";
+  const THEN_RESENT =
+    "then: ⛔ replaced by a-suppliers-reshipping-comes-in-as-a-custom-shipment : resent goods arrive as an inbound parcel, linked from the resolution and on its way in the warehouse's restock list";
 
   const ORDERED = 10;
   const TOTAL = 100_000; // Rp 10.000 a unit, no shipping cost — the whole amount paid
@@ -50,9 +53,9 @@ test.describe("resolve lost restock", () => {
   const LOST = 5;
   const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
-  // One restock (and one paying account) per role and given; `S-new` is the conflict test's own.
+  // One restock (and one paying account) per role and given.
   const REFUND_KEYS = ROLES.map((r) => `R-${r.key}`);
-  const SPLIT_KEYS = [...ROLES.map((r) => `S-${r.key}`), "S-new"];
+  const SPLIT_KEYS = ROLES.map((r) => `S-${r.key}`);
 
   const username = (key: string) => `e2ervl${key}${SUFFIX}`;
   const STAFF = `e2ervlwh${SUFFIX}`;
@@ -269,7 +272,7 @@ test.describe("resolve lost restock", () => {
 
   const resolutionRows = (page: Page) => page.locator("[data-testid^='resolution-row-'][data-type]");
 
-  // ── 35: lost, money refunded ───────────────────────────────────────────────────────────────────────────────────────
+  // ── 77/78: lost, money refunded (a unittest and an integration row — this is their screen check) ────────────────
   test.describe(`selling:all wants to record the platform's solution (${COND_REFUND})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve lost restock (${COND_REFUND})`, async ({ page }) => {
@@ -302,9 +305,14 @@ test.describe("resolve lost restock", () => {
           await page.goto(`/inventories/restock/${id}`);
           await expect.soft(page.getByTestId(prefix)).toHaveAttribute("data-type", "REFUND");
           await expect.soft(page.getByTestId(prefix).getByTestId("resolution-type-refund")).toBeVisible();
-          await expect.soft(page.getByTestId(`${prefix}-refund`)).toHaveText(`${rupiah(TOTAL)} into ${account.name}`);
+          // the-paying-account-is-an-identity, a-timelines-transaction-is-an-identity-card-under-its-note: the refund is the
+          // account's card under the note, the amount at its end.
+          await expect.soft(page.getByTestId(`${prefix}-refund-account`)).toHaveText(account.name);
+          await expect.soft(page.getByTestId(`${prefix}-refund-amount`)).toHaveText(rupiah(TOTAL));
           await expect.soft(page.getByTestId(`${prefix}-note`)).toHaveText(note);
-          await expect.soft(page.getByTestId(`${prefix}-when`)).toContainText(username(r.key));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`${prefix}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`${prefix}-when-at`)).toHaveText(/\d{2}:\d{2}/);
           await expect.soft(resolutionRows(page)).toHaveCount(1);
           // Still Hilang — a resolution changes no status.
           await expect.soft(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${LOST}`)).toBeVisible();
@@ -316,7 +324,7 @@ test.describe("resolve lost restock", () => {
     }
   });
 
-  // ── 38: lost, part refunded, the rest resent ───────────────────────────────────────────────────────────────────────
+  // ── 83: lost, part refunded, the rest resent ───────────────────────────────────────────────────────────────────────
   test.describe(`selling:all wants to record the platform's solution (${COND_SPLIT})`, () => {
     for (const r of ROLES) {
       test(`${r.given} resolve lost restock (${COND_SPLIT})`, async ({ page }) => {
@@ -338,45 +346,26 @@ test.describe("resolve lost restock", () => {
           await page.goto(`/inventories/restock/${id}`);
           await expect.soft(resolutionRows(page)).toHaveCount(2);
           await expect.soft(page.getByTestId(`resolution-row-${refund}`)).toHaveAttribute("data-type", "REFUND");
-          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund`)).toHaveText(`${rupiah(PART_REFUND)} into ${account.name}`);
+          // the-paying-account-is-an-identity, a-timelines-transaction-is-an-identity-card-under-its-note: the refund is the
+          // account's card under the note, the amount at its end.
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-account`)).toHaveText(account.name);
+          await expect.soft(page.getByTestId(`resolution-row-${refund}-refund-amount`)).toHaveText(rupiah(PART_REFUND));
           const prefix = `resolution-row-${sent.resolution}`;
           await expect.soft(page.getByTestId(prefix)).toHaveAttribute("data-type", "RESHIPPING");
           await expect.soft(page.getByTestId(`${prefix}-parcel-link`)).toHaveText(`Reshipping #${sent.parcel}`);
           await expect.soft(page.getByTestId(`${prefix}-parcel`).getByTestId("inbound-status-on_the_way")).toBeVisible();
           await expect.soft(page.getByTestId(`${prefix}-parcel`)).toContainText(`${RESENT} pcs`);
-          await expect.soft(page.getByTestId(`${prefix}-when`)).toContainText(username(r.key));
+          // the-resolutions-are-a-timeline-over-their-buttons: when and who head the step (TimelineHead), the person its name.
+          await expect.soft(page.getByTestId(`${prefix}-when-by`)).toContainText(username(r.key));
+          await expect.soft(page.getByTestId(`${prefix}-when-at`)).toHaveText(/\d{2}:\d{2}/);
         });
         await test.step("then: operational account balance increases by refund", async () => {
           await balanceReads(page, account.id, before + PART_REFUND);
         });
-        await test.step("regression: resent goods arrive as an inbound parcel", async () => {
+        await test.step(THEN_RESENT, async () => {
           await inboundParcelArrives(page, id, sent, RESENT);
         });
       });
     }
-
-    // ⚠ CONFLICT — its own test (test.fail flips a whole test): the row expects a new restock; the owner decided an
-    // inbound custom shipment. The then looks for the new restock on the team's list.
-    test(`selling:owner resolve lost restock (${COND_SPLIT}): resent goods arrive as new restock`, async ({ page }) => {
-      test.fail(true, CONFLICT);
-      const id = ground.restocks["S-new"];
-      const rows = page.locator('[data-testid^="restock-row-"]');
-
-      await signIn(page, username("own"));
-      await page.goto("/inventories/restock");
-      await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible();
-      const before = await rows.count();
-
-      const sent = await recordReshipping(page, id, RESENT, "S-new", `kirim ulang sisanya new ${SUFFIX}`);
-      await expect(page.getByTestId(`resolution-row-${sent.resolution}`)).toHaveAttribute("data-type", "RESHIPPING");
-
-      await test.step("then: resent goods arrive as new restock", async () => {
-        await expect(async () => {
-          await page.goto("/inventories/restock");
-          await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible({ timeout: 3_000 });
-          expect(await rows.count()).toBe(before + 1);
-        }).toPass({ timeout: 15_000 });
-      });
-    });
   });
 });

@@ -78,6 +78,12 @@ type Posting struct {
 // which is precisely the situation this service exists to fix.
 //
 // Returns the group id shared by both legs. `ErrAlreadyPosted` if this movement is already recorded.
+//
+// ⚠ SEVERAL PAIRS IN ONE CALLER'S TRANSACTION (#514). Each posting holds its pair's two balance rows until the caller
+// commits, so a caller posting several pairs in one transaction posts them by the pair's SMALLER team id, then the
+// larger — the order movePair takes one pair's rows in. Two transactions posting the same pairs in opposite orders
+// deadlock otherwise (230 of 400 in inventory's count_debts_lock_order_race_test.go). inventory_service's
+// postCountDebts (a count's finalize: one pair per owning team) does; every other caller posts one pair.
 func (s *Service) PostEntry(ctx context.Context, tx *gorm.DB, p Posting) (uint64, error) {
 	if p.DebtorTeamID == 0 || p.CreditorTeamID == 0 {
 		return 0, errors.New("liability: a posting needs both sides")
@@ -148,15 +154,21 @@ func (s *Service) postBothLegs(tx *gorm.DB, p Posting, sourceType string) (uint6
 		creditorAmount = -p.Amount
 	}
 
-	// The creditor's leg first, then the debtor's mirror. Order is irrelevant to correctness — they
-	// are in one transaction — but a fixed order makes deadlocks between concurrent postings for the
-	// same pair impossible rather than unlikely.
-	err = s.postLeg(tx, p, groupID, p.CreditorTeamID, p.DebtorTeamID, creditorAmount, sourceType)
+	// Both balances first, the pair's rows in ONE FIXED ORDER — see movePair.
+	creditorBalance, debtorBalance, err := s.movePair(tx, p.CreditorTeamID, p.DebtorTeamID, creditorAmount)
 	if err != nil {
 		return 0, err
 	}
 
-	err = s.postLeg(tx, p, groupID, p.DebtorTeamID, p.CreditorTeamID, -creditorAmount, sourceType)
+	// Then the entries, in the order they have always had: the creditor's leg, then the debtor's
+	// mirror — so a movement's two rows read as before, the creditor's leg the lower id. Each carries
+	// the balance ITS side's upsert returned.
+	err = s.postLeg(tx, p, groupID, p.CreditorTeamID, p.DebtorTeamID, creditorAmount, creditorBalance, sourceType)
+	if err != nil {
+		return 0, err
+	}
+
+	err = s.postLeg(tx, p, groupID, p.DebtorTeamID, p.CreditorTeamID, -creditorAmount, debtorBalance, sourceType)
 	if err != nil {
 		return 0, err
 	}
@@ -164,23 +176,57 @@ func (s *Service) postBothLegs(tx *gorm.DB, p Posting, sourceType string) (uint6
 	return groupID, nil
 }
 
-// postLeg writes one side: it moves that side's balance, then records the entry that moved it.
+// movePair moves both sides of one pair and returns each side's resulting balance.
 //
-// Balance first, entry second, so `balance_after` on the entry is the balance that actually resulted
-// rather than one computed alongside it. The two cannot disagree, because only one of them is
-// calculated.
+// ⚠ THE SMALLER TEAM ID'S ROW FIRST, WHATEVER THE DIRECTION (#511, owner A 2026-12-22). Each upsert
+// row-locks its side until the commit. Taken creditor-first, A-owes-B locks (B,A) then (A,B) while
+// B-owes-A beside it locks (A,B) then (B,A): each holds the row the other wants next, and Postgres
+// kills one (40P01 — 198 of 400 postings in post_entry_race_test.go before this order). Taken by team
+// id, both start on the same row and the second simply queues behind the first. A pair with no row
+// yet is the same: the second caller waits on the first's uncommitted insert of that same row.
+//
+// The two entries are written AFTER both moves, while both locks are held, so a side's entries still
+// follow its lock order by id (LiabilityPositionAsOf reads a side's last leg by id).
+func (s *Service) movePair(tx *gorm.DB, creditorID, debtorID uint64, creditorAmount float64) (float64, float64, error) {
+	if debtorID < creditorID {
+		debtorBalance, err := s.moveBalance(tx, debtorID, creditorID, -creditorAmount)
+		if err != nil {
+			return 0, 0, err
+		}
+
+		creditorBalance, err := s.moveBalance(tx, creditorID, debtorID, creditorAmount)
+		if err != nil {
+			return 0, 0, err
+		}
+
+		return creditorBalance, debtorBalance, nil
+	}
+
+	creditorBalance, err := s.moveBalance(tx, creditorID, debtorID, creditorAmount)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	debtorBalance, err := s.moveBalance(tx, debtorID, creditorID, -creditorAmount)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return creditorBalance, debtorBalance, nil
+}
+
+// postLeg records one side's entry, carrying the balance its move left.
+//
+// Balance first, entry second (movePair runs before), so `balance_after` on the entry is the balance
+// that actually resulted rather than one computed alongside it. The two cannot disagree, because only
+// one of them is calculated.
 func (s *Service) postLeg(
 	tx *gorm.DB,
 	p Posting,
 	groupID, teamID, counterpartyID uint64,
-	amount float64,
+	amount, balance float64,
 	sourceType string,
 ) error {
-	balance, err := s.moveBalance(tx, teamID, counterpartyID, amount)
-	if err != nil {
-		return err
-	}
-
 	entry := liability_service_models.LiabilityLog{
 		TeamID:         teamID,
 		CounterpartyID: counterpartyID,
@@ -194,10 +240,10 @@ func (s *Service) postLeg(
 		IsOverride:     p.IsOverride,
 	}
 
-	err = tx.Create(&entry).Error
+	err := tx.Create(&entry).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		// The unique index fired: this movement is already in the ledger. The transaction is doomed
-		// either way — the caller rolls back, and the balance move above goes with it.
+		// either way — the caller rolls back, and both balance moves before it go with it.
 		return ErrAlreadyPosted
 	}
 

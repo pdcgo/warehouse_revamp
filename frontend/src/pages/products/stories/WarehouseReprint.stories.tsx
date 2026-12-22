@@ -113,7 +113,7 @@ export const NoEntryWhileNothingWaits: Story = {
     const canvas = await heldLoaded(canvasElement);
     const headers = [...canvas.getByTestId("inventory-table").querySelectorAll("thead th")].map((th) => th.textContent);
 
-    await expect(headers).toEqual(["Product code", "Product", "Tags", "Owner", "On hand", "Actions"]);
+    await expect(headers).toEqual(["Product", "Tags", "Owner", "On hand", "Stock value", "Last counted", "Actions"]);
     await expect(canvas.queryByTestId("open-reprint-labels")).toBeNull();
   },
 };

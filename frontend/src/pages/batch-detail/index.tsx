@@ -56,10 +56,10 @@ import { dateRangeCodec, enumCodec, textCodec, useUrlState } from "../../lib/url
 import { LEDGER_KINDS, MovementKindSelect } from "../../features/inventory/MovementKindSelect";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
-import { BatchTitleRow } from "./components/BatchTitleRow";
+import { BatchTitleRow } from "../../features/inventory/BatchTitleRow";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { InfoFact } from "../../components/chrome/InfoFact";
-import { LastCountBadge } from "./components/LastCountBadge";
+import { LastCountBadge } from "../../features/inventory/LastCountBadge";
 import {
   BATCH_MAIN_SECTIONS,
   BATCH_SECTION_KEYS,

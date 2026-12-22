@@ -6,7 +6,6 @@ import {
   CloseButton,
   Dialog,
   Field,
-  NativeSelect,
   Portal,
   RadioGroup,
   Stack,
@@ -15,6 +14,7 @@ import {
 } from "@chakra-ui/react";
 
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
+import { TeamSelect } from "../../components/teams/TeamSelect";
 import { rpcError } from "../../api/clients";
 import { useSetTerms } from "./queries";
 import type { LiabilityTerms } from "../../gen/warehouse/liability/v1/liability_pb";
@@ -88,6 +88,8 @@ export function TermsEditDialog({
 
   // Reset from the row every time the dialog opens, so a cancelled edit never leaks into the next
   // one. Keyed on `open` as well as the row: reopening the SAME row after a cancel must also reset.
+  // NOT on `options`: the page hands a fresh array on every render, and a re-render while the dialog is open (a refetch)
+  // would wipe the team just picked.
   useEffect(() => {
     if (!open) return;
 
@@ -101,18 +103,24 @@ export function TermsEditDialog({
       return;
     }
 
-    setCounterpartyId(fixedCounterpartyId?.toString() ?? options[0]?.id.toString() ?? "0");
+    // THE PICKER STARTS EMPTY: the team is the person's pick, never the list's first row — and 0 is no longer one of its
+    // choices (the default row has its own dialog, pinned at 0), so an unpicked form cannot be saved.
+    setCounterpartyId(fixedCounterpartyId?.toString() ?? "0");
     setLimitMode("unlimited");
     setLimit("");
-  }, [open, editing, options, fixedCounterpartyId]);
+  }, [open, editing, fixedCounterpartyId]);
 
   const busy = setTerms.isPending;
   const needsReason = overrideWriter;
+  const picking = !isEdit && !pinned;
   const ready =
-    (!needsReason || reason.trim().length > 0) && (limitMode !== "capped" || limit.trim().length > 0);
+    (!picking || BigInt(counterpartyId) > 0n) &&
+    (!needsReason || reason.trim().length > 0) &&
+    (limitMode !== "capped" || limit.trim().length > 0);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!ready) return;
     setError(null);
 
     // The three states, mapped to the wire exactly once. `undefined` is UNLIMITED and `0n` is
@@ -162,23 +170,19 @@ export function TermsEditDialog({
                             t("terms.teamFallback", { id: counterpartyId }))}
                       </Text>
                     ) : (
-                      <NativeSelect.Root>
-                        <NativeSelect.Field
-                          value={counterpartyId}
-                          data-testid="terms-counterparty"
-                          onChange={(e) => setCounterpartyId(e.target.value)}
-                        >
-                          {/* 0 is a REAL option, not a placeholder — the house rate every team
-                              without its own row falls back to. */}
-                          <option value="0">{t("terms.defaultRow")}</option>
-                          {options.map((o) => (
-                            <option key={o.id.toString()} value={o.id.toString()}>
-                              {o.name}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                        <NativeSelect.Indicator />
-                      </NativeSelect.Root>
+                      // THE SHARED TEAM PICKER (the-liability-popups-pick-a-team-with-team-select): exactly the teams
+                      // the page passes — those without a limit of their own — searchable by name or code, each with
+                      // its type badge. Inline, not portalled: a portalled list sits outside the modal and cannot be
+                      // clicked. The default row is not one of them: it has its own dialog, pinned at 0.
+                      <TeamSelect
+                        testId="terms-counterparty"
+                        onlyTeamIds={options.map((o) => o.id)}
+                        value={BigInt(counterpartyId)}
+                        onChange={(id) => setCounterpartyId(id.toString())}
+                        disabled={busy}
+                        portalled={false}
+                        placeholder={t("terms.counterpartyPlaceholder")}
+                      />
                     )}
                   </Field.Root>
 

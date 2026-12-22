@@ -1032,6 +1032,129 @@ func (x *FinancialAccountReportExportResponse) GetFilename() string {
 	return ""
 }
 
+// ── The account-only SHIPPING over a window (#450) ───────────────────────────────────────────────
+//
+// Two listeners post a courier cost straight onto an account as an `expense` row with NO Biaya record behind it
+// (a-transfers-shipping-posts-as-an-expense): TransferShippingHandler (a warehouse transfer's shipping) and
+// CustomShipmentShippingHandler (a *Kami bayar* parcel's). Biaya's own reads never see them, and the report's `expense`
+// column mixes them with the expenses Biaya does hold — so the financial report's Ongkos kirim reads them here.
+//
+// WHAT COUNTS: the team's `expense` rows with `expense_id = 0` — the expense listener stamps every row it posts with the
+// Biaya record's id (financial_account 00004), so a Biaya expense is not counted. ⚠ A row that listener posted BEFORE
+// 00004 kept 0 (no backfill — its description names the expense, "Expense E-N"); the same marker HandCapitalEvents
+// reads. An edit's difference, a move to another account
+// and a cancel's money back are rows of the same kind, so they NET. Each row counts on its OWN Jakarta day
+// (`occurred_at`, a-row-counts-on-the-day-the-money-moved), archived accounts included.
+//
+// Not paginated and not span-capped: one number — the read is bounded by the team's own rows, not by the window.
+type FinancialAccountShippingTotalRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller's scope — and whose accounts are read: never another team's.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days. Both required; a `to` before `from` is refused.
+	From          string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To            string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinancialAccountShippingTotalRequest) Reset() {
+	*x = FinancialAccountShippingTotalRequest{}
+	mi := &file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinancialAccountShippingTotalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinancialAccountShippingTotalRequest) ProtoMessage() {}
+
+func (x *FinancialAccountShippingTotalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinancialAccountShippingTotalRequest.ProtoReflect.Descriptor instead.
+func (*FinancialAccountShippingTotalRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FinancialAccountShippingTotalRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *FinancialAccountShippingTotalRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *FinancialAccountShippingTotalRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+type FinancialAccountShippingTotalResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The window's account-only shipping, POSITIVE = a cost: minus the rows' signed sum (money out is negative on the
+	// account). Money given back beyond what was spent in the window reads negative.
+	Amount        float64 `protobuf:"fixed64,1,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinancialAccountShippingTotalResponse) Reset() {
+	*x = FinancialAccountShippingTotalResponse{}
+	mi := &file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinancialAccountShippingTotalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinancialAccountShippingTotalResponse) ProtoMessage() {}
+
+func (x *FinancialAccountShippingTotalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinancialAccountShippingTotalResponse.ProtoReflect.Descriptor instead.
+func (*FinancialAccountShippingTotalResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *FinancialAccountShippingTotalResponse) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
 var File_warehouse_financial_account_v1_financial_account_analytic_proto protoreflect.FileDescriptor
 
 const file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDesc = "" +
@@ -1152,16 +1275,25 @@ const file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDe
 	"\x04done\x18\x02 \x01(\x03R\x04done\x12\x14\n" +
 	"\x05total\x18\x03 \x01(\x03R\x05total\x12!\n" +
 	"\fdownload_url\x18\x04 \x01(\tR\vdownloadUrl\x12\x1a\n" +
-	"\bfilename\x18\x05 \x01(\tR\bfilename*\xa2\x01\n" +
+	"\bfilename\x18\x05 \x01(\tR\bfilename\"\xca\x01\n" +
+	"$FinancialAccountShippingTotalRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x127\n" +
+	"\x04from\x18\x02 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04from\x123\n" +
+	"\x02to\x18\x03 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x02to:\x0e\x92\xb5\x18\n" +
+	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"?\n" +
+	"%FinancialAccountShippingTotalResponse\x12\x16\n" +
+	"\x06amount\x18\x01 \x01(\x01R\x06amount*\xa2\x01\n" +
 	"\x1aFinancialAccountReportView\x12-\n" +
 	")FINANCIAL_ACCOUNT_REPORT_VIEW_UNSPECIFIED\x10\x00\x12(\n" +
 	"$FINANCIAL_ACCOUNT_REPORT_VIEW_PERIOD\x10\x01\x12+\n" +
-	"'FINANCIAL_ACCOUNT_REPORT_VIEW_BREAKDOWN\x10\x022\xc9\x03\n" +
+	"'FINANCIAL_ACCOUNT_REPORT_VIEW_BREAKDOWN\x10\x022\xfd\x04\n" +
 	"\x1fFinancialAccountAnalyticService\x12~\n" +
 	"\fMetricSearch\x123.warehouse.financial_account.v1.MetricSearchRequest\x1a4.warehouse.financial_account.v1.MetricSearchResponse\"\x03\x90\x02\x01\x12x\n" +
 	"\n" +
 	"MetricData\x121.warehouse.financial_account.v1.MetricDataRequest\x1a2.warehouse.financial_account.v1.MetricDataResponse\"\x03\x90\x02\x01\x12\xab\x01\n" +
-	"\x1cFinancialAccountReportExport\x12C.warehouse.financial_account.v1.FinancialAccountReportExportRequest\x1aD.warehouse.financial_account.v1.FinancialAccountReportExportResponse0\x01BbZ`github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1b\x06proto3"
+	"\x1cFinancialAccountReportExport\x12C.warehouse.financial_account.v1.FinancialAccountReportExportRequest\x1aD.warehouse.financial_account.v1.FinancialAccountReportExportResponse0\x01\x12\xb1\x01\n" +
+	"\x1dFinancialAccountShippingTotal\x12D.warehouse.financial_account.v1.FinancialAccountShippingTotalRequest\x1aE.warehouse.financial_account.v1.FinancialAccountShippingTotalResponse\"\x03\x90\x02\x01BbZ`github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1b\x06proto3"
 
 var (
 	file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDescOnce sync.Once
@@ -1176,46 +1308,48 @@ func file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDes
 }
 
 var file_warehouse_financial_account_v1_financial_account_analytic_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_warehouse_financial_account_v1_financial_account_analytic_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_warehouse_financial_account_v1_financial_account_analytic_proto_goTypes = []any{
-	(FinancialAccountReportView)(0),              // 0: warehouse.financial_account.v1.FinancialAccountReportView
-	(*AccountChangeMetric)(nil),                  // 1: warehouse.financial_account.v1.AccountChangeMetric
-	(*AccountChangeMetricByID)(nil),              // 2: warehouse.financial_account.v1.AccountChangeMetricByID
-	(*AccountChangeMetricByDay)(nil),             // 3: warehouse.financial_account.v1.AccountChangeMetricByDay
-	(*AccountChangeTypeMetric)(nil),              // 4: warehouse.financial_account.v1.AccountChangeTypeMetric
-	(*AccountChangeTypeMetricByID)(nil),          // 5: warehouse.financial_account.v1.AccountChangeTypeMetricByID
-	(*AccountChangeTypeMetricByDay)(nil),         // 6: warehouse.financial_account.v1.AccountChangeTypeMetricByDay
-	(*MetricSearchRequest)(nil),                  // 7: warehouse.financial_account.v1.MetricSearchRequest
-	(*MetricSearchResponse)(nil),                 // 8: warehouse.financial_account.v1.MetricSearchResponse
-	(*MetricDataRequest)(nil),                    // 9: warehouse.financial_account.v1.MetricDataRequest
-	(*MetricData)(nil),                           // 10: warehouse.financial_account.v1.MetricData
-	(*MetricDataResponse)(nil),                   // 11: warehouse.financial_account.v1.MetricDataResponse
-	(*FinancialAccountReportExportRequest)(nil),  // 12: warehouse.financial_account.v1.FinancialAccountReportExportRequest
-	(*FinancialAccountReportExportResponse)(nil), // 13: warehouse.financial_account.v1.FinancialAccountReportExportResponse
-	nil,                         // 14: warehouse.financial_account.v1.AccountChangeMetricByID.ItemsEntry
-	nil,                         // 15: warehouse.financial_account.v1.AccountChangeMetricByDay.ItemsEntry
-	nil,                         // 16: warehouse.financial_account.v1.AccountChangeTypeMetricByID.ItemsEntry
-	nil,                         // 17: warehouse.financial_account.v1.AccountChangeTypeMetricByDay.ItemsEntry
-	(v1.GroupType)(0),           // 18: warehouse.analytic_base.v1.GroupType
-	(*v1.FilterItem)(nil),       // 19: warehouse.analytic_base.v1.FilterItem
-	(*v1.MetricSort)(nil),       // 20: warehouse.analytic_base.v1.MetricSort
-	(*v1.PaginationFilter)(nil), // 21: warehouse.analytic_base.v1.PaginationFilter
-	(*v1.MetricKeys)(nil),       // 22: warehouse.analytic_base.v1.MetricKeys
-	(v1.SortType)(0),            // 23: warehouse.analytic_base.v1.SortType
+	(FinancialAccountReportView)(0),               // 0: warehouse.financial_account.v1.FinancialAccountReportView
+	(*AccountChangeMetric)(nil),                   // 1: warehouse.financial_account.v1.AccountChangeMetric
+	(*AccountChangeMetricByID)(nil),               // 2: warehouse.financial_account.v1.AccountChangeMetricByID
+	(*AccountChangeMetricByDay)(nil),              // 3: warehouse.financial_account.v1.AccountChangeMetricByDay
+	(*AccountChangeTypeMetric)(nil),               // 4: warehouse.financial_account.v1.AccountChangeTypeMetric
+	(*AccountChangeTypeMetricByID)(nil),           // 5: warehouse.financial_account.v1.AccountChangeTypeMetricByID
+	(*AccountChangeTypeMetricByDay)(nil),          // 6: warehouse.financial_account.v1.AccountChangeTypeMetricByDay
+	(*MetricSearchRequest)(nil),                   // 7: warehouse.financial_account.v1.MetricSearchRequest
+	(*MetricSearchResponse)(nil),                  // 8: warehouse.financial_account.v1.MetricSearchResponse
+	(*MetricDataRequest)(nil),                     // 9: warehouse.financial_account.v1.MetricDataRequest
+	(*MetricData)(nil),                            // 10: warehouse.financial_account.v1.MetricData
+	(*MetricDataResponse)(nil),                    // 11: warehouse.financial_account.v1.MetricDataResponse
+	(*FinancialAccountReportExportRequest)(nil),   // 12: warehouse.financial_account.v1.FinancialAccountReportExportRequest
+	(*FinancialAccountReportExportResponse)(nil),  // 13: warehouse.financial_account.v1.FinancialAccountReportExportResponse
+	(*FinancialAccountShippingTotalRequest)(nil),  // 14: warehouse.financial_account.v1.FinancialAccountShippingTotalRequest
+	(*FinancialAccountShippingTotalResponse)(nil), // 15: warehouse.financial_account.v1.FinancialAccountShippingTotalResponse
+	nil,                         // 16: warehouse.financial_account.v1.AccountChangeMetricByID.ItemsEntry
+	nil,                         // 17: warehouse.financial_account.v1.AccountChangeMetricByDay.ItemsEntry
+	nil,                         // 18: warehouse.financial_account.v1.AccountChangeTypeMetricByID.ItemsEntry
+	nil,                         // 19: warehouse.financial_account.v1.AccountChangeTypeMetricByDay.ItemsEntry
+	(v1.GroupType)(0),           // 20: warehouse.analytic_base.v1.GroupType
+	(*v1.FilterItem)(nil),       // 21: warehouse.analytic_base.v1.FilterItem
+	(*v1.MetricSort)(nil),       // 22: warehouse.analytic_base.v1.MetricSort
+	(*v1.PaginationFilter)(nil), // 23: warehouse.analytic_base.v1.PaginationFilter
+	(*v1.MetricKeys)(nil),       // 24: warehouse.analytic_base.v1.MetricKeys
+	(v1.SortType)(0),            // 25: warehouse.analytic_base.v1.SortType
 }
 var file_warehouse_financial_account_v1_financial_account_analytic_proto_depIdxs = []int32{
-	14, // 0: warehouse.financial_account.v1.AccountChangeMetricByID.items:type_name -> warehouse.financial_account.v1.AccountChangeMetricByID.ItemsEntry
-	15, // 1: warehouse.financial_account.v1.AccountChangeMetricByDay.items:type_name -> warehouse.financial_account.v1.AccountChangeMetricByDay.ItemsEntry
-	16, // 2: warehouse.financial_account.v1.AccountChangeTypeMetricByID.items:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetricByID.ItemsEntry
-	17, // 3: warehouse.financial_account.v1.AccountChangeTypeMetricByDay.items:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetricByDay.ItemsEntry
-	18, // 4: warehouse.financial_account.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	19, // 5: warehouse.financial_account.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	20, // 6: warehouse.financial_account.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
-	21, // 7: warehouse.financial_account.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
-	22, // 8: warehouse.financial_account.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
-	18, // 9: warehouse.financial_account.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	19, // 10: warehouse.financial_account.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	22, // 11: warehouse.financial_account.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	16, // 0: warehouse.financial_account.v1.AccountChangeMetricByID.items:type_name -> warehouse.financial_account.v1.AccountChangeMetricByID.ItemsEntry
+	17, // 1: warehouse.financial_account.v1.AccountChangeMetricByDay.items:type_name -> warehouse.financial_account.v1.AccountChangeMetricByDay.ItemsEntry
+	18, // 2: warehouse.financial_account.v1.AccountChangeTypeMetricByID.items:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetricByID.ItemsEntry
+	19, // 3: warehouse.financial_account.v1.AccountChangeTypeMetricByDay.items:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetricByDay.ItemsEntry
+	20, // 4: warehouse.financial_account.v1.MetricSearchRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	21, // 5: warehouse.financial_account.v1.MetricSearchRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	22, // 6: warehouse.financial_account.v1.MetricSearchRequest.sort:type_name -> warehouse.analytic_base.v1.MetricSort
+	23, // 7: warehouse.financial_account.v1.MetricSearchRequest.page:type_name -> warehouse.analytic_base.v1.PaginationFilter
+	24, // 8: warehouse.financial_account.v1.MetricSearchResponse.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
+	20, // 9: warehouse.financial_account.v1.MetricDataRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	21, // 10: warehouse.financial_account.v1.MetricDataRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	24, // 11: warehouse.financial_account.v1.MetricDataRequest.keys:type_name -> warehouse.analytic_base.v1.MetricKeys
 	2,  // 12: warehouse.financial_account.v1.MetricData.changes_by_id:type_name -> warehouse.financial_account.v1.AccountChangeMetricByID
 	3,  // 13: warehouse.financial_account.v1.MetricData.changes_by_day:type_name -> warehouse.financial_account.v1.AccountChangeMetricByDay
 	1,  // 14: warehouse.financial_account.v1.MetricData.changes_summary:type_name -> warehouse.financial_account.v1.AccountChangeMetric
@@ -1224,9 +1358,9 @@ var file_warehouse_financial_account_v1_financial_account_analytic_proto_depIdxs
 	4,  // 17: warehouse.financial_account.v1.MetricData.types_summary:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetric
 	10, // 18: warehouse.financial_account.v1.MetricDataResponse.metric_datas:type_name -> warehouse.financial_account.v1.MetricData
 	0,  // 19: warehouse.financial_account.v1.FinancialAccountReportExportRequest.view:type_name -> warehouse.financial_account.v1.FinancialAccountReportView
-	19, // 20: warehouse.financial_account.v1.FinancialAccountReportExportRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
-	18, // 21: warehouse.financial_account.v1.FinancialAccountReportExportRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
-	23, // 22: warehouse.financial_account.v1.FinancialAccountReportExportRequest.sort_type:type_name -> warehouse.analytic_base.v1.SortType
+	21, // 20: warehouse.financial_account.v1.FinancialAccountReportExportRequest.filters:type_name -> warehouse.analytic_base.v1.FilterItem
+	20, // 21: warehouse.financial_account.v1.FinancialAccountReportExportRequest.group_by:type_name -> warehouse.analytic_base.v1.GroupType
+	25, // 22: warehouse.financial_account.v1.FinancialAccountReportExportRequest.sort_type:type_name -> warehouse.analytic_base.v1.SortType
 	1,  // 23: warehouse.financial_account.v1.AccountChangeMetricByID.ItemsEntry.value:type_name -> warehouse.financial_account.v1.AccountChangeMetric
 	1,  // 24: warehouse.financial_account.v1.AccountChangeMetricByDay.ItemsEntry.value:type_name -> warehouse.financial_account.v1.AccountChangeMetric
 	4,  // 25: warehouse.financial_account.v1.AccountChangeTypeMetricByID.ItemsEntry.value:type_name -> warehouse.financial_account.v1.AccountChangeTypeMetric
@@ -1234,11 +1368,13 @@ var file_warehouse_financial_account_v1_financial_account_analytic_proto_depIdxs
 	7,  // 27: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricSearch:input_type -> warehouse.financial_account.v1.MetricSearchRequest
 	9,  // 28: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricData:input_type -> warehouse.financial_account.v1.MetricDataRequest
 	12, // 29: warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountReportExport:input_type -> warehouse.financial_account.v1.FinancialAccountReportExportRequest
-	8,  // 30: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricSearch:output_type -> warehouse.financial_account.v1.MetricSearchResponse
-	11, // 31: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricData:output_type -> warehouse.financial_account.v1.MetricDataResponse
-	13, // 32: warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountReportExport:output_type -> warehouse.financial_account.v1.FinancialAccountReportExportResponse
-	30, // [30:33] is the sub-list for method output_type
-	27, // [27:30] is the sub-list for method input_type
+	14, // 30: warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountShippingTotal:input_type -> warehouse.financial_account.v1.FinancialAccountShippingTotalRequest
+	8,  // 31: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricSearch:output_type -> warehouse.financial_account.v1.MetricSearchResponse
+	11, // 32: warehouse.financial_account.v1.FinancialAccountAnalyticService.MetricData:output_type -> warehouse.financial_account.v1.MetricDataResponse
+	13, // 33: warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountReportExport:output_type -> warehouse.financial_account.v1.FinancialAccountReportExportResponse
+	15, // 34: warehouse.financial_account.v1.FinancialAccountAnalyticService.FinancialAccountShippingTotal:output_type -> warehouse.financial_account.v1.FinancialAccountShippingTotalResponse
+	31, // [31:35] is the sub-list for method output_type
+	27, // [27:31] is the sub-list for method input_type
 	27, // [27:27] is the sub-list for extension type_name
 	27, // [27:27] is the sub-list for extension extendee
 	0,  // [0:27] is the sub-list for field type_name
@@ -1263,7 +1399,7 @@ func file_warehouse_financial_account_v1_financial_account_analytic_proto_init()
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDesc), len(file_warehouse_financial_account_v1_financial_account_analytic_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -3,6 +3,8 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { RacksPage } from "../index";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { rackClient } from "../../../api/clients";
 import { RACKS_META, typeInto } from "./kit";
 
 // RACKS — the search — narrowing the list, kept in the URL, nothing matching.
@@ -66,5 +68,21 @@ export const NothingMatches: Story = {
     await expect(empty).toHaveTextContent("No racks found");
     await userEvent.click(within(empty).getByRole("button", { name: "Clear Filters" }));
     await expect(await canvas.findByTestId("rack-row-A-01-1")).toBeInTheDocument();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "rack-search",
+      strip: "racks-filter",
+      word: "aisl",
+      reads: [[rackClient, "rackList"], [rackClient, "rackStat"]],
+    });
   },
 };

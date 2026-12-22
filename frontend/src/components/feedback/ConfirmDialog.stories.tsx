@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { ComponentProps } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, RadioGroup, Stack, Text } from "@chakra-ui/react";
+import { Button, Input, RadioGroup, Stack, Text } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { layerHasTheFocus } from "../chrome/layerStory";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const meta = {
@@ -238,5 +239,55 @@ export const TheDefaultButtonsAreTranslated: Story = {
     await expect(dismiss).toHaveTextContent("Batal");
     await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Konfirmasi");
     await expect(dismiss).not.toHaveTextContent("Cancel");
+  },
+};
+
+// ON A PHONE, A BOTTOM SHEET — `sheetOnPhone` (the-tandai-tiba-dialog-is-a-sheet-on-a-phone): from the screen's foot, across
+// it, the buttons two equal halves; Confirm runs and closes it as the dialog does. Without the flag a phone keeps the
+// dialog in the middle.
+export const SheetOnAPhone: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  args: { trigger: <Button>Set Arrived</Button>, destructive: false, title: "Set Arrived", sheetOnPhone: true },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Set Arrived" }));
+    const sheet = await screen.findByTestId("confirm-sheet");
+    await waitFor(() => expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
+    await expect(Math.round(sheet.getBoundingClientRect().width)).toBe(window.innerWidth);
+    await expect(screen.getByRole("alertdialog")).toBe(sheet);
+    const dismiss = screen.getByTestId("confirm-dismiss").getBoundingClientRect();
+    const confirm = screen.getByTestId("confirm-action").getBoundingClientRect();
+    await expect(Math.abs(dismiss.width - confirm.width)).toBeLessThan(2);
+
+    await userEvent.click(screen.getByTestId("confirm-action"));
+    await expect(args.onConfirm).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("confirm-sheet")).toBeNull());
+  },
+};
+
+export const NoSheetWithoutTheFlag: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  args: { trigger: <Button colorPalette="error">Delete</Button> },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible());
+    await expect(screen.queryByTestId("confirm-sheet")).toBeNull();
+  },
+};
+
+// A BODY THAT IS TYPED OR SCANNED INTO — `initialFocusEl`: its field has the focus on opening, where a dialog of words has
+// it on the dismiss button (a scanner gun's Enter there would close it).
+export const ItsFieldHasTheFocus: Story = {
+  args: {
+    trigger: <Button>Ship</Button>,
+    destructive: false,
+    title: "Ship 2 Transfers",
+    initialFocusEl: () => document.querySelector<HTMLInputElement>("[data-testid='ship-number']"),
+    children: <Input data-testid="ship-number" aria-label="Tracking number" placeholder="Example: JNE0123456789" />,
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Ship" }));
+    const field = await screen.findByTestId("ship-number");
+    await layerHasTheFocus(field);
+    await waitFor(() => expect(field).toHaveFocus());
   },
 };

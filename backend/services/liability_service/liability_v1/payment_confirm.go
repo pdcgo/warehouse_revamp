@@ -71,6 +71,11 @@ func (s *Service) LiabilityPaymentConfirm(
 		found.ConfirmedAt = &now
 		found.ToAccountID = req.Msg.GetToAccountId()
 
+		// AN ACCEPTANCE IS A DECISION TOO (a-payment-opens-in-a-popup): it fills the decider's stamp beside the
+		// acceptance's own, in the same UPDATE as the status — so every decided payment names who and when from ONE
+		// set of columns, while `confirmed_*` go on answering "when was it agreed" alone.
+		stampDecision(ctx, found, now)
+
 		updateErr := tx.Model(&liability_service_models.LiabilityPayment{}).
 			Where("id = ?", found.ID).
 			Updates(map[string]any{
@@ -79,6 +84,9 @@ func (s *Service) LiabilityPaymentConfirm(
 				"confirmed_is_override": found.ConfirmedIsOverride,
 				"confirmed_at":          now,
 				"to_account_id":         found.ToAccountID,
+				"decided_by":            found.DecidedBy,
+				"decided_is_override":   found.DecidedIsOverride,
+				"decided_at":            now,
 				"updated_at":            now,
 			}).Error
 		if updateErr != nil {
@@ -159,6 +167,16 @@ func lockPayment(
 	}
 
 	return &found, nil
+}
+
+// stampDecision fills who decided a payment and when — the caller, their override flag, the act's time — on the row
+// about to be written (a-payment-opens-in-a-popup). Every act that ends a claim calls it — accept, reject, cancel —
+// and writes the three fields in the SAME UPDATE as its status, so a decided status never stands without its stamp,
+// and two acts racing on one claim cannot leave the loser's name on the winner's status (the row lock decides both).
+func stampDecision(ctx context.Context, p *liability_service_models.LiabilityPayment, now time.Time) {
+	p.DecidedBy = actorUserID(ctx)
+	p.DecidedIsOverride = isOverride(ctx)
+	p.DecidedAt = &now
 }
 
 // paymentError maps the domain refusals to codes a screen can act on, and everything else to Internal.

@@ -110,15 +110,17 @@ export const CancelAsksAboutTheMoney: Story = {
 
     await expectStatus(canvas, RestockRequestStatus.CANCELLED);
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(2));
-    const row = trailRows(canvasElement)[1]!;
+    // The trail reads newest first (a-timeline-reads-newest-first): the cancel is its top row.
+    const row = trailRows(canvasElement)[0]!;
     await expect(row).toHaveTextContent("money returned");
     await expect(actionsIn(canvasElement)).toEqual([]);
   },
 };
 
-// A CANCEL IS JUST A CANCEL (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the dialog says
-// what it always said and asks about the money — no "will be checked" warning, no ⚠ mark — and the page's pending
-// strip is gone, its one entry having been that check.
+// A CANCEL IS JUST A CANCEL (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the dialog names
+// the restock, warns that a cancel cannot be undone (a-restock-cancel-warns-it-cannot-be-undone), asks about the money and
+// says the status move (a-status-move-says-from-what-to-what) — no "will be checked" warning, no ⚠ mark — and the page's
+// pending strip is gone, its one entry having been that check.
 export const ACancelIsJustACancel: Story = {
   name: "Cancel, no check warned",
   play: async ({ canvasElement }) => {
@@ -128,8 +130,11 @@ export const ACancelIsJustACancel: Story = {
     await userEvent.click(canvas.getByTestId("restock-action-cancel-501"));
     const dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(screen.getByTestId("restock-cancel-money")).toBeVisible());
-    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(screen.getByTestId("restock-cancel-identity")).toHaveTextContent("JNE0123456789");
+    await expect(screen.getByTestId("restock-cancel-warning")).toHaveTextContent("A cancelled restock cannot be brought back");
     await expect(dialog).toHaveTextContent("Did the money come back?");
+    await expect(screen.getByTestId("restock-cancel-status-from")).toHaveTextContent("Ongoing");
+    await expect(screen.getByTestId("restock-cancel-status-to")).toHaveTextContent("Cancelled");
     await expect(dialog).not.toHaveTextContent(/will be checked/i);
     await expect(screen.queryByTestId("restock-cancel-review")).toBeNull();
     await expect(dialog.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
@@ -156,6 +161,6 @@ export const MarkLostMovesItToLost: Story = {
 
     await openTab(canvas, "timeline");
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(2));
-    await expect(trailRows(canvasElement)[1]).toHaveTextContent("Kurir kehilangan paket");
+    await expect(trailRows(canvasElement)[0]).toHaveTextContent("Kurir kehilangan paket");
   },
 };

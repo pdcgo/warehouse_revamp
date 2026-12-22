@@ -47,6 +47,7 @@ import {
   resetLiabilityListCalls,
 } from "./liabilityScenario";
 import { firstDayOfBucket, resetStatementCalls, statementAsks, statementCalls } from "./statementScenario";
+import { financialAccounts } from "./financialAccountFixtures";
 import { GroupType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import { OrderDraftService } from "../src/gen/warehouse/selling/v1/order_draft_pb";
 import type { OrderDraft } from "../src/gen/warehouse/selling/v1/order_draft_pb";
@@ -109,6 +110,8 @@ import {
 import { userStub } from "./userStub";
 import { FinancialAccountService } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { FinancialAccountAnalyticService } from "../src/gen/warehouse/financial_account/v1/financial_account_analytic_pb";
+import { FinancialReportService } from "../src/gen/warehouse/financial_report/v1/financial_report_pb";
+import { financialReportService } from "./financialReportStub";
 import { financialAccountAnalyticService, financialAccountService } from "./financialAccountStub";
 import { supplierAnalyticService, supplierChannelService, supplierService } from "./supplierStub";
 import { orderAnalyticService } from "./orderAnalyticStub";
@@ -116,6 +119,8 @@ import { InventoryAnalyticService } from "../src/gen/warehouse/inventory/v1/inve
 import { inventoryAnalyticService } from "./inventoryAnalyticStub";
 import { ExpenseAnalyticService } from "../src/gen/warehouse/expense/v1/expense_analytic_pb";
 import { expenseAnalyticService } from "./expenseAnalyticStub";
+import { LiabilityAnalyticService } from "../src/gen/warehouse/liability/v1/liability_analytic_pb";
+import { liabilityAnalyticService } from "./liabilityAnalyticStub";
 import { settlementAnalyticService } from "./settlementAnalyticStub";
 import { shopService } from "./shopStub";
 import { categoryService } from "./categoryStub";
@@ -233,6 +238,7 @@ const stubSettlementType: Record<string, WireSettlementType> = {
   affiliate_fee: WireSettlementType.AFFILIATE_FEE,
   marketplace_adjustment: WireSettlementType.MARKETPLACE_ADJUSTMENT,
   other: WireSettlementType.OTHER,
+  deduction: WireSettlementType.DEDUCTION,
 };
 
 const stubSourceType: Record<string, WireSourceType> = {
@@ -626,6 +632,13 @@ function applyPaymentScenario() {
     }
   }
   liabilityPaymentScenario.statusOf = {};
+  // A story's payments between OTHER pairs (Kewajiban ▸ Pembayaran's every-team list), added once and then emptied.
+  for (const extra of liabilityPaymentScenario.extra) {
+    if (!paymentsTable.some((p) => p.id === extra.id)) {
+      paymentsTable.push({ ...extra, documentIds: [...extra.documentIds] });
+    }
+  }
+  liabilityPaymentScenario.extra = [];
 }
 
 export function resetLiabilityPayments() {
@@ -635,6 +648,25 @@ export function resetLiabilityPayments() {
   paymentRequestsTable = liabilityPaymentRequests.map((r) => ({ ...r }));
   resetLiabilityListCalls();
   resetStatementCalls();
+}
+
+// *PAID FROM* BY NAME AND NUMBER — as LiabilityPaymentList fills them from financial_account_service (the creditor cannot
+// read the payer's accounts itself): the fixture account `from_account_id` names, or empty when it is 0 or not found. A
+// story's row that names its own (an account the fixtures do not hold) keeps it.
+function withPaidFrom<P extends { fromAccountId: bigint; fromAccountName?: string; fromAccountNumber?: string }>(p: P): P {
+  if (p.fromAccountName !== undefined) {
+    return p;
+  }
+  const account = p.fromAccountId > 0n ? financialAccounts.find((a) => a.id === p.fromAccountId) : undefined;
+
+  return { ...p, fromAccountName: account?.name ?? "", fromAccountNumber: account?.accountNumber ?? "" };
+}
+
+// WHO DECIDED IT, AND WHEN — every decision stamps it (accept, reject, cancel); the stub's person is #1, as for a record.
+function stampDecision(row: { decidedBy?: bigint; decidedAtUnix?: bigint; decidedIsOverride?: boolean }) {
+  row.decidedBy = 1n;
+  row.decidedAtUnix = BigInt(Math.floor(Date.now() / 1000));
+  row.decidedIsOverride = false;
 }
 
 // ── The settlement importer — a statement in, rows posted, the import streamed ─────────────────────
@@ -1406,6 +1438,9 @@ export const transport = createRouterTransport(({ service }) => {
   // Ads expense and Expenses — expenseAnalyticStub.ts answers them from the analytic sample's expense facts, each team
   // reading its own and root every team's, the headline following the table's group.
   service(ExpenseAnalyticService, expenseAnalyticService);
+  // Hutang & Piutang (the-hutang-piutang-prototype-is-accepted): liabilityAnalyticStub.ts answers from its own made-up
+  // pairs, split per pair at each edge, a team reading its own and root every team's (analytic-gains-a-hutang-and-piutang-category).
+  service(LiabilityAnalyticService, liabilityAnalyticService);
 
   // The rack registry (scoped by the warehouse, as the server is), Rack detail's reads and the two prototype writes —
   // rackStub.ts plays them, writeable, with the placement decisions.
@@ -2424,6 +2459,11 @@ export const transport = createRouterTransport(({ service }) => {
         ) {
           return false;
         }
+        // THE PAIRS THIS TEAM OWES (`owed_only` — Pembayaran's Buat Pembayaran): its side of the pair negative, as
+        // LiabilityPaymentRecord's refusal reads it.
+        if (req.filter?.owedOnly && !(p.balance < 0)) {
+          return false;
+        }
         return true;
       });
 
@@ -2437,8 +2477,32 @@ export const transport = createRouterTransport(({ service }) => {
         .filter((p) => p.oldestUnsettledAtUnix > 0n)
         .sort((a, b) => Number(a.oldestUnsettledAtUnix - b.oldestUnsettledAtUnix))[0];
 
+      const paged = pagedColumnarBy("position", rows, (p) => p.counterpartyId, req.page);
+
+      // THE WAITING SLICE (data type 3 — the team page's two waiting cards, the-team-page-links-its-payments-to-
+      // pembayaran): for each pair of the page, the payments still waiting either way, counted and summed over the
+      // WHOLE payments table, as pair_waiting.go answers it — never only when the screen happens to have them loaded.
+      if (req.dataRequest.includes(3)) {
+        applyPaymentScenario();
+        const mapData: Record<string, unknown> = {};
+        for (const id of paged.ids) {
+          const mine = paymentsTable.filter((x) => x.payerTeamId === req.teamId && x.creditorTeamId === id && x.status === 1);
+          const theirs = paymentsTable.filter((x) => x.creditorTeamId === req.teamId && x.payerTeamId === id && x.status === 1);
+          mapData[id.toString()] = {
+            counterpartyId: id,
+            mineCount: mine.length,
+            mineAmount: mine.reduce((s, x) => s + x.amount, 0),
+            theirsCount: theirs.length,
+            theirsAmount: theirs.reduce((s, x) => s + x.amount, 0),
+          };
+        }
+        (paged.items as { d: { case: string; value: { mapData: Record<string, unknown> } } }[]).push({
+          d: { case: "waiting", value: { mapData } },
+        });
+      }
+
       return {
-        ...pagedColumnarBy("position", rows, (p) => p.counterpartyId, req.page),
+        ...paged,
         // Whole-set, as the server counts it: every payment recorded TO this team and not yet confirmed or
         // refused — the menu's count on Kewajiban reads it (`the-sidebar-is-in-sections`).
         awaitingConfirmation: paymentsTable.filter((p) => p.creditorTeamId === req.teamId && p.status === 1).length,
@@ -2546,24 +2610,39 @@ export const transport = createRouterTransport(({ service }) => {
     // client reports the unfiltered total beside the wrong rows.
     //
     // The period (the day it was recorded) and the SIDE — My payments / Their payments — are the server's too (backlog
-    // #34): each tab its own page.
+    // #34): each tab its own page. So is the STATUS (each-payment-tab-splits-by-status — Pembayaran's status tabs;
+    // UNSPECIFIED is every status).
+    //
+    // Each row carries *Paid from* by name and number (a-payment-opens-in-a-popup), read from the payer's account as the
+    // server reads financial_account_service — the list's answer alone; the write RPCs' leave them empty.
     liabilityPaymentList: (req) => {
       applyPaymentScenario();
       liabilityListCalls.payments.push(req.filter);
       const side = req.filter?.side ?? LiabilityPaymentSide.UNSPECIFIED;
+      const status = req.filter?.status ?? 0;
 
       return pagedColumnar(
         "payment",
-        paymentsTable.filter(
-          (p) =>
-            // The asking team's payments with that counterparty, either way — never another pair's.
-            ((p.payerTeamId === req.teamId && p.creditorTeamId === req.filter?.counterpartyId) ||
-              (p.creditorTeamId === req.teamId && p.payerTeamId === req.filter?.counterpartyId)) &&
-            (!req.filter?.awaitingMyConfirmation || p.status === 1) &&
-            (side !== LiabilityPaymentSide.PAID || p.payerTeamId === req.teamId) &&
-            (side !== LiabilityPaymentSide.RECEIVED || p.creditorTeamId === req.teamId) &&
-            inLiabilityPeriod(p.createdAtUnix, req.filter),
-        ),
+        paymentsTable
+          .filter(
+            (p) =>
+              // The asking team's payments with that counterparty, either way — never another pair's. No counterparty
+              // (0) is EVERY team's (Kewajiban ▸ Pembayaran, liability-is-its-own-menu-of-three): any payment the asking
+              // team paid or was paid, as payment_list.go answers it.
+              (req.filter?.counterpartyId
+                ? (p.payerTeamId === req.teamId && p.creditorTeamId === req.filter.counterpartyId) ||
+                  (p.creditorTeamId === req.teamId && p.payerTeamId === req.filter.counterpartyId)
+                : p.payerTeamId === req.teamId || p.creditorTeamId === req.teamId) &&
+              (!req.filter?.awaitingMyConfirmation || p.status === 1) &&
+              (side !== LiabilityPaymentSide.PAID || p.payerTeamId === req.teamId) &&
+              (side !== LiabilityPaymentSide.RECEIVED || p.creditorTeamId === req.teamId) &&
+              (!status || p.status === status) &&
+              inLiabilityPeriod(p.createdAtUnix, req.filter),
+          )
+          // Newest first, as the server's `id DESC` — every team's list and one team's alike (the team filter,
+          // the-team-page-links-its-payments-to-pembayaran: the new payment on top).
+          .sort((a, b) => Number(b.id - a.id))
+          .map(withPaidFrom),
         req.page,
       );
     },
@@ -2639,6 +2718,8 @@ export const transport = createRouterTransport(({ service }) => {
       row.confirmedBy = 1n;
       row.confirmedAtUnix = BigInt(Math.floor(Date.now() / 1000));
       row.toAccountId = req.toAccountId;
+      // An acceptance fills both pairs — `confirmed_*` stays the acceptance's alone, `decided_*` every decision's.
+      stampDecision(row);
 
       const theyPaid = positionsTable.find((p) => p.counterpartyId === row.payerTeamId);
       const wePaid = positionsTable.find((p) => p.counterpartyId === row.creditorTeamId);
@@ -2691,6 +2772,7 @@ export const transport = createRouterTransport(({ service }) => {
 
       row.status = 4;
       row.reason = req.reason;
+      stampDecision(row);
 
       return { payment: row };
     },
@@ -2714,6 +2796,7 @@ export const transport = createRouterTransport(({ service }) => {
       }
 
       row.status = 5;
+      stampDecision(row);
 
       // The positions are signed from Gudang Pusat's (11) side: a claim TO it no longer waits on it.
       const waiting = row.creditorTeamId === 11n ? positionsTable.find((p) => p.counterpartyId === row.payerTeamId) : undefined;
@@ -2953,6 +3036,7 @@ export const transport = createRouterTransport(({ service }) => {
         settlement: {
           orderId: found.orderId,
           initialTotal: found.initialTotal,
+          deductionTotal: found.deductionTotal,
           lastBalance: found.lastBalance,
           teamId: 1n,
           shopId: 1n,
@@ -2993,6 +3077,8 @@ export const transport = createRouterTransport(({ service }) => {
   // (financialAccountStub.ts): a writeable ledger plus the reports read from it.
   service(FinancialAccountService, financialAccountService);
   service(FinancialAccountAnalyticService, financialAccountAnalyticService);
+  // Laporan Keuangan (#450's read) — played from the made-up book its prototype was accepted on (financialReportStub.ts).
+  service(FinancialReportService, financialReportService);
 
   service(SettlementImporterService, {
     uploadedFileList: (req) => {

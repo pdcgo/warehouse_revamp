@@ -72,6 +72,15 @@ export function transferLogByForStory(id: bigint, logId: bigint, userId: bigint,
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
+/** For a story: transfer `id` already Selesai Diproses — waiting to ship. */
+export function transferProcessedForStory(id: bigint) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no transfer ${id} in the stub`);
+  row.processedByUserId = SELF_ID;
+  row.processedAtUnix = now();
+  move(row, S.PROCESS);
+}
+
 // The one building the fixture stock is held in (stubTransport's stockAvailability answers the same).
 const STOCKED_WAREHOUSE = 11n;
 
@@ -136,15 +145,21 @@ function move(r: TransferFixture, to: S, description = "") {
 
 // The transfer as the wire carries it — display prices worked out, the total summed, the trail only when asked. The
 // detail (`withLogs`) carries Koreksi Jumlah Terima as `reader` reads it: the money for the owning team only, the form's
-// facts for B on an accepted transfer only (warehouse_transfer_count_corrections_read.go).
+// facts for B on an accepted transfer only (warehouse_transfer_count_corrections_read.go). A LIST row (backlog #480)
+// carries only each line's net units out, on an accepted transfer, for every reader (warehouse_transfer_list.go
+// withTransferCorrectionCounts) — the row's missing adds them.
 function toWire(r: TransferFixture, withLogs: boolean, reader?: bigint) {
   const withMoney = reader === r.teamId;
   const withFacts = reader === r.toWarehouseId && r.status === S.ACCEPTED;
+  const listUnits = (lineId: bigint) =>
+    r.status === S.ACCEPTED
+      ? { missingByCorrection: correctionFieldsOf("transfer", r.id, lineId, false, false).missingByCorrection }
+      : {};
   const items = r.items.map((l) => ({
     ...l,
     priceUnit: l.count > 0n ? l.total / Number(l.count) : 0,
     problems: l.problems.map((p) => ({ ...p, priceUnit: p.count > 0n ? p.total / Number(p.count) : 0 })),
-    ...(withLogs ? correctionFieldsOf("transfer", r.id, l.id, withMoney, withFacts) : {}),
+    ...(withLogs ? correctionFieldsOf("transfer", r.id, l.id, withMoney, withFacts) : listUnits(l.id)),
   }));
 
   return {
@@ -347,6 +362,8 @@ export const warehouseTransferService: Partial<ServiceImpl<typeof WarehouseTrans
       .filter((r) => !f?.status || r.status === f.status)
       .filter((r) => !f?.warehouseId || r.fromWarehouseId === f.warehouseId || r.toWarehouseId === f.warehouseId)
       .filter((r) => !f?.ownerTeamId || r.teamId === f.ownerTeamId)
+      .filter((r) => !f?.fromUnix || r.createdAtUnix >= f.fromUnix)
+      .filter((r) => !f?.toUnix || r.createdAtUnix <= f.toUnix)
       .filter(
         (r) =>
           !q ||

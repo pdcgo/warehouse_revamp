@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { productsNow } from "../../../../.storybook/productScenario";
 import { asRole, sessionScenario } from "../../../../.storybook/sessionScenario";
@@ -199,7 +200,7 @@ export const ARootEditSave: Story = {
     await waitFor(() => expect(name).toHaveValue("Gula Aren Cair 500ml"));
 
     await userEvent.clear(name);
-    await userEvent.type(name, "Gula Aren Cair 1L", { delay: 30 });
+    await fillIn(name, "Gula Aren Cair 1L");
     await userEvent.click(canvas.getByTestId("product-edit-save"));
 
     await waitFor(() => expect(canvas.getByTestId("product-detail-name")).toHaveTextContent("Gula Aren Cair 1L"), {

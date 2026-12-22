@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { layerHears, pickOption } from "../../../components/chrome/layerStory";
@@ -53,14 +54,14 @@ export const ATransferPastZeroIsWarnedThenSaved: Story = {
 
     // The case: BCA Gaji at Rp 100.000.
     await pickTo(await openTransfer(canvas, BCA_GAJI.id), BCA_OPS.id);
-    await userEvent.type(screen.getByTestId("transfer-amount"), "500000", { delay: 20 });
+    await fillIn(screen.getByTestId("transfer-amount"), "500000");
     await userEvent.click(screen.getByTestId("transfer-save"));
     await waitFor(() => expect(canvas.getByTestId(`account-balance-${BCA_GAJI.id}`)).toHaveTextContent(rp(100_000)));
     await waitFor(() => expect(screen.queryByTestId("transfer")).toBeNull());
 
     // The when: Rp 300.000 out of it.
     await pickTo(await openTransfer(canvas, BCA_GAJI.id), SHOPEEPAY.id);
-    await userEvent.type(screen.getByTestId("transfer-amount"), "300000", { delay: 20 });
+    await fillIn(screen.getByTestId("transfer-amount"), "300000");
 
     // Warned BEFORE saving, naming the account — and the save still offered.
     const warning = screen.getByTestId("transfer-below-zero");

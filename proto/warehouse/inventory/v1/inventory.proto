@@ -1029,6 +1029,12 @@ message WarehouseProductSearchItem {
   // list, whose every row is a product held here; the picker (WarehouseProductSearch) leaves it empty. Named and read by
   // product_service among the held ids (ProductReader.Search), never mirrored here.
   repeated warehouse.product.v1.ProductTag tags = 6;
+  // ITS PICTURE — the product's cover as Product carries it (the full image, and its thumbnail), so a row shows the product
+  // as the selling list does (the-warehouse-product-pages-take-the-selling-shape, its 🔄 *the product picture in the
+  // list*). Filled by WarehouseStockList ONLY, from the product row product_service already reads for the page (no extra
+  // statement); the picker (WarehouseProductSearch) leaves both empty. Empty when the product has no picture.
+  string default_image_url = 7;
+  string default_image_thumbnail_url = 8;
 }
 
 message WarehouseProductSearchMapItem {
@@ -1058,6 +1064,12 @@ message WarehouseProductSearchResponse {
 // Two halves, each over its own rows (HARD RULE 3): inventory reads which products have been here and their units on hand
 // (the placement ledger, summed as StockList sums it); product_service names, searches and orders them among the held
 // ids, in-process — so the page, its order and its total are one statement's, and no product name is mirrored here.
+//
+// The warehouse's product list in the selling shape (the-warehouse-product-pages-take-the-selling-shape, backlog #446) asks
+// two more of the same read: FIGURES — each row's stock value and when it was last counted here, the product page's rules —
+// and TOTALS — the summary cards over the whole narrowed list. With nothing narrowing, inventory sums the warehouse
+// directly; with a term, tags or an owner, product_service hands back every matching id (the same narrowing as the page's
+// statement) and inventory sums over those.
 message WarehouseStockListRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
@@ -1091,18 +1103,44 @@ message WarehouseStockListFilter {
       uint64: {gt: 0}
     }
   }];
+  // THE OWNER-TEAM FILTER (the-warehouse-product-pages-take-the-selling-shape: the filter bar's owner-team filter) — only
+  // held products owned by this selling team. 0 = every team's goods. Narrowed by product_service among the held ids in the
+  // same one statement as the page and its total (ProductReader.Search, `products.team_id`), AND with the term and the
+  // tags — so `total_items` and `totals` count the narrowed list.
+  uint64 owner_team_id = 3;
 }
 
 enum WarehouseStockListDataType {
   WAREHOUSE_STOCK_LIST_DATA_TYPE_UNSPECIFIED = 0;
   WAREHOUSE_STOCK_LIST_DATA_TYPE_GENERAL = 1;
-  // WarehouseProductSearchItem per product: id, its OWNER team, product code, name, archived, its tags.
+  // WarehouseProductSearchItem per product: id, its OWNER team, product code, name, archived, its tags, its picture.
   WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT = 2;
   // StockLevel per product: its units on hand in this warehouse — its rows on every rack, summed; 0 when none.
   WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK = 3;
   // Not a slice per product: the response's `reprint_waiting` — how many products whose code changed still wait for THIS
   // warehouse's new labels (the warehouse Products list's *Cetak ulang kode (N)*, backlog #151), whatever the filter.
   WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING = 4;
+  // WarehouseHeldFigures per product (the-warehouse-product-pages-take-the-selling-shape: the *Stock value* and *Last
+  // counted* columns): its stock value here and when it was last counted here — read for the page's products only.
+  WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES = 5;
+  // Not a slice per product: the response's `totals` — the summary cards over the WHOLE narrowed list, never the page.
+  WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS = 6;
+}
+
+// WarehouseHeldFigures is a held product's FIGURES slice — the rules of the warehouse's product page
+// (ProductStockSummary), per row:
+message WarehouseHeldFigures {
+  uint64 product_id = 1;
+  // Its stock value in THIS warehouse — its batches' `stock_valuation` summed, ProductStockSummary's `ready_value`. Every
+  // batch carries its price, so no unit's cost is unknown; a product at 0 units is 0.
+  double stock_value = 2;
+  // When it was last counted in THIS warehouse — the newer of a recount (its `adjustment` rack row) and a FINISHED stock
+  // count that held a row of it (the count's `finalized_at`), ProductStockSummary's `last_counted_unix`. 0 = never counted.
+  int64 last_counted_unix = 3;
+}
+
+message WarehouseHeldFiguresMapItem {
+  map<uint64, WarehouseHeldFigures> map_data = 1;
 }
 
 message WarehouseStockListResponseItem {
@@ -1110,7 +1148,21 @@ message WarehouseStockListResponseItem {
     warehouse.common.v1.GeneralMapItem general = 1;
     WarehouseProductSearchMapItem product = 2;
     StockLevelMapItem stock = 3;
+    WarehouseHeldFiguresMapItem figures = 4;
   }
+}
+
+// WarehouseStockListTotals is the summary cards (the-warehouse-product-pages-take-the-selling-shape: products held, units
+// on hand, stock value) over the WHOLE narrowed list — the term, the tags and the owner applied, never the page.
+message WarehouseStockListTotals {
+  // The narrowed list's size — `page_info.total_items`, the ones at 0 included.
+  uint64 products = 1;
+  // How many of them have 0 units here now.
+  uint64 at_zero = 2;
+  // Their units on hand here — the STOCK slice's figure (the placement ledger summed), summed over them.
+  int64 units = 3;
+  // Their stock value here — the FIGURES slice's `stock_value`, summed over them.
+  double value = 4;
 }
 
 message WarehouseStockListResponse {
@@ -1119,9 +1171,12 @@ message WarehouseStockListResponse {
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
   // How many products wait for this warehouse's reprint of changed codes (ProductReprintList's total) — only when
-  // `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING, else 0. The search and the tag filter never narrow
-  // it: it counts this warehouse's waits, not the page's rows.
+  // `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_REPRINT_WAITING, else 0. The search, the tag and the owner filters
+  // never narrow it: it counts this warehouse's waits, not the page's rows.
   uint32 reprint_waiting = 4;
+  // The summary cards over the whole narrowed list — only when `data_request` asks WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS,
+  // else absent.
+  WarehouseStockListTotals totals = 5;
 }
 
 // ProductReprintList — the warehouse's reprint of changed product codes (backlog #151, #141 P3;

@@ -169,7 +169,7 @@ export const EachLineNamesWhereItWasBought: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("restock-detail-supplier-74")).toHaveTextContent("PT Sumber Makmur"));
     await expect(canvas.getByTestId("restock-detail-supplier-71")).toHaveTextContent("Toko Grosir Sinar");
-    await expect(canvas.getByTestId("restock-detail-supplier-72")).toHaveTextContent("Not connected to a supplier");
+    await expect(canvas.getByTestId("restock-detail-supplier-72")).toHaveTextContent("Supplier not set");
   },
 };
 

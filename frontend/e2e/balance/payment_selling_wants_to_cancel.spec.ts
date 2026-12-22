@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // ── cancel payment — the e2e check behind docs/acceptances/balance/payment.md ──────────────────────────────────────────
 //
@@ -29,7 +30,7 @@ import { API_URL } from "../env";
 // TheCreditorIsNeverOfferedCancel.
 //
 // Where each then is read:
-// - `payment cancelled` — the payer's pair page, My payments: the row's Cancel (Batalkan) asks first, then the row
+// - `payment cancelled` — the payer's My Payment on Pembayaran, filtered by the warehouse (#458): the row's Cancel (Batalkan) asks first, then the row
 //   reads Cancelled and offers nothing; the server's list says CANCELLED.
 // - `warehouse no longer sees it to confirm` — the warehouse Owner on the same pair: before, the row offers Accept; after,
 //   it reads Cancelled with no Accept or Reject, and the awaiting count (the /liability tile) is one less. An accept sent
@@ -218,22 +219,22 @@ async function warehousePage(browser: import("@playwright/test").Browser) {
   return wh;
 }
 
-// The creditor's view of the seller's payments: the pair page, Their payments.
+// The creditor's view of the seller's payments: Pembayaran ▸ Other Team Payment, filtered by the seller. Since #458
+// (the-team-page-links-its-payments-to-pembayaran) the team page lists no payment — shared/payments_page.ts.
 async function openTheirPayments(wh: Page, seller: string) {
-  await wh.goto(`/liability/${seller}`);
-  await expect(wh.getByTestId("liability-detail-tab-all")).toHaveAttribute("aria-selected", "true");
-  await wh.getByTestId("liability-detail-tab-team").click();
-
-  return wh.getByTestId("liability-detail-team");
+  return openPayments(wh, "other", seller);
 }
 
-// The payer's view: the pair page, My payments.
+// The payer's view: Pembayaran ▸ My Payment, filtered by the warehouse.
 async function openMyPayments(page: Page) {
+  return openPayments(page, "mine", state.warehouse);
+}
+
+// The payer's page for the warehouse — the pair's balance, and its Make Payment.
+async function openMyPair(page: Page) {
   await page.goto(`/liability/${state.warehouse}`);
   await expect(page.getByTestId("liability-detail-tab-all")).toHaveAttribute("aria-selected", "true");
-  await page.getByTestId("liability-detail-tab-mine").click();
-
-  return page.getByTestId("liability-detail-mine");
+  await expect(page.getByTestId("liability-detail-balance")).toBeVisible();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -349,26 +350,32 @@ test.describe(
       expect(recorded.payment.status).toBe("LIABILITY_PAYMENT_STATUS_RECORDED");
       t.wrong = String(recorded.payment.id);
 
-      // Before: the warehouse is waiting on it, and its row offers Accept.
+      // Before: the warehouse is waiting on it, and its row's ⋯ offers Accept (#448: the row carries its acts — the step
+      // button only from 1440, so the run's 1280 viewport reads the ⋯ alone).
       const wh = await warehousePage(browser);
       const awaitingBefore = await awaitingOf(wh);
       const theirs = await openTheirPayments(wh, t.seller);
-      await expect(theirs.getByTestId(`liability-detail-confirm-${t.wrong}`)).toBeVisible();
+      await theirs.getByTestId(`liability-payments-actions-${t.wrong}`).click();
+      await expect(wh.getByTestId(`liability-payments-accept-${t.wrong}`)).toBeVisible();
+      await wh.keyboard.press("Escape");
 
       // Before, on the payer's side: the debt stands at Rp 50.000 and the claim is Pending with its Cancel.
-      const mine = await openMyPayments(page);
+      await openMyPair(page);
       await expect(page.getByTestId("liability-detail-balance")).toHaveText("Rp 50.000");
-      await expect(mine.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Pending");
+      const mine = await openMyPayments(page);
+      await expect(mine.getByTestId(`liability-payments-status-${t.wrong}`)).toHaveText("Pending");
 
       await test.step("then: payment cancelled", async () => {
-        await mine.getByTestId(`liability-detail-cancel-${t.wrong}`).click();
+        await mine.getByTestId(`liability-payments-actions-${t.wrong}`).click();
+        await page.getByTestId(`liability-payments-cancel-${t.wrong}`).click();
         const dialog = page.getByRole("alertdialog");
         await expect(dialog).toContainText("Cancel Payment");
         await dialog.getByTestId("confirm-action").click();
         await expect(dialog).toBeHidden();
 
-        await expect.soft(mine.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Cancelled");
-        await expect.soft(mine.getByTestId(`liability-detail-cancel-${t.wrong}`)).toHaveCount(0);
+        await expect.soft(mine.getByTestId(`liability-payments-status-${t.wrong}`)).toHaveText("Cancelled");
+        // Nothing left to take back: the row draws no ⋯.
+        await expect.soft(mine.getByTestId(`liability-payments-actions-${t.wrong}`)).toHaveCount(0);
         // It stays in the history, and the server says so.
         const listed = (await paymentsOf(page, t.seller)).find((p) => String(p.id) === t.wrong);
         expect.soft(listed?.status).toBe("LIABILITY_PAYMENT_STATUS_CANCELLED");
@@ -376,9 +383,9 @@ test.describe(
 
       await test.step("then: warehouse no longer sees it to confirm", async () => {
         const after = await openTheirPayments(wh, t.seller);
-        await expect.soft(after.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Cancelled");
-        await expect.soft(after.getByTestId(`liability-detail-confirm-${t.wrong}`)).toHaveCount(0);
-        await expect.soft(after.getByTestId(`liability-detail-reject-${t.wrong}`)).toHaveCount(0);
+        await expect.soft(after.getByTestId(`liability-payments-status-${t.wrong}`)).toHaveText("Cancelled");
+        await expect.soft(after.getByTestId(`liability-payments-step-${t.wrong}`)).toHaveCount(0);
+        await expect.soft(after.getByTestId(`liability-payments-actions-${t.wrong}`)).toHaveCount(0);
 
         // One fewer waiting for it — on the server and on the /liability tile.
         const awaitingAfter = await awaitingOf(wh);
@@ -396,7 +403,7 @@ test.describe(
       });
 
       await test.step("then: liability balance unchanged", async () => {
-        await openMyPayments(page);
+        await openMyPair(page);
         await expect.soft(page.getByTestId("liability-detail-balance")).toHaveText("Rp 50.000");
         await expect.soft(page.getByTestId("liability-detail-direction")).toHaveText("You owe them");
         expect.soft(await totalPayable(page, t.seller)).toBe(DEBT);
@@ -427,8 +434,8 @@ test.describe(
         expect.soft(Number(again.amount)).toBe(DEBT);
 
         const mineAfter = await openMyPayments(page);
-        await expect.soft(mineAfter.getByTestId(`liability-detail-payment-status-${again.id}`)).toHaveText("Pending");
-        await expect.soft(mineAfter.getByTestId(`liability-detail-payment-status-${t.wrong}`)).toHaveText("Cancelled");
+        await expect.soft(mineAfter.getByTestId(`liability-payments-status-${again.id}`)).toHaveText("Pending");
+        await expect.soft(mineAfter.getByTestId(`liability-payments-status-${t.wrong}`)).toHaveText("Cancelled");
       });
 
       await wh.close();

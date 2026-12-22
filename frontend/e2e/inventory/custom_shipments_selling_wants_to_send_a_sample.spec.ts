@@ -17,7 +17,8 @@ import { pickTeam } from "../shared/pickers";
 //   a-custom-shipment-is-cancelled-only-while-requested — only while Diminta; a cancelled sample's units go back on the
 //     racks they left (a-rollback-only-undoes-a-take 🔄, docs/business/inventory/transaction_decision.md);
 //   the-courier-is-paid-by-the-team-or-by-the-warehouse — *Gudang bayar*: the warehouse types the real cost at the
-//     handover (required, 0 allowed), and the selling team owes it back on Team Balance, as a restock's courier charge
+//     handover (required, 0 allowed — the server's rule; on screen optional, empty sent as 0, since the owner's
+//     the-handover-cost-is-optional-on-screen), and the selling team owes it back on Team Balance, as a restock's courier charge
 //     (its own source type, as a-transfer-charge-is-a-transfer-fee asks); the warehouse's daily statement counts it in its
 //     one courier column.
 //
@@ -29,8 +30,10 @@ import { pickTeam } from "../shared/pickers";
 // Each person also owns a second team of the same type (OTHER, W2), which reads the parcel as another team would.
 //
 // ⚠ NOT PINNED (no rule says): WHICH rack the system picks (the build takes the rack holding the fewest first) — the spec
-// reads the racks the pick page names and proves each lost exactly what it says; which roles beyond the owners may
-// create / pick (the build's default); what the warehouse scans (the order pick page's item scans, reused).
+// reads the racks the warehouse's parcel page names (its Barang section's rack pills, since #489 — the pick page before)
+// and proves each lost exactly what it says; which roles beyond the owners may create / pick (the build's default); what
+// the warehouse scans (the orders' pick list since #489 — several-parcels-are-picked-in-one-walk — a scanner heard with
+// no field).
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-css-pass-1";
@@ -116,17 +119,25 @@ async function racks(wh: Page): Promise<Record<string, number>> {
   return { [g.rackX]: await onRack(wh, g.rackX), [g.rackY]: await onRack(wh, g.rackY) };
 }
 
-// The racks the warehouse's pick page names for the product — the system's choice, each with its count.
+// The racks the warehouse's page of the parcel names for the product — the system's choice, each with its count. Since
+// #489 that page is the PARCEL page in sections (docs/technical/frontend/custom_shipment_warehouse_decision.md
+// the-warehouses-parcel-page-is-in-sections; the pick page before): its Barang section draws a rack pill per rack, the
+// units to take in the pill's circle (`<pill>-count`) and its `data-quantity` — the pill's `-name` / `-count` children
+// share its id's prefix, so the pills are the elements carrying `data-quantity`.
 async function pickedRacks(wh: Page, id: string): Promise<Record<string, number>> {
   await wh.goto(`/inventories/custom-shipments/${id}`);
-  await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
-  const rows = wh.locator(`[data-testid^="custom-shipment-rack-${g.product}-"]`);
+  await expect(wh.getByTestId("custom-shipment-warehouse-page")).toBeVisible();
+  const prefix = `custom-shipment-rack-${g.product}-`;
+  const rows = wh.getByTestId("custom-shipment-detail-products").locator(`[data-testid^="${prefix}"][data-quantity]`);
   await expect(rows.first()).toBeVisible();
 
   const out: Record<string, number> = {};
   for (const row of await rows.all()) {
-    const rackId = (await row.getAttribute("data-testid"))!.slice(`custom-shipment-rack-${g.product}-`.length);
-    out[rackId] = Number(/×(\d+)/.exec(await row.innerText())![1]);
+    const testId = (await row.getAttribute("data-testid"))!;
+    const units = Number(await row.getAttribute("data-quantity"));
+    // What the pill shows in its circle is what it holds in its attribute.
+    await expect(row.getByTestId(`${testId}-count`)).toHaveText(String(units));
+    out[testId.slice(prefix.length)] = units;
   }
   return out;
 }
@@ -368,18 +379,27 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     expect(mine.total).toBeUndefined();
     expect((mine.items ?? []).map((i: { total?: number }) => i.total)).toEqual((mine.items ?? []).map(() => undefined));
 
-    // The pick page: the lines and their racks, no value, no total, the ongkir only as words.
+    // The warehouse's page of the parcel (the pick page before #489 — the-warehouses-parcel-page-is-in-sections): the
+    // lines and their racks, no value, no total; the ongkir only as words — *Rp -* while no freight is typed
+    // (freight-is-the-amount-over-who-pays: the amount over who pays, a dash when there is none), never a figure.
     const [detail] = await Promise.all([
       wh.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentDetail`)),
       wh.goto(`/inventories/custom-shipments/${g.first}`),
     ]);
-    await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
+    await expect(wh.getByTestId("custom-shipment-warehouse-page")).toBeVisible();
     await expect(wh.getByTestId(`custom-shipment-qty-${g.product}`)).toHaveText(String(SENT));
     await expect(wh.locator('[data-testid^="custom-shipment-value-"]')).toHaveCount(0);
     await expect(wh.getByTestId("custom-shipment-total")).toHaveCount(0);
-    await expect(wh.getByTestId("custom-shipment-lines-total")).not.toContainText("Rp");
-    await expect(wh.getByTestId("custom-shipment-detail-ongkir")).toBeVisible();
-    await expect(wh.getByTestId("custom-shipment-detail-ongkir")).not.toContainText(/Rp|\d/);
+    // The goods section — its summary and its lines — names no money at all.
+    await expect(wh.getByTestId("custom-shipment-detail-products")).toBeVisible();
+    await expect(wh.getByTestId("custom-shipment-detail-products")).not.toContainText("Rp");
+    const ongkir = wh.getByTestId("custom-shipment-detail-ongkir");
+    await expect(ongkir).toBeVisible();
+    await expect(ongkir).not.toContainText(/\d/);
+    await expect(ongkir).toContainText(/^Rp -/);
+    await expect(wh.getByTestId("custom-shipment-detail-payer")).toHaveText("Typed by the warehouse at the handover");
+    // …and that dash is the only money the whole page names.
+    expect((await wh.getByTestId("custom-shipment-warehouse-page").innerText()).match(/Rp/g) ?? []).toHaveLength(1);
     const read = (await detail.json()).customShipment;
     expect(read.total).toBeUndefined();
     expect((read.items ?? []).every((i: { total?: number }) => i.total === undefined)).toBe(true);
@@ -401,7 +421,7 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await as(wh, KEEPER, g.wh2);
     await wh.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(wh.getByTestId("custom-shipment-not-found")).toBeVisible();
-    await expect(wh.getByTestId("custom-shipment-pick-page")).toHaveCount(0);
+    await expect(wh.getByTestId("custom-shipment-warehouse-page")).toHaveCount(0);
     await expect(api(wh, `${SVC}/CustomShipmentDetail`, { teamId: g.wh2, id: g.first })).rejects.toThrow(/: 404 /);
     await wh.close();
   });
@@ -419,20 +439,51 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await page.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(page.getByTestId(`custom-shipment-action-cancel-${g.first}`)).toBeVisible();
 
-    // The warehouse scans every unit by its product code, then marks it picked.
+    // The warehouse picks it the way its crew does since #489 (a-parcels-step-is-ambil-then-serahkan,
+    // several-parcels-are-picked-in-one-walk — the parcel page's own scan is gone): the parcel's page → *Ambil* → the
+    // orders' pick list for it; every unit scanned by its product code as a handheld scanner types it (a burst of keys
+    // and Enter, heard from the window, no field — nothing left focused); the parcel ticked once fulfilled, then marked:
+    // the button reads its act with the count in its circle (a-button-says-its-act-and-counts-in-a-circle).
     const wh = await keeper(browser);
     await wh.goto(`/inventories/custom-shipments/${g.first}`);
-    const scan = wh.getByTestId("pick-scan-input");
-    await expect(scan).toBeVisible();
-    await expect(wh.getByTestId("pick-order-set-picked")).toBeDisabled();
+    await expect(wh.getByTestId("custom-shipment-warehouse-page")).toBeVisible();
+    await wh.getByTestId("custom-shipment-pick-open").click();
+    await expect(wh).toHaveURL(new RegExp(`/inventories/custom-shipments/pick\\?ids=${g.first}$`));
+    const pickRow = wh.getByTestId(`pick-order-row-${g.first}`);
+    await expect(pickRow).toBeVisible();
+    await expect(wh.getByTestId("pick-scan-hint")).toBeVisible();
+    const mark = wh.getByTestId("pick-order-set-packed");
+    await expect(mark).toBeDisabled();
+    const line = wh.getByTestId(`pick-scan-line-${g.product}`);
+    await expect(line).toContainText(`0 / ${SENT}`);
     for (let n = 0; n < SENT; n += 1) {
-      await scan.fill(g.productCode);
-      await scan.press("Enter");
+      await wh.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await wh.keyboard.type(g.productCode);
+      await wh.keyboard.press("Enter");
+      await expect(line).toContainText(`${n + 1} / ${SENT}`);
     }
-    await expect(wh.locator("[data-testid^='pick-scan-line-']").first()).toHaveAttribute("data-exact", "true");
-    await wh.getByTestId("pick-order-set-picked").click();
+    await expect(line).toHaveAttribute("data-exact", "true");
+    await expect(pickRow).toHaveAttribute("data-fulfilled", "true");
+    await expect(mark).toBeDisabled();
+    const box = wh.getByTestId(`pick-order-check-${g.first}`);
+    await box.click();
+    await expect(box).toHaveAttribute("data-state", "checked");
+    await expect(mark).toBeEnabled();
+    await expect(mark).toContainText("Picked");
+    await expect(wh.getByTestId("pick-order-set-count")).toHaveText("1");
+    const [marked] = await Promise.all([
+      wh.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentPicked`)),
+      mark.click(),
+    ]);
+    expect(marked.status()).toBe(200);
+    // Marked, it leaves the walk: its row reads Picked and left out, nothing is left to scan.
+    await expect(pickRow.getByTestId("custom-shipment-status-picked")).toBeVisible();
+    await expect(wh.getByTestId(`pick-order-left-out-${g.first}`)).toBeVisible();
+    await expect(wh.getByTestId("pick-scan-hint")).toHaveCount(0);
+    // Its page: picked, no Ambil any more, Serahkan offered.
+    await wh.goto(`/inventories/custom-shipments/${g.first}`);
     await expect(wh.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-picked")).toBeVisible();
-    await expect(wh.getByTestId("pick-scan-input")).toHaveCount(0);
+    await expect(wh.getByTestId("custom-shipment-pick-open")).toHaveCount(0);
     await expect(wh.getByTestId("custom-shipment-handover-open")).toBeVisible();
     await wh.close();
 
@@ -464,14 +515,23 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await wh.getByTestId("custom-shipment-handover-open").click();
     const dialog = wh.getByTestId("custom-shipment-handover");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("custom-shipment-handover-team-pays")).toHaveCount(0);
+    // Gudang bayar, said before the form (serahkan-names-the-parcel-and-who-pays — the alert that replaced the team-pays
+    // line): the freight is not paid yet, and what the warehouse pays is billed to the team; the cost field is drawn.
+    const pays = dialog.getByTestId("custom-shipment-handover-pay");
+    await expect(pays).toContainText("The freight is not paid yet");
+    await expect(pays).toContainText(`Any freight the warehouse pays is billed to ${g.sellerName} later.`);
 
-    // An empty cost is a cost not typed — the dialog will not hand over on it…
+    // An empty cost is a cost not typed. The SCREEN no longer holds the handover on it: the owner's
+    // the-handover-cost-is-optional-on-screen (custom_shipment_warehouse_decision.md, 2026-12-19) reads the field optional
+    // and sends an empty one as 0 — against the business rule's "an empty field refused", a conflict that decision
+    // records and the field's `handoverCost` mark says …
     await expect(dialog.getByTestId("custom-shipment-handover-cost")).toHaveValue("");
     await dialog.getByTestId("custom-shipment-handover-resi").fill(g.resi);
-    await expect(wh.getByTestId("confirm-action")).toBeDisabled();
-    // …and nor will the server: a Gudang bayar handover with no cost is refused, the parcel still picked.
+    await expect(wh.getByTestId("confirm-action")).toBeEnabled();
+    // …while the SERVER still refuses a Gudang bayar handover with no cost at all, the parcel still picked.
     await expect(api(wh, `${SVC}/CustomShipmentHandover`, { teamId: g.wh, id: g.first, resi: g.resi })).rejects.toThrow(/: 4\d\d /);
+    const still = (await api(wh, `${SVC}/CustomShipmentDetail`, { teamId: g.wh, id: g.first })).customShipment;
+    expect(still.status).toBe("CUSTOM_SHIPMENT_STATUS_PICKED");
 
     await dialog.getByTestId("custom-shipment-handover-cost").fill(String(COURIER));
     await expect(wh.getByTestId("confirm-action")).toBeEnabled();
@@ -490,9 +550,11 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(trail.locator('[data-testid^="custom-shipment-timeline-"][data-kind="created"]')).toHaveCount(1);
     const steps = trail.locator('[data-testid^="custom-shipment-timeline-"][data-kind="status"]');
     await expect(steps).toHaveCount(2);
-    await expect(steps.nth(0).locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-picked")).toBeVisible();
-    const handedOver = steps.nth(1);
+    // a-timeline-reads-newest-first: the trail opens newest first — the handover on top, the pick under it.
+    await expect(page.getByTestId("custom-shipment-timeline-sort")).toHaveAttribute("data-order", "newest");
+    const handedOver = steps.nth(0);
     await expect(handedOver.locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-handed_over")).toBeVisible();
+    await expect(steps.nth(1).locator('[data-testid$="-move"]').getByTestId("custom-shipment-status-picked")).toBeVisible();
     await expect(handedOver.locator('[data-testid$="-fact"]')).toHaveText([new RegExp(rp(COURIER).replace(".", "\\.")), new RegExp(g.resi)]);
     await expect(page.getByTestId("custom-shipment-timeline-awaiting")).toHaveCount(0);
   });

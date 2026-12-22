@@ -7,8 +7,9 @@ import { asRoot, call, login as tokenOf, signInAs, today } from "../shared/metri
 // when *withdraw capital*, run as ONE role, selling:owner (decision e2e-tests-one-role: who may do what is proven by the
 // Go tests): given 15 (Account 1 Rp 1.000.000 · withdraw Rp 1.500.000 — below zero, warned, never refused). One
 // test.describe for the given (its case in parentheses VERBATIM), one test.step("then: …") per then (acceptance_mark.py
-// matches the literal text); its then "warned before saving …" is not built, so it is its own test, a `test.fail`. A step
-// that is no then is named `regression: …`. account_wants_to_add_capital.spec.ts is the other direction of the dialog.
+// matches the literal text); its then "warned before saving …" is its own test (built in #477 — the dialog's
+// `capital-below-zero` line, the transfer dialog's twin), so its Account 1 never saves. A step that is no then is named
+// `regression: …`. account_wants_to_add_capital.spec.ts is the other direction of the dialog.
 // Seed words → data: Account 1 = this test's "E2E WDC BCA 15 sown <SUFFIX>" (bank BCA; "E2E WDC BCA 15w sown <SUFFIX>" in the warning's test).
 //
 // Removed, each proven by a cheaper test: the selling:admin and warehouse:owner tests of 15; given 12 (unittest) → FA
@@ -28,14 +29,16 @@ import { asRoot, call, login as tokenOf, signInAs, today } from "../shared/metri
 // Business rules (docs/business/financial_account/context_decision.md): capital-joins-the-types (Withdraw posts one
 // `capital` row, minus the amount typed); below-zero-is-warned-never-refused — a row that takes an account below zero
 // posts, and the account shows a warning while it stays there (its page and the Akun list). The capital dialog is to
-// warn BEFORE saving (as the transfer dialog's `transfer-below-zero` does) — ⚠ not built: that check is its `test.fail`.
+// warn BEFORE saving (as the transfer dialog's `transfer-below-zero` does) — built in #477: under the amount
+// `capital-after` reads the account after the act, and on Tarik Modal past zero `capital-below-zero` says so; Save stays
+// enabled (warned, never refused).
 //
 // THE WHEN, as the person does it: on the account's page (/financial-accounts/<id>), ⋯ (account-actions-<id>) → Add /
 // Withdraw Capital (account-capital-<id>) → the dialog (`capital`): Withdraw capital (`capital-out`), the amount
 // (`capital-amount`), the day the money moved (`capital-on`, today by default), Save (`capital-save`).
 //
 // GROUND (beforeAll, as root, through the API from the test runner): one selling team with the owner, and Account 1 at
-// Rp 1.000.000 twice — one for the save, one for the not-built warning (which never saves).
+// Rp 1.000.000 twice — one for the save, one for the warning (which never saves).
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-withdraw-capital-pass-1";
@@ -62,7 +65,7 @@ const rp = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(n).toLocaleString(
 
 const ground = {
   team: "",
-  // Account 1 for the save, and its twin for the not-built warning
+  // Account 1 for the save, and its twin for the warning
   bca: "",
   bcaWarn: "",
 };
@@ -213,10 +216,6 @@ test.describe(`selling:owner wants to record the owner's capital (${C15})`, () =
   });
 
   test(`selling:owner withdraw capital (${C15}) — the warning before saving`, async ({ page }) => {
-    test.fail(
-      true,
-      "🚧 not built — the capital dialog draws no below-zero warning before Save (the transfer dialog's `transfer-below-zero` has no capital twin); the then stays ⬜ untested",
-    );
     const account = ground.bcaWarn;
     const teamId = ground.team;
     const token = await tokenOf(username(SOWN.key), PASSWORD);
@@ -230,13 +229,18 @@ test.describe(`selling:owner wants to record the owner's capital (${C15})`, () =
     await expect(page.getByTestId("capital-save")).toBeEnabled();
 
     await test.step("then: warned before saving that Account 1 will be below zero", async () => {
-      // Whatever the warning is named (the transfer's twin, or any line saying so), it is in the dialog before Save.
-      const warning = dialog.getByTestId("capital-below-zero").or(dialog.getByText(/below zero/i)).first();
-      await expect(warning).toBeVisible({ timeout: 5_000 });
+      // The dialog's own line (the transfer's twin), under the amount, naming Account 1 — before Save.
+      const warning = dialog.getByTestId("capital-below-zero");
+      await expect(warning).toBeVisible();
       await expect(warning).toContainText(bcaName("15w"));
       // Warned, never refused: Save still enabled — and nothing posted before it is pressed.
       await expect(page.getByTestId("capital-save")).toBeEnabled();
       expect(await capitalsOf(token, teamId, account)).toHaveLength(0);
+    });
+    await test.step("regression: the dialog says what Account 1 holds after the act — −Rp 500.000", async () => {
+      const after = dialog.getByTestId("capital-after");
+      await expect(after).toContainText(bcaName("15w"));
+      await expect(after).toContainText(rp(BCA_1M - WITHDRAW));
     });
   });
 });

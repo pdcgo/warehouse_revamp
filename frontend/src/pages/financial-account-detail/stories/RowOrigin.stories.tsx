@@ -19,7 +19,7 @@ import { ACCOUNT_DETAIL_META, loaded } from "./kit";
 // hand* and who, a row a listener posted (a withdrawal from an imported settlement) says *automatic*, where from and who
 // (one-way-in-per-type, a-statement-row-says-how-it-came-where-from-and-who); and a row dated the day the money moved
 // says when it was recorded when that was another day (the-log-keeps-the-day-the-money-moved) — acceptance
-// financial_account/account.md 46 and 48. Every kind of row: Account/How it came.
+// financial_account/account.md 42 and 44. Every kind of row: Account/How it came.
 
 const meta = {
   title: "Pages/Every Team/Accounts/Detail/Row origin",
@@ -34,7 +34,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * account.md 46 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created by hand, a withdrawal
+ * account.md 42 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created by hand, a withdrawal
  * in Account 1 created from import settlement) → the transfer row says by hand, with who made it; the withdrawal row
  * says automatic — and, since a-statement-row-says-how-it-came-where-from-and-who, where from (*File import*) and who
  * imported it. BCA Operasional's rows 1422 (Ani's transfer to ShopeePay) and 1409 (Melati Official's withdrawal, from
@@ -76,7 +76,7 @@ const movedYesterday = create(FinancialAccountLogSchema, {
   createdAt: at(todayAt),
 });
 
-/** account.md 48 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created today, money moved yesterday) → the row dated yesterday, saying it was recorded today. */
+/** account.md 44 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created today, money moved yesterday) → the row dated yesterday, saying it was recorded today. */
 export const ARowMovedYesterdayRecordedToday: Story = {
   name: "account 44 · dated yesterday, recorded today",
   render: () => <AccountLogTable logs={[movedYesterday]} actorName={() => "Ani Rahayu"} describe={(text: string) => text} />,

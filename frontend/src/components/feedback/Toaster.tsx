@@ -25,10 +25,15 @@ export const toaster = createToaster({
 // (`update` is not wrapped: no screen updates a toast into an error.)
 const plainCreate = toaster.create;
 
+//
+// EVERY TOAST CAN BE CLOSED (a-toast-can-be-closed) — an ×, set here once too: a toast lies over the
+// screen's lower corner, on a phone over the list's last card, and nobody should wait it out. A call site that names
+// `closable` itself keeps its word; a loading toast has no × — it ends when its work does.
 toaster.create = (options) => {
   const traceId = claimShown(options.title, options.description);
+  const closable = options.closable ?? options.type !== "loading";
 
-  return plainCreate(traceId === undefined ? options : { ...options, meta: { ...options.meta, traceId } });
+  return plainCreate({ ...options, closable, ...(traceId === undefined ? {} : { meta: { ...options.meta, traceId } }) });
 };
 
 /** The code under an unexpected error's message: the trace id's first 8 characters; the copy is the whole id. */
@@ -66,7 +71,19 @@ export function Toaster() {
               )}
               {typeof toast.meta?.traceId === "string" && <TraceCode traceId={toast.meta.traceId} />}
             </Stack>
-            {toast.closable && <Toast.CloseTrigger />}
+            {/* ON A PHONE the × is a thumb's size, in the middle of the toast's right side — the corner's small one is a
+                pointer's. The negative margins keep its 44px from making a one-line toast taller. */}
+            {toast.closable && (
+              <Toast.CloseTrigger
+                position={{ mdDown: "static" }}
+                alignSelf={{ mdDown: "center" }}
+                flexShrink="0"
+                boxSize={{ mdDown: "11" }}
+                my={{ mdDown: "-3" }}
+                me={{ mdDown: "-4" }}
+                fontSize={{ mdDown: "2xl" }}
+              />
+            )}
           </Toast.Root>
         )}
       </ChakraToaster>

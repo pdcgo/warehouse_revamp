@@ -26,9 +26,13 @@ import { API_URL } from "../env";
 //  16 (7 ready at Rp 10.000) — selling cs · warehouse owner · admin · staff: no Correct Price on the screen they reach
 //     (the product page for cs, the batch page for the warehouse), and BatchRevalue under their token is
 //     permission_denied; then: cannot correct price — the price stays Rp 10.000
+//  20 (… · on the team's Batch list) — selling owner, on /products/batches (Produk ▸ Batch): the row's ⋯ › Correct Price,
+//     the same form as 13; then: unit cost Rp 11.000 — read back on that row (the-selling-team-has-a-batch-list)
+//  21 (… · on the team's batch page) — selling owner, on /products/batches/:id?product=: Correct Price in the heading;
+//     then: unit cost Rp 11.000 — the page's Info › unit cost (a-selling-teams-batch-has-its-own-page)
 //
 // The ground (root, once): a selling team S with an operational account, a shop and its return warehouse W; a person of
-// each sample role (and W's owner, who also reads 13's correction); one restock of four products × 7 at Rp 70.000
+// each sample role (and W's owner, who also reads 13's correction); one restock of six products × 7 at Rp 70.000
 // (Rp 10.000 each) accepted onto a rack of W — one batch per (given, role), so no correction can be read as another's.
 
 const PASSWORD = "e2e-batch-price-pass-1";
@@ -45,6 +49,8 @@ const C13 = "7 ready at Rp 10.000 · new price Rp 11.000 · reason";
 const C14 = "7 ready at Rp 10.000 · new price Rp 11.000 · no reason";
 const C15 = "batch with nothing left";
 const C16 = "7 ready at Rp 10.000";
+const C20 = "Product 1 7 ready at Rp 10.000 · new price Rp 11.000 · reason · on the team's Batch list";
+const C21 = "Product 1 7 ready at Rp 10.000 · new price Rp 11.000 · reason · on the team's batch page";
 
 const REASON = "Nota pemasok Rp 11.000 — salah ketik saat diterima";
 
@@ -146,6 +152,30 @@ async function historyPanel(page: Page): Promise<Locator> {
   return panel;
 }
 
+type Revalued = { priceUnitBefore?: number; priceUnitAfter?: number; valueChange?: number; units?: string };
+
+// The open form, filled as 13 fills it — Rp 11.000 and a reason, +Rp 7.000 for the 7 left — saved and confirmed;
+// BatchRevalue's answer, the form closed.
+async function saveCorrection(page: Page, form: Locator): Promise<Revalued> {
+  await expect(form.getByTestId("correct-price-current")).toHaveText("Rp 10.000");
+  await form.getByTestId("correct-price-new").pressSequentially("11000");
+  await form.getByTestId("correct-price-reason").fill(REASON);
+  await expect(form.getByTestId("correct-price-effect-delta")).toHaveText("+Rp 7.000");
+  await page.getByTestId("correct-price-save").click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Rp 10.000 → Rp 11.000 for the 7 pcs left");
+  await expect(confirm).toContainText("+Rp 7.000");
+  const answered: Promise<Response> = page.waitForResponse((res) =>
+    res.url().endsWith("/warehouse.inventory.v1.InventoryService/BatchRevalue"),
+  );
+  await confirm.getByTestId("confirm-action").click();
+  const res = await answered;
+  expect(res.status(), "BatchRevalue").toBe(200);
+  const answer = (await res.json()) as Revalued;
+  await expect(form).toBeHidden();
+  return answer;
+}
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   const page = await browser.newPage();
@@ -199,8 +229,8 @@ test.beforeAll(async ({ browser }) => {
   await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId: ground.seller, shopId: shop, userId: ROOT_USER_ID });
   const rack = String((await api(page, "inventory.v1.RackService/RackCreate", { teamId: ground.w, code: `bpr-${SUFFIX}` })).rack.id);
 
-  // One product per (given, role): 13/14/15 × owner, and 16 for the refused roles.
-  const slots = ["13own", "14own", "15own", "16"];
+  // One product per (given, role): 13/14/15/20/21 × owner, and 16 for the refused roles.
+  const slots = ["13own", "14own", "15own", "16", "20own", "21own"];
   const products: Record<string, { id: string; code: string; name: string }> = {};
   for (const s of slots) {
     const name = `Barang Batch Harga ${s} ${SUFFIX}`;
@@ -459,4 +489,90 @@ test.describe(`selling cs · warehouse all wants to correct a batch's price (${C
       });
     });
   }
+});
+
+test.describe(`selling:owner wants to correct a batch's price (${C20})`, () => {
+  test(`selling:owner correct batch price (${C20})`, async ({ page }) => {
+    await asUser(page, username("own"), ground.seller);
+    const batch = ground.batch[slot("20", "own")]!;
+
+    // The given: the team's Batch list (Produk ▸ Batch), Product 1's batch on its row — 7 ready at Rp 10.000.
+    await page.goto("/products/batches");
+    await expect(page.getByTestId("selling-batches-page")).toBeVisible();
+    const row = page.getByTestId(`selling-batches-row-${batch}`);
+    await expect(row).toBeVisible();
+    await expect(page.getByTestId(`selling-batches-ready-${batch}`)).toHaveText("7");
+    await expect(row).toContainText("Rp 10.000");
+    await expect(row).toContainText("Rp 70.000");
+
+    // WHEN — correct batch price: the row's ⋯ › Correct Price, the form filled and confirmed.
+    await page.getByTestId(`selling-batches-actions-${batch}`).click();
+    await page.getByTestId(`selling-batches-correct-${batch}`).click();
+    const form = page.getByTestId("correct-price-dialog");
+    await expect(form).toBeVisible();
+    const answer = await saveCorrection(page, form);
+
+    await test.step("then: unit cost Rp 11.000", async () => {
+      // On the list it was corrected from — the row's cost a pc, re-read without a reload.
+      await expect.soft(row).toContainText("Rp 11.000");
+      await expect.soft(row).not.toContainText("Rp 10.000");
+      expect.soft(answer.priceUnitBefore).toBe(10000);
+      expect.soft(answer.priceUnitAfter).toBe(11000);
+      expect.soft((await ownerBatch(page, "20", "own")).unitCost).toBe(11000);
+    });
+
+    await test.step("the row's ready value follows — Rp 77.000 for the 7 left", async () => {
+      await expect.soft(page.getByTestId(`selling-batches-ready-${batch}`)).toHaveText("7");
+      await expect.soft(row).toContainText("Rp 77.000");
+    });
+
+    await test.step("the product page's Batch row reads the same", async () => {
+      await page.goto(`/products/${ground.product[slot("20", "own")]}`);
+      const productRow = page.getByTestId(`pd-batch-row-${batch}`);
+      await expect.soft(productRow).toContainText("Rp 11.000");
+      await expect.soft(productRow).toContainText("Rp 77.000");
+    });
+  });
+});
+
+test.describe(`selling:owner wants to correct a batch's price (${C21})`, () => {
+  test(`selling:owner correct batch price (${C21})`, async ({ page }) => {
+    await asUser(page, username("own"), ground.seller);
+    const batch = ground.batch[slot("21", "own")]!;
+    const product = ground.product[slot("21", "own")]!;
+
+    // The given: the team's own page of Product 1's batch (its Batch row opens it) — 7 ready at Rp 10.000.
+    await page.goto(`/products/batches/${batch}?product=${product}`);
+    await expect(page.getByTestId("selling-batch-detail-page")).toBeVisible();
+    await expect(page.getByTestId("selling-batch-detail-ready")).toHaveText("7");
+    const unitCost = page.getByTestId("selling-batch-detail-unit-cost");
+    await expect(unitCost).toHaveText("Rp 10.000");
+    await expect(page.getByTestId("selling-batch-detail-ready-amount")).toHaveText("Rp 70.000");
+
+    // WHEN — correct batch price: Correct Price in the page's heading, the form filled and confirmed.
+    await page.getByTestId("selling-batch-detail-correct-price").click();
+    const form = page.getByTestId("correct-price-dialog");
+    await expect(form).toBeVisible();
+    const answer = await saveCorrection(page, form);
+
+    await test.step("then: unit cost Rp 11.000", async () => {
+      // On the page it was corrected from — Info's unit cost, re-read without a reload.
+      await expect.soft(unitCost).toHaveText("Rp 11.000");
+      expect.soft(answer.priceUnitBefore).toBe(10000);
+      expect.soft(answer.priceUnitAfter).toBe(11000);
+      expect.soft((await ownerBatch(page, "21", "own")).unitCost).toBe(11000);
+    });
+
+    await test.step("the page's Ready figure follows — Rp 77.000 for the 7 left", async () => {
+      await expect.soft(page.getByTestId("selling-batch-detail-ready")).toHaveText("7");
+      await expect.soft(page.getByTestId("selling-batch-detail-ready-amount")).toHaveText("Rp 77.000");
+    });
+
+    await test.step("the product page's Batch row reads the same", async () => {
+      await page.goto(`/products/${product}`);
+      const productRow = page.getByTestId(`pd-batch-row-${batch}`);
+      await expect.soft(productRow).toContainText("Rp 11.000");
+      await expect.soft(productRow).toContainText("Rp 77.000");
+    });
+  });
 });

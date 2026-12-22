@@ -10,16 +10,15 @@ import {
   Flex,
   Heading,
   Icon,
-  Separator,
   Spacer,
   Stack,
   Table,
   Tabs,
   Text,
-  useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, SquareCheck, X, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
+import { BulkBar as SharedBulkBar } from "../../components/chrome/BulkBar";
 
 import { rpcError } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
@@ -31,7 +30,7 @@ import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { PileSearchDialog } from "./components/PileSearchDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import { FilterChipSet, FilterChips } from "../../components/chrome/FilterChips";
 import { FilterGroup } from "../../components/chrome/FilterPanel";
 import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
@@ -70,7 +69,6 @@ import { ActorName, RootTeamBadge } from "../../components/entity/ActorName";
 import { NO_SHOPS, useShopsByIds, type ShopNames } from "../../features/shops/queries";
 import { useIsMobile, useIsWide } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover, formatUnixRelative } from "../../lib/datetime";
-import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
 import { allowsMove, bulkMoves, hasMove, isBack, moveIcon, stepLabelKey, stepOfStatus } from "./steps";
@@ -238,11 +236,13 @@ export function PickQueuePage() {
       setReprint(draft.reprint);
     });
 
-  const debouncedSearch = useDebounced(search.trim());
+  // Settled by the search box itself (SettledSearch, #500): a word is one read, and a key draws the box alone, never
+  // this page.
+  const settledSearch = search.trim();
   const filters: OrderFilters = useMemo(() => {
     const { fromUnix, toUnix } = resolveRange(range);
     return {
-      search: debouncedSearch,
+      search: settledSearch,
       shopId: 0n,
       fromUnix,
       toUnix,
@@ -252,7 +252,7 @@ export function PickQueuePage() {
       reprintLabel: reprint,
       tagIds,
     };
-  }, [debouncedSearch, range, sellerId, marketplace, courier, reprint, tagIds]);
+  }, [settledSearch, range, sellerId, marketplace, courier, reprint, tagIds]);
   const filterCount = [
     search.trim() !== "",
     !isAllDates(range),
@@ -598,9 +598,9 @@ export function PickQueuePage() {
         onClear={clearFilters}
       >
         {/* The search takes all the room the strip leaves (owner: *"search full"*, the-search-fills-the-strip). */}
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("orders.searchPlaceholder")}
           testId="warehouse-orders-search"
           fill
@@ -974,7 +974,7 @@ export function PickQueuePage() {
                 page={page}
                 onPageChange={setPage}
                 hasNext={query.isPlaceholderData ? undefined : page * pageSize < totalItems}
-                resetKey={[tab, debouncedSearch, JSON.stringify(range), sellerId, marketplace, courier, pageSize, tagIds.join(",")].join("|")}
+                resetKey={[tab, settledSearch, JSON.stringify(range), sellerId, marketplace, courier, pageSize, tagIds.join(",")].join("|")}
                 pageSize={pageSize}
                 pageSizeOptions={PAGE_SIZE_OPTIONS}
                 onPageSizeChange={(n) => {
@@ -1239,42 +1239,20 @@ function BulkBar({
   onClear: () => void;
 }) {
   const { t } = useTranslation();
-  const wide = useBreakpointValue({ base: false, xl: true }) ?? false;
   // Closing, the Change Step menu lets go of the focus — a confirm an item opens gives it back to the button (#246).
   const letGo = useClosingMenuLetsGoOfTheFocus();
-  const ticked = count > 0;
 
-  // WHAT IS PICKED — the instruction's title, or the count of the list's total.
-  const head = ticked ? (
-    <Flex align="center" gap="2" flexShrink="0">
-      <Badge colorPalette="primary" variant="subtle" data-testid="pick-queue-bulk-count">
-        {t("warehouseOrders.bulk.selected", { count })}
-      </Badge>
-      <Text textStyle="xs" color="fg.muted" whiteSpace="nowrap" data-testid="pick-queue-bulk-of">
-        {t("warehouseOrders.bulk.ofTotal", { count: total })}
-      </Text>
-    </Flex>
-  ) : (
-    <Flex align="center" gap="2" flexShrink="0">
-      <Icon as={SquareCheck} boxSize="4" color="fg.muted" />
-      <Text textStyle="sm" fontWeight="bold" data-testid="pick-queue-bulk-title">
-        {t("warehouseOrders.bulk.title")}
-      </Text>
-    </Flex>
-  );
-
-  // AT THE END — the way to let the ticks go; nothing while none is ticked (owner: *"0 dipilih tidak perlu"*,
-  // the-empty-bulk-bar-counts-nothing).
-  const end = ticked ? (
-    <Button variant="ghost" colorPalette="error" flexShrink="0" data-testid="pick-queue-bulk-clear" onClick={onClear}>
-      <Icon as={X} boxSize="4" />
-      {t("warehouseOrders.bulk.clear")}
-    </Button>
-  ) : null;
-
-  // WHAT TO DO — the instruction, or the actions that take one of the ticked orders.
-  const body = ticked ? (
-    <Flex align="center" gap="2" wrap="wrap">
+  // The card — its two states, the count, Batalkan Pilihan — is the shared one (components/chrome/BulkBar); what is
+  // the order list's own is its words and the actions that take one of the ticked orders.
+  return (
+    <SharedBulkBar
+      count={count}
+      of={t("warehouseOrders.bulk.ofTotal", { count: total })}
+      title={t("warehouseOrders.bulk.title")}
+      hint={t("warehouseOrders.bulk.hint")}
+      onClear={onClear}
+      testId="pick-queue-bulk"
+    >
       {mayWrite && movable > 0 && (
         <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
@@ -1325,47 +1303,7 @@ function BulkBar({
         <Icon as={Printer} boxSize="4" />
         {t("warehouseOrders.bulk.print")}
       </Button>
-
-    </Flex>
-  ) : (
-    <Text textStyle="xs" color="fg.muted" data-testid="pick-queue-bulk-hint">
-      {t("warehouseOrders.bulk.hint")}
-    </Text>
-  );
-
-  return (
-    <Box
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="l3"
-      px="4"
-      py="3"
-      data-testid="pick-queue-bulk-bar"
-      data-ticked={ticked ? "true" : undefined}
-    >
-      {wide ? (
-        // ONE LINE on a wide screen — 36px, whether a button is in it or not.
-        <Flex align="center" gap="4" minH="9">
-          {head}
-          {body}
-          <Spacer />
-          {end}
-        </Flex>
-      ) : (
-        // TWO ROWS split by a line — each 36px in both states, so the card keeps its height when the first row is ticked.
-        <Stack gap="3">
-          <Flex align="center" gap="2" minH="9">
-            {head}
-            <Spacer />
-            {end}
-          </Flex>
-          <Separator />
-          <Flex align="center" minH="9">
-            {body}
-          </Flex>
-        </Stack>
-      )}
-    </Box>
+    </SharedBulkBar>
   );
 }
 

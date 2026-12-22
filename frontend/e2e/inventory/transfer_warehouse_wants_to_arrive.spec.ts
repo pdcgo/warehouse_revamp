@@ -28,8 +28,9 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 //             the product's page On hand at B) and as S's owner reads it (Products under B's lens, Ready).
 //   16  then: status arrived — the lost transfer offers B only Set Arrived (its dialog says the box turned up after
 //             all); after it the page reads Arrived, the role's own WarehouseTransferDetail too.
-//       then: lost, then arrived, in transfer timeline — the trail's step Shipped → Lost by S's owner, and AFTER it (on
-//             the page and by id) the step Lost → Arrived by the role's person.
+//       then: lost, then arrived, in transfer timeline — the trail's step Shipped → Lost by S's owner, and AFTER it (by
+//             id; OVER it on the page, the trail reading newest first — a-timeline-reads-newest-first) the step
+//             Lost → Arrived by the role's person.
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-transfer-arrive-1";
@@ -224,6 +225,8 @@ async function arriveIt(page: Page, transfer: string, message: RegExp) {
   const dialog = page.getByRole("alertdialog", { name: `Set Arrived — Transfer #${transfer}` });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(message);
+  // Which box it is: the card names where it comes from (the-tandai-tiba-restock-info-is-drawn-as-the-picture).
+  await expect(dialog.getByTestId("transfer-arrive-info-other")).toHaveText(WH.a.name);
 
   const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferArrive`));
   await dialog.getByTestId("confirm-action").click();
@@ -299,7 +302,9 @@ test.describe(`${GIVEN} (${C15})`, () => {
       await expect(page.getByTestId(`transfer-action-accept-${g.t15}`)).toBeVisible();
 
       // THE WHEN — Set Arrived.
-      await arriveIt(page, g.t15, /The box is here/);
+      // the-tandai-tiba-dialog-shows-the-restock (the restock's Tandai Tiba, drawn for a transfer): the dialog names the box
+      // and what confirming does — it said "The box is here".
+      await arriveIt(page, g.t15, /The transfer will be marked as arrived/);
 
       await test.step("then: status arrived", async () => {
         await expect(page.getByTestId("transfer-detail-status")).toHaveText("Arrived");
@@ -363,7 +368,8 @@ test.describe(`${GIVEN} (${C16})`, () => {
         expect(arrived!.fromStatus).toBe(STATUS.lost);
         expect(BigInt(arrived!.id)).toBeGreaterThan(BigInt(lost!.id));
 
-        // On the page: the lost step by S's owner (with his reason), then — after it — the arrive by the role's person.
+        // On the page: the lost step by S's owner (with his reason), and the arrive after it by the role's person — drawn
+        // OVER it, the trail opening newest first (a-timeline-reads-newest-first).
         await openTransfer(page, g.t16, "Arrived");
         const lostStep = await stepShown(page, String(lost!.id), "Shipped", "Lost", SELLER_NAME);
         await expect(lostStep.getByTestId(`transfer-timeline-${lost!.id}-description`)).toHaveText(lostReason(r));
@@ -374,8 +380,10 @@ test.describe(`${GIVEN} (${C16})`, () => {
           .locator('[data-testid^="transfer-timeline-"][data-kind]')
           .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
         const at = (id: string) => order.indexOf(`transfer-timeline-${id}`);
-        expect(at(String(lost!.id)), JSON.stringify(order)).toBeGreaterThanOrEqual(0);
-        expect(at(String(arrived!.id)), JSON.stringify(order)).toBeGreaterThan(at(String(lost!.id)));
+        // a-timeline-reads-newest-first: the default order, the later step on top — the arrive above the lost.
+        await expect(page.getByTestId("transfer-detail-timeline-sort")).toHaveAttribute("data-order", "newest");
+        expect(at(String(arrived!.id)), JSON.stringify(order)).toBeGreaterThanOrEqual(0);
+        expect(at(String(lost!.id)), JSON.stringify(order)).toBeGreaterThan(at(String(arrived!.id)));
       });
     });
   }

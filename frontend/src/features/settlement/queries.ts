@@ -97,6 +97,9 @@ export function useOrderSettlements(args: {
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
         totalInitialTotal: res.totalInitialTotal,
         totalLastBalance: res.totalLastBalance,
+        // The create deductions' sum over the same accounts — the summary's Received leaves them out
+        // (an-order-carries-its-marketplace-deductions).
+        totalDeductionTotal: res.totalDeductionTotal,
         totalUnrecorded: Number(res.totalUnrecorded),
       };
     },

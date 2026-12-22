@@ -1,6 +1,6 @@
 # MetricData and MetricSearch — the four inventory metrics — performance audit
 
-**Verdict:** 🟡 — every read is **1 statement** (Transfer **2**: its movements, then in transit), no N+1, and a seller's or
+**Verdict:** 🟡 — every read is **1 statement** (Transfer too since #468 — **2** before: its movements, then in transit), no N+1, and a seller's or
 a warehouse's read of any metric is **1–22 ms** at a busy year. Three reads cross the 150 ms line, all for the same
 reason — they read most of a year of `inventory_stock_daily_changes` and that year (≈ 140 MB of heap) does not stay in
 this host's 128 MB of shared buffers:
@@ -17,6 +17,20 @@ are a read-cost-vs-write-path trade-off for the owner.
 **#85 (2026-11-19):** Restock widened before the accept (ordered, lost on the way, the courier's COD) is still ONE
 statement per read; same seed before → after within run-to-run noise, the root headline included — nothing added, no
 index, no rollup ([below](#restock-before-the-accept--85-2026-11-19)).
+
+**#468 (2026-12-18): the five metrics answered by the generated code** ([san_analytic](../../../../docs/technical/packages/san_analytic/context_decision.md#the-metrics-move-pilot-first-one-service-per-slice)). The hand-written read vs the move on one seed, VACUUM FULL before each run, two alternating rounds, best of each:
+
+| read | before → after |
+| --- | --- |
+| Transfer — now ONE statement (movements and in transit together, was 2) | warehouse by product 23.1 → 14.0 ms · seller by product 19.8 → 14.1 ms · seller 12 months 16.9 → 13.8 ms · root headline 341 → 341 ms |
+| a search by product — ranked in SQL now, not in Go (`rankKeys` gone) | Restock 22.7 → 12.9 ms · Returned stock 14.4 → 8.0 ms · Ready stock 7.6 → 3.9 ms · `TestPerf_RestockMetric`'s 52.2 → 29.0 ms |
+| all five in one MetricData — 5 statements (was 6) | seller by month 1045 → 715 ms · root headline 871 → 826 ms · seller by product 19.2 → 19.3 ms · warehouse 30 days 16.6 → 15.0 ms |
+| Ready stock by month over a year, a seller (finding 1) | 728 → 789 ms — the same statement, inside finding 1's spread (229–901 ms) |
+| Ready stock, a year by day / by week — the screen's first page (the last 20), new cases | 3.9 → 3.4 ms · 10.6 → 11.1 ms |
+| root headlines over a year (finding 2) | Restock 358.5 → 358.7 · Returned stock 333 → 329 · Ready stock 47 → 49 ms |
+| Lost stock (`TestPerf_LostMetric`) | every case within ±1 ms |
+
+⚠ **The gap the move found, fixed before the hand-off:** under the generated fill the query held every period of the window and `key IN` picked the asked ones, so Ready stock's changes were read from the window's START — a year by day's first page took **1.61 s** (by week **1.59 s**). The runtime now tells a query the asked keys (`san_metric.Asker`) and the read is bounded by the earliest ASKED period again. No mutant can see a lost bound (the figures stay right) — only these perf cases do. Findings 1 and 2 stay open; the verdict stays 🟡.
 
 **Measured:** 2026-11-12 · `inventory_service/inventory_v1/inventory_metric_{shared,restock,return,transfer,ready}.go`
 via `MetricSearch` / `MetricData` (`lost_metric_search.go`, `lost_metric_data.go` dispatch) · warm, 5 runs, medians, a
@@ -57,7 +71,7 @@ Gudang 5 is one warehouse of twenty, seller 100 one of thirty.
 | Ready stock | search — **root, by day, 365 days** | 1 | **302 ms** | 11 ms |
 
 MetricSearch ranks every key of the scope in Go (`rankKeys`): ≈ 9 000 product keys of a warehouse's year cost 7–10 ms
-there — under the 40 % line at these sizes, and bounded by the reader's own products × the window.
+there — under the 40 % line at these sizes, and bounded by the reader's own products × the window. Since #468 the ranking is SQL (the generated search over inventory's query), and those reads got faster (above).
 
 ---
 

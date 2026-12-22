@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
+import { drawn } from "../../../lib/drawnStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { DiscoverSuppliersPage } from "../index";
 import { SUPPLIER_DISCOVER_META, NUSANTARA, loaded, rows } from "./kit";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { supplierClient } from "../../../api/clients";
 
 // DISCOVER SUPPLIERS — the search — what it reads and what it does not — and the filters in the URL
 // (a-lists-filters-live-in-the-url). The page's stories are grouped by the part of the screen they are about
@@ -22,8 +26,7 @@ type Story = StoryObj<typeof meta>;
 const LINEN = supplierFixture("Linen House");
 
 async function search(canvas: ReturnType<typeof within>, term: string) {
-  await userEvent.clear(canvas.getByTestId("discover-suppliers-search"));
-  await userEvent.type(canvas.getByTestId("discover-suppliers-search"), term, { delay: 40 });
+  await fillIn(canvas.getByTestId("discover-suppliers-search"), term);
 }
 
 // The search reads the supplier, its address and contact, and its stores' names — on the server.
@@ -40,11 +43,11 @@ export const SearchByStoreOrAddress: Story = {
     // An address. The previous answer stays on screen while this one loads (HARD RULE 10) and it, too, is one
     // row — so wait for the row this search is about, not for the count.
     await search(canvas, "pulogadung");
-    await canvas.findByTestId(`discover-supplier-row-${NUSANTARA.id}`);
+    await drawn(canvasElement, `discover-supplier-row-${NUSANTARA.id}`);
     await waitFor(() => expect(rows(canvas)).toHaveLength(1));
 
     await search(canvas, "zzz");
-    await canvas.findByTestId("discover-suppliers-none-match");
+    await drawn(canvasElement, "discover-suppliers-none-match");
   },
 };
 
@@ -56,7 +59,7 @@ export const SearchDoesNotReachTheTeamName: Story = {
     const canvas = await loaded(canvasElement);
 
     await search(canvas, "anggrek");
-    await canvas.findByTestId("discover-suppliers-none-match");
+    await drawn(canvasElement, "discover-suppliers-none-match");
   },
 };
 
@@ -83,5 +86,21 @@ export const FiltersLiveInTheUrl: Story = {
     await userEvent.click(chips.getByRole("button", { name: "Shopee" }));
     await waitFor(() => expect(location).toHaveTextContent(`type=${Marketplace.SHOPEE}`));
     await expect(location).toHaveTextContent("q=linenhouse");
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "discover-suppliers-search",
+      strip: "discover-suppliers-filter",
+      word: "bati",
+      reads: [[supplierClient, "supplierList"]],
+    });
   },
 };

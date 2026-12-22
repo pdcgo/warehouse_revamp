@@ -37,6 +37,20 @@ export async function tabsDoNotOverlap(canvasElement: HTMLElement) {
 
 async function tabsInARowDoNotOverlap(row: HTMLElement) {
   const tabs = within(row).getAllByRole("tab");
+  // Pills on as many rows as they need (a warehouse's statuses): each whole, inside the screen, over no other.
+  if (getComputedStyle(row).flexWrap === "wrap") {
+    const boxes = tabs.map((tab) => tab.getBoundingClientRect());
+    for (const [i, tab] of tabs.entries()) {
+      await expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth);
+      await expect(boxes[i]!.right).toBeLessThanOrEqual(window.innerWidth);
+      const over = boxes.some(
+        (b, j) =>
+          j < i && b.left < boxes[i]!.right && boxes[i]!.left < b.right && b.top < boxes[i]!.bottom && boxes[i]!.top < b.bottom,
+      );
+      await expect(over).toBe(false);
+    }
+    return;
+  }
   const height = tabs[0]!.getBoundingClientRect().height;
 
   for (const tab of tabs) {

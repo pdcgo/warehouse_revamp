@@ -517,6 +517,7 @@ export const productService = {
     const categoryId = req.categoryId ?? 0n;
     const division = req.division ?? ProductDivision.UNSPECIFIED;
     productDiscoverCalls.push({
+      q: req.filter?.q ?? "",
       lock,
       includeLocked: req.includeLocked,
       limit: Number(req.page?.limit ?? 0),
@@ -1022,44 +1023,56 @@ export function ownerCostLayerList(req: { teamId: bigint; filter?: { productId?:
   return { ...paged("layer", layers, (l) => l.id, req.page), totalValue: layers.reduce((s, l) => s + l.amount, 0) };
 }
 
-/** OwnerBatchList — the product's deliveries, newest first, in the lens. */
+/**
+ * OwnerBatchList — the product's deliveries, newest first, in the lens. NO PRODUCT (0) is every product of the team's — the
+ * selling team's Batch list (the-selling-team-has-a-batch-list) — every figured product's batches, newest first.
+ */
 export function ownerBatchList(req: { teamId: bigint; filter?: { productId?: bigint; warehouseId?: bigint }; page?: PageReq }) {
-  const product = figured(req.filter?.productId ?? 0n);
-  const list = req.teamId === FIGURED_TEAM && product
-    ? batchesOf(product.id)
-        .filter(inLens(req.filter?.warehouseId))
-        .sort((a, b) => (a.acceptedAt > b.acceptedAt ? -1 : 1))
-        .map((b) => ({
-          id: b.id,
-          deliveryId: b.id,
-          receiptNo: `RST-${b.id}`,
-          productId: product.id,
-          productCode: product.productCode,
-          name: product.name,
-          supplierId: 0n,
-          unitCost: b.unitCost,
-          costKnown: true,
-          arrived: b.arrived,
-          broken: 0n,
-          used: b.arrived - b.ready,
-          ready: b.ready,
-          lost: 0n,
-          lineCost: Number(b.arrived) * b.unitCost,
-          readyValue: Number(b.ready) * b.unitCost,
-          expiresOnUnix: ownerBatchExpiry(b.id, b.acceptedAt),
-          createdAtUnix: b.acceptedAt - 3n * DAY,
-          acceptedAtUnix: b.acceptedAt,
-          createdBy: 61n,
-          acceptedBy: 64n,
-          origin: BatchOrigin.RESTOCK,
-          warehouseId: b.warehouseId,
-        }))
-    : [];
+  const productId = req.filter?.productId ?? 0n;
+  const products = req.teamId !== FIGURED_TEAM
+    ? []
+    : productId === 0n
+      ? liveProducts().filter((p) => p.teamId === FIGURED_TEAM)
+      : [figured(productId)].filter((p): p is ProductRow => p !== undefined);
+  const list = products
+    .flatMap((product) => batchesOf(product.id).map((b) => ({ product, b })))
+    .filter(({ b }) => inLens(req.filter?.warehouseId)(b))
+    // Newest first; one day's deliveries by the batch's own number, newest first, as the server orders them.
+    .sort((x, y) => (x.b.acceptedAt === y.b.acceptedAt ? (x.b.id > y.b.id ? -1 : 1) : x.b.acceptedAt > y.b.acceptedAt ? -1 : 1))
+    .map(({ product, b }) => ({
+      id: b.id,
+      deliveryId: b.id,
+      receiptNo: `RST-${b.id}`,
+      productId: product.id,
+      productCode: product.productCode,
+      name: product.name,
+      supplierId: 0n,
+      unitCost: b.unitCost,
+      costKnown: true,
+      arrived: b.arrived,
+      broken: 0n,
+      used: b.arrived - b.ready,
+      ready: b.ready,
+      lost: 0n,
+      lineCost: Number(b.arrived) * b.unitCost,
+      readyValue: Number(b.ready) * b.unitCost,
+      expiresOnUnix: ownerBatchExpiry(b.id, b.acceptedAt),
+      createdAtUnix: b.acceptedAt - 3n * DAY,
+      acceptedAtUnix: b.acceptedAt,
+      createdBy: 61n,
+      acceptedBy: 64n,
+      origin: BatchOrigin.RESTOCK,
+      warehouseId: b.warehouseId,
+    }));
   return { ...paged("batch", list, (b) => b.id, req.page), readyValueTotal: list.reduce((s, b) => s + b.readyValue, 0) };
 }
 
 /** OwnerStockHistory — each batch's receipt and what was picked from it since, newest first, a running balance. */
-export function ownerStockHistory(req: { teamId: bigint; filter?: { productId?: bigint; warehouseId?: bigint }; page?: PageReq }) {
+export function ownerStockHistory(req: {
+  teamId: bigint;
+  filter?: { productId?: bigint; warehouseId?: bigint; kind?: MovementKind; fromUnix?: bigint; toUnix?: bigint };
+  page?: PageReq;
+}) {
   const product = figured(req.filter?.productId ?? 0n);
   if (req.teamId !== FIGURED_TEAM || !product) return paged("movement", [], (m: { id: bigint }) => m.id, req.page);
 
@@ -1142,6 +1155,10 @@ export function ownerStockHistory(req: { teamId: bigint; filter?: { productId?: 
         recipient: e.recipient ?? "",
       };
     })
+    // The kind and the window narrow the rows as the server's do — each row's balance still the running one.
+    .filter((m) => !req.filter?.kind || m.kind === req.filter.kind)
+    .filter((m) => !req.filter?.fromUnix || m.createdAtUnix >= req.filter.fromUnix)
+    .filter((m) => !req.filter?.toUnix || m.createdAtUnix <= req.filter.toUnix)
     .reverse();
   return paged("movement", movements, (m) => m.id, req.page);
 }

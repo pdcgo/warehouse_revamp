@@ -53,10 +53,23 @@ import { TrackingLink, useTrackingHref } from "../shipment/CourierTrackingLink";
 // whole empty cell needs a mark or the column reads as broken; a missing half-cell is silence. A
 // column of dashes down twenty rows is what trains people to stop reading a field.
 
-/** A quiet second line under a cell's headline. `title` is the whole line, for when the clamp cuts it. */
-function Under({ children, testId, title }: { children: ReactNode; testId?: string; title?: string }) {
+/**
+ * A quiet second line under a cell's headline. `title` is the whole line, for when the clamp cuts it. `lines`: how many
+ * rows it may take before the clamp — 1, or 2 for a line written as two rows (#498's *Dibayar pembeli* / amount).
+ */
+function Under({
+  children,
+  testId,
+  title,
+  lines = 1,
+}: {
+  children: ReactNode;
+  testId?: string;
+  title?: string;
+  lines?: 1 | 2;
+}) {
   return (
-    <Text fontSize="xs" color="fg.muted" lineClamp={1} data-testid={testId} title={title}>
+    <Text fontSize="xs" color="fg.muted" lineClamp={lines} data-testid={testId} title={title}>
       {children}
     </Text>
   );
@@ -324,27 +337,36 @@ export function SpendCell({ goodsCost, fees }: { goodsCost: number; fees: number
  * not a sale of nothing; a `goods_cost` of 0 is unknown rather than free; a `null` fee was never priced — any one
  * missing and the margin refuses. A full-price order with no recorded platform payment would otherwise read
  * as −100%. The strip's census leaves out exactly the same orders (`OrderStatusCount.margin_unknown`).
+ *
+ * ⚠ THE FIGURE IS THE ORDER'S HARGA JUAL (`orderSale`, harga-jual-is-the-subtotal-when-the-order-has-its-deductions):
+ * the marketplace's subtotal when the order carries its breakdown, else what the buyer paid — the figure the list's
+ * header sums and its Harga jual sort orders by on the server. For such an order what the buyer paid is a smaller muted
+ * line under the margin, *Dibayar pembeli* (`buyerPaid`); an order without one draws exactly the two lines it always did.
  */
 export function MpTotalCell({
-  platformTotal,
+  sale,
+  buyerPaid,
   goodsCost,
   fees,
 }: {
-  /** A double since selling 00041, frozen exact at placement. 0 = not recorded. */
-  platformTotal: number;
+  /** The order's Harga jual — `orderSale(order)`. A double, frozen exact at placement. 0 = not recorded. */
+  sale: number;
+  /** What the buyer paid — `orderBuyerPaid(order)`: only for an order carrying its breakdown, else `undefined`. */
+  buyerPaid?: number;
   goodsCost: number;
   /** The order's frozen fee, or `null` when it was never priced — then there is no total beli to take a margin from. */
   fees: number | null;
 }) {
+  const { t } = useTranslation();
   const spend = orderSpend(goodsCost, fees ?? 0, goodsCost > 0 && fees !== null);
-  const margin = orderMargin(platformTotal, spend);
-  const pct = formatMarginPct(orderMarginPct(platformTotal, spend));
+  const margin = orderMargin(sale, spend);
+  const pct = formatMarginPct(orderMarginPct(sale, spend));
 
   return (
     <Stack gap="0.5" minW="0" align="end">
-      {platformTotal > 0 ? (
+      {sale > 0 ? (
         <Text whiteSpace="nowrap" data-testid="order-total-mp">
-          {formatRupiah(platformTotal)}
+          {formatRupiah(sale)}
         </Text>
       ) : (
         <Nothing testId="order-total-mp-none" />
@@ -354,6 +376,20 @@ export function MpTotalCell({
         <Under testId="order-margin">
           {formatRupiah(margin)}
           {pct !== null && ` · ${pct}`}
+        </Under>
+      )}
+
+      {/* Under the margin, as TWO rows — *Dibayar pembeli* / *Rp 105.000*, each whole. As one row it widened the column
+          (at 1181 that cut the Toko and *oleh …* cells of every row); as a wrapping row it was cut on a phone, where the
+          column is as narrow as its widest figure. Each row is no wider than the margin line above it. */}
+      {buyerPaid !== undefined && (
+        <Under testId="order-buyer-paid" lines={2}>
+          <Box as="span" display="block" whiteSpace="nowrap">
+            {t("orders.buyerPaid")}
+          </Box>
+          <Box as="span" display="block" whiteSpace="nowrap">
+            {formatRupiah(buyerPaid)}
+          </Box>
         </Under>
       )}
     </Stack>

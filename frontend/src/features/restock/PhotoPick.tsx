@@ -22,6 +22,10 @@ import type { DoorPhoto } from "./doorPhoto";
 // and the photo goes back to what it was. WITHOUT `uploadTo` the file is only shown, never uploaded: an upload nothing
 // points at is a file nobody can find again.
 //
+// `box` — A BOX ACROSS THE FORM, the whole box the button (the courier's slip, the-cod-form-is-drawn-after-the-mock): the
+// camera and *Tambah Foto* in it while empty; the photo, its name, ✕ and Ganti in it once picked. Without it, the small
+// button beside the photo it always was (the broken units).
+//
 // A photo the restock ALREADY keeps (no file here — the slip noted at Tiba, as Terima opens with it) is shown from its
 // signed link, named as kept; it is replaced or removed like any other.
 //
@@ -35,6 +39,7 @@ export function PhotoPick({
   crop,
   alt,
   mark,
+  box = false,
   testId,
 }: {
   value: DoorPhoto | null;
@@ -50,6 +55,8 @@ export function PhotoPick({
   /** What the picture shows — said to a screen reader. */
   alt: string;
   mark?: ReactNode;
+  /** A box across the form, the whole box the button while empty — see above. */
+  box?: boolean;
   /**
    * `<testId>-pick`, `<testId>-input`, `<testId>-shown` (its `data-state`: `kept`, `uploading` or `shown`),
    * `<testId>-remove`, `<testId>-crop`.
@@ -105,8 +112,19 @@ export function PhotoPick({
 
   const [cropping, setCropping] = useState(false);
 
+  // The empty box IS the picker's button.
+  const wholeBox = box && !value;
+
   return (
-    <Flex gap="2" align="center" wrap="wrap" data-testid={testId}>
+    <Flex
+      gap="2"
+      align="center"
+      wrap="wrap"
+      w={box ? "full" : undefined}
+      // Once picked, the box frames the photo and its buttons.
+      {...(box && value ? { borderWidth: "1px", borderColor: "border", rounded: "control", p: "3" } : {})}
+      data-testid={testId}
+    >
       {/* On a line of its own, so the name and the buttons keep their width on a phone. */}
       {bigPreview && (
         <Flex flexBasis="full">
@@ -179,14 +197,30 @@ export function PhotoPick({
           const picked = details.acceptedFiles[0];
           if (picked) pick(picked);
         }}
-        w="auto"
+        w={wholeBox ? "full" : "auto"}
       >
         <FileUpload.HiddenInput data-testid={`${testId}-input`} />
         <FileUpload.Trigger asChild>
-          <Button size="xs" variant="outline" loading={uploading} data-testid={`${testId}-pick`}>
-            <Icon as={Camera} boxSize="4" />
-            {value ? t("restock.photo.replace") : t("restock.photo.add")}
-          </Button>
+          {wholeBox ? (
+            <Button
+              variant="outline"
+              w="full"
+              h="auto"
+              py="3"
+              justifyContent="flex-start"
+              fontWeight="bold"
+              loading={uploading}
+              data-testid={`${testId}-pick`}
+            >
+              <Icon as={Camera} boxSize="4" />
+              {t("restock.photo.add")}
+            </Button>
+          ) : (
+            <Button size="xs" variant="outline" loading={uploading} data-testid={`${testId}-pick`}>
+              <Icon as={Camera} boxSize="4" />
+              {value ? t("restock.photo.replace") : t("restock.photo.add")}
+            </Button>
+          )}
         </FileUpload.Trigger>
       </FileUpload.Root>
 

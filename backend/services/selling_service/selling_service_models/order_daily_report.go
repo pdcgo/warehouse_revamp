@@ -33,8 +33,9 @@ func (OrderDailyReport) TableName() string {
 	return "order_daily_reports"
 }
 
-// OrderMetricColumns is what a report row counts, and what a grouped read sums: orders, Σ `total_cost`, Σ
-// `platform_total` (a-total-is-the-total-cost).
+// OrderMetricColumns is what a report row counts, and what a grouped read sums: orders, Σ `total_cost`, Σ each order's
+// Harga jual — its income breakdown's `sub_total` where it carries one, else `platform_total` (Order.Sale;
+// harga-jual-is-the-subtotal-when-the-order-has-its-deductions, a-total-is-the-total-cost).
 type OrderMetricColumns struct {
 	OrderCount int64
 	Total      float64

@@ -77,7 +77,7 @@ export const RefusesACodeOfAnotherShape: Story = {
   play: async ({ canvasElement }) => {
     const field = await editCodeOf(canvasElement, sicepat!.code);
     await userEvent.clear(field);
-    await userEvent.type(field, "SICEPAT-REG", { delay: 20 });
+    await userEvent.type(field, "SICEPAT-REG", { delay: null });
 
     await expect(field).toHaveValue("sicepat-reg");
     await expect(await screen.findByTestId("shipment-channel-biteship-code-error")).toHaveTextContent(
@@ -86,7 +86,7 @@ export const RefusesACodeOfAnotherShape: Story = {
     await expect(screen.getByTestId("shipment-channel-save")).toBeDisabled();
 
     await userEvent.clear(field);
-    await userEvent.type(field, "sicepat", { delay: 20 });
+    await userEvent.type(field, "sicepat", { delay: null });
     await waitFor(() => expect(screen.queryByTestId("shipment-channel-biteship-code-error")).toBeNull());
     await expect(screen.getByTestId("shipment-channel-save")).toBeEnabled();
   },

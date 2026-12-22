@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+// The generator's main case: two metrics of one service — a rate ranked above a minimum sample, an optional field, a
+// field that cannot be sorted, a string that is no figure, an enum-keyed id group, and the request's `rows_group`.
+package shop.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "example.com/gen/shop/v1;shopv1";
+
+service ShopAnalyticService {
+  rpc MetricSearch(MetricSearchRequest) returns (MetricSearchResponse);
+  rpc MetricData(MetricDataRequest) returns (MetricDataResponse);
+}
+
+// A service without the metric RPCs gets nothing.
+service ShopMaintenanceService {
+  rpc Refold(MetricSearchRequest) returns (MetricSearchResponse);
+}
+
+message SaleMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/sales"
+    supported_filters: [
+      FILTER_TYPE_DATE_RANGE,
+      FILTER_TYPE_SHOP,
+      FILTER_TYPE_TEAM
+    ]
+    required_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_SHOP,
+      GROUP_TYPE_CHANGE_TYPE,
+      GROUP_TYPE_DAILY,
+      GROUP_TYPE_WEEKLY
+    ]
+  };
+
+  int64 orders = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  double sales = 2 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  optional double take_rate = 3 [
+    (warehouse.analytic_base.v1.metric_sort) = {
+      can_sort: true
+      rank_min_sample: 1000
+      rank_sample_field: "sales"
+    },
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
+  ];
+  uint32 returns = 4 [(warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY];
+  string note = 5;
+}
+
+message SaleMetricByID {
+  map<uint64, SaleMetric> items = 1;
+}
+
+message SaleMetricByDay {
+  map<string, SaleMetric> items = 1;
+}
+
+message VisitMetric {
+  option (warehouse.analytic_base.v1.metric) = {
+    metric_id: "metrics/visits"
+    supported_filters: [FILTER_TYPE_DATE_RANGE]
+    required_filters: [FILTER_TYPE_DATE_RANGE]
+    supported_group_by: [
+      GROUP_TYPE_SUMMARY,
+      GROUP_TYPE_DAILY
+    ]
+  };
+
+  // Ranked above a minimum of a column the query carries, which is no field.
+  double bounce_rate = 1 [
+    (warehouse.analytic_base.v1.metric_sort) = {
+      can_sort: true
+      rank_min_sample: 50
+      rank_sample_field: "visits"
+    },
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
+  ];
+}
+
+message VisitMetricByDay {
+  map<string, VisitMetric> items = 1;
+}
+
+message MetricSearchRequest {
+  uint64 team_id = 1;
+  warehouse.analytic_base.v1.GroupType group_by = 2;
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3;
+  warehouse.analytic_base.v1.MetricSort sort = 4;
+  warehouse.analytic_base.v1.PaginationFilter page = 5;
+}
+
+message MetricSearchResponse {
+  warehouse.analytic_base.v1.MetricKeys keys = 1;
+  bool has_next = 2;
+}
+
+message MetricDataRequest {
+  uint64 team_id = 1;
+  warehouse.analytic_base.v1.GroupType group_by = 2;
+  repeated warehouse.analytic_base.v1.FilterItem filters = 3;
+  warehouse.analytic_base.v1.MetricKeys keys = 4;
+  repeated string metric_ids = 5;
+  warehouse.analytic_base.v1.GroupType rows_group = 6;
+}
+
+message MetricData {
+  oneof m {
+    SaleMetricByID sales_by_id = 1;
+    SaleMetricByDay sales_by_day = 2;
+    SaleMetric sales_summary = 3;
+    VisitMetricByDay visits_by_day = 4;
+    VisitMetric visits_summary = 5;
+  }
+}
+
+message MetricDataResponse {
+  repeated MetricData metric_datas = 1;
+  int64 as_of_unix = 2;
+}

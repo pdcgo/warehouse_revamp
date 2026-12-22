@@ -267,24 +267,25 @@ async function recount(page: Page, b: Ground, counted: number, note: string): Pr
   return json;
 }
 
-// The product page's On hand and rack A's Placement row (its on-hand cell), as the role sees them.
+// The product page's On hand and rack A's row in its Racks section (its on-hand cell), as the role sees them (#446: one page of sections, no tab to open).
 async function shownOnPage(page: Page, b: Ground, n: number) {
   await page.goto(`/inventories/products/${b.product.id}`);
   await expect(page.getByTestId("warehouse-product-onhand")).toHaveText(String(n));
-  await page.getByTestId("wp-tab-placement").click();
   const row = page.getByTestId("wp-placement-table").locator("tbody tr").filter({ hasText: b.rack.code });
   await expect(row.locator("td").nth(1)).toHaveText(String(n));
 }
 
-// Rack A's row on the product's Placement tab: its Last opname cell (Place · On hand · Last out · Last in · Last opname).
+// Rack A's row in the product page's Racks section: its Last opname cell (Place · On hand · Last out · Last in · Last
+// opname) — since #446 the last count as its badge (LastCountBadge): the SHORT day, the full date its hover (title),
+// "Never" while never counted (data-state never · fresh · overdue).
 async function lastOpnameCell(page: Page, b: Ground) {
   await page.goto(`/inventories/products/${b.product.id}`);
   await expect(page.getByTestId("warehouse-product-page")).toBeVisible();
-  await page.getByTestId("wp-tab-placement").click();
   const row = page.getByTestId("wp-placement-table").locator("tbody tr").filter({ hasText: b.rack.code });
   await expect(row).toHaveCount(1);
 
-  return row.locator("td").nth(4);
+  // the badge itself (wp-placement-opname-<rackId>) — its text is the cell's, and it carries the hover and the state
+  return row.locator("td").nth(4).getByTestId(/^wp-placement-opname-\d+$/);
 }
 
 const RP = (n: number) => new RegExp(`^Rp\\s?${n.toLocaleString("id-ID").replace(/\./g, "\\.")}$`);
@@ -338,9 +339,10 @@ test.describe(`${GIVEN} (${CASE[1]})`, () => {
       // GIVEN — never counted: no stock-take of X here yet
       await signInAs(page, b.user, PASSWORD, b.warehouse);
       const cellBefore = await lastOpnameCell(page, b);
-      await expect(cellBefore).toHaveText("—");
-      await page.getByTestId("wp-tab-info").click();
+      await expect(cellBefore).toHaveText("Never");
+      await expect(cellBefore).toHaveAttribute("data-state", "never");
       await expect(page.getByTestId("warehouse-product-last-opname")).toHaveText("Never counted");
+      await expect(page.getByTestId("warehouse-product-last-opname-full")).toHaveText("Never counted");
 
       const done = await recount(page, b, COUNTED[1], `cocok, dihitung ulang ${r.key}${SUFFIX}`);
 
@@ -366,14 +368,34 @@ test.describe(`${GIVEN} (${CASE[1]})`, () => {
             timeZone: "Asia/Jakarta",
           }),
         );
+        // … and today's SHORT day as a table cell writes it (lib/datetime formatUnixDateShort: "14 Dec" — the year only past
+        // six months): the badge on rack A's row and the Last counted figure read it, the full date their hover (#446)
+        const todayShort = await page.evaluate(() => {
+          const p = Object.fromEntries(
+            new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "Asia/Jakarta",
+            })
+              .formatToParts(new Date())
+              .map((x) => [x.type, x.value]),
+          );
+          return `${p.day} ${p.month}`;
+        });
         await expect(async () => {
           const cell = await lastOpnameCell(page, b);
-          await expect(cell).toHaveText(todayShown, { timeout: 3_000 });
+          await expect(cell).toHaveText(todayShort, { timeout: 3_000 });
+          await expect(cell).toHaveAttribute("title", todayShown, { timeout: 3_000 });
+          await expect(cell).toHaveAttribute("data-state", "fresh", { timeout: 3_000 });
         }).toPass({ timeout: 20_000 });
-        // the Info tile names the stock-take too (#226): Jakarta's date and time in the detail page's full form
-        // (formatRfc3339DateTime) — today's date as the app writes it, and never the raw UTC RFC3339 stamp
-        await page.getByTestId("wp-tab-info").click();
-        const tile = page.getByTestId("warehouse-product-last-opname");
+        const figure = page.getByTestId("warehouse-product-last-opname");
+        await expect(figure).toHaveText(todayShort);
+        await expect(figure).toHaveAttribute("data-state", "fresh");
+        await expect(page.getByTestId("wp-figure-counted")).toContainText("today");
+        // the Info section names the stock-take in full (#226 → #446's warehouse-product-last-opname-full): Jakarta's
+        // date and time in the detail page's full form — today's date as the app writes it, never the raw UTC RFC3339 stamp
+        const tile = page.getByTestId("warehouse-product-last-opname-full");
         await expect(tile).not.toHaveText("Never counted");
         await expect(tile).toContainText(todayShown);
         await expect(tile).not.toHaveText(/\dT\d/);

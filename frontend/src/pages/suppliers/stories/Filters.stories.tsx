@@ -9,6 +9,8 @@ import { supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { supplierGoodsCalls, supplierListBandCalls } from "../../../../.storybook/supplierGoodsStub";
 import { SuppliersPage } from "../index";
 import { SUPPLIERS_META, BANYAK, SUMBER, loaded, rowIds } from "./kit";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { supplierClient } from "../../../api/clients";
 
 // SUPPLIERS — the search, the store type and the warehouse in the filter strip, and the filters in the URL
 // (a-lists-filters-live-in-the-url). The page's stories are grouped by the part of the screen they are about
@@ -169,5 +171,21 @@ export const TheWarehouseStaysInTheUrl: Story = {
     const warehouse = canvas.getByTestId("supplier-warehouse-filter");
     await expect(await within(warehouse).findByTestId("team-select-selected")).toHaveTextContent(/^Gudang Pusat$/);
     await expect(canvas.getByTestId("suppliers-filter-clear")).toBeVisible();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "supplier-search",
+      strip: "suppliers-filter",
+      word: "bany",
+      reads: [[supplierClient, "supplierList"]],
+    });
   },
 };

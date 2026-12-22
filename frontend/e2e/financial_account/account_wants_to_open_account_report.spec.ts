@@ -29,7 +29,8 @@ import {
 // selling:owner wants to know what moved the money — the e2e tests of docs/acceptances/financial_account/report.md,
 // section *open*: test ids 1 and 7, each when *open menu Accounts ▸ Account Report* — the side menu's Accounts group,
 // then its Account Report item (never the address typed in). Test 1 also walks, as its own steps, the lower thens of
-// the same when and case: 2 (frontend) and 3–4 (unittest).
+// the same when and case: 2 (frontend) and 3 (unittest); 4's two cards are read as `regression:` steps, since its thens
+// count the given's own 5-account seed (#476) and this ground holds 2.
 //
 // One role (docs/acceptances/guide.md *e2e-tests-one-role*): each test runs as selling:owner only. Removed, and where
 // each is proven now (FA = backend/services/financial_account_service/financial_account_v1/report_acceptance_test.go,
@@ -73,9 +74,11 @@ const G1 = {
   thenNet: "then: net change, with its share of the opening balance",
   // 2 (frontend).
   thenClosing: "then: closing balance, said to be opening balance + net change",
-  // 4 (unittest).
-  thenAccount: "then: account card: Account 1 , biggest of 2 accounts",
-  thenProvider: "then: provider card: BCA, biggest of 2 providers",
+  // 4 (unittest) — its thens read *biggest of 5 accounts* / *biggest of 4 providers* on the given's own 5-account seed
+  // since #476, proven in Go (TestReportAcceptance_4_AccountAndProviderCards). Here the two cards are read on THIS
+  // ground (2 accounts, 2 providers), so they are regression steps, not the given's thens.
+  regAccount: "regression: account card: Account 1, biggest of this ground's 2 accounts",
+  regProvider: "regression: provider card: BCA, biggest of this ground's 2 providers",
   // 2.
   thenRows: "then: one row per day with its closing balance, quiet days included, newest first",
   // 3.
@@ -241,14 +244,14 @@ test.describe(`selling:owner ${WANTS} (${G1.case})`, () => {
       expect.soft(OPEN + NET).toBe(CLOSE);
     });
 
-    await test.step(G1.thenAccount, async () => {
+    await test.step(G1.regAccount, async () => {
       const card = page.getByTestId("account-report-by-account");
       await expect.soft(card).toContainText(accountName("bca", G1_TAG));
       await expect.soft(page.getByTestId("account-report-by-account-value")).toHaveText(signed(BCA_CHANGE));
       await expect.soft(page.getByTestId("account-report-by-account-note")).toHaveText("Biggest of 2 accounts");
     });
 
-    await test.step(G1.thenProvider, async () => {
+    await test.step(G1.regProvider, async () => {
       const card = page.getByTestId("account-report-by-provider");
       await expect.soft(card).toContainText("BCA");
       await expect.soft(card).not.toContainText("ShopeePay");

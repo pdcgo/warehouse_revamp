@@ -203,7 +203,7 @@ const customConfig = defineConfig({
     // Cast to any: Chakra's generic recipe types only type `colorPalette` in defaultVariants
     // (they can't infer per-recipe variant keys from a partial override). The runtime merge
     // into the base recipe is unaffected.
-    // ── MOTION: SMALL, QUICK, THE SAME EVERYWHERE (owner: *"animasi juga atau transisi, sekarang terlihat flat"*,
+    // ── MOTION: SMALL, QUICK, THE SAME EVERYWHERE (owner,
     // `motion-is-small-quick-and-shared`) — pure CSS through Chakra, no animation library. Four named styles:
     //
     //   enter   a page arriving — a fade and an 8px rise, 180ms
@@ -211,10 +211,10 @@ const customConfig = defineConfig({
     //           alone, so the same spot does not hop
     //   appear  a small control arriving — a filter's ×, Hapus Filter — a fade in the hover beat, 120ms
     //   pop     a count that changed — the phone's Filter button — a little overshoot, so a pick in the sheet is felt
-    //           (owner: *"ada saran untuk animasi di filter?"*, `a-filter-answers-as-it-changes`)
+    //           (owner, `a-filter-answers-as-it-changes`)
     //
     // And ONE THAT LOOPS: `pulse-ring`, a round ground's ring swelling out and fading, over and over — something
-    // LISTENING, the pick page's scanner (owner: *"iconnya ada bg dengan bg animasi pulse"*,
+    // LISTENING, the pick page's scanner (owner,
     // `the-scan-hint-pulses-under-the-products-line`). Like a spinner it never stops on its own, so it is for a state
     // that lasts, never for a change; a device that asks for less motion stops it with the rest (globalCss).
     //
@@ -272,8 +272,8 @@ const customConfig = defineConfig({
         "0%": { scale: "1", opacity: "0.5" },
         "80%, 100%": { scale: "1.9", opacity: "0" },
       },
-      // A section a nav click landed on — a soft tint of the main tone comes up and fades, once; no ring (owner: *"ga perlu
-      // border, jangan terlalu mencolok"*, a-nav-jump-blinks-where-it-lands).
+      // A section a nav click landed on — a soft tint of the main tone comes up and fades, once; no ring (owner,
+      // a-nav-jump-blinks-where-it-lands).
       "section-flash": {
         "0%": { background: "transparent" },
         "25%": { background: "var(--chakra-colors-brand-subtle)" },
@@ -292,12 +292,29 @@ const customConfig = defineConfig({
     //
     // A layerStyle rather than a prop each time: the next scrolling list in a dialog should be able to
     // say `layerStyle="scrollList"` and inherit the decision instead of copying two numbers.
+    //
+    // ── A PHONE'S PAGE, READ AT ARM'S LENGTH (a-phones-text-is-a-size-up) ──────────────────────────
+    //
+    // Put on a page's root on a phone: what is 12px elsewhere — a SKU, a date, a helper line — is 13px, and everything
+    // else 14px, a name or a value that names no size of its own (the browser's 16) included. It moves those steps of the
+    // scale for everything inside, so the shared badges, dates, SKUs and labels follow without a size prop each. 14 for
+    // the small and 16 for the names were tried first and read too big.
+    //
+    // ⚠ What is drawn in a portal (a sheet, a dialog, a popover) is outside the page's box and keeps its own sizes.
     layerStyles: {
       scrollList: {
         value: {
           overflowY: "auto",
           pe: "2",
           scrollbarGutter: "stable",
+        },
+      },
+      phoneText: {
+        value: {
+          fontSize: "md",
+          "--chakra-font-sizes-2xs": "0.6875rem",
+          "--chakra-font-sizes-xs": "0.8125rem",
+          "--chakra-font-sizes-md": "0.875rem",
         },
       },
     },
@@ -327,7 +344,7 @@ const customConfig = defineConfig({
           size: {
             // A SECTION inside a card — "Customer", "Delivery address".
             sm: { fontSize: "0.9375rem", lineHeight: "1.35", fontWeight: "700" }, // 15px
-            // EVERY TITLE ON A PHONE IS 20px (owner, a restock's title row: *"judul kebesaran di mobile"*, then *"20?"* —
+            // EVERY TITLE ON A PHONE IS 20px (owner, a restock's title row —
             // for every page title, `every-phone-title-is-20px`). Below `md` (the phone shell, shell.ts) `md` and `lg` are
             // one size, so a page's title and its sticky bar's never differ; still above an 18px card title.
             //
@@ -456,10 +473,9 @@ const customConfig = defineConfig({
       // EVERY table: every heading is BOLD (Chakra's is medium); the sorted one's rose is SortableHeader's. Set here
       // once, never per page.
       //
-      // THE BAND IS AN OPT-IN — `<Table.Root striped>` (owner, 2026-12-02: *"dont use banded row in operational data,
-      // like order, restock and other, for now use just in page analytic"*, reversing *"banded all"*). A table that opts
+      // THE BAND IS AN OPT-IN — `<Table.Root striped>` (owner, 2026-12-02, reversing a band on every table). A table that opts
       // in has every second BODY row on the palest main tone, rose (`table.band`), always, not only under the pointer —
-      // so a row's figures read across a wide table (owner: *"band is use rose"*). Only the Analytic page's table sets
+      // so a row's figures read across a wide table (owner). Only the Analytic page's table sets
       // it (pages/analytic ReportTable); every other table's rows are plain. It is Chakra's own `striped` switch,
       // restyled: Chakra's stripe (the ODD rows' cells on `bg.muted`) is nulled out, so only this band is left — never
       // a band per page, never a second switch.
@@ -491,7 +507,7 @@ const customConfig = defineConfig({
           },
         },
       },
-      // ── A TREE READS LIKE THE APP'S TABLES (owner, on the category tree: *"secara tema kurang sesuai"*) ─────────
+      // ── A TREE READS LIKE THE APP'S TABLES (owner, on the category tree) ─────────
       //
       // Chakra's tree is a file explorer: rounded pills 32px tall floating on the page, a grey 2px focus ring. Every
       // list in this app is a table — rows the full width, a line between them, a table row's height with an `xs`
@@ -502,8 +518,8 @@ const customConfig = defineConfig({
       // variant beats `base` (the trap `table` above walked into).
       treeView: {
         base: {
-          // A BRANCH OPENS ON A CLICK, SO IT SHOWS THE HAND (owner: *"setiap dia ingin membuka detail, dia cuma selector
-          // biasa"*) — as every list row that opens something does. Chakra leaves the tree's rows on the plain arrow. A
+          // A BRANCH OPENS ON A CLICK, SO IT SHOWS THE HAND (owner) — as every list row that opens something does.
+          // Chakra leaves the tree's rows on the plain arrow. A
           // leaf opens nothing, so it keeps the arrow: the hand would promise a click that does nothing.
           branchControl: { ...TREE_ROW, cursor: "pointer" },
           item: TREE_ROW,
@@ -511,7 +527,7 @@ const customConfig = defineConfig({
           branchIndicator: { transitionDuration: "enter", transitionTimingFunction: "ease-out" },
         },
         variants: {
-          // A BRANCH SLIDES OPEN AND SHUT (owner: *"animasi kurang, tidak smooth"*) — Chakra's own height-and-fade, on
+          // A BRANCH SLIDES OPEN AND SHUT (owner) — Chakra's own height-and-fade, on
           // a page's `animateContent`, retimed from its `moderate` to the app's 180ms beat
           // (`motion-is-small-quick-and-shared`). Zag's collapsible waits for the closing one before it hides the
           // children; where the device asks for less motion there is none, and nothing to wait for.
@@ -547,23 +563,44 @@ const customConfig = defineConfig({
         // a Zag presence node, and presence holds a closing node on screen until its animation ends — UNLESS the
         // animation is the one it already saw start. For the panel open on arrival it saw none (its `mounted` state
         // records no animation), so the first time that tab was left it waited for an `animationend` that never came, and
-        // the old panel stayed on screen under the new one (owner: *"ketika pindah ke tab rincian, tabel tidak hilang di
-        // awal-awal, baru hilang saat kedua kali"*). With no animation on a closed panel, presence lets it go at once.
+        // the old panel stayed on screen under the new one (owner). With no animation on a closed panel, presence lets
+        // it go at once.
         // `!important` because the panel's own `animationStyle` sits in the utilities layer, which outranks a recipe —
         // an important declaration in an earlier layer outranks it back.
         base: { content: { _closed: { animationName: "none !important" } } },
+        // ⚠ A TAB ANSWERS THE POINTER (owner, 2026-12-18, for every tab from here on) — a line tab shows a pale underline
+        // under a pointer, an enclosed one a ground; the picked tab keeps its own look. Here, so no tab strip says it.
         variants: {
           variant: {
+            enclosed: {
+              trigger: {
+                transitionProperty: "color, background-color",
+                transitionDuration: "hover",
+                // The text colour, thin: it shows on the grey trough and on a strip drawn white, in both modes.
+                _hover: { "&:not([data-selected])": { color: "fg", bg: "fg/5" } },
+              },
+            },
             line: {
               trigger: {
                 transitionProperty: "color",
                 transitionDuration: "hover",
+                // On ::after — the picked tab's own underline is ::before.
+                _after: {
+                  content: '""',
+                  position: "absolute",
+                  bg: "transparent",
+                  transitionProperty: "background-color",
+                  transitionDuration: "hover",
+                },
+                _horizontal: { _after: { insetX: "0", bottom: "-1px", height: "2px" } },
+                _vertical: { _after: { insetY: "0", insetEnd: "-1px", width: "2px" } },
+                _hover: { "&:not([data-selected])": { color: "fg", _after: { bg: "border.fieldHover" } } },
                 // A row WITH a sliding indicator draws no underline of its own — the travelling one replaces it. By the
                 // thickness, which nothing else sets, so this never has to out-rank the colour below.
                 "&:has(~ [data-part=indicator])": { "--indicator-thickness": "0px" },
                 _selected: {
                   color: "brand.fg",
-                  // BOLD TOO (owner, on the restock list: *"tab aktif perlu bold"*, then *"lebih baik iya"* for every
+                  // BOLD TOO (owner, on the restock list for every
                   // screen; a-selected-tab-is-bold) — the picked tab reads at a glance, not only by its colour.
                   fontWeight: "bold",
                   _horizontal: { "--indicator-color": "colors.brand.solid" },
@@ -620,7 +657,7 @@ const customConfig = defineConfig({
       //
       // ⚠ The colour is the label's only: no bold on the chosen segment, because the wider word would shift the
       // others sideways each time the choice moves. A hovered segment turns rose too, the chosen one included —
-      // never black (owner: *"activenya saat hover bukan hitam"*).
+      // never black (owner).
       segmentGroup: {
         defaultVariants: { size: "sm" },
         base: {
@@ -642,13 +679,13 @@ const customConfig = defineConfig({
         },
         variants: { size: { sm: { item: { height: "8", px: "3", gap: "1.5" } } } },
       },
-      // A SWITCH A THUMB FINDS (owner: *"switch tema dan bahasa kurang besar dikit"*, `the-more-sheet-switches-theme-and-language`).
+      // A SWITCH A THUMB FINDS (owner, `the-more-sheet-switches-theme-and-language`).
       // Chakra's `lg` is 48×24; ours is a step past it, 56×28 — it is the whole control on its row in the phone's More
       // sheet, worked with a thumb. Only those two switches use `lg`.
       //
-      // ON, IN THE MAIN TONE (owner: *"switch merah juga"*, a-checked-box-is-in-the-main-tone) — as a ticked box is: it was
+      // ON, IN THE MAIN TONE (owner, a-checked-box-is-in-the-main-tone) — as a ticked box is: it was
       // the default near-black beside the rose ticks on the print page's settings.
-      // A DIALOG OPENS IN THE MIDDLE OF THE SCREEN (owner: *"orientasi modalnya di tengah, untuk semua"*,
+      // A DIALOG OPENS IN THE MIDDLE OF THE SCREEN (owner,
       // a-dialog-opens-in-the-middle) — Chakra's default is near the top. The default here, so no dialog has to say
       // `placement="center"`; a drawer is its own recipe and keeps its edge.
       dialog: {
@@ -679,7 +716,7 @@ const customConfig = defineConfig({
         // Explicit bold: Chakra's `semibold` (600) only BECOMES 700 because Lato has no 600, and a rule
         // that works by accident is one somebody "fixes" into a different weight.
         base: { title: { fontWeight: "bold" } },
-        // A PHONE'S CARD IS PADDED LESS (owner, on Terima: *"padding default kebesaran di mobile"*,
+        // A PHONE'S CARD IS PADDED LESS (owner, on Terima,
         // `a-phone-card-is-padded-less`) — Chakra's `md` card pads 24px a side, which on a phone sits inside the shell's
         // 12px gutter and leaves a field 72px narrower than the screen. Below `md` (the phone shell, shell.ts) it is
         // Chakra's own `sm` padding, 16px; from `md` the 24px stays. Header, body and footer all read the same variable.
@@ -775,9 +812,9 @@ const customConfig = defineConfig({
           solid: shade("rose", 600, 500),
         }),
         primary: rolePalette("indigo"),
-        // ── THE TABLE'S BAND (owner, `a-statistic-table-is-banded-and-its-headings-bold`: *"banded color is use
-        // primary, banded is not by hover"*, then *"band is use rose"*) — every second body row of a table that opts
-        // in (`<Table.Root striped>` — today the Analytic page's only: *"for now use just in page analytic"*), on the
+        // ── THE TABLE'S BAND (owner, `a-statistic-table-is-banded-and-its-headings-bold`) — every second body row of a
+        // table that opts
+        // in (`<Table.Root striped>` — today the Analytic page's only), on the
         // MAIN TONE, rose, at its palest: rose 50 on white, rose 950 on the dark ground (the step `brand.subtle` sits
         // on). Its OWN token, not derived from any hover — no row lights up under the pointer.
         // Read only by the table recipe's `striped` variant (`table` under slotRecipes).
@@ -785,7 +822,7 @@ const customConfig = defineConfig({
           band: shade("rose", 50, 950),
         },
         // THE LEAD CARD (`a-summary-card-is-grey-with-a-thin-border`) — a full fill in plain blue, its pale
-        // steps (owner: *"biru biasa aja, yang agak pudar"*), so the one figure a strip leads with reads
+        // steps (owner), so the one figure a strip leads with reads
         // first without shouting. ⚠ NOT A STATUS AND NOT AN EIGHTH TONE: Chakra's own blue, reached only
         // through these tokens, so it is never picked up as "info" or "primary".
         lead: {
@@ -839,8 +876,8 @@ const customConfig = defineConfig({
             [TAILWIND.gray[800], TAILWIND.gray[300]],
           ),
         },
-        // ── WHAT A DRAFT SAYS MUST BE SENT, IN A COLOUR OF ITS OWN (owner: *"kasih card dan warna yang beda sendiri …
-        // tapi warna yang agak pudar saja"*, then *"jangan ungu"*, `the-draft-opens-in-the-order-form`) ──────────────────
+        // ── WHAT A DRAFT SAYS MUST BE SENT, IN A COLOUR OF ITS OWN (owner, `the-draft-opens-in-the-order-form`)
+        // ──────────────────
         //
         // A faded SAND — a slip of paper from the marketplace, read while our products are picked. A warm neutral that no
         // role in this app speaks: browner and duller than the warning amber, so it never reads as a ⚠, and nowhere near
@@ -855,7 +892,7 @@ const customConfig = defineConfig({
           border: { value: { _light: "#eadfc8", _dark: "#3d3426" } },
           fg: { value: { _light: "#8a6d3b", _dark: "#e3c48c" } },
         },
-        // ── A PRICE ON A CARD, IN RED (owner, on Discover: *"keterangan harga kasih warna merah"*,
+        // ── A PRICE ON A CARD, IN RED (owner, on Discover,
         // `a-discover-price-is-red-and-unlabelled`) — the marketplace convention the people using this app sell under,
         // where the price is the red figure on a product card. Its OWN token and not `error`: a price is not a fault, and
         // a palette change to the error role must not repaint every price. Red 600 on white, red 400 on the dark ground.

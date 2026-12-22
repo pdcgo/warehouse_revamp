@@ -204,7 +204,7 @@ function useAccountActs({
     <>
       {dialog === "edit" && <AccountFormDialog teamId={teamId} account={account} open onOpenChange={close} />}
       {dialog === "transfer" && <TransferDialog teamId={teamId} from={account} balance={balance} open onOpenChange={close} />}
-      {dialog === "capital" && <CapitalDialog teamId={teamId} account={account} open onOpenChange={close} />}
+      {dialog === "capital" && <CapitalDialog teamId={teamId} account={account} balance={balance} open onOpenChange={close} />}
       {dialog === "reconcile" && <ReconcileDialog teamId={teamId} account={account} balance={balance} open onOpenChange={close} />}
       {dialog === "identify" && (
         <IdentifyDialog teamId={teamId} account={account} balance={balance} shopNames={shopNames} open onOpenChange={close} />

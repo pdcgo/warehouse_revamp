@@ -4,6 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 import { openShops } from "../shared/pickers";
+import { expenseCardValue, inExpenseDetails } from "../shared/expense_strip";
 
 // ── record expense — docs/acceptances/financial_account/expense.md (§ record), its e2e given as selling:owner ─────────
 //
@@ -13,8 +14,8 @@ import { openShops } from "../shared/pickers";
 //   by the amount`. The same test reads the lower thens of that case: given 2's `expense shown with who recorded it`
 //   (frontend), given 3's `recorded in expense analytic metric` (unittest), given 4's `operational account decreases
 //   by the amount` (integration).
-// - given 10 (unittest, still ⬜ untested — so its e2e test stays, at one role) — ads · no shop → `cannot record
-//   expense`: a CONFLICT test (test.fail) — its then is the rule the owner reversed (see it below).
+// - given 10 (unittest, ✅ since #476 reworded it to the built rule) — ads · no shop → `ads expense recorded with no
+//   shop` → EU TestExpenseAcceptance_10_AdsWithNoShopRecorded; its old conflict test (*cannot record expense*) is gone.
 // - `regression:` an Iklan marketplace with no shop is recorded (#173) — the owner's and the admin's seat.
 // - `regression:` any active account pays a Biaya (#247) — the owner on a seat of its own (prefix VH1): the dialog
 //   offers every active account, none marked, never an archived or the `unknown` one; the server refuses those two.
@@ -41,29 +42,29 @@ import { openShops } from "../shared/pickers";
 //   the amount; since any-active-account-pays (owner, 2026-12-04, #247) any active one, none marked operational (the
 //   givens' "Account 1 operational" seat is still marked by its fixture, which the API keeps until #248).
 // - an-expense-names-a-shop-only-for-ads (read per type) — Iklan marketplace names the team's shop; since its 🔄 of
-//   2026-11-30 (owner: *"shop in selling expense should optional"*, #173) the shop is optional there — given 10's
-//   *cannot record expense* is the old rule (its conflict test), the built one is the `regression:` describe after it.
-// - expense-types-sit-under-groups — each type under its group (Iklan, Gaji, Operasional, Lainnya); the month card's
-//   group totals and Total bulan ini; the Expenses metric counts each type in its GROUP's field and in `total`.
+//   2026-11-30 (owner: *"shop in selling expense should optional"*, #173) the shop is optional there — given 10 now
+//   reads it (*ads expense recorded with no shop*, its Go test), and the `regression:` describe pins the screen.
+// - expense-types-sit-under-groups — each type under its group (Iklan, Gaji, Operasional, Lainnya); Biaya's group cards
+//   (each type's line behind its card's Rincian ›) and the Total card — the read-only card strip since #460
+//   (the-expenses-list-takes-the-list-shape); the Expenses metric counts each type in its GROUP's field and in `total`.
 //
 // The WHEN, as the person does it: /expenses → Catat biaya (`open-record-cost`) → the type, the amount, Paid from (the
 // one operational account is picked by itself), a note → Save. Recorded THROUGH THE DIALOG by the seat's user.
 //
 // GROUND (beforeAll, as root, through the API): one SELLING TEAM per seat — root its owner, the role user its member —
-// so the month card and the metric read exactly this test's amount: given 1 (the owner), given 10 (the owner, with a
-// shop), the #173 regression (seat 90: the owner and the admin, a shop each). Each team has one BCA account opened at
+// so the cards and the metric read exactly this test's amount: given 1 (the owner), the #173 regression (seat 90: the
+// owner and the admin, a shop each). Each team has one BCA account opened at
 // Rp 10.000.000 on the first day of last month (any active account pays).
 //
 // How the thens are read:
-// - `payroll and month total increase by the amount` — the month card, Rp 0 before the WHEN: the Payroll group's total
-//   (`expenses-total-kind-2`) and Total bulan ini (`expenses-total`) each read Rp 1.000.000 after.
+// - `payroll and month total increase by the amount` — Biaya's card strip on this month (the page opens on it), Rp 0
+//   before the WHEN: the Payroll card (`expenses-card-payroll-value`) and the Total card (`expenses-card-total-value`)
+//   each read Rp 1.000.000 after (#460, the-expenses-list-takes-the-list-shape — the month card is gone).
 // - `expense shown with who recorded it` — the new row, its Recorded by (`expense-by-<id>`) the owner's name.
 // - `recorded in expense analytic metric` — MetricData (metrics/expenses, the summary over today) as the owner: its
 //   `payroll` field and `total` read the amount.
 // - `operational account decreases by the amount` — the account's own page, POLLED (the post is event-driven: expense
 //   service publishes, the Pub/Sub emulator pushes, financial_account's listener posts): Rp 10.000.000 − the amount.
-// - `cannot record expense` (given 10) — on BOTH layers: the form holds (Save disabled, the shop listed as missing),
-//   the same ExpenseCreate sent anyway with the owner's token is refused, and ExpenseList holds nothing.
 
 const SUFFIX = Date.now().toString().slice(-6);
 // This spec's own letter, beside the suffix, in every team code, account number, username and name.
@@ -73,9 +74,6 @@ const OPENING = 10_000_000;
 const ADS_METRIC = "metrics/ads";
 const EXPENSES_METRIC = "metrics/expenses";
 const CREATE = "expense.v1.ExpenseService/ExpenseCreate";
-
-// ExpenseKind — the group ids the month card's test ids carry.
-const KIND = { ads: 1, payroll: 2, operational: 3, other: 4 } as const;
 
 const rp = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -104,11 +102,11 @@ const OWNER = ROLES[0];
 
 // Given 1 (payroll Rp 1.000.000 · Account 1 operational) — the owner's seat.
 const PAYROLL_GIVEN = 1;
-// Given 10 (ads · no shop) is the owner's alone: its then is the rule the owner reversed on 2026-11-30 (its conflict test).
-const ADS_NO_SHOP = 10;
 // The seats of the no-shop Iklan regression (#173) — a number no given uses, so no acceptance id reads into it.
+// (Given 10, ads · no shop, is a unittest since #476: *ads expense recorded with no shop* → EU
+// TestExpenseAcceptance_10_AdsWithNoShopRecorded; its old conflict test and seat are gone.)
 const NO_SHOP = 90;
-const WITH_SHOP = new Set([ADS_NO_SHOP, NO_SHOP]);
+const WITH_SHOP = new Set([NO_SHOP]);
 
 // One (given, role)'s ground.
 interface Seat {
@@ -212,13 +210,9 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-  // Givens 1 and 10: the owner's seat alone. The #173 regression: a seat per role (each reads the other's shop as
-  // another team's).
-  const jobs: (readonly [number, Role])[] = [
-    [PAYROLL_GIVEN, OWNER],
-    [ADS_NO_SHOP, OWNER],
-    ...ROLES.map((r) => [NO_SHOP, r] as const),
-  ];
+  // Given 1: the owner's seat alone. The #173 regression: a seat per role (each reads the other's shop as another
+  // team's).
+  const jobs: (readonly [number, Role])[] = [[PAYROLL_GIVEN, OWNER], ...ROLES.map((r) => [NO_SHOP, r] as const)];
   // A few at a time — each seat's own calls stay in order.
   for (let i = 0; i < jobs.length; i += 4) {
     await Promise.all(
@@ -237,7 +231,7 @@ async function openExpenses(page: Page, s: Seat) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), s.team);
   await page.goto("/expenses");
   await expect(page.getByTestId("expenses-empty")).toBeVisible();
-  await expect(page.getByTestId("expenses-total")).toHaveText("Rp 0");
+  await expect(expenseCardValue(page, "total")).toHaveText("Rp 0");
 }
 
 // The dialog filled up to Save: the type, the amount, (the shop), Paid from read, a note.
@@ -334,7 +328,7 @@ test.describe("selling:owner wants to record a cost (payroll Rp 1.000.000 · Acc
     const amount = 1_000_000;
     const note = `E2E payroll ${s.tag} ${SUFFIX}`;
     await openExpenses(page, s);
-    await expect(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText("Rp 0");
+    await expect(expenseCardValue(page, "payroll")).toHaveText("Rp 0");
 
     // WHEN — Gaji › Gaji pokok, Rp 1.000.000, today, paid from the operational account.
     const expense = await record(page, s, { type: "basicSalary", amount, note });
@@ -345,8 +339,8 @@ test.describe("selling:owner wants to record a cost (payroll Rp 1.000.000 · Acc
     });
 
     await test.step("then: payroll and month total increase by the amount", async () => {
-      await expect.soft(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText(rp(amount));
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText(rp(amount));
+      await expect.soft(expenseCardValue(page, "payroll")).toHaveText(rp(amount));
+      await expect.soft(expenseCardValue(page, "total")).toHaveText(rp(amount));
     });
 
     await test.step("then: recorded in expense analytic metric", async () => {
@@ -359,65 +353,14 @@ test.describe("selling:owner wants to record a cost (payroll Rp 1.000.000 · Acc
   });
 });
 
-// CONFLICT — given 10's then is the rule of 2026-11-04 (an ADS expense MUST name a shop). The owner reversed it on
-// 2026-11-30 (an-expense-names-a-shop-only-for-ads 🔄: *"shop in selling expense should optional"*, built as #173): an
-// Iklan marketplace with no shop now saves, reading *No shop*. The then is still checked word for word, the owner's role
-// alone — it fails, as expected, until the row is rewritten; what IS built is the `regression:` describe below.
-test.describe("selling:owner wants to record a cost (ads · no shop)", () => {
-  const r = ROLES[0];
-  test("selling:owner record expense (ads · no shop)", async ({ page }) => {
-    test.fail(
-      true,
-      "conflict: an-expense-names-a-shop-only-for-ads (🔄 2026-11-30, owner: shop in selling expense should optional) — an Iklan Marketplace with no shop now saves; the row's then is the old rule",
-    );
-    const s = seatOf(ADS_NO_SHOP, r);
-    const amount = 400_000;
-    const note = `E2E ads no shop ${s.tag} ${SUFFIX}`;
-    await openExpenses(page, s);
-
-    // WHEN — Iklan › Iklan marketplace, Rp 400.000, no shop picked.
-    const dialog = await fillForm(page, s, { type: "adsMarketplace", amount, note });
-    await expect(page.getByTestId("expense-paid-from")).toContainText(s.accountName);
-    await expect(dialog.getByTestId("expense-shop-field")).toBeVisible();
-
-    await test.step("then: cannot record expense", async () => {
-      // The form holds — the shop listed as the one thing missing; Save disabled. The dialog is drawn by now: short waits.
-      await expect.soft(page.getByTestId("expense-form-missing-shop")).toBeVisible({ timeout: 2_000 });
-      await expect.soft(page.locator('[data-testid^="expense-form-missing-"]')).toHaveCount(1, { timeout: 2_000 });
-      await expect.soft(page.getByTestId("submit-cost")).toBeDisabled({ timeout: 2_000 });
-
-      // The same record sent anyway with the role's token, no shop: refused.
-      const refused = await send(page, CREATE, {
-        teamId: s.team,
-        kind: "EXPENSE_KIND_ADS",
-        type: "EXPENSE_TYPE_ADS_MARKETPLACE",
-        amount,
-        occurredAt: today(),
-        note,
-        financeAccountId: s.account,
-      });
-      expect.soft(refused.status).not.toBe(200);
-      expect.soft(refused.json.code).toBe("invalid_argument");
-      expect.soft(String(refused.json.message)).toContain("shop");
-
-      // Nothing stored — on the server and on the screen.
-      expect.soft(await storedRows(page, s.team)).toBe(0);
-      await dialog.getByRole("button", { name: "Cancel" }).click();
-      await expect(dialog).toBeHidden();
-      await page.reload();
-      await expect.soft(page.getByTestId("expenses-empty")).toBeVisible({ timeout: 5_000 });
-      await expect.soft(page.getByTestId("expenses-total")).toHaveText("Rp 0", { timeout: 5_000 });
-    });
-  });
-});
-
 // ── regression: an Iklan marketplace with no shop is recorded (#173) ─────────────────────────────────────────────────
 //
 // What the 🔄 of an-expense-names-a-shop-only-for-ads built, per role, on a team of its own that HAS a shop (seat 90):
 // the record dialog keeps the shop field on Iklan marketplace, labelled *Shop (optional)* (en.json
 // `expenses.shopOptional`), never lists it as missing, and Save sends shop 0; the Biaya row reads *No shop*
-// (`expenses.noShop`, `data-shop-id="0"`); the month's Iklan figure, its Iklan marketplace line and the month total rise
-// by the amount. The server (the role's token) takes ExpenseCreate on Iklan marketplace with no shop, and still refuses
+// (`expenses.noShop`, `data-shop-id="0"`); the Iklan card, its Iklan marketplace line (behind the card's Rincian › since
+// #460, the-expenses-list-takes-the-list-shape) and the Total card rise by the amount. The server (the role's token)
+// takes ExpenseCreate on Iklan marketplace with no shop, and still refuses
 // a shop on any other type (InvalidArgument, `errShopIsForAdsOnly`) and another team's shop on ads (NotFound,
 // `errShopNotTheTeams` — another team's shop reads as one that does not exist). No acceptance row covers it: every
 // step is `regression: …`, and no title carries given 10's case.
@@ -431,7 +374,7 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
       const byApi = 175_000;
       const note = `E2E ads no shop regression ${s.tag} ${SUFFIX}`;
       await openExpenses(page, s);
-      await expect(page.getByTestId(`expenses-total-kind-${KIND.ads}`)).toHaveText("Rp 0");
+      await expect(expenseCardValue(page, "ads")).toHaveText("Rp 0");
 
       // Iklan › Iklan marketplace, Rp 425.000, no shop picked — the team's one shop is left out on purpose.
       const dialog = await fillForm(page, s, { type: "adsMarketplace", amount, note });
@@ -474,10 +417,13 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
       });
 
       await test.step("regression: the month's Ads figure and total rise by the amount", async () => {
-        await expect(page.getByTestId(`expenses-total-kind-${KIND.ads}`)).toHaveText(rp(amount));
-        const line = page.getByTestId(`expenses-group-${KIND.ads}`).getByTestId("expenses-total-type-adsMarketplace");
-        await expect(line).toHaveText(new RegExp(`(^|[^\\d.])${escapeRe(rp(amount))}$`));
-        await expect(page.getByTestId("expenses-total")).toHaveText(rp(amount));
+        await expect(expenseCardValue(page, "ads")).toHaveText(rp(amount));
+        // The type line sits behind the Iklan card's Rincian › (a-breakdown-opens-from-rincian, #460).
+        await inExpenseDetails(page, "ads", async (dialog) => {
+          const line = dialog.getByTestId("expenses-total-type-adsMarketplace");
+          await expect(line).toHaveText(new RegExp(`(^|[^\\d.])${escapeRe(rp(amount))}$`));
+        });
+        await expect(expenseCardValue(page, "total")).toHaveText(rp(amount));
       });
 
       const base = {
@@ -700,8 +646,8 @@ test.describe("regression: any active account pays a Biaya (#247)", () => {
       const body = (await answer.json()) as { expense: { id: string } };
       await expect(dialog).toBeHidden();
       await expect(page.getByTestId(`expense-row-${body.expense.id}`)).toContainText(note);
-      await expect(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText(rp(amount));
-      await expect(page.getByTestId("expenses-total")).toHaveText(rp(amount));
+      await expect(expenseCardValue(page, "payroll")).toHaveText(rp(amount));
+      await expect(expenseCardValue(page, "total")).toHaveText(rp(amount));
     });
 
     const base = {

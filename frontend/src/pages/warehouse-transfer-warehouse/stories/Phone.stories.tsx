@@ -3,18 +3,17 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { userNamedForStory } from "../../../../.storybook/userStub";
-import { transferWire } from "../../../../.storybook/warehouseTransferStub";
-import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
-import { layerHears } from "../../../components/chrome/layerStory";
-import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { toastSays } from "../../../components/feedback/toastStory";
+import { holdCard } from "../../../lib/holdStory";
 import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from "./kit";
 
 // TRANSFER WAREHOUSE ON A PHONE (the-transfer-lists-read-as-blocks-on-a-phone, accepted 2026-11-14) — below `md` the
 // queue stops drawing its table. The block is the restock INBOUND block's shape: number · status; when; whose goods and
 // who opened them, with the Root badge (the-inbound-row-says-who-and-when); the other end; the courier and the tracking
-// number; what is in it; the next act, named, at its foot — the desktop row's own WarehouseTransferActions, so it runs
-// the same dialog and the same write. No values — the goods are a selling team's.
+// number — the other warehouse in their place until it ships; what is in it. TAPPED, it is selected for the card over
+// the blocks; HELD, it opens the transfer's page, where its own acts are
+// (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open). No values — the goods are a selling team's.
 //
 // At the 390px it was accepted at, and at 320px. The page's other stories are grouped by the part of the screen they are
 // about; what they share is ./kit.tsx.
@@ -30,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 // ── The blocks ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-// A BLOCK READS THE TRANSFER: whose goods and who opened them; where it goes; the parcel once shipped; the next act.
+// A BLOCK READS THE TRANSFER: whose goods and who opened them; where it goes; the parcel once shipped.
 export const TheBlock: Story = {
   name: "A block reads the transfer",
   play: async ({ canvasElement }) => {
@@ -39,11 +38,16 @@ export const TheBlock: Story = {
 
     await expect(block).toHaveTextContent("#601");
     await waitFor(() => expect(within(block).getByTestId("transfer-owner-601")).toHaveTextContent("Toko Melati"));
-    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-601")).toHaveTextContent("by Ani Rahayu"));
-    await waitFor(() => expect(within(block).getByTestId("transfer-other-601")).toHaveTextContent(/^To Gudang Cabang$/));
-    await expect(within(block).getByTestId("transfer-action-process-601")).toBeVisible();
-    await expect(canvas.getByTestId("transfer-action-ship-602")).toBeVisible();
-    // The parcel, once A has shipped it.
+    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-601")).toHaveTextContent("Ani Rahayu"));
+    // Not shipped: the other warehouse stands where the courier will.
+    await waitFor(() =>
+      expect(within(within(block).getByTestId("transfer-parcel-601")).getByTestId("transfer-other-601")).toHaveTextContent(
+        /^To warehouse\s*Gudang Cabang$/,
+      ),
+    );
+    await expect(canvas.queryByTestId("transfer-action-pick-601")).toBeNull();
+    // The parcel, once A has shipped it — the other warehouse on a line of its own.
+    await expect(canvas.getByTestId("transfer-other-603")).toHaveTextContent(/^To Gudang Cabang$/);
     await expect(canvas.getByTestId("transfer-parcel-603")).toHaveTextContent("JNE7788990011");
     // Another team's goods leave here too, and the crew sees no values.
     await expect(canvas.getByTestId("transfer-row-609")).toBeInTheDocument();
@@ -54,7 +58,7 @@ export const TheBlock: Story = {
 
 // THE MASUK TAB on a phone — the page names its line, the tab says which side (the-warehouses-transfers-are-one-line-with-two-tabs).
 export const Incoming: Story = {
-  name: "Incoming — Accept opens the count",
+  name: "Incoming",
   render: () => <AtIncoming />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "transfer-row-608");
@@ -66,83 +70,71 @@ export const Incoming: Story = {
 
     await waitFor(() => expect(within(block).getByTestId("transfer-other-608")).toHaveTextContent(/^From Gudang Cabang$/));
     await expect(within(block).getByTestId("transfer-parcel-608")).toHaveTextContent("SCP9988776655");
-    await expect(within(block).getByTestId("transfer-action-arrive-608")).toBeVisible();
     await fitsTheScreen(canvasElement);
-
-    // Accept is in the block's ⋯ (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the step is
-    // signing for the box.
-    await expect(within(block).queryByTestId("transfer-action-accept-608")).toBeNull();
-    const sheet = await openRowSheet(within(block).getByTestId("transfer-actions-608"), "transfer-row-menu-608");
-    await expect(rowMenuOrder(sheet)).toEqual([
-      "transfer-row-menu-608-title",
-      "transfer-action-arrive-608-menu",
-      "transfer-action-accept-608",
-    ]);
-    await pickRowMenuItem(sheet, "transfer-action-accept-608");
-    await canvas.findByTestId("at-transfer-accept");
-    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 
-// THE BLOCK OPENS THE TRANSFER; its act does not.
+// A HOLD OPENS THE TRANSFER.
 export const TheBlockOpensTheTransfer: Story = {
-  name: "A block opens the transfer",
+  name: "A hold opens the transfer",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-other-601"));
+    await holdCard(canvas.getByTestId("transfer-row-601"));
     await canvas.findByTestId("at-transfer-detail");
   },
 };
 
-// ── The next act, run from the block ─────────────────────────────────────────────────────────────────────────────
+// ── Tapped, a card is selected (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) ─────────────────────
 
-// PROCESS, THEN SHIP — the button at the block's foot does what it names: Process confirms and moves 601 to process (the
-// block then offers Ship), Ship records the tracking number and moves it on (the block then shows the number). Neither
-// opens the transfer.
-export const ProcessThenShipFromTheBlock: Story = {
-  name: "Process, then Ship, from the block",
+// TAPPED, A CARD IS SELECTED — another tap puts another in or lets it go, and nothing opens its transfer. The card over
+// the blocks opens one pick list for them all.
+export const HeldIsSelected: Story = {
+  name: "Tapped, a card is selected",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const block = canvas.getByTestId("transfer-row-601");
 
-    await userEvent.click(within(block).getByTestId("transfer-action-process-601"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-    await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.PROCESS));
-    const ship = await within(block).findByTestId("transfer-action-ship-601", {}, { timeout: 4000 });
-    await expect(within(block).queryByTestId("transfer-action-process-601")).toBeNull();
+    await expect(canvas.getByTestId("transfer-bulk-hint")).toHaveTextContent(/^Tap the transfers just opened/);
+    await userEvent.click(canvas.getByTestId("transfer-other-601"));
+    await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
+    await userEvent.click(canvas.getByTestId("transfer-row-609"));
+    await expect(canvas.getByTestId("transfer-bulk-count")).toHaveTextContent("2");
+    await expect(screen.queryByRole("dialog")).toBeNull();
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
 
-    await userEvent.click(ship);
-    const tracking = await screen.findByTestId("transfer-ship-tracking");
-    // The dialog's focus trap arms a frame after it opens and takes the focus to its first control (the courier): a number
-    // typed before that is cut where the focus left ("JNE" for "JNE5566" on a loaded PC, #383).
-    await layerHears(tracking);
-    await userEvent.type(tracking, "JNE5566", { delay: 20 });
-    await userEvent.click(screen.getByTestId("confirm-action"));
-    await waitFor(() => expect(transferWire(601n).status).toBe(WarehouseTransferStatus.SHIPPED));
-    await expect(transferWire(601n).receipt).toBe("JNE5566");
-    await waitFor(() => expect(within(block).getByTestId("transfer-parcel-601")).toHaveTextContent("JNE5566"));
-    await expect(within(block).queryByTestId("transfer-action-ship-601")).toBeNull();
+    await userEvent.click(canvas.getByTestId("transfer-bulk-pick"));
+    const page = await canvas.findByTestId("pick-order-page", {}, { timeout: 5000 });
+    await expect(within(page).getByTestId("pick-order-row-601")).toBeInTheDocument();
+    await expect(within(page).getByTestId("pick-order-row-609")).toBeInTheDocument();
+  },
+};
+
+// ONE THAT CANNOT BE SELECTED SAYS WHY when tapped — and opens nothing.
+export const HeldButNotSelectable: Story = {
+  name: "One that cannot be selected says why",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("transfer-row-607"));
+    await toastSays("Only transfers just opened can be selected to pick.");
+    await expect(canvas.getByTestId("transfer-row-607")).not.toHaveAttribute("data-picked");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 
-// SIGN FOR THE BOX from the incoming block — 608 arrives; only Accept is left on it.
-export const SignFromTheBlock: Story = {
-  name: "Set arrived, from the block",
-  render: () => <AtIncoming />,
+// LET GO BY A SECOND TAP — and a hold still opens the transfer, picked or not.
+export const LetGoTapsOpenAgain: Story = {
+  name: "Let go by a second tap, a hold opens",
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement, "transfer-row-608");
+    const canvas = await loaded(canvasElement);
 
-    const block = canvas.getByTestId("transfer-row-608");
-    await userEvent.click(within(block).getByTestId("transfer-action-arrive-608"));
-    await userEvent.click(await screen.findByTestId("confirm-action"));
-
-    await waitFor(() => expect(transferWire(608n).status).toBe(WarehouseTransferStatus.ARRIVED));
-    await waitFor(() => expect(within(block).queryByTestId("transfer-action-arrive-608")).toBeNull());
-    await expect(within(block).getByTestId("transfer-action-accept-608")).toBeVisible();
+    await userEvent.click(canvas.getByTestId("transfer-row-601"));
+    await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
+    await userEvent.click(canvas.getByTestId("transfer-row-601"));
+    await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("data-picked"));
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+    await holdCard(canvas.getByTestId("transfer-row-601"));
+    await canvas.findByTestId("at-transfer-detail");
   },
 };
 
@@ -156,7 +148,7 @@ export const OpenedByRootFromOutside: Story = {
     const canvas = await loaded(canvasElement);
     const created = await canvas.findByTestId("transfer-created-by-601");
 
-    await waitFor(() => expect(created).toHaveTextContent("by Fajar Nugroho"));
+    await waitFor(() => expect(created).toHaveTextContent("Fajar Nugroho"));
     await theBadgeIsWhole(canvasElement, "601", "transfer-owner-601");
     await expect(within(canvas.getByTestId("transfers-table")).getAllByTestId("root-team-badge")).toHaveLength(1);
   },
@@ -257,8 +249,8 @@ export const Indonesian: Story = {
     await expect(canvas.getByRole("heading", { name: "Transfer Stok" })).toBeVisible();
     await expect(canvas.getByTestId("transfer-direction-outgoing")).toHaveTextContent("Keluar");
     await expect(canvas.getByTestId("transfer-direction-incoming")).toHaveTextContent("Masuk");
-    await waitFor(() => expect(canvas.getByTestId("transfer-other-601")).toHaveTextContent(/^Ke Gudang Cabang$/));
-    await waitFor(() => expect(canvas.getByTestId("transfer-created-by-601")).toHaveTextContent("oleh Ani Rahayu"));
+    await waitFor(() => expect(canvas.getByTestId("transfer-other-601")).toHaveTextContent(/^Ke gudang\s*Gudang Cabang$/));
+    await waitFor(() => expect(canvas.getByTestId("transfer-created-by-601")).toHaveTextContent("Ani Rahayu"));
     await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua Status");
     await tabsDoNotOverlap(canvasElement);
     await fitsTheScreen(canvasElement);

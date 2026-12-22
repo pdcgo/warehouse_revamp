@@ -35,13 +35,37 @@ type AccountChecker interface {
 	// PaymentAccount is true for one of teamID's ACTIVE accounts, never an `unknown` one — what the account
 	// picker offers. false with a nil error is a refusal; an error is a question that could not be asked.
 	PaymentAccount(ctx context.Context, teamID, accountID uint64) (bool, error)
+
+	// PaymentAccountLabels names the accounts payments were PAID FROM — each by its name and number, asked as the
+	// PAYER team's (a-payment-opens-in-a-popup: the popup's *Dibayar dari*). The creditor cannot read the payer's
+	// accounts under its own token, so LiabilityPaymentList asks this once per page and the payment carries the
+	// answer. An account the payer team does not hold, or one that does not exist, is ABSENT — never an error, and
+	// never named from another team's books. Archived accounts are named: an old payment still says where it left.
+	PaymentAccountLabels(ctx context.Context, refs []AccountRef) (map[AccountRef]AccountLabel, error)
 }
 
-// noAccounts refuses every account — with nothing to ask, a payment naming one is not trusted.
+// AccountRef is one account as a team holds it — the payer team a payment says the money left, and the account it
+// named. The team is part of the key: an account is only ever named as its own team's.
+type AccountRef struct {
+	TeamID    uint64
+	AccountID uint64
+}
+
+// AccountLabel is what a payment shows of its paying account: the name the team gave it and its account number.
+type AccountLabel struct {
+	Name   string
+	Number string
+}
+
+// noAccounts refuses every account — with nothing to ask, a payment naming one is not trusted — and names none.
 type noAccounts struct{}
 
 func (noAccounts) PaymentAccount(context.Context, uint64, uint64) (bool, error) {
 	return false, nil
+}
+
+func (noAccounts) PaymentAccountLabels(context.Context, []AccountRef) (map[AccountRef]AccountLabel, error) {
+	return map[AccountRef]AccountLabel{}, nil
 }
 
 // TeamNamer names teams for a GENERAL slice that promises a name — LiabilityCreditByIds' creditors — and tells the
@@ -95,6 +119,8 @@ var (
 	_ liabilityv1connect.LiabilityServiceHandler        = (*Service)(nil)
 	_ liabilityv1connect.LiabilityTermsServiceHandler   = (*Service)(nil)
 	_ liabilityv1connect.LiabilityPaymentServiceHandler = (*Service)(nil)
+	// Analitik's Hutang & Piutang (analytic-gains-a-hutang-and-piutang-category) — read from the same ledger.
+	_ liabilityv1connect.LiabilityAnalyticServiceHandler = (*Service)(nil)
 )
 
 func NewService(

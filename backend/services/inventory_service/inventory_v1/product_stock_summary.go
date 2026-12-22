@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
-	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
 // ProductStockSummary answers the Info tab's stat tiles in ONE read (#209) — Ready and Ongoing stock,
@@ -25,7 +24,8 @@ func (s *Service) ProductStockSummary(
 
 	db := s.db.WithContext(ctx)
 
-	// READY — the units the batches hold here, and their value: every batch carries its price, so nothing is unknown.
+	// READY — the units the batches hold here, and their value: every batch carries its price, so nothing is unknown. The
+	// value is the warehouse's list's too (warehouseStockValue): one rule for the page and the list's *Stock value*.
 	var readyQty int64
 
 	err := db.Raw(`SELECT COALESCE(SUM(stock_count), 0) FROM batches WHERE warehouse_id = ? AND product_id = ?`,
@@ -34,16 +34,12 @@ func (s *Service) ProductStockSummary(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	var readyValue float64
-
-	err = db.Raw(`
-		SELECT COALESCE(SUM(stock_valuation), 0)
-		FROM batches
-		WHERE warehouse_id = ? AND product_id = ?`,
-		warehouseID, productID).Scan(&readyValue).Error
+	values, err := stockValueOf(db, warehouseID, []uint64{productID})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+
+	readyValue := values[productID]
 
 	// ONGOING — inbound on restocks not yet accepted, and the estimated cost of those lines.
 	type ongoing struct {
@@ -64,18 +60,13 @@ func (s *Service) ProductStockSummary(
 	}
 
 	// Last counted — the most recent count on any rack: a recount's `adjustment` rack row, or a finished stock count
-	// that held a row of it. NULL when never counted, so a nullable scan target: a plain *time.Time cannot hold the NULL
-	// a MAX over no rows returns.
-	var lastCounted sql.NullTime
-
-	err = db.Raw(`SELECT GREATEST(
-		    (SELECT MAX(created_at) FROM product_placement_logs WHERE warehouse_id = ? AND product_id = ? AND change_type = ?),
-		    (SELECT MAX(o.finalized_at) FROM opname_session_snapshots ss JOIN opname_sessions o ON o.id = ss.opname_session_id
-		       WHERE ss.warehouse_id = ? AND ss.product_id = ? AND o.status = 'finish'))`,
-		warehouseID, productID, string(inventory_service_models.TxAdjustment), warehouseID, productID).Scan(&lastCounted).Error
+	// that held a row of it (lastCountedOf — the warehouse's list's *Last counted* too). Absent when never counted.
+	counted, err := lastCountedOf(db, warehouseID, []uint64{productID})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+
+	lastCounted, wasCounted := counted[productID]
 
 	// Last delivery — the newest restock that minted a batch of it here. NULL when never delivered here.
 	var lastRestock sql.NullInt64
@@ -94,8 +85,8 @@ func (s *Service) ProductStockSummary(
 		OngoingValueEst: o.Value,
 	}
 
-	if lastCounted.Valid {
-		out.LastCountedUnix = lastCounted.Time.Unix()
+	if wasCounted {
+		out.LastCountedUnix = lastCounted.Unix()
 	}
 	if lastRestock.Valid {
 		out.LastRestockId = uint64(lastRestock.Int64)

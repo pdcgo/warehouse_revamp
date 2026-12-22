@@ -2,21 +2,27 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
 import { ArrowRightLeft, Boxes, Pencil, SearchX } from "lucide-react";
 import { rpcError } from "../../api/clients";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
+import { ProductListItem } from "../../components/products/ProductListItem";
 import { useIsMobile } from "../../layouts/shell";
 import { PRESSABLE } from "../../lib/motion";
-import { textCodec, useUrlState } from "../../lib/urlState";
-import { useDebounced } from "../../lib/useDebounced";
+import { idCodec, textCodec, useUrlState } from "../../lib/urlState";
+import { formatRupiah } from "../../lib/money";
+import { TeamSelect } from "../../components/teams/TeamSelect";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../team/TeamContext";
+import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
 import { AdjustStockDialog } from "./AdjustStockDialog";
+import { LastCountBadge } from "./LastCountBadge";
 import { MoveStockDialog } from "./MoveStockDialog";
 import { type StockScreenRow, useWarehouseStock } from "./queries";
 import { ProductTagFilter } from "../products/tags/ProductTagFilter";
@@ -25,7 +31,7 @@ import { NO_PRODUCT_TAGS, useProductTagCatalogue } from "../products/tags/tagQue
 import { RestockTagChips } from "../restock/RestockTagChips";
 
 export const description =
-  "What one warehouse holds: every product with a batch there — any team's, archived ones labelled, at 0 too — with its tags, its owner and its units on hand, searched and filtered by tag (any of the picked) on the server and paged. Adjust and Move open from the row's ⋯ (a phone block's ⋯ as a sheet); a row opens the warehouse product page when `opensProduct` is set.";
+  "What one warehouse holds, in the selling shape: three summary cards over the whole narrowed list (products held and how many at 0, units on hand, stock value), the filter strip (the search filling it, the owner team, the tags, Reset at its end — all in the address), and every product with a batch there — any team's, archived ones labelled, at 0 too — as one product cell (its picture opening big, its name, its code to copy) with its tags, its owner, its units on hand, its stock value and its last count, searched and filtered on the server and paged. Adjust and Move open from the row's ⋯ (a phone block's ⋯ as a sheet); a row opens the warehouse product page when `opensProduct` is set.";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -57,14 +63,18 @@ interface WarehouseStockListProps {
 //   a warehouse's Products (/products)   its own building; a row opens the warehouse product page
 //   root/admin Inventory (/inventory)     the building picked above it; rows open nothing
 //
-//   [⌕ Search products by product code or name                ×] [All tags ⌄]
-//   Product code   · Product                     · Tags                  · Owner          · On hand
-//   SL-03-ANG-003    Minyak Goreng 2L [Archived]   [🔒 need_reprint_code]   Toko Anggrek          0   [⋯] Adjust · Move
+// IN THE SELLING SHAPE (the-warehouse-product-pages-take-the-selling-shape, accepted with the picture in the list — #446):
+//
+//   [Produk 16 · 5 stoknya 0]  [Tersedia 196 pcs]  [Nilai stok Rp 2.178.000]
+//   [⌕ Search products by product code or name                 ] [All owners ⌄] [All tags ⌄] [↺ Reset]
+//   Product                                   · Tags                  · Owner        · On hand · Stock value · Last counted ·
+//   [▣] Minyak Goreng 2L  [Archived]           [🔒 need_reprint_code]   Toko Anggrek        0          Rp 0   [15 Okt]   [⋯]
+//       SL-03-ANG-003 ⧉                                                                                       Adjust · Move
 //                                                                Per page [20 ⌄]  ‹ [1] ›
 //
-// The search and the tags live in the URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a product, opens the same
-// narrowed list. Goods come IN only by a restock (a-box-nobody-raised-comes-in-by-the-teams-restock), so a row offers
-// Adjust and Move and no receive.
+// The search, the owner and the tags live in the URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a
+// product, opens the same narrowed list. Goods come IN only by a restock (a-box-nobody-raised-comes-in-by-the-teams-
+// restock), so a row offers Adjust and Move and no receive.
 export function WarehouseStockList({ warehouseId, opensProduct = false, heading }: WarehouseStockListProps) {
   const { current } = useTeam();
   const { t } = useTranslation();
@@ -73,10 +83,13 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
 
   const [q, setQ] = useUrlState("q", "", textCodec);
   const [pageSize, setPageSize] = useState(20);
+  // THE OWNER-TEAM FILTER — whose goods, as the batch list's (the-batch-list-filters-by-team): one selling team, in the
+  // address (`?owner=12`), narrowed on the server (`owner_team_id`) inside the list's one count, page and totals.
+  const [ownerTeamId, setOwnerTeamId] = useUrlState("owner", 0n, idCodec);
 
-  // Asked of the server once typing pauses, and only from the second character — one letter matches most of a
-  // warehouse, and the server refuses it.
-  const typed = useDebounced(q.trim());
+  // Asked of the server once typing pauses — the search box hands `q` on settled (SettledSearch, #500), so a key draws
+  // the box alone — and only from the second character: one letter matches most of a warehouse, and the server refuses it.
+  const typed = q.trim();
   const term = [...typed].length >= MIN_TERM ? typed : "";
 
   // Another warehouse, another term or another page size is a new question, so it starts again at page one — the page is
@@ -86,21 +99,36 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
   // products' one list — a picker feed, read once (ProductTagList).
   const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
   const tagged = tagIds.length > 0;
+  const owned = ownerTeamId > 0n;
   const tagCatalogue = useProductTagCatalogue(current?.teamId).data ?? NO_PRODUCT_TAGS;
 
-  const question = [warehouseId.toString(), term, pageSize, tagIds.map(String).join(",")].join("|");
+  const question = [warehouseId.toString(), term, pageSize, tagIds.map(String).join(","), ownerTeamId.toString()].join("|");
   const [paging, setPaging] = useState({ question, page: 1 });
   const page = paging.question === question ? paging.page : 1;
   const setPage = (next: number) => setPaging({ question, page: next });
 
   const [dialog, setDialog] = useState<{ kind: "adjust" | "move"; row: StockScreenRow } | null>(null);
+  // THE PICTURE OPENED BIG (a-small-picture-opens-its-preview) — one dialog for whichever row's picture was clicked.
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
 
-  const query = useWarehouseStock({ warehouseId, q: term, page, pageSize, tagIds, withReprint: heading !== undefined });
+  // ONE READ (WarehouseStockList): the page's rows with their pictures and figures, the narrowed list's size and its
+  // totals for the cards — and, for the warehouse's own Products, the reprint count.
+  const query = useWarehouseStock({
+    warehouseId,
+    q: term,
+    page,
+    pageSize,
+    tagIds,
+    ownerTeamId,
+    withReprint: heading !== undefined,
+  });
+  const answer = query.data;
 
   // THE TAGS a warehouse holding the stock sees (products-have-their-own-tag-list, 🔄 who sees) ride on the rows the list
   // already reads (WarehouseProductSearchItem.tags): a Tag column after the product, a line of chips per phone block.
-  const rows = query.data?.rows ?? [];
-  const totalItems = query.data?.totalItems ?? 0;
+  const rows: StockScreenRow[] = answer?.rows ?? [];
+  const totalItems = answer?.totalItems ?? 0;
+  const totals = answer?.totals;
   const error = query.isError ? rpcError(query.error) : "";
   const writes = canWrite(current);
 
@@ -113,6 +141,7 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
   function clearSearch() {
     setQ("");
     setTagIds(NO_TAGS);
+    setOwnerTeamId(0n);
     setPage(1);
   }
 
@@ -139,26 +168,63 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
 
   const menuTitle = (row: StockScreenRow) => t("inventory.rowMenuTitle", { code: row.product.productCode });
 
-  // The product's name, and — when its seller archived it — the label that says so (an archived product held here is
-  // still listed, and still adjusted).
-  function productName(row: StockScreenRow) {
+  // THE PRODUCT AS THE SELLING LIST DRAWS IT (#446 🔄, the owner: *"product picture in the list"*) — ProductListItem: the
+  // picture (it opens big, a-small-picture-opens-its-preview; the package placeholder opens nothing), the name and the
+  // code to copy, in ONE cell — so the code is no column of its own. The *Diarsipkan* label sits at the cell's end. A
+  // click on the picture or the code stays in the cell: it never also opens the product.
+  function productItem(row: StockScreenRow) {
     const code = row.product.productCode;
+    const src = row.product.defaultImageUrl || row.product.defaultImageThumbnailUrl;
 
     return (
-      <HStack gap="2" minW="0">
-        <Text lineClamp={2}>{row.product.name}</Text>
-        {row.archived && (
-          <Badge colorPalette="gray" flexShrink={0} data-testid={`stock-archived-${code}`}>
-            {t("products.picker.archived")}
-          </Badge>
-        )}
-      </HStack>
+      <Box minW={isMobile ? "0" : "15rem"} data-testid={`stock-product-${code}`}>
+        <ProductListItem
+          product={{
+            id: row.product.id,
+            productCode: code,
+            name: row.product.name,
+            defaultImageUrl: row.product.defaultImageUrl,
+            defaultImageThumbnailUrl: row.product.defaultImageThumbnailUrl,
+          }}
+          productCodeCopyable
+          onImageClick={
+            src
+              ? (event) => {
+                  event.stopPropagation();
+                  setPreview({ src, title: row.product.name, caption: code });
+                }
+              : undefined
+          }
+          action={
+            row.archived ? (
+              <Badge colorPalette="gray" flexShrink={0} data-testid={`stock-archived-${code}`}>
+                {t("products.picker.archived")}
+              </Badge>
+            ) : undefined
+          }
+        />
+      </Box>
     );
+  }
+
+  // THE SELLING SHAPE'S TWO FIGURES (#446) — what the units here are worth at their batches' cost (every batch carries
+  // its price, so it is always a sum: Rp 0 at 0 units), and the last count as its badge: green within two weeks, amber
+  // past them, *Belum pernah* grey (last-opname-is-a-badge — the product page's shelves' two-week rule).
+  function stockValue(row: StockScreenRow) {
+    return (
+      <Text as="span" data-testid={`stock-value-${row.product.productCode}`}>
+        {formatRupiah(row.stockValue)}
+      </Text>
+    );
+  }
+
+  function lastCounted(row: StockScreenRow) {
+    return <LastCountBadge unix={row.lastCountedUnix} testId={`stock-counted-${row.product.productCode}`} />;
   }
 
   function list() {
     if (rows.length === 0) {
-      return term !== "" || tagged ? (
+      return term !== "" || tagged || owned ? (
         <EmptyHint
           icon={SearchX}
           title={t("inventory.noneMatch")}
@@ -176,9 +242,10 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
     }
 
     if (isMobile) {
-      // A PHONE READS EACH PRODUCT AS A BLOCK (`a-phone-reads-each-line-as-a-block`): the name at full width with its
-      // label, then its code and owner, the units on hand at the end, and the row's actions beside them. A block lights
-      // up and gives under a thumb only when it opens something (a-table-row-lights-up).
+      // A PHONE READS EACH PRODUCT AS A BLOCK (`a-phone-reads-each-line-as-a-block`): led by the same product line as the
+      // table's cell (the picture, the name, the code — #446 🔄), then its tags, its owner and its units on hand with
+      // the row's actions beside them, then one line of its value and its last count. A block lights up and gives under
+      // a thumb only when it opens something (a-table-row-lights-up).
       return (
         <Stack gap="2" data-testid="inventory-table">
           {rows.map((row) => {
@@ -195,13 +262,10 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
                 {...(opensProduct ? PRESSABLE : {})}
                 onClick={opensProduct ? () => open(row) : undefined}
               >
-                {productName(row)}
+                {productItem(row)}
                 <RestockTagChips tags={tagsOfProduct(row.product)} wrap testId={`stock-tags-${code}`} />
                 <HStack gap="2" align="center">
                   <Stack gap="0" flex="1" minW="0">
-                    <Text fontSize="sm" color="fg.muted" truncate>
-                      {code}
-                    </Text>
                     <Text fontSize="sm" color="fg.muted" truncate data-testid={`stock-owner-${code}`}>
                       {row.ownerName}
                     </Text>
@@ -217,6 +281,19 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
                     menuTestId={`stock-row-menu-${code}`}
                   />
                 </HStack>
+                {/* THE SELLING SHAPE'S TWO FIGURES, a line of their own (#446): what it is worth, and when it was last
+                    counted here. */}
+                <HStack gap="2" justify="space-between" fontSize="sm" data-testid={`stock-figures-${code}`}>
+                  <HStack gap="1" minW="0">
+                    <Text as="span" color="fg.muted">
+                      {t("inventory.shape.valueShort")}
+                    </Text>
+                    <Text as="span" fontWeight="bold">
+                      {stockValue(row)}
+                    </Text>
+                  </HStack>
+                  {lastCounted(row)}
+                </HStack>
               </Stack>
             );
           })}
@@ -224,16 +301,22 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
       );
     }
 
-    return (
+    const table = (
       <Table.Root size="sm" data-testid="inventory-table">
         <Table.Header>
           <Table.Row>
-            <Table.ColumnHeader>{t("inventory.table.sku")}</Table.ColumnHeader>
+            {/* ONE PRODUCT COLUMN — its picture, its name and its code under it (#446 🔄): the code is no column of its own. */}
             <Table.ColumnHeader>{t("inventory.table.product")}</Table.ColumnHeader>
             {/* THE TAG COLUMN after the product — two chips and +N, two lines at most (one-context-per-column-and-never-three-lines). */}
             <Table.ColumnHeader data-testid="inventory-tag-header">{t("products.tags.column")}</Table.ColumnHeader>
             <Table.ColumnHeader>{t("inventory.table.owner")}</Table.ColumnHeader>
             <Table.ColumnHeader textAlign="end">{t("inventory.table.onHand")}</Table.ColumnHeader>
+            {/* THE SELLING SHAPE'S TWO COLUMNS after On hand (#446) — what the units are worth, when it was last counted
+                here. */}
+            <Table.ColumnHeader textAlign="end" data-testid="inventory-value-header">
+              {t("inventory.shape.value")}
+            </Table.ColumnHeader>
+            <Table.ColumnHeader data-testid="inventory-counted-header">{t("inventory.shape.lastCounted")}</Table.ColumnHeader>
             <Table.ColumnHeader textAlign="end">{t("inventory.table.actions")}</Table.ColumnHeader>
           </Table.Row>
         </Table.Header>
@@ -249,8 +332,7 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
                   cursor={opensProduct ? "pointer" : undefined}
                   onClick={opensProduct ? () => open(row) : undefined}
                 >
-                  <Table.Cell whiteSpace="nowrap">{code}</Table.Cell>
-                  <Table.Cell maxW="24rem">{productName(row)}</Table.Cell>
+                  <Table.Cell maxW="26rem">{productItem(row)}</Table.Cell>
                   <Table.Cell data-testid={`stock-tags-cell-${code}`}>
                     <RestockTagChips tags={tagsOfProduct(row.product)} testId={`stock-tags-${code}`} />
                   </Table.Cell>
@@ -258,6 +340,10 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
                   <Table.Cell textAlign="end" data-testid={`stock-onhand-${code}`}>
                     {row.onHand.toString()}
                   </Table.Cell>
+                  <Table.Cell textAlign="end" whiteSpace="nowrap">
+                    {stockValue(row)}
+                  </Table.Cell>
+                  <Table.Cell>{lastCounted(row)}</Table.Cell>
                   {/* The row's ⋯ — its menu under it (nothing drawn for a monitor). */}
                   <Table.Cell textAlign="end">
                     <RowMenuDots label={t("inventory.rowActions")} testId={`row-actions-${code}`} />
@@ -269,27 +355,85 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
         </Table.Body>
       </Table.Root>
     );
+
+    // With its seven columns the table outgrows a 1024 screen beside the open sidebar (837px in 725) — it scrolls in its
+    // own box then, as the batch list's does, instead of pushing the page sideways; nothing is cut with ….
+    return (
+      <Box overflowX="auto" w="full" maxW="full" minW="0">
+        {table}
+      </Box>
+    );
   }
 
   return (
     <>
-      {heading?.(query.data?.reprintWaiting ?? 0)}
+      {heading?.(answer?.reprintWaiting ?? 0)}
 
+      {/* THE SUMMARY, the order list's card strip (a-list-summary-is-the-order-lists-card-strip — the batch list's three
+          cards): over the WHOLE narrowed list, never the page, so it follows every filter — the read's own `totals`.
+          Products held leads (the-figure-sought-leads-and-each-says-what-it-counts), its line how many are at 0; each
+          card says what it counts. "—" until the first answer, as the batch list's cards; a new filter keeps the last
+          figures up under the overlay. */}
+      <SummaryStrip testId="inventory-summary">
+        <SummaryCard
+          emphasis
+          label={t("inventory.shape.products")}
+          value={totals ? totals.products.toLocaleString("id-ID") : "—"}
+          line={totals && totals.atZero > 0 ? t("inventory.shape.atZero", { count: totals.atZero }) : undefined}
+          note={t("inventory.shape.productsNote")}
+          testId="inventory-stat-products"
+        />
+        <SummaryCard
+          label={t("inventory.shape.units")}
+          value={totals ? t("products.stat.pcs", { n: totals.units.toLocaleString("id-ID") }) : "—"}
+          note={t("inventory.shape.unitsNote")}
+          testId="inventory-stat-units"
+        />
+        <SummaryCard
+          label={t("inventory.shape.value")}
+          value={totals ? formatRupiah(totals.value) : "—"}
+          note={t("inventory.shape.valueNote")}
+          testId="inventory-stat-value"
+        />
+      </SummaryStrip>
+
+      {/* THE APP'S FILTER STRIP — the search fills it and Reset ends it (a-list-search-fills-the-strip-and-reset-ends-it),
+          and the owner team sits between the search and the tags:
+            [⌕ Cari produk …                              ] [Semua pemilik ⌄] [Semua tag ⌄] [↺ Reset] */}
       <FilterBar
         testId="inventory-filter"
-        active={q.trim() !== "" || tagged}
-        count={(q.trim() !== "" ? 1 : 0) + (tagged ? 1 : 0)}
+        active={q.trim() !== "" || tagged || owned}
+        count={(q.trim() !== "" ? 1 : 0) + (tagged ? 1 : 0) + (owned ? 1 : 0)}
         onClear={clearSearch}
+        reset
       >
-        <FilterSearch
-          value={q}
-          onChange={(value) => {
-            setQ(value);
+        <SettledSearch
+          word={q}
+          onSearch={(word) => {
+            setQ(word);
             setPage(1);
           }}
           placeholder={t("inventory.searchPlaceholder")}
           testId="inventory-search"
+          fill
         />
+        {/* WHOSE GOODS — a selling team, as the batch list's team filter (the-batch-list-filters-by-team): a search select,
+            there is no ceiling on how many teams; every option a selling team, so the name alone
+            (a-one-type-picker-shows-the-name-alone). Its list is read only when it is opened or a team is picked
+            (`loadOnOpen`): most loads never touch it, and the list's load asks nothing more than before. */}
+        <FilterField w="15rem" testId="inventory-owner-filter">
+          <TeamSelect
+            teamType={TeamType.SELLING}
+            loadOnOpen
+            value={owned ? ownerTeamId : undefined}
+            placeholder={t("inventory.shape.ownerAll")}
+            showType={false}
+            onChange={(id) => {
+              setOwnerTeamId(id);
+              setPage(1);
+            }}
+          />
+        </FilterField>
         <FilterField w="16rem" testId="inventory-tag-filter">
           <ProductTagFilter
             tags={tagCatalogue}
@@ -356,6 +500,8 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
           }}
         />
       )}
+
+      <ImagePreview target={preview} onClose={() => setPreview(null)} />
     </>
   );
 }

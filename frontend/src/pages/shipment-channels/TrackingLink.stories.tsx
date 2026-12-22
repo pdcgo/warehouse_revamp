@@ -48,7 +48,7 @@ async function editLinkOf(canvasElement: HTMLElement, code: string) {
 /** Types a link into the field and leaves it, as a person does before reading what it says. */
 async function typeLink(field: HTMLElement, link: string) {
   await userEvent.clear(field);
-  if (link !== "") await userEvent.type(field, literally(link), { delay: 15 });
+  if (link !== "") await userEvent.type(field, literally(link), { delay: null });
   await userEvent.tab();
 }
 
@@ -192,8 +192,8 @@ export const ANewChannelWithALink: Story = {
     await userEvent.click(await canvas.findByTestId("open-create-shipment-channel", {}, { timeout: 4000 }));
     const code = await screen.findByTestId("shipment-channel-code");
     await waitFor(() => expect(code).toBeVisible());
-    await userEvent.type(code, "anteraja", { delay: 30 });
-    await userEvent.type(screen.getByTestId("shipment-channel-name"), "AnterAja", { delay: 30 });
+    await userEvent.type(code, "anteraja", { delay: null });
+    await userEvent.type(screen.getByTestId("shipment-channel-name"), "AnterAja", { delay: null });
     await typeLink(screen.getByTestId("shipment-channel-tracking-url"), link);
     await userEvent.click(screen.getByTestId("shipment-channel-save"));
 
@@ -211,8 +211,8 @@ export const ALinkIsOptional: Story = {
     await userEvent.click(await canvas.findByTestId("open-create-shipment-channel", {}, { timeout: 4000 }));
     const code = await screen.findByTestId("shipment-channel-code");
     await waitFor(() => expect(code).toBeVisible());
-    await userEvent.type(code, "gosend", { delay: 30 });
-    await userEvent.type(screen.getByTestId("shipment-channel-name"), "GoSend", { delay: 30 });
+    await userEvent.type(code, "gosend", { delay: null });
+    await userEvent.type(screen.getByTestId("shipment-channel-name"), "GoSend", { delay: null });
     await expect(screen.getByTestId("shipment-channel-save")).toBeEnabled();
     await userEvent.click(screen.getByTestId("shipment-channel-save"));
 

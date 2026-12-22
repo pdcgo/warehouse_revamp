@@ -226,9 +226,9 @@ export const Interactive: Story = {
     await waitFor(() => expect(shop).toBeVisible());
     await userEvent.click(shop);
 
-    await userEvent.type(canvas.getByTestId("order-external-ref-id"), REF, { delay: 40 });
+    await userEvent.type(canvas.getByTestId("order-external-ref-id"), REF, { delay: null });
     await userEvent.clear(canvas.getByTestId("order-marketplace-total"));
-    await userEvent.type(canvas.getByTestId("order-marketplace-total"), "250000", { delay: 40 });
+    await userEvent.type(canvas.getByTestId("order-marketplace-total"), "250000", { delay: null });
 
     await expect(canvas.getByTestId("shop-select")).toHaveValue(TOKOPEDIA_SHOP.name);
     await expect(canvas.getByTestId("order-external-ref-id")).toHaveValue(REF);

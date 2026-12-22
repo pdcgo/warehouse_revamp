@@ -7,10 +7,11 @@
 //   ?g=account&m=metrics/financial_accounts&r=30d&acc=1301,1303
 //
 // Read forgivingly: a malformed value is ignored and the report opens without it — never an error page. A metric the
-// link names that no longer exists, or cannot be read by the link's group, is dropped.
+// link names that no longer exists, cannot be read by the link's group, or is not offered to the reader's role
+// (catalogue.ts offeredTo — Hutang & Piutang for a CS or a warehouse's staff) is dropped.
 
 import type { DateRange } from "../../components/datetime/DateRangePicker";
-import { type TableGroup, isTimeGroup, metricById, tableGroups } from "./catalogue";
+import { type MetricDef, type TableGroup, groupOffered, isTimeGroup, metricById, tableGroups } from "./catalogue";
 import type { ReportSort } from "./provider";
 
 export interface ReportState {
@@ -42,11 +43,19 @@ export const PAGE_SIZES = [10, 20, 50];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^\d+$/;
 
+// THE PERIOD IN THE LINK — `r=7d` (days), `r=3m` (months, counted on the calendar; a year is `12m`), or
+// `r=2026-10-01..2026-10-31`. A relative range stays relative, so a link opened tomorrow still means "the last 3 months"
+// (the-quick-ranges-are-days-then-months-then-years). The same text as the lists' `dateRangeCodec` (lib/urlState.ts),
+// read more strictly: a report has no All dates and no open end, so `all` and `..2026-10-31` fall back to the default,
+// as before (backlog #457: a month preset used to be written `undefinedd` and snapped back to the last 30 days).
 function parseRange(raw: string | null): DateRange {
   if (!raw) return DEFAULT_RANGE;
 
   const days = /^(\d{1,3})d$/.exec(raw);
   if (days) return { kind: "relative", days: Number(days[1]) };
+
+  const months = /^(\d{1,3})m$/.exec(raw);
+  if (months && Number(months[1]) >= 1) return { kind: "relative", months: Number(months[1]) };
 
   const [from, to] = raw.split("..");
   if (from && to && DAY.test(from) && DAY.test(to) && from <= to) return { kind: "absolute", from, to };
@@ -55,7 +64,9 @@ function parseRange(raw: string | null): DateRange {
 }
 
 function formatRange(range: DateRange): string {
-  return range.kind === "relative" ? `${range.days}d` : `${range.from}..${range.to}`;
+  if (range.kind === "absolute") return `${range.from}..${range.to}`;
+
+  return range.months !== undefined ? `${range.months}m` : `${range.days}d`;
 }
 
 function parseSort(raw: string | null, groupBy: TableGroup, metricIds: string[]): ReportSort | null {
@@ -74,14 +85,26 @@ function formatSort(sort: ReportSort): string {
   return sort.by === "key" ? `key:${sort.dir}` : `${sort.metricId}:${sort.field}:${sort.dir}`;
 }
 
-export function parseReportState(params: URLSearchParams): ReportState {
+/**
+ * The report a link (or a remembered report, or a team's default) names. `offered` says which metrics the reader may
+ * read — the page passes catalogue.ts `offeredTo` for the person's role: a metric it refuses is DROPPED like one the
+ * group cannot read, and a sort by it falls back to the default sort with it, as a warehouse's hidden sort does — the
+ * report opens without it, never on the service's refusal (the-hutang-piutang-prototype-is-accepted, *a link a role may
+ * not read*). Without it, every metric is (the remembered report's own reading, before any role is known).
+ */
+export function parseReportState(params: URLSearchParams, offered: (def: MetricDef) => boolean = () => true): ReportState {
   const g = params.get("g");
-  const groupBy: TableGroup = tableGroups().includes(g as TableGroup) ? (g as TableGroup) : "shop";
+  // A group none of the reader's metrics can fill (Hutang & Piutang's Tim for a CS — groupOffered) opens as an
+  // unknown one does.
+  const groupBy: TableGroup =
+    tableGroups().includes(g as TableGroup) && groupOffered(g as TableGroup, offered) ? (g as TableGroup) : "shop";
 
-  // Unknown, repeated, or not readable by this group → dropped.
-  const metricIds = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))].filter((id) =>
-    metricById(id)?.supportedGroupBy.includes(groupBy),
-  );
+  // Unknown, repeated, not readable by this group or not offered to this reader → dropped.
+  const metricIds = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))].filter((id) => {
+    const def = metricById(id);
+
+    return def !== undefined && def.supportedGroupBy.includes(groupBy) && offered(def);
+  });
 
   const idOf = (name: string) => {
     const raw = params.get(name);
@@ -138,7 +161,8 @@ export function formatReportState(state: ReportState): URLSearchParams {
 /**
  * The sort a table falls back to: a time group reads newest first; an id group ranks by the first selected metric's first
  * sortable field the reader is given, largest first — a warehouse is never given a seller's money (`warehouseHidden`).
- * Unspecified reads DESC (the-key-breaks-every-tie).
+ * Hutang & Piutang's *Tim* is an id group like the others — Hutang Awal when Hutang leads, never a default of its own
+ * (the-hutang-piutang-prototype-is-accepted, its *sort* row). Unspecified reads DESC (the-key-breaks-every-tie).
  */
 export function defaultSort(groupBy: TableGroup, metricIds: string[], readerIsWarehouse = false): ReportSort | null {
   if (isTimeGroup(groupBy)) return { by: "key", dir: "desc" };

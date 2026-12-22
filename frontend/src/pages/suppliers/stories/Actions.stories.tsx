@@ -38,9 +38,9 @@ export const NewSupplierAsksNoCode: Story = {
     // Name is the one required field.
     await expect(screen.getByTestId("submit-supplier")).toBeDisabled();
 
-    await userEvent.type(name, "PT Baru Jaya", { delay: 40 });
-    await userEvent.type(screen.getByTestId("supplier-contact"), "0811-7777-8888", { delay: 20 });
-    await userEvent.type(screen.getByTestId("supplier-address"), "Jl. Kopo 9, Bandung", { delay: 20 });
+    await userEvent.type(name, "PT Baru Jaya", { delay: null });
+    await userEvent.type(screen.getByTestId("supplier-contact"), "0811-7777-8888", { delay: null });
+    await userEvent.type(screen.getByTestId("supplier-address"), "Jl. Kopo 9, Bandung", { delay: null });
     await expect(screen.getByTestId("submit-supplier")).toBeEnabled();
     await userEvent.click(screen.getByTestId("submit-supplier"));
 
@@ -60,7 +60,7 @@ export const EditCorrectsTheAddress: Story = {
     await waitFor(() => expect(address).toHaveValue(SUMBER.address));
 
     await userEvent.clear(address);
-    await userEvent.type(address, "Jl. Kopo 9, Bandung", { delay: 20 });
+    await userEvent.type(address, "Jl. Kopo 9, Bandung", { delay: null });
     await userEvent.click(screen.getByTestId("submit-supplier"));
 
     await waitFor(() => expect(screen.queryByTestId("supplier-address")).toBeNull());

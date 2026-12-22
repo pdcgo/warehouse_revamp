@@ -195,8 +195,7 @@ export const OpensFilteredFromTheAddress: Story = {
 };
 
 /**
- * THE WAREHOUSE'S QUEUE — the same Tags column right before Created (the status sits under the parcel's number, so this is
- * also right after it); Toko Kenanga's 807 shows its *Kirim Pagi*; the Tag filter after the kind's narrows the queue
+ * THE WAREHOUSE'S QUEUE — the same Tags column right before Created, after the freight; Toko Kenanga's 807 shows its *Kirim Pagi*; the Tag filter after the kind's narrows the queue
  * (Bungkus Ulang → 801, 805). Tags carry no money: the warehouse reads them whole.
  */
 export const WarehouseChipsAndFilter: Story = {
@@ -206,7 +205,7 @@ export const WarehouseChipsAndFilter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const cols = headers(canvasElement);
-    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Courier") + 1);
+    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Freight") + 1);
     await expect(cols[cols.indexOf("Tags") + 1]).toBe("Created");
     await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-807"))).toEqual(["Kirim Pagi"]);
 
@@ -296,7 +295,11 @@ export const SellingFitsBesideTheOpenSidebar: Story = {
   },
 };
 
-/** The warehouse's queue at 1440 beside the open sidebar — its table fits its box too. */
+/**
+ * The warehouse's queue at 1440 beside the open sidebar fits its box: From, Kind, Status and Freight are columns of their
+ * own, and the recipient is not in the warehouse's table (the-warehouses-table-has-no-recipient) — it is on the parcel's
+ * page.
+ */
 export const WarehouseFitsBesideTheOpenSidebar: Story = {
   name: "1440 beside the open sidebar — the warehouse's queue fits",
   decorators: [besideTheOpenSidebar],
@@ -306,5 +309,7 @@ export const WarehouseFitsBesideTheOpenSidebar: Story = {
     await loaded(canvasElement);
     const { table, box } = tableFits(canvasElement);
     await expect(table).toBeLessThanOrEqual(box);
+    await expect(within(canvasElement).queryByTestId("custom-shipment-recipient-801")).toBeNull();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

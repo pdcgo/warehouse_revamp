@@ -345,13 +345,20 @@ func (s *Service) OrderList(
 		return nil, dbError(err)
 	}
 
+	// A money sort ranks the page by the seller's money, so a reader who may not see it on a row is refused
+	// (refuseMoneySortOfOthers, a-warehouse-sees-no-seller-money) — as the order metrics refuse a warehouse's.
+	err = refuseMoneySortOfOthers(req.Msg.GetSort(), teamID, orders)
+	if err != nil {
+		return nil, err
+	}
+
 	// The page's buyers and addresses — one read for the page (attachAddresses).
 	err = attachAddresses(s.db.WithContext(ctx), orders)
 	if err != nil {
 		return nil, dbError(err)
 	}
 
-	items, ids := orderListItems(orders, req.Msg.GetDataRequest())
+	items, ids := orderListItems(orders, req.Msg.GetDataRequest(), teamID)
 
 	// The page's tags — one read for the page (orderTagsOf).
 	err = withListTags(s.db.WithContext(ctx), items)

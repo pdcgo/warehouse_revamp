@@ -905,6 +905,8 @@ team's catalogue is unchanged. The old warehouse branch of the products table (`
 is gone from the screen; the RPC stays, uncalled. e2e: the warehouse Admin opens Products, sees Kaos Temuan with its
 owner and 12 on hand, a row opens its page, and the old address forwards.
 
+🔄 *(2026-12-14)* **The list and the product page take the selling shape** — summary cards, an owner-team filter, Stock value and Last counted; the product page one page of sections: [the-warehouse-product-pages-take-the-selling-shape](../../technical/frontend/products_decision.md#the-warehouse-product-pages-take-the-selling-shape) (backlog #446). Still what the warehouse holds, at 0 too.
+
 ---
 
 ## warehouse-product-list-is-deleted
@@ -1038,3 +1040,5 @@ box reads it off the box.
 > Owner (Heri), in chat (2026-11-18): *"for now, broken is enough to be broken, no need placement where the broken good tracked and moved to rack"* — after the agent had started building the screens' *Ditaruh di rak* choice ([a-broken-product-may-go-on-a-rack](../../technical/frontend/restock_decision.md#a-broken-product-may-go-on-a-rack), [the-broken-units-rack-is-a-marked-placement](../../technical/frontend/restock_decision.md#the-broken-units-rack-is-a-marked-placement), Frada's entries of 2026-11-05/06, built from the `thoni` branch's design) against my recommendation to keep the rack as *where the broken units lie*.
 
 **The verdict.** A restock's broken units are recorded as **broken** — the problem row, its count, note and photo — and nothing more: no rack, no placement, no tracking of where they lie or of their moves. [a-broken-unit-is-thrown-away](#a-broken-unit-is-thrown-away) holds at the restock's accept as everywhere. *For now* — the rack can be asked again later. *(Not asked — follows from the verdict: the accept page's *Dibuang / Ditaruh di rak* choice and its Rusak placement row, which nothing keeps, are removed, and the warehouse detail page's sample *Rusak N → rack* line goes — backlog #77.)*
+
+🔄 *(2026-12-21, owner, revamp_dev desktop chat)* *"make broken on rack pending"* — the acceptance thens *brokens on rack* (inventory/restock.md given 48, order.md given 114, return.md given 14) are not reworded to this verdict: they stay 🚧 as a **pending** feature, the paused Kanban card *Broken units go on a rack at the accept (restock and return) — pending* (t_efbce6b1). This verdict holds until he releases that card; releasing it starts by asking him to reverse it.

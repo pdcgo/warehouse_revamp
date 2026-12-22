@@ -19,23 +19,23 @@ import { useTranslation } from "react-i18next";
 // `success`, the overflow in `error`.
 
 export function MarginBar({
-  platformTotal,
+  sale,
   productCost,
   fees,
 }: {
-  /** A double since selling 00041. */
-  platformTotal: number;
+  /** The order's Harga jual (`orderSale` — the marketplace's subtotal when it carries its breakdown). A double. */
+  sale: number;
   productCost: number;
   /** `null` = never priced: there is no total to draw the margin against, so no bar. */
   fees: number | null;
 }) {
   const { t } = useTranslation();
 
-  if (platformTotal <= 0 || productCost <= 0 || fees === null) {
+  if (sale <= 0 || productCost <= 0 || fees === null) {
     return null;
   }
 
-  const mp = platformTotal;
+  const mp = sale;
   const goods = productCost;
   const fee = fees;
   const spend = goods + fee;

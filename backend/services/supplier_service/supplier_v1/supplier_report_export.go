@@ -12,6 +12,7 @@ import (
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_export"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 	"github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_service_models"
 )
 
@@ -163,22 +164,27 @@ type rankedSupplier struct {
 	supplier_service_models.SupplierFigureSums
 }
 
-// rankedSuppliers is every row the report's ranking pages through — MetricSearch's own statement grouped by SUPPLIER,
-// with the report's filters and sort (the rate's minimum sample included), read WHOLE in one statement: a page at a
-// time it re-sums the window once per 200 suppliers. Each row carries the sums the statement already holds in `g` —
-// every figure of both tables over the scope, summed per supplier, which is what MetricData's fill reads for that
-// supplier — so the export reads its figures here instead of filling each step again
+// rankedSuppliers is every row the report's ranking pages through — MetricSearch's own statement grouped by SUPPLIER
+// (supplierQuery, every field), with the report's filters and sort (the rate's minimum sample included — the same
+// san_metric order the generated search writes off the proto), read WHOLE in one statement: a page at a time it re-sums
+// the window once per 200 suppliers. Each row carries the sums the statement already holds in `g` — every figure of
+// both tables over the scope, summed per supplier, which is what MetricData's fill reads for that supplier — so the
+// export reads its figures here instead of filling each step again
 // (audits/services/supplier_service/performances/SupplierReportExport.md, finding 1).
 func (s *Service) rankedSuppliers(ctx context.Context, scope metricScope, sort *analytic_basev1.MetricSort) ([]rankedSupplier, error) {
-	group, err := groupOf(analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER)
+	field, option, err := san_metric.SortField(supplierMetricDesc, sort.GetField())
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
-	order, err := sortOrder(sort)
-	if err != nil {
-		return nil, err
-	}
+	order := san_metric.Sort{
+		Column:    string(field.Name()),
+		Sample:    option.GetRankSampleField(),
+		MinSample: option.GetRankMinSample(),
+	}.Order(sort.GetSortType())
+
+	db := s.db.WithContext(ctx)
+	query := &supplierQuery{db: db, scope: scope, group: analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER}
 
 	columns := []string{"g.key"}
 	for _, column := range append(append([]string{}, restockColumns...), salesColumns...) {
@@ -187,8 +193,10 @@ func (s *Service) rankedSuppliers(ctx context.Context, scope metricScope, sort *
 
 	var rows []rankedSupplier
 
-	err = s.ranking(ctx, scope, group, order).
+	err = db.
+		Table("(?) AS g", query.Query()).
 		Select(strings.Join(columns, ", ")).
+		Order(order).
 		Scan(&rows).
 		Error
 	if err != nil {

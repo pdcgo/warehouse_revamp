@@ -248,6 +248,13 @@ func (w *rsaWorld) rsaMetric(t *testing.T) *inventoryv1.InventoryRestockMetric {
 	return imServe(t, w.svc, rsaSelling1, rsaWarehouse1, role_basev1.Role_ROLE_SELLING_OWNER).today(t, restockMetricID).GetRestockByDay().GetItems()[dayOf(0)]
 }
 
+// rsaMetricAs is the same read as the run's own role, for its own team — a selling role reads Selling 1's.
+func (w *rsaWorld) rsaMetricAs(t *testing.T) *inventoryv1.InventoryRestockMetric {
+	t.Helper()
+
+	return imServe(t, w.svc, rsaSelling1, rsaWarehouse1, w.role).today(t, restockMetricID).GetRestockByDay().GetItems()[dayOf(0)]
+}
+
 // rsaMetricAt is the same read under the warehouse filter (WarehouseFilter, a dimension).
 func (w *rsaWorld) rsaMetricAt(t *testing.T, warehouse uint64) *inventoryv1.InventoryRestockMetric {
 	t.Helper()
@@ -638,17 +645,24 @@ func TestRestockAcceptance_19_ChangeTheParcelsReferences(t *testing.T) {
 }
 
 // 20 — selling:all, status ongoing, change shipping cost Rp 10.000 → Rp 25.000, call RestockRequestUpdate → restock shows
-// new shipping cost · edit recorded in restock timeline. (Its third then, the metric, is in the report.)
+// new shipping cost · edit recorded in restock timeline · restock analytic metric adjusted: today's ordered value follows
+// the shipping, Rp 110.000 → Rp 125.000 (Product 1's Rp 100.000 + the shipping), its 10 units unchanged. The metric is
+// read as the run's own role — the owner, the admin and the CS each read their team's.
 func TestRestockAcceptance_20_ChangeTheShippingCost(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 10_000, rsaLine(rsaProduct1, 10))
 		before := len(w.rsaDetail(t, rsaSelling1, r.GetId()).GetLogs())
+		rsaWant(t, "today's ordered value before the edit", w.rsaMetricAs(t).GetOrderedValue(), 110_000)
 
 		w.rsaEdit(t, r, func(req *inventoryv1.RestockRequestUpdateRequest) { req.ShipmentCost = 25_000 })
 
 		got := w.rsaDetail(t, rsaSelling1, r.GetId())
 		rsaWant(t, "restock shows new shipping cost", got.GetShipmentCost(), 25_000)
 		rsaNewLog(t, w, before, got)
+
+		metric := w.rsaMetricAs(t)
+		rsaWant(t, "restock analytic metric adjusted (ordered value today)", metric.GetOrderedValue(), 125_000)
+		rsaWant(t, "restock analytic metric adjusted (ordered units today, unchanged)", metric.GetOrderedCount(), 10)
 	})
 }
 
@@ -700,7 +714,8 @@ func TestRestockAcceptance_38_TheReceiverAndTime(t *testing.T) {
 }
 
 // 39 — warehouse:all sign for a LOST restock, no COD, call RestockRequestArrive → status changed from lost to arrived ·
-// receiver and time recorded. (can print barcode: see the report.)
+// receiver and time recorded. Its "can print barcode" is given 62, a `frontend` test (SignForBox's "A late lost box · its
+// labels"): an arrived box's labels are built in the browser from its lines.
 func TestRestockAcceptance_39_ALostBoxArrives(t *testing.T) {
 	rsaEach(t, imWarehouseAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
@@ -717,13 +732,13 @@ func TestRestockAcceptance_39_ALostBoxArrives(t *testing.T) {
 			t.Errorf("arrived by %d at %d — want %d and a time", got.GetArrivedByUserId(), got.GetArrivedAtUnix(), w.person)
 		}
 
-		// "can print barcode" is NOT asserted: RestockRequestLabels serves an accepted restock only (one label per rack
-		// placement, restock_request_labels.go) and refuses a signed-for box — reported as an app-gap / wording row.
+		// "can print barcode" is given 62's, not this RPC's: RestockRequestLabels serves an accepted restock only (one
+		// label per rack placement, restock_request_labels.go); an arrived box's labels come from its lines in the browser.
 	})
 }
 
 // 40 — warehouse:all sign for an ongoing restock with a COD charge, call RestockRequestArrive → COD recorded on restock.
-// (can print barcode: see the report.)
+// Its "can print barcode" is given 63, a `frontend` test (SignForBox's "Courier charge · its labels").
 func TestRestockAcceptance_40_TheCODAtTheDoor(t *testing.T) {
 	rsaEach(t, imWarehouseAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
@@ -731,7 +746,6 @@ func TestRestockAcceptance_40_TheCODAtTheDoor(t *testing.T) {
 		w.rsaArriveAs(t, r.GetId(), 15_000)
 
 		rsaWant(t, "COD recorded on restock", w.rsaDetail(t, rsaSelling1, r.GetId()).GetWarehouseAdditionalCost(), 15_000)
-		// "can print barcode": not asserted — see 39.
 	})
 }
 
@@ -962,7 +976,7 @@ func TestRestockAcceptance_61_NoRackNoAccept(t *testing.T) {
 
 // ═════ cancel and lost ═══════════════════════════════════════════════════════════════════════════════════════════
 
-// rsaCancelled is 63 / 65: Product 1 10 pcs Rp 100.000, shipping Rp 10.000, cancelled by the role with the money
+// rsaCancelled is 65 / 67: Product 1 10 pcs Rp 100.000, shipping Rp 10.000, cancelled by the role with the money
 // returned or not → ongoing stock of 1 product decreases · target warehouse sees restock cancelled · total warehouse
 // receive decreases.
 func rsaCancelled(t *testing.T, w *rsaWorld, returned bool) (before int, got *inventoryv1.RestockRequest) {
@@ -985,16 +999,16 @@ func rsaCancelled(t *testing.T, w *rsaWorld, returned bool) (before int, got *in
 	return before, w.rsaDetail(t, rsaSelling1, r.GetId())
 }
 
-// 63 — selling:all cancel an ongoing restock, money returned, call RestockRequestCancel.
-func TestRestockAcceptance_63_CancelWithTheMoneyReturned(t *testing.T) {
+// 65 — selling:all cancel an ongoing restock, money returned, call RestockRequestCancel.
+func TestRestockAcceptance_65_CancelWithTheMoneyReturned(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		rsaCancelled(t, w, true)
 	})
 }
 
-// 65 — the same, money not returned → status changed from ongoing to cancelled · cancel recorded in restock timeline ·
-// and the three of 63.
-func TestRestockAcceptance_65_CancelWithTheMoneyKept(t *testing.T) {
+// 67 — the same, money not returned → status changed from ongoing to cancelled · cancel recorded in restock timeline ·
+// and the three of 65.
+func TestRestockAcceptance_67_CancelWithTheMoneyKept(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		before, got := rsaCancelled(t, w, false)
 
@@ -1005,10 +1019,10 @@ func TestRestockAcceptance_65_CancelWithTheMoneyKept(t *testing.T) {
 	})
 }
 
-// 68 — selling:all report an ongoing restock lost, with a reason, call RestockRequestMarkLost → ongoing stock of 1
+// 70 — selling:all report an ongoing restock lost, with a reason, call RestockRequestMarkLost → ongoing stock of 1
 // product decreases · target warehouse sees restock lost · total warehouse receive decreases · operational account
 // balance unchanged · lost recorded in analytic metric.
-func TestRestockAcceptance_68_ALostRestock(t *testing.T) {
+func TestRestockAcceptance_70_ALostRestock(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
 		w.sent.events = nil
@@ -1036,8 +1050,8 @@ func TestRestockAcceptance_68_ALostRestock(t *testing.T) {
 
 // ═════ resolve ═══════════════════════════════════════════════════════════════════════════════════════════════════
 
-// 70 — selling:all follow up lost restocks, call RestockRequestList (the lost tab) → restock listed in lost tab.
-func TestRestockAcceptance_70_TheLostTab(t *testing.T) {
+// 72 — selling:all follow up lost restocks, call RestockRequestList (the lost tab) → restock listed in lost tab.
+func TestRestockAcceptance_72_TheLostTab(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		lost := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
 		other := w.rsaRaise(t, 0, rsaLine(rsaProduct2, 3))
@@ -1113,9 +1127,9 @@ func (w *rsaWorld) rsaAccepted(t *testing.T, received, broken int64) *inventoryv
 	return r
 }
 
-// 74 — selling:all record the supplier's solution on an accepted restock with broken items: goods resent, call
+// 76 — selling:all record the supplier's solution on an accepted restock with broken items: goods resent, call
 // RestockResolutionCreate → solution recorded on restock.
-func TestRestockAcceptance_74_GoodsResent(t *testing.T) {
+func TestRestockAcceptance_76_GoodsResent(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaAccepted(t, 10, 2)
 
@@ -1126,9 +1140,9 @@ func TestRestockAcceptance_74_GoodsResent(t *testing.T) {
 	})
 }
 
-// 75 — selling:all record the platform's solution on a LOST restock of Product 1 10 pcs Rp 100.000: money refunded Rp
+// 77 — selling:all record the platform's solution on a LOST restock of Product 1 10 pcs Rp 100.000: money refunded Rp
 // 100.000 into Account 1, call RestockResolutionCreate → solution recorded on restock.
-func TestRestockAcceptance_75_ThePlatformRefunds(t *testing.T) {
+func TestRestockAcceptance_77_ThePlatformRefunds(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
 
@@ -1144,9 +1158,9 @@ func TestRestockAcceptance_75_ThePlatformRefunds(t *testing.T) {
 	})
 }
 
-// 78 — selling:all record the supplier's solution on an accepted restock with 5 missing: 3 resent, 2 refunded Rp 20.000,
+// 80 — selling:all record the supplier's solution on an accepted restock with 5 missing: 3 resent, 2 refunded Rp 20.000,
 // call RestockResolutionCreate (once per solution) → both solutions recorded on restock.
-func TestRestockAcceptance_78_ResentAndRefunded(t *testing.T) {
+func TestRestockAcceptance_80_ResentAndRefunded(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaAccepted(t, 5, 0)
 

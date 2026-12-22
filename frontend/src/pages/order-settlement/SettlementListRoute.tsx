@@ -100,6 +100,7 @@ export function SettlementListRoute() {
             count: query.data.totalItems,
             initialTotal: query.data.totalInitialTotal,
             lastBalance: query.data.totalLastBalance,
+            deductionTotal: query.data.totalDeductionTotal,
             unrecorded: query.data.totalUnrecorded,
           }
         }

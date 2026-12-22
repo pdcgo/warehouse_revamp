@@ -354,7 +354,8 @@ test.describe(`${GIVEN} (${C10})`, () => {
       await expect(page.getByTestId(`transfer-action-cancel-${g.control}`)).toBeVisible();
 
       // THE WHEN — the role opens the transfer A has confirmed, to call it off.
-      await openTransfer(page, g.t10, "Process");
+      // the-transfers-are-picked-on-the-orders-page: status `process` reads "Processed" (Selesai Diproses) — it read "Process".
+      await openTransfer(page, g.t10, "Processed");
 
       await test.step("then: cancel not offered", async () => {
         // The page still offers what process allows (Edit Cost), and no Cancel Transfer.

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments } from "../shared/payments_page";
 
 // #185 — the Liability screens: the position list and one counterparty's history.
 //
@@ -322,7 +323,8 @@ test("Liability redesign: the counterparty detail opens with the ledger and its 
 
   // the-debtor-sees-the-limits-set-on-it — root OWES the warehouse, so its page shows the limit the warehouse set on
   // it: none, which is unlimited. Read through the real LiabilityCreditByIds, past the real interceptor.
-  await expect(page.getByTestId("limit-on-you-meter")).toContainText("Unlimited");
+  // #458 (the credit limit is a stat card): the limit is the card's figure.
+  await expect(page.getByTestId("limit-on-you-value")).toHaveText("Unlimited");
 
   // The Payable tab carries the debt, named by its typed cause + the restock id (not a free-text note).
   await page.getByTestId("liability-detail-tab-payable").click();
@@ -626,8 +628,8 @@ test("Liability: a payment is claimed with proof, refused, then paid again and a
   await expect(paymentEntryBy).toHaveText("Root");
   await expect(paymentEntryBy.getByTestId("root-team-badge")).toHaveCount(0);
 
-  await page.getByTestId("liability-detail-tab-mine").click();
-  const paymentBy = page.getByTestId("liability-detail-mine").getByTestId(`liability-detail-payment-by-${confirmed.body.payment.id}`);
+  // The payment's own row — on Pembayaran, by the warehouse (#458: the team page lists no payment).
+  const paymentBy = (await openPayments(page, "mine", warehouseId)).getByTestId(`liability-payments-by-${confirmed.body.payment.id}`);
   await expect(paymentBy).toHaveText("Root");
   await expect(paymentBy.getByTestId("root-team-badge")).toHaveCount(0);
   expect(confirmed.body.payment.recordedBy).toBe(ROOT_USER_ID);

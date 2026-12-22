@@ -5,13 +5,13 @@ The first big feature. The focus is **restock**. Inventory needs products, but p
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [restock](restock.md) | 188 | | 6 | 7 |
+| [restock](restock.md) | 205 | | 1 | |
 | [placement](placement.md) | 26 | | | |
-| [batch](batch.md) | 22 | | | |
+| [batch](batch.md) | 38 | | | |
 | [transaction](transaction.md) | 11 | | | |
-| [opname](opname.md) | 79 | | | 1 |
-| [warehouse_transfer](warehouse_transfer.md) | 57 | | | |
-| [order](order.md) | 251 | | 1 | 5 |
+| [opname](opname.md) | 80 | | | |
+| [warehouse_transfer](warehouse_transfer.md) | 66 | | | |
+| [order](order.md) | 256 | | 1 | |
 | [adjustment](adjustment.md) | 20 | | | |
 | [return](return.md) — the same givens as [order](order.md#return) | 41 | | 1 | |
 

@@ -25,6 +25,8 @@ import (
 	expense_v1 "github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 	financial_account_service "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service"
 	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
+	financial_report_service "github.com/pdcgo/warehouse_revamp/backend/services/financial_report_service"
+	financial_report_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_report_service/financial_report_v1"
 	inventory_service "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service"
@@ -79,6 +81,7 @@ func NewServeMux(
 	settlementService *settlement_v1.Service,
 	importerService *settlement_importer_v1.Service,
 	accountService *financial_account_v1.Service,
+	financialReportService *financial_report_v1.Service,
 	supplierService *supplier_v1.Service,
 	warehouseService *warehouse_v1.Service,
 	stockService *stock_v1.Service,
@@ -156,6 +159,7 @@ func NewServeMux(
 		settlement_service.NewRegister(mux, settlementService, opts),
 		settlement_importer_service.NewRegister(mux, importerService, opts),
 		financial_account_service.NewRegister(mux, accountService, opts),
+		financial_report_service.NewRegister(mux, financialReportService, opts),
 		supplier_service.NewRegister(mux, supplierService, opts),
 		warehouse_service.NewRegister(mux, warehouseService, opts),
 		stock_service.NewRegister(mux, stockService, opts),

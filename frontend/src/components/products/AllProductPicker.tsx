@@ -15,7 +15,8 @@ import type { PickedProduct } from "./ProductSelect";
 export interface AllProductPickerProps {
   /** WHOSE catalogue the "My Product" tab shows, and the team every call is authorized as. */
   teamId: bigint;
-  /** Show READY stock from THIS warehouse — see OwnProductPicker. */
+  /** Show READY stock from THIS warehouse; omitted, READY is every warehouse together (the bundle form) — see
+   * OwnProductPicker. */
   stockWarehouseId?: bigint;
   readyLens?: ReadyLens;
   value: bigint[];

@@ -431,23 +431,25 @@ export const SellingPageOpensWithTheRowsTag: Story = {
 
 /**
  * THE WAREHOUSE'S QUEUE — Gudang Pusat's admin tags Toko Kenanga's 807 from its row (Bungkus Ulang, the team named is the
- * warehouse's): the chip shows in place; the pick page, opened before, opens again with it.
+ * warehouse's): the chip shows in place; the parcel's page, opened before, opens again with it.
  */
 export const WarehouseTagsFromTheRow: Story = {
-  name: "Warehouse — tag from the queue's row; the pick page follows",
+  name: "Warehouse — tag from the queue's row; the parcel page follows",
   beforeEach: asWarehouse,
   render: () => <Warehouse />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(canvas.getByTestId("custom-shipment-row-807"));
-    await canvas.findByTestId("custom-shipment-pick-page", {}, { timeout: 4000 });
+    await canvas.findByTestId("custom-shipment-warehouse-page", {}, { timeout: 4000 });
     await userEvent.click(canvas.getAllByTestId("custom-shipment-back")[0]!);
     await loaded(canvasElement);
 
     const popover = await openRowTags(canvas, "807");
     await withTheListReReadHeld(async () => {
       await pickTag(popover, TAG.bungkusUlang);
-      await waitFor(() => expect(rowChips(canvas, "807")).toEqual(["Bungkus Ulang", "Kirim Pagi"]));
+      // The warehouse's Tag column is the narrow one: the first chip, then how many more.
+      await waitFor(() => expect(rowChips(canvas, "807")).toEqual(["Bungkus Ulang"]));
+      await expect(canvas.getByTestId("custom-shipment-list-tags-807")).toHaveTextContent("+1");
     });
     await expect(customShipmentTagScenario.calls.at(-1)).toEqual({ rpc: "CustomShipmentTagAdd", teamId: 11n, parcelId: 807n, tagId: TAG.bungkusUlang });
     await userEvent.keyboard("{Escape}");
@@ -456,7 +458,7 @@ export const WarehouseTagsFromTheRow: Story = {
     await withTheParcelReadHeld(async () => {
       await waitFor(() => expect(canvas.getByTestId("custom-shipment-row-807")).toHaveStyle({ pointerEvents: "auto" }));
       await userEvent.click(canvas.getByTestId("custom-shipment-row-807"));
-      const card = await canvas.findByTestId("custom-shipment-tags-card", {}, { timeout: 4000 });
+      const card = await canvas.findByTestId("custom-shipment-tags-box", {}, { timeout: 4000 });
       await waitFor(() => expect(chipNames(card)).toEqual(["Bungkus Ulang", "Kirim Pagi"]));
     });
   },

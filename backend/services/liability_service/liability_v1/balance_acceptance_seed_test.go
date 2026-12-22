@@ -109,6 +109,26 @@ func (balAccounts) PaymentAccount(_ context.Context, teamID, accountID uint64) (
 	return accountID/10 == teamID && n >= 1 && n <= 4, nil
 }
 
+// PaymentAccountLabels names a team's own four seed accounts — "Rekening <id>", number "<id>" — and nothing else.
+func (b balAccounts) PaymentAccountLabels(
+	ctx context.Context,
+	refs []liability_v1.AccountRef,
+) (map[liability_v1.AccountRef]liability_v1.AccountLabel, error) {
+	out := map[liability_v1.AccountRef]liability_v1.AccountLabel{}
+
+	for _, ref := range refs {
+		own, _ := b.PaymentAccount(ctx, ref.TeamID, ref.AccountID)
+		if own {
+			out[ref] = liability_v1.AccountLabel{
+				Name:   fmt.Sprintf("Rekening %d", ref.AccountID),
+				Number: fmt.Sprintf("%d", ref.AccountID),
+			}
+		}
+	}
+
+	return out, nil
+}
+
 // balNames is team_service's answer for the seed's three teams.
 func balNames() *fakeNames {
 	return &fakeNames{

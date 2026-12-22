@@ -28,6 +28,13 @@ import { API_URL } from "../env";
 //   the-custom-shipments-prototype-is-accepted — the warehouse sees no seller money on any screen nor in the data it
 //     receives.
 //
+// #489 (hfrada's screens, docs/technical/frontend/custom_shipment_warehouse_decision.md): the "pick page" above is the
+// warehouse's PARCEL page now (the-warehouses-parcel-page-is-in-sections) — the control is in its header, and the scan
+// is the parcel's pick list's (`/inventories/custom-shipments/pick?ids=…`, several-parcels-are-picked-in-one-walk).
+// goods-missing-is-a-dated-line-and-a-count-on-the-row: the warehouse's notice is its title and date, how many a badge
+// under the product's quantity, the note and its writer in the trail, whose row no longer says what comes next; the
+// dialog's alert tells the team's choice, its rows a rack pill each, no "on another rack" line, the button *Record*.
+//
 // THE GROUND, all this spec's own (root seeds it through the API): a selling team S (GMS…) whose SELLING_OWNER is Ani,
 // and a warehouse W (GMW…) whose WAREHOUSE_STAFF is Wawan (a picking role). Product P (the samples): ONE batch of 5 on two
 // racks — 2 on X, 3 on Y — so a sample of 4 has to draw from both racks whichever the system picks first. Product Q (the
@@ -146,21 +153,71 @@ async function racks(wh: Page): Promise<Record<string, number>> {
   return { [g.rackX]: await onRack(wh, g.rackX), [g.rackY]: await onRack(wh, g.rackY) };
 }
 
-// The racks the pick page names for P — the system's choice, each with its code and count.
+// The racks the parcel's page names for P — the system's choice, each with its code and count. #489: the warehouse's
+// `/inventories/custom-shipments/:id` is the parcel's page (the-warehouses-parcel-page-is-in-sections), its Barang a pill
+// per rack (`data-rack-code`, `data-quantity`) where the pick page it replaced wrote "code ×n".
 async function pickedRacks(wh: Page, id: string): Promise<Record<string, { qty: number; code: string }>> {
   await wh.goto(`/inventories/custom-shipments/${id}`);
-  await expect(wh.getByTestId("custom-shipment-pick-page")).toBeVisible();
-  const rows = wh.locator(`[data-testid^="custom-shipment-rack-${g.p}-"]`);
+  await expect(wh.getByTestId("custom-shipment-warehouse-page")).toBeVisible();
+  const prefix = `custom-shipment-rack-${g.p}-`;
+  // The pill itself — its units circle is `<pill>-count`, which the prefix would match too.
+  const rows = wh.locator(`[data-testid^="${prefix}"][data-rack-code]`);
   await expect(rows.first()).toBeVisible();
 
   const out: Record<string, { qty: number; code: string }> = {};
   for (const row of await rows.all()) {
-    const rackId = (await row.getAttribute("data-testid"))!.slice(`custom-shipment-rack-${g.p}-`.length);
-    const text = await row.innerText();
-    out[rackId] = { qty: Number(/×(\d+)/.exec(text)![1]), code: text.split("×")[0]!.trim() };
+    const rackId = (await row.getAttribute("data-testid"))!.slice(prefix.length);
+    out[rackId] = { qty: Number(await row.getAttribute("data-quantity")), code: (await row.getAttribute("data-rack-code"))! };
   }
 
   return out;
+}
+
+// An AMOUNT of money on a warehouse screen — *Rp* and a figure. The parcel's page reads its freight *Rp -* while there is
+// none to show (freight-is-the-amount-over-who-pays, #489): a dash, no amount — so "no seller money" is no *Rp <digit>*.
+const AN_AMOUNT = /Rp\s*[−-]?\s*\d/;
+
+// The warehouse's goods-missing notice, #489 (goods-missing-is-a-dated-line-and-a-count-on-the-row): its title and the
+// date it was recorded, one line — the lines are a badge on the product's row, the note and its writer in Riwayat.
+const WAREHOUSE_NOTICE_TITLE = /^Goods not found, recorded on \d{1,2} [A-Za-z]+ \d{4} \d{2}:\d{2}$/;
+
+// The warehouse list's own read, out of the three it makes (its status cards ask for one row each, #489's
+// the-open-parcels-are-counted-and-marked): the answer carrying parcel `id`.
+async function listedWith(page: Page, id: string) {
+  const [listed] = await Promise.all([
+    page.waitForResponse(async (r) => {
+      if (!r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`) || r.status() !== 200) return false;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (((await r.json()).customShipments ?? []) as any[]).some((s) => String(s.id) === id);
+      } catch {
+        return false;
+      }
+    }),
+    page.goto("/inventories/custom-shipments"),
+  ]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (((await listed.json()).customShipments ?? []) as any[]).find((s) => String(s.id) === id);
+}
+
+// The parcel's pick list still takes a scan (several-parcels-are-picked-in-one-walk, #489 — the scan field the pick page
+// had is the pick list's now, heard from the whole window): opened by the parcel page's *Ambil*, the parcel on it to pick,
+// one unit of P counted by a scan of its code. Nothing is written until *Picked* is pressed — it is not.
+async function scanStillWorks(wh: Page, id: string, need: number) {
+  await wh.getByTestId("custom-shipment-pick-open").click();
+  await expect(wh).toHaveURL(new RegExp(`/inventories/custom-shipments/pick\\?ids=${id}$`));
+  await expect(wh.getByTestId("pick-order-page")).toBeVisible();
+  await expect(wh.getByTestId(`pick-order-row-${id}`)).toBeVisible();
+  await expect(wh.getByTestId(`pick-order-left-out-${id}`)).toHaveCount(0);
+  await expect(wh.getByTestId("pick-scan-hint")).toBeVisible();
+  const line = wh.getByTestId(`pick-scan-line-${g.p}`);
+  await expect(line).toHaveText(`0 / ${need}`);
+  await expect(async () => {
+    if ((await line.innerText()).trim() === `1 / ${need}`) return;
+    await wh.keyboard.type(g.pCode);
+    await wh.keyboard.press("Enter");
+    await expect(line).toHaveText(`1 / ${need}`, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -224,7 +281,7 @@ async function openReshipForm(page: Page): Promise<Locator> {
   return option;
 }
 
-// The pick page's *Barang Tidak Ketemu*: opens the dialog, records `counts` (row id → units) with `note`, and returns the
+// The parcel page's *Barang Tidak Ketemu*: opens the dialog, records `counts` (row id → units) with `note`, and returns the
 // MissingReport answer (its request too) — the dialog closed, the page re-read.
 async function record(wh: Page, counts: Record<string, number>, note: string) {
   await wh.getByTestId("custom-shipment-goods-missing-open").click();
@@ -368,27 +425,38 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     const [r1, r2] = [g.rackX, g.rackY] as [string, string];
     const afterCreate = await racks(page);
 
-    // THE CONTROL AND ITS DIALOG — one row per rack the take used, each prefilled with its rack and its own most.
+    // THE CONTROL AND ITS DIALOG — on the parcel's page now (the-warehouses-parcel-page-is-in-sections, #489): one row per
+    // rack the take used, each its rack's pill with the units taken from it and its own most
+    // (goods-missing-is-a-dated-line-and-a-count-on-the-row: the alert tells the team's choice, the line under it asks for
+    // the numbers — no "on another rack" line — a row per rack, its pill and a quantity, the button *Record*).
     await page.goto(`/inventories/custom-shipments/${id}`);
-    await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
+    const parcel = page.getByTestId("custom-shipment-warehouse-page");
+    await expect(parcel).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-rack-${g.p}-${r1}`)).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-notice")).toHaveCount(0);
+    await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveCount(0);
     await page.getByTestId("custom-shipment-goods-missing-open").click();
     const dialog = page.getByTestId("custom-shipment-goods-missing-dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toContainText(g.sellerName);
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toContainText("stays Requested");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toContainText("On another rack?");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toContainText(
+      "Tell the team that the goods they asked for were not found; they will decide to cancel, or to wait",
+    );
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toHaveText("Enter how many were not found.");
+    await expect(dialog).not.toContainText("On another rack?");
     await expect(dialog.locator('[data-testid^="custom-shipment-goods-missing-row-"]')).toHaveCount(2);
     for (const rackId of rackIds) {
       const rowId = `${g.p}-${rackId}`;
       await expect(dialog.getByTestId(`custom-shipment-goods-missing-row-${rowId}`)).toBeVisible();
-      await expect(dialog.getByTestId(`custom-shipment-goods-missing-rack-${rowId}`)).toHaveText(new RegExp(`^${reEscape(taken[rackId]!.code)}\\s*×${taken[rackId]!.qty}$`));
+      const pill = dialog.getByTestId(`custom-shipment-goods-missing-rack-${rowId}`).locator("[data-rack-code]");
+      await expect(pill).toHaveAttribute("data-rack-code", taken[rackId]!.code);
+      await expect(pill).toHaveAttribute("data-quantity", String(taken[rackId]!.qty));
+      await expect(pill).toHaveText(new RegExp(`^${reEscape(taken[rackId]!.code)}\\s*${taken[rackId]!.qty}$`));
       const qty = dialog.getByTestId(`custom-shipment-goods-missing-qty-${rowId}`);
       await expect(qty).toHaveValue("");
       await expect(qty).toHaveAttribute("aria-valuemax", String(taken[rackId]!.qty));
     }
     await expect(dialog.getByTestId("custom-shipment-goods-missing-total")).toHaveText("Type how many are missing");
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-confirm")).toHaveText("Record");
     await expect(dialog.getByTestId("custom-shipment-goods-missing-confirm")).toBeDisabled();
     // More than the rack's own most is not recorded…
     await dialog.getByTestId(`custom-shipment-goods-missing-qty-${g.p}-${r1}`).fill(String(taken[r1]!.qty + 1));
@@ -410,40 +478,43 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     const report1 = String(first.body.customShipment.goodsMissing.logId);
     expect(moneyKeys(first.body, SAMPLE_MONEY), JSON.stringify(first.body)).toEqual([]);
 
-    // Still Diminta, the scan still there, the warehouse's own notice, and its trail row of its own kind.
+    // Still Diminta, Ambil and the control still there, the warehouse's own notice — #489: its title and the date alone,
+    // how many a badge under the product's quantity — and its trail row of its own kind, carrying the lines, the note and
+    // who wrote it (goods-missing-is-a-dated-line-and-a-count-on-the-row).
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(page.getByTestId("pick-scan-input")).toBeVisible();
+    await expect(page.getByTestId("custom-shipment-pick-open")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-open")).toBeVisible();
     const whNotice = page.getByTestId("custom-shipment-goods-missing-notice");
     await expect(whNotice).toHaveAttribute("data-side", "warehouse");
-    await expect(whNotice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r1}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r1]!.code)}`, "i"));
-    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE1);
-    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-next")).toContainText(g.sellerName);
+    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(whNotice.locator('[data-testid^="custom-shipment-goods-missing-notice-line-"]')).toHaveCount(0);
+    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-note")).toHaveCount(0);
+    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveCount(0);
+    await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
     const trail = page.getByTestId("custom-shipment-timeline");
     const row1 = page.getByTestId(`custom-shipment-timeline-missing-${report1}`);
     await expect(row1).toHaveAttribute("data-kind", "goods-missing");
     await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-by`)).toContainText(WAWAN_NAME);
     await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-line-${g.p}-${r1}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r1]!.code)}`, "i"));
     await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-note`)).toContainText(NOTE1);
-    await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toContainText(`${g.sellerName} decides`);
+    // No line telling the team what to do next — it went stale once the parcel moved on (#489, the history's row).
+    await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toHaveCount(0);
     await expect(row1.getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(trail.locator('[data-kind="edit"]')).toHaveCount(0);
-    await expect(page.getByTestId("custom-shipment-pick-page")).not.toContainText("Rp");
+    await expect(parcel).not.toContainText(AN_AMOUNT);
+
+    // The scan still works — on the parcel's pick list.
+    await scanStillWorks(page, id, SAMPLE);
 
     // No stock write: both racks hold what they held after the take.
     expect(await racks(page)).toEqual(afterCreate);
 
     // The warehouse queue carries the badge — and the row it was sent carries the open note, no seller money.
-    const [listed] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`)),
-      page.goto("/inventories/custom-shipments"),
-    ]);
+    const mine = await listedWith(page, id);
     await expect(page.getByTestId("custom-shipments-warehouse")).toBeVisible();
     const queueRow = page.getByTestId(`custom-shipment-row-${id}`);
     await expect(queueRow.getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(queueRow.getByTestId(`custom-shipment-goods-missing-${id}`)).toBeVisible();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mine = (((await listed.json()).customShipments ?? []) as any[]).find((s) => String(s.id) === id);
     expect(String(mine?.goodsMissing?.logId), "the queue's row carries the open note").toBe(report1);
     expect(moneyKeys(mine, SAMPLE_MONEY), JSON.stringify(mine)).toEqual([]);
 
@@ -462,19 +533,28 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(notice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE1);
     await expect(notice.getByTestId("custom-shipment-goods-missing-notice-next")).toContainText("Cancel it if it cannot wait");
     await expect(ani.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(ani.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toContainText(`From ${g.whName}`);
+    // The trail row the team reads is the warehouse's: the note, and no line on what comes next — the shared history row
+    // dropped it (#489, goods-missing-is-a-dated-line-and-a-count-on-the-row: it went stale once the parcel moved on).
+    const teamTrailRow1 = ani.getByTestId(`custom-shipment-timeline-missing-${report1}`);
+    await expect(teamTrailRow1).toHaveAttribute("data-kind", "goods-missing");
+    await expect(teamTrailRow1.getByTestId(`custom-shipment-timeline-missing-${report1}-note`)).toContainText(NOTE1);
+    await expect(teamTrailRow1.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toHaveCount(0);
     await expect(ani.getByTestId(`custom-shipment-action-cancel-${id}`)).toBeVisible();
 
-    // RECORDED AGAIN while Diminta (the prototype's default) — the latest is the open one.
+    // RECORDED AGAIN while Diminta (the prototype's default) — the latest is the open one: the product's badge counts its
+    // 1 (never the 2 of both notes), its trail row names the second rack and the second note.
     await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId(`custom-shipment-rack-${g.p}-${r2}`)).toBeVisible();
     const second = await record(page, { [`${g.p}-${r2}`]: 1 }, NOTE2);
     const report2 = String(second.body.customShipment.goodsMissing.logId);
     expect(report2).not.toBe(report1);
     await expect(trail.locator('[data-kind="goods-missing"]')).toHaveCount(2);
-    await expect(whNotice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r2}`)).toBeVisible();
-    await expect(whNotice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r1}`)).toHaveCount(0);
-    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE2);
+    await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
+    const row2 = page.getByTestId(`custom-shipment-timeline-missing-${report2}`);
+    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-line-${g.p}-${r2}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r2]!.code)}`, "i"));
+    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-line-${g.p}-${r1}`)).toHaveCount(0);
+    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-note`)).toContainText(NOTE2);
     expect(await racks(page)).toEqual(afterCreate);
 
     await ani.goto(`/inventories/custom-shipments/${id}`);
@@ -499,6 +579,7 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await page.goto(`/inventories/custom-shipments/${id}`);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-cancelled")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-goods-missing-notice")).toHaveCount(0);
+    await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveCount(0);
     await expect(page.getByTestId("custom-shipment-goods-missing-open")).toHaveCount(0);
     await expect(trail.locator('[data-kind="goods-missing"]')).toHaveCount(2);
     expect(await racks(page)).toEqual(before);
@@ -571,41 +652,47 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(made.status, JSON.stringify(made.body)).toBe(200);
     const id = String(made.body.customShipment.id);
 
-    // THE DIALOG ON A RESHIP — one row naming no rack, its most the line's 3.
+    // THE DIALOG ON A RESHIP — on the parcel's page now (the-warehouses-parcel-page-is-in-sections, #489), whose Barang
+    // says the units are the restock's broken ones, never on a rack: one row naming no rack, its most the line's 3. #489
+    // (goods-missing-is-a-dated-line-and-a-count-on-the-row): the alert tells the team's choice and the line under it
+    // asks for the numbers — the restock's number and "no rack stock moves" left the dialog for the page and the team's
+    // notice (below).
     await page.goto(`/inventories/custom-shipments/${id}`);
-    await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
+    const parcel = page.getByTestId("custom-shipment-warehouse-page");
+    await expect(parcel).toBeVisible();
+    await expect(page.getByTestId("custom-shipment-lines-broken-hint")).toHaveText(`Broken units of restock #${g.restock} — never on a rack.`);
     await page.getByTestId("custom-shipment-goods-missing-open").click();
     const dialog = page.getByTestId("custom-shipment-goods-missing-dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toContainText("no rack stock moves");
-    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toContainText(`#${g.restock}`);
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-warning")).toContainText(
+      "Tell the team that the goods they asked for were not found; they will decide to cancel, or to wait",
+    );
+    await expect(dialog.getByTestId("custom-shipment-goods-missing-where")).toHaveText("Enter how many were not found.");
+    await expect(dialog).toContainText("pecah di jalan");
     await expect(dialog.locator('[data-testid^="custom-shipment-goods-missing-row-"]')).toHaveCount(1);
     await expect(dialog.getByTestId(`custom-shipment-goods-missing-rack-${g.q}-0`)).toHaveText("×3 broken");
     await expect(dialog.getByTestId(`custom-shipment-goods-missing-qty-${g.q}-0`)).toHaveAttribute("aria-valuemax", "3");
     await expect(dialog).not.toContainText("Rp");
     await dialog.getByTestId("custom-shipment-goods-missing-dismiss").click();
 
-    // 2 of the 3 not found.
+    // 2 of the 3 not found — the warehouse's notice its title and date, the 2 a badge under the line's quantity.
     const noted = await record(page, { [`${g.q}-0`]: 2 }, NOTE_RESHIP);
     expect(noted.sent.lines.map((l: { rackId?: string; quantity: string }) => [String(l.rackId ?? "0"), String(l.quantity)])).toEqual([["0", "2"]]);
     expect(moneyKeys(noted.body), JSON.stringify(noted.body)).toEqual([]);
     const report = String(noted.body.customShipment.goodsMissing.logId);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-timeline-missing-${report}-line-${g.q}-0`)).toContainText("×2 · broken, never on a rack");
-    await expect(page.getByTestId("custom-shipment-goods-missing-notice").getByTestId(`custom-shipment-goods-missing-notice-line-${g.q}-0`)).toContainText("×2");
-    await expect(page.getByTestId("custom-shipment-pick-page")).not.toContainText("Rp");
+    await expect(page.getByTestId(`custom-shipment-timeline-missing-${report}-note`)).toContainText(NOTE_RESHIP);
+    await expect(page.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(page.getByTestId(`custom-shipment-missing-${g.q}`)).toHaveText("2 not found");
+    await expect(parcel).not.toContainText(AN_AMOUNT);
 
     // What the warehouse reads of it — Detail and its queue's row — carries the note and no seller money.
     const seen = await api(page, `${SVC}/CustomShipmentDetail`, { teamId: g.wh, id });
     expect(moneyKeys(seen), JSON.stringify(seen)).toEqual([]);
     expect(String(seen.customShipment.goodsMissing.logId)).toBe(report);
-    const [listed] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SVC}/CustomShipmentList`)),
-      page.goto("/inventories/custom-shipments"),
-    ]);
+    const row = await listedWith(page, id);
     await expect(page.getByTestId(`custom-shipment-row-${id}`).getByTestId(`custom-shipment-goods-missing-${id}`)).toBeVisible();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const row = (((await listed.json()).customShipments ?? []) as any[]).find((s) => String(s.id) === id);
     expect(String(row?.goodsMissing?.logId)).toBe(report);
     expect(moneyKeys(row), JSON.stringify(row)).toEqual([]);
 

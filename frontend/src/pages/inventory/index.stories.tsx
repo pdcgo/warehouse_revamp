@@ -4,9 +4,12 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
-import { warehouseStockNothingHeld } from "../../../.storybook/warehouseStockListStub";
+import { warehouseStockNothingHeld, warehouseStockScenario } from "../../../.storybook/warehouseStockListStub";
+import { fillIn } from "../../components/inputs/fillInStory";
+import { WarehouseStockListDataType } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
+import { formatRupiah } from "../../lib/money";
 import { InventoryPage } from "./index";
 
 // ROOT AND THE ADMIN TEAM'S INVENTORY (/inventory): a warehouse picked, and what it holds — every product with a batch in
@@ -81,10 +84,10 @@ async function loaded(canvasElement: HTMLElement, first = "stock-row-SKU-BERAS-5
 const listed = (canvas: ReturnType<typeof within>) =>
   canvas.getAllByTestId(/^stock-row-/).map((el: HTMLElement) => el.dataset.testid!.replace("stock-row-", ""));
 
+// The word in one input event (`fillIn`, #482): typed key by key on a busy run, the 250 ms debounce fired between keys
+// and a prefix's answer ("tepu") passed for the word's while the URL still read `q=tepun`.
 async function search(canvas: ReturnType<typeof within>, text: string) {
-  const box = canvas.getByTestId("inventory-search");
-  await userEvent.clear(box);
-  if (text !== "") await userEvent.type(box, text, { delay: 40 });
+  await fillIn(canvas.getByTestId("inventory-search"), text);
 }
 
 // Every product held here, by name — other teams' goods, each with its owner and its units on hand. Never the
@@ -163,7 +166,8 @@ export const SearchNarrows: Story = {
 
     await search(canvas, "tepung");
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-004", "SL-03-ANG-003"]));
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung");
+    // The address takes the word once it settles — written with the read, so it can land a beat after the rows (#500).
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=tepung"));
 
     await search(canvas, "ang-001");
     await waitFor(() => expect(listed(canvas)).toEqual(["SL-03-ANG-001-L", "SL-03-ANG-001"]));
@@ -239,5 +243,37 @@ export const RootPicksAWarehouse: Story = {
       "Pick a warehouse to see its stock.",
     );
     await expect(canvas.queryByTestId("inventory-table")).toBeNull();
+  },
+};
+
+// THE SELLING SHAPE COMES HERE TOO (#446, the-warehouse-product-pages-take-the-selling-shape — README row *root/admin
+// Inventory*, accepted as drawn): the same list component, so the picked warehouse's cards, the owner filter, the product
+// cell with its picture, Stock value and Last counted — read by the admin team's monitor in Gudang Cabang (14): its four
+// products, 34 pcs, Rp 1.022.000. No reprint count is asked (the page has no heading for it), and a row still opens
+// nothing.
+export const TheSellingShapeComesHere: Story = {
+  name: "The selling shape — root/admin Inventory",
+  beforeEach: asAdminTeam(),
+  render: () => <RoutedCabang />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("inventory-summary")).toBeVisible();
+    await expect(canvas.getByTestId("inventory-stat-products-value")).toHaveTextContent("4");
+    await expect(canvas.getByTestId("inventory-stat-units-value")).toHaveTextContent("34 pcs");
+    await expect(canvas.getByTestId("inventory-stat-value-value")).toHaveTextContent(formatRupiah(1_022_000));
+    await expect(canvas.getByTestId("inventory-owner-filter")).toBeVisible();
+    await expect(canvas.getByTestId("inventory-value-header")).toBeVisible();
+    await expect(canvas.getByTestId("inventory-counted-header")).toBeVisible();
+    await expect(canvas.getByTestId("stock-value-SL-03-ANG-001")).toHaveTextContent(formatRupiah(310_000));
+    await expect(canvas.getByTestId("product-list-item-image-74")).toBeVisible();
+
+    const ask = warehouseStockScenario.requests.at(-1)!;
+    await expect(ask.warehouseId).toBe(14n);
+    await expect(ask.dataRequest).toEqual(expect.arrayContaining([WarehouseStockListDataType.FIGURES, WarehouseStockListDataType.TOTALS]));
+    await expect(ask.dataRequest).not.toContain(WarehouseStockListDataType.REPRINT_WAITING);
+
+    await userEvent.click(canvas.getByText("Gula Pasir 1kg"));
+    await expect(canvas.queryByTestId("at-warehouse-product")).toBeNull();
   },
 };

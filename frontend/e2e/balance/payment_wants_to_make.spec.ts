@@ -3,6 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { openPayments, paymentRows } from "../shared/payments_page";
 
 // ── make payment — the e2e check behind docs/acceptances/balance/payment.md ────────────────────────────────────────────
 //
@@ -29,12 +30,14 @@ import { API_URL } from "../env";
 // operational account, pre-picked), a note, Attach Proof → Make Payment.
 //
 // Where each then is read:
-// - `payment recorded as pending` — the payer's pair page, My payments: the new row reads Pending with its amount; the
-//   server lists it RECORDED, from the operational account, with one document.
+// - `payment recorded as pending` — the payer's My Payment on Pembayaran, filtered by W (#458: the team page lists no
+//   payment): the new row reads Pending with its amount; the server lists it RECORDED, from the operational account,
+//   with one document. Recorded, the app is already there — on Pending, filtered by W (a `regression:` step).
 // - `liability balance unchanged until confirmed` — the pair balance on BOTH sides and the payer's total, as before.
 // - `operational account balance unchanged until confirmed` — the paying account's balance, read before and after.
-// - `warehouse sees pending payment with proof` — W's Owner on its own pair page, Their payments: the row reads Pending
-//   and offers Accept, and its proof opens — the download URL W is given serves the very bytes the payer attached.
+// - `warehouse sees pending payment with proof` — W's Owner on Pembayaran's Other Team Payment, filtered by the payer:
+//   the row reads Pending and offers Accept, and its proof opens — the download URL W is given serves the very bytes
+//   the payer attached.
 // - `warehouse sees payment awaiting confirmation on liability` — W's /liability list: the payer's row reads "1 to
 //   accept", and the Awaiting tile and the server's count are one more than before.
 // At the test's end W accepts it, and only then do the pair balance and the paying account move.
@@ -209,20 +212,15 @@ async function openPair(page: Page, counterpartyId: string) {
   await expect(page.getByTestId("liability-detail-balance")).toBeVisible();
 }
 
-// The payer's view of its own payments: the pair page, My payments.
+// The payer's view of its own payments with the creditor: Pembayaran ▸ My Payment, filtered by that team. Since #458
+// (the-team-page-links-its-payments-to-pembayaran) the team page lists no payment — shared/payments_page.ts.
 async function openMine(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-mine").click();
-
-  return page.getByTestId("liability-detail-mine");
+  return openPayments(page, "mine", counterpartyId);
 }
 
-// The creditor's view of the payer's payments: the pair page, Their payments.
+// The creditor's view of the payer's payments: Pembayaran ▸ Other Team Payment, filtered by the payer.
 async function openTheirs(page: Page, counterpartyId: string) {
-  await openPair(page, counterpartyId);
-  await page.getByTestId("liability-detail-tab-team").click();
-
-  return page.getByTestId("liability-detail-team");
+  return openPayments(page, "other", counterpartyId);
 }
 
 // THE WHEN — Make Payment on the open pair page: the amount, Paid from (the team's one operational account, pre-picked),
@@ -256,7 +254,7 @@ async function makePayment(page: Page, payer: Payer, creditor: string, amount: n
   return made!;
 }
 
-// `payment recorded as pending`, read on the payer's side: My payments, and the server's record.
+// `payment recorded as pending`, read on the payer's side: My Payment (Pembayaran, by W), and the server's record.
 async function recordedAsPending(page: Page, payer: Payer, creditor: string, paid: Record<string, any>, amount: number) {
   expect.soft(paid.status).toBe("LIABILITY_PAYMENT_STATUS_RECORDED");
   expect.soft(Number(paid.amount)).toBe(amount);
@@ -264,18 +262,21 @@ async function recordedAsPending(page: Page, payer: Payer, creditor: string, pai
   expect.soft((paid.documentIds as string[] | undefined) ?? []).toHaveLength(1);
 
   const mine = await openMine(page, creditor);
-  await expect.soft(mine.getByTestId(`liability-detail-payment-status-${paid.id}`)).toHaveText("Pending");
-  await expect.soft(mine.getByTestId(`liability-detail-payment-${paid.id}`)).toContainText(rp(amount));
+  await expect.soft(mine.getByTestId(`liability-payments-status-${paid.id}`)).toHaveText("Pending");
+  await expect.soft(mine.getByTestId(`liability-payments-row-${paid.id}`)).toContainText(rp(amount));
 }
 
-// `<creditor> sees pending payment with proof` — on the creditor's own pair page, Their payments: Pending, Accept offered,
-// and the proof opens to the bytes the payer attached.
+// `<creditor> sees pending payment with proof` — on the creditor's Pembayaran, Other Team Payment by the payer: Pending,
+// Accept offered, and the proof opens to the bytes the payer attached.
 async function creditorSeesPendingWithProof(reader: Page, payerTeam: string, paymentId: string) {
   const theirs = await openTheirs(reader, payerTeam);
-  await expect.soft(theirs.getByTestId(`liability-detail-payment-status-${paymentId}`)).toHaveText("Pending");
-  await expect.soft(theirs.getByTestId(`liability-detail-confirm-${paymentId}`)).toBeVisible();
+  await expect.soft(theirs.getByTestId(`liability-payments-status-${paymentId}`)).toHaveText("Pending");
+  // Accept offered — in the row's ⋯ (#448: the row carries its acts; the step button only from 1440).
+  await theirs.getByTestId(`liability-payments-actions-${paymentId}`).click();
+  await expect.soft(reader.getByTestId(`liability-payments-accept-${paymentId}`)).toBeVisible();
+  await reader.keyboard.press("Escape");
 
-  const links = theirs.getByTestId(`liability-detail-payment-${paymentId}`).locator('[data-testid^="liability-detail-proof-"]');
+  const links = theirs.getByTestId(`liability-payments-row-${paymentId}`).locator('[data-testid^="liability-detail-proof-"]');
   await expect(links).toHaveCount(1);
 
   // The proof opens in a new tab: catch the URL it is given rather than open one (headless has no tab to look at).
@@ -402,6 +403,23 @@ test.describe(
       await expect(page.getByTestId("liability-detail-direction")).toHaveText("You owe them");
 
       const paid = await makePayment(page, t, ground.wh, DEBT, "transfer BCA, the courier's charge");
+
+      // regression (#458, the-team-page-links-its-payments-to-pembayaran — owner: *"when after make payment, navigate to
+      // my payment"*, and *"A"*: the links land on Menunggu): recorded on the team page, the app goes to Pembayaran ▸ My
+      // Payment on the Pending (Menunggu) status tab, filtered by W — the new payment on top, waiting.
+      await test.step("regression: after Make Payment the app is on Pembayaran, My Payment · Pending · that team, the new payment on top (#458)", async () => {
+        await expect(page).toHaveURL(new RegExp(`/liability/payments\\?tab=mine&status=waiting&team=${ground.wh}$`));
+        await expect.soft(page.getByTestId("liability-payments-tab-mine")).toHaveAttribute("aria-selected", "true");
+        const statusTabs = page.getByTestId("liability-payments-mine-status-tabs");
+        await expect.soft(statusTabs.getByTestId("liability-payments-status-waiting")).toHaveAttribute("aria-selected", "true");
+        await expect.soft(statusTabs.getByTestId("liability-payments-status-waiting")).toHaveText("Pending");
+        await expect.soft(page.getByTestId("liability-payments-filter-team").getByTestId("team-select-selected")).toContainText(ground.whName);
+        const rows = paymentRows(page.getByTestId("liability-payments-mine"));
+        await expect(rows.first()).toHaveAttribute("data-testid", `liability-payments-row-${paid.id}`);
+        await expect.soft(rows).toHaveCount(1);
+        await expect.soft(page.getByTestId(`liability-payments-status-${paid.id}`)).toHaveText("Pending");
+      });
+
       const accountWhilePending = await accountBalance(page, t.team, t.account);
 
       await test.step("then: payment recorded as pending", async () => {

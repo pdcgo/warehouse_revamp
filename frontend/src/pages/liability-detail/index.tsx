@@ -1,30 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Box, Button, Flex, Heading, Icon, IconButton, Spacer, Stack, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeft, BellRing, Plus } from "lucide-react";
+import { Box, Button, Flex, Grid, Heading, Icon, IconButton, Spacer, Stack, Text } from "@chakra-ui/react";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, BellRing, History, Plus, ScrollText } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { ChangeLogPanel } from "../../features/liability/ChangeLogPanel";
-import { TermsPanel } from "./components/TermsPanel";
-import { LimitSetOnYou } from "./components/LimitSetOnYou";
+import { LimitSetOnYou, useLimitSetOnYou } from "./components/LimitSetOnYou";
+import { LimitYouSet, useLimitYouSet } from "./components/LimitYouSet";
 import { LiabilityLedgerTable } from "./components/LiabilityLedgerTable";
-import { RejectPaymentDialog } from "./components/RejectPaymentDialog";
-import { AcceptPaymentDialog } from "./components/AcceptPaymentDialog";
 import { PaymentRequestNotice } from "./components/PaymentRequestNotice";
-import { MakePaymentDialog } from "./components/MakePaymentDialog";
-import { PaymentTable } from "./components/PaymentTable";
+import { WaitingCards, waitingPaymentsHref } from "./components/WaitingCards";
+import { MakePaymentDialog } from "../../features/liability/MakePaymentDialog";
+import { ChangeLogPanel } from "../../features/liability/ChangeLogPanel";
 import { PairSummary } from "./components/PairSummary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
-import { canCancelPayment, canRequestPayment } from "../../lib/roles";
+import { canRequestPayment, canSetLiabilityTerms } from "../../lib/roles";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import {
-  LiabilityLogDirection,
-  LiabilityPaymentSide,
-  type LiabilityPayment,
-} from "../../gen/warehouse/liability/v1/liability_pb";
+import { LiabilityLogDirection } from "../../gen/warehouse/liability/v1/liability_pb";
 import { formatRupiah, signOfRupiah } from "../../lib/money";
 import { ALL_DATES, DateRangePicker, isAllDates, type DateRange } from "../../components/datetime/DateRangePicker";
 import { dateRangeCodec, useUrlState } from "../../lib/urlState";
@@ -32,8 +26,6 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import {
   liabilityPeriod,
   useLiabilityLogs,
-  useLiabilityPayments,
-  useCancelPayment,
   useLiabilityPosition,
   useRequestPayment,
 } from "../../features/liability/queries";
@@ -43,22 +35,43 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { SectionNav, type NavSection } from "../../components/chrome/SectionNav";
 
 const ENTRY_PAGE_SIZE = 50;
-const PAYMENT_PAGE_SIZE = 50;
 
-// WHICH CUT EACH TAB READS (backlog #34) — a ledger tab's direction and a payment tab's side, sent to the server, so each
-// tab is its own filtered page rather than a cut of one loaded page. A tab with no cut of its own reads All / both.
-function directionOf(tab: string): LiabilityLogDirection {
+// THE FOUR VIEWS OF THE PAIR, in the nav's order — All first and the default (the-team-balance-screens-are-accepted),
+// then the ledger's two cuts and the pair's limit log (the-team-page-links-its-payments-to-pembayaran).
+type View = "all" | "receivable" | "payable" | "limits";
+
+// What each ledger view says when it has nothing. The limit log says it itself (ChangeLogPanel).
+const EMPTY_KEY: Record<Exclude<View, "limits">, string> = {
+  all: "liabilityDetail.emptyAll",
+  receivable: "liabilityDetail.emptyReceivable",
+  payable: "liabilityDetail.emptyPayable",
+};
+
+// ⚠ THE COLUMN BESIDE THE NAV IS NARROWER THAN THE SCREEN the cards size themselves by — SummaryStrip takes four shares
+// from `lg`, read off the SCREEN's width. At 1024 beside the open sidebar the column is ~490px: four shares cut
+// *Rp 8.700.000* to "Rp…". So the column is a size container, and below 44rem OF COLUMN the strips fit their cards to
+// the room — the pair's three figures three across (auto-fit of 9rem); with a limit card among them (four or five) two
+// across, so no card sits alone beside an empty two thirds and the limit's label and usage keep their lines; the two
+// waiting cards two across, the same width. From ~1280 beside the open sidebar the column is wider, and both draw by
+// their share as every strip does.
+const NARROW_COLUMN = {
+  containerType: "inline-size",
+  "@container (max-width: 44rem)": {
+    "& [data-testid='liability-detail-summary']": { gridTemplateColumns: "repeat(auto-fit, minmax(9rem, 1fr))" },
+    "& [data-testid='liability-detail-summary']:has(> :nth-child(4))": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+    "& [data-testid='liability-detail-waiting']": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+  },
+} as const;
+
+// WHICH CUT EACH LEDGER VIEW READS (backlog #34) — its direction, sent to the server, so each view is its own filtered
+// page rather than a cut of one loaded page. All — and the limit log, which reads no ledger cut — reads every entry.
+function directionOf(tab: View): LiabilityLogDirection {
   if (tab === "receivable") return LiabilityLogDirection.RECEIVABLE;
   if (tab === "payable") return LiabilityLogDirection.PAYABLE;
   return LiabilityLogDirection.UNSPECIFIED;
-}
-
-function sideOf(tab: string): LiabilityPaymentSide {
-  // Their payments — the counterparty paid THIS team, the creditor, who alone accepts them. Mine is the default, so the
-  // payment read on the other tabs is the one My payments will show.
-  return tab === "team" ? LiabilityPaymentSide.RECEIVED : LiabilityPaymentSide.PAID;
 }
 
 // The counterparty's kind, as a subtitle under its name.
@@ -76,14 +89,31 @@ function teamKindKey(type: TeamType): string {
 }
 
 // LiabilityDetailPage is the running history of ONE relationship (#222/§5.1 B) — a PAGE, not a dialog
-// (CLAUDE.md), reached by clicking a row on the liability list. The balance log in four cuts of one read — ALL, the
+// (CLAUDE.md), reached by clicking a row on Piutang & Hutang. The balance log in three cuts of one read — ALL, the
 // whole running ledger, first and the default (the-team-balance-screens-are-accepted), then the receivable and
-// payable directions — the payment records split by who recorded them (mine — you paid them — and theirs, which only
-// you accept), the limit's changes and the pair's terms.
+// payable directions — and the pair's LIMIT log, *Perubahan batas*.
+//
+// THE PAGE LISTS NO PAYMENT (owner: *"remove my payment history and team payment history … add tab change log … add
+// stat my pending payment and payment need accepted. and it link to payment and automatically filter by team"* —
+// the-team-page-links-its-payments-to-pembayaran). Payments are read, accepted, rejected and cancelled on Kewajiban ▸
+// Pembayaran and its popup; here two CARDS say what still waits on the pair, each way, from the server, and link there
+// on the *Menunggu* tab, filtered by this team. *Buat Pembayaran* stays, and lands there too.
+//
+// THE LIMITS ARE CARDS in the pair's strip (the 🔄 *the credit limit is a stat card*): the limit this team set on the
+// other (LimitYouSet, linking to Batas & Ketentuan for those who may set it) and the one set on it (LimitSetOnYou) — so
+// credit_limit.md's *limit shown on the team* still holds; where it is set and its every-team log stay on Batas &
+// Ketentuan (owner B, liability-is-its-own-menu-of-three).
 //
 // A PHONE GETS ITS OWN ARRANGEMENT (the-team-balance-phone-layout-is-accepted) — a JS breakpoint, never CSS hiding: a
-// one-row header, the position card full width, the date range in the Filter sheet, the seven tabs scrolling in one
-// row, and every ledger entry, payment and limit change a block.
+// one-row header, the cards two to a row, the date range in the Filter sheet, the four views as chips scrolling in one
+// row, and every ledger entry and limit change a block.
+//
+// THE VIEWS ARE A LEFT NAV, like the other detail pages (owner: *"layouting vertical tab like other detail"* —
+// the-team-page-tabs-are-a-left-nav): SectionNav in its `select` shape as the page's left column FROM THE TOP, as rack,
+// batch and order detail place theirs (owner *"yes"* to it beside rack detail's), and to its right the header, the
+// cards, then the date range and the chosen view. ⚠ my spec: an item SWITCHES the view — one table at a time, each its
+// own server page — and never scrolls one long page: All, Receivable and Payable are cuts of ONE ledger, so stacked
+// they would list every entry twice. On a phone the nav is the other details' chip strip under the header.
 export function LiabilityDetailPage() {
   const { t } = useTranslation();
   const phone = useIsMobile();
@@ -93,57 +123,46 @@ export function LiabilityDetailPage() {
 
   const counterpartyId = BigInt(params.counterpartyId ?? "0");
 
+  // Two lists share this screen — the ledger and the limit log — and each pages on its own: one shared page number
+  // would turn to page 2 of a list the reader is not looking at.
   const [entryPage, setEntryPage] = useState(1);
-  const [paymentPage, setPaymentPage] = useState(1);
-  // The CREDIT LIMIT log pages on its own. Three lists share this screen — entries, payments and
-  // limit changes — and one shared page number would turn to page 2 of a log the reader is not
-  // looking at, then show them page 2 of the one they are.
-  //
-  // ⚠ It belongs HERE, with the other hooks, above the `if (!current)` guard below. Declared after
-  // that early return it runs on only one of the two paths, and React throws on the hook order.
   const [limitPage, setLimitPage] = useState(1);
-  // THE DATE RANGE LIVES IN THE URL (a-lists-filters-live-in-the-url) — it narrows every tab, so a refresh keeps it.
-  // The tabs are views of the pair, not filters, and stay where they are.
+  // THE DATE RANGE LIVES IN THE URL (a-lists-filters-live-in-the-url) — it narrows every view, so a refresh keeps it.
+  // The views are views of the pair, not filters, and stay where they are.
   const [dateRange, setDateRangeRaw] = useUrlState("range", ALL_DATES, dateRangeCodec);
   // ALL IS FIRST AND THE DEFAULT (the-team-balance-screens-are-accepted) — the whole running ledger, so a payment and a
   // reversal sit in their place and *Balance after* runs row to row.
-  const [tab, setTabRaw] = useState("all");
+  // ⚠ NOT IN THE ADDRESS, as the tabs never were: the views switch to a different list, not narrow one
+  // (a-lists-filters-live-in-the-url's *not in the URL*), and the nav changes no URL, as the other details' does not.
+  const [tab, setTabRaw] = useState<View>("all");
 
-  // A NEW RANGE OR A NEW TAB IS A NEW RESULT SET (backlog #34), so every pager it narrows starts again at page 1 — page 3
-  // of the unfiltered ledger is not page 3 of one week of it.
+  // A NEW RANGE OR A NEW VIEW IS A NEW RESULT SET (backlog #34), so every pager it narrows starts again at page 1 — page
+  // 3 of the unfiltered ledger is not page 3 of one week of it.
   const setDateRange = (next: DateRange) => {
     setDateRangeRaw(next);
     setEntryPage(1);
-    setPaymentPage(1);
     setLimitPage(1);
   };
-  const setTab = (next: string) => {
+  const setTab = (next: View) => {
     setTabRaw(next);
     setEntryPage(1);
-    setPaymentPage(1);
+    setLimitPage(1);
   };
   const { from, to } = liabilityPeriod(dateRange);
   const direction = directionOf(tab);
-  const side = sideOf(tab);
-  const tabList = useRef<HTMLDivElement>(null);
+  // Where the chosen view starts — its History row, over the date range and the table.
+  const viewTop = useRef<HTMLDivElement>(null);
+  // The nav's own box — the sticky column on a desktop, the sticky strip on a phone.
+  const navBox = useRef<HTMLDivElement>(null);
 
   const [recordOpen, setRecordOpen] = useState(false);
-  const [confirmTarget, setConfirmTarget] = useState<LiabilityPayment | null>(null);
-  // ⚠ A SEPARATE TARGET from confirm, not a mode flag on one. The two acts are different failures —
-  // reject refuses a claim and posts nothing, confirm posts money — and one piece of state holding
-  // both is how a mis-click becomes a settlement.
-  const [rejectTarget, setRejectTarget] = useState<LiabilityPayment | null>(null);
-  // THE PAYER'S CANCEL — its own target too (a-pending-payment-is-cancelled-by-its-selling-team): a different act by the
-  // other side of the pair, on a payment the creditor's two targets never hold.
-  const [cancelTarget, setCancelTarget] = useState<LiabilityPayment | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
 
   const teamId = current?.teamId;
 
-  // THE OPEN TAB'S OWN PAGE, filtered on the SERVER (backlog #34): the date range and the tab's direction or side go
-  // with each read. They were one read each, cut here over the 50 rows loaded — so a range reaching past page 1 showed
-  // only what page 1 held, and Their payments drew empty under a page of My payments. The ledger read also carries the
-  // pair's balance (the WHOLE pair's, whatever the cut), so it runs on every tab.
+  // THE OPEN VIEW'S OWN PAGE, filtered on the SERVER (backlog #34): the date range and the view's direction go with each
+  // read. The ledger read also carries the pair's balance (the WHOLE pair's, whatever the cut), so it runs on every
+  // view — the limit log's too, whose cards and buttons need the balance.
   const entriesQuery = useLiabilityLogs({
     teamId,
     counterpartyId,
@@ -153,40 +172,28 @@ export function LiabilityDetailPage() {
     to,
     direction,
   });
-  const paymentsQuery = useLiabilityPayments({
-    teamId,
-    counterpartyId,
-    awaitingMyConfirmation: false,
-    page: paymentPage,
-    pageSize: PAYMENT_PAGE_SIZE,
-    from,
-    to,
-    side,
-  });
 
-  // THE OPEN PAYMENT REQUEST, either way (a-creditor-may-request-payment) — read off the pair's position row.
+  // THE PAIR'S POSITION ROW — the open payment request, either way (a-creditor-may-request-payment), and in the SAME
+  // read the payments still waiting on the pair, both ways: the two waiting cards' counts and totals, the server's.
   const positionQuery = useLiabilityPosition(teamId, counterpartyId);
   const requestPayment = useRequestPayment();
-  const cancelPayment = useCancelPayment();
 
   // The counterparty is another team — resolve its name and kind (#142). A name lookup (useTeamsByIds, `referenceQuery`,
   // keyed `key.teams` by the id set — #122), shared with every screen that names the same team.
   const teamQuery = useTeamsByIds({ ids: [counterpartyId] });
   const counterparty = teamQuery.data?.[counterpartyId.toString()];
 
+  const balance = entriesQuery.data?.balance ?? 0;
+
+  // THE LIMIT CARDS' READS — before the strip is drawn, so it counts only the cards that show. Each is the read its meter
+  // made before (the terms rows, LiabilityCreditByIds); a pair with no debt and no limit has neither card.
+  const youSet = useLimitYouSet(teamId, counterpartyId, balance > 0 ? balance : 0);
+  const onYou = useLimitSetOnYou(teamId, counterpartyId);
+
   // THE TAB NAMES THE COUNTERPARTY (the-browser-tab-names-the-page-and-its-record) — the other team's name, as the
   // heading draws it, once its lookup has answered; the section alone while it loads, when it fails or finds no team
   // (the heading's *Team #<id>* fallback is not a name), and with no current team.
   usePageTitle({ record: current && counterparty ? counterparty.name : undefined });
-
-  // ON A PHONE THE TABS SCROLL IN ONE ROW, and the picked one is kept in view — as the order page's section
-  // chips are (SectionNav `compact`).
-  useEffect(() => {
-    if (!phone) return;
-    tabList.current
-      ?.querySelector<HTMLElement>("[data-selected]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [phone, tab]);
 
   if (!current) {
     return (
@@ -197,36 +204,21 @@ export function LiabilityDetailPage() {
     );
   }
 
-  // THE OPEN TAB'S ROWS, or undefined while its own page loads. A tab switch keeps the previous read on screen
-  // (`placeholderData`, same pair only) — that is another cut's rows, so the tab shows its skeleton instead of them.
+  // THE OPEN VIEW'S ROWS, or undefined while its own page loads. A view switch keeps the previous read on screen
+  // (`placeholderData`, same pair only) — that is another cut's rows, so the view shows its skeleton instead of them.
   // The balance above is the whole pair's in every cut, so it may stay.
   const entries = entriesQuery.data?.direction === direction ? entriesQuery.data.entries : undefined;
-  const balance = entriesQuery.data?.balance ?? 0;
   const entriesTotal = entriesQuery.data?.totalItems ?? 0;
-
-  const payments = paymentsQuery.data?.side === side ? paymentsQuery.data.payments : undefined;
-  const paymentsTotal = paymentsQuery.data?.totalItems ?? 0;
 
   const name = counterparty?.name ?? t("liabilityDetail.teamFallback", { id: counterpartyId.toString() });
 
-  // ⚠ EACH TAB DRAWS THE SERVER'S PAGE AS IT IS — the open tab's cut, in the range. Nothing narrows `entries` or
-  // `payments` in the browser any more (backlog #34); each row's *Balance after* is the true running balance of the
-  // whole ledger, stored when it was posted. My payments are the ones this team paid; Their payments the ones it was
-  // paid — the only ones it, the creditor, accepts or rejects.
+  const loading = entriesQuery.isPending;
+  const error = entriesQuery.isError ? rpcError(entriesQuery.error) : "";
 
-  const loading = entriesQuery.isPending || paymentsQuery.isPending;
-  const error = entriesQuery.isError
-    ? rpcError(entriesQuery.error)
-    : paymentsQuery.isError
-      ? rpcError(paymentsQuery.error)
-      : "";
-
-  // ⚠ NARROWED ONCE, HERE. `current` is guarded above, but TypeScript drops that narrowing inside a
-  // closure, and the proof links need a concrete reader team — a `?? 0n` fallback would send a
-  // GetDownloadUrl for team 0 rather than fail loudly.
+  // ⚠ NARROWED ONCE, HERE. `current` is guarded above, but TypeScript drops that narrowing inside a closure.
   const readerTeamId = current.teamId;
 
-  // Pay, request, confirm and reject are all writes — none while the admin team monitors the team.
+  // Pay and request are writes — none while the admin team monitors the team.
   const writable = canWrite(current);
   // REQUEST PAYMENT — the creditor's owner and admin, while the counterparty owes (a-creditor-may-request-payment).
   const mayRequest = writable && signOfRupiah(balance) > 0 && canRequestPayment(current.role);
@@ -234,9 +226,6 @@ export function LiabilityDetailPage() {
   // or owing this team, is offered none; the server refuses them as FailedPrecondition. Read off the loaded balance, so
   // it appears once the ledger has said this team owes — never offered on a guess.
   const mayPay = writable && !entriesQuery.isPending && signOfRupiah(balance) < 0;
-  // CANCEL A PENDING PAYMENT — the paying SELLING team's Owner and Admin (a-pending-payment-is-cancelled-by-its-selling-team);
-  // never its CS, never a warehouse payer, never a monitor. Offered on My payments' pending rows only.
-  const mayCancel = writable && canCancelPayment(current.role, current.teamType);
 
   async function sendRequest() {
     try {
@@ -247,43 +236,20 @@ export function LiabilityDetailPage() {
     }
   }
 
-  // The payer takes its claim back. Nothing posts, so the balance stays; the row stays in the history, marked.
-  async function sendCancel() {
-    if (!cancelTarget) return;
-
-    try {
-      await cancelPayment.mutateAsync({ teamId: readerTeamId, paymentId: cancelTarget.id });
-      toaster.create({ type: "success", title: t("liabilityDetail.cancelDone") });
-    } catch (err) {
-      toaster.create({ type: "error", title: t("liabilityDetail.cancelFailed"), description: rpcError(err) });
-    }
-  }
-
-  const paymentTable = (rows: LiabilityPayment[] | undefined, emptyKey: string, withConfirm: boolean) =>
-    rows === undefined ? (
-      <ListSkeleton testId="liability-detail-tab-loading" />
-    ) : (
-    <PaymentTable
-      rows={rows}
-      emptyText={t(emptyKey)}
-      withConfirm={withConfirm}
-      writable={writable}
-      readerTeamId={readerTeamId}
-      onConfirm={setConfirmTarget}
-      onReject={setRejectTarget}
-      onCancel={mayCancel ? setCancelTarget : undefined}
-      phone={phone}
-    />
-    );
-
+  // ⚠ THE LEDGER SCROLLS IN ITS OWN BOX: beside the nav, a 1024 screen with the sidebar open leaves the view ~490px,
+  // under the table's ~560px — without the box it ran past the page's edge. A phone draws blocks, which wrap.
   const ledgerTable = (emptyKey: string) =>
     entries === undefined ? (
       <ListSkeleton testId="liability-detail-tab-loading" />
+    ) : phone ? (
+      <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} phone />
     ) : (
-      <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} phone={phone} />
+      <Box overflowX="auto" w="full" maxW="full" minW="0" data-testid="liability-detail-ledger-scroll">
+        <LiabilityLedgerTable rows={entries} emptyText={t(emptyKey)} />
+      </Box>
     );
 
-  // Each tab's pager over its own filtered page; a new pair, range or cut starts it over.
+  // Each ledger view's pager over its own filtered page; a new pair, range or cut starts it over.
   const entryPager = (testId: string) => (
     <GrowingPager
       page={entryPage}
@@ -294,19 +260,49 @@ export function LiabilityDetailPage() {
       testId={testId}
     />
   );
-  const paymentPager = (testId: string) => (
-    <GrowingPager
-      page={paymentPage}
-      onPageChange={setPaymentPage}
-      hasNext={paymentsQuery.isPlaceholderData ? undefined : paymentPage * PAYMENT_PAGE_SIZE < paymentsTotal}
-      resetKey={[counterpartyId, from, to, side].join("|")}
-      pageSize={PAYMENT_PAGE_SIZE}
-      testId={testId}
+
+  // THE NAV'S ITEMS — the four views, each with its icon. *Perubahan batas* is the pair's LIMIT log (the
+  // the-team-page-links-its-payments-to-pembayaran's point 3): ⚠ a DIFFERENT log from the ledger beside it — money that
+  // MOVED there, a RULE that changed here; both belong on the page because "why is this team blocked" needs the two
+  // together, and they never merge into one list.
+  const views: NavSection<View>[] = [
+    { key: "all", label: t("liabilityDetail.tabAll"), icon: ScrollText },
+    { key: "receivable", label: t("liabilityDetail.tabReceivable"), icon: ArrowDownLeft },
+    { key: "payable", label: t("liabilityDetail.tabPayable"), icon: ArrowUpRight },
+    { key: "limits", label: t("liabilityDetail.tabLimits"), icon: History },
+  ];
+
+  // A VIEW PICKED FROM DEEP IN A LONG TABLE OPENS AT ITS TOP (⚠ my spec). The nav stays in reach while the page scrolls
+  // (sticky, as the other details' does), so it can be clicked with the table's head scrolled away — the new view would
+  // then open part-way down its list. Only when that top is out of sight, under the stuck nav: a click beside the cards
+  // moves nothing.
+  const pick = (next: View) => {
+    setTab(next);
+
+    const top = viewTop.current;
+    const nav = navBox.current;
+    if (!top || !nav) return;
+
+    const box = nav.getBoundingClientRect();
+    if (top.getBoundingClientRect().top < (phone ? box.bottom : box.top)) {
+      top.style.scrollMarginTop = `${(phone ? box.height : 0) + 16}px`;
+      top.scrollIntoView({ block: "start" });
+    }
+  };
+
+  // The one nav — a column on a desktop, the chip strip on a phone (exactly one mounted, SectionNav's rule). Its items keep
+  // the tabs' test ids, which the e2e and the stories read.
+  const nav = (
+    <SectionNav
+      select
+      compact={phone}
+      sections={views}
+      active={tab}
+      onSelect={pick}
+      ariaLabel={t("liabilityDetail.navLabel")}
+      testIdOf={(key) => `liability-detail-tab-${key}`}
     />
   );
-
-  // A phone's tab keeps its width and the row scrolls; the desktop's tabs sit in one row as they always did.
-  const trigger = phone ? { flexShrink: "0" } : {};
 
   const back = (
     <IconButton
@@ -331,241 +327,188 @@ export function LiabilityDetailPage() {
     />
   );
 
-  return (
-    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
-    <Stack gap="section" animationStyle="enter" data-testid="liability-detail-page" data-layout={phone ? "phone" : undefined}>
-      {phone ? (
-        // THE PHONE HEADER IS ONE ROW (the-phone-header-is-one-row) — back, the name and its kind, the actions' icons.
-        <Flex align="center" gap="2" wrap="nowrap" data-testid="liability-detail-header">
-          {back}
-          <Stack gap="0" flex="1" minW="0">
-            <Heading size="md" truncate>
-              {name}
-            </Heading>
-            {counterparty && (
-              <Text color="fg.subtle" fontSize="xs" truncate>
-                {t(teamKindKey(counterparty.type))}
-              </Text>
-            )}
-          </Stack>
-          {writable && compactActions}
-        </Flex>
-      ) : (
-        <Flex align="flex-start" gap="card" wrap="wrap" data-testid="liability-detail-header">
-          {back}
-          <Stack gap="0">
-            <Heading size="md">{name}</Heading>
-            {counterparty && (
-              <Text color="fg.subtle" fontSize="sm">
-                {t(teamKindKey(counterparty.type))}
-              </Text>
-            )}
-          </Stack>
-          <Spacer />
-          {writable && (
-            <Flex gap="field">
-              {mayRequest && (
-                <Button variant="outline" data-testid="liability-detail-request-payment" onClick={() => setRequestOpen(true)}>
-                  <Icon as={BellRing} boxSize="4" />
-                  {t("liabilityDetail.requestPayment")}
-                </Button>
-              )}
-              {mayPay && (
-                <Button colorPalette="brand" data-testid="liability-detail-make-payment" onClick={() => setRecordOpen(true)}>
-                  <Icon as={Plus} boxSize="4" />
-                  {t("liabilityDetail.makePayment")}
-                </Button>
-              )}
-            </Flex>
+  const header = phone ? (
+    // THE PHONE HEADER IS ONE ROW (the-phone-header-is-one-row) — back, the name and its kind, the actions' icons.
+    <Flex align="center" gap="2" wrap="nowrap" data-testid="liability-detail-header">
+      {back}
+      <Stack gap="0" flex="1" minW="0">
+        <Heading size="md" truncate>
+          {name}
+        </Heading>
+        {counterparty && (
+          <Text color="fg.subtle" fontSize="xs" truncate>
+            {t(teamKindKey(counterparty.type))}
+          </Text>
+        )}
+      </Stack>
+      {writable && compactActions}
+    </Flex>
+  ) : (
+    <Flex align="flex-start" gap="card" wrap="wrap" data-testid="liability-detail-header">
+      {back}
+      <Stack gap="0">
+        <Heading size="md">{name}</Heading>
+        {counterparty && (
+          <Text color="fg.subtle" fontSize="sm">
+            {t(teamKindKey(counterparty.type))}
+          </Text>
+        )}
+      </Stack>
+      <Spacer />
+      {writable && (
+        <Flex gap="field">
+          {mayRequest && (
+            <Button variant="outline" data-testid="liability-detail-request-payment" onClick={() => setRequestOpen(true)}>
+              <Icon as={BellRing} boxSize="4" />
+              {t("liabilityDetail.requestPayment")}
+            </Button>
+          )}
+          {mayPay && (
+            <Button colorPalette="brand" data-testid="liability-detail-make-payment" onClick={() => setRecordOpen(true)}>
+              <Icon as={Plus} boxSize="4" />
+              {t("liabilityDetail.makePayment")}
+            </Button>
           )}
         </Flex>
       )}
+    </Flex>
+  );
 
-      <PaymentRequestNotice request={positionQuery.data?.paymentRequest} teamId={current.teamId} counterpartyName={name} />
+  const notice = (
+    <PaymentRequestNotice request={positionQuery.data?.position?.paymentRequest} teamId={current.teamId} counterpartyName={name} />
+  );
 
-      {/* The position, as the order list's cards: the net figure leading, its two gross sides beside it. */}
-      <Stack gap="card">
-        <PairSummary balance={balance} phone={phone} />
-        {/* THE LIMIT THEY SET ON YOU — only when this team is the debtor on the pair, so the creditor's
-            view is untouched (the-debtor-sees-the-limits-set-on-it). */}
-        <LimitSetOnYou teamId={current.teamId} creditorId={counterpartyId} creditorName={name} />
-      </Stack>
-      {/* The position row carries no oldest-unsettled timestamp — LiabilityLogList returns only the
-          balance, so "oldest unsettled N days" is omitted here (it lives on the list's position row). */}
+  // THE LIMIT CARDS THAT SHOW, in the strip after the three figures: the limit this team set (the creditor's), then the
+  // one set on it (the debtor's). Each shows exactly when its meter did.
+  const limitCards = [
+    youSet.shows && (
+      <LimitYouSet
+        key="you-set"
+        read={youSet}
+        debt={balance > 0 ? balance : 0}
+        mayEdit={writable && canSetLiabilityTerms(current.role)}
+      />
+    ),
+    onYou.shows && <LimitSetOnYou key="on-you" read={onYou} creditorName={name} />,
+  ].filter(Boolean);
 
-      {/* Date range — OUTSIDE the tabs: one filter over whichever tab is open. On a phone it opens from the sheet
-          (a-phone-filters-from-a-sheet), the history's title beside the Filter button. */}
-      <Flex align="center" gap="card" wrap="wrap">
-        <Text fontSize="sm" fontWeight="medium" color="fg.muted">
-          {t("liabilityDetail.history")}
-        </Text>
-        <Spacer />
-        {phone ? (
-          <Box>
-            <FilterBar
-              active={!isAllDates(dateRange)}
-              count={isAllDates(dateRange) ? 0 : 1}
-              onClear={() => setDateRange(ALL_DATES)}
-              testId="liability-detail-filters"
-            >
-              <FilterField w="auto">
-                <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
-              </FilterField>
-            </FilterBar>
+  // The pair's waiting payments, both ways — zeros until the position read answers (the cards show at 0 all the same).
+  const waiting = positionQuery.data?.waiting ?? { mineCount: 0, mineAmount: 0, theirsCount: 0, theirsAmount: 0 };
+
+  return (
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="liability-detail-page" data-layout={phone ? "phone" : undefined}>
+      {/* ON A PHONE: the header, then the views as CHIPS UNDER IT (the other details' `SectionNav compact`) — there is no
+          left — the strip STICKING to the top while a long table scrolls, as the shop page's does. ⚠ Its background is
+          opaque, or the rows scroll visibly through it. A JS branch: exactly one nav is mounted. */}
+      {phone && header}
+      {phone && (
+        <Box ref={navBox} position="sticky" top="0" zIndex={10} bg="bg" py="2" data-testid="liability-detail-nav-strip">
+          {nav}
+        </Box>
+      )}
+      {phone && notice}
+
+      {/* THE NAV IS THE PAGE'S LEFT COLUMN FROM THE TOP (the-team-page-tabs-are-a-left-nav, owner *"yes"* to it beside
+          rack detail's) — the other details' 13rem column, sticky; to its right the header, the request notice, the
+          cards, then the history: the date range over the chosen view. On a phone the chips above stand in for it.
+
+          ⚠ `minmax(0, 1fr)`, NOT `1fr`, so a wide table scrolls in its own box rather than pushing the page; and
+          `alignItems="start"`, or the nav's cell stretches to the column's full height and `position: sticky` has
+          nothing to stick within. */}
+      <Grid
+        templateColumns={phone ? "minmax(0, 1fr)" : "13rem minmax(0, 1fr)"}
+        gap="section"
+        alignItems="start"
+        data-testid="liability-detail-body"
+      >
+        {!phone && (
+          <Box ref={navBox} position="sticky" top="1rem">
+            {nav}
           </Box>
-        ) : (
-          <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
         )}
-      </Flex>
 
-      {error && (
-        <Text color="error.fg" data-testid="liability-detail-error">
-          {error}
-        </Text>
-      )}
+        <Stack gap="section" minW="0" css={phone ? undefined : NARROW_COLUMN} data-testid="liability-detail-main">
+          {!phone && header}
+          {!phone && notice}
+          {/* The position, as the order list's cards: the net figure leading, its two gross sides beside it, then the
+              limits as cards; under them the two waiting-payment cards, linking to Pembayaran by this team. */}
+          <Stack gap="card">
+            <PairSummary balance={balance} limits={limitCards} phone={phone} />
+            <WaitingCards waiting={waiting} counterpartyId={counterpartyId} />
+          </Stack>
+          {/* The position row carries no oldest-unsettled timestamp — LiabilityLogList returns only the
+              balance, so "oldest unsettled N days" is omitted here (it lives on the list's position row). */}
 
-      {/* The ledger's shape while it loads; then one underline slides to the picked tab, and the tab fades in where
-          the last one was (motion-is-small-quick-and-shared). */}
-      {loading ? (
-        <ListSkeleton testId="liability-detail-loading" />
-      ) : (
-        // Only the open tab is mounted (a-page-picks-its-view-over-its-filters' `lazyMount` / `unmountOnExit`): All and
-        // the two cuts draw the same entries, and each panel reads only when it is opened.
-        <Tabs.Root value={tab} onValueChange={(e) => setTab(e.value)} variant="line" lazyMount unmountOnExit>
-          <Tabs.List
-            ref={tabList}
-            // Seven tabs do not fit 390px, so on a phone they SCROLL in one row rather than overlap.
-            {...(phone ? { overflowX: "auto", flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}
-            data-scroll={phone ? "x" : undefined}
-          >
-            <Tabs.Trigger value="all" {...trigger} data-testid="liability-detail-tab-all">
-              {t("liabilityDetail.tabAll")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="receivable" {...trigger} data-testid="liability-detail-tab-receivable">
-              {t("liabilityDetail.tabReceivable")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="payable" {...trigger} data-testid="liability-detail-tab-payable">
-              {t("liabilityDetail.tabPayable")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="mine" {...trigger} data-testid="liability-detail-tab-mine">
-              {t("liabilityDetail.tabMine")}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="team" {...trigger} data-testid="liability-detail-tab-team">
-              {t("liabilityDetail.tabTeam")}
-            </Tabs.Trigger>
-            {/* THE CREDIT LIMIT LOG — `team_balance_design.md` §Detail Pair Team Balance 2.
-                ⚠ It is a DIFFERENT log from the ledger tabs beside it. Those are money that MOVED;
-                this is a RULE that changed. Both belong on this page because a person asking "why
-                is this team blocked" needs the limit's history and the balance's history together —
-                but they must never be merged into one list, because they have different grains and
-                only one of them is a ledger. */}
-            <Tabs.Trigger value="limits" {...trigger} data-testid="liability-detail-tab-limits">
-              {t("liabilityDetail.tabLimits")}
-            </Tabs.Trigger>
-            {/* WHERE THE LIMIT IS SET — terms-live-on-the-pair-detail.
-                ⚠ It was a screen of its own at `/liability/terms`, listing every counterparty in one
-                table. Terms belong beside the pair they govern, so the list is gone and each pair
-                carries its own. The tab beside this one is the same limit's HISTORY: one writes the
-                rule, the other shows how it changed. */}
-            <Tabs.Trigger value="terms" {...trigger} data-testid="liability-detail-tab-terms">
-              {t("liabilityDetail.tabTerms")}
-            </Tabs.Trigger>
-            <Tabs.Indicator />
-          </Tabs.List>
+          {/* Date range — OUTSIDE the views: one filter over whichever is open, the limit log's too. On a phone it opens
+              from the sheet (a-phone-filters-from-a-sheet), the history's title beside the Filter button. */}
+          <Flex ref={viewTop} align="center" gap="card" wrap="wrap" data-testid="liability-detail-history">
+            <Text fontSize="sm" fontWeight="medium" color="fg.muted">
+              {t("liabilityDetail.history")}
+            </Text>
+            <Spacer />
+            {phone ? (
+              <Box>
+                <FilterBar
+                  active={!isAllDates(dateRange)}
+                  count={isAllDates(dateRange) ? 0 : 1}
+                  onClear={() => setDateRange(ALL_DATES)}
+                  testId="liability-detail-filters"
+                >
+                  <FilterField w="auto">
+                    <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
+                  </FilterField>
+                </FilterBar>
+              </Box>
+            ) : (
+              <DateRangePicker value={dateRange} onChange={setDateRange} testId="liability-detail-range" />
+            )}
+          </Flex>
 
-          <Tabs.Content value="all" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-all">
-              {ledgerTable("liabilityDetail.emptyAll")}
-              {entryPager("liability-detail-all-pager")}
+          {error && (
+            <Text color="error.fg" data-testid="liability-detail-error">
+              {error}
+            </Text>
+          )}
+
+          {/* The ledger's shape while it loads; then the chosen view fades in where the last one was
+              (motion-is-small-quick-and-shared). ONLY THE CHOSEN VIEW IS MOUNTED (a-page-picks-its-view-over-its-filters'
+              mounting): All and the two cuts draw the same entries, and each reads only when it is opened — the limit
+              log too. Keyed by the view, so a switch is a new panel — the fade, and nothing of the last view left in it. */}
+          {loading ? (
+            <ListSkeleton testId="liability-detail-loading" />
+          ) : (
+            <Stack
+              key={tab}
+              gap="card"
+              role="tabpanel"
+              aria-labelledby={`liability-detail-tab-${tab}`}
+              animationStyle="swap"
+              data-testid={`liability-detail-${tab}`}
+            >
+              {tab === "limits" ? (
+                // THE PAIR'S LIMIT LOG — the domain panel Batas & Ketentuan reads across every team, here for this one
+                // pair, narrowed by the page's one date range on the server (backlog #34).
+                <ChangeLogPanel
+                  teamId={current.teamId}
+                  counterpartyId={counterpartyId}
+                  nameOf={() => name}
+                  page={limitPage}
+                  onPageChange={setLimitPage}
+                  from={from}
+                  to={to}
+                  phone={phone}
+                />
+              ) : (
+                <>
+                  {ledgerTable(EMPTY_KEY[tab])}
+                  {entryPager(`liability-detail-${tab}-pager`)}
+                </>
+              )}
             </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="receivable" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-receivable">
-              {ledgerTable("liabilityDetail.emptyReceivable")}
-              {entryPager("liability-detail-receivable-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="payable" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-payable">
-              {ledgerTable("liabilityDetail.emptyPayable")}
-              {entryPager("liability-detail-payable-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="mine" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-mine">
-              {paymentTable(payments, "liabilityDetail.emptyMine", false)}
-              {paymentPager("liability-detail-mine-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="team" animationStyle="swap">
-            <Stack gap="card" data-testid="liability-detail-team">
-              {paymentTable(payments, "liabilityDetail.emptyTeam", true)}
-              {paymentPager("liability-detail-team-pager")}
-            </Stack>
-          </Tabs.Content>
-
-          <Tabs.Content value="terms" animationStyle="swap">
-            <TermsPanel
-              teamId={current.teamId}
-              counterpartyId={counterpartyId}
-              counterpartyName={name}
-              role={current.role}
-              // The page holds a SIGNED balance from this team's side; a meter wants a magnitude, and
-              // a counterparty in credit owes nothing rather than a negative amount.
-              debt={balance > 0 ? balance : 0}
-            />
-          </Tabs.Content>
-
-          <Tabs.Content value="limits" animationStyle="swap">
-            {/* The panel is a DOMAIN component (features/liability), not this page's: the Credit
-                Terms screen renders the same log across every counterparty, and the moment a second
-                page imported it, it stopped being one page's component. */}
-            <ChangeLogPanel
-              teamId={current.teamId}
-              counterpartyId={counterpartyId}
-              nameOf={() => name}
-              page={limitPage}
-              onPageChange={setLimitPage}
-              from={from}
-              to={to}
-              phone={phone}
-            />
-          </Tabs.Content>
-        </Tabs.Root>
-      )}
-
-      {/* ACCEPT PAYMENT — it posts to the ledger and is final, and it names the account the money
-          landed in (a-team-payment-posts-on-accept), so it is a dialog with a field, not a yes/no. */}
-      <AcceptPaymentDialog
-        target={confirmTarget}
-        onClose={() => setConfirmTarget(null)}
-        teamId={current.teamId}
-      />
-
-      <RejectPaymentDialog
-        target={rejectTarget}
-        onClose={() => setRejectTarget(null)}
-        teamId={current.teamId}
-      />
-
-      {/* CANCEL — it posts nothing, but the claim is closed for good and leaves the creditor's list, so it is confirmed
-          (destructive actions always confirm), saying what stays: the balance, and the row in the history. */}
-      <ConfirmDialog
-        open={cancelTarget !== null}
-        onOpenChange={(open) => !open && setCancelTarget(null)}
-        title={t("liabilityDetail.cancelTitle")}
-        message={t("liabilityDetail.cancelMessage", {
-          amount: formatRupiah(cancelTarget?.amount ?? 0),
-          name,
-        })}
-        confirmLabel={t("liabilityDetail.cancelConfirm")}
-        dismissLabel={t("liabilityDetail.cancelKeep")}
-        onConfirm={sendCancel}
-      />
+          )}
+        </Stack>
+      </Grid>
 
       {/* It posts nothing and blocks nothing, but it is SENT to another team — so it is confirmed, with what it says. */}
       <ConfirmDialog
@@ -577,12 +520,19 @@ export function LiabilityDetailPage() {
         onConfirm={sendRequest}
       />
 
+      {/* BUAT PEMBAYARAN — recorded, the app goes to Pembayaran ▸ Pembayaran Saya on *Menunggu*, filtered by this team,
+          the new payment on top (owner: *"when after make payment, navigate to my payment"*; *"A"* — the links land on
+          Menunggu), and says so as the Pembayaran page's own Buat Pembayaran does. */}
       <MakePaymentDialog
         open={recordOpen}
         onOpenChange={setRecordOpen}
         payerTeamId={current.teamId}
-        creditorTeamId={counterpartyId}
-        counterpartyName={name}
+        creditor={{ teamId: counterpartyId, name }}
+        sheet={phone}
+        onRecorded={(paid) => {
+          toaster.create({ type: "success", title: t("liabilityPayments.addDone", { name: paid.name }) });
+          navigate(waitingPaymentsHref("mine", counterpartyId));
+        }}
       />
     </Stack>
   );

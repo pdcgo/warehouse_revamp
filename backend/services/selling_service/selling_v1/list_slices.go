@@ -22,14 +22,16 @@ func orderOrderClause(sort *sellingv1.OrderListFilterSort) string {
 		}
 
 		// The two money sorts (the-total-sort-is-ours-and-the-platform-total-sorts-apart): TOTAL is ours, `total_cost`,
-		// and PLATFORM TOTAL is what the buyer paid, `platform_total` — each under its own name, never mixed. The column
-		// comes from this closed set, never from input.
+		// and PLATFORM TOTAL is the order's sale, its Harga jual (orderSale — the breakdown's `sub_total` where the order
+		// carries one, else `platform_total`, what the buyer paid:
+		// harga-jual-is-the-subtotal-when-the-order-has-its-deductions) — each under its own name, never mixed. The
+		// column comes from this closed set, never from input.
 		if s, ok := sort.GetS().(*sellingv1.OrderListFilterSort_Order); ok {
 			switch s.Order {
 			case sellingv1.OrderRowSort_ORDER_ROW_SORT_TOTAL:
 				col = "total_cost"
 			case sellingv1.OrderRowSort_ORDER_ROW_SORT_PLATFORM_TOTAL:
-				col = "platform_total"
+				col = orderSale("")
 			}
 		}
 	}
@@ -46,6 +48,7 @@ func orderOrderClause(sort *sellingv1.OrderListFilterSort) string {
 func orderListItems(
 	orders []selling_service_models.Order,
 	types []sellingv1.OrderListDataType,
+	reader uint64,
 ) ([]*sellingv1.OrderListResponseItem, []uint64) {
 	if len(types) == 0 {
 		types = []sellingv1.OrderListDataType{sellingv1.OrderListDataType_ORDER_LIST_DATA_TYPE_ORDER}
@@ -70,7 +73,8 @@ func orderListItems(
 		case sellingv1.OrderListDataType_ORDER_LIST_DATA_TYPE_ORDER:
 			m := make(map[uint64]*sellingv1.Order, len(orders))
 			for i := range orders {
-				m[orders[i].ID] = orderToProto(&orders[i])
+				// As the scoped team reads it — no seller money for a warehouse (a-warehouse-sees-no-seller-money).
+				m[orders[i].ID] = orderToProto(&orders[i], reader)
 			}
 			items = append(items, &sellingv1.OrderListResponseItem{
 				D: &sellingv1.OrderListResponseItem_Order{Order: &sellingv1.OrderRowMapItem{MapData: m}},

@@ -24,6 +24,7 @@ require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/manifoldco/promptui v0.9.0
 	github.com/modelcontextprotocol/go-sdk v1.7.0
+	github.com/pdcgo/san_analytic v0.0.0-00010101000000-000000000000
 	github.com/pdcgo/san_ops_pipeline v0.0.0-00010101000000-000000000000
 	github.com/pdcgo/san_receipt_readers v0.0.0-00010101000000-000000000000
 	github.com/pdfcpu/pdfcpu v0.15.0
@@ -147,6 +148,7 @@ require (
 tool (
 	connectrpc.com/connect/cmd/protoc-gen-connect-go
 	github.com/google/wire/cmd/wire
+	github.com/pdcgo/san_analytic/cmd/metric_generate
 	google.golang.org/protobuf/cmd/protoc-gen-go
 )
 
@@ -159,3 +161,9 @@ replace github.com/pdcgo/san_receipt_readers => ./backend/pkgs/san_receipt_reade
 // root `./...` never enters it) — `san pipeline run` runs a pipeline file with it (san-runs-a-pipeline-file-later).
 // The same replace: an edit there is seen here at once, without a tag.
 replace github.com/pdcgo/san_ops_pipeline => ./backend/pkgs/san_ops_pipeline
+
+// san_analytic is a FOLDER of this repo with its own module (not a submodule — the-build-defaults-are-confirmed): its
+// cmd/metric_generate is the buf plugin writing every service's <name>v1metric package (proto/buf.gen.yaml), pinned by
+// the `tool` line above like protoc-gen-go. It imports nothing from this module; root `./...` never enters it — build,
+// vet and test it from backend/pkgs/san_analytic.
+replace github.com/pdcgo/san_analytic => ./backend/pkgs/san_analytic

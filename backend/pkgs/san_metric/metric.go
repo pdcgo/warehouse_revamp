@@ -1,8 +1,10 @@
 // Package san_metric reads the analytic options a metric declares on its proto message
 // (warehouse.analytic_base.v1 — docs/business/analytic/rpc_provide.md) and refuses to boot on one that is malformed.
 //
-// It ships functions, not a flow: a service's MetricSearch / MetricData handler decides what to do with a metric; this
-// package only answers what the metric declared.
+// It ships functions, not a flow — and since san_analytic (docs/technical/packages/san_analytic/context_decision.md)
+// the flow is GENERATED: `metric_generate` writes each service's MetricSearch / MetricData into
+// backend/gen/<path>/<name>v1metric/, and that code calls the functions of generated.go here. A service that has not
+// moved yet still writes its own handler with OptionOf and SortField.
 package san_metric
 
 import (
@@ -97,6 +99,9 @@ func SortField(
 //   - a number field with no field_stat_type => the screen cannot tell an amount from a count, so it can neither format
 //     the cell nor pick the graph the column goes in (every-number-field-carries-a-stat-type).
 //   - rank_min_sample on a field that is not a RATIO => a minimum sample means nothing on a count or an amount.
+//   - rank_min_sample with no rank_sample_field, a rank_sample_field with no minimum, or one naming a field of the
+//     metric that is not another single number => the generated search cannot tell what the minimum counts
+//     (the-sort-is-generated-whole).
 //
 // Call this from main, beside san_auth.ValidateDescriptors. A malformed metric should stop the process, not serve a
 // report that quietly disagrees with itself.
@@ -237,6 +242,55 @@ func validateFields(message protoreflect.MessageDescriptor, isMetric bool) error
 				message.FullName(), field.Name(), statType,
 			)
 		}
+
+		err := validateSample(message, field, option)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// validateSample checks a rate's rank_sample_field (the-sort-is-generated-whole): a minimum names the sample it is
+// counted in, and a sample is named only beside a minimum. A sample naming a field of the same metric must name a single
+// number; a name that is no field is a column the metric's query carries beside the rate (supplier's `units` — the
+// received units, which SupplierMetric does not serve as a field).
+func validateSample(
+	message protoreflect.MessageDescriptor,
+	field protoreflect.FieldDescriptor,
+	option *analytic_basev1.SortOption,
+) error {
+	sample := option.GetRankSampleField()
+
+	if option.GetRankMinSample() > 0 && sample == "" {
+		return fmt.Errorf(
+			"san_metric: %s.%s carries rank_min_sample but no rank_sample_field — a search cannot tell what the minimum counts",
+			message.FullName(), field.Name(),
+		)
+	}
+
+	if sample == "" {
+		return nil
+	}
+
+	if option.GetRankMinSample() == 0 {
+		return fmt.Errorf(
+			"san_metric: %s.%s names rank_sample_field %q but no rank_min_sample — a sample means nothing without a minimum",
+			message.FullName(), field.Name(), sample,
+		)
+	}
+
+	named := message.Fields().ByName(protoreflect.Name(sample))
+	if named == nil {
+		return nil
+	}
+
+	if named.Cardinality() == protoreflect.Repeated || !isNumber(named.Kind()) || named.Name() == field.Name() {
+		return fmt.Errorf(
+			"san_metric: %s.%s names rank_sample_field %q, which is not another single number of the metric",
+			message.FullName(), field.Name(), sample,
+		)
 	}
 
 	return nil

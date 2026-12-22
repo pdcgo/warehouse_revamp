@@ -15,7 +15,7 @@ import { signIn } from "../session";
 //
 // Kept, as selling:owner:
 // - given 1 (first open · open menu Analytic · grouped by shop over the last 30 days), with the #187 default report
-//   as a regression step; given 2 (frontend, ⬜) keeps its conflict test.fail at the same one role.
+//   as a regression step; given 2 (frontend) is ✅ by its story since #476 reworded it (no e2e test of its own).
 // - given 3 (group: daily · add type: orders created, ads expense · add analytic metric · each metric shown as its own
 //   column); given 4's thens (frontend — one row per day, as-of date and time shown) stay steps of that test.
 // - given 7 (group: shop · type: orders created · sort analytic report · rows ordered by orders created).
@@ -249,13 +249,13 @@ test.beforeAll(async () => {
   await seed();
 });
 
-// ── given 1 · open menu Analytic — first open (and given 2's conflict) ───────────────────────────────────────────────
+// ── given 1 · open menu Analytic — first open ────────────────────────────────────────────────────────────────────────
 //
 // #187 (analytic-opens-on-the-teams-default-report, owner "A", 2026-12-01): the menu's bare /analytic now opens the
 // seller's default report — Orders created by shop over the last 30 days, most orders first — and rewrites the link to
-// it. Given 1's then still holds, with Orders created on it. Given 2's then (frontend, ⬜), "hint to add a metric
-// shown", contradicts that later decision: it is the test.fail (conflict) below, and given 1's test proves the default
-// instead (regression step). Given 2's row is the owner's / hfrada's to reword (the hand-off reported it to him).
+// it. Given 1's then still holds, with Orders created on it (regression step). Given 2 (frontend) was reworded to that
+// decision by #476 (owner A, 2026-12-18) — *`Orders created` shown, most orders first*, ✅ by
+// frontend/src/pages/analytic/remembered.stories.tsx › ASellerOpensOnOrdersByShop — so its conflict test.fail is gone.
 
 /** The menu's entry: signed in as the role, on its home, Analytic clicked in the sidebar. */
 async function openFromMenu(page: Page, r: Role) {
@@ -313,25 +313,6 @@ test.describe("selling:owner wants to see statistics (first open)", () => {
       await expect(page.getByTestId("analytic-sort-created_count")).toHaveAttribute("data-sort", "desc");
       await expect.poll(() => rowKeys(page)).toEqual([B.id, C.id, A.id]);
       await expect(page.getByTestId(`analytic-cell-${A.id}-created_count`)).toHaveText(String(SHOPS.A.orders));
-    });
-  });
-
-  // CONFLICT — given 2's then, as written, against the owner's later decision (the section's note above).
-  test("selling:owner open menu Analytic (conflict: analytic-opens-on-the-teams-default-report)", async ({ page }) => {
-    test.fail(
-      true,
-      "conflict: analytic-opens-on-the-teams-default-report (owner \"A\", 2026-12-01, #187) — the menu's bare /analytic opens the seller's default report (Orders created by shop), so a first open shows no add-a-metric hint; report.md given 2's then is the owner's / hfrada's to reword",
-    );
-    await openFromMenu(page, SELLING[0]);
-    await expect(page.getByTestId("analytic-group")).toHaveText("Shop");
-
-    await test.step("then: hint to add a metric shown", async () => {
-      await expect(page.getByTestId("analytic-empty")).toHaveText(
-        "Add a metric to start — each metric becomes columns, and each of the shops a row.",
-        { timeout: 5_000 },
-      );
-      await expect(page.getByTestId("analytic-add-metric")).toBeVisible();
-      await expect(page.getByTestId("analytic-table")).toHaveCount(0);
     });
   });
 });

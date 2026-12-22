@@ -147,7 +147,13 @@ func eventIdentity(ctx context.Context) *role_basev1.Identity {
 	return identity
 }
 
-func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
+// orderToProto maps an order AS `reader` READS IT — the team the request is scoped to. Only the root team and the order's
+// own selling team read the seller's money (readsSellerMoney, a-warehouse-sees-no-seller-money); for any other reader —
+// the warehouse shipping it, its return warehouse — the money stays unset and never crosses the network. The reader is
+// a parameter, never optional, so no answer carrying an order can forget to ask.
+func orderToProto(o *selling_service_models.Order, reader uint64) *sellingv1.Order {
+	money := readsSellerMoney(reader, o)
+
 	items := make([]*sellingv1.OrderItem, 0, len(o.Items))
 
 	// The list query selects the unit count; a detail, which loads the lines, counts them here.
@@ -158,18 +164,24 @@ func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
 			itemQuantity += int64(o.Items[i].Quantity)
 		}
 
-		items = append(items, &sellingv1.OrderItem{
+		item := &sellingv1.OrderItem{
 			Id:          o.Items[i].ID,
 			ProductId:   o.Items[i].ProductID,
 			ProductCode: o.Items[i].ProductCode,
 			Name:        o.Items[i].Name,
 			Quantity:    o.Items[i].Quantity,
-			UnitCost:    o.Items[i].UnitCost,
+		}
+
+		// The line's money is the seller's — what a unit cost it, a borrowed line's markup — so only its reader gets it.
+		if money {
+			item.UnitCost = o.Items[i].UnitCost
 			// The rest of the line's frozen money, as the take priced it; absent = never frozen, never a 0.
-			Total:              o.Items[i].Total,
-			UnitCostWithMarkup: o.Items[i].UnitCostWithMarkup,
-			MarkupTotal:        o.Items[i].MarkupTotal,
-		})
+			item.Total = o.Items[i].Total
+			item.UnitCostWithMarkup = o.Items[i].UnitCostWithMarkup
+			item.MarkupTotal = o.Items[i].MarkupTotal
+		}
+
+		items = append(items, item)
 	}
 
 	// Empty on every path but OrderDetail, which is the only one that preloads them.
@@ -178,7 +190,7 @@ func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
 		timeline = append(timeline, timelineLogToProto(&o.TimelineLogs[i]))
 	}
 
-	return &sellingv1.Order{
+	out := &sellingv1.Order{
 		Id:          o.ID,
 		TeamId:      o.TeamID,
 		ShopId:      o.ShopID,
@@ -192,11 +204,6 @@ func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
 		ShipmentChannelId: o.ShipmentChannelID,
 		// No note: an order's notes are its timeline rows with no status (a-note-is-a-timeline-row).
 		Receipt: orderReceiptToProto(o),
-		// The order's frozen money, as placeOrder wrote it — the owner's three header figures.
-		GoodsCost: o.GoodsCost,
-		TotalCost: o.TotalCost,
-		// What the buyer paid, carried out as it was carried in — nothing here derives it and nothing may.
-		PlatformTotal: o.PlatformTotal,
 		// The storefront's own id for this order, verbatim in both directions.
 		OrderExternalRefId: o.OrderExternalRefID,
 		Items:              items,
@@ -233,6 +240,20 @@ func orderToProto(o *selling_service_models.Order) *sellingv1.Order {
 		ReprintLabel:       needsReprint(o),
 		LabelPrintedAtUnix: unixOrZero(o.LabelPrintedAt),
 	}
+
+	// THE SELLER'S MONEY, for its reader only (a-warehouse-sees-no-seller-money).
+	if money {
+		// The order's frozen money, as placeOrder wrote it — the owner's three header figures.
+		out.GoodsCost = o.GoodsCost
+		out.TotalCost = o.TotalCost
+		// What the buyer paid, carried out as it was carried in — nothing here derives it and nothing may.
+		out.PlatformTotal = o.PlatformTotal
+		// What the marketplace says it will pay out, kept from the draft; unset = none
+		// (an-order-carries-its-marketplace-deductions). Sent wherever platform_total is.
+		out.IncomeBreakdown = incomeToProto(o.IncomeSubTotal, o.IncomeTotal, o.IncomeDeductions)
+	}
+
+	return out
 }
 
 // uint64OrZero is a nullable id as the contract spells it — 0 = none.

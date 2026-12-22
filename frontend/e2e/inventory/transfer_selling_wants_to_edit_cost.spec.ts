@@ -234,6 +234,7 @@ test.beforeAll(async () => {
 
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// the-transfers-are-picked-on-the-orders-page: status `process` reads "Processed" (Selesai Diproses) — it read "Process".
 async function openTransfer(page: Page, transfer: string, status: string) {
   await page.goto(`/inventories/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
@@ -309,7 +310,7 @@ test.describe(`${GIVEN} (${C5})`, () => {
 
       // The given: the BCA at its opening; the transfer in process with no cost and no account.
       await balance(page, g.bca5, BCA_OPENING);
-      await openTransfer(page, g.t5, "Process");
+      await openTransfer(page, g.t5, "Processed");
       await expect(page.getByTestId("transfer-detail-shipping-cost")).toContainText("Not yet entered");
       await expect(page.getByTestId("transfer-detail-account")).toHaveCount(0);
 
@@ -319,7 +320,7 @@ test.describe(`${GIVEN} (${C5})`, () => {
       await test.step("then: shipping cost shown on the transfer", async () => {
         await expect(page.getByTestId("transfer-detail-shipping-cost")).toContainText(rupiah(SHIPPING));
         await expect(page.getByTestId("transfer-detail-account")).toContainText(accountName("BCA5", r));
-        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Process");
+        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Processed");
         const t = await detail(r, g.t5);
         expect(Number(t.shipmentCost)).toBe(SHIPPING);
         expect(String(t.financeAccountId)).toBe(g.bca5);
@@ -351,7 +352,7 @@ test.describe(`${GIVEN} (${C6})`, () => {
 
       // The given: the Rp 20.000 of the create has left the BCA; the transfer in process says so.
       await balance(page, g.bca6, BCA_OPENING - SHIPPING);
-      await openTransfer(page, g.t6, "Process");
+      await openTransfer(page, g.t6, "Processed");
       await expect(page.getByTestId("transfer-detail-shipping-cost")).toContainText(rupiah(SHIPPING));
       await expect(page.getByTestId("transfer-detail-account")).toContainText(accountName("BCA6", r));
 
@@ -381,7 +382,7 @@ test.describe(`${GIVEN} (${C7})`, () => {
       // The given: Rp 20.000 paid from the BCA; the ShopeePay untouched.
       await balance(page, g.bca7, BCA_OPENING - SHIPPING);
       await balance(page, g.spay7, SPAY_OPENING);
-      await openTransfer(page, g.t7, "Process");
+      await openTransfer(page, g.t7, "Processed");
       await expect(page.getByTestId("transfer-detail-account")).toContainText(accountName("BCA7", r));
 
       // THE WHEN — the same cost, now paid from the ShopeePay.
@@ -414,7 +415,7 @@ test.describe(`${GIVEN} (${C8})`, () => {
       await signInAs(page, username(r), PASSWORD, ground.seller);
 
       // Positive control: a transfer still in process offers Edit Cost to this role.
-      await openTransfer(page, g.control, "Process");
+      await openTransfer(page, g.control, "Processed");
       await expect(page.getByTestId(`transfer-action-edit-cost-${g.control}`)).toBeVisible();
 
       // THE WHEN — the role opens the accepted transfer to edit its cost.

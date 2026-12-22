@@ -45,8 +45,10 @@ import { FinancialAccountService } from "../gen/warehouse/financial_account/v1/f
 import { FinancialAccountAnalyticService } from "../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import { InventoryAnalyticService } from "../gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { ExpenseAnalyticService } from "../gen/warehouse/expense/v1/expense_analytic_pb";
+import { LiabilityAnalyticService } from "../gen/warehouse/liability/v1/liability_analytic_pb";
 import { AppService } from "../gen/warehouse/app/v1/app_pb";
 import { NotificationService } from "../gen/warehouse/notification/v1/notification_pb";
+import { FinancialReportService } from "../gen/warehouse/financial_report/v1/financial_report_pb";
 import { transport } from "../transport";
 
 // One client per service, created once. The transport attaches the bearer token; the CURRENT
@@ -135,6 +137,9 @@ export const financialAccountAnalyticClient = createClient(FinancialAccountAnaly
 export const inventoryAnalyticClient = createClient(InventoryAnalyticService, transport);
 // Ads expense and Expenses on the Analytic composer — served by expense_service (expense_analytic.proto).
 export const expenseAnalyticClient = createClient(ExpenseAnalyticService, transport);
+// Hutang & Piutang on the Analytic composer — served by liability_service (liability_analytic.proto); live since
+// 2026-12-21 (the-hutang-piutang-prototype-is-accepted), asked only for the roles its request admits.
+export const liabilityAnalyticClient = createClient(LiabilityAnalyticService, transport);
 // The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them) — served by
 // backend/services/app_service. Its files go up through documentClient (an APP_FILE of the root team).
 export const appClient = createClient(AppService, transport);
@@ -142,6 +147,9 @@ export const appClient = createClient(AppService, transport);
 // backend/services/notification_service. A browser only reads it and marks it read: the items are written by the
 // service's own event listeners.
 export const notificationClient = createClient(NotificationService, transport);
+// A team's Laporan Keuangan — its Laba Rugi and Neraca (the-financial-report-is-laba-rugi-and-neraca), served by
+// backend/services/financial_report_service, which owns no table: every figure is read live from the service that owns it.
+export const financialReportClient = createClient(FinancialReportService, transport);
 
 // rpcError turns a Connect error into something a human can read — the code never, the server's sentence when it was
 // written for a person, else a translated one (api/rpcError.ts).

@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gorm.io/gorm"
 )
 
 // READY STOCK — `metrics/inventory/ready` (the-inventory-metrics-prototype-is-accepted,
@@ -20,11 +19,15 @@ import (
 
 var readyFields = []protoreflect.Name{"on_hand_count", "on_hand_value"}
 
-func readReady(db *gorm.DB, q stockQuery) (map[string]figures, error) {
+func readReady(q *stockQuery) (string, []any) {
 	batchScope, batchArgs := scopeSQL(reportColumns("b"), q.reader, q.filters)
 	changeScope, changeArgs := scopeSQL(reportColumns("c"), q.reader, q.filters)
 
-	if q.summary() || !q.key.isDay {
+	args := make([]any, 0, len(batchArgs)+len(changeArgs))
+	args = append(args, batchArgs...)
+	args = append(args, changeArgs...)
+
+	if q.summary() || !metricKey(q.group).isDay {
 		edge := windowEdge(q.filters, q.today)
 
 		// Today's batches with units (an emptied batch is worth exactly 0 — an-emptying-take-takes-all-the-value), less
@@ -39,19 +42,19 @@ SELECT c.warehouse_id, c.team_id, c.product_id, c.supplier_id, -c.change_count, 
 FROM inventory_stock_daily_changes c
 WHERE c.day > %s AND %s`, batchScope, dayLiteral(edge), changeScope)
 
-		return readMovement(db, q, src, append(batchArgs, changeArgs...), readyFields)
+		return readMovement(q, src, args, readyFields)
 	}
 
 	edges := q.edges()
 	if len(edges) == 0 {
-		return map[string]figures{}, nil
+		return "SELECT NULL::date AS key, 0::float8 AS on_hand_count, 0::float8 AS on_hand_value WHERE FALSE", nil
 	}
 
 	first, _ := edgeBounds(edges)
 
 	// One total of today's batches, the day's net changes after the earliest edge, and per period today's total less
 	// the changes after its own edge.
-	sql := fmt.Sprintf(`
+	return fmt.Sprintf(`
 WITH now AS (
     SELECT COALESCE(SUM(b.stock_count), 0)::float8 AS units, COALESCE(SUM(b.stock_valuation), 0)::float8 AS value
     FROM batches b
@@ -64,10 +67,8 @@ ch AS (
     GROUP BY c.day
 ),
 e(key, edge) AS (%s)
-SELECT to_char(e.key, 'YYYY-MM-DD') AS key,
-       now.units - COALESCE((SELECT SUM(ch.units) FROM ch WHERE ch.day > e.edge), 0),
-       now.value - COALESCE((SELECT SUM(ch.value) FROM ch WHERE ch.day > e.edge), 0)
-FROM e CROSS JOIN now`, batchScope, dayLiteral(first), changeScope, edgeValues(edges))
-
-	return scanFigures(db, true, readyFields, sql, append(batchArgs, changeArgs...)...)
+SELECT e.key AS key,
+       now.units - COALESCE((SELECT SUM(ch.units) FROM ch WHERE ch.day > e.edge), 0) AS on_hand_count,
+       now.value - COALESCE((SELECT SUM(ch.value) FROM ch WHERE ch.day > e.edge), 0) AS on_hand_value
+FROM e CROSS JOIN now`, batchScope, dayLiteral(first), changeScope, edgeValues(edges)), args
 }

@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import type { ReactElement } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
-import { Navigate, createBrowserRouter, redirect, useLocation } from "react-router-dom";
+import { Navigate, createBrowserRouter, redirect, useLocation, useParams } from "react-router-dom";
 import type { LoaderFunctionArgs } from "react-router-dom";
 import { AuthGate, ProtectedRoute } from "./features/auth/AuthGate";
 import { LoginPage } from "./pages/login/index";
@@ -102,8 +102,18 @@ const FinancialAccountDetailPage = lazy(() =>
 const FinancialAccountReportPage = lazy(() =>
   import("./pages/financial-account-report").then((m) => ({ default: m.FinancialAccountReportPage })),
 );
+const FinancialReportPage = lazy(() =>
+  import("./pages/financial-report").then((m) => ({ default: m.FinancialReportPage })),
+);
 const LiabilityDetailPage = lazy(() =>
   import("./pages/liability-detail").then((m) => ({ default: m.LiabilityDetailPage })),
+);
+// Kewajiban ▸ Pembayaran and Batas & Ketentuan (liability-is-its-own-menu-of-three).
+const LiabilityPaymentsPage = lazy(() =>
+  import("./pages/liability-payments").then((m) => ({ default: m.LiabilityPaymentsPage })),
+);
+const LiabilityLimitsPage = lazy(() =>
+  import("./pages/liability-limits").then((m) => ({ default: m.LiabilityLimitsPage })),
 );
 const InventoryPage = lazy(() =>
   import("./pages/inventory").then((m) => ({ default: m.InventoryPage })),
@@ -161,6 +171,12 @@ const StockRacksPage = lazy(() => import("./pages/stock-racks").then((m) => ({ d
 const StockRackDetailPage = lazy(() => import("./pages/stock-rack-detail").then((m) => ({ default: m.StockRackDetailPage })));
 const StockProductsPage = lazy(() => import("./pages/stock-products").then((m) => ({ default: m.StockProductsPage })));
 const BatchesPage = lazy(() => import("./pages/batches").then((m) => ({ default: m.BatchesPage })));
+const SellingBatchesPage = lazy(() =>
+  import("./pages/selling-batches").then((m) => ({ default: m.SellingBatchesPage })),
+);
+const SellingBatchDetailPage = lazy(() =>
+  import("./pages/selling-batch-detail").then((m) => ({ default: m.SellingBatchDetailPage })),
+);
 const BatchDetailPage = lazy(() =>
   import("./pages/batch-detail").then((m) => ({ default: m.BatchDetailPage })),
 );
@@ -237,6 +253,12 @@ const WarehouseTransferWarehouseDetailPage = lazy(() =>
     default: m.WarehouseTransferWarehouseDetailPage,
   })),
 );
+const WarehouseTransferPickPage = lazy(() =>
+  import("./pages/warehouse-transfer-pick").then((m) => ({ default: m.WarehouseTransferPickPage })),
+);
+const WarehouseTransferLabelsPage = lazy(() =>
+  import("./pages/warehouse-transfer-labels").then((m) => ({ default: m.WarehouseTransferLabelsPage })),
+);
 const WarehouseTransferAcceptPage = lazy(() =>
   import("./pages/warehouse-transfer-accept").then((m) => ({ default: m.WarehouseTransferAcceptPage })),
 );
@@ -246,13 +268,16 @@ const CustomShipmentSellingPage = lazy(() =>
   import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentSellingPage })),
 );
 const CustomShipmentWarehousePage = lazy(() =>
-  import("./pages/custom-shipments").then((m) => ({ default: m.CustomShipmentWarehousePage })),
+  import("./pages/custom-shipment-warehouse").then((m) => ({ default: m.CustomShipmentWarehousePage })),
 );
 const CustomShipmentFormPage = lazy(() =>
   import("./pages/custom-shipment-form").then((m) => ({ default: m.CustomShipmentFormPage })),
 );
 const CustomShipmentDetailPage = lazy(() =>
   import("./pages/custom-shipment-detail").then((m) => ({ default: m.CustomShipmentDetailPage })),
+);
+const CustomShipmentWarehouseDetailPage = lazy(() =>
+  import("./pages/custom-shipment-warehouse-detail").then((m) => ({ default: m.CustomShipmentWarehouseDetailPage })),
 );
 const CustomShipmentPickPage = lazy(() =>
   import("./pages/custom-shipment-pick").then((m) => ({ default: m.CustomShipmentPickPage })),
@@ -264,6 +289,9 @@ const RestockReshippingFormPage = lazy(() =>
 );
 const CustomShipmentInboundPage = lazy(() =>
   import("./pages/custom-shipment-inbound").then((m) => ({ default: m.CustomShipmentInboundPage })),
+);
+const CustomShipmentAcceptPage = lazy(() =>
+  import("./pages/custom-shipment-accept").then((m) => ({ default: m.CustomShipmentAcceptPage })),
 );
 const UsersPage = lazy(() => import("./pages/users").then((m) => ({ default: m.UsersPage })));
 const UserDetailPage = lazy(() =>
@@ -403,7 +431,24 @@ function CustomShipmentRoute() {
 }
 
 function CustomShipmentDetailRoute() {
-  return <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />;
+  return <ByTeamType warehouse={<CustomShipmentWarehouseDetailPage />} other={<CustomShipmentDetailPage />} />;
+}
+
+// A SELLING TEAM'S BATCH LIST (the-selling-team-has-a-batch-list), under its Produk. A warehouse has its own, under
+// Inventaris — an address of this one in a warehouse lands there.
+function SellingBatchesRoute() {
+  return <ByTeamType warehouse={<Navigate to="/inventories/batches" replace />} other={<SellingBatchesPage />} />;
+}
+
+// …and one of its batches (owner: *"sesuaikan juga detailnya"*): the team's page of it; in a warehouse, the warehouse's.
+function SellingBatchDetailRoute() {
+  const { batchId } = useParams();
+  return (
+    <ByTeamType
+      warehouse={<Navigate to={`/inventories/batches/${batchId ?? ""}`} replace />}
+      other={<SellingBatchDetailPage />}
+    />
+  );
 }
 
 // WHERE THE SCREENS LIVED FROM 12-05 TO 12-11 (the-routes-are-back-under-inventories): while the menu was Barang Masuk,
@@ -502,6 +547,9 @@ export const router = createBrowserRouter([
       { path: "products/bundles/new", element: write(<BundleEditPage />) },
       { path: "products/bundles/:bundleId", element: <BundleDetailPage /> },
       { path: "products/bundles/:bundleId/edit", element: write(<BundleEditPage />) },
+      // A selling team's batches (the-selling-team-has-a-batch-list) — the static segment outranks `products/:productId`.
+      { path: "products/batches", element: <SellingBatchesRoute /> },
+      { path: "products/batches/:batchId", element: <SellingBatchDetailRoute /> },
       // A warehouse's reprint of changed codes (backlog #151) — read by a monitor too, so no write() gate: Cetak is the
       // page's own, for the warehouse's people. The static segment outranks `products/:productId`.
       { path: "products/reprint-labels", element: <ProductReprintLabelsPage /> },
@@ -586,11 +634,11 @@ export const router = createBrowserRouter([
       { path: "settlement/shop-entries", element: <SettlementShopEntriesPage /> },
       { path: "settlement/imports", element: <SettlementImportsPage /> },
       { path: "settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
-      // A TEAM'S MONEY — its accounts, the account report, an account's page, and Biaya. Under the ROOT team they are its
-      // own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
-      // the-root-team-manages-its-own-and-every-teams-money): the picker over the screens, the pick in the address
-      // (`?team=12`); in every other team, the screens alone. One layout over all four, so moving between them keeps the
-      // picked team's context.
+      // A TEAM'S MONEY — its accounts, the account report, an account's page, Biaya, and Laporan Keuangan (#451). Under the
+      // ROOT team they are its own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
+      // the-root-team-manages-its-own-and-every-teams-money; the financial report's *who reads it*: *a team picked as on
+      // the other reports*): the picker over the screens, the pick in the address (`?team=12`); in every other team, the
+      // screens alone. One layout over all five, so moving between them keeps the picked team's context.
       {
         element: <RootTeamScope spec={ROOT_MONEY_SCOPE} />,
         children: [
@@ -599,11 +647,15 @@ export const router = createBrowserRouter([
           { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
           { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
           { path: "expenses", element: <ExpensesPage /> },
+          // LAPORAN KEUANGAN — the team's Laba Rugi and Neraca (the-financial-report-prototype-is-accepted).
+          { path: "financial-report", element: <FinancialReportPage /> },
         ],
       },
-      // ⚠ BEFORE the :counterpartyId route. React Router ranks a static segment above a dynamic
-      // one so the order is not load-bearing today — but reading it in this order is, because
-      // "terms" would otherwise look like a counterparty id to anyone scanning the file.
+      // KEWAJIBAN'S OTHER TWO PAGES (liability-is-its-own-menu-of-three; a-route-follows-its-menu-group): Pembayaran — the
+      // payments with every team — and Batas & Ketentuan — every limit and its change log. Static segments, so React
+      // Router ranks them above :counterpartyId; written first so nobody scanning the file reads "payments" as a team.
+      { path: "liability/payments", element: <LiabilityPaymentsPage /> },
+      { path: "liability/limits", element: <LiabilityLimitsPage /> },
       // A detail view is a PAGE, not a dialog (CLAUDE.md), reached by clicking a row (#222).
       { path: "liability/:counterpartyId", element: <LiabilityDetailPage /> },
       // Root and the admin team's Inventory: what a picked warehouse holds. A warehouse reads the same list as its own
@@ -655,15 +707,23 @@ export const router = createBrowserRouter([
       // static, so it ranks above :transferId whatever the order here. Create only: lines are never edited.
       { path: "inventories/transfer", element: <WarehouseTransferRoute /> },
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
+      // The sending warehouse's pick list for any number of transfers (?ids=) — static, above :transferId as `new` is.
+      { path: "inventories/transfer/pick", element: <WarehouseTransferPickPage /> },
+      // The receiving warehouse's labels for any number of transfers (?ids=) — static too.
+      { path: "inventories/transfer/labels", element: <WarehouseTransferLabelsPage /> },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },
       // Warehouse B counts the box in — a page, not a dialog.
       { path: "inventories/transfer/:transferId/accept", element: write(<WarehouseTransferAcceptPage />) },
       // Custom shipments — one path, two screens (CustomShipmentRoute). `new` is static, so it ranks above :shipmentId.
       { path: "inventories/custom-shipments", element: <CustomShipmentRoute /> },
       { path: "inventories/custom-shipments/new", element: write(<CustomShipmentFormPage />) },
+      // The warehouse's pick list for any number of parcels (?ids=) — static, so it ranks above :shipmentId.
+      { path: "inventories/custom-shipments/pick", element: <CustomShipmentPickPage /> },
       { path: "inventories/custom-shipments/:shipmentId", element: <CustomShipmentDetailRoute /> },
       // #101 — an inbound reshipping parcel, one page for both sides (its acts by the reader's side).
       { path: "inventories/custom-shipments/in/:parcelId", element: <CustomShipmentInboundPage /> },
+      // The warehouse counts the inbound parcel in — a page, as a restock's accept.
+      { path: "inventories/custom-shipments/in/:parcelId/accept", element: write(<CustomShipmentAcceptPage />) },
       // The old Stock address FORWARDS — a warehouse to its Products, anyone else to /inventory (StockForward). Not a
       // loader redirect: where it goes depends on the current team, which only TeamProvider knows.
       { path: "inventories/stock", element: <StockForward /> },

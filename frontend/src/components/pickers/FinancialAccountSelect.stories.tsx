@@ -71,6 +71,30 @@ export const OffersActiveRealAccountsOnly: Story = {
   },
 };
 
+// A LIST'S FILTER (`includeArchived` — Biaya's Dibayar dari): the archived account too, after the active ones and
+// marked; an unknown account still never.
+export const IncludeArchivedForAFilter: Story = {
+  args: { includeArchived: true, clearable: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+
+    await waitFor(() => expect(option(canvas, BNI.id)).toBeVisible());
+    await expect(canvas.getByTestId(`financial-account-select-archived-${BNI.id}`)).toBeVisible();
+    await expect(canvas.queryByTestId(`financial-account-select-archived-${BCA_OPS.id}`)).toBeNull();
+    await expect(option(canvas, UNKNOWN.id)).toBeNull();
+
+    // After the active ones — the server's order.
+    const ids = canvas
+      .getAllByRole("option")
+      .map((o) => o.getAttribute("data-testid") ?? "")
+      .filter((id) => id.startsWith("financial-account-select-option-"));
+    await expect(ids.indexOf(`financial-account-select-option-${BNI.id}`)).toBe(ids.length - 1);
+
+    await userEvent.click(option(canvas, BNI.id)!);
+    await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(BNI.id.toString()));
+  },
+};
+
 // A person picking the account that paid is recording a fact — no balance beside any option.
 export const ShowsNoBalance: Story = {
   play: async ({ canvasElement }) => {
@@ -114,8 +138,9 @@ export const OffersEveryActiveAccount: Story = {
     await expect(option(canvas, SHOPEEPAY.id)).toBeVisible();
     await expect(option(canvas, account("Kas Melati").id)).toBeVisible();
     await expect(reads).toBe(1);
-    // The request the stub received: no filter at all — the team's active accounts.
-    await expect(asked[0]).toBeUndefined();
+    // The request the stub received: no mark at all — the team's accounts, the archived ones too (one read shared
+    // with a list's filter, #460), which a form's picker leaves out on the screen (OffersActiveRealAccountsOnly).
+    await expect(asked[0]).toEqual({ includeArchived: true });
   },
 };
 

@@ -35,8 +35,8 @@ async function openAndFill(canvasElement: HTMLElement): Promise<HTMLElement> {
   await userEvent.click(await canvas.findByTestId("open-create-team"));
 
   const name = await screen.findByTestId("new-team-name");
-  await userEvent.type(name, "Toko Anyelir", { delay: 20 });
-  await userEvent.type(screen.getByTestId("new-team-code"), "SL-09", { delay: 20 });
+  await userEvent.type(name, "Toko Anyelir", { delay: null });
+  await userEvent.type(screen.getByTestId("new-team-code"), "SL-09", { delay: null });
 
   return screen.getByRole("dialog");
 }
@@ -61,7 +61,7 @@ export const TheOwnerIsRequired: Story = {
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
     await expect(owner).toBeInvalid();
 
-    await userEvent.type(owner, "nobody here", { delay: 20 });
+    await userEvent.type(owner, "nobody here", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
 
     await expect(await within(dialog).findByTestId("create-team-error")).toHaveTextContent("owner");
@@ -74,7 +74,7 @@ export const PicksAnOwner: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openAndFill(canvasElement);
 
-    await userEvent.type(within(within(dialog).getByTestId("new-team-owner")).getByRole("combobox"), "bud", { delay: 30 });
+    await userEvent.type(within(within(dialog).getByTestId("new-team-owner")).getByRole("combobox"), "bud", { delay: null });
     const option = await screen.findByTestId(`user-select-option-${BUDI.username}`, {}, { timeout: 4000 });
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
@@ -92,9 +92,9 @@ export const CreatesAnOwner: Story = {
     const dialog = await openAndFill(canvasElement);
 
     await userEvent.click(within(dialog).getByTestId("new-owner-create"));
-    await userEvent.type(within(dialog).getByTestId("new-owner-username"), "hendra", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("new-owner-password"), "hendra123", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("new-owner-name"), "Hendra", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("new-owner-username"), "hendra", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("new-owner-password"), "hendra123", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("new-owner-name"), "Hendra", { delay: null });
 
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
 
@@ -110,13 +110,13 @@ export const ANewOwnerNeedsAName: Story = {
     const dialog = await openAndFill(canvasElement);
 
     await userEvent.click(within(dialog).getByTestId("new-owner-create"));
-    await userEvent.type(within(dialog).getByTestId("new-owner-username"), "hendra", { delay: 20 });
-    await userEvent.type(within(dialog).getByTestId("new-owner-password"), "hendra123", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("new-owner-username"), "hendra", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("new-owner-password"), "hendra123", { delay: null });
 
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
     await expect(within(dialog).getByTestId("new-owner-name")).toBeInvalid();
 
-    await userEvent.type(within(dialog).getByTestId("new-owner-name"), "   ", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("new-owner-name"), "   ", { delay: null });
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
 
     await expect(await within(dialog).findByTestId("create-team-error")).toHaveTextContent("Name is required");

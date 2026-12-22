@@ -518,7 +518,9 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
         // …and on the restock's own page: connected to no supplier.
         await page.goto(`/inventories/restock/${restockId}`);
         await page.getByTestId("section-nav-products").click();
-        await expect(page.getByTestId(`restock-detail-supplier-${t.productId}`)).toHaveText("Not connected to a supplier");
+        // restock.lineSupplier.none reworded with hfrada's da22e44b (story *LineSupplier › Not Connected*: "Said as the
+        // thing to do, not as a state (owner, 2026-12-21)") — the same fact, no supplier on the line.
+        await expect(page.getByTestId(`restock-detail-supplier-${t.productId}`)).toHaveText("Supplier not set");
       });
     });
   }

@@ -1,4 +1,5 @@
 import { Flex, Stack, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 
 import type { OrderItem } from "../../../gen/warehouse/selling/v1/order_pb";
 import { ProductListItem } from "../../../components/products/ProductListItem";
@@ -38,12 +39,17 @@ export function lineProductOf(item: OrderItem, covers: Covers): ProductListItemP
 // BOTH ENDS OF THE ORDER DRAW IT — the seller's page of sections and the warehouse's Info tab — so a line reads the same
 // whichever team opens the order. Each page keeps its own test ids (`testId`, `itemTestId`), and the team after the qty
 // only where the page names it (`teamName`).
+//
+// ⚠ THE WAREHOUSE READS NO SELLER MONEY (a-warehouse-sees-no-seller-money, 🔄 2026-12-21): with `money={false}` a block
+// is the product and its quantity — `Qty 2`, as the warehouse's own pick lines read — with no harga beli and no line
+// total. The server leaves them unset for a warehouse anyway; the block does not draw a dash where a figure never comes.
 export function ItemBlocks({
   items,
   productOf,
   teamName,
   testId,
   itemTestId,
+  money = true,
 }: {
   items: OrderItem[];
   /** The line's product for `ProductListItem` — `lineProductOf` with the page's covers. */
@@ -54,7 +60,11 @@ export function ItemBlocks({
   testId: string;
   /** One block's test id — the page's own, as its desktop row carries it. */
   itemTestId: (item: OrderItem) => string;
+  /** Whether the reader sees the seller's money — false on the warehouse's page: the quantity, no harga beli. */
+  money?: boolean;
 }) {
+  const { t } = useTranslation();
+
   return (
     <Stack gap="0" data-testid={testId}>
       {items.map((item, index) => (
@@ -67,15 +77,25 @@ export function ItemBlocks({
           data-testid={itemTestId(item)}
         >
           <ProductListItem product={productOf(item)} />
-          <Flex justify="space-between" align="baseline" gap="3" fontSize="sm">
-            <Text color="fg.muted">
-              {item.unitCost > 0 ? formatRupiah(lineUnitBeli(item)) : "—"} × {item.quantity}
+          {money ? (
+            <Flex justify="space-between" align="baseline" gap="3" fontSize="sm">
+              <Text color="fg.muted">
+                {item.unitCost > 0 ? formatRupiah(lineUnitBeli(item)) : "—"} × {item.quantity}
+                {teamName ? ` · ${teamName}` : ""}
+              </Text>
+              <Text fontWeight="bold" whiteSpace="nowrap">
+                {item.unitCost > 0 ? formatRupiah(lineTotalBeli(item)) : "—"}
+              </Text>
+            </Flex>
+          ) : (
+            <Text fontSize="sm" color="fg.muted" data-testid={`${itemTestId(item)}-qty`}>
+              {t("orders.qty")}{" "}
+              <Text as="span" fontWeight="bold" color="fg">
+                {item.quantity}
+              </Text>
               {teamName ? ` · ${teamName}` : ""}
             </Text>
-            <Text fontWeight="bold" whiteSpace="nowrap">
-              {item.unitCost > 0 ? formatRupiah(lineTotalBeli(item)) : "—"}
-            </Text>
-          </Flex>
+          )}
         </Stack>
       ))}
     </Stack>

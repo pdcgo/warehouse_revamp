@@ -94,6 +94,9 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
     warehouse: "",
     rack: "",
     supplier: "",
+    // Kept for given 86's own restock, raised in its own beforeAll from the same ground.
+    category: "",
+    account: "",
     products: {} as Record<string, string>,
     restocks: {} as Record<string, Raised>,
   };
@@ -152,6 +155,8 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
       ).account.id,
     );
 
+    ground.category = String(category.category.id);
+    ground.account = account;
     // GIVEN — per role and case: the restock, raised and accepted (all 10, or 7 with 3 missing) onto the one rack.
     for (const r of ROLES) {
       for (const c of CASES) {
@@ -358,4 +363,140 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
       });
     }
   }
+
+  // ── given 86 — the same correction, from the restock LIST: a *Diterima* row's ⋯ › Correct Received Count, the form over
+  //    the list (the-list-corrects-a-received-count-from-its-menu). Its own restock (Product 1 → this file's own product,
+  //    10 × Rp 100.000 from the one supplier, accepted 10 of 10 onto the one rack), corrected 10 → 8.
+  // Where each then is read:
+  // - `stays on restock list` — after the confirm: the form gone, the URL still the list's, the list and the row there, no
+  //   restock page.
+  // - `missing items shown on its row` — the row's status cell: *2 missing* (`restock-missing-<id>`), none before.
+  // - `restock shows corrected received count` — the restock opened from its row: the line's Received 8, *corrected from 10*.
+  // - `correction recorded in restock timeline` — that page's Riwayat: ONE correction row, 10 → 8, the 2 units, reason, who.
+  const C86 =
+    "status: accepted · all received: 10 of 10 · received count too high: 8 · Product 1 10 pcs Rp 100.000 · Rack 1 · Supplier 1 · on the restock list";
+  test.describe(`warehouse:owner wants to correct a received count (${C86})`, () => {
+    const r = ROLES[0];
+    const ACCEPTED = 10;
+    const REAL = 8;
+    const code = sku(r.key, "list");
+    const why = reason(r.key, "list");
+    // One restock of the one product, accepted 10 of 10 onto the one rack. (Until #479 the row's then was a `test.fail`
+    // on a second restock of its own — RestockRequestList did not fill missing_by_correction; it does now.)
+    const restocks = {} as Record<"ok", Raised>;
+
+    test.beforeAll(async ({ browser }) => {
+      const page = await browser.newPage();
+      await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+      const productId = String(
+        (
+          await api(page, "product.v1.ProductService/ProductCreate", {
+            teamId: ground.team,
+            productCodePart: code,
+            name: `E2E ${code}`,
+            categoryId: ground.category,
+          })
+        ).product.id,
+      );
+      ground.products[code] = productId;
+      for (const k of ["ok"] as const) {
+        const raised = (await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
+          teamId: ground.team,
+          warehouseId: ground.warehouse,
+          financeAccountId: ground.account,
+          items: [{ productId, productCode: code, name: `E2E ${code}`, count: ORDERED, total: TOTAL, supplierId: ground.supplier }],
+        })) as Raised;
+        await api(page, "inventory.v1.RestockRequestService/RestockRequestAccept", {
+          teamId: ground.warehouse,
+          requestId: raised.request.id,
+          lines: [
+            {
+              itemId: raised.request.items[0].id,
+              receivedCount: ACCEPTED,
+              placements: [{ placementId: ground.rack, quantity: ACCEPTED }],
+            },
+          ],
+        });
+        restocks[k] = raised;
+      }
+      await page.close();
+    });
+
+    // GIVEN + WHEN, on the restock list: the row accepted 10 of 10 with nothing missing; its ⋯ › Correct Received Count;
+    // the form opens over the list and reads its lines; the real count, the rack the 2 come off (picked already — the
+    // one holding them), a reason, Save Correction and its confirm.
+    async function correctFromList(page: Page, restock: Raised) {
+      const id = restock.request.id;
+      const item = restock.request.items[0].id;
+      await signIn(page, username(r.key), ground.warehouse);
+      await page.goto("/inventories/restock");
+      const list = page.getByTestId("restock-inbound-page");
+      await expect(list).toBeVisible();
+      const row = page.getByTestId(`restock-row-${id}`);
+      await expect(row).toBeVisible();
+      await expect(row.getByTestId(`restock-missing-${id}`)).toHaveCount(0);
+
+      await row.getByTestId(`restock-actions-${id}`).click();
+      const menu = page.getByTestId(`restock-row-menu-${id}`);
+      await menu.getByTestId(`restock-action-correct-count-${id}`).click();
+      const form = page.getByTestId("rc-dialog");
+      await expect(form).toBeVisible();
+      const box = form.getByTestId(`rc-line-${item}-real`);
+      await expect(box).toBeVisible({ timeout: 15_000 });
+      await box.fill(String(REAL));
+      await expect(box).toHaveValue(String(REAL));
+      await expect(form.getByTestId(`rc-line-${item}-from`)).toContainText(RACK_CODE);
+      await form.getByTestId("rc-reason").fill(why);
+      await expect(page.getByTestId("rc-save")).toBeEnabled();
+      const saved = page.waitForResponse((res) =>
+        res.url().endsWith("/warehouse.inventory.v1.RestockRequestService/RestockReceivedCountCorrect"),
+      );
+      await page.getByTestId("rc-save").click();
+      await page.getByRole("alertdialog").getByTestId("confirm-action").click();
+      expect((await saved).status()).toBe(200);
+      await expect(form).toBeHidden();
+      return { id, list, row, form };
+    }
+
+    test(`${r.given} correct received count restock (${C86})`, async ({ page }) => {
+      const { id, list, row, form } = await correctFromList(page, restocks.ok);
+      const productId = ground.products[code];
+      const onList = /\/inventories\/restock\/?(\?[^/]*)?$/;
+
+      await test.step("then: stays on restock list", async () => {
+        await expect.soft(form).toBeHidden();
+        await expect.soft(page).toHaveURL(onList);
+        await expect.soft(list).toBeVisible();
+        await expect.soft(row).toBeVisible();
+        await expect.soft(page.getByTestId("restock-detail-page")).toHaveCount(0);
+      });
+
+      await test.step("then: missing items shown on its row", async () => {
+        // The row's status cell: *2 missing* — the door's none + the line's missing_by_correction, which
+        // RestockRequestList fills since #479. Read after the save (the list re-reads), and again on a fresh load, so
+        // it is the server's list read that carries the units, not a cache of the form's answer.
+        await expect.soft(row.getByTestId(`restock-missing-${id}`)).toHaveText(`${ACCEPTED - REAL} missing`, { timeout: 10_000 });
+        await page.reload();
+        await expect(list).toBeVisible();
+        await expect(row).toBeVisible();
+        await expect.soft(row.getByTestId(`restock-missing-${id}`)).toHaveText(`${ACCEPTED - REAL} missing`, { timeout: 10_000 });
+      });
+
+      await test.step("then: restock shows corrected received count", async () => {
+        await row.getByTestId(`restock-open-${id}`).click();
+        await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}(\\?.*)?$`));
+        await expect.soft(page.getByTestId(`restock-detail-received-${productId}`)).toContainText(String(REAL));
+        await expect.soft(page.getByTestId(`restock-detail-received-${productId}-was`)).toHaveText(`corrected from ${ACCEPTED}`);
+      });
+
+      await test.step("then: correction recorded in restock timeline", async () => {
+        const entry = page.locator('[data-kind="correction"]');
+        await expect.soft(entry).toHaveCount(1);
+        await expect.soft(entry).toContainText(`Received count corrected · ${ACCEPTED} → ${REAL}`);
+        await expect.soft(entry).toContainText(`E2E ${code} · ${ACCEPTED - REAL} Missing (correction)`);
+        await expect.soft(entry).toContainText(why);
+        await expect.soft(entry).toContainText(displayName(r.given));
+      });
+    });
+  });
 });

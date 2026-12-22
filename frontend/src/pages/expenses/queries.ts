@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { expenseClient } from "../../api/clients";
-import { key } from "../../api/queryClient";
+import { key, listQuery } from "../../api/queryClient";
 import {
   ExpenseListDataType,
   type ExpenseListResponseItem,
@@ -12,7 +12,6 @@ import {
   ExpenseRecordSchema,
   type ExpenseRowItem,
 } from "../../gen/warehouse/expense/v1/expense_pb";
-import { monthRange } from "../../lib/period";
 
 // The guideline list response carries per-id slices + a sorted `ids` list; the expenses screen wants
 // ExpenseRecord[], so this rebuilds them from the EXPENSE (row) slice in id order, at the query
@@ -59,44 +58,101 @@ function expensesFromList(items: ExpenseListResponseItem[], ids: bigint[]): Expe
 // The expense screen's reads (#175). Query hooks live beside the screen that uses them, per the
 // convention in api/queryClient.ts.
 
-interface ExpenseListArgs {
+/** What the list asks for — the period, every filter of the bar, the page (the-expenses-list-takes-the-list-shape). */
+export interface ExpenseListArgs {
   teamId: bigint | undefined;
-  month: string;
+  /** The period, inclusive, YYYY-MM-DD (Jakarta days); "" = open at that end. */
+  from: string;
+  to: string;
   kind: ExpenseKind;
   /** One type of the group, or UNSPECIFIED for the whole group (expense-types-sit-under-groups). */
   type: ExpenseType;
+  /** One shop, or 0n — a selling team's only. */
+  shopId: bigint;
+  /** The account that paid (Dibayar dari), or 0n. */
+  accountId: bigint;
+  /** Words in the note, or "" — an expense and its corrections are found together (the server's rule). */
+  search: string;
   page: number;
   pageSize: number;
 }
 
-// One month of a team's expenses, with the per-kind totals the summary cards read.
+/** The request ExpenseList is sent for `args` — the page's read and Ekspor's walk ask alike. */
+function listRequest(args: ExpenseListArgs & { teamId: bigint }, page: number, pageSize: number, withTotals: boolean) {
+  const { teamId, from, to, kind, type, shopId, accountId, search } = args;
+
+  return {
+    teamId,
+    filter: { from, to, kind, type, shopId, financeAccountId: accountId, search },
+    dataRequest: [ExpenseListDataType.EXPENSE],
+    page: { page, limit: pageSize },
+    // The card strip's figures — asked only when they are drawn (the-statistics-are-shut-and-read-when-opened).
+    skipTotals: !withTotals,
+  };
+}
+
+// A page of a team's expenses over the period and the filters — with the card strip's totals only when `withTotals`
+// (a desktop always; a phone only while its 📊 is open). The flag is IN the key: opening the strip is this same read
+// asked again with its totals, not a second one.
 //
 // `enabled` replaces the old `if (teamId === undefined) return` guard at the top of the loader: the
 // team is not known on first paint (TeamProvider is still resolving memberships), and firing an
 // unscoped request in that window would be rejected by the interceptor anyway.
-export function useExpenses({ teamId, month, kind, type, page, pageSize }: ExpenseListArgs) {
+export function useExpenses(args: ExpenseListArgs & { withTotals: boolean }) {
+  const { teamId, from, to, kind, type, shopId, accountId, search, page, pageSize, withTotals } = args;
+
   return useQuery({
+    // A filter, a page or the period REFINES the same list: the rows on screen stay while the next answer loads
+    // (HARD RULE 10 — paired with RefreshOverlay on the page).
+    ...listQuery,
     // The team is IN the key, and it is not optional — see api/queryClient.ts. Same filters, two
     // teams, two different answers.
-    queryKey: key.expenses(teamId, { month, kind, type, page, pageSize }),
+    queryKey: key.expenses(teamId, {
+      from,
+      to,
+      kind,
+      type,
+      shopId: shopId.toString(),
+      accountId: accountId.toString(),
+      search,
+      page,
+      pageSize,
+      withTotals,
+    }),
     enabled: teamId !== undefined,
     queryFn: async () => {
-      const { from, to } = monthRange(month);
-
-      const res = await expenseClient.expenseList({
-        teamId: teamId!,
-        filter: { from, to, kind, type },
-        dataRequest: [ExpenseListDataType.EXPENSE],
-        page: { page, limit: pageSize },
-      });
+      const res = await expenseClient.expenseList(listRequest({ ...args, teamId: teamId! }, page, pageSize, withTotals));
 
       return {
         expenses: expensesFromList(res.items, res.ids),
+        // Absent when not asked for.
         totals: res.totals,
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
       };
     },
   });
+}
+
+/** How many rows Ekspor reads per call while it walks the pages. */
+export const EXPORT_PAGE_SIZE = 50;
+
+/**
+ * EVERY ROW THE FILTERS SELECT — Jenis too — for Ekspor (a-report-export-is-the-whole-view-as-a-file): the browser walks
+ * ExpenseList page by page, no totals asked, until it holds `totalItems`. An action, not a query: nothing is cached.
+ */
+export async function fetchEveryExpense(args: Omit<ExpenseListArgs, "page" | "pageSize"> & { teamId: bigint }): Promise<ExpenseRecord[]> {
+  const rows: ExpenseRecord[] = [];
+
+  for (let page = 1; ; page++) {
+    const res = await expenseClient.expenseList(
+      listRequest({ ...args, page, pageSize: EXPORT_PAGE_SIZE }, page, EXPORT_PAGE_SIZE, false),
+    );
+    const got = expensesFromList(res.items, res.ids);
+    rows.push(...got);
+    if (got.length === 0 || rows.length >= Number(res.pageInfo?.totalItems ?? 0n)) break;
+  }
+
+  return rows;
 }
 
 // Every write on this screen invalidates the same way: the whole `expenses` domain, across every

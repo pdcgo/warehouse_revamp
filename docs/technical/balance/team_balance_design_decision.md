@@ -18,6 +18,8 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-team-balance-screens-are-accepted](#the-team-balance-screens-are-accepted) | the Team Balance desktop screens pass design_accept; the balance log gains an All tab first | owner, as recommended | — |
 | [the-team-balance-phone-layout-is-accepted](#the-team-balance-phone-layout-is-accepted) | Team Balance on a phone: blocks, filters in a sheet, the tabs scroll in one row | owner, as recommended | — |
 | [the-team-balance-recorded-by-is-accepted](#the-team-balance-recorded-by-is-accepted) | the Team Balance ledger and payments gain a "Recorded by" column, the badge on a Root-written row | owner, as recommended | — |
+| [the-team-page-tabs-are-a-left-nav](#the-team-page-tabs-are-a-left-nav) | the team page's five tabs become a left nav like the other detail pages; an item switches the table (owner, his own instruction, 2026-12-15) |
+| [the-team-page-links-its-payments-to-pembayaran](#the-team-page-links-its-payments-to-pembayaran) | The team page lists no payments: nav Semua · Piutang · Hutang · Perubahan batas; two waiting-payment stat cards link to Pembayaran filtered by the team; Pembayaran gains a team filter (+ acceptance rows); after Buat Pembayaran → Pembayaran Saya |
 
 ---
 
@@ -342,6 +344,10 @@ The pair detail's terms section then shows the inherited value with an *"using t
 until somebody overrides it, which is what an exception-to-a-rule should look like. Filed as
 [Q6](./team_balance_design_clarify.md#question) rather than assumed.
 
+🔄 2026-12-14 — **reversed by the owner** (*"B"*): limits and terms leave the team page for a screen of their own, **Batas & Ketentuan** under Kewajiban, with every team's limit change log — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three). The team page keeps its limit meter.
+
+✅ Built 2026-12-14 (#448) — the limits and their change log are on Kewajiban ▸ Batas & Ketentuan (`pages/liability-limits/`); the team page has no *Terms* or *Limit changes* tab, and keeps the limit's meter (`LimitYouSet`, linking to `/liability/limits` for those who may set limits).
+
 ## the-summary-is-tiles-on-the-list
 
 ➡ **Moved** to [frontend/liability_list_decision.md](../frontend/liability_list_decision.md#the-summary-is-tiles-on-the-list) — a screen decision (owner, 2026-10-02: screen decisions live in `docs/technical/frontend/`).
@@ -447,6 +453,16 @@ A `ByIds` read, per the service guideline.
 
 🔄 *(2026-11-16, re-audit)* **Built** — the phone layout the line above calls *not built* went live 2026-11-07 under [the-team-balance-phone-layout-is-accepted](#the-team-balance-phone-layout-is-accepted): `pages/liability-list/index.tsx` and `pages/liability-detail/index.tsx` read `useIsMobile()`, with their `Mobile*` stories, and `features/liability/phonePrototype.tsx` is deleted; the *not built* words above are history.
 
+🔄 *(2026-12-14)* The pair page loses its *Limit changes* and *Terms* tabs to **Batas & Ketentuan**, and its two payment tabs take the Pembayaran page's rows (Terima on the row, the rest in ⋯ — the inline buttons go); the list is titled *Piutang & Hutang* — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three) (prototype accepted, owner *"A"*).
+
+✅ Built 2026-12-14 (#448) — the team page's *Pembayaran saya* / *Pembayaran tim* tabs draw Kewajiban ▸ Pembayaran's rows (`features/liability/PaymentRows.tsx`): Terima on a waiting row from 1440, its ⋯ Terima · Tolak, our own pending payment's ⋯ Batalkan; the inline buttons are gone. *Limit changes* and *Terms* left for Batas & Ketentuan.
+
+🔄 *(2026-12-15)* The pair page's payment rows open the payment's **popup** ([a-payment-opens-in-a-popup](../frontend/liability_list_decision.md#a-payment-opens-in-a-popup)), and its *Make Payment* reads **Create Payment** in English (*Buat Pembayaran* in Indonesian, as before) — the same modal as the Pembayaran page's ([each-payment-tab-splits-by-status](../frontend/liability_list_decision.md#each-payment-tab-splits-by-status)); owner *"A"*.
+
+🔄 *(2026-12-15, later)* The pair page's payment tabs go (payments are read on Pembayaran, filtered by the team) and its limit log returns as *Perubahan batas* — [the-team-page-links-its-payments-to-pembayaran](#the-team-page-links-its-payments-to-pembayaran).
+
+✅ *(2026-12-15)* Built (#452): the pair page's payment rows open the popup, and its Buat Pembayaran reads *Create Payment* in English and is a bottom sheet on a phone.
+
 ---
 
 ## the-team-balance-phone-layout-is-accepted
@@ -468,6 +484,10 @@ Closes the phone half left open by [the-team-balance-screens-are-accepted](#the-
 
 ✅ Built 2026-11-07 — the list's search / type / awaiting and the pair's date range / direction / side are applied on the server before paging (backlog #34), so every tab, the All ledger included, reads the whole history; Balance after stays the true running balance.
 
+🔄 *(2026-12-14)* The pair page's tabs are **five** now (Semua · Piutang · Hutang · Pembayaran saya · Pembayaran tim), and the list's *Default Terms* header icon goes — the default row leads Batas & Ketentuan — [liability-is-its-own-menu-of-three](../frontend/liability_list_decision.md#liability-is-its-own-menu-of-three).
+
+✅ Built 2026-12-14 (#448) — five tabs scrolling in one row; a payment block carries Terima and its ⋯ (a bottom sheet); the list's header has no *Default Terms* icon.
+
 ---
 
 ## the-team-balance-recorded-by-is-accepted
@@ -485,3 +505,86 @@ Closes the phone half left open by [the-team-balance-screens-are-accepted](#the-
 ⚠ Not built.
 
 ✅ Built 2026-11-12 — live: `LiabilityLogList` serves `actor_id` and the new `is_override` (12), `LiabilityPaymentList` `recorded_by` and the new `recorded_is_override` (15), both read off the row already loaded; the pair page's ledger and payments draw the **Recorded by** column on desktop and the *Recorded by …* line on phones with `ActorName` and the *by Root team* badge, the Storybook switch is deleted and its stories are the page's own ([development_state](../../development_state/balance/context.md)). e2e `the_team_balance_names_who_recorded.spec.ts`: root pays a debt from inside a seller and accepts it from inside the warehouse; the owner sees her own name on the courier's row and Root with the badge on the payment's.
+
+---
+
+## the-team-page-tabs-are-a-left-nav
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15): *"and liability detail need refine"* — shown the team page and offered A (match it to the Pembayaran mock), B (point by point) or C (one page of sections), he answered: **"layouting vertical tab like other detail"** — his own instruction.
+
+The other detail pages (order, product, batch, rack, shop, restock) put a **left navigation** beside their content ([the-order-detail-is-one-page-of-sections](../frontend/order_detail_decision.md#the-order-detail-is-one-page-of-sections) and its siblings, `SectionNav`).
+
+**The verdict.** The team page's five tabs — *Semua · Piutang · Hutang · Pembayaran Saya · Pembayaran Tim* — become a **vertical nav on the left**, like the other detail pages.
+
+| point | rule |
+| --- | --- |
+| the nav | owner: vertical, on the left, as the other detail pages have it |
+| what an item does | ⚠ my spec: it SWITCHES the right side — one table at a time, each still its own server page — rather than scrolling one long page: three items are cuts of ONE ledger, so stacking them would list every entry twice |
+| its look | ⚠ my spec: the other details' nav (`SectionNav`) reused, the chosen item lit; the item kept in the address as the tab is today; a waiting count stays on its item |
+| the rest | ⚠ my spec: the nav is the page's left column from the top, as rack, batch and order detail place theirs — the header, the position cards and limit meter, then the date range and the chosen table all sit to its right; Bayar, Terima / Tolak / Batalkan unchanged; nothing dropped |
+| a phone | ⚠ my spec: the other details' phone shape — the items as a chip strip under the header, as the tabs scroll today |
+| the gate | owner, after: *"give me screenshot first"* — the builder blocks with its pictures before the snapshot; built on his look |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them.)*
+
+⛔ **Not built — backlog #453** (card t_a23ebdea).
+
+🔄 *(2026-12-15)* **Yes to the left column, and the two payment items are histories.** Shown today's team page beside rack detail's left nav (`accepts/453/`), with the nav as the page's left column from the top and the header to its right, the owner answered: *"yes, and my correction, tab my payment and team payment, dont name it like that, name it My payment history, and team payment history"*. So the items read **Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim** — en *My payment history* / *Team payment history* (`liabilityDetail.tabMine` / `tabTeam`, were *My payments* / *Team payments*, *Pembayaran saya* / *Pembayaran tim*). The Pembayaran page's own tabs (*My Payment* / *Other Team Payment*) are not part of this correction. Backlog #453.
+
+🔄 *(2026-12-15)* **The Pembayaran page keeps its tab names.** Asked *"Should the Pembayaran page's own tabs (Pembayaran Saya / Pembayaran Tim Lain) get the same names? A: leave them — on that page every row is a payment and the status tabs sit under them, so 'history' adds little. B: rename them too: Riwayat Pembayaran Saya / Riwayat Pembayaran Tim Lain, in #452's mock."*, the owner answered **"A"**, as recommended. Only the team page's two items read *Riwayat …*.
+
+🔄 *(2026-12-15)* **The look is accepted — owner *"A"*, as recommended**, to the round-2 pictures `accepts/453/01–07` (BEFORE `08–09`): *"A (recommended) looks right → I queue it for the tester · B change something"*. Built as drawn: the nav the page's left column from the top, the header, cards, limit meter and the chosen table to its right; the items *Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim*; the phone's chip strip unchanged. Accepted with its measured cost: at 1024 beside the open sidebar the table gets ~500px — *Penyebab* wraps and the running balance scrolls sideways in the table's box, as on the other detail pages that use the same nav.
+
+✅ Built 2026-12-15 (#453) — the team page's five views are a left nav. `components/chrome/SectionNav.tsx` gains a `select` shape (its items SWITCH a view: a `tablist` of `tab`s with `aria-selected`, only the chosen one in the Tab order, the arrow keys moving between them, an item's `count` at its end); `pages/liability-detail/index.tsx` puts the nav in the other details' 13rem sticky column as the page's left column FROM THE TOP, and to its right the header, the payment-request notice, the position cards and the limit meter, the History row with the date range, then the ONE chosen view — each still its own server page, only it mounted. The items read *Semua · Piutang · Hutang · Riwayat pembayaran saya · Riwayat pembayaran tim* (en *All · Receivable · Payable · My payment history · Team payment history*; a label too long for the 13rem column — *Riwayat pembayaran tim* with its count — wraps onto a second line inside it). The e2e's `liability-detail-tab-<all|receivable|payable|mine|team>` ids stay on the items. A phone has the other details' chip strip under the header, sticky as the shop page's. Bayar, Terima / Tolak / Batalkan unchanged. ⚠ my spec, the build's defaults: each item's icon (ScrollText · ArrowDownLeft · ArrowUpRight · Send · Inbox); a pick made deep in a long table opens the new view at its top (the nav is sticky, so it can be clicked with the table's head scrolled away); the ledger scrolls in its own box, as the payments table already did — at 1024 beside the open sidebar the view is ~500px wide against the ledger's ~560px; and there (under 44rem of column) the position cards fit their figures to the room, three across, and the limit meter takes the row — the cards and the meter size themselves by the SCREEN, so beside the nav they cut *Rp 8.700.000* to “Rp…”. From ~1280 beside the open sidebar both draw as before.
+
+🔄 *(2026-12-15, #453)* Two ⚠ rows above rest on facts the branch disproves (base 8f7ef121). *Kept in the address as the tab is today* — the tab never was in the address (`useState("all")`, `pages/liability-detail/index.tsx:111` before #453); built as today: the view is not written to the URL, the date range stays there ([a-lists-filters-live-in-the-url](../frontend/context_decision.md#a-lists-filters-live-in-the-url): a tab that switches to a different view is *not in the URL*). *A waiting count stays on its item* — the team page's tabs carried no count; built as the row's result: *Riwayat pembayaran tim* shows the pair's waiting payments from the position row's `awaiting_confirmation` (`proto/warehouse/liability/v1/liability.proto:336`), which the page already reads for the payment-request notice — no request of its own.
+
+🔄 *(2026-12-15, later)* The owner changed his mind on the items: *Riwayat pembayaran saya* / *Riwayat pembayaran tim* go and **Perubahan batas** comes back — the nav is **Semua · Piutang · Hutang · Perubahan batas**, with two waiting-payment cards linking to Pembayaran — [the-team-page-links-its-payments-to-pembayaran](#the-team-page-links-its-payments-to-pembayaran). The left-column layout stands.
+
+---
+
+## the-team-page-links-its-payments-to-pembayaran
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15), after accepting #453's left nav: *"i change my mind, in
+> liability detail 1. remove my payment history and team payment history. 2. when after make payment, navigate to my
+> payment. 3. add tab change log. 4. add add stat my pending payment and payment need accepted. and it link to payment
+> and automatically filter by team. so payment must have team filter (add to acceptance test)"* — his own instruction.
+
+**The verdict.** The team page (`/liability/:counterpartyId`) stops listing payments. Its nav is **Semua · Piutang ·
+Hutang · Perubahan batas**; two **stat cards** — this team's payments still waiting, and the other team's payments
+waiting for this team's accept — each **link to Pembayaran filtered by that team**. **Pembayaran gets a team filter**,
+with an acceptance row. After **Buat Pembayaran** on the team page, the app goes to **Pembayaran ▸ Pembayaran Saya**.
+
+```
+← Toko Anggrek  [Buat Pembayaran]
+┌ nav ─────────────┐  [ posisi … ] [ Pembayaran saya menunggu  2 · Rp 1.500.000 → ] [ Menunggu persetujuan Anda  1 · Rp 400.000 → ]
+│ Semua            │  [ batas kredit … ]
+│ Piutang          │  ─ the chosen view ─
+│ Hutang           │
+│ Perubahan batas  │
+└──────────────────┘
+```
+
+| point | rule |
+| --- | --- |
+| 1 · the payment items | (owner) *Riwayat pembayaran saya* and *Riwayat pembayaran tim* leave the team page. ⚠ my spec: with them its payment rows and their Terima / Tolak / Batalkan — those acts live on Pembayaran and its popup ([a-payment-opens-in-a-popup](../frontend/liability_list_decision.md#a-payment-opens-in-a-popup)); the payment-request notice and **Buat Pembayaran** stay |
+| 2 · after Buat Pembayaran | (owner) the app goes to **Pembayaran ▸ Pembayaran Saya**. ⚠ my spec: filtered by the team just paid, the new payment on top — which status view it lands on is the open question below |
+| 3 · Perubahan batas | (owner) a change-log item back in the nav. ⚠ my reading: the **limit** change log of this pair — the *Perubahan batas* view #448 moved out (`ChangeLogPanel`), the limits either team set on the other; Batas & Ketentuan keeps its every-team *Riwayat perubahan* |
+| 4 · the stat cards | (owner) *my pending payment* and *payment need accepted*. ⚠ my spec: **Pembayaran saya menunggu** (this team's payments to that team not yet accepted or rejected) and **Menunggu persetujuan Anda** (that team's payments to this team waiting for this team), each the count and the total Rp, beside the position cards; a card at 0 stays, quiet, and links all the same; the waiting count the nav carried moves onto the second card |
+| 4 · the links | (owner) each opens Pembayaran filtered by this team — ⚠ my spec: the first on *Pembayaran Saya*, the second on *Pembayaran Tim Lain*; `?team=` in the address |
+| 4 · the team filter | (owner) Pembayaran filters by team — ⚠ my spec: the shared `TeamSelect` ([the-liability-popups-pick-a-team-with-team-select](../frontend/liability_list_decision.md#the-liability-popups-pick-a-team-with-team-select)) offering the teams this one has payments with, in the filter row beside the period, kept across the two tabs and the status tabs, `?team=`; on the server it is `LiabilityPaymentListFilter.counterparty_id`, already served |
+| 4 · acceptance | (owner) rows in `docs/acceptances/balance/payment.md`, ⚠ drafted: *given a team with payments to two teams, when list payments filtered by one team (`LiabilityPaymentList`, `counterparty_id`), then only that team's payments, on both sides*; and the stat cards' figures: *then the count and total of the waiting payments, each side* |
+| the server | ⚠ my spec: the two cards' count and total from the server for the pair (one read), never summed from a loaded page |
+| phone | ⚠ my spec: the cards two to a row under the header; the chip strip carries the four items |
+
+⛔ Not built — backlog #458, after #452 (which builds Pembayaran's status tabs and the popup) is queued.
+
+🔄 *(2026-12-15, later)* **The credit limit is a stat card.** The owner: *"in liabiliry detail, make credit limit as stat"* — his own instruction. The loose limit meter under the cards (`LimitYouSet`, *Batas kredit yang Anda tetapkan*) becomes a **card in the strip**, the same shape as Posisi bersih · Piutang · Hutang (`PairSummary`, [a-list-summary-is-the-order-lists-card-strip](../frontend/context_decision.md#a-list-summary-is-the-order-lists-card-strip)). ⚠ my spec: its figure the limit (*Rp 10.000.000*, *Tanpa batas*, or the red *Dibekukan*); its line *Rp 8.700.000 terpakai · 87%* with a thin bar, the *Mendekati batas* / *Melewati batas* badge at 80% / 100%, *Memakai ketentuan bawaan* when the default applies; the card links to Batas & Ketentuan for those who may set limits (today's *Ubah di Batas & Ketentuan →*). The debtor's twin (`LimitSetOnYou`, *Batas untuk Anda* — [the-debtor-sees-the-limits-set-on-it](#the-debtor-sees-the-limits-set-on-it)) becomes a card the same way, worded from its side, no link. Each shows when it shows today (a pair with no debt and no limit has none). ⚠ The strip then holds up to six cards (three figures, one or two limits, the two waiting-payment cards) beside the nav: the builder lays them out to fit 1440 and 1024 without cutting a figure and sends **pictures before the snapshot**, the owner's own gate from [the-team-page-tabs-are-a-left-nav](#the-team-page-tabs-are-a-left-nav). Built in #458.
+
+🔄 *(2026-12-15, later)* **The links land on Menunggu** — owner *"A"*, as recommended, to *"Where do the waiting links land? The status tabs you chose are Semua · Diterima · Ditolak · Dibatalkan, with no tab for waiting payments. A (recommended): add a Menunggu tab — Semua · Menunggu · Diterima · Ditolak · Dibatalkan; both cards and Buat Pembayaran land on Menunggu plus the team · B: they land on Semua plus the team · C: a hidden waiting-only filter only the links set, shown as a removable chip"*. *Pembayaran saya menunggu* opens Pembayaran Saya · **Menunggu** · this team; *Menunggu persetujuan Anda* opens Pembayaran Tim Lain · Menunggu · this team; after Buat Pembayaran the app opens Pembayaran Saya · Menunggu · that team, the new payment on top. The Menunggu tab itself: [each-payment-tab-splits-by-status](../frontend/liability_list_decision.md#each-payment-tab-splits-by-status). Built in #458.
+
+✅ Built 2026-12-15 (#458) — the team page lists no payment: its nav is **Semua · Piutang · Hutang · Perubahan batas** (`liability-detail-tab-<all|receivable|payable|limits>`), the last the pair's limit log (`ChangeLogPanel`, the page's one date range); the payment rows, their Terima / Tolak / Batalkan and the waiting count on the nav item are gone (those acts are Pembayaran's and its popup's). The limits are **cards** in the pair's strip after Posisi bersih · Piutang · Hutang (`components/LimitCard.tsx` — the limit, a thin bar, *Rp … terpakai · 87%*, the 80% / 100% badge, *Memakai ketentuan bawaan*, the creditor's *Ubah ›* to Batas & Ketentuan; the debtor's worded from its side). Two **waiting cards** — *Pembayaran saya menunggu* and *Menunggu persetujuan Anda*, each the count and the total from the server (`LiabilityPositionList`'s new opt-in `WAITING` slice, `pair_waiting.go`: one grouped query over the pair's `recorded` payments, both ways, read only when asked) — each with *Lihat ›* to `/liability/payments?tab=<mine|other>&status=waiting&team=<id>`; after Buat Pembayaran the app goes to the `mine` one. Pembayaran: the **Menunggu** tab, a **team filter** (TeamSelect over this team's pairs, read only when its list first opens; `?team=`; `counterparty_id` on the server; kept across the tabs) and the outer tab in the address (`?tab=`). ⚠ my spec, the build's defaults: the two waiting cards are a row of their own under the pair's strip (two to a row on every screen), not a fifth and sixth card in it — the pair's figures on one row, what waits on the next; beside the nav at 1024 a strip holding a limit card goes two across (no card alone beside an empty two thirds); the debtor's card says *Ditetapkan oleh <tim>* (the meter's *— hanya mereka yang bisa mengubahnya* cut, to fit a card; no *Ubah* says it); a card at 0 reads *Rp 0 · 0 pembayaran*, quiet; Buat Pembayaran on Pembayaran with a team filter set to another team moves the filter to the team just paid, so the new payment is never hidden.
+
+🔄 *(2026-12-15, #458's build)* **Perubahan batas is this team's own limit changes on the pair.** Point 3 reads *the limits either team set on the other*, but the limit log serves only the asking team's own changes — `terms_history_list.go:46` (`Where("team_id = ?", …)`), the same read #448 moved out. Built to the point's own rule — #448's *Perubahan batas* view, `ChangeLogPanel` for this pair: the creditor reads the limits it set; the limit set ON this team shows as its card (*Batas untuk Anda*). Reading the other team's changes too is a widened server read — built only if the owner asks for it.
+
+✅ *(2026-12-15)* **Accepted as built** — owner A in revamp_dev's Telegram chat on #458's picture gate (`accepts/458/` 01–11 + README): the team page's four views with *Perubahan batas* back, the credit limit as a stat card, the two waiting-payment cards (*Pembayaran saya menunggu* · *Menunggu persetujuan Anda*, count + Rp) linking to Pembayaran · Menunggu · that team, and Pembayaran's Menunggu tab and team filter. It goes to the tester.

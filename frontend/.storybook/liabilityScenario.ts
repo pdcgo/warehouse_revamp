@@ -21,8 +21,39 @@ export const liabilityListCalls = {
 // creditor's view of a claim its payer already cancelled, or a warehouse's own pending payment. Keyed by payment id;
 // the stub applies it on its next payment call and empties it — set it in a story's `beforeEach`, which runs after
 // preview.tsx's reset. Statuses are LiabilityPaymentStatus numbers (1 pending · 2 accepted · 4 rejected · 5 cancelled).
+//
+// `extra` — payments between pairs the fixtures do not hold (Gudang Pusat ↔ Kenanga, Melati ↔ Kenanga…), for Kewajiban ▸
+// Pembayaran's every-team list (liability-is-its-own-menu-of-three). Added on the stub's next payment call, then emptied.
+// ⚠ None may be a pending payment TO the team a story reads as: the sidebar's count is asked before any payment call.
+export type ScenarioPayment = {
+  id: bigint;
+  payerTeamId: bigint;
+  creditorTeamId: bigint;
+  amount: number;
+  status: number;
+  note: string;
+  recordedBy: bigint;
+  recordedIsOverride: boolean;
+  confirmedBy: bigint;
+  createdAtUnix: bigint;
+  confirmedAtUnix: bigint;
+  documentIds: string[];
+  reason: string;
+  fromAccountId: bigint;
+  toAccountId: bigint;
+  // Who decided it and when, for EVERY decision (a-payment-opens-in-a-popup) — absent while it waits, and on a payment
+  // decided before the stamp existed (served as 0).
+  decidedBy?: bigint;
+  decidedAtUnix?: bigint;
+  decidedIsOverride?: boolean;
+  // *Paid from* by name and number, when the story names an account the fixtures do not hold — else the stub reads them
+  // from the financial account fixtures by `fromAccountId`, as LiabilityPaymentList reads financial_account_service.
+  fromAccountName?: string;
+  fromAccountNumber?: string;
+};
 export const liabilityPaymentScenario = {
   statusOf: {} as Record<string, number>,
+  extra: [] as ScenarioPayment[],
 };
 
 // A TEAM'S OWN PAIRS AS A STORY NEEDS THEM (docs/acceptances/balance payment 9, position 3 and 8): the fixtures hold
@@ -48,6 +79,7 @@ export function resetLiabilityListCalls() {
   liabilityListCalls.payments = [];
   liabilityListCalls.termsHistory = [];
   liabilityPaymentScenario.statusOf = {};
+  liabilityPaymentScenario.extra = [];
   liabilityPairScenario.positionsOf = {};
   liabilityPairScenario.termsOf = {};
 }

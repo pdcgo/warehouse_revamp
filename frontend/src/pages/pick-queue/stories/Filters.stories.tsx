@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { fillIn } from "../../../components/inputs/fillInStory";
+import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { orderClient } from "../../../api/clients";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
@@ -150,7 +153,7 @@ export const TheActiveFiltersAreNamed: Story = {
     await expect(strip.getBoundingClientRect().right - resetButton.getBoundingClientRect().right).toBeLessThan(2);
 
     // The search narrows the list: Reset comes on, but no line — the field already shows what it holds.
-    await userEvent.type(within(strip).getByTestId("warehouse-orders-search"), "INV", { delay: 40 });
+    await fillIn(within(strip).getByTestId("warehouse-orders-search"), "INV");
     await waitFor(() => expect(resetButton).toBeEnabled());
     await expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull();
 
@@ -311,5 +314,21 @@ export const NothingMatchesSaysSoAndClears: Story = {
     await userEvent.click(within(empty).getByTestId("pick-queue-empty-clear"));
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     await expect(canvas.getByTestId("warehouse-orders-search")).toHaveValue("");
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "warehouse-orders-search",
+      strip: "warehouse-orders-filters",
+      word: "raha",
+      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+    });
   },
 };

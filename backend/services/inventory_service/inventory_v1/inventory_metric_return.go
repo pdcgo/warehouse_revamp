@@ -2,7 +2,6 @@ package inventory_v1
 
 import (
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gorm.io/gorm"
 )
 
 // RETURNED STOCK — `metrics/inventory/return` (the-inventory-metrics-prototype-is-accepted, return_decision.md): an
@@ -15,8 +14,8 @@ import (
 
 var returnFields = []protoreflect.Name{"back_count", "back_value", "broken_count", "missing_count"}
 
-func readReturn(db *gorm.DB, q stockQuery) (map[string]figures, error) {
+func readReturn(q *stockQuery) (string, []any) {
 	src, args := doorMovementSource("return", "'return'", "back_count", "back_value", q)
 
-	return readMovement(db, q, src, args, returnFields)
+	return readMovement(q, src, args, returnFields)
 }

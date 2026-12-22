@@ -13,11 +13,12 @@ interface DemoArgs {
   label: string;
   fullLabel: string;
   disabled?: boolean;
+  prominent?: boolean;
   onStep: () => void;
   onOpen: () => void;
 }
 
-function DemoRow({ label, fullLabel, disabled, onStep, onOpen }: DemoArgs) {
+function DemoRow({ label, fullLabel, disabled, prominent, onStep, onOpen }: DemoArgs) {
   return (
     <Box w="36rem">
       <Table.Root size="sm">
@@ -39,6 +40,7 @@ function DemoRow({ label, fullLabel, disabled, onStep, onOpen }: DemoArgs) {
                 label={label}
                 fullLabel={fullLabel}
                 disabled={disabled}
+                prominent={prominent}
                 testId="step-101"
                 onClick={onStep}
               />
@@ -94,6 +96,21 @@ export const AClickNeverOpensTheRecord: Story = {
     // The rest of the row still opens it.
     await userEvent.click(canvas.getByText("Pak Hendra — Komunitas Baking"));
     await expect(args.onOpen).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** FILLED — `prominent`: the main tone, for a list whose one step is the thing to do there (the-restock-rows-step-is-filled). */
+export const Prominent: Story = {
+  name: "Prominent — filled in the main tone",
+  args: { prominent: true },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByTestId("step-101");
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = "var(--chakra-colors-brand-solid)";
+    document.body.append(probe);
+    const filled = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    await expect(getComputedStyle(button).backgroundColor).toBe(filled);
   },
 };
 

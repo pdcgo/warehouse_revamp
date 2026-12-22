@@ -83,7 +83,7 @@ func (s *Service) OrderExport(
 
 	logger.Info("exporting orders", "rows", out.total)
 
-	sheet := newExportSheet(view)
+	sheet := newExportSheet(view, teamID)
 
 	defer func() {
 		_ = sheet.file.Close()
@@ -253,6 +253,9 @@ type exportSheet struct {
 	file   *excelize.File
 	writer *excelize.StreamWriter
 	view   sellingv1.OrderExportView
+	// The team the export is scoped to: a row's seller money is written for its reader only (readsSellerMoney,
+	// a-warehouse-sees-no-seller-money) — a warehouse asking for the seller's columns gets them empty.
+	reader uint64
 	row    int
 }
 
@@ -271,11 +274,11 @@ var (
 	}
 )
 
-func newExportSheet(view sellingv1.OrderExportView) *exportSheet {
+func newExportSheet(view sellingv1.OrderExportView, reader uint64) *exportSheet {
 	file := excelize.NewFile()
 	writer, _ := file.NewStreamWriter("Sheet1")
 
-	sheet := &exportSheet{file: file, writer: writer, view: view, row: 1}
+	sheet := &exportSheet{file: file, writer: writer, view: view, reader: reader, row: 1}
 
 	columns := sellerColumns
 	if view == sellingv1.OrderExportView_ORDER_EXPORT_VIEW_WAREHOUSE {
@@ -330,6 +333,14 @@ func (s *exportSheet) write(order *selling_service_models.Order, names exportRow
 		})
 	}
 
+	// THE SELLER'S MONEY, for its reader only (a-warehouse-sees-no-seller-money): a warehouse that asks for the seller's
+	// view gets the columns and no figure in them — as an order it reads answers them unset. The warehouse fee stays: it
+	// is the warehouse's own charge.
+	goodsCost, platformTotal := moneyOrEmpty(float64(order.GoodsCost)), moneyOrEmpty(order.PlatformTotal)
+	if !readsSellerMoney(s.reader, order) {
+		goodsCost, platformTotal = "", ""
+	}
+
 	return s.next([]any{
 		strconv.FormatUint(order.ID, 10),
 		order.OrderExternalRefID,
@@ -346,9 +357,9 @@ func (s *exportSheet) write(order *selling_service_models.Order, names exportRow
 		courierCell(names.channels, order.ShipmentChannelID),
 		order.Receipt,
 		order.ItemQuantity,
-		moneyOrEmpty(float64(order.GoodsCost)),
+		goodsCost,
 		feeOrEmpty(order.WarehouseFee),
-		moneyOrEmpty(order.PlatformTotal),
+		platformTotal,
 		momentOrEmpty(order.PlatformCreatedAt),
 		momentOrEmpty(order.PlatformShipmentDeadline),
 	})

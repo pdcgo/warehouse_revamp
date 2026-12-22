@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "@bufbuild/protobuf";
-import { Box, Card, Flex, HStack, Icon, Separator, Stack, Text, Timeline } from "@chakra-ui/react";
+import { Card, Flex, HStack, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import {
   ArrowRight,
   Ban,
@@ -28,16 +29,20 @@ import type { ReceivedCountCorrection } from "../../gen/warehouse/inventory/v1/r
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { useTransferActors } from "./queries";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
-import { UserItem } from "../../components/entity/UserItem";
-import { RootTeamBadge } from "../../components/entity/ActorName";
-import { formatUnixDateTime } from "../../lib/datetime";
+import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { trailOf } from "../receivedCount/corrections";
-import { CorrectionStep } from "../restock/RestockTimeline";
+import { AwaitingStep, CENTRED, CorrectionStep, LAST_GAP, StepLines, TrailSteps } from "../restock/RestockTimeline";
+import type { TrailEntry } from "../restock/RestockTimeline";
+import { type DateOrder, DateSortToggle } from "../../components/chrome/DateSortToggle";
+import { useIsMobile } from "../../layouts/shell";
 
 // THE TRAIL — `transfer.logs`, oldest first (every-transfer-status-change-is-logged). People from three teams move one
 // transfer — the selling team, Warehouse A, Warehouse B — and this is where "who declared it lost" and "when did A ship"
 // are read. Who did it is resolved by id at read time, never a snapshot. KOREKSI JUMLAH TERIMA's rows sit in the same
 // trail, by time (`transfer.count_corrections`) — their own kind, never a status row.
+//
+// DRAWN AS THE RESTOCK'S (a-timeline-step-is-headed-by-its-date-and-person): when and who first, then what was done, then why,
+// small; the icon at the middle of its step, the line running icon to icon. `bare` — inside a section that is already a card.
 
 type Kind = "created" | "edit" | "status";
 
@@ -76,8 +81,24 @@ const AWAITING: Partial<Record<S, string>> = {
   [S.ARRIVED]: "warehouseTransfer.timeline.awaitingCount",
 };
 
-export function TransferTimeline({ transfer }: { transfer: WarehouseTransfer }) {
+export function TransferTimeline({
+  transfer,
+  bare = false,
+  order: given,
+}: {
+  transfer: WarehouseTransfer;
+  bare?: boolean;
+  /**
+   * The steps' date order, from the page's section (owner, 2026-12-21). Left out, the timeline's own card holds it — the
+   * newest first, the toggle at the right of the card's title.
+   */
+  order?: DateOrder;
+}) {
   const { t } = useTranslation();
+  const [own, setOwn] = useState<DateOrder>("newest");
+  const isMobile = useIsMobile();
+  const order = given ?? own;
+  const [measure, wide] = useWideTimeline<HTMLDivElement>();
   const actors = useTransferActors([
     ...transfer.logs.map((log) => log.actorUserId),
     ...transfer.countCorrections.map((c) => c.actorUserId),
@@ -86,43 +107,69 @@ export function TransferTimeline({ transfer }: { transfer: WarehouseTransfer }) 
   const trail = trailOf(transfer.logs, transfer.countCorrections);
   const nameOf = (c: ReceivedCountCorrection) => transfer.items.find((item) => item.id === c.itemId)?.name ?? "";
 
-  return (
-    <Card.Root maxW="full" overflow="hidden" data-testid="transfer-detail-timeline">
-      <Card.Body>
-        <Timeline.Root size="lg" variant="subtle">
-          {trail.map((step, i) =>
-            step.kind === "log" ? (
+  // Oldest first, the awaited step after the last — then in the order picked.
+  const entries: TrailEntry[] = [
+    ...trail.map((step, i): TrailEntry =>
+      step.kind === "log"
+        ? {
+            key: step.log.id > 0n ? step.log.id.toString() : `i${i}`,
+            draw: (first, last) => (
+              <LogStep log={step.log} actor={actors.data?.get(step.log.actorUserId.toString())} first={first} last={last} wide={wide} />
+            ),
+          }
+        : {
+            key: `c${step.correction.id}`,
+            draw: (first, last) => (
               <LogStep
-                key={step.log.id > 0n ? step.log.id.toString() : `i${i}`}
-                log={step.log}
-                actor={actors.data?.get(step.log.actorUserId.toString())}
-              />
-            ) : (
-              <LogStep
-                key={`c${step.correction.id}`}
                 log={correctionLog(step.correction)}
                 actor={actors.data?.get(step.correction.actorUserId.toString())}
+                first={first}
+                last={last}
+                wide={wide}
                 correction={step.correction}
                 productName={nameOf(step.correction)}
               />
             ),
-          )}
+          },
+    ),
+    ...(awaitingKey
+      ? [
+          {
+            key: "awaiting",
+            draw: (first: boolean, last: boolean) => (
+              <AwaitingStep first={first} last={last} title={t(awaitingKey)} testId="transfer-timeline-awaiting" />
+            ),
+          },
+        ]
+      : []),
+  ];
 
-          {awaitingKey && (
-            <Timeline.Item data-testid="transfer-timeline-awaiting">
-              <Timeline.Connector>
-                <Timeline.Separator />
-                <Timeline.Indicator color="fg.muted" opacity={0.6}>
-                  <Icon as={Clock} boxSize="4" />
-                </Timeline.Indicator>
-              </Timeline.Connector>
-              <Timeline.Content>
-                <Timeline.Title color="fg.muted">{t(awaitingKey)}</Timeline.Title>
-              </Timeline.Content>
-            </Timeline.Item>
-          )}
+  const steps = (
+        <Timeline.Root
+          ref={measure}
+          size="lg"
+          variant="subtle"
+          css={LAST_GAP}
+          data-testid={bare ? "transfer-detail-timeline" : undefined}
+          data-order={order}
+        >
+          <TrailSteps entries={entries} order={order} />
         </Timeline.Root>
-      </Card.Body>
+  );
+
+  if (bare) return steps;
+
+  // ITS OWN CARD (the selling team's page): titled, the date order at the title's right end.
+  return (
+    <Card.Root maxW="full" overflow="hidden" data-testid="transfer-detail-timeline">
+      <Card.Header>
+        {/* A phone's segmented order goes under the title, across the card. */}
+        <Flex align="center" gap="2" direction={isMobile ? "column" : "row"} alignItems={isMobile ? "stretch" : "center"}>
+          <Card.Title flex="1">{t("warehouseTransfer.timeline.title")}</Card.Title>
+          {given === undefined && <DateSortToggle order={order} onChange={setOwn} testId="transfer-timeline-sort" />}
+        </Flex>
+      </Card.Header>
+      <Card.Body>{steps}</Card.Body>
     </Card.Root>
   );
 }
@@ -142,11 +189,18 @@ function correctionLog(c: ReceivedCountCorrection): WarehouseTransferLog {
 function LogStep({
   log,
   actor,
+  first,
+  last,
+  wide,
   correction,
   productName = "",
 }: {
   log: WarehouseTransferLog;
   actor?: PublicUser;
+  first: boolean;
+  last: boolean;
+  /** The timeline's width — the long date or the short one (TimelineHead). */
+  wide: boolean;
   /** The received-count correction this row stands for — its own kind, never a status row. */
   correction?: ReceivedCountCorrection;
   productName?: string;
@@ -160,38 +214,31 @@ function LogStep({
 
   return (
     <Timeline.Item data-testid={testId} data-kind={kind}>
-      <Timeline.Connector>
-        <Timeline.Separator />
+      <Timeline.Connector {...CENTRED}>
+        <StepLines first={first} last={last} />
         <Timeline.Indicator colorPalette={look.palette} color={look.palette ? "colorPalette.fg" : "fg.muted"}>
           <Icon as={look.icon} boxSize="4" />
         </Timeline.Indicator>
       </Timeline.Connector>
-      <Timeline.Content>
-        <Flex align="center" gap="card" wrap="wrap">
-          {actor ? (
-            <Box w="auto" maxW="72" flexShrink="0" data-testid={`${testId}-by`}>
-              <UserItem user={actor} />
-            </Box>
+      {/* minW="0" down the chain, so a narrow phone wraps a step instead of pushing it past the screen's edge. */}
+      <Timeline.Content flex="1" minW="0">
+        <Stack gap="1" minW="0">
+          <TimelineHead
+            at={log.atUnix}
+            noDate={t("warehouseTransfer.timeline.noDate")}
+            user={actor}
+            name={actor ? undefined : fallback || undefined}
+            isOverride={log.isOverride}
+            wide={wide}
+            testId={testId}
+          />
+          {correction ? (
+            <CorrectionStep correction={correction} productName={productName} testId={testId} />
           ) : (
-            fallback && (
-              <Text fontSize="sm" fontWeight="medium" flexShrink="0">
-                {fallback}
-              </Text>
-            )
-          )}
-          {/* A step Root or the System Administrator took from outside the team: the shared "by Root team" badge right
-              after the person (an-override-shows-a-platform-badge). */}
-          {(actor || fallback) && log.isOverride && <RootTeamBadge />}
-          {(actor || fallback) && <Separator orientation="vertical" height="auto" alignSelf="stretch" />}
-
-          <Stack gap="1" minW="0" flex="1">
-            {correction ? (
-              <CorrectionStep correction={correction} productName={productName} testId={testId} />
-            ) : (
             <HStack gap="2" wrap="wrap">
               <Timeline.Title>{t(look.titleKey)}</Timeline.Title>
               {kind === "status" ? (
-                <HStack gap="1" data-testid={`${testId}-move`}>
+                <HStack gap="1" wrap="wrap" data-testid={`${testId}-move`}>
                   <WarehouseTransferStatusBadge status={log.fromStatus} />
                   <Icon as={ArrowRight} boxSize="3" color="fg.muted" />
                   <WarehouseTransferStatusBadge status={log.toStatus} />
@@ -200,22 +247,19 @@ function LogStep({
                 <WarehouseTransferStatusBadge status={log.toStatus} />
               )}
             </HStack>
-            )}
-            {!correction && kind !== "created" && log.description && (
-              <Text
-                fontSize="sm"
-                whiteSpace="pre-wrap"
-                wordBreak="break-word"
-                data-testid={`${testId}-description`}
-              >
-                {log.description}
-              </Text>
-            )}
-            <Timeline.Description>
-              {log.atUnix > 0n ? formatUnixDateTime(log.atUnix) : t("warehouseTransfer.timeline.noDate")}
-            </Timeline.Description>
-          </Stack>
-        </Flex>
+          )}
+          {!correction && kind !== "created" && log.description && (
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              whiteSpace="pre-wrap"
+              wordBreak="break-word"
+              data-testid={`${testId}-description`}
+            >
+              {log.description}
+            </Text>
+          )}
+        </Stack>
       </Timeline.Content>
     </Timeline.Item>
   );

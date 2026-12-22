@@ -8,6 +8,7 @@ import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import {
   type CapitalDirection,
   type FinancialAccountChangeType,
+  type FinancialAccount,
   FinancialAccountByIdsDataType,
   type FinancialAccountIdentity,
   FinancialAccountListDataType,
@@ -15,6 +16,7 @@ import {
   FinancialAccountMetricDataType,
   type FinancialAccountProvider,
   FinancialAccountRowSort,
+  FinancialAccountStatus,
   type FinancialAccountType,
 } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
 import {
@@ -105,24 +107,44 @@ export function useFinancialAccounts(args: {
 
 /**
  * The PICKER feed — active accounts only, one large page: every *Paid from* offers all of them (any-active-account-pays),
- * so every picker of a team shares this one read. A picker names an account to record a FACT (which one paid), so it
+ * so every picker of a team shares this one read. ONE read serves the filters too: it asks the archived accounts as
+ * well and each caller keeps the active ones (`select`) unless it passes `includeArchived` — Biaya's *Dibayar dari*
+ * filter (#460) — so the filter adds no request to a page whose forms already read the feed (the speed audit's count,
+ * a-slice-fixes-the-speed-regression-it-caused). A picker names an account to record a FACT (which one paid), so it
  * reads as reference data; any write drops it with the rest of the prefix.
  *
  * `rereadOnReturn` — while it offers NOTHING (no account, or only `unknown` ones no picker offers), it is read again
  * when the person comes back to the tab: the restock form's account box sends the owner and admin to Financial Accounts
  * in a new tab, and the account made there must be pickable on return (a-helper-link-opens-a-new-tab).
  */
-export function useFinancialAccountOptions(args: { teamId: bigint; enabled?: boolean; rereadOnReturn?: boolean }) {
-  const { teamId, enabled = true, rereadOnReturn = false } = args;
+export function useFinancialAccountOptions(args: {
+  teamId: bigint;
+  enabled?: boolean;
+  rereadOnReturn?: boolean;
+  /**
+   * The ARCHIVED accounts too, after the active ones — a list's FILTER by the account that paid (Biaya's *Dibayar dari*,
+   * the-expenses-list-takes-the-list-shape: an old expense may be paid from an account archived since). A form's Paid
+   * from leaves it off — an archived account pays nothing.
+   */
+  includeArchived?: boolean;
+}) {
+  const { teamId, enabled = true, rereadOnReturn = false, includeArchived = false } = args;
 
   return useQuery({
     ...referenceQuery,
     queryKey: key.financialAccounts(teamId, { options: true }),
     enabled: enabled && teamId > 0n,
-    ...(rereadOnReturn ? { refetchOnWindowFocus: rereadOnReturnWhileEmpty(nothingToPick) } : {}),
+    // Nothing to pick is judged on what a FORM offers — the active accounts: a team with only archived ones still has
+    // nothing to pay from, and is read again on return.
+    ...(rereadOnReturn
+      ? { refetchOnWindowFocus: rereadOnReturnWhileEmpty((all: FinancialAccount[]) => nothingToPick(all.filter(isActive))) }
+      : {}),
+    select: includeArchived ? undefined : activeOnly,
     queryFn: async () => {
       const res = await financialAccountClient.financialAccountList({
         teamId,
+        // Archived ones too, after the active ones (the list's own order); every caller but a filter drops them (`select`).
+        filter: { includeArchived: true },
         dataRequest: [FinancialAccountListDataType.ACCOUNT],
         page: { page: 1, limit: 200 },
       });
@@ -131,6 +153,11 @@ export function useFinancialAccountOptions(args: { teamId: bigint; enabled?: boo
     },
   });
 }
+
+const isActive = (a: FinancialAccount) => a.status !== FinancialAccountStatus.ARCHIVED;
+
+/** The feed as every form reads it — the archived accounts left out (an archived account pays nothing). */
+const activeOnly = (all: FinancialAccount[]) => all.filter(isActive);
 
 /** Nothing a picker could offer: no account, or only `unknown` ones (a-shop-with-no-account-gets-an-unknown-one). */
 export const nothingToPick = (accounts: { type: FinancialAccountType }[]) => accounts.every(isUnknown);

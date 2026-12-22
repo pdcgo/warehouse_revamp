@@ -12,6 +12,7 @@ import { DISCOVER_PRODUCTS_META, withALockedProduct } from "./stories/kit";
 //   Filters   the panel beside the grid, the ranges, the lock filter, the phone's sheet
 //   Search    the search and the sort over the grid, in the URL, and nothing matching
 //   Grid      paging through the catalogue, and no team to browse for
+//   Renders   a key in the search draws the box alone — never the page, a card, the filters or the pager (#483)
 //
 // The kit's meta makes NO team a priority team, so these open on Semua, the whole catalogue (a-research-team-marks-its-
 // research-products); `Division/Opens on Priority` is the page as it opens while a team is priority.

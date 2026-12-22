@@ -11,7 +11,7 @@ import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { toaster } from "../../components/feedback/Toaster";
 import { toastSays } from "../../components/feedback/toastStory";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { formatUnixDateTimeLong, formatUnixDateTimeShort } from "../../lib/datetime";
 import { RestockNoteTimeline, description } from "./RestockNoteTimeline";
 import { drawnNotes, notePart, noteTexts } from "./storyNotes";
 
@@ -42,7 +42,7 @@ const WAREHOUSE_BADGE = `team-type-badge-${TeamType.WAREHOUSE}`;
 // ── READING ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // THE LAST ADDED ON TOP (owner: *"sorted by last inserted"*) — both teams' notes in one timeline, each under its team's
-// badge, with its writer and its time in WIB; the words as typed. Nobody edits one: no Ubah anywhere.
+// badge, with its writer and its time in WIB (the canvas is wide: the date spelled out); the words as typed. Nobody edits one: no Ubah anywhere.
 export const TheLastAddedIsOnTop: Story = {
   name: "Read · last added on top",
   beforeEach: () =>
@@ -65,8 +65,8 @@ export const TheLastAddedIsOnTop: Story = {
     await expect(getComputedStyle(notePart(top!, "text")).whiteSpace).toBe("pre-wrap");
     await waitFor(() => expect(notePart(warehouse!, "by")).toHaveTextContent("Budi Santoso"));
     await expect(notePart(first!, "by")).toHaveTextContent("Ani Rahayu");
-    await expect(notePart(warehouse!, "at")).toHaveTextContent(formatUnixDateTimeShort(NOTED));
-    await expect(notePart(first!, "at")).toHaveTextContent(formatUnixDateTimeShort(RAISED));
+    await expect(notePart(warehouse!, "at")).toHaveTextContent(formatUnixDateTimeLong(NOTED));
+    await expect(notePart(first!, "at")).toHaveTextContent(formatUnixDateTimeLong(RAISED));
     await expect(canvas.queryByRole("button", { name: /^edit$/i })).toBeNull();
     // Three fit one page: no pager (a-short-section-hides-its-pager).
     await expect(canvas.queryByTestId("restock-note-pager")).toBeNull();
@@ -100,7 +100,7 @@ export const AnUnrecordedWriterIsSaid: Story = {
     const [note] = drawnNotes(canvasElement);
 
     await expect(notePart(note!, "by")).toHaveTextContent("writer not recorded");
-    await expect(notePart(note!, "at")).toHaveTextContent(formatUnixDateTimeShort(RAISED));
+    await expect(notePart(note!, "at")).toHaveTextContent(formatUnixDateTimeLong(RAISED));
   },
 };
 
@@ -182,6 +182,107 @@ export const MorePagesGrow: Story = {
   },
 };
 
+// A RESTOCK PAGE READS LIKE A CHAT (`addBelow`, owner: *"catatannya bisa ascending?"*,
+// the-restock-pages-notes-read-like-a-chat) — the same twelve notes: page 1 is still the newest five, but drawn OLDEST
+// FIRST, the newest at the foot right over the box; the pager sits over the list, and › goes back to older ones.
+export const ARestockPageReadsLikeAChat: Story = {
+  name: "Read · a restock page, like a chat",
+  args: { addBelow: true },
+  beforeEach: () =>
+    restockNotesForStory(
+      501n,
+      Array.from({ length: 12 }, (_, i) => ({
+        side: i % 2 === 0 ? ("selling" as const) : ("warehouse" as const),
+        note: `Catatan ke-${i + 1}`,
+        by: 61n,
+        at: RAISED + BigInt(i * 60),
+      })),
+    ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("restock-note-list");
+    const before = (a: HTMLElement, b: HTMLElement) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const page = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Catatan ke-${from + i}`);
+
+    await expect(canvas.getByTestId("restock-note-timeline")).toHaveAttribute("data-order", "oldest-first");
+    await expect(noteTexts(canvasElement)).toEqual(page(8, 12));
+    // The pager over the list, the list over the box.
+    await expect(before(canvas.getByTestId("restock-note-pager"), canvas.getByTestId("restock-note-list"))).toBe(true);
+    await expect(before(canvas.getByTestId("restock-note-list"), canvas.getByTestId("restock-note-add"))).toBe(true);
+
+    await userEvent.click(canvas.getByTestId("restock-note-pager-next"));
+    await waitFor(() => expect(noteTexts(canvasElement)).toEqual(page(3, 7)));
+    await userEvent.click(canvas.getByTestId("restock-note-pager-next"));
+    await waitFor(() => expect(noteTexts(canvasElement)).toEqual(["Catatan ke-1", "Catatan ke-2"]));
+
+    // A note added is the newest: back to page 1, at its foot.
+    await userEvent.type(canvas.getByTestId("restock-note-add-input"), "Catatan baru", { delay: 20 });
+    await userEvent.click(canvas.getByTestId("restock-note-add-submit"));
+    await waitFor(() => expect(noteTexts(canvasElement)).toEqual([...page(9, 12), "Catatan baru"]));
+  },
+};
+
+/** A theme token's colour as the browser computes it. */
+function tokenColour(token: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = `var(--chakra-colors-${token.replace(".", "-")})`;
+  document.body.appendChild(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
+// A NOTE AS THE OWNER DREW IT (owner, 2026-12-16: *"untuk yang catatan ada card dengan background abu-abu untuk isi
+// catatannya"*, then *"… masih badge seperti sebelumnya dan masuk di dalam card abu-abu catatan"*,
+// a-note-is-a-grey-card-under-its-date-and-writer) — its date and writer first (TimelineHead), then a grey card holding the
+// words and, under them, the team's badge. The story's canvas is wide: the date is spelled out, the writer right after it.
+export const ANoteIsAGreyCard: Story = {
+  name: "Read · a note is a grey card",
+  args: { readOnly: true },
+  beforeEach: () =>
+    restockNotesForStory(501n, [{ side: "warehouse", note: "Kardus penyok di sudut, isi aman", by: 62n, at: NOTED }]),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByTestId("restock-note-list");
+    const [note] = drawnNotes(canvasElement);
+    const part = (name: string) => note!.querySelector<HTMLElement>(`[data-testid="${note!.dataset.testid}-${name}"]`)!;
+    const box = (el: HTMLElement) => el.getBoundingClientRect();
+
+    // The head: the date, then the writer right after it.
+    await expect(part("head")).toHaveAttribute("data-wide", "true");
+    await expect(notePart(note!, "at")).toHaveTextContent(/^\d{1,2} [A-Z][a-z]+ \d{4} \d{2}:\d{2}$/);
+    await waitFor(() => expect(notePart(note!, "by")).toHaveTextContent(/^Budi Santoso$/));
+    await expect(box(notePart(note!, "by")).left - box(notePart(note!, "at")).right).toBeLessThanOrEqual(16);
+
+    // Under it, the grey card: the words, then the team's badge — both inside the card.
+    const card = part("card");
+    await expect(getComputedStyle(card).backgroundColor).toBe(tokenColour("bg.muted"));
+    await expect(box(card).top).toBeGreaterThanOrEqual(box(part("head")).bottom);
+    await expect(card).toContainElement(notePart(note!, "text"));
+    await expect(card).toContainElement(notePart(note!, "side"));
+    await expect(within(notePart(note!, "side")).getByTestId(WAREHOUSE_BADGE)).toBeVisible();
+    await expect(box(notePart(note!, "side")).top).toBeGreaterThanOrEqual(box(notePart(note!, "text")).bottom);
+  },
+};
+
+// A POPUP OR A PHONE IS NARROW — the short date, the writer at the far right of the line.
+export const ANarrowNoteHasTheShortDate: Story = {
+  name: "Read · narrow, the short date",
+  args: { readOnly: true },
+  globals: { viewport: { value: "mobile1" } },
+  beforeEach: () =>
+    restockNotesForStory(501n, [{ side: "selling", note: "Untuk promo 10.10", by: 61n, at: NOTED }]),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByTestId("restock-note-list");
+    const [note] = drawnNotes(canvasElement);
+    const head = note!.querySelector<HTMLElement>(`[data-testid="${note!.dataset.testid}-head"]`)!;
+
+    await expect(head).toHaveAttribute("data-wide", "false");
+    await expect(notePart(note!, "at")).toHaveTextContent(formatUnixDateTimeShort(NOTED));
+    await waitFor(() => expect(notePart(note!, "by")).toHaveTextContent("Ani Rahayu"));
+    await expect(Math.abs(head.getBoundingClientRect().right - notePart(note!, "by").getBoundingClientRect().right)).toBeLessThan(1.5);
+  },
+};
+
 // TERIMA READS, NEVER ADDS (`readOnly`) — the timeline alone.
 export const ReadOnlyHasNoBox: Story = {
   name: "Read · read-only",
@@ -250,6 +351,31 @@ export const AnAddLandsOnTop: Story = {
     await waitFor(() => expect(notePart(added!, "by")).toHaveTextContent("Ani Rahayu"));
     await expect(restockWire(501n).status).toBe(RestockRequestStatus.ONGOING);
     await expect(restockWire(501n).logs).toHaveLength(1);
+  },
+};
+
+// ON A RESTOCK PAGE THE ADD LANDS LAST, RIGHT OVER THE BOX (`addBelow`, the-restock-pages-notes-read-like-a-chat) — one
+// earlier note, a new one added: drawn oldest first, the new note the last in the list and the box right under it.
+// Acceptance: docs/acceptances/inventory/restock.md given 87.
+export const OnARestockPageAnAddLandsLast: Story = {
+  name: "Add · on a restock page, last over the box",
+  args: { addBelow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("restock-note-list");
+    await expect(noteTexts(canvasElement)).toEqual(["Untuk promo 10.10"]);
+
+    await userEvent.type(canvas.getByTestId("restock-note-add-input"), "Titip ke driver", { delay: 10 });
+    await userEvent.click(canvas.getByTestId("restock-note-add-submit"));
+
+    await waitFor(() => expect(noteTexts(canvasElement)).toEqual(["Untuk promo 10.10", "Titip ke driver"]));
+    const notes = drawnNotes(canvasElement);
+    const last = notes[notes.length - 1]!;
+    const box = canvas.getByTestId("restock-note-add");
+    // Right over the box: the box comes after the last note, and starts below it.
+    await expect(last.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByTestId("restock-note-list").compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().top + 1);
   },
 };
 
@@ -354,7 +480,7 @@ export const OnAPhoneThePageAddsInASheet: Story = {
     const save = within(sheet).getByTestId("restock-note-add-submit").getBoundingClientRect();
     await expect(Math.abs(cancel.width - save.width)).toBeLessThan(2);
 
-    await userEvent.type(input, "Dibuang", { delay: 10 });
+    await userEvent.type(input, "Dibuang", { delay: null });
     await userEvent.click(within(sheet).getByTestId("restock-note-add-cancel"));
     await waitFor(() => expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull());
     await userEvent.click(canvas.getByTestId("restock-note-add-open"));
@@ -362,7 +488,7 @@ export const OnAPhoneThePageAddsInASheet: Story = {
     await waitFor(() => expect(again).toBeVisible());
     await expect(within(again).getByTestId("restock-note-add-input")).toHaveValue("");
 
-    await userEvent.type(within(again).getByTestId("restock-note-add-input"), "Dikirim ulang besok", { delay: 10 });
+    await userEvent.type(within(again).getByTestId("restock-note-add-input"), "Dikirim ulang besok", { delay: null });
     await userEvent.click(within(again).getByTestId("restock-note-add-submit"));
     await waitFor(() => expect(screen.queryByTestId("restock-note-add-sheet")).toBeNull());
     await waitFor(() => expect(noteTexts(canvasElement)).toEqual(["Dikirim ulang besok", "Untuk promo 10.10"]));

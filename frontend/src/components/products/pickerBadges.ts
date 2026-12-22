@@ -34,6 +34,15 @@ export type ReadyLens = "owned" | "available";
  * They cannot share a call: `filter.warehouse_id` is one lens over the whole OwnerStockItem, so a
  * single request would have to answer both figures for the same building.
  *
+ * NO WAREHOUSE PICKED — a bundle has none, a restock not yet — and READY is EVERY warehouse together, never "—"
+ * (owner, 2026-12-01: acceptance product/bundle.md and inventory/restock.md § ready stock). Still ONE read per page,
+ * never one per product:
+ *
+ *   owned     — the ongoing read above already answers it: OwnerStockByIds at warehouse 0 is every warehouse, and its
+ *               `ready_qty` is what the team owns at all of them. No second call.
+ *   available — DiscoverStockByIds at warehouse 0: every warehouse's shelf summed, as an order would find it, another
+ *               team's product included (StockAvailability asks about ONE warehouse and refuses 0).
+ *
  * OwnerStockByIds, not StockList, and that is the load-bearing choice: StockList is policied to
  * WAREHOUSE roles, so a selling team asking about the destination warehouse was denied every time and
  * the catch below silently swallowed it — the badge never rendered for the people this dialog is for.
@@ -69,6 +78,17 @@ export function catalogueBadges(args: {
         .then((res) => new Map(res.items.map((it) => [it.productId.toString(), it.available])))
         .catch(() => null);
 
+    // What a pick would find in EVERY warehouse together — the owner's batches, the same rows the order take draws.
+    const askAvailableEverywhere = () =>
+      inventoryClient
+        .discoverStockByIds({ teamId: scopeTeamId, productIds, warehouseId: 0n })
+        .then((res) => {
+          const shelf = new Map(res.items.map((it) => [it.productId.toString(), it.readyQty]));
+
+          return new Map(productIds.map((id) => [id.toString(), shelf.get(id.toString()) ?? 0n]));
+        })
+        .catch(() => null);
+
     // ONGOING is NOT gated on a warehouse, and deliberately so (owner): it is totalled across EVERY
     // warehouse holding the team's goods, because "have I already bought this?" is a question about
     // the purchase, not about a building. So it appears as soon as there is a catalogue.
@@ -76,7 +96,8 @@ export function catalogueBadges(args: {
 
     const readyAsk = () => {
       if (!wantReady) {
-        return Promise.resolve(null);
+        // Owned comes from the every-warehouse read below — no call of its own.
+        return readyLens === "available" ? askAvailableEverywhere() : Promise.resolve(null);
       }
 
       return readyLens === "available"
@@ -105,9 +126,12 @@ export function catalogueBadges(args: {
       return new Map(productIds.map((id) => [id.toString(), rows.get(id.toString())?.[pick] ?? 0n]));
     };
 
+    // No warehouse and the owned lens: READY is the same every-warehouse answer ONGOING came from.
+    const readyEverywhereOwned = !wantReady && readyLens === "owned" ? spread(ongoingRes, "readyQty") : undefined;
+
     return {
       // Already spread over the asked ids by whichever lens produced it.
-      ready: readyRes ?? undefined,
+      ready: readyRes ?? readyEverywhereOwned,
       ongoing: spread(ongoingRes, "ongoingQty"),
     };
   };

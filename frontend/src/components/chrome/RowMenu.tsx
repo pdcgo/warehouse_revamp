@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
-import type { ElementType, MouseEvent, ReactElement, ReactNode, RefObject } from "react";
+import type { ElementType, MouseEvent, ReactElement, ReactNode, Ref, RefObject } from "react";
 import { Button, CloseButton, Drawer, Icon, IconButton, Menu, Portal, Separator, Stack, chakra } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
@@ -21,7 +21,7 @@ export interface RowMenuItem {
   disabled?: boolean;
   /**
    * Why a greyed item is greyed, said small and muted on the label's line, after it — *Arsipkan · hanya saat nol*, as the
-   * accounts list has always drawn it (acceptance financial_account/account.md #25: *"only at zero" beside it*). Test id
+   * accounts list has always drawn it (acceptance financial_account/account.md #27: *"only at zero" beside it*). Test id
    * `<testId>-hint`, on the desktop menu and the phone sheet alike.
    */
   hint?: string;
@@ -241,11 +241,56 @@ export function RowMenuButton({
   const { plain, risky } = rowMenuParts(items);
   if (plain.length + risky.length === 0) return null;
 
+  return (
+    <chakra.span display="inline-flex" flexShrink={0} onClick={stop}>
+      <IconButton ref={dots} size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId} onClick={() => setOpen(true)}>
+        <Icon as={MoreHorizontal} boxSize="4" />
+      </IconButton>
+      <RowMenuSheet
+        title={title}
+        items={items}
+        open={open}
+        onOpenChange={setOpen}
+        menuTestId={menuTestId}
+        sheetRef={sheet}
+        // The ⋯ takes the focus before the item's dialog records where it came from (#245) — the item itself acts now.
+        onPicked={() => queueMicrotask(() => handTheFocusToTheDots(dots.current, sheet.current))}
+      />
+    </chakra.span>
+  );
+}
+
+/**
+ * THE SHEET ALONE — a row's items from the bottom, opened by whoever holds `open`: the block's ⋯ (RowMenuButton), or a
+ * block that opens it when it is HELD and draws no ⋯. Mount it BESIDE the block, or stop its clicks: it is portalled, and
+ * a click in it still bubbles to the block it was written in.
+ */
+export function RowMenuSheet({
+  title,
+  items,
+  open,
+  onOpenChange,
+  menuTestId,
+  sheetRef,
+  onPicked,
+}: {
+  title: ReactNode;
+  items: MaybeItem[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The sheet's test id; its title is `<menuTestId>-title`. */
+  menuTestId: string;
+  sheetRef?: Ref<HTMLDivElement>;
+  /** Right after an item is picked and the sheet told to close, before the item acts. */
+  onPicked?: () => void;
+}) {
+  const { plain, risky } = rowMenuParts(items);
+  if (plain.length + risky.length === 0) return null;
+
   function pick(item: RowMenuItem) {
     if (item.disabled) return;
-    setOpen(false);
-    // The ⋯ takes the focus before the item's dialog records where it came from (#245) — the item itself acts now.
-    queueMicrotask(() => handTheFocusToTheDots(dots.current, sheet.current));
+    onOpenChange(false);
+    onPicked?.();
     item.onSelect();
   }
 
@@ -269,15 +314,12 @@ export function RowMenuButton({
   );
 
   return (
-    <chakra.span display="inline-flex" flexShrink={0} onClick={stop}>
-      <IconButton ref={dots} size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId} onClick={() => setOpen(true)}>
-        <Icon as={MoreHorizontal} boxSize="4" />
-      </IconButton>
-      <Drawer.Root open={open} onOpenChange={(e) => setOpen(e.open)} placement="bottom" lazyMount unmountOnExit>
+    <chakra.span display="contents" onClick={stop}>
+      <Drawer.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="bottom" lazyMount unmountOnExit>
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
-            <Drawer.Content ref={sheet} roundedTop="l3" data-testid={menuTestId}>
+            <Drawer.Content ref={sheetRef} roundedTop="l3" data-testid={menuTestId}>
               <Drawer.Header>
                 <Drawer.Title data-testid={`${menuTestId}-title`}>{title}</Drawer.Title>
               </Drawer.Header>

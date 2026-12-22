@@ -46,7 +46,7 @@ when it applies one of these.
 | [the-workspace-is-the-tab-bars-centre](#the-workspace-is-the-tab-bars-centre) | on a phone the workspace is a round bubble raised out of the tab bar's centre, the team's name under it; the top bar names the screen only | the phone shell |
 | [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size) | the phone's workspace drawer is always 75% of the screen, whatever a search leaves in it; a long team name is cut to one line | the phone shell |
 | [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) | every paged list uses `GrowingPager`; a screen still on `Pagination` moves when it is next touched | the supplier page's tabs |
-| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
+| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction — 🔄 2026-12-16: a row that opens its record lights up, [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
 | [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
@@ -57,7 +57,7 @@ when it applies one of these.
 | [the-phone-page-clears-the-bubble](#the-phone-page-clears-the-bubble) | a phone page's end scrolls clear of the workspace bubble — the shell's bottom padding is the bubble's rise plus a gap | the phone shell |
 | [a-page-picks-its-view-over-its-filters](#a-page-picks-its-view-over-its-filters) | a page with two ways to read its data puts them as line tabs **over** its filter strip — the view decides which filters there are | the supplier statistics, the account report |
 | [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) | the selling team's Penyelesaian, Laporan Penyelesaian and Impor Penyelesaian are one sub-menu — **Penyelesaian ▸ Daftar · Laporan · Impor**; a CS who only imports gets that one link flat | the sidebar |
-| [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
+| [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | 🔄 Biaya left — see [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) · **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
 | [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too — 🔄 **Pesanan · Draf Pesanan** are children of Barang Keluar since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — 🔄 2026-12-11 **Pesanan ▸ Daftar · Draf** again, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the sidebar |
 | [the-sidebar-stays-short](#the-sidebar-stays-short) | the sidebar must not grow long — related screens become one sub-menu, a child names only its screen, a section holds a few entries | the sidebar, every new screen |
 | [the-more-sheet-is-a-menu-and-a-profile](#the-more-sheet-is-a-menu-and-a-profile) | the phone's menu sheet is two views switched at its foot — the **menu** with a search, and the **profile** with Edit Profil, Tema, Bahasa and Keluar; Profil is no longer a menu line | the phone shell |
@@ -135,7 +135,7 @@ when it applies one of these.
 | [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 | [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
-| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone; 🔄 the batch list's Rak too, its codes with no units ([the-batch-lists-racks-are-pills](batches_decision.md#the-batch-lists-racks-are-pills)), and a batch's Penempatan and Riwayat, the name kept on a phone ([the-batch-pages-racks-are-pills](batches_decision.md#the-batch-pages-racks-are-pills)); 🔄 2026-12-18: its units in a filled circle, not ×units — blue where they are taken from it, green where they were put on it; the pill is `RackPill` | the pick page and the warehouse order's Barang, 2026-12-01; a transfer's racks, 2026-12-18 |
 | [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) | every list that shows tags puts *Ubah Tag* in its row ⋯, opening a popup (a dialog; a sheet on a phone) with that list's own Tag box — as the custom-shipment lists | owner, as recommended, 2026-12-02 |
 | [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
 | [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
@@ -156,11 +156,45 @@ when it applies one of these.
 | [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) — 🔄 2026-12-11 reversed — `/orders`, `/order-drafts`, `/warehouse-orders` and `/products` again, the return accept page `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
 | [a-file-picker-says-it-is-reading-the-file](#a-file-picker-says-it-is-reading-the-file) | ⛔ withdrawn by the owner (his antivirus was the cause) · a picker on the shared receipt upload shows *Membaca file…* from the file dialog closing until Chrome hands the file over (owner B against A, 2026-12-11) — the wait is Chrome's, made visible, not shorter | owner, against my recommendation, 2026-12-11 |
 | [the-browser-tab-names-the-page-and-its-record](#the-browser-tab-names-the-page-and-its-record) | the browser tab reads `<section> · PDC Warehouse`, and on a detail page `<section> <record> · PDC Warehouse` once it loads — the record by its code or name, never a buyer's (owner B against A, 2026-12-11) | owner, against my recommendation, 2026-12-11 |
-| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11 — every other list as it is next worked on |
+| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11; the warehouse restock list, 2026-12-15 — every other list as it is next worked on |
 | [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the menu is as it was before Barang Masuk and Barang Keluar — a warehouse's Operasional **Produk · Pesanan · Inventaris ▸** (every stock job, Stok Opname and Stok Ditemukan last), a selling team's **Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf**; the paths went back too, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the desktop sidebar and the More sheet, 2026-12-11 |
 | [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
 | [many-filters-keep-one-row](#many-filters-keep-one-row) | a desktop filter strip stays ONE row: the filters used every visit sit in it, the ones used now and then wait behind a counted **Filter Lainnya** button (`FilterBar` `more`); on a phone they all stay in the sheet | the Restock (Thoni) list, 2026-11-13 — on trial |
+| [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
+| [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) | Biaya is a top-level line in Keuangan, right after Akun Keuangan, no longer its child (owner, his own instruction, 2026-12-15) | owner, his own instruction, 2026-12-15 |
+| [a-summary-card-carries-an-icon-and-a-bold-figure](#a-summary-card-carries-an-icon-and-a-bold-figure) | every summary card carries an icon at its top-right and the large figure — 20px, Lato Black — on every card of its strip; a strip drawn before takes it when its screen is reworked | the restock pages and Terima, 2026-12-16 |
+| [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked | the warehouse restock list, 2026-12-16 |
+| [a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person) | a timeline step is headed by its date and who did it — wide: *16 Desember 2026 11:11* and the person right after it; narrow (a phone, a side column, a popup): *16 Des 11:11* and the person at the far right — an icon and the name, cut with an ellipsis, their card in a popover; what was done under them, then a small note. `components/chrome/TimelineHead` | the restock's Riwayat and Catatan, 2026-12-16 |
+| [a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards) | on a phone a detail page's sections lie on the page, with no card around them; what has a shape of its own inside one — a product line — keeps its card, and **Tag, Catatan and Riwayat** keep theirs. A page drawn before takes it when it is next worked on | the warehouse's restock page, 2026-12-17 |
+| [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
+| [a-toast-can-be-closed](#a-toast-can-be-closed) | every toast carries an × that closes it — set once in the toast host, never per call; a loading toast has none | [warehouse transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/components/WarehouseTransferBlock.tsx) |
+| [every-tab-answers-the-pointer](#every-tab-answers-the-pointer) | a tab under the pointer shows it — an underlined tab a pale underline, a segmented one a ground; set once in the theme | every `Tabs`, from the warehouse's [transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/) |
+| [a-phones-card-holds-no-cards](#a-phones-card-holds-no-cards) | on a phone the parts of a card are not cards in it: a line from one edge of the card to the other parts them; a part with a ground of its own keeps it, edge to edge | Terima's product card (restock and stock transfer), *Yang Dicetak* on both label pages, 2026-12-19 |
+| [the-steppers-sit-at-the-ends-on-a-phone](#the-steppers-sit-at-the-ends-on-a-phone) | a quantity box across its field keeps its − and + beside the figure on a desktop; on a phone they sit at the box's two ends — `QuantityInput fill` does it everywhere | Terima's counts, 2026-12-19 |
+| [a-list-counts-the-statuses-still-open](#a-list-counts-the-statuses-still-open) | a list over statuses carries summary cards for the statuses that are not final — what is still owed — and their sum first | the warehouse's custom shipment list, 2026-12-19 |
+| [a-strip-filter-carries-its-icon](#a-strip-filter-carries-its-icon) | every filter on a strip but the search carries a small icon at its start — the restock list's rule, for every list | the warehouse's custom shipment list, 2026-12-19 |
+| [a-kind-filter-is-drawn-as-its-badge](#a-kind-filter-is-drawn-as-its-badge) | a filter over a kind that the rows draw as a badge shows that badge — in its list of choices and, picked, in the field | the warehouse's custom shipment list, 2026-12-19 |
+| [the-id-column-has-no-heading](#the-id-column-has-no-heading) | a table's number column has no visible heading; it is named for a screen reader | the warehouse's custom shipment list, 2026-12-19 |
+| [a-from-cell-opens-the-team-and-the-person](#a-from-cell-opens-the-team-and-the-person) | a list's *Dari* — the team, who made it under it — opens a popover with the team's card and the person's, never the record — `FromCell` | the warehouse's custom shipment list, 2026-12-19 |
+| [a-list-product-cell-is-the-restock-lists](#a-list-product-cell-is-the-restock-lists) | a list row's products read as the restock lists' — how many and how many pieces, the first SKU, *+N lainnya* opening them all in `ProductLinesDialog` | the warehouse's custom shipment list, 2026-12-19 |
+| [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) | the product dialog opened from a list is headed by its record's identity card · 🔄 2026-12-21: the title names the record instead — [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the restock lists and the warehouse's custom shipment list, 2026-12-19 |
+| [a-tag-cell-offers-a-plus-and-opens-its-editor](#a-tag-cell-offers-a-plus-and-opens-its-editor) | for whoever may tag, a list's tag cell opens Ubah Tag and not the record; a round grey + while it holds none; that cell alone a step darker under the pointer — the restock list's rule, for every tagged list | the warehouse's custom shipment list, 2026-12-19 |
+| [a-default-story-pins-no-viewport](#a-default-story-pins-no-viewport) | a page's Default story — and its file's meta — sets no viewport; only Mobile and a story that measures a width set their own | the custom shipment accept page, 2026-12-19 |
+| [a-foot-button-takes-the-tab-bars-place](#a-foot-button-takes-the-tab-bars-place) | on a phone, a page that keeps its act floating at the foot of the screen shows no tab bar under it — `PhoneFoot` | the three accept pages, 2026-12-19 |
+| [a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer) | from now on a phone opens a drawer from the bottom where a desktop opens a dialog — starting with the accept pages' confirm | the three accept pages, 2026-12-19 |
+| [a-button-says-its-act-and-counts-in-a-circle](#a-button-says-its-act-and-counts-in-a-circle) | a button acting on several things says the act alone — no *Tandai*, no noun — and how many in a circle after it — `ButtonCount` | the three pick lists, 2026-12-19 |
+| [a-phone-pages-main-act-is-the-big-button-at-the-foot](#a-phone-pages-main-act-is-the-big-button-at-the-foot) | on a phone a detail page's acts are at the foot of the screen: the main one (or the only one) the big button, a second its icon, the rest behind ⋯ in a drawer — on the tab they belong to — `FootActions` | the warehouse's restock, transfer and custom shipment pages, 2026-12-19 |
+| [a-phone-detail-page-has-no-tab-bar](#a-phone-detail-page-has-no-tab-bar) | a detail page whose acts are at the foot shows no tab bar on any of its tabs | the same three pages, 2026-12-19 |
+| [a-phone-titles-badges-sit-beside-it](#a-phone-titles-badges-sit-beside-it) | with the acts gone from a phone's title row, one or two badges sit beside the title where there is room | the same three pages, 2026-12-19 |
+| [a-single-note-is-a-grey-alert-over-the-lines](#a-single-note-is-a-grey-alert-over-the-lines) | on a phone, a note that is one and cannot be added to has no tab: it is a grey alert on the products tab, under the summary and over the lines — `NoteAlert` | the warehouse's transfer and custom shipment pages, 2026-12-19 |
+| [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) | every Riwayat is drawn as the restock's: the icon centred on its step, the line icon to icon, the date and the person first, then what was done with its status badges, then one small quiet line of why · 🔄 2026-12-21: newest first by default — [a-timeline-reads-newest-first](#a-timeline-reads-newest-first) | the custom shipment's Riwayat, 2026-12-19 |
+| [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) | on a phone a card that can be picked is picked by a tap, and held it opens its record — it replaces the hold that picked | the warehouse's restock, transfer and custom shipment lists, 2026-12-21 |
+| [a-timeline-reads-newest-first](#a-timeline-reads-newest-first) | every timeline on a detail page reads newest first until a toggle turns it over — a button at the title's right on a desktop, a full-width segmented pair over the card on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
+| [a-timelines-transaction-is-an-identity-card-under-its-note](#a-timelines-transaction-is-an-identity-card-under-its-note) | a timeline step that moved money or a parcel shows it as an identity card under its note, in the step's grey card; one that links opens on a click anywhere and lifts | a restock's Resolusi, 2026-12-21 |
+| [a-detail-shows-its-references-as-pills](#a-detail-shows-its-references-as-pills) | a detail page's order id and resi are outlined copy pills under its title, a size up on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
+| [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the product dialog's title names the record — *Produk Restok #501* — and carries no identity card; two badges say how much | the restock, transfer and custom shipment lists, 2026-12-21 |
+| [a-phone-subtitle-is-one-short-line](#a-phone-subtitle-is-one-short-line) | on a phone the line under a page's title is a shorter sentence on one line | the selling restock list, 2026-12-21 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -365,6 +399,8 @@ flowchart TB
 | the lifecycle ⚠ | beside the stepper | the steps it is about: retur, selesai, lost |
 
 The desktop header is unchanged.
+
+🔄 **2026-12-17** — on the warehouse's restock page a phone's status and marks are a line UNDER the title (the resi), not in its row — the page's title and the sticky bar alike ([the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)). ⚠ Said on that page only: the other phone headers keep the status in their row until the owner says otherwise.
 
 ## a-phone-reads-each-line-as-a-block
 
@@ -715,6 +751,10 @@ TIM                              TIM
 | the phone | unchanged for now: the More sheet draws `menuFor` as before — its groups are already open, uppercase sections, so a second heading level is not added there |
 
 🔄 *(2026-12-10)* **Notifikasi joins the menu, right under Beranda, no heading, with its unread count** — [notifications-open-from-a-menu-item-and-their-page](../../business/notification/context_decision.md#notifications-open-from-a-menu-item-and-their-page) (owner *"A"*); the bell leaves the logo row.
+
+🔄 *(2026-12-15)* **The phone's menu sheet takes the sections too** — this table's *the phone* row is reversed. Owner A in revamp_dev's Telegram chat on #462's mock (`accepts/462/` 01–04, BEFORE 90–93; its README's *As drawn* rows are the spec): the sheet shows the sidebar's headings *OPERASIONAL · KEUANGAN · TIM*, each group's children nested under a rail, a line no group owns (Biaya) flush as its section's own line. Why: after #461 the sheet read Biaya as the last row of Akun Keuangan (the tester's note on #461).
+
+✅ **Built 2026-12-15 — #462, card t_bdb63428 (built, e2e pending).** `frontend/src/layouts/mobile/MenuSheet.tsx` draws the menu from `menuSectionsFor` — the sidebar's headings (`menu-sheet-heading-<section>`: small, bold, uppercase, `fg.subtle`), the lead and Aplikasi headless (Aplikasi a small gap above), each group as its icon and name (a label — no chevron, always open: `sheet-group-heading-<group>`) over its children under a rail one step in (`sheet-group-children-<group>`; the children keep their icons, [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon)'s *the phone* row), a top-level line flush with the group headings. Gone: the one-level drawing (`section()` over `menuFor` minus Profil) and the prototype's `inSections` prop and stories. Kept: Notifikasi as the line above the menu, the search (a result still names its group or section), the profile view, every test id (`menu-sheet`, `menu-sheet-search`, `menu-sheet-switch`, `sheet-section-<group>` — now the group's whole block) and Aplikasi as the menu's last link; no route, menu order or desktop change. Each section is `menu-sheet-section-<lead | nav.sectionOperations | nav.sectionFinance | nav.sectionTeam | apps>`. Checks: `Layouts/Mobile/MenuSheet` — *A Selling Owner's / A Warehouse Owner's / The Root Team's Sheet Is In The Sidebar's Sections* (the sections' order, the headings, Keuangan's entries), *Biaya Is A Row After The Accounts* and its selling twin (now also outside the rail and flush with the group heading), *Biaya Is Lit As Keuangan's Own Line*; the sheet's other stories (MobileLayout, BottomNav, Financial Report / Apps Menu, the root-team shells, Notifications Shell / Live: 9 files, 112 passed) unchanged; three mutants (the rail removed, the headings dropped, a top-level line put in a rail) each red in all six new or strengthened stories.
 
 ## a-submenu-item-has-no-icon
 
@@ -1128,6 +1168,8 @@ Periode      Direstok   Hilang   …        ← resting
 
 ✅ Built 2026-12-02 (#215) — no table row lights up under the pointer, on any table: every `LIGHTS_UP` const, inline `"& > td"` row hover, `_hover` on a `Table.Row` and Chakra's `interactive` on a `Table.Root` removed (59 app files; 79 with stories). A row that opens its record keeps `cursor: pointer`; a row's own ground (ticked, the overdue red, the rose band) stays. Phone blocks: bundles, liability-list and the account statement's phone row lose `_hover` and keep their press tone (`_active`); `lib/motion.ts`'s PRESSABLE blocks keep theirs (touch feedback). The account report's Breakdown total (`breakdown-total-where`) and the Movers dialog's totals (`movers-total-*`) moved into `Table.Footer`, ids kept, so a total takes no band. `theme.ts`: the lit-row comments trimmed; the cell's background transition stays (ItemScan's matched line turns green through it). Kept as they are (not a table row): nav and sidebars, the team switcher, menus, pick lists (MetricPicker, BundlePicker, ProductPickerShell, the legacy TreeSelect), cards, the category tree, the restock-labels jump card, shop-detail's ShopUsersSection. Every story that drove `data-hover` on a row now pins that the row does NOT light up (`TableLook.stories.tsx` too); 17 mutants killed. No test id changed.
 
+🔄 **2026-12-16** — **a row that opens its record lights up again**, on every table where it does (owner, on the warehouse's restock list: *"tabel hoverable, kayaknya semua tabel yang bisa buka detail nantinya hoverable"*): [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up). A row that opens nothing still does not.
+
 ## every-form-field-shows-an-example
 
 > Owner, in chat (2026-10-10), picked as a rule for every screen: *"aturan umum"*. First said on the account dialogs —
@@ -1367,6 +1409,10 @@ Keuangan                                      Keuangan
 | supersedes | the flat money items of [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) (*Biaya · Kewajiban · … · Akun Keuangan*), and the *not taken* row of [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) |
 | the names | *Kewajiban* kept for now; *Utang Piutang* (both directions, both team types) was offered and not yet chosen |
 
+🔄 2026-12-14 — **Kewajiban leaves this group** and becomes its own group above it, *Kewajiban ▸ Pembayaran · Piutang & Hutang · Batas & Ketentuan* (owner's instruction, *"Liability is Parent Menu in Finance group, it before accounts menu"*) — [liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three). Akun Keuangan keeps Daftar Akun · Laporan Akun · Biaya; the *names* row's *Utang Piutang* lands as the child *Piutang & Hutang*. Gates and the shut-group count unchanged.
+
+🔄 *(2026-12-15)* **Biaya left this group** for a line of its own, right after it — [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) (owner: *"make expense in parent menu"*). Akun Keuangan keeps *Daftar Akun · Laporan Akun*.
+
 ## the-sidebar-stays-short
 
 > Owner, in chat (2026-10-15): *"kedepannya kita ingin menu di samping tidak kepanjangan"*.
@@ -1381,6 +1427,8 @@ Keuangan                                      Keuangan
 | a new screen | before adding a menu line, say which group it joins; a new top-level line needs a reason |
 
 🔄 2026-12-02 — a new top-level line: **Aplikasi**, the last line of the menu in a section of its own. Its reason is the owner's own instruction (*"menu app at the end of menu"*) — [root-publishes-apps-and-the-teams-download-them](../../business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them) (backlog #242).
+
+🔄 2026-12-14 — a new group line in *Keuangan*: **Kewajiban**, above Akun Keuangan. Its reason is the owner's own instruction — [liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three).
 
 ## the-more-sheet-is-a-menu-and-a-profile
 
@@ -1601,6 +1649,8 @@ Hari ini               Hari ini
 | a year | twelve months — so it is a calendar year back, leap day or not |
 | still live | stored as the count (`{ months: 3 }`), never as dates, like the day presets: opened tomorrow it is still the last three months |
 | the label | *N bulan terakhir* / *N tahun terakhir*; a twelve-month window reads as years |
+
+✅ **Built 2026-12-15 — Analytic keeps a month preset (backlog #457, the owner's own report).** Analytic's link carries a month range as `r=<n>m` (`r=12m` = Last 1 year), the text the lists' `dateRangeCodec` writes. It was written `r=undefinedd`, which reads as nothing, so Last 1 month to Last 1 year snapped back to the last 30 days under every group. The remembered report goes through the same link text, so it keeps the pick too. Old `r=<n>d` and `from..to` links read as before; `all` and an open end still open on the default (a report has no All dates); Analytic's own default (`r=30d`) is untouched. `frontend/src/features/analytic/url.ts`; checked by `url.test.ts`, `remembered.test.ts` and the story *Last 1 Year Sticks* (`pages/analytic/index.stories.tsx`).
 
 ## a-lists-filters-live-in-the-url
 
@@ -1883,6 +1933,8 @@ sequenceDiagram
 | a second click | restarts the blink |
 | where | `useScrollSpy` sets `data-flash`, `DetailSection`'s card animates on it — every page built on the shared kit gets it: the product page and the order detail today |
 | ✅ built *(2026-10-26)* | the product page's story `EverySectionIsOnThePage` waits for the blink and for it to end |
+
+✅ **Built 2026-12-21 — #491, card t_17d2c58a (built, e2e pending).** With reduced motion a nav click keeps its light until the jump has LANDED: `useScrollSpy`'s `afterTheJumpLands` holds it until `scrollend`, or two frames on when nothing scrolled, then two frames more — counted in frames, never in milliseconds, 3 s at the latest for a browser that sends no `scrollend`. It was a fixed 100 ms: on a slow or busy computer the click's own redraw (200–260 ms at CPU 3.5×) outlasted it, the spy's next decision lit by position, and a side card such as the shop page's Akses lost the light to the first section at once (#485's app race). Owner *"A"* (revamp_dev Telegram, 2026-12-21) to *the clicked item stays lit until the page has finished its jump, however slow the computer*. ⚠ *my spec*: the smooth scroll keeps its 1 s lock unchanged — #485's candidate also ended that one on `scrollend` + 2 frames, which would let a wheel re-light sooner after a jump; the card keeps the smooth path, the blink and the phone's chips as they were. Pinned by *Lib/useScrollSpy* (`frontend/src/lib/useScrollSpy.stories.tsx`, 3 stories: a click's light holds through a 300 ms redraw · the hold ends with no `scrollend` · nothing to scroll lets go at once), each red under its own mutant (the old 100 ms lock, the 3 s cap dropped, the still-frames path dropped, the release on `scrollend` without the two frames after it).
 
 ## a-selected-tab-is-bold
 
@@ -2616,6 +2668,8 @@ What it replaces: the route-chosen page canvas of the shell, and the *page canva
 
 What it replaces: small pictures that could not be opened, outside the order form.
 
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page: a product's picture opens its preview, and every picture from now on. Applied there: each line's product cover opens in `ImagePreview`, titled with the product, its SKU under it; the package placeholder opens nothing (pinned by *Pages/Warehouse/Inventories/Restock/Detail/Products* `Product picture · opens its preview`). The rule stands as written — every small picture, from now on.
+
 ---
 
 ## an-arrival-is-set-arrived
@@ -2975,6 +3029,10 @@ before — stuck while reading               now
 
 What it replaces: on a phone, the section chips stuck over the page with the title bar under them.
 
+🔄 **2026-12-17** — the owner said it again, on the warehouse's restock page — no section nav on a phone, from now on — which still drew its chips: that page was worked on several times after 2026-11-28 without taking this rule. Applied there now (pinned by *Pages/Warehouse/Inventories/Restock/Detail* `Mobile`). ⚠ Still drawing chips on a phone: the selling team's restock page, an order's (seller), a warehouse order's, a product's, a discovered product's, a rack's, a shop's and a liability's — each takes the rule the day it is next worked on, as this section says.
+
+🔄 **2026-12-17, later** — confirmed for **every** detail page, each changed when it is next worked on, not in a sweep. ⚠ The warehouse's restock page has pills on a phone again, and they are not these chips: they are **tabs** that show one section and hide the rest ([the-phones-warehouse-restock-is-in-tabs](restock_decision.md#the-phones-warehouse-restock-is-in-tabs)), where a chip scrolled one long page. They scroll away with the title; only the title bar sticks.
+
 ## a-detail-heading-starts-at-the-gutter
 
 > Owner, in chat (2026-11-28): *"simpan … 2. yups"* — the batch page's *"heading yang sekarang ada jarak di atas …
@@ -3094,9 +3152,22 @@ and only on a screen 1440px wide or more; below, and on a phone, the ⋯ alone
 ([a-rows-button-shows-only-from-1440](warehouse_order_list_decision.md#a-rows-button-shows-only-from-1440)). Said on this
 list only — the others keep their button below 1440.
 
+🔄 *(2026-12-17)* **The warehouse's restock list on a phone: no button and no ⋯ on the card** — a tap opens the restock, where its
+acts are, and a hold selects it for printing
+([the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select)). Its desktop row keeps
+both, the button filled ([the-restock-rows-step-is-filled](restock_decision.md#the-restock-rows-step-is-filled)). Every other
+list keeps the ⋯ on a phone's block.
+
+🔄 *(2026-12-21)* **A tap picks the card and a hold opens the restock** — the two swapped ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)).
+
 ⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
 
 **Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.
+
+🔄 *(2026-12-17)* **The restock list: no button on *Diterima*, and *Koreksi Jumlah Terima* is in its ⋯ after all** — the
+owner asked for both: [an-accepted-row-has-no-print-button](restock_decision.md#an-accepted-row-has-no-print-button),
+[the-list-corrects-a-received-count-from-its-menu](restock_decision.md#the-list-corrects-a-received-count-from-its-menu).
+The tables above still show *Cetak* on that row. The transfer list keeps the correction on the transfer's own page.
 
 ✅ **Built 2026-12-01 (#216).** `RowMenuItem` takes an optional `hint` — why a greyed item is greyed, small and muted on the label's line, after it, as the accounts list always drew it (acceptance [financial_account/account.md](../../acceptances/financial_account/account.md) #25: *"only at zero" beside it*), on the desktop dropdown and the phone sheet alike (test id `<item>-hint`; a greyed item still fires nothing), story *Components/Chrome/RowMenu* (*A greyed item — its hint after the label*, *Phone — a greyed item's hint*). **Akun Keuangan** (`pages/financial-accounts`) is on the rule through `features/financialAccount/AccountActions.tsx` — `AccountRowMenu` on a desktop row, `AccountRowDots` on a phone block: an active row keeps [*Transfer*] [*Cocokkan Saldo*], a Lainnya row [*Transfer Keluar*], an archived row [*Pulihkan*] alone (no ⋯), none of them ever also in the ⋯; the ⋯ in the row's last cell opens a dropdown under it naming the account — *Setor / Tarik Modal*, *Ubah*, *Tandai / Hapus Tanda Operasional* (a Lainnya row: *Tentukan Rekening*), then a rule and *Arsipkan*, red, greyed with *hanya saat nol* after it while the balance is not zero and live at zero; a right-click opens nothing of ours, and the dialogs are mounted beside the row. A phone block has no buttons, so its ⋯ — now a bottom sheet — keeps every action as before, *Transfer* and *Cocokkan Saldo* first. A monitor's row reads only, as before; the account's own page (`AccountActions buttons`) is unchanged. Test ids — **added:** `account-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `account-archive-<id>-hint`. **Kept:** `account-actions-<id>` (the ⋯, desktop and phone), every item's `account-<action>-<id>`, `account-transfer-button-<id>` / `account-reconcile-button-<id>` / `account-restore-button-<id>`. **Removed:** none. The table's floor beside the open sidebar at 1440 (a 1182 px page) is unchanged: en 929 px, id 1011 px. Stories *Pages/FinancialAccount/Accounts/RowMenu* (7); screenshots `D:/hermes/profiles/revamp_dev/accepts/216/`.
 
@@ -3260,6 +3331,20 @@ would show; the later word holds for the pills. Pinned by both pages' *Mobile* s
 tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
 **Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
 The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
+
+🔄 *(2026-12-18)* **The units are a filled circle, not ×units** — owner, as understood: a transfer's racks look like the
+pick list's, with the count in a circle instead of *× n*, and the orders' pick list takes that too; blue.
+
+```
+(▦ A-01-1 Aisle A bawah ④)  (▦ A-01-2 Aisle A tengah ⑥)  (▦ Diproses ①)
+```
+
+| | |
+| --- | --- |
+| the tone | a pill with units takes one: **blue** where they are taken from that rack — an order's and a transfer's pick, an order's Barang; **green** where they were put on it — a transfer's put-away. A pill with no units stays grey, the unplaced pile and *Tidak ada* keep the warning tone |
+| how | `RackPill`'s `quantity` and `tone`; the circle is `UnitsCircle`, test id `<pill>-count` |
+| where | everywhere `RackPill` draws units: both pick lists, the warehouse order's Barang, a transfer's products and lines |
+| pinned by | *Features/Inventory/RackPill*: `Forms` |
 
 ---
 
@@ -4075,7 +4160,7 @@ now — the search takes the rest; Reset ends the strip, there from the start
 | Reset | the strip's last control, at its right end: outlined red with its icon, disabled while nothing narrows the list, so setting the first filter moves nothing. A strip with a Filter panel already has it (`applied`); one without asks for it with `FilterBar`'s `reset` |
 | page actions | a strip given `actions` ends at them — Reset sits just before |
 | a phone | unchanged — the search fills its row, Reset is at the sheet's foot |
-| applied | the warehouse order list, Retur, the batch list; every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
+| applied | the warehouse order list, Retur, the batch list, the warehouse restock list ([its decision](restock_decision.md#the-warehouse-restock-search-fills-and-reset-ends-the-strip)); every other list as it is next worked on — until then its search is capped at `sm` and its red *Hapus Filter* appears only while filtering |
 | pinned by | *Components/Chrome/FilterBar* — *The search fills and Reset ends the strip* · *Pages/Warehouse/Inventories/Batches/List/Filters* — *Search fills · Reset at the right* |
 
 **What it widens** (HARD RULE 11): the *applied* row of
@@ -4252,6 +4337,40 @@ flowchart LR
   X["an address of 12-05 … 12-11"] -->|"redirect, tail and search kept"| B
 ```
 
+## a-lists-ticked-rows-act-from-the-bulk-card
+
+> Owner, in chat (2026-12-15), on the warehouse restock list: *"checkbox action seperti di order, actionnya bukan di
+> atas"* and *"sama action cetak tidak perlu muncul di awal"* — the order list's card
+> ([the-bulk-bar-instructs-until-a-tick](warehouse_order_list_decision.md#the-bulk-bar-instructs-until-a-tick)) asked for
+> on a second screen, so a rule for every list that ticks.
+
+```
+╭─────────────────────────────────────────────╮        ╭──────────────────────────────────────────────────────╮
+│ ☑ Pilih <noun> untuk …                      │  tick  │ (n dipilih) <of>   [actions …]      ✕ Batalkan Pilihan │
+│ Centang <noun> yang …                       │ ─────▶ │                                                      │
+╰─────────────────────────────────────────────╯        ╰──────────────────────────────────────────────────────╯
+  above the table, on screen from the start              the same height — the table under it does not move
+```
+
+| | |
+| --- | --- |
+| where | above the list's table (or its blocks), under its tabs and filters — never in the page's title row |
+| nothing ticked | the card's title and an instruction in the list's own noun; **no button**, not a disabled one, not a *0 dipilih* |
+| a tick | the count as a `primary` badge, *n dipilih*, then what it is read against (`of`: the list's total, or a limit when the ticks outlast a filter); the list's actions; **Batalkan Pilihan** — red ghost, ✕ — at the end |
+| the shape | one line from `xl` up; below, two rows of 36px split by a line, so the card keeps its height at the first tick. Where even the first row cannot fit (a 320px phone) Batalkan Pilihan wraps under the count rather than past the edge |
+| the component | [`components/chrome/BulkBar`](../../../frontend/src/components/chrome/BulkBar.tsx) — the card, the badge and Batalkan Pilihan (`common.selectedCount`, `common.clearSelection`); the list passes its words and its actions. Never a second card per page |
+| applied | the warehouse order list (`pages/pick-queue`, its `BulkBar` now draws the shared card), the warehouse restock list ([the-warehouse-restock-prints-from-the-bulk-card](restock_decision.md#the-warehouse-restock-prints-from-the-bulk-card)) |
+| pinned by | *Components/Chrome/BulkBar* (nothing ticked, a tick, one line wide, two rows on a phone, 320px); the two pages' own stories |
+
+```mermaid
+flowchart LR
+  L["a list whose rows tick"] --> C["BulkBar above its table"]
+  C -->|"nothing ticked"| I["title + instruction, no button"]
+  C -->|"a tick"| A["n dipilih + of + the list's actions + Batalkan Pilihan"]
+  C --> O["the order list"]
+  C --> R["the warehouse restock list"]
+```
+
 ---
 
 ## many-filters-keep-one-row
@@ -4317,3 +4436,846 @@ enough to be in the strip may still not FIT there on a narrower screen — so it
 | the count | a folded filter that narrows the list counts on the button with the rest |
 | Restock (Thoni), both lists | `fold` = courier, then product — the **product folds first**, the courier stays longest. 1920px: both in front; 1440 / 1366px: the courier; 1100px: neither. One row at all four, idle and filtering |
 | pinned by | FilterBar `What Does Not Fit Folds` (three widths); the two lists' one-row stories |
+
+---
+
+## biaya-is-a-menu-of-its-own
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15), right after accepting Biaya's list shape ([the-expenses-list-takes-the-list-shape](financial_accounts_decision.md#the-expenses-list-takes-the-list-shape)): **"make expense in parent menu"** — his own instruction.
+
+It reverses, for Biaya only, [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) (*Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya*), as Kewajiban left that group before it ([liability-is-its-own-menu-of-three](liability_list_decision.md#liability-is-its-own-menu-of-three)).
+
+**The verdict.** **Biaya** is a line of its own in the Keuangan section — no longer a child of Akun Keuangan.
+
+```
+Keuangan
+  Laporan Keuangan
+  Kewajiban ▸      Pembayaran (N) · Piutang & Hutang · Batas & Ketentuan
+  Akun Keuangan ▸  Daftar Akun · Laporan Akun
+  Biaya
+  Penyelesaian ▸   … (a selling team)
+```
+
+| point | rule |
+| --- | --- |
+| the line | owner: Biaya is a top-level menu line, not under Akun Keuangan |
+| its place | ⚠ my spec: right after Akun Keuangan — where it sat as that group's last child, so the reading order does not change |
+| who sees it | ⚠ my spec: unchanged — a selling or warehouse team's managers, and the root team's Root and Administrator (`accountsFor`'s rule moves with it) |
+| Akun Keuangan | ⚠ my spec: keeps *Daftar Akun · Laporan Akun*, a group of two |
+| the rest | ⚠ my spec: its icon (`Receipt`), its address `/expenses`, the phone's menu sheet the same order, the browser tab *Biaya · PDC Warehouse* |
+
+*(Not asked — the build's defaults: every ⚠ row above.)*
+
+⛔ **Not built — backlog #461** (card t_746f734d).
+
+✅ **Built 2026-12-15 — #461, card t_746f734d (built, e2e pending).** `frontend/src/layouts/nav.ts`: Biaya (`EXPENSES`, `/expenses`, the `Receipt` icon, *nav.expenses*) left the accounts group — now the constant `ACCOUNTS_GROUP`, *Daftar Akun · Laporan Akun* for everyone who has it — and `menuSectionsFor` pushes it as a line of Keuangan RIGHT AFTER that group, gated by `offersExpenses` (the old gate unchanged: a selling or warehouse team's managers — `isTeamManager` —, the root team's Root and Administrator — `rootTeamHoldsMoney`; a selling CS, a warehouse's staff and the admin team: none). Keuangan now reads *Laporan Keuangan · Kewajiban ▸ · Akun Keuangan ▸ · Biaya · Penyelesaian ▸* (a selling team), *… · Biaya · Laporan* (a warehouse), *Laporan Keuangan · Akun Keuangan ▸ · Biaya* (the root team). The desktop sidebar and the phone's menu sheet draw it from the same menu: on `/expenses` the line itself is lit and no group opens (no group owns it); the sheet draws it as a row right after the *Akun Keuangan* section, and its search names it under *Keuangan*, its section. The browser tab still reads *Biaya · PDC Warehouse*. Checks: `nav.test.ts` (*the Biaya menu line*: a case per team type × role, the section in full, the owning-group light; the root team's case updated), the stories `Layouts/Desktop/Sidebar/Finance` (*Biaya is a line of its own*, *Warehouse manager's Biaya is a line of its own*, *Biaya lights no group*), `Layouts/Mobile/MenuSheet` (*Biaya Is A Row After The Accounts*), `Pages/Every Team/Financial Report/Menu` 10–11 updated; three mutants (Biaya back under Akun Keuangan, Biaya before it, the gate widened to every member) each red in the unit test and the stories.
+
+🔄 *(2026-12-15)* **On the phone, Biaya reads as Keuangan's own line** — the menu sheet takes the sidebar's sections (#462, owner A on its mock): [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s 2026-12-15 line.
+
+✅ **Built 2026-12-15 — #462 (built, e2e pending):** on the phone Biaya is a line of Keuangan, outside Akun Keuangan's rail and flush with its heading — [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s ✅ line.
+
+## a-summary-card-carries-an-icon-and-a-bold-figure
+
+> Owner, in chat (2026-12-16), after the warehouse restock list's cards had theirs
+> ([the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](restock_decision.md#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure)):
+> *"di detail dan accept restok, summarynya ada icon dan lebih bold, kedepannya semua juga begitu"*.
+
+```
+┌ Produk          ▢ ┐ ┌ Datang          ⬚ ┐ ┌ Baik            ☑ ┐ ┌ Rusak           ☒ ┐ ┌ Kurang          ⊟ ┐
+│ 2                 │ │ 29 pcs            │ │ 27 pcs            │ │ 2 pcs             │ │ 1 pc              │
+│ 30 pcs dipesan    │ │ dari 30 dipesan   │ │ masuk stok        │ │                   │ │                   │
+└───────────────────┘ └───────────────────┘ └───────────────────┘ └───────────────────┘ └───────────────────┘
+   the icon top-right · the figure 20px in Lato Black, the lead card no larger
+```
+
+| | |
+| --- | --- |
+| the rule | **every summary card** — every `SummaryCard` of a `SummaryStrip` — carries an **icon** at its top-right (`icon`, a lucide icon saying what the figure is about) and the **large, heavier figure** (`large`: 20px, Lato Black). Every card of a strip, or the strip reads uneven; the lead card stays one size with the rest ([a-large-strips-figures-are-one-size](restock_decision.md#a-large-strips-figures-are-one-size)) |
+| where now | the warehouse restock list (2026-12-15), and the box's five cards — `BoxStatCards`: both restock pages, Terima, Accept Return (its *Label dicetak* card `Printer`) and a warehouse order's Retur section. The box's icons are one family: Produk `Package`, Datang `PackageOpen`, Baik `PackageCheck`, Rusak `PackageX`, Kurang `PackageMinus` |
+| the rest | ⚠ my reading of *kedepannya*: a strip drawn before the rule — 34 files today (the order list, the batches, the finance strips, opname, the racks, the selling restock list, …) — takes it when its screen is next built or reworked, as the growing pager does; a new strip has it from the start. Not a sweep of every screen now |
+| the type scale | CLAUDE.md's *bold is the single strong weight* has an exception: a summary card's figure is Lato Black (900). Recorded here, CLAUDE.md unchanged |
+| how | `SummaryCard`'s `icon` and `large` props (`features/orders/SummaryCard.tsx`) — still props, so a strip not yet reworked is unchanged; `BoxStatCard` (a page's own card after the five) takes its icon as a required prop |
+| pinned by | *Restock/List/Summary*: *Icons and large figures*; *Restock / Detail (warehouse) / Products*: *Statistics · icons and bold figures*; *Restock / Accept*: Default — both through `boxCardsCarryIconsAndBoldFigures` (`features/inventory/boxStatStory.ts`) |
+
+It amends [a-list-summary-is-the-order-lists-card-strip](#a-list-summary-is-the-order-lists-card-strip)'s card: an
+icon and the large figure are now part of its look.
+
+```mermaid
+flowchart LR
+  S["a summary strip"] --> C["every card"]
+  C --> I["an icon, top-right"]
+  C --> F["the figure — 20px, Lato Black"]
+  N["a new strip"] -->|"from the start"| S
+  O["a strip drawn before"] -->|"when its screen is reworked"| S
+```
+
+🔄 **2026-12-17** — on the warehouse's restock page **on a phone** the strip is small: figures 16px, names and lines 12px (`SummaryCard small`, [a-phones-text-is-a-size-up](restock_decision.md#a-phones-text-is-a-size-up)). ⚠ Said of that page only: every other strip keeps 20px on a phone too, until the owner says otherwise.
+
+## a-row-that-opens-its-record-lights-up
+
+> Owner, in chat (2026-12-16), on the warehouse's restock list: *"di restock warehouse, tabel hoverable, kayaknya semua
+> tabel yang bisa buka detail nantinya hoverable"*.
+
+```
+#501  Toko Melati   2 produk · 17 pcs   JNE …   Dalam Perjalanan   …     ← resting
+#502  Toko Melati   1 produk · 12 pcs   JNE …   Tiba               …     ← under the pointer: every cell in bg.muted, the hand
+```
+
+| | |
+| --- | --- |
+| the rule | a table row that **opens its record** on a click lights up under the pointer — every cell in `bg.muted`, set on the cells (`"& > td"`) so a held (sticky) cell turns with the rest, in the hover beat `theme.ts` sets on a cell; the hand cursor with it |
+| a row that opens nothing | does not light up and keeps the arrow — [a-table-row-lights-up](#a-table-row-lights-up)'s *no hover* still holds for it |
+| how | `ROW_OPENS` (`lib/motion.ts`), spread on the `Table.Row` that carries the row's `onClick` — never a `_hover` per page |
+| a phone block | unchanged — `PRESSABLE`, lit and pressed, when it opens something |
+| a banded table | ⚠ my reading: the Analytic table opens nothing, so the question does not arise |
+| where now | the warehouse restock list — its restocks and the parcels beside them. The batch list already lit its rows ([a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up)) |
+| the rest | ⚠ my reading of *nantinya*: a table drawn before takes it when its screen is next built or reworked — its story that pins *does not light up* turns into one that pins the light; a new table has it from the start. Not a sweep of every screen now |
+| pinned by | *Restock / List (warehouse) / Rows*: *Row lights up* (every cell of 501, the hand; 502 stays) |
+
+It answers the open question in [a-batch-row-lights-up, against no row lights up](batches_decision.md#a-batch-row-lights-up-against-no-row-lights-up)
+(*every plain table?*): not by the band — by whether the row opens something.
+
+```mermaid
+flowchart LR
+  R{"a table row"} -->|"opens its record"| L["lights up — every cell bg.muted, the hand"]
+  R -->|"opens nothing"| N["no hover, the arrow"]
+  P["a phone block"] --> B["PRESSABLE, as before"]
+```
+
+## a-timeline-step-is-headed-by-its-date-and-person
+
+> Owner, in chat (2026-12-16), with a picture: *"aku ingin desain untuk timeline dan catatan jadi begini / icon di kiri
+> lalu di kanan diikuti paling atas tanggal format 16 Desember 2026 11:11 untuk section yang lebar dan 16 Des 11:11 untuk
+> section yang kecil misal di mobile atau detail kecil di kanan, ada user dengan icon, jika punya data lebih detail misal
+> gambar bisa dibuka lewat popover untuk detailnya, user ditaruh di kanannya tanggal, di section lebar tepat disebelah
+> tanggal, di section kecil di paling kanan, kalau nama user terlalu panjang bisa dipotong ellipsis, di bawahnya baru
+> keterangan apa yang dilakukan atau keterangan kecil kalau ada, kalau dicatatan tidak ada, kalau di riwayat misal restok
+> dibuat <status>"*.
+
+```
+WIDE (a page's main column)                        NARROW (a phone, a side column, a popup)
+● 16 Desember 2026 11:11  👤 Ani Rahayu            ● 16 Des 11:11                 👤 Ani Rahayu
+│ Restok dibuat [Dalam Perjalanan]                 │ Restok dibuat [Dalam Perjalanan]
+● 17 Desember 2026 09:02  👤 Budi Santoso          ● 17 Des 09:02                 👤 Budi Sant…
+  Paket ditandai tiba [Dalam Perjalanan] → [Tiba]    Paket ditandai tiba [Dalam Perjalanan] → [Tiba]
+  set arrived at the door          ← small, muted    set arrived at the door
+```
+
+| | |
+| --- | --- |
+| the step | the icon at the left — still centred on its step ([the-timeline-is-centred-and-lines-up](restock_decision.md#the-timeline-is-centred-and-lines-up)); on its right, top to bottom: the head, what was done, a small note |
+| the head | the date first, then the person — `components/chrome/TimelineHead` |
+| wide | the date spelled out — *16 Desember 2026 11:11* (`formatUnixDateTimeLong`, the clock `HH:mm`) — and the person **right after it** |
+| narrow | *16 Des 11:11* (`formatUnixDateTimeShort`: past 6 months *14 Jun 2026*, the clock on hover — [a-table-date-is-short-and-every-time-is-wib](#a-table-date-is-short-and-every-time-is-wib)) and the person at the **far right** |
+| wide or narrow | the TIMELINE's own width, measured (`useWideTimeline`), never the window's: wide from **480px** (`WIDE_TIMELINE_PX`) — ⚠ my number. A phone, a page's side column (Terima's info) and a popup are narrow; a page's main column is wide |
+| the person | an icon (`UserRound`) and the name, cut with an ellipsis when it is too long; the *by Root team* badge after it on an override ([an-override-shows-a-platform-badge](../../business/user/context_decision.md#an-override-shows-a-platform-badge)), never cut |
+| the person's card | ⚠ my reading of *"jika punya data lebih detail misal gambar bisa dibuka lewat popover"*: a person the screen looked up opens **their card** — picture, name, @username (`UserItem` md) — in a popover from the name. A name not looked up (*Pengguna #7*, *penulis tidak tercatat*) opens nothing |
+| under the head | what was done — *Restok dibuat [Dalam Perjalanan]*, a status move as two badges — then, small and muted, why (the step's description) or what changed |
+| a note | no "what was done" line: its words in a grey card — the restock's: [a-note-is-a-grey-card-under-its-date-and-writer](restock_decision.md#a-note-is-a-grey-card-under-its-date-and-writer) |
+| where now | the restock's Riwayat (`RestockTimeline`) and Catatan (`RestockNoteTimeline`) — both restock pages, the list's ⋯ Catatan popup, Terima |
+| the rest | ⚠ my scope: the other timelines — an order's Riwayat and Catatan, a transfer's, a custom shipment's, a product's history — take it when their screen is next reworked; not a sweep. 🔄 2026-12-19: the transfer's and the custom shipment's have it, and it is the format of every Riwayat from now on — [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks) |
+| test ids | `<step>-head` (`data-wide`), `<step>-at`, `<step>-by`, `<step>-by-open` and `<step>-by-card` (the popover) |
+| pinned by | *Components/Chrome/TimelineHead* (wide, narrow, the 480px line, a long name cut, the card, a name not looked up, no time); *Restock / Detail (selling) / Timeline*: *Lines up*; *Features/Restock/RestockNoteTimeline*: *Read · a note is a grey card*, *Read · narrow, the short date* |
+
+**What it replaces** (HARD RULE 11): [the-timeline-is-centred-and-lines-up](restock_decision.md#the-timeline-is-centred-and-lines-up)'s
+person column of one width, and the date at a step's foot — the person now follows the date, at the step's top. A 🔄 there
+says so.
+
+```mermaid
+flowchart TB
+  T["a timeline, measured"] -->|"480px or more"| W["16 Desember 2026 11:11 — the person right after it"]
+  T -->|"under 480px"| N["16 Des 11:11 — the person at the far right"]
+  W --> D["what was done, then a small note"]
+  N --> D
+  P["a looked-up person"] -->|"a click on the name"| C["their card in a popover"]
+```
+
+## a-phone-detail-pages-sections-are-not-cards
+
+> Owner, 2026-12-17 — as understood: on a phone a detail page's sections need no card, on every detail page — the others
+> when they are next worked on, not now. A product line keeps its card. Then, the same day: Tag, Catatan and Riwayat do get
+> a card.
+
+```
+ Produk, Kiriman — on the page             Tag, Catatan, Riwayat — in a card
+
+ ┌─────────────────────────┐               ┌─────────────────────────┐
+ │ [▣] Beras Pandan Wangi  │  ← a line's   │ [🔒 Barang kurang] …    │
+ └─────────────────────────┘    own card   │ Tim penjual dan gudang… │
+ ┌─────────────────────────┐               └─────────────────────────┘
+ │ [▣] Teh Melati 100g     │
+ └─────────────────────────┘               [      + Tambah Tag      ]  ← outside it
+```
+
+| | |
+| --- | --- |
+| no card | a section that is a list of things with a shape of their own (product lines, figures' cards) or a list of facts: it lies on the page at the gutter — the card cost 32px of a phone's width, and around the lines it was a card inside a card |
+| a card | **Tag, Catatan, Riwayat** — chips, notes and steps have no edge of their own, so on the bare page they floated. ⚠ mine: read as these three wherever a detail page has them, not only here |
+| a button of the section | outside the card, at the foot ([a-phones-tab-button-sits-at-the-foot](restock_decision.md#a-phones-tab-button-sits-at-the-foot)) |
+| a desktop | unchanged — every section a card |
+| applied | the warehouse's restock page. The other detail pages the day they are next worked on |
+| ⚠ its first two readings | *a-phones-lines-are-not-cards* (I took the product lines' cards away — wrong, the section's was meant), then *a-phones-sections-are-not-cards*, written for one page and for all five of its sections |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail*: `Mobile` (Produk bare, each line bordered); *… /PhoneTabs*: `Tags · Add Tag at the foot, in a sheet`, `Notes · Add Note at the foot`, `Timeline · in a card` (and Kiriman bare) |
+
+```mermaid
+flowchart LR
+  S["a detail page's section, on a phone"] --> Q{"which"}
+  Q -->|"lines, figures, facts"| B["on the page — a line keeps its own card"]
+  Q -->|"Tag, Catatan, Riwayat"| K["in a card — its button outside, at the foot"]
+```
+
+## a-sku-copies-on-a-click
+
+> Owner, 2026-12-17 — as understood: the SKU on the warehouse's restock page is copyable. Said before of the products list
+> ([the-sku-copies-from-the-row](products_decision.md#the-sku-copies-from-the-row)), the batches
+> ([sku-is-copyable](batches_decision.md#sku-is-copyable)) and *Koreksi Jumlah Terima*'s lines — so it is a rule, not a
+> screen's.
+
+| | |
+| --- | --- |
+| the rule | where a list or a detail page shows a product's SKU, a click on it copies it — `ProductListItem productCodeCopyable`, which is `CopyText`: the ⧉ beside it, ✓ once copied, and the row under it is not opened |
+| not | a picker's options — the click there picks |
+| applied | here: both the table and a phone's blocks. ⚠ mine: a screen drawn before takes it when it is next worked on, so the selling team's restock page is not changed yet |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Products*: `Product · its SKU copies`, `Phone · its SKU copies` |
+
+## a-toast-can-be-closed
+
+> Owner, 2026-12-18 — as understood: a toast can be closed by the person, and that holds for every toast from here on.
+> Said on the warehouse's transfer list, where holding a card with no action answers with a toast that then lay over the
+> last card until its time ran out.
+
+| | |
+| --- | --- |
+| the rule | every toast carries an × at its corner; a press closes it at once. It still leaves by itself when its time is up |
+| where | the toast host's wrapped `toaster.create` (`components/feedback/Toaster.tsx`) sets `closable` — once, as the error code is; never at a call site |
+| not | a loading toast — it ends when its work does, and closing it would hide work still running. A call site that names `closable` itself keeps its word |
+| applied | every toast in the app, the ones written before too — they all pass through the host |
+| on a phone | 🔄 2026-12-18: the × is a thumb's — 44px, at the right and level with the toast's middle, not small in its corner |
+| pinned by | *Components/Feedback/Toaster*: `Closes On Its Cross`, `The Cross On A Phone` |
+
+```mermaid
+flowchart LR
+  C["toaster.create at any screen"] --> H["the toast host"]
+  H --> Q{"loading?"}
+  Q -->|"no"| X["drawn with an × — closes on a press, or when its time is up"]
+  Q -->|"yes"| L["no × — ends with its work"]
+```
+
+## every-tab-answers-the-pointer
+
+> Owner, 2026-12-18 — as understood: from here on every tab answers the pointer. Said on the warehouse's transfer list,
+> whose Keluar, Masuk and status tabs stood still under it.
+
+| | |
+| --- | --- |
+| an underlined tab | a 2px underline under the pointer, in the pale rose a field's edge takes on hover, and its text in full strength. A standing strip draws it at its side |
+| a segmented tab | a ground, and its text in full strength |
+| the picked tab | keeps its own look |
+| where | `theme.ts`'s `tabs` recipe, `line` and `enclosed` — never a screen's own `_hover` |
+| applied | every tab strip in the app, the ones drawn before too |
+| pinned by | *Components/Chrome/Tabs look* |
+
+```mermaid
+flowchart LR
+  P["the pointer on a tab"] --> Q{"picked?"}
+  Q -->|"yes"| K["its own look, unchanged"]
+  Q -->|"no, underlined"| U["a pale underline"]
+  Q -->|"no, segmented"| G["a ground"]
+```
+
+## a-phones-card-holds-no-cards
+
+> Owner, 2026-12-18 and 2026-12-19 — as understood: on a phone, a product card's *Yang tiba* and *Taruh ke penempatan* are
+> not cards inside the card any more, a divider parts them, and the put-away keeps its ground; on the restock's Terima and the
+> stock transfer's. Then the same for the labels in *Yang Dicetak*.
+
+```
+ before                          now
+ ┌───────────────────────┐      ┌───────────────────────┐
+ │ [▣] Beras …           │      │ [▣] Beras …           │
+ │ ┌───────────────────┐ │      ├───────────────────────┤  ← the card's own two edges
+ │ │ Yang tiba         │ │      │ Yang tiba             │
+ │ └───────────────────┘ │      ├───────────────────────┤
+ │ ┌░░░░░░░░░░░░░░░░░░░┐ │      │░Taruh ke penempatan░░░│  ← its ground, to the card's foot
+ │ └░░░░░░░░░░░░░░░░░░░┘ │      └░░░░░░░░░░░░░░░░░░░░░░░┘
+ └───────────────────────┘
+```
+
+| | |
+| --- | --- |
+| why | two frames and their padding cost every field about 30px of a 390px screen, and an edge inside an edge says nothing a line does not |
+| the line | across the whole card, through its padding; the same amount given back inside, so the content stays where it was |
+| a part with a ground | keeps it, edge to edge — the ground says *this is a different step*. The last one ends at the card's foot, in its corners |
+| a list in a card | the lines go BETWEEN its items, none before the first; between two groups too |
+| a desktop | unchanged: side by side, the frame is what tells two columns apart |
+| applied | Terima's product card, by the card's own width (`layout === "stack"`), for a restock and a stock transfer; *Yang Dicetak* on both label pages. A screen drawn before takes it when it is next worked on |
+| with | the sections of a detail page, which lie on the page with no card at all ([a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards)) |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Accept* and *…/Transfers/Accept*: `Mobile`; *…/Restock/Labels/ToPrint*: `Phone · parted by lines` |
+
+```mermaid
+flowchart LR
+  P["a part inside a card"] --> W{"on a phone, or its card narrow"}
+  W -->|"no, side by side"| F["its own frame"]
+  W -->|"yes"| G{"has a ground of its own"}
+  G -->|"no"| L["a line above it, edge to edge"]
+  G -->|"yes"| E["its ground, edge to edge, a line above it"]
+```
+
+## the-steppers-sit-at-the-ends-on-a-phone
+
+> Owner, 2026-12-19 — as understood: on a desktop the − and + keep to the figure's width; on a phone they go to the left and
+> right ends of the box.
+
+```
+ desktop   [              −  12  +              ]
+ phone     [ −               12               + ]
+```
+
+| | |
+| --- | --- |
+| where | `QuantityInput fill`, below `md` — every box that spans its field: Diterima, Rusak, Kurang, the put-away's quantity on a phone, *Koreksi Jumlah Terima* |
+| why | the two stay under the thumb in one place whatever the number, and a tap anywhere between them types |
+| not touched | `boxed`, as wide as what it holds, and the plain box |
+| what it changes | on a phone, *4px off the figure* in [a-count-at-the-door-is-a-box-across-the-form](restock_decision.md#a-count-at-the-door-is-a-box-across-the-form): the gap is still 4px, but to the figure's own room, not to its digits |
+| pinned by | *Components/Inputs/QuantityInput*: `Across the form, phone`, and `Across the form (fill)` for a desktop |
+
+## a-list-counts-the-statuses-still-open
+
+> Owner, 2026-12-19 — as understood: a status that is not final yet gets a statistic in the list's summary; and the
+> summary also carries one total of what is still to process.
+
+```
+ [Paket untuk diproses ▦ 5]  [Menunggu diambil ▤ 3]  [Menunggu diserahkan ▣ 2]
+  the sum, leading            one card per status that is not final
+```
+
+| | |
+| --- | --- |
+| which statuses | every one a record still leaves — never a final one (done, cancelled, lost): a final count only grows, and says nothing about today's work |
+| the sum | first, the strip's leading card ([a-summary-card-is-grey-with-a-thin-border](#a-summary-card-is-grey-with-a-thin-border)) |
+| the filters | do not move the cards — they say what is owed, whatever is being looked at; a filter that restates the question (a team) may, and the screen then says so under the strip |
+| the cards | the order list's `SummaryStrip` / `SummaryCard` ([a-list-summary-is-the-order-lists-card-strip](#a-list-summary-is-the-order-lists-card-strip)), an icon and a large figure |
+| with no read for it | the figures are marked ([an-interim-read-is-marked](#an-interim-read-is-marked)) while each is counted by its own call |
+| applied | the warehouse's custom shipment list — [the-open-parcels-are-counted-and-marked](custom_shipment_warehouse_decision.md#the-open-parcels-are-counted-and-marked). A list drawn before takes it when it is next worked on |
+| pinned by | *Pages/Warehouse/Inventories/Custom Shipments/List/Summary* |
+
+```mermaid
+flowchart LR
+  S["a list's statuses"] --> F{"final"}
+  F -->|"no"| C["a card with its count"]
+  F -->|"yes"| N["no card"]
+  C --> T["their sum, the leading card"]
+```
+
+## a-strip-filter-carries-its-icon
+
+> Owner, 2026-12-19 — as understood: beside the search, every other filter has an icon. Said first on the warehouse's
+> restock list ([a-restock-filter-carries-its-icon](restock_decision.md#a-restock-filter-carries-its-icon)); said again on
+> the custom shipment list, so it is every list's.
+
+```
+ [⌕ Cari …                         ] [👥 Dari semua tim ⌄] [◇ Semua jenis ⌄] [🏷 Tag ⌄] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| which | every picker on the strip; the search has its own (the magnifier) |
+| the icon | lucide, `boxSize="4"`, `fg.muted`, at the field's start — the filter is known by its look before its words are read |
+| how | each picker's `icon` prop: `TeamSelect`, `RestockTagFilter`, `CustomShipmentTagFilter`, `ChoiceFilter`. A picker without one gets the prop, never an icon laid over it by the page |
+| with | the search across the room the strip leaves and Reset at its end, a button from the start ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) |
+| pinned by | *…/Custom Shipments/List/Filters*: `The strip`; *Components/Pickers/ChoiceFilter*: `An icon, and choices drawn as badges` |
+
+## a-kind-filter-is-drawn-as-its-badge
+
+> Owner, 2026-12-19 — as understood: a type filter shows a badge in its field, and its options are badges too.
+
+```
+ [◇ [🎁 Sampel]      × ⌄]        ┌──────────────────┐
+                                 │ [🎁 Sampel]     ✓ │
+                                 │ [↩ Retur Supplier]│
+                                 └──────────────────┘
+```
+
+| | |
+| --- | --- |
+| when | the filter picks a kind the rows already draw as a badge — the eye matches the filter to the column |
+| how | `ChoiceFilter` options carry `node` — the same badge component the rows use; nothing picked still reads the plain "any" placeholder |
+| not | a second colour mapping in the filter: the badge is the row's own component |
+| pinned by | *Components/Pickers/ChoiceFilter*: `An icon, and choices drawn as badges`; *…/Custom Shipments/List/Filters*: `The kind is its badge` |
+
+## the-id-column-has-no-heading
+
+> Owner, 2026-12-19 — as understood: the id needs no heading.
+
+| | |
+| --- | --- |
+| what | the column holding a record's number (`#801`) has an empty heading cell — the `#` says what it is |
+| for the ear | the heading cell keeps an `aria-label` naming the column |
+| applied | the warehouse's restock list (already so) and the warehouse's custom shipment list. A table drawn before takes it when it is next worked on |
+| pinned by | *…/Custom Shipments/List/Columns*: `Their order` |
+
+## a-from-cell-opens-the-team-and-the-person
+
+> Owner, 2026-12-19 — as understood: beside the id sits *Dari*, the team's name with who made it; and it opens a popover
+> with the team's and the user's detail.
+
+```
+ Dari                       ┌────────────────────────┐
+ Toko Melati    ── click ─▶ │ Tim                    │
+ oleh Eko Prasetyo          │ (TM) Toko Melati [Jual]│
+                            │ Dibuat oleh            │
+                            │ (EP) Eko Prasetyo      │
+                            └────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the cell | the team's name on one line, *oleh {name}* small and muted under it — one context, two lines ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines)) |
+| a click | opens the popover and never the record; a click inside it does not reach the row either |
+| the popover | `TeamItem` and `UserItem` — the cards these are drawn with everywhere; the person's part is left out when the reader is not given one |
+| component | [`FromCell`](../../../frontend/src/components/entity/FromCell.tsx) |
+| applied | the warehouse's custom shipment list. The restock lists' *Dari* is plain text still, and takes it when next worked on |
+| pinned by | *Components/Entity/FromCell*; *…/Custom Shipments/List/Columns*: `Dari opens the team and the person` |
+
+## a-list-product-cell-is-the-restock-lists
+
+> Owner, 2026-12-19 — as understood: the product field is the same as the restock's, its dialog too.
+
+```
+ 2 produk · 6 pcs            one product:   1 produk · 3 pcs
+ SKU-BERAS-5K +1 lainnya                    SKU-BERAS-5K
+ └ opens every line in a dialog
+```
+
+| | |
+| --- | --- |
+| line one | how many products and how many pieces, bold |
+| line two | the first SKU; with more than one, *{SKU} +N lainnya*, dotted — it opens `ProductLinesDialog` with every line |
+| the dialog | each line as a product is drawn everywhere when the reader's team is given (`picturesFor`); priced only for a reader who may see the money |
+| a click | on the trigger never reaches the row |
+| components | `RestockItemsCell` (restock), `CustomShipmentItemsCell` (custom shipments) — a new list writes its own thin cell over `ProductLinesDialog`, mapping its lines |
+| pinned by | *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+## a-product-dialog-names-its-record
+
+> Owner, 2026-12-19 — as understood: the product dialog carries the record's identity too — on the restock lists as well,
+> and for every transaction like it.
+
+```
+ ┌ Produk ───────────────────────────── × ┐
+ │ ┌────────────────────────────────────┐ │
+ │ │ [▣] #802 [Sampel]        [Diambil] │ │   ← the record's identity card
+ │ │     [JNE] Belum ada resi           │ │
+ │ └────────────────────────────────────┘ │
+ │ Nama                            Jumlah │
+ │ …                                      │
+ └────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| why | the dialog covers the row it was opened from, so it has to say whose lines these are |
+| how | `ProductLinesDialog`'s `identity` — the record's own identity card (`RestockIdentityCard`, `CustomShipmentIdentityCard`), over the list |
+| the card | the record's number or resi, its courier, its status — the one already heading that record's action dialogs |
+| applied | both restock lists and the warehouse's custom shipment list |
+| pinned by | *Components/Products/ProductLinesDialog*: `Names its record`; *…/Restock/List/Rows*: `Products dialog — names its restock`; *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+🔄 *(2026-12-21)* **The title names the record; the card is gone** — *Produk Restok #501* — [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record).
+
+## a-tag-cell-offers-a-plus-and-opens-its-editor
+
+> Owner, 2026-12-19 — as understood: an empty tag field shows a + in a circle; the tag column alone goes darker, and a
+> click on it opens the edit dialog — as on the restock list. Said there first
+> ([a-cell-with-a-modal-opens-it-not-the-record](restock_decision.md#a-cell-with-a-modal-opens-it-not-the-record),
+> [the-restock-tag-cell-offers-a-plus-and-darkens](restock_decision.md#the-restock-tag-cell-offers-a-plus-and-darkens));
+> said again on the custom shipment list, so it is every tagged list's.
+
+| | |
+| --- | --- |
+| for whom | whoever may tag the record. A reader who may not (a monitor) gets the chips alone, and the click opens the record |
+| empty | a round grey `+` where the chips would be |
+| under the pointer | that cell alone a step darker than the row (`bg.emphasized`) — it says the click does something else here |
+| a click | opens the same Ubah Tag the row's ⋯ offers (`RowTagsPopup`), never the record |
+| pinned by | *…/Custom Shipments/List/Columns*: `The tag cell opens Ubah Tag`; the restock lists' *TagEdit* stories |
+
+```mermaid
+flowchart LR
+  C["a click on the tag cell"] --> M{"may tag this record"}
+  M -->|"yes"| E["Ubah Tag opens, the record stays shut"]
+  M -->|"no"| R["the record opens, as any cell"]
+```
+
+## a-default-story-pins-no-viewport
+
+> Owner, 2026-12-19 — as understood: a Default story that opens at 1440 by itself keeps turning up, and a new story file
+> must not do it again. Found on the custom shipment accept page, whose file was started from one that pinned 1440.
+
+```ts
+const meta = {
+  title: "Pages/…/Accept",
+  ...WAREHOUSE_META,
+  // no `globals` here — whatever is set here is Default's too
+} satisfies Meta;
+
+export const Default: Story = {};                                  // the canvas's own size
+export const Mobile: Story = { globals: PHONE };                    // every-page-has-a-mobile-story
+export const FitsBesideTheSidebar: Story = { globals: DESKTOP };    // it measures a width, so it names it
+```
+
+| | |
+| --- | --- |
+| Default | no `globals.viewport` — it is drawn at the size the reviewer's canvas has, as the app would be |
+| the file's meta | none either: a viewport there is every story's, Default's first |
+| who sets one | **Mobile**, and a story whose claim is about a width (*fits 1440 beside the open sidebar*) — on the story itself |
+| a new file started from another | read the copied meta and kit spread for `globals` before anything else; a kit's shared meta carries no viewport |
+| the tests | a play that only passes at one width says so by setting it on that story, never by leaning on the meta |
+| today | many page files still set a desktop viewport in their meta — each loses it when its screen is next worked on, not in a sweep |
+| with | [every-page-has-a-mobile-story](#every-page-has-a-mobile-story) |
+
+```mermaid
+flowchart LR
+  S["a page story"] --> Q{"is its claim about a width"}
+  Q -->|"no"| N["no viewport — the canvas's size"]
+  Q -->|"a phone"| M["Mobile sets the phone"]
+  Q -->|"a desktop width"| D["that story sets it, never the meta"]
+```
+
+## a-foot-button-takes-the-tab-bars-place
+
+> Owner, 2026-12-19 — as understood: on the accept pages the Terima button is not at the top but stuck at the bottom; and
+> for any button floating at the bottom, the navigation under it goes.
+
+```
+ before                         now
+ ┌──────────────────────────┐   ┌──────────────────────────┐
+ │ ‹ Terima #902 [Tiba] [▣] │   │ ‹ Terima #902 [Tiba]     │
+ │ …the lines…              │   │ …the lines…              │
+ │                          │   ├──────────────────────────┤
+ ├──────────────────────────┤   │ Diterima 15/15 pcs ✓ Siap│
+ │  ⌂   🛒  (TM)  📦   ☰     │   │ [        ▣ Terima       ]│
+ └──────────────────────────┘   └──────────────────────────┘
+                                 no tab bar while the button is there
+```
+
+| | |
+| --- | --- |
+| the foot | [`PhoneFoot`](../../../frontend/src/components/chrome/PhoneFoot.tsx) — sticks at the bottom of the page's scroll, its ground to the screen's edges, clear of the home indicator |
+| the tab bar | not drawn while a `PhoneFoot` is mounted (`holdPhoneFoot` / `usePhoneFootHeld` in `layouts/shell.ts`, read by `MobileLayout`); it returns when the page leaves |
+| the way out | the page's own back — so ⚠ mine: only a page that HAS a back takes a foot button |
+| what is in it | the page's one act across the screen, and what it waits for over it ([a-save-button-says-what-it-waits-for](#a-save-button-says-what-it-waits-for)) |
+| the header | loses that act: it is the foot's now, never in both places |
+| a desktop | unchanged — the act stays in the header |
+| applied | Terima of a restock, a stock transfer and an incoming custom shipment (one body, `ReceiveBoxView`) |
+| pinned by | *Layouts/Mobile/AppShell*: `A foot button takes the tab bar's place`; *Components/Chrome/PhoneFoot*; the `Mobile` story of the three accept pages and the two label pages |
+| and | Cetak on the label pages of a restock and a stock transfer (one body, `LabelsView`) — how many will print over the button. There the title of several reads *Label* with how many in a grey badge beside it (*3 Restok*), not in the title |
+| ⚠ not applied, asked | the transfers' *Pindai Paket* tab keeps its acts over the tab bar: it is a list with no back, and without the bar there would be no way to leave it |
+
+```mermaid
+flowchart LR
+  P["a phone page mounts PhoneFoot"] --> H["the shell's foot is held"]
+  H --> N["MobileLayout draws no tab bar"]
+  L["the page leaves"] --> R["the hold is let go, the tab bar is back"]
+```
+
+## a-phones-dialog-is-a-drawer
+
+> Owner, 2026-12-19 — as understood: the accept's confirm is a drawer, not a modal; and on a phone we start using drawers.
+
+| | |
+| --- | --- |
+| the rule | where a desktop opens a dialog, a phone opens a drawer from the bottom — its buttons across its width, under the thumb |
+| from now on | every dialog a screen gains or has reworked; a dialog built before takes it when its screen is next worked on |
+| a confirm | `ConfirmDialog sheetOnPhone` — already Tandai Tiba's and Koreksi Jumlah Terima's |
+| a form | Chakra's `Drawer` with `placement="bottom"`, the same body as the desktop's dialog — one body, two frames, never two forms |
+| a field's focus | not given on opening: the phone's keyboard would cover the sheet |
+| applied | the confirm of Terima on the three accept pages |
+| pinned by | *…/Custom Shipments/Accept*: `Mobile`; *…/Custom Shipments/Detail/GoodsMissing*: `Mobile · the dialog` |
+| with | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) — the shell's own panels; this is the same answer for a page's dialogs |
+
+## a-button-says-its-act-and-counts-in-a-circle
+
+> Owner, 2026-12-19 — as understood: every *Tandai … Sudah Diambil* button on the pick lists reads *Sudah Diambil* with
+> the number in a circle; other buttons are written this way from now on.
+
+```
+ before   [ ▣ Tandai 3 Paket Sudah Diambil ]
+ now      [ ▣ Sudah Diambil ③ ]            nothing ticked:  [ ▣ Sudah Diambil ]  (off)
+```
+
+| | |
+| --- | --- |
+| the words | the act alone, as the result it leaves — *Sudah Diambil*, *Selesai Dikemas*, *Selesai Diproses*; no *Tandai*, no count and no noun in the sentence |
+| the count | [`ButtonCount`](../../../frontend/src/components/chrome/ButtonCount.tsx) inside the button, after the words: a circle on the page's ground, the number in the button's tone; nothing at 0 |
+| why | the label stays one short phrase at any count and in both languages — no plural forms, no button that grows with the number |
+| from now on | any button whose act covers a counted set (ticked rows, scanned boxes); one built before takes it when its screen is next worked on |
+| applied | the pick lists' button under the list — orders, stock transfers, custom shipments (one component, `PickSourceList`); and the one-record scan card's button, which has no count |
+| pinned by | *Components/Chrome/ButtonCount*; the three pick lists' stories |
+
+## a-phone-pages-main-act-is-the-big-button-at-the-foot
+
+> Owner, 2026-12-19 — as understood: on a phone's detail page the acts go to the bottom. The main act, or the only one,
+> is the biggest; with two, the other is only its icon; past two the rest go into an ellipsis that opens a drawer. The
+> buttons are on the Produk tab only. A button another tab has (Tag's) is made bigger.
+
+```
+ one            [            ▣ Terima            ]
+ two            [🖨] [         ▣ Terima          ]
+ three or more  [⋯] [         ▣ Terima          ]     ⋯ → a drawer from the bottom, each of the others by name
+```
+
+| | |
+| --- | --- |
+| the main act | the action the list marks `primary`; with none marked, the first. A big button (`md`) across the screen, in the main tone |
+| a second | its icon, the same height, at the big button's left |
+| a third and on | all the others behind one ⋯ — never an icon and a menu of one; the ⋯ opens a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
+| where | the tab the acts belong to — Produk / Barang; the other tabs show none of them |
+| a tab's own button | Tambah Tag, Kelola Tag, Tambah Catatan: the same foot, the same size (`md`), on their own tab |
+| the header | carries no act on a phone ([a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon) stays the rule for a page that keeps its acts in the header: a list) |
+| component | [`FootActions`](../../../frontend/src/components/chrome/FootActions.tsx), over `PhoneFoot` — it takes the list `CompactActions` takes; the action components gain `variant="foot"` |
+| applied | the warehouse's restock page (every status), its stock transfer page, its custom shipment page |
+| pinned by | *Components/Chrome/FootActions* (one, two, three, none); *…/Restock/Detail/PhoneTabs*: `Products · …`; *…/Transfers/Detail*: `Mobile`; *…/Custom Shipments/Detail/Sections*: `Phone · …` |
+| with | [a-foot-button-takes-the-tab-bars-place](#a-foot-button-takes-the-tab-bars-place), [a-phone-detail-page-has-no-tab-bar](#a-phone-detail-page-has-no-tab-bar) |
+
+```mermaid
+flowchart LR
+  A["the page's acts on a phone"] --> N{"how many"}
+  N -->|"one"| B["the big button"]
+  N -->|"two"| C["an icon, and the big button"]
+  N -->|"more"| D["⋯ opening a drawer, and the big button"]
+```
+
+## a-phone-detail-page-has-no-tab-bar
+
+> Owner, 2026-12-19 — as understood: so those three detail pages have no bottom navigation.
+
+| | |
+| --- | --- |
+| what | on a phone, a detail page whose acts are at the foot draws no tab bar — on every tab, the ones with no button too, so the bar does not come and go as tabs are switched |
+| how | the page holds the foot itself — `useHoldsPhoneFoot(isMobile)` (`layouts/shell.ts`) |
+| the way out | the title row's back |
+| applied | the warehouse's restock, stock transfer and custom shipment pages |
+
+## a-phone-titles-badges-sit-beside-it
+
+> Owner, 2026-12-19 — as understood: because the acts moved to the bottom, chips and badges — while there are one or two
+> and the place still has room, like the status — may move beside the title.
+
+```
+ before   ‹ Paket #801              [▣][⊠]        now   ‹ Paket #801 [Diminta] [Sampel]
+            [Diminta] [Sampel]
+```
+
+| | |
+| --- | --- |
+| one or two badges | beside the title, on its row; they wrap under it by themselves when the title is long (a resi) |
+| three or more | on a line of their own under the title, as before |
+| applied | the restock page (status, and *kurang* when there is one), the custom shipment page (status, kind); the transfer page while it has only status and direction — with *kurang* or *rusak* too they go under |
+| pinned by | *…/Restock/Detail*: `Mobile`; *…/Custom Shipments/Detail/Sections*: `Phone · the acts at the foot` |
+| 🔄 replaces, on these pages | the phone's badges under the resi ([the-phones-restock-badges-sit-under-the-resi](restock_decision.md#the-phones-restock-badges-sit-under-the-resi)) — that was decided while the acts were still in the row |
+
+## a-single-note-is-a-grey-alert-over-the-lines
+
+> Owner, 2026-12-19 — as understood: on the transfer and custom shipment pages, a note that cannot be added to — there is
+> only one — needs no tab of its own on a phone; it goes on the Produk / Barang tab, the summary over it and the products
+> under it, as a grey alert with the note icon at its top.
+
+```
+ [Produk 2] [Jumlah 5 pcs] [Rak diambil 3]
+ ┌──────────────────────────────────────┐
+ │ 🗒 Catatan dari tim                   │
+ │   Tolong bungkus bubble wrap dua kali │
+ └──────────────────────────────────────┘
+ …the lines…
+```
+
+| | |
+| --- | --- |
+| which notes | one note, written once by the other side, that this page cannot add to. A list of notes that grows (the restock's) keeps its tab and its Tambah Catatan |
+| on a phone | no Catatan tab; [`NoteAlert`](../../../frontend/src/components/feedback/NoteAlert.tsx) on the products tab, between the summary cards and the lines. No note, nothing drawn |
+| the alert | grey (`bg.muted`), the note icon at the top, whose note it is as the title, the note whole under it |
+| a desktop | unchanged: Catatan is a section of its own |
+| applied | the warehouse's stock transfer page and its custom shipment page |
+| pinned by | *Components/Feedback/NoteAlert*; *…/Transfers/Detail/Note*; *…/Custom Shipments/Detail/Sections*: `Phone · four tabs, the note over the lines` |
+
+## every-history-is-drawn-as-the-restocks
+
+> Owner, 2026-12-19 — as understood: make the custom shipment's history like the restock's and the transfer's, and note
+> that a history takes this format from now on.
+
+```
+ ⊕ 16 Desember 2026 11:11  👤 Ani Rahayu
+ │ Dibuat [Diminta]
+ ⊠ 17 Desember 2026 09:02  👤 Budi Santoso
+ │ Barang tidak ketemu [Diminta]
+ │ Kopi Arabika ×1 · rak A-01-1           ← small, quiet
+ ◷ Menunggu gudang mengambil              ← the step not taken yet, quiet
+```
+
+| | |
+| --- | --- |
+| which | every Riwayat — a record's steps, oldest first. A new one is built this way from the start |
+| a step's icon | in its disc at the left, at the MIDDLE of its step; the line runs from icon to icon, none above the first or under the last (`CENTRED`, `LAST_GAP`, `StepLines` — today exported by `RestockTimeline`) |
+| its first line | the date and who did it — `TimelineHead`, by the timeline's own width ([a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person)). Never a person card beside the step, never the date at its foot |
+| its second line | what was done, and its status: a move as *[from] → [to]*, anything else as the one status it was in |
+| under it | why, or what changed — small and quiet. What already happened only: no line telling the reader what to do next, it goes stale once the record moves on |
+| the last row | the step not taken yet, quiet, with a clock — while it can still happen |
+| the card | one: inside a section that is already a card the steps are bare (`bare`) |
+| built | the restock's, the stock transfer's, the custom shipment's (both sides' pages share it) |
+| pinned by | *…/Custom Shipments/Detail/GoodsMissing*: `The warehouse reads the note`; *Features/WarehouseTransfer/TransferTimeline* and *…/Restock/Detail/Timeline* |
+| not yet | an order's Riwayat (`TimelinePanel`) and a payment's (`PaymentDetailDialog`) — when their screen is next reworked |
+
+```mermaid
+flowchart TB
+  H["the date, then who did it"] --> W["what was done, with its status badges"]
+  W --> Y["why or what changed — small, quiet"]
+  Y --> N{"can a next step still happen"}
+  N -->|"yes"| A["one quiet row with a clock"]
+  N -->|"no"| E["the trail ends on its last step"]
+```
+
+🔄 *(2026-12-21)* **Newest first by default** — *oldest first* in the table above is one of two orders now, picked by a toggle ([a-timeline-reads-newest-first](#a-timeline-reads-newest-first)).
+
+## a-phones-selectable-card-is-tapped-to-pick-and-held-to-open
+
+> Owner, 2026-12-21 — as understood: on a phone, a card that can be picked for the list's bulk act is picked by a TAP;
+> HOLDING it opens its record.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Plain
+  Plain --> Picked: a tap, and it can be picked
+  Plain --> Plain: a tap, and it cannot be — a toast says which can
+  Picked --> Plain: a tap
+  Plain --> Record: held
+  Picked --> Record: held
+  Record: the record's page, where its acts are
+  Picked: pale rose, a rose edge, counted in the bulk card
+```
+
+| | |
+| --- | --- |
+| a tap | picks the card for the bulk card over the list, or lets it go; one that cannot be picked says why in a toast and opens nothing |
+| a hold | opens the record, picked or not (`lib/useHold`) |
+| the hint | over the cards: *Ketuk kartu untuk memilih, tahan untuk membuka*; the bulk card's own line says *Ketuk …* where it said *Tahan …* |
+| a card nothing is picked on | unchanged: a tap opens it. The selling restock list's card is one — its hold opens its acts ([a-phone-restock-card-opens-its-acts-when-held](restock_decision.md#a-phone-restock-card-opens-its-acts-when-held)) |
+| applied | the warehouse's restock list (`RestockPhoneBlock`), its stock transfers' Keluar and Masuk (`WarehouseTransferBlock`), its custom shipments (`ParcelPhoneBlock`, `CustomShipmentBlock`), the selling team's transfers (`SellingTransferBlock`) |
+| 🔄 replaces | the hold that picked — [the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select) and [a-held-card-is-selected](warehouse_transfer_decision.md#a-held-card-is-selected) |
+| pinned by | *…/Restock/List/Print*: `Phone — tap a card to select it`, `Phone — a hold opens, a drift selects nothing`; *…/Transfers/List/Phone*: `Tapped, a card is selected`, `A hold opens the transfer`; *…/Custom Shipments/List/Phone*: `A hold opens it` |
+
+## a-timeline-reads-newest-first
+
+> Owner, 2026-12-21 — as understood: the resolutions, the notes and the history — every timeline on a detail page — have a
+> date sort, newest first by default. On a desktop it sits at the right of the title; on a phone over the card, under the
+> tabs, as a full-width segmented control. It applies to every detail page like these.
+
+```
+desktop   Riwayat                                   [⇣ Terbaru]     ← one button naming the order shown; a tap turns it
+phone     [Produk] [Pembayaran] … [Riwayat]
+          ┌───────────────────┬───────────────────┐
+          │ ⇣ Terbaru         │   ⇡ Terlama       │                  ← both, across the width, over the tab's card
+          └───────────────────┴───────────────────┘
+```
+
+| | |
+| --- | --- |
+| the default | the newest first, on every opening — the order is not remembered |
+| the control | [`DateSortToggle`](../../../frontend/src/components/chrome/DateSortToggle.tsx): a desktop's one ghost button saying the order shown; a phone's `SegmentGroup`, the two orders side by side |
+| where it sits | at the right end of the section's title — or of the card's title, on a timeline that is its own card; on a phone under the tabs, over the tab's card |
+| which | a restock's Resolusi (only once it holds two or more), Catatan and Riwayat, both sides' pages; a stock transfer's and a custom shipment's Riwayat |
+| the step not taken yet | stays with the newest: on top when the newest is, at the foot when the oldest is |
+| a restock page's notes | the add box stays under the notes in either order; the pages are still the server's, newest first, each page drawn in the order picked |
+| 🔄 changes | *oldest first* in [every-history-is-drawn-as-the-restocks](#every-history-is-drawn-as-the-restocks), and the chat order of [the-restock-pages-notes-read-like-a-chat](restock_decision.md#the-restock-pages-notes-read-like-a-chat) — now one choice of two |
+| pinned by | *Components/Chrome/DateSortToggle*; *…/Restock/Detail/Timeline*: `Newest first, turned over`; *…/Restock/Detail/Resolutions*: `Problem restock — its resolutions`; *Pages/Warehouse/…/Restock/Detail/Notes* |
+
+```mermaid
+flowchart LR
+  O["the steps, oldest first"] --> T{"the toggle"}
+  T -->|"Terbaru (default)"| N["drawn newest on top"]
+  T -->|"Terlama"| L["drawn oldest on top"]
+```
+
+## a-timelines-transaction-is-an-identity-card-under-its-note
+
+> Owner, 2026-12-21 — as understood: when a timeline step moved something — money, a parcel — it shows as an identity card
+> under the step's description, still inside the grey area. A card that links somewhere opens it on a click anywhere on it,
+> and lifts under the pointer; its pieces, its courier and its resi are badges, the resi copyable; the courier's logo is
+> the card's image.
+
+```
+● 21 Desember 2026 10:12  👤 Ani Rahayu
+┌ [Refund] ─────────────────────────────────┐     ← the step's grey card
+│ Supplier transfer untuk 1 karung           │     ← its note
+│ ┌────────────────────────────────────────┐ │
+│ │ [🏦] BCA Operasional         Rp 65.000 │ │     ← white, the account as its identity
+│ │      [BCA] •••7890                     │ │
+│ └────────────────────────────────────────┘ │
+└────────────────────────────────────────────┘
+┌ [Kirim Ulang] ───────────────────────────────┐
+│ ┌──────────────────────────────────────────┐ │
+│ │ [JNE] Kirim Ulang #901 [Dalam Perjalanan] › │  ← the whole card opens the parcel, lifts on hover
+│ │       [2 pcs] [JNE] [JNE0123… ⧉]          │ │  ← badges; the resi copies, opening nothing
+│ └──────────────────────────────────────────┘ │
+└──────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| which | a refund — the account ([`AccountCard`](../../../frontend/src/features/financialAccount/AccountCard.tsx)) and the amount; a return — its outbound parcel; a reshipping — its inbound parcel |
+| where | under the note, inside the step's grey card, white on it |
+| a card that opens something | a click or Enter anywhere on it, the hand, a chevron at its end, and it lifts under the pointer (`LIFTS`) — its ground stays white |
+| its image | the courier's logo in the tile, else the kind's icon |
+| its facts | badges: the pieces, the courier, the resi (copyable — its click is its own) |
+| a reader who may not see the money | a warehouse: a refund draws no card |
+| applied | a restock's Resolusi, and the same rows in its Riwayat (`ResolutionTransaction`, `SettlementStep`) |
+| pinned by | *…/Restock/Detail/Resolutions*: `Problem restock — its resolutions` |
+
+## a-detail-shows-its-references-as-pills
+
+> Owner, 2026-12-21 — as understood: on a desktop the heading is the record's number, its order id and resi are copy
+> pills in a secondary colour — not inside the heading but under it, over the products; on a phone the pills are bigger;
+> then: the pills are outlined only.
+
+```
+←  Restok #1001  [Dalam Perjalanan]                               [✎ Ubah] …
+(🧾 INV/2026/10/1001 ⧉) (▥ JNE0123456789 ⧉)          ← outlined pills, purple and cyan
+┌ Produk ──────────────────────────────────────────────┐
+```
+
+| | |
+| --- | --- |
+| a pill | [`CopyPill`](../../../frontend/src/components/chrome/CopyPill.tsx): its icon (its tooltip names it), the value, a click copies; the border and the words in its tone, no ground |
+| the pair | `ReferencePills`: the order id purple, the resi cyan — each only when there is one, nothing when neither |
+| where | under the title row, never inside the heading; over the first section |
+| a phone | a size up (36px) |
+| applied | both restock pages, both custom shipment pages, both stock transfer pages |
+| pinned by | *Components/Chrome/CopyPill*; *…/Restock/Detail/Header*: `Led by its number` |
+
+## a-product-dialog-is-titled-by-its-record
+
+> Owner, 2026-12-21 — as understood: the product dialog says which record it is in its title, *Produk Restok #501*, rather
+> than carrying the record's card.
+
+```
+┌ Produk Restok #501 ─────────────────────── × ┐
+│ [▤ 3 produk] [▦ 40 pcs]                      │   ← how much, two badges
+│ [▣] Kopi Arabika 250g                     24 │
+│     SKU-KOPI-250 ⧉                           │
+└──────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the title | *Produk Restok #501*, *Produk Transfer #601*, *Produk Paket #802* — `ProductLinesDialog`'s `title` |
+| how much | two badges under it, the products and the pieces, each its icon |
+| 🔄 replaces | the identity card in [a-product-dialog-names-its-record](#a-product-dialog-names-its-record) |
+| applied | both restock lists, both stock transfer lists, the warehouse's custom shipment list |
+| pinned by | *Components/Products/ProductLinesDialog*: `Titled by its record`; *…/Restock/List/Rows*: the products dialog's title; *…/Custom Shipments/List/Columns*: `Produk opens its dialog` |
+
+## a-phone-subtitle-is-one-short-line
+
+> Owner, 2026-12-21 — as understood: on a phone the line under a page's title is one line.
+
+| | |
+| --- | --- |
+| how | a shorter sentence of its own (`…Short` in the catalogue), not the desktop's cut with an ellipsis; still truncated if a narrow phone cannot hold it |
+| applied | the selling restock list, the warehouse's custom shipment list, the reshipping form |

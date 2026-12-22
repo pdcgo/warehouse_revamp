@@ -48,6 +48,14 @@ service SettlementAnalyticService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The order-create deductions posted over a window — what the marketplaces named, at the orders' placement, that they
+  // will keep — as one figure: the financial report's Biaya marketplace takes it (#504). Neither metric serves it: they
+  // are part of the estimate, never money that moved (the-create-deductions-are-sourced-order-create-deduction).
+  rpc SettlementDeductionTotal(SettlementDeductionTotalRequest) returns (SettlementDeductionTotalResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Both metrics have the same shape:
@@ -118,11 +126,14 @@ message SettlementMetric {
     (warehouse.analytic_base.v1.metric_sort) = {
       can_sort: true
       rank_min_sample: 1000000
+      rank_sample_field: "sales"
     },
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
   ];
   // THE POSITION at the period's END, as a positive number: −close_balance — what buyers paid, less everything the
-  // platform moved, withdrawals included (#the-report-headline-is-position-to-date). A balance: it adds up across keys,
+  // platform moved, withdrawals included, and less the deductions it named at the order's placement (the estimate's
+  // own rows, the-create-deductions-are-sourced-order-create-deduction) (#the-report-headline-is-position-to-date). A
+  // balance: it adds up across keys,
   // never across periods (a-position-is-its-own-stat-type). Never "outstanding" — nobody is going to collect it.
   double position_to_date = 6 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
@@ -144,7 +155,9 @@ message SettlementMetricByDay {
 // moved toward us is positive, a fee it kept is negative. Σ of these ten IS `received`, by construction.
 //
 // Not here: the sale (`initial_total`, `initial_total_cancel`) and `withdrawal` — they are Settlement's `sales` and
-// `withdrawn` — nor the running balance, which is its `position_to_date`.
+// `withdrawn` — nor the running balance, which is its `position_to_date`. Nor the order's create deductions
+// (`deduction`, *Potongan*): they are part of the estimate, kept before the payout — so they stay in `gap` and the take
+// rate, while the position nets them (the-create-deductions-are-sourced-order-create-deduction).
 message SettlementTypeMetric {
   option (warehouse.analytic_base.v1.metric) = {
     metric_id: "metrics/settlement/types"
@@ -404,4 +417,56 @@ message SettlementPersonListResponse {
   // User ids, in the sort's order.
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
+}
+
+// ── The order-create deductions over a window (#504) ─────────────────────────────────────────────────────────────
+//
+// Each deduction a marketplace names in an order's breakdown is posted at the placement as its own `deduction` row
+// (source `order_create_deduction`) and reversed by an opposite row on the order's cancel
+// (the-create-deductions-are-sourced-order-create-deduction). The metrics leave them out — `received` is money that
+// moved, and a deduction is part of the estimate — so the financial report's Biaya marketplace reads them here, from
+// the same folded report its Penjualan (`metrics/settlement` `sales`) reads:
+//
+//   the rows     the team's `deduction` column of `shop_settlement_daily_reports` — every log row is folded into it
+//   the day      `posted_on` (posted-on-buckets-the-report), as `sales` counts the order's Estimasi: the placement's day
+//                for a deduction, the cancel's day for its opposite — so a cancel takes the deductions back on the day
+//                it takes the sale back
+//   a cancel     its opposite rows NET the placement's: an order placed and cancelled inside the window reads 0
+//   no breakdown an order without one posted no deduction: it adds nothing
+//
+// The team's own rows only: the root team holds no order, so it reads 0 for itself. ⚠ A figure of the fold — it lags its
+// post by the broker's delivery, exactly as `sales` does, so the two always agree.
+//
+// Not paginated and not span-capped: one number — the read is bounded by the team's own report rows (one per shop and
+// day), not by the window.
+message SettlementDeductionTotalRequest {
+  // MetricData's readers — whoever reads the settlement metrics.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  // The caller's scope — and whose rows are read: never another team's.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE WINDOW, inclusive at both ends, as YYYY-MM-DD Jakarta days (`posted_on`). Both required; a `to` before `from` is
+  // refused.
+  string from = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+  string to = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message SettlementDeductionTotalResponse {
+  // Σ the window's create deductions in the MARKETPLACE's own sign, as OrderSettlement.deduction_total keeps them —
+  // *Biaya Platform* −8.000, *Biaya Layanan* −6.000 and *Voucher & Subsidi* +2.000 sum to −12.000: what the marketplace
+  // keeps is NEGATIVE, as a fee it kept is in SettlementTypeMetric. The inverse of their log rows. A cancel posted in the
+  // window brings its order's share back toward 0; 0 with none posted.
+  double deduction_total = 1;
 }

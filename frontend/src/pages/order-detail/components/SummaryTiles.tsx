@@ -28,13 +28,19 @@ import { CopyText } from "../../../components/chrome/CopyText";
 // order is the one somebody must not read past; the other three are facts, and painting them would make
 // the one that matters just another coloured box.
 export function SummaryTiles({
-  platformTotal,
+  sale,
+  buyerPaid,
   productCost,
   fees,
   itemCount,
 }: {
-  /** A double frozen exact at placement (selling 00041). 0 = not recorded. */
-  platformTotal: number;
+  /**
+   * The order's Harga jual — `orderSale(order)`: the marketplace's subtotal when the order carries its breakdown, else
+   * what the buyer paid. A double frozen exact at placement (selling 00041). 0 = not recorded.
+   */
+  sale: number;
+  /** What the buyer paid — `orderBuyerPaid(order)`, only for an order carrying its breakdown; `undefined` = today's tile. */
+  buyerPaid?: number;
   /** Σ line cost; 0 when any line's cost is unknown — the tiles then refuse, like the panel. */
   productCost: number;
   /** The frozen warehouse fee, or `null` when never priced — the totals then refuse. */
@@ -44,14 +50,20 @@ export function SummaryTiles({
   const { t } = useTranslation();
 
   const spend = orderSpend(productCost, fees ?? 0, productCost > 0 && fees !== null);
-  const margin = orderMargin(platformTotal, spend);
-  const pct = formatMarginPct(orderMarginPct(platformTotal, spend));
+  const margin = orderMargin(sale, spend);
+  const pct = formatMarginPct(orderMarginPct(sale, spend));
   const tone = margin === null ? undefined : margin < 0 ? "error" : "success";
 
   return (
     <SimpleGrid minChildWidth="10rem" gap="card" data-testid="summary-tiles">
       <Tile label={t("orderDetail.money.platformTotal")} testId="tile-mp">
-        {platformTotal > 0 ? <Amount value={platformTotal} /> : "—"}
+        {sale > 0 ? <Amount value={sale} /> : "—"}
+        {/* What the buyer paid, a smaller muted line under the Harga jual of an order carrying its breakdown (#498). */}
+        {buyerPaid !== undefined && (
+          <Text fontSize="xs" fontWeight="normal" color="fg.muted" whiteSpace="normal" data-testid="tile-buyer-paid">
+            {t("orders.buyerPaidLine", { amount: formatRupiah(buyerPaid).replace(/\s/g, "\u00a0") })}
+          </Text>
+        )}
       </Tile>
 
       {/* Built on the order's own frozen fee — and refusing when there is none, rather than printing the goods

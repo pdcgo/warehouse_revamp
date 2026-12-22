@@ -27,7 +27,7 @@ the prototype these screens grew from was accepted
 | [the-accounts-pager-grows-with-the-pages-opened](#the-accounts-pager-grows-with-the-pages-opened) | the accounts list's pager needs no total: every page opened keeps its number until the screen is left (`GrowingPager`) |
 | [reconcile-reads-cocokkan-saldo](#reconcile-reads-cocokkan-saldo) | the action is **Cocokkan Saldo**; *rekonsiliasi* is its dialog's description |
 | [capital-reads-setor-tarik-modal](#capital-reads-setor-tarik-modal) | the action is **Setor / Tarik Modal**, its choice *Setor modal* · *Tarik modal* |
-| [a-dialog-choice-is-a-radio-pill](#a-dialog-choice-is-a-radio-pill) | a dialog's either/or is radio pills (`RadioPills`), not a segmented switch |
+| [a-dialog-choice-is-a-radio-pill](#a-dialog-choice-is-a-radio-pill) | a dialog's either/or is radio pills (`RadioPills`), not a segmented switch — 🔄 2026-12-16: except Tandai Tiba's COD choice, two cards ([the-tandai-tiba-cod-choice-is-two-cards](restock_decision.md#the-tandai-tiba-cod-choice-is-two-cards)) |
 | [superseded-operational-asks-before-it-changes](#superseded-operational-asks-before-it-changes) | ⛔ reversed — see [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) · marking or unmarking operational confirms first, saying what it changes |
 | [an-account-note-is-a-textarea](#an-account-note-is-a-textarea) | every note in the account dialogs is a three-row textarea, and every field carries a placeholder |
 | [lainnya-is-offered-with-a-warning](#lainnya-is-offered-with-a-warning) | provider **Lainnya** is in the picker, marked unimplemented, with a warning once picked |
@@ -62,6 +62,7 @@ the prototype these screens grew from was accepted
 | [the-archive-and-lainnya-are-served](#the-archive-and-lainnya-are-served) | the server lists and counts the archived alone, and opens type Lainnya — both pending marks and the Lainnya warning are gone; the domain's `pending.ts` is deleted |
 | [the-rincian-close-is-left-aligned](#the-rincian-close-is-left-aligned) | in Saldo per Penyedia dan Akun the **Saldo akhir** column — heading and figures — is left-aligned; the other two stay right |
 | [the-rincian-says-rp-once](#the-rincian-says-rp-once) | Saldo per Penyedia dan Akun's figures carry no *Rp*; **Nilai dalam Rupiah (Rp)** says it once, bold, at the right of the card's title |
+| [the-expenses-list-takes-the-list-shape](#the-expenses-list-takes-the-list-shape) | Biaya takes the list shape — cards, filter bar with the date range, table, growing pager; filters and Excel drawn for the look — a mock first (owner A, 2026-12-15) |
 
 ## the-accounts-subtitle-sits-under-the-title
 
@@ -498,6 +499,8 @@ Jenis    ( ◉ Rekening bank )  ( ○ Dompet )  ( ○ Kas )
 | the control | `RadioPills` (`components/inputs/`) — rounded pills, each with its radio mark and label, sized to its words, the chosen one rose (`radioCard` in theme.ts) |
 | where | Setor / Tarik Modal's direction · New Account's and Tentukan Rekening's type · Tentukan Rekening's *isi data* / *pindahkan* |
 | was | Chakra's `SegmentGroup` — a segmented switch, which reads as a view toggle, not a field to answer |
+
+🔄 *(2026-12-16, owner)* An exception: Tandai Tiba's COD choice is two cards, each an icon over its label, from the owner's mock — [the-tandai-tiba-cod-choice-is-two-cards](restock_decision.md#the-tandai-tiba-cod-choice-is-two-cards). Every other dialog keeps the pills.
 
 ## superseded-operational-asks-before-it-changes
 
@@ -1187,3 +1190,43 @@ Total                  11.300.000         +5.143.500   16.443.500
 | unchanged | **Mutasi per Jenis** keeps *Rp* on its figures — it was not asked; if it should match, it is the same note and the same `bare` |
 | the code | `formatRupiahBare` (lib/money), `BalanceText bare`, `SignedAmount bare` — the shared formatters with the *Rp* left off, not a second formatting |
 | pinned by | the `WhereTheMoneyIs`, `MobileRincian` and `MobileRincianShowsTheOpening` stories |
+
+---
+
+## the-expenses-list-takes-the-list-shape
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-15): *"lets discuss about expense page"* — shown Biaya (`/expenses`) as built (a month picker in the header, its own month card, one kind filter, the old pager) — then **"lets refine the list page"**. Told that four of his list rules already apply (the card strip, stats then filters then table, the shared filter bar in the address, the growing pager) and asked *"Question 1 of 3: the period. A (recommended): the order list's date range picker, inside the filter bar, opening on this month … B: keep a month picker, moved into the filter bar … C: leave the period as it is"*, he answered **"A"** — then, before questions 2 (the filters) and 3 (Excel): **"show me the mock first"**.
+
+It reverses, for Biaya, the month card of [the-expense-types-prototype-is-accepted](../../business/financial_account/context_decision.md#the-expense-types-prototype-is-accepted) and the phone's *compact totals card* and *month and kind side by side* of [the-expenses-phone-layout-is-accepted](../../business/financial_account/context_decision.md#the-expenses-phone-layout-is-accepted); the figures themselves (Biaya · Uang masuk · Modal · the total, each group) stay.
+
+**The verdict.** Biaya takes the shape of the other lists — **cards, then the filter bar, then the table** — with the order list's **date range** as its period. A **mock** (Storybook) first, for his look; questions 2 and 3 are drawn as defaults and answered at the look.
+
+```
+Biaya                                                        [+ Catat Biaya]
+[ Total ] [ Biaya ] [ Uang masuk ] [ Modal ] [ Iklan ] [ Gaji ] [ Operasional ] [ Lainnya ]
+[ 1 Des – 15 Des ⌄ ] [ Jenis ⌄ ] [ Dibayar dari ⌄ ] [ Toko ⌄ ] [ 🔍 cari catatan ]   Hapus filter   [⤓ Excel]
+Tanggal · Jenis · Dibayar dari · Catatan · Dicatat oleh · Jumlah · ⋯
+                                                     [‹] [1] [2] [›]
+```
+
+| point | rule |
+| --- | --- |
+| the period | owner A: the order list's `DateRangePicker` in the filter bar ([a-date-range-filter-is-the-order-lists-picker](context_decision.md#a-date-range-filter-is-the-order-lists-picker)), opening on **this month**; `from` / `to` in the address. ⚠ my spec: an old `?month=` link opens that month; the server already takes `ExpenseListFilter.from` / `to` |
+| the cards | his rule [a-list-summary-is-the-order-lists-card-strip](context_decision.md#a-list-summary-is-the-order-lists-card-strip). ⚠ my spec: **Total · Biaya · Uang masuk · Modal**, then one card per group this team may use (a selling team Iklan · Gaji · Operasional · Lainnya; a warehouse and the root team no Iklan) — each the range's figure from the server's `ExpenseTotals`, a group's *tanpa jenis* part as its quiet line; a group card's click filters the list by that group, lit while chosen, a second click clears it |
+| the order | his rule (the drafts list, 2026-12-12): cards, then the filter bar, then the table; **Catat Biaya** stays in the header |
+| the filters | ⚠ my spec — question 2, drawn for the look: the shared `FilterBar` — the period, **Jenis** (a group or one type, as today), **Dibayar dari** (the paying account), **Toko** (a selling team's; only Iklan names one), a **search over the note**; each in the address, each clears from its own ×, a change back to page 1. The account and the note search are new to `ExpenseListFilter` (built live, not in the mock) |
+| Excel | ⚠ my spec — question 3, drawn for the look: **⤓ Excel** at the filter bar's end — every row the filters select, every page read by the browser ([a-report-export-is-the-whole-view-as-a-file](context_decision.md#a-report-export-is-the-whole-view-as-a-file)): the table's columns, amounts as numbers, the corrections as their own rows |
+| the table | unchanged — columns, *now Rp …*, adjustment rows, ⋯ Adjust · Batalkan |
+| the pager | his rule [every-list-pages-with-the-growing-pager](context_decision.md#every-list-pages-with-the-growing-pager) |
+| a phone | ⚠ my spec: the strip as the order list's phone strip; the filters from the sheet ([a-phone-filters-from-a-sheet](context_decision.md#a-phone-filters-from-a-sheet)); each expense still a block; the **+** icon stays |
+| the gate | owner: *"show me the mock first"* — Storybook, made-up data, then his look |
+
+*(Not asked — the build's defaults: every ⚠ row above. The owner may change any of them at the mock's look.)*
+
+⛔ **Not built — backlog #460** (card t_cf523b88): the mock first.
+
+🔄 *(2026-12-15, at the mock — `accepts/460/`)* **Two of my ⚠ defaults broke the owner's own rules; corrected to them, not asked.** (1) **The cards are read-only** (picture 12): *"A CARD IS NOT A CONTROL (owner). It does not navigate, filter or select"* (`SummaryCard`; [a-breakdown-opens-from-rincian](context_decision.md#a-breakdown-opens-from-rincian)) — Jenis is the one door to a group; the "a group card filters" default is withdrawn. (2) **The export sits in the header beside Catat Biaya** (picture 11): his *"export masuk action di atas"* (2026-12-02, [warehouse_order_list_decision.md](warehouse_order_list_decision.md)) — the order lists and Restok have it there; ⚠ worded **Ekspor**, as they are. The rest is shown for his accept.
+
+🔄 *(2026-12-15)* **The mock is accepted — owner *"A"*, as recommended**, to *"Accept the mock with those two fixes and build it live? A (recommended): yes, and on a phone the cards sit behind a 📊 button beside Filter, closed by default, as on the order list and Restok. The phone opens on the list. B: yes, exactly as drawn. The phone shows the cards first. C: change something else first."* So: the pictures in `accepts/460/` and its README's *As drawn* rows are the spec, with the cards read-only (picture 12) and **Ekspor** in the header (picture 11); on a phone the strip is shut behind **📊** beside Filter ([a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row), [the-statistics-are-shut-and-read-when-opened](order_list_decision.md#the-statistics-are-shut-and-read-when-opened)) — shut on every visit, page state only. Questions 2 and 3 are answered by the accept: the filters and the export as drawn. Backlog #460 builds it live.
+
+✅ *(2026-12-15, backlog #460 L — built, e2e pending)* **Built live.** The page IS the list shape (`frontend/src/pages/expenses/` — the prototype's `listShape` prop and the old month body are gone): the header Biaya · the team · **Ekspor** · **+ Catat Biaya**; the read-only strip (Total · Biaya · Uang masuk · Modal, then each group — `components/ExpenseStrip.tsx`); the filter bar (the search filling it · the period · Jenis · Dibayar dari · Toko · Reset) in the address (`?range=`, `kind`, `type`, `account`, `shop`, `q`; an old `?month=` link opens that month and is dropped once a period is picked); today's table; the growing pager. The server: `ExpenseListFilter.finance_account_id` and `search` (an expense and its corrections match together), `ExpenseList.totals` over every filter but Jenis (`stripTotals`; ExpenseDaily's footer still follows its kind), `skip_totals`; expense migration 00010, a pure index on (team, the row's expense) — an all-time search 583 → 145 ms at 548 000 rows, the writers within noise ([a-pure-index-is-added-without-asking](../architecture/context_decision.md#a-pure-index-is-added-without-asking)). A phone: the strip shut behind 📊 beside Filter, read only once opened (`skip_totals` while shut). Ekspor: every page read by the browser, every row's names, `biaya-<from>-<to>.xlsx`. ⚠ my spec, two points: (1) each group card with types carries **Rincian ›** ([a-breakdown-opens-from-rincian](context_decision.md#a-breakdown-opens-from-rincian)), opening its types' figures and its *Tanpa jenis* part — the accepted strip dropped the month card's type lines (README row 3) and the cards ignore Jenis (row 5), so without it acceptance `financial_account/expense.md` given 56 (*each type's total shown*) had no figure on screen; (2) **Dibayar dari offers archived accounts too**, marked *Arsip* (README row 11 — `FinancialAccountSelect` `includeArchived`; every form's Paid from still offers the active ones only).

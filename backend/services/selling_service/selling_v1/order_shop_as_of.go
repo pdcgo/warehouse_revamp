@@ -226,7 +226,9 @@ func shopMoveRows(
 		)
 	}
 
-	figures := selling_service_models.OrderMetricColumns{OrderCount: 1, Total: order.TotalCost, MpTotal: order.PlatformTotal}
+	// The order's figures as the fold added them: its `total_cost` and its sale, its Harga jual (Order.Sale —
+	// harga-jual-is-the-subtotal-when-the-order-has-its-deductions).
+	figures := selling_service_models.OrderMetricColumns{OrderCount: 1, Total: order.TotalCost, MpTotal: order.Sale()}
 
 	// The placement is always counted: a fix needs an order.
 	add(reportCreated, 1, figures)
@@ -236,7 +238,7 @@ func shopMoveRows(
 	add(reportLostCreated, float64(counts.LostCreated), figures)
 
 	for _, move := range orderMoveCounts {
-		add(move.report, float64(counts.ofMove(move.report)), moveFigures(move.report, order.TotalCost, order.PlatformTotal))
+		add(move.report, float64(counts.ofMove(move.report)), moveFigures(move.report, order.TotalCost, order.Sale()))
 	}
 
 	if order.WarehouseFee != nil {

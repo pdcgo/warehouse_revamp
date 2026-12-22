@@ -8,13 +8,12 @@ import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams } from "../../features/teams/queries";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { type ProductLockPick, type ProductSortKey, useProductStats } from "../../features/products/queries";
 import { WarehouseStockList } from "../../features/inventory/WarehouseStockList";
 import { useIsMobile } from "../../layouts/shell";
-import { useDebounced } from "../../lib/useDebounced";
 import { idCodec, nullableCodec, oneOfCodec, optionalCodec, sortCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { ProductStats } from "./components/ProductStats";
@@ -60,12 +59,15 @@ export function ProductsPage({ archived = false }: { archived?: boolean }) {
 // building — any team's, archived ones labelled, at 0 too — with its owner, its units on hand and its Adjust and Move,
 // searched by name or code on the server (WarehouseStockList, the-stock-screen-lists-what-the-warehouse-has-held). A row
 // opens the warehouse product page. No picker — it is the warehouse's own building — and none of the seller's columns:
-// Cross markup, Lock, the cost range and the catalogue's figures are the owning team's, not the warehouse's.
+// Cross markup, Lock, the cost range and the catalogue's figures are the owning team's, not the warehouse's. Since #446
+// it takes the selling list's shape (the-warehouse-product-pages-take-the-selling-shape): the summary cards, the owner
+// filter, the product as one cell with its picture, its stock value and its last count.
 //
-//   Products [Gudang Pusat]
+//   Products [Gudang Pusat]                                                   [🖨 Reprint codes (2)]
 //   Every product this warehouse holds or has held — any team's, at 0 too.
-//   [⌕ Search products by product code or name                ×]
-//   Product code   · Product                     · Owner          · On hand · Actions
+//   [Products 16] [On hand 196 pcs] [Stock value Rp 2.178.000]
+//   [⌕ Search products by product code or name               ] [All owners ⌄] [All tags ⌄] [↺ Reset]
+//   Product · Tags · Owner · On hand · Stock value · Last counted · ⋯
 //
 // It used to be the arrangement list (#142): what the warehouse was ASKED to hold, with the seller's catalogue columns
 // read as "—", the owner as "Team #1", and no search. The RPC behind it is deleted (warehouse-product-list-is-deleted).
@@ -197,8 +199,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
   const tagCatalogue = useProductTagCatalogue(current?.teamId).data ?? NO_PRODUCT_TAGS;
 
-  // Typed, then settled — a word is one request, not one per key.
-  const term = useDebounced(q.trim());
+  // Typed, then settled — a word is one request, not one per key. Settled by the search box itself (SettledSearch,
+  // #501): a word is one read, and a key draws the box alone, never this page.
+  const term = q.trim();
 
   const filterCount = [
     q.trim() !== "",
@@ -315,9 +318,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet) — the search with its icon and its ×, the warehouse lens
           with its own × (every-filter-clears-from-its-own-x); the sort is the headings'. */}
       <FilterBar testId="products-filter" active={filterCount > 0} count={filterCount} onClear={clearFilters}>
-        <FilterSearch
-          value={q}
-          onChange={setQ}
+        <SettledSearch
+          word={q}
+          onSearch={setQ}
           placeholder={t("products.searchPlaceholder")}
           testId="product-search"
         />

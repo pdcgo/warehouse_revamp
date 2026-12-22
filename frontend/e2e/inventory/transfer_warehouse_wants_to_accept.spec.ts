@@ -4,6 +4,7 @@ import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/metric_ground";
 import { pastHalfYear } from "../shared/table_date";
+import { listLanded } from "../shared/pickers";
 
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
 // section *receive*, givens 17–21 (when *accept transfer*). The givens name warehouse:all; each runs as ONE sample
@@ -11,6 +12,11 @@ import { pastHalfYear } from "../shared/table_date";
 // in as a person of that role in warehouse B, counting the box in as a
 // person does: the transfer's page › Accept › the count page (/inventories/transfer/<id>/accept: what arrived, how many
 // are broken, the notes, the rack the good units go on, the courier's charge) › Accept › the confirm's Accept.
+// terima-transfer-is-the-restocks-accept-page (docs/technical/frontend/warehouse_transfer_decision.md, #489): the count
+// page IS the restock's accept body (features/receiving/ReceiveBoxView), so its ids are the restock's, keyed by the
+// PRODUCT — accept-line-<pid>, accept-received-<pid>, accept-broken-<pid>, the problem blocks' dialogs,
+// accept-placement-<pid>-0, the COD dialog — and restock_warehouse_wants_to_accept.spec.ts drives the same page. A
+// transfer's line takes no expiry and shows no worth beside a problem (features/receiving/source.ts).
 // transfer_warehouse_wants_to_arrive.spec.ts is the step before; transfer_wants_to_move_stock.spec.ts the transfer's end-to-end regression.
 //
 // Business rules (docs/business/inventory/warehouse_transfer_decision.md):
@@ -120,6 +126,8 @@ type Batch = {
 interface Leg {
   transfer: string;
   item: string;
+  /** The line's product — the accept page keys its line by it. */
+  product: string;
 }
 
 interface PerRole {
@@ -324,7 +332,9 @@ test.beforeAll(async () => {
     if (arrive) await asRoot(`${T}WarehouseTransferArrive`, { teamId: ground.whB, transferId: transfer });
     const detail = await asRoot(`${T}WarehouseTransferDetail`, { teamId: ground.seller, transferId: transfer });
 
-    return { transfer, item: String(detail.transfer.items[0].id) };
+    expect(String(detail.transfer.items[0].productId), "the transfer's one line is the product's").toBe(p.id);
+
+    return { transfer, item: String(detail.transfer.items[0].id), product: p.id };
   };
 
   for (const r of WAREHOUSE) {
@@ -382,37 +392,77 @@ type Count = {
 
 // From the transfer's page: Accept → the count page, filled as `c` says, Accept, the confirm's Accept — the
 // WarehouseTransferAccept answer must be a 200, and the page goes back to the transfer.
+// terima-transfer-is-the-restocks-accept-page: the count page is the restock's accept body (ReceiveBoxView), its line
+// keyed by the PRODUCT. It was its own form — accept-title, accept-line-<item>-sent/-arrived/-broken/-broken-note/
+// -missing-note/-placements/-placement-0-qty/-placed, accept-charge-amount/-note, accept-summary-good and a confirm that
+// said *n of m units go onto your racks*.
 async function acceptIt(page: Page, g: Leg, c: Count) {
+  const pid = g.product;
+  const good = c.arrived - (c.broken ?? 0);
+  const missing = c.sent - c.arrived;
+
   await page.getByTestId(`transfer-action-accept-${g.transfer}`).click();
   await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${g.transfer}/accept$`));
-  await expect(page.getByTestId("accept-page")).toBeVisible();
-  await expect(page.getByTestId("accept-title")).toHaveText(`Accept Transfer #${g.transfer}`);
-  await expect(page.getByTestId(`accept-line-${g.item}-sent`)).toContainText(String(c.sent));
+  const form = page.getByTestId("accept-page");
+  await expect(form).toBeVisible();
+  // The header names the act; the transfer's card beside the lines names its number (it was one title,
+  // *Accept Transfer #N*). What the line is checked against is what was SENT.
+  await expect(form.getByRole("heading", { name: "Accept Transfer", exact: true })).toBeVisible();
+  await expect(page.getByTestId("accept-transfer")).toContainText(`Transfer #${g.transfer}`);
+  await expect(page.getByTestId(`accept-line-${pid}`)).toBeVisible();
+  await expect(page.getByTestId(`accept-ordered-${pid}`)).toContainText("Sent");
+  await expect(page.getByTestId(`accept-ordered-${pid}-pcs`)).toHaveText(`${c.sent} pcs`);
 
-  await page.getByTestId(`accept-line-${g.item}-arrived`).fill(String(c.arrived));
-  if (c.broken) await page.getByTestId(`accept-line-${g.item}-broken`).fill(String(c.broken));
-  if (c.brokenNote) await page.getByTestId(`accept-line-${g.item}-broken-note`).fill(c.brokenNote);
-  if (c.missingNote) await page.getByTestId(`accept-line-${g.item}-missing-note`).fill(c.missingNote);
+  // What is in the box, and how many of those are broken; good and missing are worked out, never typed
+  // (missing = sent − arrived).
+  await page.getByTestId(`accept-received-${pid}`).fill(String(c.arrived));
+  if (c.broken) await page.getByTestId(`accept-broken-${pid}`).fill(String(c.broken));
+  await expect(page.getByTestId(`accept-good-${pid}`)).toHaveText(String(good));
+  await expect(page.getByTestId(`accept-broken-count-${pid}`)).toHaveText(String(c.broken ?? 0));
+  await expect(page.getByTestId(`accept-missing-${pid}`)).toHaveText(String(missing));
+  // a-warehouse-sees-no-seller-money: a transfer's problem carries no worth on B's screen.
+  await expect(page.getByTestId(`accept-broken-value-${pid}`)).toHaveCount(0);
+  await expect(page.getByTestId(`accept-missing-value-${pid}`)).toHaveCount(0);
+  if (c.brokenNote) await writeProblemNote(page, "broken", pid, c.brokenNote);
+  if (c.missingNote) await writeProblemNote(page, "missing", pid, c.missingNote);
 
-  const good = c.arrived - (c.broken ?? 0);
-  const placements = page.getByTestId(`accept-line-${g.item}-placements`);
-  await expect(placements).toBeVisible();
-  await placements.getByTestId("rack-select").click();
-  await page.getByTestId(`rack-select-option-${c.rack}`).click();
-  await page.getByTestId(`accept-line-${g.item}-placement-0-qty`).fill(String(good));
-  await expect(page.getByTestId(`accept-line-${g.item}-placed`)).toContainText(String(good));
+  // The good units onto the rack: the first placement row follows the good units, so only its rack is chosen.
+  const place = page.getByTestId(`accept-placement-${pid}-0`);
+  await listLanded(place.getByTestId(`rack-select-option-${c.rack}`));
+  await place.getByTestId("rack-select").click();
+  await place.getByTestId(`rack-select-option-${c.rack}`).click();
+  await expect(page.getByTestId(`accept-placement-qty-${pid}-0`)).toHaveValue(String(good));
+  await expect(page.getByTestId(`accept-balanced-${pid}`)).toHaveText(`${good} placed`);
 
+  // the-accept-cod-is-its-info-and-a-button: with none yet, Add opens the charge's dialog (portalled — read from the
+  // page); Save writes it to the page, which then says it.
   if (c.charge) {
-    await page.getByTestId("accept-charge-amount").fill(String(c.charge));
-    await page.getByTestId("accept-charge-note").fill(c.chargeNote ?? "");
+    await page.getByTestId("accept-courier-add").click();
+    const charge = page.getByTestId("accept-courier-dialog");
+    await expect(charge).toBeVisible();
+    await page.getByTestId("accept-courier-charge").fill(String(c.charge));
+    await page.getByTestId("accept-courier-note").fill(c.chargeNote ?? "");
+    await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+    await page.getByTestId("accept-courier-save").click();
+    await expect(charge).toHaveCount(0);
+    await expect(page.getByTestId("accept-courier-owed")).toHaveText(rupiah(c.charge));
+    if (c.chargeNote) await expect(page.getByTestId("accept-courier-paid-note")).toHaveText(c.chargeNote);
+  } else {
+    await expect(page.getByTestId("accept-courier-none")).toBeVisible();
   }
 
-  await expect(page.getByTestId("accept-summary-good")).toHaveText(String(good));
+  // The box's own Good card over the lines — it was accept-summary-good. `pc` for one (restock.detail.stat.pcs).
+  await expect(page.getByTestId("accept-stat-good")).toContainText(new RegExp(`(^|\\D)${good} pcs?(\\D|$)`));
   await expect(page.getByTestId("accept-submit")).toBeEnabled();
   await page.getByTestId("accept-submit").click();
   const dialog = page.getByRole("alertdialog", { name: `Accept Transfer #${g.transfer}` });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(`${good} of ${c.sent} units go onto your racks`);
+  // the-confirm-says-the-count: the figures first, then what happens to them.
+  await expect(dialog.getByTestId("accept-confirm-good")).toHaveText(`${good} pcs`);
+  await expect(dialog.getByTestId("accept-confirm-broken")).toHaveText(`${c.broken ?? 0} pcs`);
+  await expect(dialog.getByTestId("accept-confirm-missing")).toHaveText(`${missing} pcs`);
+  if (c.charge) await expect(dialog.getByTestId("accept-confirm-charge")).toContainText(rupiah(c.charge));
+  else await expect(dialog.getByTestId("accept-confirm-charge")).toHaveText("No COD charge paid by the warehouse.");
 
   const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferAccept`));
   await dialog.getByTestId("confirm-action").click();
@@ -420,6 +470,21 @@ async function acceptIt(page: Page, g: Leg, c: Count) {
   expect(res.ok(), `WarehouseTransferAccept: ${res.status()} ${await res.text()}`).toBe(true);
   await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${g.transfer}$`));
   await expect(page.getByTestId("transfer-detail-status")).toHaveText("Accepted");
+}
+
+// A problem's note on the line — info with one button (the-problem-notes-are-info-that-opens-a-dialog): Add opens the
+// block's dialog (portalled, so read from the page), the note is typed there, and Save writes it to the line, which
+// then says it.
+async function writeProblemNote(page: Page, kind: "broken" | "missing", pid: string, note: string) {
+  const block = `accept-${kind}-block-${pid}`;
+  await expect(page.getByTestId(`${block}-empty`)).toBeVisible();
+  await page.getByTestId(`${block}-edit`).click();
+  const dialog = page.getByTestId(`${block}-dialog`);
+  await expect(dialog).toBeVisible();
+  await page.getByTestId(`accept-${kind}-note-${pid}`).fill(note);
+  await page.getByTestId(`${block}-save`).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`${block}-note`)).toHaveText(note);
 }
 
 // ── the reads ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -532,6 +597,20 @@ async function lineCell(page: Page, item: string, header: string): Promise<Locat
   return page.getByTestId(`transfer-line-${item}`).getByRole("cell").nth(i);
 }
 
+// Where a line's good units went, on the transfer's page — a pill per rack
+// (the-warehouse-detail-reads-a-problem-in-badges-and-a-place-as-a-pill): its code (`data-rack-code`) and its units in
+// the circle (`-place-count`). The pill draws the rack's NAME beside its code (here the same words), so its text alone
+// reads the code twice; it read "<code> × <n>" as text.
+async function putAwayIs(page: Page, item: string, want: { code: string; units: number }[]) {
+  const id = `transfer-line-${item}`;
+  const pills = page.getByTestId(`${id}-put-away`).getByTestId(`${id}-place`);
+  await expect(pills).toHaveCount(want.length);
+  for (const [i, w] of want.entries()) {
+    await expect(pills.nth(i)).toHaveAttribute("data-rack-code", w.code);
+    await expect(pills.nth(i).getByTestId(`${id}-place-count`)).toHaveText(String(w.units));
+  }
+}
+
 // S and B's pair from S's side (S's own LiabilityLogList — what S owes reads negative), and its entries.
 async function pairOfSeller(): Promise<number> {
   const res = await call(ground.sellerToken, "liability.v1.LiabilityService/LiabilityLogList", {
@@ -596,7 +675,7 @@ test.describe(`${GIVEN} (${C17})`, () => {
         await onRack(page, ground.rackB1, p, HELD_B);
         await openTransfer(page, g.t17.transfer, "Accepted");
         await expect(page.getByTestId(`transfer-line-${g.t17.item}-arrived`)).toHaveText("2");
-        await expect(page.getByTestId(`transfer-line-${g.t17.item}-put-away`)).toHaveText(`${RACK_B2} × 2`);
+        await putAwayIs(page, g.t17.item, [{ code: RACK_B2, units: 2 }]);
       });
 
       await test.step("then: batch at warehouse B with warehouse A's price, expiry and supplier", async () => {
@@ -661,7 +740,7 @@ test.describe(`${GIVEN} (${C18})`, () => {
         expect(log, JSON.stringify(logs)).toBeTruthy();
         expect(log!.fromStatus).toBe(STATUS.shipped);
         await stepShown(page, String(log!.id), "Shipped", "Accepted", personName(r));
-        await expect(page.getByTestId(`transfer-line-${g.t18.item}-put-away`)).toHaveText(`${RACK_B2} × 1`);
+        await putAwayIs(page, g.t18.item, [{ code: RACK_B2, units: 1 }]);
       });
     });
   }
@@ -688,12 +767,16 @@ test.describe(`${GIVEN} (${C19})`, () => {
 
       await test.step("then: broken and missing rows, with their notes", async () => {
         await openTransfer(page, g.t19.transfer, "Accepted");
-        const line = page.getByTestId(`transfer-line-${g.t19.item}`);
         await expect(page.getByTestId(`transfer-line-${g.t19.item}-arrived`)).toHaveText("3");
         await expect(await lineCell(page, g.t19.item, "Broken")).toHaveText("1");
         await expect(page.getByTestId(`transfer-line-${g.t19.item}-missing`)).toHaveText("1");
-        await expect(line).toContainText(brokenNote);
-        await expect(line).toContainText(missingNote);
+        // a-lines-problems-are-a-note-row-under-it: each problem is a note card in a row of its own under the line — its
+        // note whole, its kind and count under it — no longer inside the line's row.
+        const notes = page.getByTestId(`transfer-line-${g.t19.item}-problems`);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-broken-note`)).toHaveText(brokenNote);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-broken-kind-count`)).toHaveText("1");
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-missing-note`)).toHaveText(missingNote);
+        await expect(notes.getByTestId(`transfer-line-${g.t19.item}-missing-kind-count`)).toHaveText("1");
 
         const t = await detail(token, ground.whB, g.t19.transfer);
         const problems = (t.items[0].problems ?? []) as Record<string, any>[];
@@ -753,7 +836,9 @@ test.describe(`${GIVEN} (${C20})`, () => {
 
       await test.step("then: courier charge shown on the transfer", async () => {
         await openTransfer(page, g.t20.transfer, "Accepted");
-        await expect(page.getByTestId("transfer-parcel-card")).toContainText("Courier's charge at the door");
+        // the-warehouse-detail-says-its-cod-short: the warehouse's page — now in its restock page's shape, Delivery's facts
+        // in place of the parcel card — names the charge Courier COD; it read "Courier's charge at the door".
+        await expect(page.getByTestId("transfer-detail-delivery").getByText("Courier COD", { exact: true })).toBeVisible();
         await expect(page.getByTestId("transfer-detail-on-site")).toContainText(rupiah(CHARGE));
         await expect(page.getByTestId("transfer-detail-on-site")).toContainText(chargeNote);
         const t = await detail(token, ground.whB, g.t20.transfer);

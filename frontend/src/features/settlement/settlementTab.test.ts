@@ -46,6 +46,7 @@ function order(initialTotal: number, entries: SettlementEntry[]): OrderSettlemen
     shopName: "",
     teamName: "",
     initialTotal,
+    deductionTotal: 0,
     lastBalance,
     goodsCost: 0,
     entries,

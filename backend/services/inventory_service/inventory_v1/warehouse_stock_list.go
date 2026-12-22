@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -35,6 +36,13 @@ var errWarehouseStockListShort = errors.New("type at least 2 characters of a pro
 //   - how many of each are here — the placement ledger summed per product, StockList's formula (warehouseOnHand), read
 //     for the page's products only. A held product with no shelf row left reads 0.
 //
+// The warehouse's product list in the selling shape (the-warehouse-product-pages-take-the-selling-shape, backlog #446)
+// asks more of the same read: each row's picture (PRODUCT, from the row product_service already reads), the owner-team
+// filter (`owner_team_id`, narrowed in product_service's one statement as the tags are), FIGURES — each page row's stock
+// value and last count here, the product page's rules (warehouse_held_figures.go) — and TOTALS, the summary cards over
+// the WHOLE narrowed list: summed over the warehouse directly when nothing narrows, else over every match's id
+// product_service hands back (ProductSearch.AllIDs, the page's own narrowing). The default answer stays PRODUCT + STOCK.
+//
 // A warehouse owns no products, so the old screen — the warehouse team's own catalogue — was always empty for a real
 // warehouse. Nothing here is the warehouse's catalogue, and no product name is mirrored into inventory.
 func (s *Service) WarehouseStockList(
@@ -53,6 +61,14 @@ func (s *Service) WarehouseStockList(
 	}
 
 	db := s.db.WithContext(ctx)
+	filter := msg.GetFilter()
+	types := msg.GetDataRequest()
+	asksFigures := asksStockListType(types, inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES)
+	asksTotals := asksStockListType(types, inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS)
+
+	// Nothing narrows the list — no term, no tag, no owner: it IS every product held here, so its totals are the
+	// warehouse's own sums and need no id list from product_service.
+	narrows := q != "" || len(filter.GetTagIds()) > 0 || filter.GetOwnerTeamId() > 0
 
 	held, err := heldProductIDs(db, warehouseID)
 	if err != nil {
@@ -60,49 +76,88 @@ func (s *Service) WarehouseStockList(
 	}
 
 	// *Cetak ulang kode (N)* rides on this read when the screen asks for it (backlog #151) — product_service's count of
-	// this warehouse's waits, whatever the search or the tags narrow.
-	waiting, err := s.reprintWaitingFor(ctx, warehouseID, msg.GetDataRequest())
+	// this warehouse's waits, whatever the search, the tags or the owner narrow.
+	waiting, err := s.reprintWaitingFor(ctx, warehouseID, types)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("count the products waiting for the reprint: %w", err))
 	}
 
 	// Nothing has ever been here: an empty list, and no question for product_service.
 	if len(held) == 0 {
-		items, ids := warehouseStockListItems(warehouseID, nil, nil, msg.GetDataRequest())
+		items, ids := warehouseStockListItems(warehouseID, stockListPage{}, types)
 
-		return connect.NewResponse(&inventoryv1.WarehouseStockListResponse{
+		out := &inventoryv1.WarehouseStockListResponse{
 			Items:          items,
 			Ids:            ids,
 			PageInfo:       pageInfo(page, 0),
 			ReprintWaiting: waiting,
-		}), nil
+		}
+		if asksTotals {
+			out.Totals = heldTotalsRow{}.proto(0)
+		}
+
+		return connect.NewResponse(out), nil
 	}
 
 	found, err := s.products.Search(ctx, warehouseID, ProductSearch{
-		ProductIDs: held,
-		Q:          q,
-		TagIDs:     msg.GetFilter().GetTagIds(),
-		WithTags:   asksProductSlice(msg.GetDataRequest()),
-		Offset:     pageOffset(page),
-		Limit:      int(page.GetLimit()),
+		ProductIDs:  held,
+		Q:           q,
+		TagIDs:      filter.GetTagIds(),
+		OwnerTeamID: filter.GetOwnerTeamId(),
+		WithTags:    asksProductSlice(types),
+		// The totals over a narrowed list need every match, narrowed as the page is; over the whole warehouse, none.
+		AllIDs: asksTotals && narrows,
+		Offset: pageOffset(page),
+		Limit:  int(page.GetLimit()),
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("list the products held here: %w", err))
 	}
 
-	onHand, err := onHandOf(db, warehouseID, found.Products)
+	rows := stockListPage{products: found.Products}
+
+	rows.onHand, err = onHandOf(db, warehouseID, found.Products)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	items, ids := warehouseStockListItems(warehouseID, found.Products, onHand, msg.GetDataRequest())
+	// Each row's stock value and last count here — the product page's rules, for the page's products only.
+	if asksFigures {
+		ids := matchIDs(found.Products)
 
-	return connect.NewResponse(&inventoryv1.WarehouseStockListResponse{
+		rows.values, err = stockValueOf(db, warehouseID, ids)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		rows.counted, err = lastCountedOf(db, warehouseID, ids)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+
+	items, ids := warehouseStockListItems(warehouseID, rows, types)
+
+	out := &inventoryv1.WarehouseStockListResponse{
 		Items:          items,
 		Ids:            ids,
 		PageInfo:       pageInfo(page, found.Total),
 		ReprintWaiting: waiting,
-	}), nil
+	}
+
+	// The summary cards over the WHOLE narrowed list: its size is the page's total; its sums are inventory's.
+	if asksTotals {
+		var totals heldTotalsRow
+
+		totals, err = heldTotalsOf(db, warehouseID, found.AllIDs, !narrows, found.Total)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		out.Totals = totals.proto(found.Total)
+	}
+
+	return connect.NewResponse(out), nil
 }
 
 // reprintWaitingFor is how many products wait for this warehouse's reprint of changed codes — asked of product_service
@@ -166,8 +221,14 @@ func asksProductSlice(types []inventoryv1.WarehouseStockListDataType) bool {
 		return true
 	}
 
+	return asksStockListType(types, inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT)
+}
+
+// asksStockListType is whether the list's request names this data type — FIGURES and TOTALS are never in the default
+// answer, so an empty request asks neither.
+func asksStockListType(types []inventoryv1.WarehouseStockListDataType, asked inventoryv1.WarehouseStockListDataType) bool {
 	for _, t := range types {
-		if t == inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_PRODUCT {
+		if t == asked {
 			return true
 		}
 	}
@@ -175,12 +236,30 @@ func asksProductSlice(types []inventoryv1.WarehouseStockListDataType) bool {
 	return false
 }
 
+// matchIDs is the page's product ids, in its order.
+func matchIDs(products []ProductMatch) []uint64 {
+	ids := make([]uint64, 0, len(products))
+	for _, p := range products {
+		ids = append(ids, p.ID)
+	}
+
+	return ids
+}
+
+// stockListPage is one page of the list and what was read for it: its products in order, their units on hand here, and —
+// when FIGURES is asked — their stock value and their last count here.
+type stockListPage struct {
+	products []ProductMatch
+	onHand   map[uint64]int64
+	values   map[uint64]float64
+	counted  map[uint64]time.Time
+}
+
 // warehouseStockListItems builds the requested slices — a row of the screen, PRODUCT and STOCK, by default — and the ids
 // in the list's order.
 func warehouseStockListItems(
 	warehouseID uint64,
-	products []ProductMatch,
-	onHand map[uint64]int64,
+	page stockListPage,
 	types []inventoryv1.WarehouseStockListDataType,
 ) ([]*inventoryv1.WarehouseStockListResponseItem, []uint64) {
 	if len(types) == 0 {
@@ -190,10 +269,8 @@ func warehouseStockListItems(
 		}
 	}
 
-	ids := make([]uint64, 0, len(products))
-	for _, p := range products {
-		ids = append(ids, p.ID)
-	}
+	products := page.products
+	ids := matchIDs(products)
 
 	items := make([]*inventoryv1.WarehouseStockListResponseItem, 0, len(types))
 
@@ -212,12 +289,14 @@ func warehouseStockListItems(
 			m := make(map[uint64]*inventoryv1.WarehouseProductSearchItem, len(products))
 			for _, p := range products {
 				m[p.ID] = &inventoryv1.WarehouseProductSearchItem{
-					Id:          p.ID,
-					TeamId:      p.TeamID,
-					ProductCode: p.ProductCode,
-					Name:        p.Name,
-					Archived:    p.Archived,
-					Tags:        p.Tags,
+					Id:                       p.ID,
+					TeamId:                   p.TeamID,
+					ProductCode:              p.ProductCode,
+					Name:                     p.Name,
+					Archived:                 p.Archived,
+					Tags:                     p.Tags,
+					DefaultImageUrl:          p.DefaultImageURL,
+					DefaultImageThumbnailUrl: p.DefaultImageThumbnailURL,
 				}
 			}
 
@@ -229,11 +308,30 @@ func warehouseStockListItems(
 		case inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_STOCK:
 			m := make(map[uint64]*inventoryv1.StockLevel, len(products))
 			for _, p := range products {
-				m[p.ID] = stockLevelRow{WarehouseID: warehouseID, ProductID: p.ID, OnHand: onHand[p.ID]}.proto()
+				m[p.ID] = stockLevelRow{WarehouseID: warehouseID, ProductID: p.ID, OnHand: page.onHand[p.ID]}.proto()
 			}
 
 			items = append(items, &inventoryv1.WarehouseStockListResponseItem{
 				D: &inventoryv1.WarehouseStockListResponseItem_Stock{Stock: &inventoryv1.StockLevelMapItem{MapData: m}},
+			})
+		case inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES:
+			m := make(map[uint64]*inventoryv1.WarehouseHeldFigures, len(products))
+			for _, p := range products {
+				figures := &inventoryv1.WarehouseHeldFigures{ProductId: p.ID, StockValue: page.values[p.ID]}
+
+				// Never counted here: 0.
+				at, counted := page.counted[p.ID]
+				if counted {
+					figures.LastCountedUnix = at.Unix()
+				}
+
+				m[p.ID] = figures
+			}
+
+			items = append(items, &inventoryv1.WarehouseStockListResponseItem{
+				D: &inventoryv1.WarehouseStockListResponseItem_Figures{
+					Figures: &inventoryv1.WarehouseHeldFiguresMapItem{MapData: m},
+				},
 			})
 		}
 	}

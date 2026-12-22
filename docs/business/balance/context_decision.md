@@ -114,6 +114,10 @@ flowchart LR
 | the credit check | asks **each creditor independently** — any one over its limit stops the act |
 | a payment | settles **one pair**, never a team's overall position |
 
+🔄 **2026-12-22 · a posting locks its pair's two rows smaller team id first (#511).** The owner, in chat (revamp_dev Telegram) — **A**, *fix it*: every posting takes the pair's two balance rows in ONE fixed order, the smaller team id's row first, whatever the direction, so two postings on one pair in opposite directions queue instead of deadlocking ([technical Critique 8](../../technical/balance/team_balance_design_clarify.md#critique), seen by #506's race test). The grain is unchanged — still one balance per ordered pair, stored twice. ✅ Built 2026-12-22 — `post_entry.go` `movePair` (both upserts by team id, then the two entries, creditor's leg first as before); `TestRace_PostEntryOppositeDirectionsOnOnePair` 0 deadlocks of 400 (198 before), the ledger and balances equal to the serial run; the write no slower (before → after inside the A/A control's ±1.8 %) — [lock-order.md](../../../audits/services/liability_service/concurrency/lock-order.md). No acceptance row changes.
+
+✅ *(2026-12-22, #514)* **The same order across pairs.** A transaction posting SEVERAL pairs takes them by the pair's smaller team id, then the larger, whatever order its caller hands them — the one such transaction is a stock count's finalize, which posts what the warehouse owes each owning team inside the count's stock transaction (`postCountDebts`, `opname_session_finalize.go`; a found's approval posts one team, a stock adjust one). Raced with half the transactions handed their teams the other way round: 0 of 400 deadlocked (230 before), the ledger equal to the serial run. It was latent, not live: a finalize already hands its teams in team order — for one warehouse the same order — and a warehouse has one active count at a time. What a finalize writes is unchanged (the same postings in the same order), and the write no slower (the sort adds ~1 µs to a ~60 ms posting of 36 entries) — [lock-order.md](../../../audits/services/liability_service/concurrency/lock-order.md). No acceptance row changes.
+
 ---
 
 ## balance-manages-and-reports
@@ -969,6 +973,10 @@ not lost, and it no longer runs as a test.
 
 ⚠ **The tag is the deferral made visible in the code**, and it must come off when the daily report
 comes back. It is not a fix.
+
+🔄 *(2026-12-15)* **The selling team's daily report is back** — as Laporan Keuangan's **Harian** tab, for both team types, and the warehouse's statement moves into it: [the-financial-report-has-a-harian-tab](../financial_report/context_decision.md#the-financial-report-has-a-harian-tab) (owner A, not yet built — #454 prototype, #455 read, #456 live). Q8 is answered by it: the daily report is Laporan Keuangan's, read from each owning service. The 80% warning's daily-report half stays deferred.
+
+🔄 *(2026-12-15, later)* **Not as a table of days.** The owner moved Harian into the periods (*"harian is in group bulanan and tahunan, not tab"*): Laporan Keuangan on Harian is ONE day's Laba Rugi and Neraca beside the day before; the warehouse's statement does **not** move — its Laporan stays — [harian-is-a-period-beside-bulanan-and-tahunan](../financial_report/context_decision.md#harian-is-a-period-beside-bulanan-and-tahunan). A selling team's day-by-day table stays deferred.
 
 ## found-posts-without-a-handshake
 

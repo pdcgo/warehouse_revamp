@@ -18,6 +18,8 @@ import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { SettlementType, SourceType } from "../../gen/warehouse/settlement/v1/settlement_pb";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { SettlementShopEntriesPage } from "./index";
+import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { settlementClient } from "../../api/clients";
 
 // SHOP ENTRIES (the-shop-entries-page-is-accepted, a-shop-entry-reverses-inline): the settlement rows addressed to a
 // shop, not to an order, which fold into the report. Served by `.storybook/shopEntriesStub.ts` with the server's rules —
@@ -355,5 +357,21 @@ export const TheMonitorReadsButCannotReverse: Story = {
     await expect(canvas.getByTestId("shop-entry-7101")).toBeInTheDocument();
     await expect(canvas.queryByTestId("shop-entry-reverse-7101")).toBeNull();
     await expect(canvas.queryByTestId("shop-entry-reverse-7106")).toBeNull();
+  },
+};
+
+// A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#501,
+// the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
+// hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
+// of the word is ever asked.
+export const ATypedWordIsOneRead: Story = {
+  name: "A typed word is one read",
+  play: async ({ canvasElement }) => {
+    await aWordIsOneRead(canvasElement, {
+      search: "shop-entries-search",
+      strip: "shop-entries-filters",
+      word: "mela",
+      reads: [[settlementClient, "shopSettlementEntryList"]],
+    });
   },
 };

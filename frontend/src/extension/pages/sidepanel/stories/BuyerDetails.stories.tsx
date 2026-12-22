@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../../components/inputs/fillInStory";
 import { regionMatchFor } from "../../../../../.storybook/fixtures";
 import { orderDraftClient } from "../../../../api/clients";
 import type { OrderDraftDetailRequest, OrderDraftUpdateRequest } from "../../../../gen/warehouse/selling/v1/order_draft_pb";
@@ -268,8 +269,7 @@ const combo = (root: HTMLElement, testId: string) => within(within(root).getByTe
 
 /** Types `value` into an input of the dialog, replacing what it held. */
 async function retype(input: HTMLElement, value: string) {
-  await userEvent.clear(input);
-  if (value !== "") await userEvent.type(input, value, { delay: 5 });
+  await fillIn(input, value);
 }
 
 /** Simpan, then the dialog gone. */

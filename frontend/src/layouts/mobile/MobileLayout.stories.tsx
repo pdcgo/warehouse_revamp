@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { RouteObject } from "react-router-dom";
-import { Box, Text } from "@chakra-ui/react";
+import { Link, type RouteObject } from "react-router-dom";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -9,6 +9,9 @@ import { manySuppliers } from "../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../.storybook/supplierStub";
 import { asAdminTeam, asPlatformOnly, asRole, withTeamName } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
+import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
+import { FILLS_PHONE } from "../shell";
 import { MobileLayout } from "./MobileLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";
 
@@ -52,6 +55,33 @@ const SHELL: RouteObject = {
         </Box>
       ),
     },
+    // A page that FILLS the screen over the tab bar, something of it at the foot (a-phones-tab-button-sits-at-the-foot).
+    {
+      path: "fill-probe",
+      element: (
+        <Flex {...FILLS_PHONE} direction="column" flex="1" data-testid="fill-probe">
+          <Text>short</Text>
+          <Box mt="auto" data-testid="fill-probe-foot">
+            foot
+          </Box>
+        </Flex>
+      ),
+    },
+    // A page that keeps its act at the foot of the screen (a-foot-button-takes-the-tab-bars-place).
+    {
+      path: "foot-probe",
+      element: (
+        <Flex {...FILLS_PHONE} direction="column" flex="1">
+          <Box h="1500px" flexShrink={0} />
+          <Link to="/">back</Link>
+          <PhoneFoot testId="foot-probe">
+            <Button size="md" w="full">
+              Act
+            </Button>
+          </PhoneFoot>
+        </Flex>
+      ),
+    },
     // Every OTHER menu link needs somewhere to land: an <a> to a route the router does not know
     // throws a 404 element in place of the whole shell, which would read as the nav having broken.
     marker("*", "at-elsewhere"),
@@ -60,7 +90,7 @@ const SHELL: RouteObject = {
 
 const at = (path: string) => routedPage([SHELL], path);
 
-// …and ONE REAL SCREEN, for looking at a page in its frame (owner: *"yang mobil"*, after the desktop's): the team's
+// …and ONE REAL SCREEN, for looking at a page in its frame (after the desktop's): the team's
 // supplier list, the same page as Layouts/Desktop/AppShell's example — here as a phone reads it, a block per supplier,
 // the search and a Filter button. Only the story that NAMES it mounts it; the rule stories stay on markers.
 const WITH_A_PAGE: RouteObject = {
@@ -75,6 +105,8 @@ const AtDrafts = at("/order-drafts");
 const AtUsers = at("/users");
 const AtBatchDetail = at("/inventories/batches/301");
 const AtStickyProbe = at("/sticky-probe");
+const AtFillProbe = at("/fill-probe");
+const AtFootProbe = at("/foot-probe");
 
 const meta = {
   title: "Layouts/Mobile/AppShell",
@@ -111,7 +143,7 @@ export const AnExamplePage: Story = {
   beforeEach: () => {
     asTeam(SELLING.id)();
     asRole(Role.SELLING_OWNER)();
-    // A FULL LIST (owner: *"mobile dan desktop suppliernya full"*) — 24 more of Toko Melati's suppliers for this story
+    // A FULL LIST (owner) — 24 more of Toko Melati's suppliers for this story
     // alone, so the page is seen full: a page of twenty and a second one in the pager.
     addSupplierRows(manySuppliers(SELLING.id, 24));
   },
@@ -154,7 +186,7 @@ export const AnExamplePageOpensItsDetail: Story = {
   },
 };
 
-// THE PAGE'S END CLEARS THE BUBBLE (owner: *"mobile app, paginasinya ketutupan"*, `the-phone-page-clears-the-bubble`) —
+// THE PAGE'S END CLEARS THE BUBBLE (`the-phone-page-clears-the-bubble`) —
 // scrolled to the bottom, the centred pager sits above the workspace bubble that rises out of the tab bar.
 export const ThePageEndClearsTheBubble: Story = {
   beforeEach: () => {
@@ -178,7 +210,7 @@ export const ThePageEndClearsTheBubble: Story = {
 
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
 
-// NO TOP BAR (owner: *"mobile tidak ada headernya"* — *"heading appshellnya"*, `the-phone-shell-has-no-top-bar`) — the page
+// NO TOP BAR (`the-phone-shell-has-no-top-bar`) — the page
 // starts at the top, its own title naming it, as on the desktop. No banner, no screen name over the page, no bell over
 // it — the phone's notifications are a dot on ☰ and the More sheet's first line, opening the Notifikasi page
 // (notifications-open-from-a-menu-item-and-their-page, Features/Notifications/Shell); where you are is the lit tab.
@@ -201,7 +233,7 @@ export const ThePhoneShellHasNoTopBar: Story = {
   },
 };
 
-// …AND PROVED BY SCROLLING (owner: *"sticky headernya ada jarak atas di mobile"*, a-phone-sticks-at-the-screens-top) — a
+// …AND PROVED BY SCROLLING (a-phone-sticks-at-the-screens-top) — a
 // page's sticky bar, scrolled under, stands at <main>'s very top edge: no gap for the page to show through.
 export const WhatSticksSticksAtTheTop: Story = {
   name: "What sticks, sticks at the top",
@@ -214,6 +246,48 @@ export const WhatSticksSticksAtTheTop: Story = {
     main.scrollTop = 600;
     await waitFor(() => expect(main.scrollTop).toBeGreaterThan(500));
     await expect(Math.round(probe.getBoundingClientRect().top)).toBe(Math.round(main.getBoundingClientRect().top));
+  },
+};
+
+// A SHORT PAGE THAT ASKS TO FILLS THE SCREEN OVER THE TAB BAR (a-phones-tab-button-sits-at-the-foot) — what it puts at its
+// foot stands there, clear of the raised workspace bubble, and nothing scrolls.
+export const APageMayFillTheScreen: Story = {
+  render: () => <AtFillProbe />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const foot = await canvas.findByTestId("fill-probe-foot", {}, { timeout: 4000 });
+    const main = canvas.getByRole("main");
+
+    await waitFor(() =>
+      expect(Math.abs(main.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom - 48)).toBeLessThanOrEqual(1),
+    );
+    await expect(main.scrollHeight).toBeLessThanOrEqual(main.clientHeight);
+    const bubble = await within(canvas.getByTestId("bottom-nav")).findByTestId("team-switcher", {}, { timeout: 4000 });
+    await expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(bubble.getBoundingClientRect().top);
+  },
+};
+
+// A PAGE'S ACT AT THE FOOT TAKES THE TAB BAR'S PLACE (a-foot-button-takes-the-tab-bars-place) — no tab bar while it is on
+// the page, the button in sight wherever the page is scrolled to, the page's end clear of it; leaving brings the bar back.
+export const AFootButtonTakesTheTabBarsPlace: Story = {
+  name: "A foot button takes the tab bar's place",
+  render: () => <AtFootProbe />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("foot-probe", {}, { timeout: 4000 });
+    const button = canvas.getByRole("button", { name: "Act" });
+    const main = canvas.getByRole("main");
+
+    await waitFor(() => expect(canvas.queryByTestId("bottom-nav")).toBeNull());
+    await atThePhonesFoot(button);
+    main.scrollTop = main.scrollHeight;
+    const back = canvas.getByRole("link", { name: "back" });
+    await waitFor(() => expect(back.getBoundingClientRect().bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top));
+    await atThePhonesFoot(button);
+
+    await userEvent.click(back);
+    await canvas.findByTestId("at-home");
+    await canvas.findByTestId("bottom-nav");
   },
 };
 

@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { liabilityClient, liabilityPaymentClient, liabilityTermsClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
-import { LiabilityLogDirection, LiabilityPaymentSide } from "../../gen/warehouse/liability/v1/liability_pb";
+import {
+  LiabilityLogDirection,
+  LiabilityPaymentSide,
+  LiabilityPaymentStatus,
+} from "../../gen/warehouse/liability/v1/liability_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
   creditRowData,
   creditsFromByIds,
   logsFromList,
   logRowData,
+  pairRowData,
   paymentsFromList,
   paymentRowData,
   positionRowData,
@@ -16,6 +21,7 @@ import {
   termsChangesFromList,
   termsFromList,
   termsRowData,
+  waitingFromList,
 } from "./adapt";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
@@ -177,58 +183,127 @@ export function useLiabilityLogs(args: {
   });
 }
 
-// The payment records for ONE relationship (#188). Every filter is the SERVER's — a paginated list narrowed on the
-// client reports the unfiltered total beside the wrong rows (see LiabilityPaymentListRequest): `awaitingMyConfirmation`,
-// the period (`yyyy-mm-dd` Jakarta days, the day it was RECORDED) and the SIDE — My payments (this team paid) and Their
-// payments (this team was paid), each its own page since backlog #34 rather than a cut of one 50-row read.
-export function useLiabilityPayments(args: {
+// THE PAYMENTS WITH EVERY TEAM — Kewajiban ▸ Pembayaran (liability-is-its-own-menu-of-three): `counterparty_id = 0` lists
+// every pair this team is on (payment_list.go), one SIDE per tab — My Payment (PAID) or Other Team Payment (RECEIVED) —
+// the STATUS tab under it (each-payment-tab-splits-by-status: Semua is UNSPECIFIED, every status) and the period on the
+// day each was recorded, all narrowed on the SERVER before the page, newest first — so each status tab is the server's
+// own page and count, never a cut of the side's page.
+//
+// `listQuery` — a page turn, a period, a tab or a status refines the same question (HARD RULE 10). The kept rows can be
+// another tab's or status's for a beat, so the answer carries the side and the status it was read for and the page draws
+// only its own (as the team page's payment tabs do).
+export function useEveryTeamPayments(args: {
   teamId: bigint | undefined;
-  counterpartyId: bigint;
-  awaitingMyConfirmation: boolean;
+  side: LiabilityPaymentSide;
+  status?: LiabilityPaymentStatus;
+  /**
+   * THE TEAM FILTER (the-team-page-links-its-payments-to-pembayaran) — one other team's payments only, either side; 0n
+   * is every team. The server's own `counterparty_id`, narrowing before the page.
+   */
+  counterpartyId?: bigint;
   page: number;
   pageSize: number;
   from?: string;
   to?: string;
-  side?: LiabilityPaymentSide;
 }) {
   const {
     teamId,
-    counterpartyId,
-    awaitingMyConfirmation,
+    side,
+    status = LiabilityPaymentStatus.UNSPECIFIED,
+    counterpartyId = 0n,
     page,
     pageSize,
     from = "",
     to = "",
-    side = LiabilityPaymentSide.UNSPECIFIED,
   } = args;
 
   return useQuery({
-    placeholderData: keepWithinPair(counterpartyId),
+    ...listQuery,
     queryKey: key.liability(teamId, {
       payments: true,
-      counterpartyId: counterpartyId.toString(),
-      awaitingMyConfirmation,
+      counterpartyId: counterpartyId === 0n ? "all" : counterpartyId.toString(),
+      side,
+      status,
       page,
       pageSize,
       from,
       to,
-      side,
     }),
-    enabled: teamId !== undefined && counterpartyId > 0n,
+    enabled: teamId !== undefined,
     queryFn: async () => {
       const res = await liabilityPaymentClient.liabilityPaymentList({
         teamId: teamId!,
-        filter: { counterpartyId, awaitingMyConfirmation, from, to, side },
+        filter: { counterpartyId, awaitingMyConfirmation: false, from, to, side, status },
         dataRequest: paymentRowData(),
         page: { page, limit: pageSize },
       });
 
       return {
         payments: paymentsFromList(res.items, res.ids),
-        // As the ledger's `direction`: the side these rows were read for.
         side,
+        status,
+        counterpartyId,
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
       };
+    },
+  });
+}
+
+// THE TEAMS THIS TEAM TRADES WITH — Pembayaran's team filter offers them (the-team-page-links-its-payments-to-pembayaran:
+// *"the teams this one has payments with"*). A payment is only ever recorded on a pair, so every team this one has a
+// payment with is among its pairs — the position list's ids, every pair, square ones included, as one large first
+// page. Only the ids: TeamSelect reads their names and types itself (`onlyTeamIds`). The plain default: a new pair (the
+// first order with a new team) shows in the filter on the next read, and every liability write re-reads it. Asked only
+// once the filter's list is first opened (`enabled`) — a filter most loads never touch reads nothing on load
+// (a-slice-fixes-the-speed-regression-it-caused).
+export function usePairTeams(teamId: bigint | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: key.liability(teamId, { pairTeams: true }),
+    enabled: enabled && teamId !== undefined,
+    queryFn: async (): Promise<bigint[]> => {
+      const res = await liabilityClient.liabilityPositionList({
+        teamId: teamId!,
+        filter: { unsettledOnly: false },
+        dataRequest: positionRowData(),
+        page: { page: 1, limit: OWED_TEAMS_LIMIT },
+      });
+
+      return res.ids;
+    },
+  });
+}
+
+// The contract's ceiling on one page (CommonPagination.limit) — and TeamByIds's on the names that follow.
+const OWED_TEAMS_LIMIT = 200;
+
+/** A team this team OWES — its id and what it owes, in rupiah, a positive figure. */
+export interface OwedPosition {
+  teamId: bigint;
+  owed: number;
+}
+
+// THE TEAMS THIS TEAM OWES — Buat Pembayaran's first field on Kewajiban ▸ Pembayaran (each-payment-tab-splits-by-status:
+// *"only the teams this one owes, Utang Rp … beside each, from the server"*). `owed_only` narrows on the SERVER before
+// the page, by the same rule LiabilityPaymentRecord refuses with — so a team owed is never cut off by a page of pairs
+// that owe this team instead (HARD RULE 9). A picker's feed, read as one large first page. Each pair's balance is from
+// this team's side, negative where it owes: what it owes is -balance.
+//
+// ⚠ THE PLAIN DEFAULT — neither `listQuery` nor `referenceQuery`: these figures are MONEY the person pays against, so
+// they are never served five minutes old (useLiabilityCredit's reason), and the key carries the team, whose kept rows
+// would be another team's debts.
+export function useOwedTeams(teamId: bigint | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: key.liability(teamId, { owedTeams: true }),
+    enabled: enabled && teamId !== undefined,
+    queryFn: async (): Promise<OwedPosition[]> => {
+      const res = await liabilityClient.liabilityPositionList({
+        teamId: teamId!,
+        filter: { owedOnly: true },
+        dataRequest: positionRowData(),
+        page: { page: 1, limit: OWED_TEAMS_LIMIT },
+      });
+
+      return positionsFromList(res.items, res.ids).map((p) => ({ teamId: p.counterpartyId, owed: -p.balance }));
     },
   });
 }
@@ -503,21 +578,38 @@ export function useDeleteTerms() {
 // ONE PAIR'S POSITION — what the pair detail reads for the open payment request, either way. The list filtered to one
 // counterparty, square pairs included: a request outlives nothing but a payment, and the screen must see it.
 //
+// THE SAME READ CARRIES THE PAIR'S WAITING PAYMENTS, both ways (the WAITING slice — the team page's two cards,
+// the-team-page-links-its-payments-to-pembayaran): this team's own still waiting on the counterparty, and the
+// counterparty's waiting on this team, each a count and a total the SERVER summed — never a sum of a loaded page. One
+// request for the notice, the nav and both cards. Under `key.liability`, so a payment recorded, accepted, rejected or
+// cancelled anywhere re-reads it.
+//
 // The plain default, not `listQuery`: the key carries the counterparty, and keeping the previous key's row would show
 // one pair's request under another pair's name.
 export function useLiabilityPosition(teamId: bigint | undefined, counterpartyId: bigint) {
   return useQuery({
-    queryKey: key.liability(teamId, { position: counterpartyId.toString() }),
+    queryKey: key.liability(teamId, { position: counterpartyId.toString(), waiting: true }),
     enabled: teamId !== undefined && counterpartyId > 0n,
     queryFn: async () => {
       const res = await liabilityClient.liabilityPositionList({
         teamId: teamId!,
         filter: { counterpartyId, unsettledOnly: false },
-        dataRequest: positionRowData(),
+        dataRequest: pairRowData(),
         page: { page: 1, limit: 1 },
       });
 
-      return positionsFromList(res.items, res.ids)[0] ?? null;
+      const waiting = waitingFromList(res.items).get(counterpartyId.toString());
+
+      return {
+        position: positionsFromList(res.items, res.ids)[0] ?? null,
+        // A pair the server has no row for (never traded) has nothing waiting either way.
+        waiting: {
+          mineCount: waiting?.mineCount ?? 0,
+          mineAmount: waiting?.mineAmount ?? 0,
+          theirsCount: waiting?.theirsCount ?? 0,
+          theirsAmount: waiting?.theirsAmount ?? 0,
+        },
+      };
     },
   });
 }

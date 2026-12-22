@@ -13,6 +13,7 @@ import { RestockSellingPage } from "../../pages/restock-selling";
 import { RestockWarehousePage } from "../../pages/restock-warehouse";
 import { RestockReshippingFormPage } from "../../pages/restock-reshipping-form";
 import { CustomShipmentInboundPage } from "../../pages/custom-shipment-inbound";
+import { CustomShipmentAcceptPage } from "../../pages/custom-shipment-accept";
 import { CustomShipmentFormPage } from "../../pages/custom-shipment-form";
 import { CustomShipmentSellingPage } from "../../pages/custom-shipments";
 import { toaster } from "../../components/feedback/Toaster";
@@ -54,6 +55,7 @@ export function warehouseAt(entry: string) {
     [
       { path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> },
       { path: "/inventories/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
+      { path: "/inventories/custom-shipments/in/:parcelId/accept", element: <><CustomShipmentAcceptPage /><LocationProbe hidden /></> },
       marker(DETAIL, "at-restock-detail"),
       marker("/inventories/restock/labels", "at-restock-labels"),
     ],

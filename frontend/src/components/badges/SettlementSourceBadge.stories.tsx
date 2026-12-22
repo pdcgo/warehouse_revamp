@@ -3,6 +3,7 @@ import { Badge, HStack } from "@chakra-ui/react";
 import { expect, within } from "storybook/test";
 
 import { SettlementSourceBadge, description } from "./SettlementSourceBadge";
+import i18n from "../../i18n/config";
 
 const meta = {
   title: "Components/Badges/SettlementSourceBadge",
@@ -88,5 +89,34 @@ export const ExtensionInIndonesian: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId("source-badge-extension")).toHaveTextContent("Ekstensi");
     await expect(canvas.getByTestId("source-badge-importer")).toHaveTextContent("Impor");
+  },
+};
+
+/**
+ * ONE OF THE MARKETPLACE'S DEDUCTIONS has its OWN badge (the-create-deductions-are-sourced-order-create-deduction,
+ * #498) — ⚠ *Rincian order* in purple with a receipt, never the order's gray nor the import's teal. Posted by the
+ * order's placement, it names no person. Indonesian, as the owner reads it; the words come from the catalogue.
+ */
+export const OrderCreateDeductionHasItsOwnBadge: Story = {
+  render: () => (
+    <HStack>
+      <SettlementSourceBadge source="order" />
+      <SettlementSourceBadge source="importer" />
+      <SettlementSourceBadge source="order_create_deduction" actor="Ani" />
+      <Badge size="sm" colorPalette="purple" display="none" data-testid="reference-purple" />
+    </HStack>
+  ),
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const deduction = canvas.getByTestId("source-badge-order_create_deduction");
+
+    await expect(deduction).toHaveTextContent(i18n.t("orderSettlement.source.order_create_deduction"));
+    await expect(deduction).not.toHaveTextContent(i18n.t("orderSettlement.source.order"));
+    await expect(deduction).not.toHaveTextContent("Ani");
+    await expect(deduction.querySelector("svg")).not.toBeNull();
+    await expect(backgroundOf(deduction)).toBe(backgroundOf(canvas.getByTestId("reference-purple")));
+    await expect(backgroundOf(deduction)).not.toBe(backgroundOf(canvas.getByTestId("source-badge-order")));
+    await expect(backgroundOf(deduction)).not.toBe(backgroundOf(canvas.getByTestId("source-badge-importer")));
   },
 };

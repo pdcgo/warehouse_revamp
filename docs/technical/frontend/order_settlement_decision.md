@@ -38,6 +38,7 @@ and moved here on 2026-10-02; each old heading there now points here.
 | [the-settlement-list-has-adjustment-tabs](#the-settlement-list-has-adjustment-tabs) | a tab row under the filters — Semua · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual — narrows the rows and the cards; kept in the URL; a new filter on the contract |
 | [the-settlement-list-prototype-is-accepted](#the-settlement-list-prototype-is-accepted) | the settlement list prototype is the design to build: five tabs (Belum cair second), the tab on the contract, phone blocks that open the order, the GrowingPager |
 | [the-settlement-list-reads-each-orders-ref-and-shop](#the-settlement-list-reads-each-orders-ref-and-shop) | the list shows each order's ref and shop as they are now: the page asks selling for its orders' refs in one call, the shop names come from the team's shops |
+| [the-order-deductions-screens-prototype-is-accepted](#the-order-deductions-screens-prototype-is-accepted) | the order-deductions prototype (#498) is the design: Potongan rows under a purple **Rincian order** badge, uncoloured, no Balikkan; *Dibayar pembeli* under the Harga jual on the ledger card, the order list (two rows) and the order page; the margin footer's *Potongan rincian order*; Analytic unchanged |
 
 ## the-settlement-list-always-shows-its-pager
 
@@ -132,6 +133,8 @@ stateDiagram-v2
 - **The direction is the named measure's.** `LOSS` used to apply it to the balance, so `ASC` meant the biggest
   loss; now `DESC` is the biggest loss and `UNSPECIFIED` is `DESC`.
 - **On a phone** the sheet carries a *Sort* control with each heading's two directions.
+
+🔄 *(2026-12-21, #497's rework)* Received reads `last_balance + initial_total + deduction_total` — an order's create deductions are the estimate, never money that reached us ([the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)); 0 for an order without the marketplace's breakdown, so every other row sorts as before.
 
 ## the-settlement-list-summary-is-the-order-lists-cards
 
@@ -239,6 +242,10 @@ Storybook. The column, its summary card and its ⚠ marks are removed; no column
 🔄 *(2026-12-07)* **A row synced from the extension shows its own badge, *Ekstensi*.** After #281 posted Shopee wallet transactions under the new `SOURCE_TYPE_EXTENSION` and drew them as *Impor*, the owner was asked: A a new *Ekstensi* badge, B keep *Impor*, C *Impor* + a marker — he chose **A**. The table gains `extension` | **Ekstensi** — ⚠ my spec: blue | the ledger and Entri Toko, on every synced entry. Only the badge changes: wherever an `importer` entry is treated as imported money (the shop's statement line, primary CS, manual-entry review), an `extension` entry is treated the same. Backlog #283.
 
 ✅ Built 2026-12-07 (backlog #283) — a row synced from the extension draws its own badge, **Ekstensi** / *Extension*, blue (Chakra's `blue` palette, as the other categorical badges), lucide `Puzzle` icon, testid `source-badge-extension`: `SettlementSourceBadge` gains `extension` (i18n `orderSettlement.source.extension`); `features/settlement/adapt.ts` maps `SOURCE_TYPE_EXTENSION` → `extension` for the ledger and `shopEntries.ts` `sourceKey` for Entri Toko (both drew *Impor* since #281). Only the badge changed: everywhere else the synced row is imported money as before — the ledger stamps *oleh tim Root* on a hand-typed row only, `manualEntries()` leaves it out, Entri Toko's statement line, totals and Reverse follow the row's statement and kind, not its source, and settlement's primary-CS count is the backend's, unchanged. Pinned by `sourceType.test.ts`, the badge's *Extension Has Its Own Badge* / *Extension In Indonesian*, and *Synced row · Ekstensi* (desktop + phone) in `pages/order-settlement/stories/Source.stories.tsx` and `pages/settlement-shop-entries/stories/Source.stories.tsx`.
+
+🔄 *(2026-12-21)* Prototype built (#498) — awaiting the owner's accept: `order_create_deduction` drawn with its own badge, ⚠ **Rincian order** (EN *Order breakdown*), purple, `ReceiptText` — picture 08 in `D:/hermes/profiles/revamp_dev/accepts/498/`.
+
+🔄 *(2026-12-22)* Accepted — owner A ([the-order-deductions-screens-prototype-is-accepted](#the-order-deductions-screens-prototype-is-accepted)): `order_create_deduction` has its own badge, **Rincian order** (EN *Order breakdown*), purple, `ReceiptText`.
 
 ## order-detail-manages-the-ledger
 
@@ -529,6 +536,8 @@ until decided*: `initial_total` has ONE name.
 
 Still open: the entry types *Estimasi* and *Estimasi dibatalkan* name the same figure a third way.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): for an order carrying its marketplace deductions, Harga jual is `sub_total`; what the buyer paid shows as a smaller line. Orders without them read as above.
+
 ## the-margin-breakdown-opens-from-rincian
 
 > Owner, in chat (2026-10-05): *"margin rill kasih opsi untuk mendetailkannya ke modal"* — and of five previewed
@@ -788,3 +797,59 @@ desktop *Toko* cell was empty too. Settlement's `OrderSettlement` carries `shop_
 ⛔ Not built — backlog #232.
 
 ✅ Built 2026-12-02 (backlog #232) — the list asks selling's new `OrderRefsByIds` ONCE per page with the page's order ids (1–200; the settlement list's own roles; the caller's team only — another team's or an unknown id is simply left out; one primary-key read, `selling_v1/order_refs_by_ids.go`). The shop names come from the two `ShopList` reads the shop filter already makes (no new request). `useSettlementList` feeds both through `settlementFromWire`'s `known` (`settlementListKnown`): a row draws at once with the order id and takes the ref when the read answers; a failed read keeps the id (no blank, no toast); an order with no marketplace ref reads the order list's own em-dash (`OrderRefNone`, now exported from `OrderRowCells` and used by both); a shop missing from the team's list leaves its line empty. Desktop Order + *Toko* cells (`settlement-cell-ref-<id>`, `settlement-cell-shop-<id>`, new — not under the row's `settlement-row-` prefix) and the phone block's lines 1 and 2. No settlement proto change, no migration. Speed: /settlement 6 → 7 requests (exactly one `OrderRefsByIds` per load) and the waiting chain 1 → 2 (`ShopList → OrderRefsByIds`) — the audit's two FIX lines are this decision's cost; rows draw before the refs. Pinned by `order_refs_by_ids_test.go` (7 tests, every allowed role through the real interceptor, refusals; 8 Go mutants killed) and *Pages/Order settlement/Ref and shop* (6 story mutants killed).
+
+---
+
+## the-order-deductions-screens-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-12-22, `revamp_dev`'s Telegram chat): *"A"* — to *"Question 2 of 3: accept #498's
+> order-deduction screens (prototype)"*, after pictures 01, 02, 09, 13, 16 and 19 of `accepts/498/` (the other 14 —
+> the BEFORE shots and the cancelled order among them — named in its README): *"A (recommended): accept as drawn, with
+> these settings: the fee rows' label is Rincian order (purple); their amounts aren't coloured, because no money moved
+> yet; they have no Balikkan, since only the order itself posts or reverses them; Dibayar pembeli shows only for an
+> order with Shopee's fees; the order page keeps the label Total platform for the Rp 100.000; the margin breakdown
+> drops Potongan saat cair for such an order, since it would repeat the new line; the order list puts the extra line
+> on two rows, because one row cut the shop and staff names on a 1181-px screen. B: change one of these. Tell me which.
+> C: show me more pictures first."*
+
+**The verdict.** The prototype is the design of the order-deductions screens —
+[an-order-carries-its-marketplace-deductions](../../business/settlement/context_decision.md#an-order-carries-its-marketplace-deductions),
+[harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions),
+[the-create-deductions-are-sourced-order-create-deduction](../../business/settlement/context_decision.md#the-create-deductions-are-sourced-order-create-deduction)
+— with every default of its README's ⚠ table (`accepts/498/README.md` in `revamp_dev`'s profile, outside the repo). The
+worked example is Order C: the buyer paid 105.000, Shopee's subtotal 100.000, its deductions −12.000, the payout 88.000.
+
+| part | as accepted |
+| --- | --- |
+| the source badge | **Rincian order** (EN *Order breakdown*), purple, lucide `ReceiptText` — a fifth badge of [the-source-is-a-badge](#the-source-is-a-badge) |
+| a Potongan row | one per deduction: Sumber *Potongan*, Detail = the badge then the marketplace's words; its change **uncoloured**, like the Estimasi row (the estimate — no money moved); **no Balikkan** (the order's placement posts it, its cancel reverses it) |
+| the saldo | the running position — after the last Potongan it reads what the marketplace still has to pay (Order C −88.000) |
+| the Harga jual card | the subtotal; *Dibayar pembeli Rp 105.000* (EN *Paid by buyer*) in place of *dari marketplace* only when the host passes what the buyer paid AND the account holds a live create-deduction row (a cancelled order's reversed rows do not count); in the card's wrapping extra slot, never the one-row line |
+| the margin breakdown | for such an order the footer reads Harga jual · Estimasi margin · **Potongan rincian order** (Σ the live rows) · Penyesuaian · **Selisih = potongan + penyesuaian**, and *Potongan saat cair* is left out; any other order: today's footer |
+| the order list | the Total MP cell and its margin on the Harga jual; *Dibayar pembeli* / the amount as TWO rows under the margin line, in its quiet style |
+| the order page | the tile and the money line on the Harga jual, the label *Total platform* kept; a smaller muted *Dibayar pembeli* line under each; every margin (tiles, money panel, MarginBar) on the Harga jual |
+| no figure | no *Dibayar pembeli* line when `platform_total` is 0 — not recorded, never "the buyer paid nothing" |
+| unchanged | InfoPanel's *Total order di platform* (keeps `platform_total`); the warehouse's order page (no seller money); Analytic |
+
+```mermaid
+flowchart LR
+  O["Order C: platform_total 105.000, breakdown sub_total 100.000"] --> S["orderSale = 100.000"]
+  O --> B["orderBuyerPaid = 105.000"]
+  S --> L["order list: Total MP and margin"]
+  S --> P["order page: tile, money line, MarginBar"]
+  B --> L2["order list: Dibayar pembeli, two rows"]
+  B --> P2["order page: a smaller line under the tile and the money line"]
+  B --> G["ledger card: Dibayar pembeli"]
+  R["settlement rows: Estimasi, Potongan under Rincian order"] -->|"a live Potongan row"| G
+```
+
+**What it does NOT settle:** a cancelled order's panel still says *Harga jual marketplace tidak tercatat untuk pesanan
+ini* (the cancel brings `initial_total` to 0) — today's notice on every cancelled order, brought to the owner on its own.
+
+⛔ Not built live — backlog #498 (the live step).
+
+✅ Built 2026-12-22 (backlog #498 — the tester tests it next) — live on #495's and #497's wire fields; no proto, migration or Go change, and no new request (it reads fields of responses the screens already fetch). **The source:** settlement's `SOURCE_TYPE_ORDER_CREATE_DEDUCTION` maps to its own `order_create_deduction` (`features/settlement/adapt.ts`; Entri Toko's `sourceKey` has its case too), drawn by `SettlementSourceBadge` as *Rincian order* (`source-badge-order_create_deduction`). **The ledger:** `pages/order-settlement/model.ts` reads a `deduction` row's change as the estimate (`direction` → uncoloured, `ledger-change-<id>` on every row's change) and offers no Balikkan on the source (`canBeReversed`); `liveCreateDeductions` / `hasLiveCreateDeductions` read the rows themselves (neither a reversal nor reversed — a cancelled order holds none) and `createDeductionSum` their Σ in the marketplace's sign, from 0 so never −0. `OrderLedgerPanel` takes `buyerPaid` from its host (`SettlementTab` ← `SellerOrderDetail`) and draws `sold-buyer-paid` in the Harga jual card's `extra` only while a live row stands; `MarginBreakdown`'s footer for such an order reads `breakdown-create-deductions` · `breakdown-adjustment` · `breakdown-difference`, with no `breakdown-deducted`. **The Harga jual:** ONE pure function pair, `features/orders/orderSale.ts` — `orderSale` (the breakdown's `sub_total`, else `platform_total`: the server's `COALESCE(income_sub_total, platform_total)`) and `orderBuyerPaid` (`platform_total` only with a breakdown and above 0) — read by the order list's `MpTotalCell` (`order-buyer-paid`, two rows under the margin line), the order page's `SummaryTiles` (`tile-buyer-paid`), `MoneyBreakdown` (`money-buyer-paid`) and `MarginBar`. Unchanged: InfoPanel, the warehouse's order page, Analytic. Pinned by *Pages/Selling/Settlement/Ledger Panel/Deduction Rows* (9 stories: Order C paid and awaiting, their footers, Order D cancelled, Order B, the phone blocks and sheet), *Pages/Selling/Orders/Detail/Money Deductions* (4, the warehouse's page among them), *Pages/Selling/Orders/List/Buyer Paid* (2), the badge's *OrderCreateDeductionHasItsOwnBadge*, #497's *Deductions* footer pins, `orderSale.test.ts` (6) and `createDeduction.test.ts` (10); mutation 13/13 story and 5/5 unit mutants killed. Pictures: `accepts/498/` (the accepted prototype is the live code).
+
+🔄 *(2026-12-22)* **A cancelled order's panel says it was cancelled** — settles *What it does NOT settle* above. Owner, in `revamp_dev`'s Telegram chat: *"A"* — to *"Question 1 of 3: the cancelled order's money message. A (recommended): a small card. A cancelled order says "Pesanan dibatalkan — estimasi harga jual sudah dibalik" instead of "Harga jual marketplace tidak tercatat". B: leave it as it is."* When the account holds a live *Estimasi dibatalkan* row (an `initial_total_cancel` that is neither a reversal nor reversed — read from the rows the panel already holds, no request of its own), the panel's notice reads **Pesanan dibatalkan — estimasi harga jual sudah dibalik** (EN *Order cancelled — the sale estimate was reversed*), with one line under it: *Baris di bawah menunjukkan estimasi harga jual dan pembalikannya.* (EN *The rows below show the sale estimate and its reversal.*). An order that never had a marketplace price (a phone order: no Estimasi, no cancel) keeps today's notice word for word. ⚠ my spec (#513): the body's words; the same box and tone as today's notice, since only the words were asked; the notice still stands in place of the cards — the cancel took the sale back ([a-cancel-is-an-opposite-row](../../business/settlement/context_decision.md#a-cancel-is-an-opposite-row)), so there is nothing to measure against. Not settled here: the settlement LIST still files a cancelled order under *Tanpa harga jual* with *Harga jual marketplace tidak tercatat — tidak ada pembanding* (the server's tab rule; a list row carries no entries).
+
+✅ Built 2026-12-22 (backlog #513 — the tester tests it next) — frontend only, no new request. `pages/order-settlement/model.ts` `hasLiveCancel` (an `initial_total_cancel` row neither a reversal nor reversed); `OrderLedgerPanel` draws its notice through one `EstimateNotice`: `cancelled-estimate-notice` (`orderSettlement.cancelledEstimateTitle` / `cancelledEstimateBody`) when `initialTotal` is 0 and a live cancel stands, else `no-estimate-notice` with today's keys untouched. Pinned by *Pages/Selling/Settlement/Ledger Panel/Cancelled Notice* (5 stories: Order C and Order B cancelled, the phone order unchanged, Order C cancelled and the phone order on a phone — each notice's exact words, above the rows, inside a phone's width), *Deduction Rows › Order D · cancelled* (now the cancel notice) and `features/settlement/cancelledNotice.test.ts` (5); mutation 5/5 killed (4 story, 1 unit).

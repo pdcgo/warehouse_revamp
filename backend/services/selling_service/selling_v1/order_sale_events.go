@@ -19,7 +19,8 @@ import (
 //
 // ⚠ THE IDS AND MOMENTS ARE THE PUBLISHED ONES (order_place.go, order_cancel.go), so a claim written from one collides
 // with the event's redelivery. The body carries what the order row holds — the team, shop, warehouse, creator, key,
-// take, platform total, fee, goods cost, and each line's product, quantity, unit cost and frozen total — but not what
+// take, platform total, fee, goods cost, the marketplace's income breakdown (an-order-carries-its-marketplace-deductions,
+// its lines in the stored order), and each line's product, quantity, unit cost and frozen total — but not what
 // the placement resolved elsewhere at the time (a line's owning team, whether its cost was known): no sales fold reads
 // those.
 func OrderSaleEventsOn(db *gorm.DB, day string) ([]*eventsv1.Event, error) {
@@ -144,6 +145,8 @@ func placedSaleEvent(order *selling_service_models.Order) *eventsv1.Event {
 			Lines: lines, ActorId: order.CreatedByUserID, ActorIsOverride: order.IsOverride, ShopId: order.ShopID,
 			PlatformTotal: order.PlatformTotal, WarehouseFee: order.WarehouseFee, IdempotencyKey: order.IdempotencyKey,
 			TransactionId: take,
+			// The marketplace's income breakdown the order keeps; unset = none (an-order-carries-its-marketplace-deductions).
+			IncomeBreakdown: incomeToEvent(order),
 		}},
 	}
 }

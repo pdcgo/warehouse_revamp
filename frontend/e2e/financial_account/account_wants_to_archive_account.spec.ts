@@ -28,7 +28,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // account_acceptance_test.go, FL = frontend/src/pages/financial-accounts/stories/):
 //   · 28 (Account 1 Rp 100.000 — archive in the ⋯ menu disabled, "only at zero" beside it) — checked cheaper (frontend, FL Actions.stories.tsx "Archive at zero"; the server's refusal above zero: FA TestAccountAcceptance_25_ArchiveRefusedAboveZero)
 //   · 26 as selling:admin, warehouse:owner, warehouse:admin — the doc's unittest 27, FA
-//     TestAccountAcceptance_24_ArchiveAtZero (every owner/admin)
+//     TestAccountAcceptance_26_ArchiveAtZero (every owner/admin)
 //
 // The ground (root, once): a selling team of its own, its owner, and in it BCA Tutup (Rp 100.000 → transferred to BCA
 // Utama), BCA Simpanan (Rp 100.000), and an unknown account made by a withdrawal pushed for a

@@ -1,15 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { marker, routedPage } from "../../../../.storybook/pageStory";
+import { asRole } from "../../../../.storybook/sessionScenario";
 import { layerHasTheFocus } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { clearSettings } from "../../../features/labels/settings";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { RestockLabelsPage } from "../../restock-labels/index";
+import { printedLabels } from "../../restock-labels/stories/kit";
+import { RestockWarehouseDetailPage } from "../index";
 import { At504, WAREHOUSE_DETAIL_META, actionsIn, loaded, trailRows } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — Set Arrived (an-arrival-is-set-arrived) — its dialog, and the move to arrived, from ongoing
-// and from lost.
+// and from lost, and the labels a box signed for can print then.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -43,8 +50,9 @@ export const SignForBoxMovesItToArrived: Story = {
     await expectStatus(canvas, RestockRequestStatus.ARRIVED);
     await waitFor(() => expect(actionsIn(canvasElement)).toEqual(["restock-action-accept-501", "restock-action-labels-501"]));
     await waitFor(() => expect(trailRows(canvasElement)).toHaveLength(2));
-    await expect(trailRows(canvasElement)[1]).toHaveTextContent("Set arrived");
-    await expect(trailRows(canvasElement)[1]).not.toHaveTextContent(/signed for/i);
+    // The trail reads newest first (a-timeline-reads-newest-first): the arrival is its top row.
+    await expect(trailRows(canvasElement)[0]).toHaveTextContent("Set arrived");
+    await expect(trailRows(canvasElement)[0]).not.toHaveTextContent(/signed for/i);
     await expect(canvas.getByTestId("restock-detail-arrived-at")).not.toHaveTextContent("—");
   },
 };
@@ -90,8 +98,9 @@ export const TheChargeNotedAtTheDoorIsShown: Story = {
     const delivery = canvas.getByTestId("restock-detail-info");
     await waitFor(() => expect(within(delivery).getByTestId("restock-detail-courier-charge")).toHaveTextContent("Rp 15.000"));
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-note")).toHaveTextContent("Biaya COD");
+    // The short line under it (the-warehouse-detail-says-its-cod-short).
     await expect(within(delivery).getByTestId("restock-detail-courier-charge-owed")).toHaveTextContent(
-      "Noted by this warehouse when the box was set arrived — final when it is accepted",
+      /^To be billed to the selling team$/,
     );
   },
 };
@@ -135,5 +144,130 @@ export const ALateLostBoxIsSignedForAsArrived: Story = {
     const move = await canvas.findByTestId("restock-timeline-3-move");
     await expect(within(move).getByTestId(`restock-status-${RestockRequestStatus.LOST}`)).toBeVisible();
     await expect(within(move).getByTestId(`restock-status-${RestockRequestStatus.ARRIVED}`)).toBeVisible();
+  },
+};
+
+// THE LABELS A SIGNED-FOR BOX PRINTS — the restock's page with the real Cetak Label behind its Print (the kit's routes
+// put a marker there), so a story signs for a box and reads what its labels are. An arrived box's labels are built in the
+// browser from the restock's own lines (labelSets.ts); RestockRequestLabels serves an accepted restock only. Built once,
+// at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
+function withTheLabels(id: bigint) {
+  return routedPage(
+    [
+      { path: "/inventories/restock/:requestId", element: <RestockWarehouseDetailPage /> },
+      marker("/inventories/restock/:requestId/accept", "at-restock-accept"),
+      // The labels' one address (the-labels-have-one-address) — static, so it ranks above :requestId.
+      { path: "/inventories/restock/labels", element: <RestockLabelsPage /> },
+      marker("/inventories/restock", "at-restock-list"),
+    ],
+    `/inventories/restock/${id}`,
+  );
+}
+
+const At501WithTheLabels = withTheLabels(501n);
+const At504WithTheLabels = withTheLabels(504n);
+
+/**
+ * As the given's role, the warehouse's owner — the screen is the same for every warehouse member: any of them signs
+ * (any-warehouse-member-counts-what-arrived) and Print is offered whatever the role may write (WarehouseRestockActions)
+ * — with the label settings at their defaults (the-label-settings-are-remembered).
+ */
+function asTheOwnerWithDefaultLabels() {
+  clearSettings();
+  asRole(Role.WAREHOUSE_OWNER)();
+
+  return () => clearSettings();
+}
+
+/** Print on the restock's page, then the labels' page once its sheet is drawn. */
+async function printTheLabels(canvas: ReturnType<typeof within>, id: number) {
+  await waitFor(() => expect(canvas.getByTestId(`restock-action-labels-${id}`)).toBeVisible());
+  await userEvent.click(canvas.getByTestId(`restock-action-labels-${id}`));
+  await canvas.findByTestId("labels-sheet", {}, { timeout: 4000 });
+  await expect(canvas.getByTestId("labels-heading")).toHaveTextContent(`Labels · Restock #${id}`);
+  // Signed for, not counted (labels-print-from-arrived): the page says so, and no label carries a placement.
+  await expect(canvas.getByTestId("labels-arrived-note")).toHaveTextContent("only Arrived");
+  await expect(canvas.queryAllByTestId("label-placement")).toHaveLength(0);
+}
+
+// docs/acceptances/inventory/restock.md given 62 — `warehouse:owner` wants to receive a restock (status: lost · no COD),
+// mark arrived restock → can print barcode. 504 was given up and turned up after all (a-late-lost-box-is-signed-for-as-
+// arrived): signed for, it offers Print beside Accept, and Print opens its labels — one per line, as many as ordered
+// (Gula 40), no placement.
+export const ALateLostBoxPrintsItsLabels: Story = {
+  name: "A late lost box · its labels",
+  render: () => <At504WithTheLabels />,
+  beforeEach: asTheOwnerWithDefaultLabels,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-504"));
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    await expectStatus(canvas, RestockRequestStatus.ARRIVED);
+
+    await printTheLabels(canvas, 504);
+    await expect(canvas.getByTestId("labels-to-print-total")).toHaveTextContent(/^40 labels of 1 kinds?$/);
+    await expect(canvas.getByTestId("labels-item-0-where")).toHaveTextContent("Ordered 40 pcs");
+    await expect(printedLabels()).toBe(40);
+  },
+};
+
+// docs/acceptances/inventory/restock.md given 63 — `warehouse:owner` wants to receive a restock (status: ongoing · COD),
+// mark arrived restock → can print barcode. 501 signed for with the courier's charge noted at the door
+// (the-courier-charge-is-noted-at-tiba-and-final-at-terima): the charge changes nothing on the labels — Print opens one
+// per line, as many as ordered (rice 10, coffee 24, tea 30), no placement.
+export const ACodBoxPrintsItsLabels: Story = {
+  name: "Courier charge · its labels",
+  render: () => <At501WithTheLabels />,
+  beforeEach: asTheOwnerWithDefaultLabels,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    await noteTheCharge("15000", "Biaya COD");
+    const confirm = screen.getByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    await expectStatus(canvas, RestockRequestStatus.ARRIVED);
+    await waitFor(() => expect(canvas.getByTestId("restock-detail-courier-charge")).toHaveTextContent("Rp 15.000"));
+
+    await printTheLabels(canvas, 501);
+    await expect(canvas.getByTestId("labels-to-print-total")).toHaveTextContent("64 labels of 3 kinds");
+    await expect(canvas.getByTestId("labels-item-0-where")).toHaveTextContent("Ordered 10 pcs");
+    await expect(canvas.getByTestId("labels-item-1-where")).toHaveTextContent("Ordered 24 pcs");
+    await expect(canvas.getByTestId("labels-item-2-where")).toHaveTextContent("Ordered 30 pcs");
+    await expect(printedLabels()).toBe(64);
+  },
+};
+
+// TANDAI TIBA IS A BOTTOM SHEET ON A PHONE (the-tandai-tiba-dialog-is-a-sheet-on-a-phone) — 501 on a phone: the header's icon
+// opens a sheet from the screen's foot, the COD choice and the restock's card in it, Batal and Tandai Tiba two equal halves
+// of its width; signing moves it to arrived, as the dialog does.
+export const OnAPhoneASheet: Story = {
+  name: "Phone · a bottom sheet",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("restock-action-sign-501"));
+    const sheet = await screen.findByTestId("confirm-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(within(sheet).getByTestId("sign-courier")).toBeVisible();
+    // From the foot, across the screen.
+    const box = sheet.getBoundingClientRect();
+    await waitFor(() => expect(Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
+    await expect(Math.round(box.width)).toBe(window.innerWidth);
+    // The two buttons, halves.
+    const dismiss = within(sheet).getByTestId("confirm-dismiss").getBoundingClientRect();
+    const confirm = within(sheet).getByTestId("confirm-action");
+    await expect(Math.abs(dismiss.width - confirm.getBoundingClientRect().width)).toBeLessThan(2);
+    await expect(confirm).toHaveTextContent("Set Arrived");
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+    await userEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByTestId("confirm-sheet")).toBeNull());
+    await expectStatus(canvas, RestockRequestStatus.ARRIVED);
   },
 };

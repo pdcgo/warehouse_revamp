@@ -408,7 +408,8 @@ test.describe("selling:all wants to edit a restock", () => {
     }
   }
 
-  // The restock's notes timeline (#210) on the open restock page, its notes' words top to bottom — the last added first.
+  // The restock's notes timeline (#210) on the open restock page, its notes' words top to bottom — a restock PAGE reads
+  // them newest first by default, the last added on top (a-timeline-reads-newest-first).
   const noteTexts = (page: Page) =>
     page.getByTestId("restock-note-timeline").locator("[data-testid^='restock-note-item-'][data-testid$='-text']");
 
@@ -578,7 +579,8 @@ test.describe("selling:all wants to edit a restock", () => {
             break;
 
           case "nt":
-            // #210 — read from the notes timeline: the added note on top, the raise's under it, untouched by the edit.
+            // #210 — read from the notes timeline: the added one on top, the raise's note, untouched by the edit, under it
+            // (a-timeline-reads-newest-first: the page reads newest first by default).
             await test.step("then: restock shows new note", async () => {
               await expect.soft(noteTexts(page)).toHaveText([NOTE2, NOTE1]);
             });
@@ -656,6 +658,7 @@ test.describe("selling:all wants to edit a restock", () => {
             await signIn(page, W1_USER, ground.w1);
             await test.step("then: target warehouse sees new note", async () => {
               await page.goto(`/inventories/restock/${id}`);
+              // a-timeline-reads-newest-first: the warehouse's page reads newest first too.
               await expect.soft(noteTexts(page)).toHaveText([NOTE2, NOTE1]);
             });
             break;

@@ -41,6 +41,11 @@ export const TerimaReadsTheTimeline: Story = {
     // Terima reads; nothing is added here.
     await expect(within(notes).queryByTestId("restock-note-add")).toBeNull();
     await expect(within(notes).queryByTestId("restock-note-add-open")).toBeNull();
+    // A card of their own, after the parcel's and not inside it (the-accept-notes-are-a-card-of-their-own).
+    const parcel = canvas.getByTestId("accept-parcel");
+    await expect(within(parcel).queryByTestId("accept-notes")).toBeNull();
+    await expect(within(parcel).queryByTestId("restock-note-list")).toBeNull();
+    await expect(parcel.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 };
 

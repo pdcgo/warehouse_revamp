@@ -15,8 +15,7 @@ import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canChangeBundle, canCreateBundle } from "../../lib/roles";
-import { useDebounced } from "../../lib/useDebounced";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
@@ -63,7 +62,9 @@ export function BundlesPage() {
   // The bundle whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
   const [deleting, setDeleting] = useState<BundleRecord | null>(null);
 
-  const term = useDebounced(q.trim());
+  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
+  // this page.
+  const term = q.trim();
   const teamId = isSelling ? current?.teamId : undefined;
 
   const query = useBundles({ teamId, q: term, sort, page, pageSize });
@@ -278,9 +279,9 @@ export function BundlesPage() {
             count={q.trim() !== "" ? 1 : 0}
             onClear={() => refilter(() => setQ(""))}
           >
-            <FilterSearch
-              value={q}
-              onChange={(value) => refilter(() => setQ(value))}
+            <SettledSearch
+              word={q}
+              onSearch={(word) => refilter(() => setQ(word))}
               placeholder={t("bundles.search")}
               testId="bundle-search"
             />

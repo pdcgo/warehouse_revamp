@@ -32,6 +32,8 @@ func NewRegister(
 		mux.Handle(liabilityv1connect.NewLiabilityServiceHandler(liability, opts))
 		mux.Handle(liabilityv1connect.NewLiabilityTermsServiceHandler(liability, opts))
 		mux.Handle(liabilityv1connect.NewLiabilityPaymentServiceHandler(liability, opts))
+		// Analitik's Hutang & Piutang — MetricSearch / MetricData over the ledger (analytic-gains-a-hutang-and-piutang-category).
+		mux.Handle(liabilityv1connect.NewLiabilityAnalyticServiceHandler(liability, opts))
 
 		// THE COURIER'S CHARGE WEBHOOK — /event/<sub_id>/push, a plain HTTP route like supplier's fold, so the roling
 		// ACL does not reach it (the-event-webhook-is-open). ⚠ Unlike a fold, what it writes is a DEBT, so a forged
@@ -60,6 +62,7 @@ func NewRegister(
 			liabilityv1connect.LiabilityServiceName,
 			liabilityv1connect.LiabilityTermsServiceName,
 			liabilityv1connect.LiabilityPaymentServiceName,
+			liabilityv1connect.LiabilityAnalyticServiceName,
 		}
 	}
 }

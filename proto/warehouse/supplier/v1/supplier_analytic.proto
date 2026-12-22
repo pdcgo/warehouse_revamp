@@ -132,6 +132,7 @@ message SupplierMetric {
     (warehouse.analytic_base.v1.metric_sort) = {
       can_sort: true
       rank_min_sample: 50
+      rank_sample_field: "units"
     },
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_RATIO
   ];

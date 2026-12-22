@@ -5,8 +5,9 @@ import { API_URL } from "../env";
 import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 
 // warehouse:owner · warehouse:admin wants to correct a received count — the checks behind
-// docs/acceptances/inventory/warehouse_transfer.md, section *receive*, given 22 (when *correct received count
-// transfer*). The given names warehouse:owner and warehouse:admin (the receiving warehouse's Owner or Admin corrects,
+// docs/acceptances/inventory/warehouse_transfer.md, section *receive*, given 34 (when *correct received count
+// transfer*), and section *corrected count on the list*, given 39 (the same when, read on B's transfer list). The
+// given names warehouse:owner and warehouse:admin (the receiving warehouse's Owner or Admin corrects,
 // the-warehouse-corrects-a-wrong-stock-in-alone; staff is refused, so it has no row); it runs as ONE sample role,
 // warehouse:owner (decision e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in
 // as a person of that role in warehouse B, correcting as a person does: the transfer's page › Correct Received Count →
@@ -28,7 +29,7 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 // its restock; warehouse A with a rack; warehouse B with a person per role and one rack, B1. Per role a product of S's,
 // 5 restocked onto A's rack at Rp 10.000; a transfer of the 5 A → B, processed and shipped by A, set arrived by B and
 // ACCEPTED by B as 5 onto B1 — the box really held 4.
-//   22  the role corrects 5 → 4 with a reason.
+//   34  the role corrects 5 → 4 with a reason.
 //       then: arrived count 4 — the transfer's line reads Arrived 4, *corrected from 5*; the role's own
 //             WarehouseTransferDetail says arrived 4.
 //       then: ready stock at warehouse B decreases by 1 — 5 → 4, as the role reads it (ProductStockSummary and the
@@ -38,6 +39,13 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 //             *1 (correction)*; the role's own detail carries the correction with its reason.
 //       then: received adjusted in transfer analytic metric — Analytic › Transfer by product (`&product=<id>`), read by
 //             the role: received 5 before the correction, 4 after.
+//   39  its own product and transfer — 10 A → B, accepted by B as 10 of 10 onto B1 (nothing missing at the door) —
+//       corrected 10 → 8 on the transfer's page (the list keeps the correction itself off its rows,
+//       the-received-count-prototype-is-accepted).
+//       then: missing items shown on its row — B's list, Masuk (`/inventories/transfer?direction=incoming`): the
+//             transfer's row has no *missing* badge before; after the correction `transfer-missing-<id>` reads
+//             *2 missing* — the door's 0 + the line's missing_by_correction, which WarehouseTransferList fills since
+//             #480 (a-wrong-stock-in-is-a-received-count-correction; restock.md 86 is the restock list's twin).
 
 test.use({ timezoneId: "Asia/Jakarta" });
 
@@ -46,7 +54,8 @@ const PASSWORD = "e2e-transfer-correct-1";
 
 const GIVEN = "warehouse owner · admin wants to correct a received count";
 const WHEN = "correct received count transfer";
-const C22 = "warehouse B · status: accepted · counted 5 · really 4 · reason";
+const C34 = "warehouse B · status: accepted · counted 5 · really 4 · reason";
+const C39 = "Warehouse 2 · status: accepted · all arrived: 10 of 10 · received count too high: 8 · Product 1 · reason";
 
 // ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
 const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
@@ -216,16 +225,30 @@ async function openTransfer(page: Page, transfer: string) {
 
 // From the transfer's page: Correct Received Count → the form — the real count (units out come off B1, which the form
 // picks as the one rack holding the batch), the reason — Save Correction, the confirm; the answer must be a 200.
-async function correctIt(page: Page, g: Leg, real: number, why: string) {
+// `counted` is what the line was sent and accepted as (given 34: 5, given 39: 10).
+async function correctIt(page: Page, g: Leg, real: number, why: string, counted: number = COUNTED) {
   await page.getByTestId(`transfer-action-correct-count-${g.transfer}`).click();
   const form = page.getByTestId("rc-dialog");
   await expect(form).toBeVisible();
-  await expect(form.getByTestId(`rc-line-${g.item}-facts`)).toHaveText(`Sent ${COUNTED} · Received ${COUNTED}`);
+  // a-received-count-line-reads-product-batch-then-the-count: the line's figures are four, each its name then its number
+  // on a pill (was "Sent 5 · Received 5") — each number read from its own pill.
+  const figures: [string, string, number][] = [
+    ["ceiling", "Sent", counted],
+    ["received", "Received", counted],
+    ["broken", "Broken", 0],
+    ["missing", "Missing", 0],
+  ];
+  for (const [key, label, value] of figures) {
+    await expect(form.getByTestId(`rc-line-${g.item}-${key}`)).toContainText(label);
+    await expect(form.getByTestId(`rc-line-${g.item}-${key}-value`)).toHaveText(String(value));
+  }
 
   const box = form.getByTestId(`rc-line-${g.item}-real`);
   await box.fill(String(real));
   await expect(box).toHaveValue(String(real));
-  await expect(form.getByTestId(`rc-line-${g.item}-effect`)).toContainText(`${COUNTED - real} Missing (correction)`);
+  // The units out, a card under the line (same decision): Missing (correction) and its pcs (was "1 Missing (correction)").
+  await expect(form.getByTestId(`rc-line-${g.item}-effect`)).toContainText("Missing (correction)");
+  await expect(form.getByTestId(`rc-line-${g.item}-effect-pcs`)).toHaveText(`${counted - real} pcs`);
   await expect(form.getByTestId(`rc-line-${g.item}-from`)).toContainText(RACK_B1);
   await form.getByTestId("rc-reason").fill(why);
 
@@ -272,11 +295,11 @@ async function lands(page: Page, url: string, testId: string, want: string) {
   }).toPass({ timeout: 45_000 });
 }
 
-// ── 22 · accepted, counted 5, really 4, a reason ───────────────────────────────────────────────────────────────────
+// ── 34 · accepted, counted 5, really 4, a reason ───────────────────────────────────────────────────────────────────
 
-test.describe(`${GIVEN} (${C22})`, () => {
+test.describe(`${GIVEN} (${C34})`, () => {
   for (const r of WAREHOUSE) {
-    test(`${r.given} ${WHEN} (${C22})`, async ({ page }) => {
+    test(`${r.given} ${WHEN} (${C34})`, async ({ page }) => {
       const g = ground.r[r.key]!;
       const p = g.p;
       const why = reason(r);
@@ -336,4 +359,93 @@ test.describe(`${GIVEN} (${C22})`, () => {
       });
     });
   }
+});
+
+// ── 39 · accepted 10 of 10, the count too high: really 8 — the row on B's transfer list ────────────────────────────────
+
+// B's transfer list, Masuk — the transfer's row, as the role reads it on a fresh load.
+async function incomingRow(page: Page, transfer: string) {
+  const path = "/inventories/transfer?direction=incoming";
+  await page.goto(path);
+  await expect(page.getByTestId("transfers-table")).toBeVisible();
+  await expect(page.getByTestId("transfer-direction-incoming")).toHaveAttribute("aria-selected", "true");
+  const row = page.getByTestId(`transfer-row-${transfer}`);
+  await expect(row).toBeVisible();
+
+  return row;
+}
+
+test.describe(`warehouse:owner wants to correct a received count (${C39})`, () => {
+  const r = WAREHOUSE[0];
+  const SENT = 10;
+  const REAL = 8;
+  const g = {} as { p: Product; t: Leg };
+
+  // Its own product (the case's Product 1), 10 restocked onto A's rack; a transfer of the 10 A → B, processed and
+  // shipped by A, set arrived by B and accepted by B as 10 of 10 onto B1 — nothing missing at the door.
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    const name = `Kaos Koreksi 39 ${SUFFIX}`;
+    const made = (
+      await asRoot("product.v1.ProductService/ProductCreate", {
+        teamId: ground.seller,
+        productCodePart: `C39${SUFFIX}`,
+        name,
+        categoryId: ground.category,
+      })
+    ).product;
+    g.p = { id: String(made.id), code: made.productCode, name };
+    const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+      teamId: ground.seller,
+      warehouseId: ground.whA,
+      financeAccountId: ground.account,
+      items: [{ productId: g.p.id, productCode: g.p.code, name, count: SENT, total: SENT * PRICE }],
+    });
+    await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+      teamId: ground.whA,
+      requestId: restock.request.id,
+      lines: (restock.request.items as { id: string; count: string }[]).map((i) => ({
+        itemId: i.id,
+        receivedCount: i.count,
+        placements: [{ placementId: ground.rackA, quantity: String(i.count) }],
+      })),
+    });
+    const sent = await asRoot(`${T}WarehouseTransferCreate`, {
+      teamId: ground.seller,
+      fromWarehouseId: ground.whA,
+      toWarehouseId: ground.whB,
+      lines: [{ productId: g.p.id, count: String(SENT) }],
+    });
+    g.t = { transfer: String(sent.transfer.id), item: String(sent.transfer.items[0].id) };
+    await asRoot(`${T}WarehouseTransferProcess`, { teamId: ground.whA, transferId: g.t.transfer });
+    await asRoot(`${T}WarehouseTransferShip`, { teamId: ground.whA, transferId: g.t.transfer });
+    await asRoot(`${T}WarehouseTransferArrive`, { teamId: ground.whB, transferId: g.t.transfer });
+    await asRoot(`${T}WarehouseTransferAccept`, {
+      teamId: ground.whB,
+      transferId: g.t.transfer,
+      lines: [{ itemId: g.t.item, arrivedCount: String(SENT), placements: [{ placementId: ground.rackB1, quantity: String(SENT) }] }],
+    });
+  });
+
+  test(`${r.given} ${WHEN} (${C39})`, async ({ page }) => {
+    const why = `kardus berisi 8, bukan 10 ${r.key} ${SUFFIX}`;
+
+    // The given, as the role reads it: on B's list the transfer's row is accepted 10 of 10 with nothing missing.
+    await signInAs(page, username(r), PASSWORD, ground.whB);
+    const before = await incomingRow(page, g.t.transfer);
+    await expect(before.getByTestId(`transfer-missing-${g.t.transfer}`)).toHaveCount(0);
+
+    // THE WHEN — on the transfer's page: the real count 8, with a reason.
+    await openTransfer(page, g.t.transfer);
+    await expect(page.getByTestId(`transfer-line-${g.t.item}-arrived`)).toHaveText(String(SENT));
+    await correctIt(page, g.t, REAL, why, SENT);
+
+    await test.step("then: missing items shown on its row", async () => {
+      // B's list, read fresh (WarehouseTransferList, not a cache of the form's answer): the row's problem cell reads
+      // *2 missing* — the door's 0 + the line's missing_by_correction.
+      const row = await incomingRow(page, g.t.transfer);
+      await expect.soft(row.getByTestId(`transfer-missing-${g.t.transfer}`)).toHaveText(`${SENT - REAL} missing`, { timeout: 10_000 });
+      await expect.soft(row.getByTestId(`transfer-broken-${g.t.transfer}`)).toHaveCount(0);
+    });
+  });
 });

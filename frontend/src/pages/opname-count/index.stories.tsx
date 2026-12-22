@@ -125,11 +125,11 @@ export const BrokenMovesTheLost: Story = {
     const card = await canvas.findByTestId("opname-count-row-1505", {}, { timeout: 4000 });
 
     await expect(within(card).getByTestId("opname-count-difference-1505")).toHaveTextContent("−2");
-    await userEvent.type(within(card).getByTestId("opname-count-broken-1505"), "1", { delay: 40 });
+    await userEvent.type(within(card).getByTestId("opname-count-broken-1505"), "1", { delay: null });
 
-    await userEvent.type(await within(card).findByTestId("opname-count-broken-note-1505"), "Sobek, dibuang", { delay: 20 });
+    await userEvent.type(await within(card).findByTestId("opname-count-broken-note-1505"), "Sobek, dibuang", { delay: null });
     await expect(within(card).getByTestId("opname-count-mark-1505")).toBeDisabled();
-    await userEvent.type(within(card).getByTestId("opname-count-lost-note-1505"), "Tidak ketemu", { delay: 20 });
+    await userEvent.type(within(card).getByTestId("opname-count-lost-note-1505"), "Tidak ketemu", { delay: null });
     await userEvent.click(within(card).getByTestId("opname-count-mark-1505"));
 
     const drafts = await within(card).findByTestId("opname-count-final-drafts-1505");

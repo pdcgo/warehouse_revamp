@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { boxFiguresSayTheirTone } from "../../../features/inventory/boxStatStory";
 import { restockRequestService } from "../../../../.storybook/restockStub";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
 import { holdUploads, refuseUploads } from "../../../../.storybook/uploadScenario";
@@ -17,14 +18,18 @@ import {
   RICE,
   acceptControl,
   askCharge,
+  confirmAccept,
   count,
   countWhole,
   expectAccept,
   fillIn,
   lineOf,
   loaded,
+  openProblemNote,
   place,
   routedFrom,
+  saveCharge,
+  saveProblemNote,
 } from "./kit";
 
 // RESTOCK ACCEPT — Terima itself: the one line by it saying what it waits for, what it sends — with nothing left unkept —
@@ -42,13 +47,6 @@ type Story = StoryObj<typeof meta>;
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
 const FromTheList = routedFrom(502n, "/inventories/restock?status=arrived");
-
-async function confirmAccept(canvasElement: HTMLElement) {
-  await userEvent.click(acceptControl(canvasElement));
-  const confirm = await screen.findByTestId("confirm-action");
-  await waitFor(() => expect(confirm).toBeVisible());
-  await userEvent.click(confirm);
-}
 
 /**
  * WHAT TERIMA WAITS FOR IS ONE LINE (a-save-button-says-what-it-waits-for) — the first thing still missing, in the
@@ -128,6 +126,8 @@ export const TheConfirmSaysTheCount: Story = {
     await expect(canvas.getByTestId("accept-stat-good-value")).toHaveTextContent("16 pcs");
     await expect(canvas.getByTestId("accept-stat-broken-value")).toHaveTextContent("0 pcs");
     await expect(canvas.getByTestId("accept-stat-missing-value")).toHaveTextContent("1 pc");
+    // Baik green and Kurang amber; Rusak, at 0, plain (a-box-cards-figure-is-coloured-when-there-is-one).
+    await boxFiguresSayTheirTone(canvasElement, "accept", ["good", "missing"]);
 
     await userEvent.click(acceptControl(canvasElement));
     const summary = await screen.findByTestId("accept-confirm-summary");
@@ -158,8 +158,11 @@ export const AcceptingCountsTheBoxIn: Story = {
 
     // The counts are typed; the note and the charge are filled in one go (kit's fillIn: every key draws the page, #414).
     await count(canvasElement, COFFEE.productId, "12", "1");
-    // The broken units' note opens in the render that sees the broken count (#429).
-    await fillIn(await canvas.findByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
+    // The broken units' note is info on the line, written in its dialog (the-problem-notes-are-info-that-opens-a-dialog).
+    const note = await openProblemNote(canvasElement, "broken", COFFEE.productId);
+    await fillIn(note.getByTestId(`accept-broken-note-${COFFEE.productId}`), "Bungkus sobek");
+    await saveProblemNote("broken", COFFEE.productId);
+    await expect(canvas.getByTestId(`accept-broken-block-${COFFEE.productId}-note`)).toHaveTextContent("Bungkus sobek");
     await place(canvasElement, COFFEE.productId, 0, A_01_1);
 
     await count(canvasElement, RICE.productId, "4");
@@ -168,9 +171,10 @@ export const AcceptingCountsTheBoxIn: Story = {
     await expect(canvas.getByTestId("accept-restock-count")).toHaveAttribute("data-tone", "warning");
     await expect(canvas.getByTestId("accept-restock-count-pcs")).toHaveTextContent("16 of 17 pcs");
 
-    await askCharge(canvasElement);
-    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
-    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
+    const charge = await askCharge(canvasElement);
+    await fillIn(charge.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(charge.getByTestId("accept-courier-note"), "Biaya COD");
+    await saveCharge();
 
     await confirmAccept(canvasElement);
     await expect(await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 })).toBeInTheDocument();
@@ -201,16 +205,20 @@ export const AcceptingKeepsTheDoorsPhotos: Story = {
     const canvas = await loaded(canvasElement);
     const pid = COFFEE.productId;
 
-    await askCharge(canvasElement);
-    await fillIn(canvas.getByTestId("accept-courier-charge"), "5000");
-    await fillIn(canvas.getByTestId("accept-courier-note"), "Biaya COD");
-    const slip = within(canvas.getByTestId("accept-courier-photo"));
+    const charge = await askCharge(canvasElement);
+    await fillIn(charge.getByTestId("accept-courier-charge"), "5000");
+    await fillIn(charge.getByTestId("accept-courier-note"), "Biaya COD");
+    const slip = within(charge.getByTestId("accept-courier-photo"));
     await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
     await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    await saveCharge();
     await count(canvasElement, pid, "12", "1");
-    const line = await lineOf(canvasElement, pid);
-    await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
-    await waitFor(() => expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
+    const note = await openProblemNote(canvasElement, "broken", pid);
+    await userEvent.upload(note.getByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
+    await waitFor(() => expect(note.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
+    await saveProblemNote("broken", pid);
+    // The line shows the photo it keeps, under the note's place.
+    await expect(await lineOf(canvasElement, pid).then((l) => l.findByTestId(`accept-broken-block-${pid}-photo`))).toBeVisible();
     await place(canvasElement, pid, 0, A_01_1);
     await countWhole(canvasElement, RICE.productId, A_01_2);
 
@@ -238,8 +246,8 @@ export const AcceptingKeepsTheDoorsPhotos: Story = {
   },
 };
 
-// …and only what goes with what it belongs to: a slip picked under *Ada*, then the charge taken back to *Tidak ada*, is not
-// sent — there is no charge for it to go with. Nothing else is left unkept: the broken units' rack, the last thing Terima
+// …and only what goes with what it belongs to: a slip picked in Tambah's dialog, then Batal, is not sent — there is no
+// charge for it to go with. Nothing else is left unkept: the broken units' rack, the last thing Terima
 // said it did not keep, is gone (a-restocks-broken-units-are-just-broken-for-now) — so no warning follows, broken units
 // and all.
 export const AcceptingSaysWhatWasNotKept: Story = {
@@ -252,11 +260,12 @@ export const AcceptingSaysWhatWasNotKept: Story = {
     const canvas = await loaded(canvasElement);
     const pid = COFFEE.productId;
 
-    await askCharge(canvasElement);
-    const slip = within(canvas.getByTestId("accept-courier-photo"));
+    const charge = await askCharge(canvasElement);
+    const slip = within(charge.getByTestId("accept-courier-photo"));
     await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
     await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
-    await userEvent.click(canvas.getByTestId("accept-courier-asked-none"));
+    await userEvent.click(charge.getByTestId("accept-courier-cancel"));
+    await waitFor(() => expect(screen.queryByTestId("accept-courier-dialog")).toBeNull());
     await count(canvasElement, pid, "12", "1");
     await place(canvasElement, pid, 0, A_01_1);
     await countWhole(canvasElement, RICE.productId, A_01_2);
@@ -270,8 +279,10 @@ export const AcceptingSaysWhatWasNotKept: Story = {
   },
 };
 
-// A PHOTO STILL ON ITS WAY HOLDS TERIMA (a-save-button-says-what-it-waits-for): the box is counted, but the broken units'
-// photo has not finished uploading — the line by Terima names it, and Terima waits; the moment it lands, Terima is free.
+// A PHOTO STILL ON ITS WAY HOLDS THE NOTE'S SIMPAN (the-problem-notes-are-info-that-opens-a-dialog): the photo is picked in
+// the dialog, and Simpan waits while it uploads — once the dialog shuts nothing hears the upload finish, so a photo never
+// reaches the line half-kept. The moment it lands, Simpan is free, and the line shows it. Terima, ready all along, stays
+// ready: nothing on the line is waiting.
 export const TerimaWaitsForAPhotoOnItsWay: Story = {
   name: "Waits for a photo on its way",
   play: async ({ canvasElement }) => {
@@ -284,19 +295,19 @@ export const TerimaWaitsForAPhotoOnItsWay: Story = {
     await expectAccept(canvasElement, true);
 
     const release = holdUploads();
-    const line = await lineOf(canvasElement, pid);
-    await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
+    const note = await openProblemNote(canvasElement, "broken", pid);
+    await userEvent.upload(note.getByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
     await waitFor(() =>
-      expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "uploading"),
+      expect(note.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "uploading"),
     );
-    await expect(canvas.getByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toHaveTextContent(
-      "photo still uploading · Kopi Arabika 250g",
-    );
-    await expectAccept(canvasElement, false);
+    await expect(note.getByTestId(`accept-broken-block-${pid}-save`)).toBeDisabled();
 
     release();
-    await waitFor(() => expect(line.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
-    await waitFor(() => expect(canvas.queryByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toBeNull());
+    await waitFor(() => expect(note.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
+    await waitFor(() => expect(note.getByTestId(`accept-broken-block-${pid}-save`)).toBeEnabled());
+    await saveProblemNote("broken", pid);
+    await expect(await canvas.findByTestId(`accept-broken-block-${pid}-photo`)).toBeVisible();
+    await expect(canvas.queryByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toBeNull();
     await expectAccept(canvasElement, true);
   },
 };
@@ -313,11 +324,14 @@ export const ARefusedPhotoIsSaid: Story = {
     await countWhole(canvasElement, RICE.productId, A_01_2);
 
     refuseUploads();
-    const line = await lineOf(canvasElement, pid);
-    await userEvent.upload(await line.findByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
+    const note = await openProblemNote(canvasElement, "broken", pid);
+    await userEvent.upload(note.getByTestId(`accept-broken-photo-${pid}-input`), PHOTO());
     await toastSays("The photo could not be uploaded");
-    await waitFor(() => expect(line.queryByTestId(`accept-broken-photo-${pid}-shown`)).toBeNull());
-    await expect(line.getByTestId(`accept-broken-photo-${pid}-pick`)).toHaveTextContent("Add Photo");
+    await waitFor(() => expect(note.queryByTestId(`accept-broken-photo-${pid}-shown`)).toBeNull());
+    await expect(note.getByTestId(`accept-broken-photo-${pid}-pick`)).toHaveTextContent("Add Photo");
+    await saveProblemNote("broken", pid);
+    // Nothing was kept, so the line still says nothing was written.
+    await expect(within(canvasElement).getByTestId(`accept-broken-block-${pid}-empty`)).toBeVisible();
     await expectAccept(canvasElement, true);
   },
 };

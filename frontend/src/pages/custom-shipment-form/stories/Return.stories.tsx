@@ -5,8 +5,10 @@ import { customShipmentWrites } from "../../../../.storybook/customShipmentScena
 import { resolutionsOn } from "../../../../.storybook/restockResolutionScenario";
 import { CustomShipmentKind } from "../../../gen/warehouse/inventory/v1/custom_shipment_pb";
 import { RestockResolutionType } from "../../../gen/warehouse/inventory/v1/restock_resolution_pb";
+import { fillIn } from "../../../components/inputs/fillInStory";
+import { drawn } from "../../../lib/drawnStory";
 import { pickCourier } from "../../../features/customShipment/storyKit";
-import { DESKTOP, SELLING_META, recordMenu, resolutionTypes, sellingAt, typeInto } from "../../../features/restockResolution/storyKit";
+import { DESKTOP, SELLING_META, recordMenu, resolutionTypes, sellingAt } from "../../../features/restockResolution/storyKit";
 
 // A `return` RIDES THE PAKET BARU (backlog #101, live since the-restock-resolutions-prototype-is-accepted). *Catat
 // Resolusi → Retur ke Supplier* on a problem restock opens this form on *Kirim balik ke supplier* with the restock picked
@@ -16,6 +18,10 @@ import { DESKTOP, SELLING_META, recordMenu, resolutionTypes, sellingAt, typeInto
 
 const FromThe503 = sellingAt("/inventories/restock/503");
 const PlainForm = sellingAt("/inventories/custom-shipments/new");
+
+// A PAGE'S DRAW is waited for with `drawn` (lib/drawnStory), never a `findBy…`: the restock page after Buat missed its
+// 4 s find on a busy full run (#484). The note is given in one go (`fillIn`): typed key by key the whole form drew
+// again per key — 7 s of the story under a 4× slower CPU.
 
 const meta = {
   title: "Pages/Selling/Inventories/Custom Shipments/Form/Return",
@@ -37,18 +43,18 @@ export const AReturnRecordsItsParcel: Story = {
   name: "Return — the parcel is the resolution",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("restock-detail-resolutions-section", {}, { timeout: 4000 });
+    await drawn(canvasElement, "restock-detail-resolutions-section");
     await recordMenu(canvas);
     await userEvent.click(screen.getByTestId("resolution-record-return"));
 
-    const form = within(await canvas.findByTestId("custom-shipment-form", {}, { timeout: 4000 }));
+    const form = within(await drawn(canvasElement, "custom-shipment-form"));
     await waitFor(() => expect(form.getByTestId("custom-shipment-form-name")).toHaveValue("PT Sumber Makmur"), { timeout: 4000 });
-    await typeInto(form.getByTestId("custom-shipment-form-return-note"), "2 karung sobek dikirim balik");
+    await fillIn(form.getByTestId("custom-shipment-form-return-note"), "2 karung sobek dikirim balik");
     await pickCourier(canvasElement, "jne");
     await waitFor(() => expect(form.getByTestId("custom-shipment-form-submit")).toBeEnabled());
     await userEvent.click(form.getByTestId("custom-shipment-form-submit"));
 
-    const box = within(await canvas.findByTestId("restock-detail-resolutions-section", {}, { timeout: 4000 }));
+    const box = within(await drawn(canvasElement, "restock-detail-resolutions-section"));
     await waitFor(() => expect(resolutionTypes(canvasElement)).toEqual(["RETURN"]));
     const creates = customShipmentWrites().filter((c) => c.rpc === "CustomShipmentCreate");
     await expect(creates).toHaveLength(1);
@@ -71,7 +77,7 @@ export const APlainPaketBaru: Story = {
   name: "Plain — no return, today's form",
   render: () => <PlainForm />,
   play: async ({ canvasElement }) => {
-    const form = within(await within(canvasElement).findByTestId("custom-shipment-form", {}, { timeout: 4000 }));
+    const form = within(await drawn(canvasElement, "custom-shipment-form"));
     await expect(form.queryByTestId("custom-shipment-form-return")).toBeNull();
     await expect(form.getByTestId("custom-shipment-form-kind-sample")).toHaveAttribute("data-state", "checked");
   },

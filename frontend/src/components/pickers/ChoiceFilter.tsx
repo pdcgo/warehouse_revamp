@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { Select, createListCollection } from "@chakra-ui/react";
+import type { ElementType, ReactNode } from "react";
+import { Icon, Select, createListCollection } from "@chakra-ui/react";
 
 // ONE OF A FEW FIXED CHOICES, AS A FILTER — the products list's lock and stock-age filters, the Team Balance list's team
 // type. A static, small set, so a plain list and not a search (a search over four options you can already see is a
@@ -7,23 +8,28 @@ import { Select, createListCollection } from "@chakra-ui/react";
 // the "none" sentinel. Chakra's composable Select, never a NativeSelect (chakra-first-whenever-it-has-the-component).
 // Rendered inline (no Portal), as MarketplaceSelect is, so it also works inside the phone's Filter sheet.
 export const description =
-  "One of a few fixed choices as a filter (Chakra Select, inline): the placeholder reads as \"any\", a pick carries an × that clears it back, emitting undefined.";
+  "One of a few fixed choices as a filter (Chakra Select, inline): the placeholder reads as \"any\", a pick carries an × that clears it back, emitting undefined. Given `icon` it carries one at its start, as every filter on a strip; an option given `node` is drawn as that (a kind as its badge) in the list and, picked, in the field.";
 
 export function ChoiceFilter<V extends string>({
   value,
   onChange,
   options,
   placeholder,
+  icon,
   testId,
 }: {
   value: V | undefined;
   onChange: (value: V | undefined) => void;
-  options: { value: V; label: string }[];
+  /** `node` draws the choice — in the list and, picked, in the field — in place of its plain label (a kind as its badge). */
+  options: { value: V; label: string; node?: ReactNode }[];
   placeholder: string;
+  /** A small icon at the field's start, so the filter is known by its look. */
+  icon?: ElementType;
   /** The trigger's test id; its × is `<testId>-clear` and each option `<testId>-option-<value>`. */
   testId: string;
 }) {
   const collection = useMemo(() => createListCollection({ items: options }), [options]);
+  const picked = options.find((option) => option.value === value);
 
   return (
     <Select.Root
@@ -33,8 +39,9 @@ export function ChoiceFilter<V extends string>({
     >
       <Select.HiddenSelect />
       <Select.Control>
-        <Select.Trigger data-testid={testId}>
-          <Select.ValueText placeholder={placeholder} />
+        <Select.Trigger justifyContent="flex-start" gap="2" data-testid={testId}>
+          {icon && <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" data-testid={`${testId}-icon`} />}
+          <Select.ValueText flex="1" minW="0" textAlign="start" placeholder={placeholder}>{picked?.node}</Select.ValueText>
         </Select.Trigger>
         <Select.IndicatorGroup>
           {/* Zag hides it while nothing is picked. */}
@@ -46,7 +53,7 @@ export function ChoiceFilter<V extends string>({
         <Select.Content>
           {collection.items.map((item) => (
             <Select.Item item={item} key={item.value} data-testid={`${testId}-option-${item.value}`}>
-              <Select.ItemText>{item.label}</Select.ItemText>
+              <Select.ItemText>{item.node ?? item.label}</Select.ItemText>
               <Select.ItemIndicator />
             </Select.Item>
           ))}

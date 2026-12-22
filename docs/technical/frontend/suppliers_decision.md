@@ -1346,6 +1346,8 @@ before                                   now
 
 ✅ Built 2026-11-07 — supplier_service's sales fold of OrderPlaced / OrderCancelled: the units the order's take drew from batches carrying the supplier (asked of inventory in-process), at each line's share of the order's platform total, on the order's Jakarta day; a cancel takes them back on its own day. Every team's goods, a team filter narrows to whose.
 
+🔄 *(2026-12-21)* Narrowed by [harga-jual-is-the-subtotal-when-the-order-has-its-deductions](../../business/settlement/context_decision.md#harga-jual-is-the-subtotal-when-the-order-has-its-deductions): *Penjualan* is each line's share of the order's Harga jual — its `sub_total` when Order Placed carries the marketplace breakdown, else `platform_total` (⚠ my spec, built by #495: `supplier_v1/sales_fold.go` `orderSaleOf`).
+
 ---
 
 ## the-range-pills-are-a-fixed-set

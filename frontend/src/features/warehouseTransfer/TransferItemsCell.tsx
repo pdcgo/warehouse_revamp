@@ -10,9 +10,12 @@ import { unitsSent } from "./summary";
 // ProductLinesDialog. One line per product (a-product-appears-once-per-transfer), so a product never repeats here.
 export function TransferItemsCell({
   items,
+  transferId,
   showPrices = true,
 }: {
   items: WarehouseTransferItem[];
+  /** The transfer's number — the product dialog's title says it. */
+  transferId?: bigint;
   /** ON for the owning team, where the value is its own; OFF for a warehouse crew, whose job is counting. */
   showPrices?: boolean;
 }) {
@@ -52,6 +55,7 @@ export function TransferItemsCell({
         <ProductLinesDialog
           lines={lines}
           showPrices={showPrices}
+          title={transferId !== undefined ? t("warehouseTransfer.table.itemsTitle", { id: transferId.toString() }) : undefined}
           label={t("warehouseTransfer.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="transfer-items"
         />

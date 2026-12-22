@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { liabilityTerms, products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -93,7 +94,7 @@ export const Order18AnUnmappedCrossProductSaysWhy: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("order-line-0")).toHaveTextContent(BERAS.name), { timeout: 4000 });
 
-    await userEvent.type(canvas.getByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await fillIn(canvas.getByTestId("order-create-customer-name"), "Bu Ani");
     await userEvent.click(canvas.getByTestId("shop-select"));
     const shop = await canvas.findByTestId(`shop-select-option-${KENANGA_SHOP.id}`);
     await waitFor(() => expect(shop).toBeVisible());
