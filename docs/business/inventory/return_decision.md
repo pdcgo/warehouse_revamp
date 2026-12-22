@@ -107,6 +107,8 @@ because the stock ledgers hold sellable units only.
 
 ✅ **Built 2026-11-09** — `broken` rows of `order_return_problem_items`, never shelved, no payable; the same warehouse note; tests as above, e2e `the_return_goes_back_on_the_shelf.spec.ts`.
 
+🔄 *(2026-12-21, owner, revamp_dev desktop chat)* *"make broken on rack pending"* — the acceptance thens *brokens on rack* (inventory/restock.md given 48, order.md given 114, return.md given 14) are not reworded to this verdict: they stay 🚧 as a **pending** feature, the paused Kanban card *Broken units go on a rack at the accept (restock and return) — pending* (t_efbce6b1). This verdict holds until he releases that card; releasing it starts by asking him to reverse it.
+
 ---
 
 ## return-md-is-retired
