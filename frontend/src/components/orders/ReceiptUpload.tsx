@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Button, FileUpload, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { FileText, ImageIcon, Paperclip, X } from "lucide-react";
 import { rpcError } from "../../api/clients";
+import { useDocumentLink } from "../../features/documents/queries";
 import { useDocumentUpload } from "../../features/documents/useDocumentUpload";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import { toaster } from "../feedback/Toaster";
+import { FileDropField } from "../inputs/FileDropField";
 
 // What the order carries: a REFERENCE to the uploaded document, not the file. Matches
 // warehouse.selling.v1.OrderReceipt exactly.
@@ -211,5 +213,54 @@ export function ReceiptUpload({
         {t("orders.receiptHelp")}
       </Text>
     </Stack>
+  );
+}
+
+/**
+ * THE RECEIPT AS A FIELD (owner, 2026-12-22, on the restock form) — FileDropField over the same upload: a box across the
+ * form a file is dropped on or picked into; attached, the box shows the file's preview and name (both opening it in a
+ * new tab, through its download link) and an × — no card under a button. The order form keeps ReceiptUpload's button.
+ */
+export function ReceiptDropField({
+  teamId,
+  value,
+  onChange,
+  onFile,
+  disabled,
+  testId = "receipt-drop",
+}: {
+  teamId: bigint;
+  value: ReceiptValue;
+  onChange: (receipt: ReceiptValue) => void;
+  /** See `useReceiptUpload`. */
+  onFile?: (file: File | null) => void;
+  disabled?: boolean;
+  testId?: string;
+}) {
+  const { t } = useTranslation();
+  const { upload, busy, pickerKey } = useReceiptUpload({ teamId, onChange, onFile });
+  const { url } = useDocumentLink({ teamId, documentId: value.documentId });
+
+  return (
+    <FileDropField
+      title={t("orders.receiptDropTitle")}
+      description={t("orders.receiptDropHint")}
+      accept={ACCEPT}
+      // The server's ceiling, checked on the field before any upload (owner, 2026-12-22).
+      maxBytes={MAX_BYTES}
+      tooLargeText={t("orders.receiptTooLarge", { max: MAX_BYTES / (1024 * 1024) })}
+      wrongTypeText={t("orders.receiptWrongType")}
+      attached={hasReceipt(value) ? { name: value.filename, mimeType: value.mimeType, url } : undefined}
+      onFile={(file) => void upload(file)}
+      // Detaches it from the form only — the uploaded document stays where it is (ReceiptUpload's ×, above).
+      onRemove={() => onChange(emptyReceipt)}
+      busy={busy}
+      disabled={disabled}
+      pickerKey={pickerKey}
+      removeLabel={t("orders.receiptRemove")}
+      openLabel={t("orders.receiptOpen")}
+      dropText={t("orders.receiptDropRelease")}
+      testId={testId}
+    />
   );
 }

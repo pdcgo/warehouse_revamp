@@ -4,7 +4,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { userNamedForStory } from "../../../../.storybook/userStub";
-import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { layerTakesTheFocus, menuHearsOutside, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { holdCard } from "../../../lib/holdStory";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
 import { SELLING_META, loaded, openedByRoot, sellingAt } from "./kit";
 
@@ -14,8 +15,9 @@ import { SELLING_META, loaded, openedByRoot, sellingAt } from "./kit";
 //   title + ＋ on one row         the-phone-shell-has-no-top-bar, a-phone-header-action-is-an-icon, every-phone-title-is-20px
 //   search + Filter (sheet)       a-phone-filters-from-a-sheet — FilterBar does it
 //   tabs: one row, slides         nothing-runs-past-a-phones-edge ("a tab never shrinks")
-//   a block per transfer          a-phone-reads-each-line-as-a-block, a-table-row-lights-up — number · status · problems ·
-//                                 ⋯; the route; products beside the value; courier and its cost; when · by whom + badge
+//   a block per transfer          a-phone-reads-each-line-as-a-block — number · status · problems · date; the route, a
+//                                 line of its own; who opened it · the value; the courier and its resi · the shipping and
+//                                 the counts as badges. A tap opens it, a HOLD opens its acts (no ⋯ on the card)
 //   empty                         an-empty-list-shows-a-hint
 //   pager                         every-list-pages-with-the-growing-pager, a-phone-pager-is-centred-without-a-page-size
 //
@@ -31,8 +33,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A BLOCK READS THE TRANSFER — the desktop row's facts, one context per line: number, status and ⋯; the route; what is
-// in it beside its value; the courier and its cost (beside the value, never inside); when and by whom.
+// A BLOCK READS THE TRANSFER — one context per line: the number, status, problems and date; the route; who opened it
+// and the goods' value; the courier and its resi, the shipping (only when there is one, its icon and figure) and the
+// counts as badges.
 export const TheBlock: Story = {
   name: "A block reads the transfer",
   play: async ({ canvasElement }) => {
@@ -44,26 +47,33 @@ export const TheBlock: Story = {
     await waitFor(() => expect(within(block).getByTestId("transfer-route-603")).toHaveTextContent(/Gudang Pusat.*Gudang Cabang/));
     await expect(within(block).getByTestId("transfer-value-603")).toHaveTextContent(/^Rp\s?[\d.]+$/);
     await waitFor(() => expect(block).toHaveTextContent("JNE"));
-    await expect(within(block).getByTestId("transfer-cost-603")).toHaveTextContent(/^Shipping Rp\s?18\.000$/);
-    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-603")).toHaveTextContent("by Ani Rahayu"));
-    await expect(within(block).getByTestId("transfer-actions-603")).toBeVisible();
+    await expect(within(block).getByTestId("transfer-receipt-603")).toHaveTextContent("JNE7788990011");
+    await expect(within(block).getByTestId("transfer-cost-603")).toHaveTextContent(/^Rp\s?18\.000$/);
+    await expect(within(block).getByTestId("transfer-products-603")).toHaveTextContent("2");
+    await waitFor(() => expect(within(block).getByTestId("transfer-created-by-603")).toHaveTextContent("Ani Rahayu"));
+    await expect(within(block).queryByTestId("transfer-actions-603")).toBeNull();
 
     // Broken and missing units are the team's loss, so the block says so without opening it.
-    await expect(canvas.getByTestId("transfer-problems-605")).toHaveTextContent(/2 units broken or missing/);
-    // A transfer whose cost is not typed yet says so.
-    await expect(canvas.getByTestId("transfer-cost-601")).toHaveTextContent("No cost yet");
+    await expect(canvas.getByTestId("transfer-missing-605")).toHaveTextContent("1 missing");
+    await expect(canvas.getByTestId("transfer-broken-605")).toHaveTextContent("1 broken");
+    // No shipping typed yet: no badge.
+    await expect(canvas.queryByTestId("transfer-cost-601")).toBeNull();
     await fitsTheScreen(canvasElement);
   },
 };
 
-// THE BLOCK OPENS THE TRANSFER; its ⋯ does not — the ⋯ opens the desktop row's ⋯ menu as a bottom sheet (#208),
-// with what the status allows.
+// A TAP OPENS THE TRANSFER; A HOLD OPENS ITS ACTS as a bottom sheet (#208), what the status allows — and the hold
+// does not open the transfer.
 export const TheBlockOpensTheTransfer: Story = {
-  name: "A block opens the transfer, its ⋯ does not",
+  name: "A tap opens the transfer, a hold its acts",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    const sheet = await openRowSheet(canvas.getByTestId("transfer-actions-603"), "transfer-menu-603");
+    await holdCard(canvas.getByTestId("transfer-row-603"));
+    const sheet = await screen.findByTestId("transfer-menu-603", {}, { timeout: 3000 });
+    await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+    await layerTakesTheFocus(sheet);
+    await menuHearsOutside();
     await expect(rowMenuOrder(sheet)).toEqual(["transfer-menu-603-title", "transfer-action-edit-cost-603", "transfer-action-mark-lost-603"]);
     await expect(within(sheet).getByTestId("transfer-menu-603-title")).toHaveTextContent("Transfer #603");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
@@ -75,7 +85,7 @@ export const TheBlockOpensTheTransfer: Story = {
   },
 };
 
-// OPENED BY ROOT FROM OUTSIDE (an-override-shows-a-platform-badge): the block's by-line names Fajar with the "by Root
+// OPENED BY ROOT FROM OUTSIDE (an-override-shows-a-platform-badge): the block's person line names Fajar with the "by Root
 // team" badge — WHOLE, inside the block. Its sentence opens on a tap, and the tap does not open the transfer.
 export const OpenedByRootFromOutside: Story = {
   name: "Opened by Root from outside",
@@ -84,10 +94,10 @@ export const OpenedByRootFromOutside: Story = {
     const canvas = await loaded(canvasElement);
     const created = await canvas.findByTestId("transfer-created-by-601");
 
-    await waitFor(() => expect(created).toHaveTextContent("by Fajar Nugroho"));
+    await waitFor(() => expect(created).toHaveTextContent("Fajar Nugroho"));
     await expect(within(created).getByTestId("root-team-badge")).toHaveTextContent("by Root team");
     await expect(within(canvas.getByTestId("transfers-table")).getAllByTestId("root-team-badge")).toHaveLength(1);
-    await theBadgeIsWhole(canvasElement, "601", "transfer-when-601");
+    await theBadgeIsWhole(canvasElement, "601", "transfer-created-by-601");
 
     await userEvent.click(within(created).getByTestId("root-team-badge"));
     const hint = await screen.findByTestId("root-team-badge-hint");
@@ -97,7 +107,7 @@ export const OpenedByRootFromOutside: Story = {
 };
 
 // LONG NAMES ON THE NARROWEST PHONE — two long warehouses wrap on the route line at full width (names are never clamped
-// to a word), and a long Root name keeps its badge whole: the by-line wraps instead of cutting it.
+// to a word), and a long Root name gives way before its badge: the name ends in an ellipsis, the badge stays whole.
 const LONG_FROM = "Gudang Pusat Distribusi Jawa Barat Cikarang Utara";
 const LONG_TO = "Gudang Cabang Surabaya Timur Rungkut Industri Blok C";
 const LONG_PERSON = "Fajar Nugroho Wicaksono Adiputra Prasetyo";
@@ -130,7 +140,7 @@ export const ALongNameAt320: Story = {
     await expect(route).toHaveTextContent(LONG_TO);
     await expect(route.scrollWidth).toBeLessThanOrEqual(route.clientWidth);
     await waitFor(() => expect(canvas.getByTestId("transfer-created-by-601")).toHaveTextContent(LONG_PERSON));
-    await theBadgeIsWhole(canvasElement, "601", "transfer-when-601");
+    await theBadgeIsWhole(canvasElement, "601", "transfer-created-by-601");
     await fitsTheScreen(canvasElement);
   },
 };
@@ -220,10 +230,12 @@ export const Indonesian: Story = {
     await expect(canvas.getByRole("heading", { name: "Transfer Stok" })).toBeVisible();
     await expect(canvas.getByTestId("open-create-transfer")).toHaveAccessibleName("Transfer Baru");
     await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua Status");
-    await expect(canvas.getByTestId("transfer-cost-603")).toHaveTextContent(/^Ongkir Rp\s?18\.000$/);
-    await expect(canvas.getByTestId("transfer-cost-601")).toHaveTextContent("Belum ada biaya");
-    await waitFor(() => expect(canvas.getByTestId("transfer-created-by-603")).toHaveTextContent("oleh Ani Rahayu"));
-    await expect(canvas.getByTestId("transfer-problems-605")).toHaveTextContent("2 unit rusak atau kurang");
+    await expect(canvas.getByTestId("transfer-cost-603")).toHaveTextContent(/^Rp\s?18\.000$/);
+    await expect(canvas.getByTestId("transfer-cost-603")).toHaveAttribute("title", "Ongkir");
+    await expect(canvas.getByTestId("transfers-hold-hint")).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("transfer-created-by-603")).toHaveTextContent("Ani Rahayu"));
+    await expect(canvas.getByTestId("transfer-missing-605")).toHaveTextContent("kurang 1");
+    await expect(canvas.getByTestId("transfer-broken-605")).toHaveTextContent("rusak 1");
     await tabsDoNotOverlap(canvasElement);
     await fitsTheScreen(canvasElement);
   },

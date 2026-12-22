@@ -200,7 +200,7 @@ export const PriveIsCapital: Story = {
     const gaji = await screen.findByTestId("expense-paid-from-option-1302");
     await waitFor(() => expect(gaji).toBeVisible());
     await userEvent.click(gaji);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji"));
   },
 };
 
@@ -271,10 +271,10 @@ export const AnOrdinaryCostIsPaidFrom: Story = {
     await waitFor(() => expect(gaji).toBeVisible());
     await expect(screen.getByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`)).toBeVisible();
     await userEvent.click(gaji);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji"));
 
     await pickType("prive");
     await expect(accountLabel()).toHaveTextContent("Taken from");
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji");
   },
 };

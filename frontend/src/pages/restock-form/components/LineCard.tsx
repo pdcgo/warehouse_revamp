@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Badge,
@@ -9,10 +10,11 @@ import {
   Icon,
   IconButton,
   SimpleGrid,
+  Spacer,
   Stack,
   Textarea,
 } from "@chakra-ui/react";
-import { Trash2, Undo2, X } from "lucide-react";
+import { Plus, Trash2, Undo2, X } from "lucide-react";
 
 import type { SupplierChannel } from "../../../gen/warehouse/supplier/v1/supplier_channel_pb";
 import type { SupplierRecord } from "../../../features/suppliers/adapt";
@@ -20,9 +22,8 @@ import { ProductListItem } from "../../../components/products/ProductListItem";
 import { CurrencyInput } from "../../../components/inputs/CurrencyInput";
 import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatRupiahNumber } from "../../../lib/money";
-import { type FormMode, type LineDraft, needsNote, perPiece, supplierOpen, toQty } from "../draft";
-import { SupplierBox } from "./SupplierBox";
+import { type FormMode, type LineDraft, needsNote, supplierOpen } from "../draft";
+import { SupplierBox } from "../../../features/restock/SupplierBox";
 
 /** A line's note — the contract's `max_len`. */
 const MAX_LINE_NOTE = 200;
@@ -81,6 +82,20 @@ export function LineCard({
   const noteMissing = needsNote(mode, line);
   const id = `restock-line-${index}`;
 
+  // THE NOTE WAITS BEHIND A TEXT BUTTON (owner, 2026-12-22) — open from the start only when it holds something or must
+  // (a line added at the door needs one); opened by the button, it takes the focus and stays open.
+  const noteRequired = arrived && !line.stored;
+  const [noteOpened, setNoteOpened] = useState(false);
+  const noteShown = noteOpened || line.note !== "" || noteRequired;
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const [focusNote, setFocusNote] = useState(false);
+
+  useEffect(() => {
+    if (!focusNote) return;
+    noteRef.current?.focus();
+    setFocusNote(false);
+  }, [focusNote]);
+
   const removeButton = removable ? (
     <IconButton
       type="button"
@@ -98,14 +113,17 @@ export function LineCard({
   const numbers = (
     <>
       {/* Both REQUIRED (owner: *"jumlah dan total produk juga wajib"*, the-count-and-total-are-required). */}
-      <Field.Root required w={isMobile ? "full" : "auto"}>
+      {/* THE COUNT AS TERIMA DRAWS IT (owner, 2026-12-22) — one box, the − and the + inside it at its two ends
+          (a-count-at-the-door-is-a-box-across-the-form), a size down to sit level with the total beside it. */}
+      <Field.Root required w={isMobile ? "full" : "36"}>
         <Field.Label>
           {t("restock.form.count")}
           <Field.RequiredIndicator />
         </Field.Label>
         <QuantityInput
+          fill
+          size="sm"
           min={1}
-          width={isMobile ? "full" : "16"}
           value={line.count}
           testId={`restock-qty-${index}`}
           aria-label={t("restock.form.count")}
@@ -123,11 +141,6 @@ export function LineCard({
           data-testid={`restock-total-price-${index}`}
           onChange={(total) => onPatch({ total })}
         />
-        {/* Derived for the eye only — the TOTAL is what is stored, so a rounded piece price can never disagree
-            with what was paid. */}
-        <Field.HelperText data-testid={`restock-per-piece-${index}`}>
-          {toQty(line.count) > 0 ? t("restock.form.perPiece", { price: formatRupiahNumber(perPiece(line)) }) : "—"}
-        </Field.HelperText>
       </Field.Root>
     </>
   );
@@ -143,6 +156,8 @@ export function LineCard({
             defaultImageUrl: line.imageUrl,
             defaultImageThumbnailUrl: line.thumbnailUrl,
           }}
+          // The SKU copies on a click (owner, 2026-12-22).
+          productCodeCopyable
           action={
             isMobile ? (
               removeButton
@@ -173,7 +188,8 @@ export function LineCard({
           </Stack>
         )}
 
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap="card" alignItems="start">
+        {/* WHERE IT WAS BOUGHT, THEN ITS NOTE UNDER IT (owner, 2026-12-22) — one column, not side by side. */}
+        <Stack gap="card">
           {/* ── Where it was bought ─────────────────────────────────────────────────────────────── */}
           <Stack gap="1.5" minW="0" data-testid={`${id}-supplier`}>
             {/* A supplier is OPTIONAL (owner 2026-11-27, the-supplier-popup-points-to-create-supplier-when-none-exists;
@@ -235,34 +251,75 @@ export function LineCard({
             />
           </Stack>
 
-          {/* ── The selling team's note on the line ─────────────────────────────────────────────── */}
-          <Field.Root invalid={noteMissing} required={arrived && !line.stored}>
-            <Field.Label>
-              <HStack gap="1">
-                {t("restock.form.lineNote")}
-                <Field.RequiredIndicator />
-              </HStack>
-            </Field.Label>
-            {/* A TEXTAREA, TWO ROWS TO START (owner: *"catatan produk jadi textarea tingginya default 2"*,
-                a-line-note-is-two-rows) — a note on a product is a sentence, not a code; two rows sit level with the
-                supplier box beside it. */}
-            <Textarea
-              rows={2}
-              value={line.note}
-              maxLength={MAX_LINE_NOTE}
-              placeholder={t("restock.form.lineNotePlaceholder")}
-              data-testid={`${id}-note`}
-              onChange={(e) => onPatch({ note: e.target.value })}
-            />
-            <Flex w="full" gap="card" justify="space-between" align="start">
-              {noteMissing ? <Field.ErrorText>{t("restock.form.lineNoteRequired")}</Field.ErrorText> : <span />}
-              {/* How much of the limit is used (a-limited-field-shows-its-count). */}
-              <Field.HelperText alignSelf="end" flexShrink={0} data-testid={`${id}-note-count`}>
-                {line.note.length}/{MAX_LINE_NOTE}
-              </Field.HelperText>
-            </Flex>
-          </Field.Root>
-        </SimpleGrid>
+          {/* ── The selling team's note on the line — Catatan produk ─────────────────────────────── */}
+          {!noteShown ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="plain"
+              color="brand.fg"
+              px="0"
+              alignSelf="flex-start"
+              data-testid={`${id}-note-open`}
+              onClick={() => {
+                setNoteOpened(true);
+                setFocusNote(true);
+              }}
+            >
+              <Icon as={Plus} boxSize="4" />
+              {t("restock.form.addLineNote")}
+            </Button>
+          ) : (
+            <Field.Root invalid={noteMissing} required={noteRequired}>
+              {/* ADDED, AND TAKEN OFF AGAIN (owner, 2026-12-22) — Hapus at the label's end empties the note and puts the
+                  text button back; a note the line must carry has none. */}
+              <Flex align="center" gap="2" w="full">
+                <Field.Label>
+                  <HStack gap="1">
+                    {t("restock.form.lineNote")}
+                    <Field.RequiredIndicator />
+                  </HStack>
+                </Field.Label>
+                <Spacer />
+                {!noteRequired && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="plain"
+                    color="fg.muted"
+                    px="0"
+                    data-testid={`${id}-note-remove`}
+                    onClick={() => {
+                      onPatch({ note: "" });
+                      setNoteOpened(false);
+                    }}
+                  >
+                    <Icon as={X} boxSize="4" />
+                    {t("restock.form.removeLineNote")}
+                  </Button>
+                )}
+              </Flex>
+              {/* A TEXTAREA, TWO ROWS TO START (owner: *"catatan produk jadi textarea tingginya default 2"*,
+                  a-line-note-is-two-rows) — a note on a product is a sentence, not a code. */}
+              <Textarea
+                ref={noteRef}
+                rows={2}
+                value={line.note}
+                maxLength={MAX_LINE_NOTE}
+                placeholder={t("restock.form.lineNotePlaceholder")}
+                data-testid={`${id}-note`}
+                onChange={(e) => onPatch({ note: e.target.value })}
+              />
+              <Flex w="full" gap="card" justify="space-between" align="start">
+                {noteMissing ? <Field.ErrorText>{t("restock.form.lineNoteRequired")}</Field.ErrorText> : <span />}
+                {/* How much of the limit is used (a-limited-field-shows-its-count). */}
+                <Field.HelperText alignSelf="end" flexShrink={0} data-testid={`${id}-note-count`}>
+                  {line.note.length}/{MAX_LINE_NOTE}
+                </Field.HelperText>
+              </Flex>
+            </Field.Root>
+          )}
+        </Stack>
       </Stack>
     </Box>
   );

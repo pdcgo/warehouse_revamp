@@ -300,7 +300,9 @@ export const EveryFieldShowsAnExampleAndItsCount: Story = {
     await expect(canvas.getByText("Order ID")).toBeVisible();
     await expect(orderId).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-receipt")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
-    await expect(canvas.getByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
+    // A line's note opens from its Tambah Catatan.
+    await userEvent.click(canvas.getByTestId("restock-line-0-note-open"));
+    await expect(await canvas.findByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
 
     await expect(canvas.getByTestId("restock-invoice-ref-count")).toHaveTextContent(`${ONGOING.invoiceRefId.length}/100`);
     await expect(canvas.getByTestId("restock-receipt-count")).toHaveTextContent(`${ONGOING.receipt.length}/100`);

@@ -208,7 +208,8 @@ export const ATabChangeStartsAtPageOne: Story = {
       return ids;
     });
     await userEvent.click(await dialog.findByTestId(`${ID}-pager-next`));
-    await waitFor(() => expect(dialog.getByTestId(`${ID}-pager-page-2`)).toHaveAttribute("aria-current", "page"), {
+    // The arrows alone: page 2 is the one ‹ goes back from.
+    await waitFor(() => expect(dialog.getByTestId(`${ID}-pager-prev`)).toBeEnabled(), {
       timeout: 4000,
     });
     await waitFor(() => expect(rowIds(dialog)).toHaveLength(5), { timeout: 4000 });
@@ -217,7 +218,7 @@ export const ATabChangeStartsAtPageOne: Story = {
     await dialog.findByTestId(`${ID}-supplier-${BANYAK.id}`, {}, { timeout: 4000 });
     await userEvent.click(dialog.getByTestId(`${ID}-tab-others`));
 
-    await waitFor(() => expect(dialog.getByTestId(`${ID}-pager-page-1`)).toHaveAttribute("aria-current", "page"), {
+    await waitFor(() => expect(dialog.getByTestId(`${ID}-pager-prev`)).toBeDisabled(), {
       timeout: 4000,
     });
     await waitFor(() => expect(rowIds(dialog)).toEqual(first), { timeout: 4000 });

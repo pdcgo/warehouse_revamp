@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { expenseScenario, someoneElseAdjusts } from "../../../../.storybook/expenseStub";
 import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM, FIRST_NEW_EXPENSE_ID } from "../../../../.storybook/expenseFixtures";
 import { escapeFrom, pickOption } from "../../../components/chrome/layerStory";
+import { pickAccountFrom } from "../../../components/pickers/financialAccountStory";
 import { openRowSheet } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
@@ -129,9 +130,7 @@ export const RecordAnExpense: Story = {
     // The amount and the note in one input event each (`fillIn`, #482): typed key by key in the dialog, they held this
     // story near its 15 s on a busy run.
     await fillIn(screen.getByTestId("expense-amount"), "300000");
-    const paidFrom = screen.getByTestId("expense-paid-from");
-    await userEvent.click(paidFrom);
-    await pickOption(paidFrom, await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`));
+    await pickAccountFrom("expense-paid-from", BCA_OPERASIONAL);
     await fillIn(screen.getByTestId("expense-note"), "Water bill");
     await userEvent.click(screen.getByTestId("submit-cost"));
 

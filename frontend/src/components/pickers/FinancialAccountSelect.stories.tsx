@@ -151,7 +151,8 @@ export const PrePicksTheOnlyOption: Story = {
     const canvas = within(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(JAGO.id.toString()));
-    await expect(canvas.getByTestId("financial-account-select")).toHaveTextContent(JAGO.name);
+    // A combobox: the pick is the text in its field.
+    await expect(canvas.getByTestId("financial-account-select")).toHaveValue(JAGO.name);
   },
 };
 
@@ -161,8 +162,9 @@ export const NoAccountSaysSo: Story = {
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByTestId("financial-account-select");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("No account to choose"));
-    await expect(trigger).not.toHaveTextContent("operational");
+    // The field's own placeholder says it.
+    await waitFor(() => expect(trigger).toHaveAttribute("placeholder", "No account to choose"));
+    await expect(trigger).toHaveValue("");
   },
 };
 
@@ -173,8 +175,7 @@ export const EmptyTextIsTheCallers: Story = {
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByTestId("financial-account-select");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("No account yet"));
-    await expect(trigger).not.toHaveTextContent("No account to choose");
+    await waitFor(() => expect(trigger).toHaveAttribute("placeholder", "No account yet"));
   },
 };
 

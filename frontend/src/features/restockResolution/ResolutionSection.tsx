@@ -623,12 +623,14 @@ export function ResolutionTransaction({
 /**
  * The identity card's frame — the image in its tile, the number with its step beside it, the facts under them as
  * badges. With `onOpen` THE WHOLE CARD OPENS IT (owner, 2026-12-21): a click or Enter anywhere on it, the hand, a chevron
- * at its end; a badge's copy is its own click and opens nothing.
+ * at its end; a badge's copy is its own click and opens nothing. On a phone the grey badges (`facts`) leave the column
+ * and sit UNDER the image and the content, across the card (owner, 2026-12-22).
  */
 function TransactionCard({
   image,
   title,
   trailing,
+  facts,
   children,
   onOpen,
   testId,
@@ -637,14 +639,16 @@ function TransactionCard({
   image: ReactNode;
   title: ReactNode;
   trailing?: ReactNode;
+  /** Its grey badges — in the column on a desktop, under the whole row on a phone. */
+  facts?: ReactNode;
   children?: ReactNode;
   onOpen?: () => void;
   testId: string;
 }) {
+  const isMobile = useIsMobile();
   return (
-    <Flex
-      align="center"
-      gap="3"
+    <Stack
+      gap="2"
       bg="bg"
       borderWidth="1px"
       borderColor="border"
@@ -669,19 +673,23 @@ function TransactionCard({
       })}
       data-testid={testId}
     >
-      <Flex boxSize="9" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
-        {image}
-      </Flex>
-      <Stack gap="1.5" minW="0" flex="1">
-        {/* The step right beside the number (owner, 2026-12-21). */}
-        <Flex align="center" gap="2" minW="0" wrap="wrap">
-          <Box minW="0">{title}</Box>
-          {trailing}
+      <Flex align="center" gap="3" minW="0">
+        <Flex boxSize="9" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
+          {image}
         </Flex>
-        {children}
-      </Stack>
-      {onOpen && <Icon as={ChevronRight} boxSize="4" color="fg.muted" flexShrink={0} />}
-    </Flex>
+        <Stack gap="1.5" minW="0" flex="1">
+          {/* The step right beside the number (owner, 2026-12-21). */}
+          <Flex align="center" gap="2" minW="0" wrap="wrap">
+            <Box minW="0">{title}</Box>
+            {trailing}
+          </Flex>
+          {!isMobile && facts}
+          {children}
+        </Stack>
+        {onOpen && <Icon as={ChevronRight} boxSize="4" color="fg.muted" flexShrink={0} />}
+      </Flex>
+      {isMobile && facts}
+    </Stack>
   );
 }
 
@@ -736,16 +744,17 @@ function ReturnParcelCard({ id, teamId, testId }: { id: bigint; teamId: bigint |
         </Text>
       }
       trailing={data && <CustomShipmentStatusBadge status={data.status} />}
-    >
-      {data && (
-        <ParcelBadges
-          units={data.items.reduce((sum, i) => sum + i.quantity, 0n)}
-          courier={channel?.name}
-          resi={data.resi}
-          testId={testId}
-        />
-      )}
-    </TransactionCard>
+      facts={
+        data && (
+          <ParcelBadges
+            units={data.items.reduce((sum, i) => sum + i.quantity, 0n)}
+            courier={channel?.name}
+            resi={data.resi}
+            testId={testId}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -767,8 +776,8 @@ function InboundParcelCard({ id, parcel, testId }: { id: bigint; parcel?: Inboun
         </Text>
       }
       trailing={parcel && <InboundStatusBadge status={parcel.status} />}
+      facts={parcel && <ParcelBadges units={unitsOf(parcel)} courier={channel?.name} resi={parcel.resi} testId={testId} />}
     >
-      {parcel && <ParcelBadges units={unitsOf(parcel)} courier={channel?.name} resi={parcel.resi} testId={testId} />}
       <InboundOutcome parcel={parcel} testId={`${testId}-outcome`} />
     </TransactionCard>
   );
@@ -863,7 +872,18 @@ function RefundDialog({ request, teamId, onClose }: { request: RestockRequest; t
 }
 
 /** The resolution's note — what was agreed with the supplier or the platform; optional, ≤ 200. */
-export function NoteField({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId: string }) {
+export function NoteField({
+  value,
+  onChange,
+  testId,
+  rows = 2,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  testId: string;
+  /** How tall it opens — a page with the room (Kirim Ulang's note column) opens it taller; it still grows as it is typed. */
+  rows?: number;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -872,8 +892,10 @@ export function NoteField({ value, onChange, testId }: { value: string; onChange
       <Textarea
         value={value}
         maxLength={MAX_NOTE}
-        rows={2}
+        rows={rows}
         autoresize
+        // Grows with the text up to a cap, then scrolls — a long note never pushes the save past the window.
+        maxH={rows > 2 ? "24rem" : undefined}
         placeholder={t("restockResolution.notePlaceholder")}
         data-testid={testId}
         onChange={(e) => onChange(e.target.value)}

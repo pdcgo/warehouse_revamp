@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
-import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack, Textarea, chakra } from "@chakra-ui/react";
-import { Ban, MoreHorizontal, PackageX, Wallet } from "lucide-react";
+import { Alert, Box, Button, Field, Flex, HStack, Icon, IconButton, Menu, Portal, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
+import { ArrowRight, Ban, MoreHorizontal, PackageX, TriangleAlert, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -14,8 +14,12 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
-import { RowMenu, RowMenuButton, RowMenuDots, useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuDots, RowMenuSheet, useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { CompactActions } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
+import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
+import { TransferIdentityCard } from "./TransferIdentityCard";
 
 // WHAT THE SELLING TEAM MAY DO TO ITS TRANSFER, BY STATUS — the one matrix both the selling list's row menu and the
 // selling detail's header read:
@@ -31,11 +35,18 @@ import type { RowMenuItem } from "../../components/chrome/RowMenu";
 // (a-transfers-lines-are-never-edited), and only until accepted (the-shipping-expense-reaches-the-account-by-event).
 // Processing, shipping, signing and accepting are the warehouses', and never appear here.
 //
+// EACH ACT'S DIALOG IS THE RESTOCK'S: the transfer's identity card at its top (TransferIdentityCard), and *Status berubah*
+// — the badge now → the badge after — when the act moves the status (a-status-move-says-from-what-to-what): Batalkan to
+// Dibatalkan, Tandai Hilang to Hilang; Ubah Biaya moves none. On a phone each opens as a drawer from the bottom
+// (a-phones-restock-acts-are-drawers), a desktop keeps the dialog.
+//
 // ON THE LIST, NO BUTTON (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the next
 // step of a transfer is always a warehouse's, so every act of the team's is in the row's menu — its ⋯
-// (`transfer-actions-<id>`; a right-click opens nothing), the block's ⋯ sheet on a phone — Batalkan Transfer last in red
-// after a rule (`SellingTransferRowMenu` + `SellingTransferRowMenuDots`, `SellingTransferRowDots`). The transfer's page
-// keeps its buttons (desktop) and its ⋯ (phone header).
+// (`transfer-actions-<id>`; a right-click opens nothing), a phone card HELD as a bottom sheet — Batalkan Transfer last in
+// red after a rule (`SellingTransferRowMenu` + `SellingTransferRowMenuDots`, `SellingTransferRowSheet`). The
+// transfer's page draws them as the restock's page does: labelled buttons in its title row on a desktop, their icons in
+// the sticky bar, and on a phone at the foot of the Produk tab — Ubah Biaya the big button
+// (a-phone-pages-main-act-is-the-big-button-at-the-foot).
 export type SellingTransferAction = "editCost" | "cancel" | "markLost";
 
 export function sellingTransferActions(status: S): SellingTransferAction[] {
@@ -62,8 +73,14 @@ const LOOK: Record<SellingTransferAction, { icon: LucideIcon; labelKey: string; 
 export interface SellingTransferActionsProps {
   transfer: WarehouseTransfer;
   teamId: bigint;
-  /** `menu` — one ⋯ trigger (a phone header). `buttons` — labelled buttons (a desktop header). A list row: `SellingTransferRowMenu`. */
-  variant: "menu" | "buttons";
+  /**
+   * `buttons` — labelled buttons (a desktop header). `compact` — a sticky bar's: each act its icon, past two all of them
+   * under ⋯ (a-phone-header-action-is-an-icon). `menu` — one ⋯ trigger. `foot` — a phone page's: Ubah Biaya a big button
+   * at the foot of the screen, the rest small beside it (FootActions). A list row: `SellingTransferRowMenu`.
+   */
+  variant: "menu" | "buttons" | "compact" | "foot";
+  /** Appended to every test id — the sticky bar's copy (`-sticky`). */
+  idSuffix?: string;
 }
 
 /** What this transfer offers the reader now (none while monitored), and the dialog of the one picked. */
@@ -87,7 +104,7 @@ function useSellingTransferActs(transfer: WarehouseTransfer, teamId: bigint) {
 
 // The actions, and the three dialogs behind them. Nothing renders when the status allows nothing — a disabled button
 // would offer an act the server can only refuse.
-export function SellingTransferActions({ transfer, teamId, variant }: SellingTransferActionsProps) {
+export function SellingTransferActions({ transfer, teamId, variant, idSuffix = "" }: SellingTransferActionsProps) {
   const { t } = useTranslation();
   const { actions, setDialog, dialogs } = useSellingTransferActs(transfer, teamId);
   // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
@@ -96,17 +113,40 @@ export function SellingTransferActions({ transfer, teamId, variant }: SellingTra
   if (actions.length === 0) return null;
 
   const id = transfer.id.toString();
+  const compactOf = (action: SellingTransferAction) => ({
+    id: action,
+    label: t(LOOK[action].labelKey),
+    icon: LOOK[action].icon,
+    danger: LOOK[action].danger,
+    // Ubah Biaya leads: it is what the team comes back to its transfer to do — the courier prices by the packed box.
+    primary: action === "editCost",
+    testId: `transfer-action-${LOOK[action].slug}-${id}${idSuffix}`,
+    onClick: () => setDialog(action),
+  });
 
   return (
     <>
-      {variant === "buttons" ? (
+      {variant === "foot" ? (
+        <FootActions
+          menuLabel={t("warehouseTransfer.actions.menu")}
+          menuTestId={`transfer-actions-${id}${idSuffix}`}
+          testId="transfer-detail-foot"
+          actions={actions.map(compactOf)}
+        />
+      ) : variant === "compact" ? (
+        <CompactActions
+          menuLabel={t("warehouseTransfer.actions.menu")}
+          menuTestId={`transfer-actions-${id}${idSuffix}`}
+          actions={actions.map((action) => ({ ...compactOf(action), primary: false }))}
+        />
+      ) : variant === "buttons" ? (
         <HStack gap="2" wrap="wrap">
           {actions.map((action) => (
             <Button
               key={action}
               variant="outline"
               colorPalette={LOOK[action].danger ? "error" : undefined}
-              data-testid={`transfer-action-${LOOK[action].slug}-${id}`}
+              data-testid={`transfer-action-${LOOK[action].slug}-${id}${idSuffix}`}
               onClick={() => setDialog(action)}
             >
               <Icon as={LOOK[action].icon} boxSize="4" />
@@ -201,21 +241,29 @@ export function SellingTransferRowMenuDots({ transfer }: { transfer: WarehouseTr
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 
-/** A PHONE BLOCK's ⋯ (`transfer-actions-<id>`, as before): the same items as a bottom sheet. Nothing when none. */
-export function SellingTransferRowDots({ transfer, teamId }: { transfer: WarehouseTransfer; teamId: bigint }) {
-  const { t } = useTranslation();
+/**
+ * A PHONE CARD HELD — the selling restock card's way (a-phone-restock-card-opens-its-acts-when-held): the card draws no
+ * ⋯, a tap opens the transfer, a HOLD opens these items as a bottom sheet (`transfer-menu-<id>`). Mount it BESIDE the
+ * card: the sheet and the dialogs behind its items are portalled, and a click in them must not reach the card's own tap.
+ * Nothing when the status allows nothing.
+ */
+export function SellingTransferRowSheet({
+  transfer,
+  teamId,
+  open,
+  onOpenChange,
+}: {
+  transfer: WarehouseTransfer;
+  teamId: bigint;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { title, items, dialogs } = useRowItems(transfer, teamId);
 
   return (
     <>
-      <RowMenuButton
-        title={title}
-        items={items}
-        label={t("warehouseTransfer.actions.menu")}
-        testId={`transfer-actions-${transfer.id}`}
-        menuTestId={`transfer-menu-${transfer.id}`}
-      />
-      {/* The dialogs — portalled, but a click in one bubbles through React's tree to the block: it stops here. */}
+      <RowMenuSheet title={title} items={items} open={open} onOpenChange={onOpenChange} menuTestId={`transfer-menu-${transfer.id}`} />
+      {/* The dialogs — portalled, but a click in one bubbles through React's tree to the card: it stops here. */}
       <chakra.span display="contents" onClick={stop}>
         {dialogs}
       </chakra.span>
@@ -271,10 +319,12 @@ function EditCostDialog({
       message={t("warehouseTransfer.cost.message")}
       confirmLabel={t("warehouseTransfer.cost.confirm")}
       dismissLabel={t("warehouseTransfer.cost.dismiss")}
+      sheetOnPhone
       confirmDisabled={needsAccount}
       onConfirm={confirm}
     >
       <Stack gap="field">
+        <TransferIdentityCard transfer={transfer} testId="transfer-cost-identity" />
         <Field.Root>
           <Field.Label>{t("warehouseTransfer.cost.shippingCost")}</Field.Label>
           <CurrencyInput fraction value={cost} onChange={setCost} data-testid="transfer-cost-amount" />
@@ -302,6 +352,8 @@ function EditCostDialog({
             value={note}
             maxLength={1000}
             rows={2}
+            // Every typed field shows an example (every-form-field-shows-an-example).
+            placeholder={t("warehouseTransfer.cost.notePlaceholder")}
             data-testid="transfer-cost-note"
             onChange={(e) => setNote(e.target.value)}
           />
@@ -340,21 +392,38 @@ function CancelDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("warehouseTransfer.cancel.title", { id: transfer.id.toString() })}
-      message={t("warehouseTransfer.cancel.message")}
       confirmLabel={t("warehouseTransfer.cancel.confirm")}
       dismissLabel={t("warehouseTransfer.cancel.keep")}
+      sheetOnPhone
       onConfirm={confirm}
     >
-      <Field.Root>
-        <Field.Label>{t("warehouseTransfer.cancel.reason")}</Field.Label>
-        <Textarea
-          value={reason}
-          maxLength={200}
-          rows={2}
-          data-testid="transfer-cancel-reason"
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </Field.Root>
+      <Stack gap="field">
+        <TransferIdentityCard transfer={transfer} testId="transfer-cancel-identity" />
+        {/* A CANCEL CANNOT BE UNDONE — a warning on a grey ground under the card, as the restock's
+            (a-restock-cancel-warns-it-cannot-be-undone). */}
+        <Alert.Root status="warning" bg="bg.muted" color="fg" data-testid="transfer-cancel-warning">
+          <Alert.Indicator color="warning.fg">
+            <Icon as={TriangleAlert} />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title fontWeight="bold">{t("warehouseTransfer.cancel.warnTitle")}</Alert.Title>
+            <Alert.Description color="fg.muted">{t("warehouseTransfer.cancel.warnLine")}</Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
+        <StatusChange from={transfer.status} to={S.CANCELLED} testId="transfer-cancel-status" />
+        <Field.Root>
+          <Field.Label>{t("warehouseTransfer.cancel.reason")}</Field.Label>
+          <Textarea
+            value={reason}
+            maxLength={200}
+            rows={2}
+            placeholder={t("warehouseTransfer.cancel.reasonPlaceholder")}
+            data-testid="transfer-cancel-reason"
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Field.HelperText>{t("warehouseTransfer.reasonHint")}</Field.HelperText>
+        </Field.Root>
+      </Stack>
     </ConfirmDialog>
   );
 }
@@ -391,18 +460,48 @@ function MarkLostDialog({
       message={t("warehouseTransfer.lost.message")}
       confirmLabel={t("warehouseTransfer.lost.confirm")}
       dismissLabel={t("warehouseTransfer.lost.keep")}
+      sheetOnPhone
       onConfirm={confirm}
     >
-      <Field.Root>
-        <Field.Label>{t("warehouseTransfer.lost.reason")}</Field.Label>
-        <Textarea
-          value={reason}
-          maxLength={200}
-          rows={2}
-          data-testid="transfer-lost-reason"
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </Field.Root>
+      <Stack gap="field">
+        <TransferIdentityCard transfer={transfer} testId="transfer-lost-identity" />
+        <StatusChange from={transfer.status} to={S.LOST} testId="transfer-lost-status" />
+        <Field.Root>
+          <Field.Label>{t("warehouseTransfer.lost.reason")}</Field.Label>
+          <Textarea
+            value={reason}
+            maxLength={200}
+            rows={2}
+            placeholder={t("warehouseTransfer.lost.reasonPlaceholder")}
+            data-testid="transfer-lost-reason"
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Field.HelperText>{t("warehouseTransfer.reasonHint")}</Field.HelperText>
+        </Field.Root>
+      </Stack>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * WHAT THE ACT DOES TO THE STATUS — *Status berubah*, the transfer's badge now → the badge it will have, under its identity
+ * card (a-status-move-says-from-what-to-what, as the restock's acts).
+ */
+function StatusChange({ from, to, testId }: { from: S; to: S; testId: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <Stack gap="1.5" fontSize="sm" data-testid={testId}>
+      <Text fontWeight="bold">{t("warehouseTransfer.statusChange")}</Text>
+      <Flex align="center" gap="2" wrap="wrap">
+        <Box display="inline-flex" data-testid={`${testId}-from`}>
+          <WarehouseTransferStatusBadge status={from} />
+        </Box>
+        <Icon as={ArrowRight} boxSize="4" color="fg.muted" />
+        <Box display="inline-flex" data-testid={`${testId}-to`}>
+          <WarehouseTransferStatusBadge status={to} />
+        </Box>
+      </Flex>
+    </Stack>
   );
 }

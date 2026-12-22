@@ -6,7 +6,7 @@ import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { LocationProbe, asTeam, markerWithSearch, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { restockClient } from "../../../api/clients";
-import { comboboxPickSettled, escapeFrom, pickOption } from "../../../components/chrome/layerStory";
+import { comboboxPickSettled, escapeFrom } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockFormPage } from "../index";
 import { BERAS, type Canvas, FORM_META, loaded } from "./kit";
@@ -176,10 +176,13 @@ export const RootTeamRaisesForThePickedTeam: Story = {
     // Each pick settled before the next field (pickOption, comboboxPickSettled): a list hands the focus back to its
     // field a frame after the pick, and the resi typed meanwhile lost keys to it — the restock then carried another
     // resi, red under the late-frame probes (#409).
-    const accountField = canvas.getByTestId("restock-finance-account");
-    await userEvent.click(accountField);
+    // The account is a search select now: its list never takes the focus, so the pick settles as a combobox's.
+    await userEvent.click(canvas.getByTestId("restock-finance-account"));
     const account = await canvas.findByTestId(`restock-finance-account-option-${BCA_OPS}`, {}, { timeout: 4000 });
-    await pickOption(accountField, account);
+    await waitFor(() => expect(account).toBeVisible());
+    const accounts = account.closest<HTMLElement>('[data-part="content"]') ?? account;
+    await userEvent.click(account);
+    await comboboxPickSettled(accounts);
 
     await userEvent.click(within(canvas.getByTestId("restock-courier")).getByRole("combobox"));
     const courier = await screen.findByTestId("shipment-channel-option-jne", {}, { timeout: 4000 });

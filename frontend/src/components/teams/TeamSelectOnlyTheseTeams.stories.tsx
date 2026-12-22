@@ -80,7 +80,9 @@ export const ReadForThoseIdsOnly: Story = {
     await expect(asked).toEqual([["11", "13", "15"]]);
 
     await expect(screen.getByTestId("team-select-option-WH-01")).toHaveTextContent("Gudang Pusat");
-    await expect(within(screen.getByTestId("team-select-option-WH-01")).getByText("Warehouse")).toBeVisible();
+    // A warehouse is its own identity — its code as a badge under its name, no type badge (a-picker-option-leads-with-its-kind).
+    await expect(screen.getByTestId("team-select-code-WH-01")).toHaveTextContent("WH-01");
+    await expect(within(screen.getByTestId("team-select-option-WH-01")).queryByText("Warehouse")).toBeNull();
     await expect(within(screen.getByTestId("team-select-option-SL-03")).getByText("Selling")).toBeVisible();
   },
 };

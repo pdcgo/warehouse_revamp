@@ -184,7 +184,7 @@ export const RecordOffersNoIklan: Story = {
     await waitFor(() => expect(kas).toBeVisible());
     await expect(screen.getByTestId("expense-paid-from-option-1307")).toBeVisible();
     await userEvent.click(kas);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("Kas"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("Kas Gudang"));
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));
 

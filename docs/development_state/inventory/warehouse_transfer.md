@@ -1,5 +1,13 @@
 # Development state — inventory / warehouse_transfer
 
+✅ **2026-12-22: the selling team's transfer list, page and form reworked** in the shape of its restock screens — screens
+only, no backend ([the selling team's transfer screens](../../technical/frontend/warehouse_transfer_decision.md#the-selling-transfer-list-reads-as-the-restock-list)).
+The list: the route one icon and two names, the acts naming their transfer and its status move, a phone card held for its
+acts, Statistik counted from the page (`sellingStat`, `interim`). The page: *Ongkir* for *Biaya*, its account without a
+card, problem cards with their icons, the goods' value and its loss. The form: the restock form's shape, no shipping in its
+summary, the picker a table of the sending warehouse's stock. ⚠ Open with the owner: whether the selling page keeps the
+indigo pick racks until shipped, as the warehouse's page does.
+
 ✅ **2026-12-19 (later): the warehouse's transfer page on a phone, and its note** — screens only, no backend
 ([the-transfers-note-is-its-own-section](../../technical/frontend/warehouse_transfer_decision.md#the-transfers-note-is-its-own-section)).
 Its acts are at the foot of the screen (`transfer-detail-foot`), Terima's and Cetak's on their pages too; what the three
@@ -169,7 +177,7 @@ stateDiagram-v2
 | mutations | `inventory_mutations/post_transfer.go` — `PostTransferOut` (shares `refuseShortLines` + `takeLines` with `PostOrder`), `PostTransferIn` (layers from the out-leg's batch rows, `splitLayers`) |
 | handlers | `inventory_v1/warehouse_transfer_*.go`, one per RPC; `_mapper.go` (errors, `lockTransfer`, `moveTransfer`, `transition`, wire shape, `loadLegRacks`), `_events.go`. `WarehouseTransferPrototype` and its test are **deleted**; `service.go` asserts the handler interface |
 | product facts | `ProductFact` gained `SKU`, `Name` (the line's snapshot); the composition root's reader fills them |
-| frontend: features | `features/warehouseTransfer/`: `queries.ts` (list, detail, 8 mutations — Create/Cancel/Accept also invalidate stock), `adapt.ts`, `statusTabs.ts`, `summary.ts` (units, broken/missing, direction, `parseTransferId`), `SellingTransferActions` (Edit Cost · Cancel · Mark Lost + dialogs), `WarehouseTransferActions` (Process · Ship · Sign · Accept by side + dialogs), `TransferTimeline`, `TransferItemsCell`, `TransferDetailCards` (route, parcel, lines) — each with a story; `storyTransfer.ts` (stories only) |
+| frontend: features | `features/warehouseTransfer/`: `queries.ts` (list, detail, 8 mutations — Create/Cancel/Accept also invalidate stock), `adapt.ts`, `statusTabs.ts`, `summary.ts` (units, broken/missing, direction, `parseTransferId`), `SellingTransferActions` (Edit Cost · Cancel · Mark Lost + dialogs), `WarehouseTransferActions` (Process · Ship · Sign · Accept by side + dialogs), `TransferTimeline`, `TransferItemsCell` — each with a story; both detail pages' parts since 2026-12-22: `TransferTitleRow`, `TransferLinesPanel`, `TransferDeliveryFacts` (with `TransferLabelPhoto`), `TransferShippingFacts` (Ongkir), `TransferIdentityCard` and `TransferProblemBadges` — pinned by the two pages' stories (`TransferDetailCards` is gone); `sellingStat.ts` (the selling list's statistics from its page); `storyTransfer.ts` (stories only) |
 | frontend: components | `badges/WarehouseTransferStatusBadge` (+ story) |
 | frontend: pages | `warehouse-transfer-selling`, `-form`, `-selling-detail`, `-warehouse` (Outgoing/Incoming segment), `-warehouse-detail` (A's pick list), `-accept` (thin over `features/receiving/ReceiveBoxView`, + `components/TransferSummary`) — each with `pending.ts` and `index.stories.tsx`; the two lists draw a block per transfer on a phone (`components/*TransferBlock.tsx`) and split their stories by part (`stories/`) |
 | routing | `/inventories/transfer` (+ `/new`, `/:transferId`, `/:transferId/accept`) — list and detail pick the selling or warehouse page by team type, like restock; nav entry *Transfers* in `inventoriesFor` for both team types |
@@ -194,7 +202,8 @@ stateDiagram-v2
 
 | page | marks |
 | --- | --- |
-| selling list, form, selling detail | ✅ none — `costEvent` removed; the listener posts the cost (2026-11-04) |
+| selling list | `sellingStat` — `interim`: Statistik counts the page shown, until a read counts the whole filter (2026-12-22) |
+| form, selling detail | ✅ none — `costEvent` removed; the listener posts the cost (2026-11-04) |
 | warehouse list, warehouse detail | ✅ none — the label photo opens for A, B and the owning seller through `WarehouseTransferLabelPhoto` ([every-side-of-a-transfer-opens-its-label-photo](../../business/inventory/warehouse_transfer_decision.md#every-side-of-a-transfer-opens-its-label-photo), 2026-11-05) |
 | accept | `photos` — `dropped`: a photo is shown and not sent (2026-12-19). Before, `courierDebt` — `missing`: the charge is saved and announced, balance does not post it yet — its source type is [balance Q13](../../business/balance/context_clarify.md#question) (copy updated) |
 

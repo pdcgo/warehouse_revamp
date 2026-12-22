@@ -14,8 +14,8 @@ import {
   comboboxListTakesAClick,
   comboboxPickSettled,
   layerHears,
-  pickOption,
 } from "../../../components/chrome/layerStory";
+import { pickAccountFrom } from "../../../components/pickers/financialAccountStory";
 import {
   GUDANG_CABANG,
   GUDANG_PUSAT,
@@ -91,8 +91,7 @@ async function fillTheForm(amount: string) {
   await userEvent.type(screen.getByTestId("record-amount"), amount, { delay: 40 });
   const account = screen.getByTestId("record-from-account");
   await waitFor(() => expect(account).not.toBeDisabled());
-  await userEvent.click(account);
-  await pickOption(account, await screen.findByTestId("record-from-account-option-1301"));
+  await pickAccountFrom("record-from-account", 1301n);
   await userEvent.upload(
     screen.getByTestId("record-proof-input") as HTMLInputElement,
     new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "transfer-bca.png", { type: "image/png" }),
@@ -149,8 +148,10 @@ export const TheTeamStep: Story = {
       tr("liabilityDetail.recordTeamOwed", { amount: formatRupiah(4_750_000) }),
     );
     await expect(gudang).toContainElement(screen.getByTestId(`record-team-owed-${GUDANG_PUSAT}`));
-    // Its type, the badge every TeamSelect option carries — the list mixes warehouses and selling teams.
-    await expect(within(gudang).getByText("Warehouse")).toBeVisible();
+    // Its kind — the list mixes warehouses and selling teams: a warehouse its icon and its code under its name
+    // (a-picker-option-leads-with-its-kind), a selling team its type badge.
+    await expect(within(gudang).getByTestId(/^team-select-code-/)).toBeVisible();
+    await expect(within(gudang).queryByText("Warehouse")).toBeNull();
     await expect(within(screen.getByTestId(optionOf(KENANGA))).getByText("Selling")).toBeVisible();
     await expect(screen.getByTestId(optionOf(KENANGA))).toHaveTextContent(
       tr("liabilityDetail.recordTeamOwed", { amount: formatRupiah(300_000) }),

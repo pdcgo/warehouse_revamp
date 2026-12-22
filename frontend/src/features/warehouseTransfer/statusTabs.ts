@@ -1,3 +1,6 @@
+import type { LucideIcon } from "lucide-react";
+import { Ban, ClipboardCheck, ClipboardList, List, PackageCheck, PackageOpen, PackageX, Truck } from "lucide-react";
+
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 
 // The status tabs both transfer lists show, so the selling side and the warehouse side cannot filter one lifecycle by
@@ -20,6 +23,18 @@ export const TRANSFER_STATUS_TABS: TransferStatusTab[] = [
   { value: "lost", labelKey: "warehouseTransfer.status.lost", status: WarehouseTransferStatus.LOST },
   { value: "cancelled", labelKey: "warehouseTransfer.status.cancelled", status: WarehouseTransferStatus.CANCELLED },
 ];
+
+/** Each status tab's icon — a phone's status pills draw it before the name, on both transfer lists. */
+export const TRANSFER_TAB_ICON: Record<string, LucideIcon> = {
+  all: List,
+  created: ClipboardList,
+  process: ClipboardCheck,
+  shipped: Truck,
+  arrived: PackageOpen,
+  accepted: PackageCheck,
+  lost: PackageX,
+  cancelled: Ban,
+};
 
 export function transferTab(value: string): TransferStatusTab {
   return TRANSFER_STATUS_TABS.find((item) => item.value === value) ?? TRANSFER_STATUS_TABS[0];

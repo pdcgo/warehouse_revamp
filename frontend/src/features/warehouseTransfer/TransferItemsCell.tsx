@@ -12,12 +12,15 @@ export function TransferItemsCell({
   items,
   transferId,
   showPrices = true,
+  picturesFor,
 }: {
   items: WarehouseTransferItem[];
   /** The transfer's number — the product dialog's title says it. */
   transferId?: bigint;
   /** ON for the owning team, where the value is its own; OFF for a warehouse crew, whose job is counting. */
   showPrices?: boolean;
+  /** The team reading the products — given, the dialog draws each with its picture, as the restock lists' do. */
+  picturesFor?: bigint;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -32,6 +35,7 @@ export function TransferItemsCell({
 
   const lines: ProductLine[] = items.map((item) => ({
     id: item.id.toString(),
+    productId: item.productId,
     productCode: item.productCode,
     name: item.name,
     quantity: item.count,
@@ -55,6 +59,7 @@ export function TransferItemsCell({
         <ProductLinesDialog
           lines={lines}
           showPrices={showPrices}
+          picturesFor={picturesFor}
           title={transferId !== undefined ? t("warehouseTransfer.table.itemsTitle", { id: transferId.toString() }) : undefined}
           label={t("warehouseTransfer.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
           testId="transfer-items"

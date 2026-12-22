@@ -420,7 +420,10 @@
     "viewImage": "View the picture of {{name}}"
   },
   "teamSelect": {
-    "noneOffered": "No teams to choose from"
+    "noneOffered": "No teams to choose from",
+    "placeholder": "Pick a team",
+    "search": "Search name or code",
+    "noneFound": "No teams match"
   },
   "productListItem": {
     "stock": "Stock {{n}}",
@@ -443,7 +446,21 @@
     "colReady": "Ready",
     "tabOwn": "My Product",
     "tabPriority": "Priority Product",
-    "tabOther": "Other Product"
+    "tabOther": "Other Product",
+    "add": "Add",
+    "viewPicked": "View {{count}} Selected",
+    "pickedTitle": "Selected Products",
+    "pickedApply": "Update",
+    "pickedOk": "OK",
+    "emptyTitle": "No products yet",
+    "emptyHint": "This team's products show up here once it has some.",
+    "emptyStockedTitle": "No stock in this warehouse",
+    "emptyOwnStockedTitle": "You have no stock in this warehouse yet",
+    "emptyStockedHint": "Only products on this warehouse's shelves can be picked.",
+    "noMatchHint": "Try another name or product code.",
+    "stockLeft": "Stock left {{n}}",
+    "ongoingBadge": "Ongoing {{n}}",
+    "tapToAdd": "Tap a product to add it"
   },
   "discover": {
     "title": "Discover Products",
@@ -1192,7 +1209,7 @@
     "receiptAttach": "Attach Receipt",
     "receiptReplace": "Replace Receipt",
     "receiptRemove": "Remove receipt",
-    "receiptOpen": "Open",
+    "receiptOpen": "Open in a new tab",
     "receiptHelp": "A photo of the courier's slip, or the PDF the marketplace prints. One file, up to 15 MB.",
     "receiptFailed": "The receipt could not be uploaded",
     "receiptTooLarge": "That file is larger than {{max}} MB",
@@ -1416,7 +1433,11 @@
     },
     "moveConfirm": {
       "one": "Order {{ref}} at [[from]] will be changed to [[to]]."
-    }
+    },
+    "receiptDropTitle": "Upload receipt",
+    "receiptDropHint": "Upload the receipt file",
+    "receiptDropRelease": "Drop to upload",
+    "receiptWrongType": "Only a photo or a PDF."
   },
   "orderDetail": {
     "nav": {
@@ -1876,9 +1897,9 @@
       "supplierHelp": "Optional — choose one supplier for all products, or set it on each product.",
       "allSupplierNone": "Not chosen yet",
       "clearAllSupplier": "Clear the supplier for all products",
-      "followsAll": "Same as all",
-      "followAll": "Same as All",
-      "lineNote": "Line note",
+      "followsAll": "Default",
+      "followAll": "Default",
+      "lineNote": "Product note",
       "lineNotePlaceholder": "Example: extra stock",
       "lineNoteRequired": "A product added after the box arrived needs a note.",
       "addedLine": "Added",
@@ -1939,7 +1960,11 @@
         "teamLabel": "Selling team",
         "pickPlaceholder": "Pick a selling team",
         "createHelp": "The restock is raised for this team — with its warehouses, suppliers, products and accounts — and marked “by Root team”."
-      }
+      },
+      "addLineNote": "Add Product Note",
+      "defaultSupplierTitle": "Default Supplier",
+      "removeLineNote": "Remove",
+      "warehousePlaceholder": "Pick a warehouse"
     },
     "cancel": {
       "title": "Cancel Restock #{{id}}",
@@ -2169,7 +2194,8 @@
     },
     "problem": {
       "broken": "Broken",
-      "missing": "Missing"
+      "missing": "Missing",
+      "lost": "Lost"
     },
     "lineSupplier": {
       "none": "Supplier not set",
@@ -2201,9 +2227,10 @@
       "createSupplier": "Create Supplier",
       "createSupplierHint": "Create one in a new tab — it is listed here when you come back.",
       "pickSupplierFirst": "Pick a supplier to see its stores.",
-      "noStore": "No store — bought offline",
-      "noStoreHelp": "A market stall, or bought in person.",
-      "connect": "Connect"
+      "noStore": "No store",
+      "noStoreHelp": "Bought in person",
+      "connect": "Use Supplier",
+      "otherSupplier": "Pick another supplier"
     },
     "actions": {
       "rowMenuTitle": "Restock #{{id}}",
@@ -4575,7 +4602,8 @@
     "select": {
       "placeholder": "Select a courier",
       "unavailable": "Couriers unavailable",
-      "empty": "No couriers found"
+      "empty": "No couriers found",
+      "search": "Search couriers"
     },
     "trackingUrl": "Tracking link",
     "trackingUrlHelp": "Optional. The courier's tracking page, with {resi} where the tracking number goes (e.g. https://…/track?awb={resi}). Its orders then open their resi there; without a link, the resi stays copy-only.",
@@ -5038,7 +5066,9 @@
     "select": {
       "placeholder": "Choose an account",
       "empty": "No account to choose",
-      "unavailable": "Accounts unavailable"
+      "unavailable": "Accounts unavailable",
+      "noneFound": "No account matches",
+      "search": "Search accounts"
     },
     "form": {
       "newTitle": "New Account",
@@ -5602,7 +5632,6 @@
     "emptyHint": "Open a transfer to move stock from one warehouse to another.",
     "emptyOutgoingHint": "A transfer leaving this warehouse shows here once its selling team opens it — pick its goods, then ship it.",
     "emptyIncomingHint": "A transfer coming here shows from the moment it is opened, so the space for it can be planned.",
-    "shippingCost": "Shipping {{amount}}",
     "direction": {
       "label": "Direction",
       "outgoing": "Outgoing",
@@ -5628,10 +5657,8 @@
     },
     "table": {
       "transfer": "Transfer",
-      "route": "Route",
       "status": "Status",
       "products": "Products",
-      "shipping": "Shipping",
       "parcel": "Parcel",
       "value": "Value",
       "actions": "Actions",
@@ -5645,14 +5672,10 @@
       "broken": "Broken",
       "missing": "Missing",
       "putAway": "Put away",
-      "noCost": "No cost yet",
       "noProducts": "No products",
       "itemsSummary_one": "{{count}} product · {{pieces}} pcs",
       "itemsSummary_other": "{{count}} products · {{pieces}} pcs",
       "firstAndMore": "{{productCode}} +{{count}} more",
-      "problemUnits_one": "{{count}} unit broken or missing",
-      "problemUnits_other": "{{count}} units broken or missing",
-      "perPiece": "{{amount}} / pcs",
       "userRef": "User #{{id}}",
       "by": "by {{name}}",
       "shipment": "Shipment",
@@ -5661,7 +5684,13 @@
       "arrivedAt": "Arrived",
       "toWarehouse": "To warehouse",
       "fromWarehouse": "From warehouse",
-      "itemsTitle": "Products of Transfer #{{id}}"
+      "itemsTitle": "Products of Transfer #{{id}}",
+      "cost": "Shipping",
+      "acceptedAt": "Accepted",
+      "warehouse": "Warehouse",
+      "fromTo": "From → To",
+      "price": "Price",
+      "lineTotal": "Total"
     },
     "actions": {
       "rowMenuTitle": "Transfer #{{id}}",
@@ -5684,21 +5713,25 @@
       "accountRequired": "A cost needs the account that pays it.",
       "note": "Note",
       "confirm": "Save",
-      "dismiss": "Keep As It Is"
+      "dismiss": "Keep As It Is",
+      "notePlaceholder": "e.g. shipping went up because the parcel is heavier"
     },
     "cancel": {
       "title": "Cancel Transfer #{{id}}",
-      "message": "The units go back on the sending warehouse's book. This cannot be undone.",
       "reason": "Reason",
       "confirm": "Cancel Transfer",
-      "keep": "Keep Transfer"
+      "keep": "Keep Transfer",
+      "warnTitle": "A cancelled transfer cannot be restored",
+      "warnLine": "The units go back on the sending warehouse's book. Make sure this transfer is really off.",
+      "reasonPlaceholder": "e.g. the receiving warehouse is full, the transfer is redone next month"
     },
     "lost": {
       "title": "Mark Transfer #{{id}} Lost",
       "message": "The box never came. The loss is your team's. If it turns up, the receiving warehouse can still set it arrived.",
       "reason": "Reason",
       "confirm": "Mark Lost",
-      "keep": "Keep Waiting"
+      "keep": "Keep Waiting",
+      "reasonPlaceholder": "e.g. the courier says the parcel is lost"
     },
     "ship": {
       "title": "Ship Transfer #{{id}}",
@@ -5770,9 +5803,8 @@
       "shipping": "Shipping",
       "shippingHint": "Optional now. The courier prices by the packed weight, so you can add it once the box is packed.",
       "note": "Note",
-      "notePlaceholder": "Why, or anything the warehouses should know",
+      "notePlaceholder": "e.g. stock for the month-end promo at the branch warehouse",
       "valueHint": "The value is worked out from the sending warehouse's batches when the transfer is created.",
-      "stillNeeded": "Still needed: {{parts}}",
       "submit": "Create Transfer",
       "missing": {
         "from": "the sending warehouse",
@@ -5781,6 +5813,25 @@
         "count": "a count for every product",
         "stock": "counts within the stock at the sending warehouse",
         "account": "the account that pays the shipping"
+      },
+      "noteHint": "Why, or anything the warehouses should know",
+      "title": "New Transfer",
+      "subtitle": "Move the team's stock from one warehouse to another — the sender ships it, the receiver accepts it.",
+      "subtitleShort": "Move stock between warehouses",
+      "routeHint": "Products come from the sending warehouse's stock, so pick it first.",
+      "fromHint": "Changing this warehouse empties the product list.",
+      "toHint": "The warehouse that receives and stores the goods.",
+      "productsHint": "The team's products held at the sending warehouse, with how many.",
+      "noLinesHint": "Pick products from the sending warehouse's stock, then enter how many.",
+      "count": "Quantity",
+      "cost": "Shipping cost",
+      "accountHint": "Required when a shipping cost is entered.",
+      "noteTitle": "Transfer Note",
+      "summary": {
+        "products": "Products",
+        "none": "No products yet.",
+        "pcs": "{{count}} pcs",
+        "units": "Total goods"
       }
     },
     "detail": {
@@ -5788,24 +5839,17 @@
       "title": "Transfer #{{id}}",
       "invalidId": "That is not a transfer number.",
       "notFound": "Transfer not found.",
-      "route": "Route",
       "from": "From",
       "to": "To",
       "owner": "Owner",
       "created": "Created",
       "note": "Note",
-      "parcel": "Parcel",
       "courier": "Courier",
       "notShipped": "Not shipped yet",
-      "tracking": "Tracking number",
-      "shippingCost": "Shipping cost",
       "noCostYet": "Not yet entered",
       "paidFrom": "Paid from",
       "accountRef": "Account #{{id}}",
-      "onSiteCharge": "Courier's charge at the door",
       "products": "Products",
-      "total": "Value moved: {{amount}}",
-      "loss": "Broken or missing: {{amount}} — your team's loss",
       "pickHint": "Take each product from the racks listed — chosen when the transfer was created, the fewest first.",
       "labelPhoto": "Label photo",
       "noLabelPhoto": "No photo of the label",
@@ -5822,7 +5866,12 @@
       "statRacks": "Racks to visit",
       "statOfSent": "of {{count}} sent",
       "statIntoStock": "into stock",
-      "noteFromTeam": "Note from the team"
+      "noteFromTeam": "Note from the team",
+      "statValue": "Goods value",
+      "statLoss": "{{amount}} lost",
+      "acceptedAt": "Accepted",
+      "noOwnNote": "No note.",
+      "shipping": "Shipping"
     },
     "accept": {
       "heading": "Accept Transfer",
@@ -5875,6 +5924,10 @@
       "scanEach": {
         "label": "Looking up, reading and setting arrived several transfers from Scan Boxes",
         "reason": "Each transfer is looked up, read again and set arrived on its own: one call per transfer. It needs an RPC that looks up many tracking numbers, one that reads, and one that sets arrived, several in one call."
+      },
+      "sellingStat": {
+        "label": "Transfer statistics",
+        "reason": "Counted from the transfers on this page only, not the whole list. Statistics over the whole filter need their own RPC counting per status."
       }
     },
     "holdHint": "Tap a card to select it, hold it to open it.",
@@ -6020,7 +6073,26 @@
         "failed": "Failed"
       }
     },
-    "subtitleShort": "Stock moving between warehouses."
+    "subtitleShort": "Stock moving between warehouses.",
+    "sellingSubtitle": "This team's stock moving between warehouses: opened here, then shipped and received by the warehouses.",
+    "sellingSubtitleShort": "This team's stock on the move.",
+    "sellingHoldHint": "Tap a card to open it, hold it for actions",
+    "statusChange": "Status changes",
+    "reasonHint": "Optional — kept in the transfer's history.",
+    "summary": {
+      "statistics": "Statistics",
+      "total": "Total",
+      "transfers": "Transfers",
+      "transferUnit": "transfers",
+      "units": "Pieces",
+      "pcs": "{{count}} pcs",
+      "skus": "Product codes",
+      "skusLine": "different products",
+      "goods": "Goods value",
+      "shipping": "Shipping",
+      "shippingLine": "paid by the team, outside the goods value",
+      "caption": "Counted from the transfers on this page, following the filters above."
+    }
   },
   "emptyHint": {
     "noMatch": "Try another word, or clear the filters.",
@@ -7776,15 +7848,13 @@
     },
     "form": {
       "back": "Back to Restock #{{id}}",
-      "title": "Reshipping from Supplier",
-      "subtitle": "Restock #{{id}} · {{supplier}} sends the goods again. Saving records the resolution and creates the incoming parcel.",
-      "subtitleLost": "Lost restock #{{id}} · {{supplier}} sends the goods again. Saving records the resolution and creates the incoming parcel.",
+      "title": "Reship",
+      "subtitle": "The problem goods are settled by reshipping and recorded as a resolution on the restock's detail.",
       "lines": "Goods sent again",
-      "linesHint": "Opened on the restock's problem at its unit price. Any product, count or price may change — the price values the stock, no money moves.",
+      "linesHint": "The restock's problem goods are filled in by default and can be adjusted.",
       "count": "Count",
       "price": "Price per unit",
       "removeLine": "Remove line",
-      "addLine": "Add Line",
       "shipping": "Shipping",
       "warehouse": "To warehouse",
       "warehouseHint": "Opens on the restock's warehouse.",
@@ -7798,9 +7868,23 @@
         "warehouse": "warehouse",
         "courier": "courier"
       },
-      "pickProduct": "Search a product by name or code",
-      "subtitleShort": "Restock #{{id}} · {{supplier}}",
-      "subtitleLostShort": "Lost restock #{{id}} · {{supplier}}"
+      "subtitleShort": "Recorded as a restock resolution",
+      "addProduct": "Pick Products",
+      "noLines": "No products yet",
+      "noLinesHint": "Pick the products the supplier is sending again.",
+      "restockBadge": "Restock #{{id}}",
+      "lineTotal": "Total {{amount}}",
+      "pending": {
+        "store": {
+          "label": "The main supplier's store",
+          "reason": "A reshipping keeps its main supplier only — the store is not saved yet."
+        }
+      },
+      "supplierHelp": "Optional — who sends it again, from the suppliers and stores this restock names.",
+      "supplierOnlyHint": "Only the suppliers and stores this restock names.",
+      "supplierNoneOnRestock": "This restock names no supplier.",
+      "mainSupplier": "Main Supplier",
+      "clearMainSupplier": "Clear the main supplier"
     },
     "recordShort": "Record",
     "settleShort": "Settle"

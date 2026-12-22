@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Combobox, Icon, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
+import { Badge, Box, Combobox, Flex, Icon, Portal, Spinner, Stack, Text, useListCollection } from "@chakra-ui/react";
+import { Warehouse } from "lucide-react";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -8,6 +9,8 @@ import { TeamTypeBadge } from "../badges/TeamTypeBadge";
 import { TeamItem } from "../entity/TeamItem";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { ComboboxTextOnFill } from "../pickers/ComboboxTextOnFill";
+import { SelectSheet } from "../pickers/SelectSheet";
+import { useIsMobile } from "../../layouts/shell";
 
 export interface TeamSelectProps {
   value?: bigint;
@@ -92,7 +95,16 @@ export interface TeamSelectProps {
    * `team-select-option-<code>` whatever it is, so one way of picking a team serves every TeamSelect.
    */
   testId?: string;
+  /**
+   * Given, a PHONE gets a drawer from the bottom under this title instead of the dropdown (SelectSheet — owner,
+   * 2026-12-22, on the restock form). Omitted, a phone keeps the dropdown.
+   */
+  sheetTitle?: string;
 }
+
+// A team matches its name or its code — the dropdown and the drawer alike.
+const teamMatches = (team: Team, needle: string) =>
+  team.name.toLowerCase().includes(needle) || team.teamCode.toLowerCase().includes(needle);
 
 // TeamSelect is the shared team picker (#49): a Chakra Combobox so the list is searchable, matching
 // on team NAME or team CODE. Each option renders with TeamItem, so the picker looks like every other
@@ -100,7 +112,7 @@ export interface TeamSelectProps {
 // name with its type badge beside it — rather than collapsing to a bare name (owner). It fetches the
 // team list itself and emits the selected team id. Pass the optional teamType prop to restrict the
 // list to one team type (filtered server-side by TeamList).
-export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem; the selected team shows as its name plus its type badge, so the picked team's type stays readable — `showType={false}` drops the badge where the picker offers one type and it would only repeat the field's purpose. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it. onlyTeamIds offers exactly those teams, in that order, their names and types read for those ids only; an empty list says so.";
+export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem — a WAREHOUSE as its own identity instead: the warehouse icon, its name, and its code as a badge under it; the selected team shows as its name plus its type badge, so the picked team's type stays readable — `showType={false}` drops the badge where the picker offers one type and it would only repeat the field's purpose. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it. onlyTeamIds offers exactly those teams, in that order, their names and types read for those ids only; an empty list says so.";
 
 // A Team as TeamItem wants it — the option rows' shape, kept out of the JSX.
 function teamItemProps(team: Team) {
@@ -115,7 +127,7 @@ function teamItemProps(team: Team) {
 export function TeamSelect({
   value,
   onChange,
-  placeholder = "Search team by name or code",
+  placeholder,
   disabled,
   teamType,
   teamTypes,
@@ -129,8 +141,10 @@ export function TeamSelect({
   onlyTeamIds,
   onOpen,
   testId = "team-select",
+  sheetTitle,
 }: TeamSelectProps) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
 
   const { collection, filter, set } = useListCollection<Team>({
     initialItems: [],
@@ -139,8 +153,7 @@ export function TeamSelect({
     // Match on name OR code — the combobox's default matcher only sees itemToString (the name).
     filter: (_itemText, filterText, team) => {
       const q = filterText.trim().toLowerCase();
-      if (!q) return true;
-      return team.name.toLowerCase().includes(q) || team.teamCode.toLowerCase().includes(q);
+      return !q || teamMatches(team, q);
     },
   });
 
@@ -256,6 +269,47 @@ export function TeamSelect({
 
   const search = searchOnlyWhatIsTyped(filter);
 
+  if (phone && sheetTitle !== undefined) {
+    return (
+      <SelectSheet<Team>
+        title={sheetTitle}
+        items={filled ? (teams ?? []) : undefined}
+        valueOf={(team) => team.id.toString()}
+        matches={teamMatches}
+        renderOption={(team) => (
+          <Flex align="center" gap="2" minW="0">
+            {team.type === TeamType.WAREHOUSE ? <WarehouseOption team={team} /> : <TeamItem team={teamItemProps(team)} />}
+            {optionNote?.(team.id)}
+          </Flex>
+        )}
+        // The field's face: the name, and its type unless the picker offers one type.
+        renderValue={(team) => (
+          <Flex align="center" gap="2" minW="0">
+            <Text lineClamp={1} minW="0">
+              {team.name}
+            </Text>
+            {showType && <TeamTypeBadge type={team.type} size="sm" flexShrink={0} />}
+          </Flex>
+        )}
+        value={value !== undefined && value !== 0n ? value.toString() : null}
+        onPick={(team) => onChange?.(team.id)}
+        onClear={() => onChange?.(0n)}
+        placeholder={placeholder ?? t("teamSelect.placeholder")}
+        searchPlaceholder={t("teamSelect.search")}
+        emptyText={t("teamSelect.noneOffered")}
+        noMatchText={t("teamSelect.noneFound")}
+        disabled={disabled}
+        icon={icon}
+        onOpen={() => {
+          setOpened(true);
+          onOpen?.();
+        }}
+        testId={testId}
+        optionTestId={(team) => `team-select-option-${team.teamCode}`}
+      />
+    );
+  }
+
   return (
     <Combobox.Root
       // NEVER REMOUNTED when the team list lands (#388).
@@ -328,7 +382,9 @@ export function TeamSelect({
         {/* Stock control height — the selected display is one line, so it fits a normal field. */}
         <Combobox.Input
           ps={icon ? "9" : undefined}
-          placeholder={placeholder}
+          // NO PLACEHOLDER UNDER THE PICKED NAME — `color` does not reach `::placeholder`, so an input whose text is
+          // still empty (the list filling late) drew *Pilih gudang* and the name over each other.
+          placeholder={showSelected ? undefined : (placeholder ?? "Search team by name or code")}
           // The name is HIDDEN, not removed: the input keeps its value for Zag and for assistive
           // tech while the overlay draws the name and its badge. `caret-color` inherits
           // `currentColor`, so the caret goes with it if the field is focused-but-closed (Escape).
@@ -394,7 +450,7 @@ export function TeamSelect({
                     key={team.id.toString()}
                     data-testid={`team-select-option-${team.teamCode}`}
                   >
-                    <TeamItem team={teamItemProps(team)} />
+                    {team.type === TeamType.WAREHOUSE ? <WarehouseOption team={team} /> : <TeamItem team={teamItemProps(team)} />}
                     {optionNote?.(team.id)}
                     <Combobox.ItemIndicator />
                   </Combobox.Item>
@@ -405,5 +461,27 @@ export function TeamSelect({
         </Combobox.Positioner>
       </Portal>
     </Combobox.Root>
+  );
+}
+
+/**
+ * A WAREHOUSE, AS AN OPTION (owner, 2026-12-22, on the restock form — every warehouse picker): the warehouse icon in a
+ * tile, the name, and its code as a badge under it — the account picker's shape, a-picker-option-leads-with-its-kind.
+ */
+function WarehouseOption({ team }: { team: Team }) {
+  return (
+    <Flex align="center" gap="2.5" minW="0" flex="1">
+      <Flex boxSize="8" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
+        <Icon as={Warehouse} boxSize="4" aria-hidden />
+      </Flex>
+      <Stack gap="0.5" minW="0" align="start">
+        <Text lineClamp={1}>{team.name}</Text>
+        {team.teamCode && (
+          <Badge size="sm" variant="subtle" colorPalette="gray" data-testid={`team-select-code-${team.teamCode}`}>
+            {team.teamCode}
+          </Badge>
+        )}
+      </Stack>
+    </Flex>
   );
 }

@@ -279,7 +279,7 @@ export const OwnerWithNoAccountIsToldToCreateOne: Story = {
     await expect(help).toHaveAttribute("data-case", "none");
     await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent("No account yet — create one.");
     await expect(help).not.toHaveTextContent(/operational/i);
-    await expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("No account yet");
+    await expect(canvas.getByTestId("restock-finance-account")).toHaveAttribute("placeholder", "No account yet");
     const link = canvas.getByTestId("restock-finance-account-open");
     await expectANewTabLink(link, "/financial-accounts");
     await expect(link).toHaveAccessibleName("Open Financial Accounts, opens in a new tab");
@@ -324,7 +324,7 @@ export const NoneMarkedStillPicks: Story = {
     await expect(canvas.getByTestId(`restock-finance-account-option-${SHOPEEPAY}`)).toBeVisible();
     await userEvent.click(gaji);
 
-    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("BCA Gaji"));
+    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveValue("BCA Gaji"));
     await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();
   },
 };
@@ -399,7 +399,7 @@ export const BackFromAccountsANewOneIsPicked: Story = {
       openingOn: "2026-01-02",
     });
     comeBack();
-    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("BCA Belanja Baru"), {
+    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveValue("BCA Belanja Baru"), {
       timeout: 4000,
     });
     await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();

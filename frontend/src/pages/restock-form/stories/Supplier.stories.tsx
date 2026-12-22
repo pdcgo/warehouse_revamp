@@ -105,7 +105,7 @@ export const OneSupplierForAllInTwoSteps: Story = {
     await expect(canvas.getByTestId("restock-all-supplier-help")).toBeVisible();
     await expect(after(rule, canvas.getByTestId("restock-pick-products"))).toBe(true);
     await expect(canvas.getByTestId("restock-line-0-supplier-shown")).toHaveTextContent(CAHAYA.name);
-    await expect(canvas.getByTestId("restock-line-0-supplier-follows")).toHaveTextContent("Same as all");
+    await expect(canvas.getByTestId("restock-line-0-supplier-follows")).toHaveTextContent("Default");
 
     // … and so does every product picked after.
     await pickProducts(canvas, [TEPUNG, KECAP]);

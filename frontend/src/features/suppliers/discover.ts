@@ -15,6 +15,7 @@ import {
   suppliersFromList,
 } from "./adapt";
 import { figureBand } from "./figureRanges";
+import { suppliersByIdsQuery } from "./queries";
 import { type FigureRangePicks, NO_FIGURE_RANGES } from "./SupplierRangeFilter";
 
 // DISCOVER SUPPLIERS — every selling team's suppliers, searched across teams (discover-searches-every-teams-suppliers,
@@ -164,6 +165,31 @@ export function useDiscoverSuppliers(
       : {}),
     queryFn: () =>
       fetchDiscoverPage(client, teamId!, { q, scope, channelType, ownerTeamId, ranges, warehouseId, page, pageSize }),
+  });
+}
+
+// A KNOWN FEW SUPPLIERS, each with its team's name, in the order asked — a picker held to them (Kirim Ulang's default,
+// held to the suppliers its restock names). SupplierByIds, so a supplier deleted since is still offered, marked; one read
+// for all of them, the teams' names through the shared teams cache. A picker's read (`referenceQuery`).
+export function useOwnedSuppliersByIds(args: { teamId: bigint | undefined; supplierIds: bigint[] }) {
+  const { teamId } = args;
+  const client = useQueryClient();
+  const ids = [...new Set(args.supplierIds.filter((id) => id > 0n))];
+
+  return useQuery({
+    ...referenceQuery,
+    queryKey: key.suppliers(teamId, { ownedByIds: ids.map(String).join(",") }),
+    enabled: teamId !== undefined && ids.length > 0,
+    queryFn: async (): Promise<OwnedSupplier[]> => {
+      const found = await client.fetchQuery(suppliersByIdsQuery(teamId, ids));
+      const rows = ids.flatMap((id) => {
+        const s = found.get(id.toString());
+        return s ? [s] : [];
+      });
+      const names = await teamNames(client, rows.map((s) => s.teamId));
+
+      return rows.map((s) => ({ ...s, teamName: names[s.teamId.toString()] ?? "" }));
+    },
   });
 }
 

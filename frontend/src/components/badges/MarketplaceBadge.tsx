@@ -56,7 +56,7 @@ export function marketplaceKey(m: Marketplace): string {
 // MarketplaceBadge renders a shop's marketplace as a Chakra Badge in its standard colour (#84).
 // This is THE way to show a marketplace type — never render the label as bare text.
 export const description =
-  "A shop's marketplace as a Chakra Badge in its brand colour, adapted for light and dark mode (Shopee orange-red, Tokopedia green, Lazada blue, …), its logo before the name (BrandLogo; Other has none). Pass `count` for how many there are — \"Shopee ×3\", the count inside the badge, a step quieter; one shows no count.";
+  "A shop's marketplace as a Chakra Badge in its brand colour, adapted for light and dark mode (Shopee orange-red, Tokopedia green, Lazada blue, …), its logo before the name (BrandLogo; Other has none). Pass `count` for how many there are — \"Shopee ×3\", the count inside the badge, a step quieter; one shows no count. `logo={false}` leaves the logo out, where it is drawn beside the badge already.";
 
 export interface MarketplaceBadgeProps {
   marketplace: Marketplace;
@@ -67,9 +67,11 @@ export interface MarketplaceBadgeProps {
    * (owner, `a-store-count-sits-in-its-badge`), a step quieter than the name. 1 or none shows no count.
    */
   count?: number;
+  /** The logo before the name — on unless the logo is already drawn beside the badge (a store's tile). */
+  logo?: boolean;
 }
 
-export function MarketplaceBadge({ marketplace, size, count }: MarketplaceBadgeProps) {
+export function MarketplaceBadge({ marketplace, size, count, logo = true }: MarketplaceBadgeProps) {
   const key = marketplaceKey(marketplace);
 
   return (
@@ -79,7 +81,7 @@ export function MarketplaceBadge({ marketplace, size, count }: MarketplaceBadgeP
       size={size}
       data-testid={`marketplace-badge-${marketplace}`}
     >
-      <BrandLogo marketplace={marketplace} />
+      {logo && <BrandLogo marketplace={marketplace} />}
       {marketplaceLabel(marketplace)}
       {count !== undefined && count > 1 && <Span opacity={0.7}>×{count}</Span>}
     </Badge>

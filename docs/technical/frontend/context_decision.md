@@ -194,6 +194,13 @@ when it applies one of these.
 | [a-detail-shows-its-references-as-pills](#a-detail-shows-its-references-as-pills) | a detail page's order id and resi are outlined copy pills under its title, a size up on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
 | [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the product dialog's title names the record — *Produk Restok #501* — and carries no identity card; two badges say how much | the restock, transfer and custom shipment lists, 2026-12-21 |
 | [a-phone-subtitle-is-one-short-line](#a-phone-subtitle-is-one-short-line) | on a phone the line under a page's title is a shorter sentence on one line | the selling restock list, 2026-12-21 |
+| [a-picker-option-leads-with-its-kind](#a-picker-option-leads-with-its-kind) | an account or a warehouse option is an identity: its kind's icon in a tile, the name on its own line, and under it the account's provider and last four, or the warehouse's code as a badge; the account picker is a search select | the restock form, 2026-12-22 |
+| [a-phones-pickers-are-drawers](#a-phones-pickers-are-drawers) | on a phone every picker of a form opens a drawer from the bottom — a select's field opens its options there (`SelectSheet`), the product and supplier popups rise as drawers (`DialogSheet`); the product picker is a list a tap picks | the restock form, 2026-12-22 |
+| [a-pager-with-a-total-numbers-every-page](#a-pager-with-a-total-numbers-every-page) | a pager whose list gives its total numbers every page at once, 1 2 3 … n; a short list in a popup that is only stepped through has the arrows alone | the restock form's popups, 2026-12-22 |
+| [own-pickers-carry-no-team-badge](#own-pickers-carry-no-team-badge) | a product picker that lists only the caller's own products draws no team badge on its rows | the restock and transfer forms, 2026-12-22 |
+| [an-act-names-its-record-and-its-status-move](#an-act-names-its-record-and-its-status-move) | a dialog acting on one record carries its identity card at the top and, when the act moves a status, *Status berubah* from → to | the restock list, then the transfer list, 2026-12-22 |
+| [a-file-is-refused-on-the-field](#a-file-is-refused-on-the-field) | an upload checks the file's size and kind on its field, before anything is sent, and says which on a red field | the restock form, 2026-12-22 |
+| [a-problem-card-leads-with-its-icon](#a-problem-card-leads-with-its-icon) | a broken or missing card under a line carries its kind's icon at its start — none where a photo leads it | the transfer page, 2026-12-22 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -5212,3 +5219,140 @@ flowchart LR
 | --- | --- |
 | how | a shorter sentence of its own (`…Short` in the catalogue), not the desktop's cut with an ellipsis; still truncated if a narrow phone cannot hold it |
 | applied | the selling restock list, the warehouse's custom shipment list, the reshipping form |
+
+## a-picker-option-leads-with-its-kind
+
+> Owner, 2026-12-22 — as understood, on the restock form, asked to be recorded: a picker over the team's accounts or over the
+> warehouses draws each option as an identity — an icon first, the name on its own line, what tells two apart under it — and
+> the account picker can be searched.
+
+```
+ Dibayar dari                              Gudang
+┌ Cari akun… ───────────────────── ⌄ ┐    ┌ Cari gudang… ─────────────────── ⌄ ┐
+│ [🏦] BCA Operasional               │    │ [🏭] Gudang Pusat                  │
+│      [BCA] •••7890                 │    │      [GDG-PST]                     │
+│ [👛] GoPay Toko                    │    │ [🏭] Gudang Surabaya               │
+│      [GoPay] •••1122               │    │      [GDG-SBY]                     │
+│ [💵] Kas Kecil                     │    └────────────────────────────────────┘
+│      [Tunai]                       │
+└────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the icon | a 32px grey tile at the option's start — an account by its KIND (wallet, bank account, cash; a card for any other), the one `AccountCard` draws (`accountIcon`, shared); a warehouse the warehouse icon |
+| the name | its own line, clamped to one |
+| under it | an account: its provider badge and the number's last four (and *Arsip* where archived ones are offered) · a warehouse: its code as a grey badge |
+| searching | the account picker is a SEARCH SELECT (Chakra Combobox) — the team's accounts load whole and are narrowed in the field by name, provider or the last digits; a team's accounts grow with the business, so a scrolled list was the wrong control (CLAUDE.md's search-select rule). The warehouse picker already searched, by name or code |
+| where | every `FinancialAccountSelect` and every `TeamSelect` that offers warehouses — the rule is in the component, not the page; a picker of selling or admin teams keeps `TeamItem` |
+| the field | shows the picked name as before — the identity is the option's, not the field's |
+
+## a-phones-pickers-are-drawers
+
+> Owner, 2026-12-22 — as understood, on the restock form's phone: the supplier popup becomes a drawer, the product popup a
+> drawer with no Batal, and every other select a drawer too. Then: the product popup on a phone is a list, not a table —
+> no checkbox, a tapped row takes the active ground, and a line under the search says to tap to add.
+
+```
+ a select's field            its drawer                    the product picker's drawer
+[ 🏭 Gudang Pusat  × ⌄ ]  →  Gudang                    ×    Pilih Produk                 ×
+                             [⌕ Cari gudang          ]     [⌕ Cari produk             ]
+                             [🏭] Gudang Pusat        ✓     Ketuk untuk menambahkan
+                                  [WH-01]                  ┌ [img] Beras 5kg  ────────┐ ← tapped: active ground
+                             [🏭] Gudang Cabang             │ SKU-01 · [Sisa stok 3]  │
+                                                           └─────────────────────────┘
+                                                           [ Lihat 2 Dipilih ][ Tambahkan ② ]
+```
+
+| | |
+| --- | --- |
+| a select | [`SelectSheet`](../../../frontend/src/components/pickers/SelectSheet.tsx): the field is a button showing the pick; a tap opens its title, a search and the options, the pick ticked; the focus goes to its ×, never the search (the keyboard would cover the list). A select takes it by `sheetTitle` (`TeamSelect`, `ShipmentChannelSelect`) or `sheetOnPhone` (`FinancialAccountSelect`) |
+| a popup | [`DialogSheet`](../../../frontend/src/components/chrome/DialogSheet.tsx): one body and one foot, a dialog on a desktop and a drawer on a phone, a fixed height either way |
+| the product picker | a list, not a table — the product at full width, *Stok habis* / *Sisa stok n* and *Ongoing n* (when some) as badges under its SKU; no checkbox, the row a tap picks on the active ground; no Batal (its × is the way out); *Lihat n Dipilih* and *Tambahkan n* share the foot, half each |
+| the supplier popup | two steps: the suppliers (chip tabs, search, ‹ ›, Batal alone); a tap shows the supplier as an identity with an × back, its stores under it and *Gunakan Supplier* |
+| with | [a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer) — an act's dialog; this is the same answer for a form's pickers |
+| applied | the restock form, Kirim Ulang and the new transfer — every picker on them |
+| pinned by | *Components/Pickers/SelectSheet*, *Components/Chrome/DialogSheet*; *…/Restock/Form*: `Mobile` and its phone stories |
+
+## a-pager-with-a-total-numbers-every-page
+
+> Owner, 2026-12-22 — as understood, on the product popup: when a list's read gives its total, the pager numbers every page
+> — 1, 2, 3 … n — and from now on so does every list whose server gives that figure. On the supplier popup: only ‹ and ›.
+
+```
+ a total given        ‹ 1 [2] 3 4 … 9 ›
+ no total             ‹ 1 [2] 3 ›          the pages opened so far (every-list-pages-with-the-growing-pager)
+ arrows               ‹ ›                  a short list in a popup, stepped through
+```
+
+| | |
+| --- | --- |
+| how | `GrowingPager`'s `total`: every page is known, so every page is offered, not only the ones opened; it still steps aside on page 1 when the whole list fits the smallest page size |
+| arrows | `GrowingPager arrows` — ‹ › with no number between them, always on screen ([the-pager-is-always-on-screen](#the-pager-is-always-on-screen)) |
+| from now on | any list whose read carries a total; one built before takes it when its screen is next worked on |
+| applied | the product popup (numbered); the supplier popup (arrows) |
+| pinned by | *Components/Chrome/GrowingPager*; *Components/Pickers/SupplierChannelPicker*: `The dialog keeps its height` |
+
+## own-pickers-carry-no-team-badge
+
+> Owner, 2026-12-22 — as understood: on the restock form's product list the team badge is not needed; then on the new
+> transfer's, the same — the products are a table headed Produk and Siap, Ongoing too when there is some, as the restock's.
+
+| | |
+| --- | --- |
+| the rule | a picker that lists only the caller's OWN products draws no team badge on a row — every row would say the same team |
+| how | `ProductPickerShell`'s `showTeam={false}`, set by `OwnProductPicker` and `OwnStockedProductPicker`; the team names are then not read |
+| kept | the pickers over several teams' products (`AllProductPicker`, `AllStockedProductPicker`) keep the badge — there it tells rows apart |
+| applied | the restock form and Kirim Ulang (`OwnProductPicker`), the new transfer (`OwnStockedProductPicker`, now a table as the restock's) |
+| pinned by | *Components/Products/OwnProductPicker*: `Rows carry no team badge`; *…/OwnStockedProductPicker*: `A table of this warehouse's figures` |
+
+## an-act-names-its-record-and-its-status-move
+
+> Owner, 2026-12-22 — as understood, on the transfer list: Ubah Biaya, Batalkan and Tandai Hilang carry the transfer's
+> identity and, where there is one, the change of status — as the restock's acts. Said on a second screen, so every screen's.
+
+```
+┌ Batalkan Transfer ───────────────────── × ┐
+│ ┌ [⇄] Gudang Pusat → Gudang Cabang      ┐ │   the record's identity card
+│ │     JNE · JNE7788990011                │ │
+│ └────────────────────────────────────────┘ │
+│ Status berubah  [Dibuat] → [Dibatalkan]    │   only when the act moves a status
+│ …the act's own fields…                     │
+└────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the card | the record's identity card at the dialog's top — a restock's `RestockIdentityCard`, a transfer's `TransferIdentityCard` |
+| the move | *Status berubah*, the badge now → the badge it will have ([a-status-move-says-from-what-to-what](restock_decision.md#a-status-move-says-from-what-to-what)); an act that moves no status (Ubah Biaya) has the card alone |
+| a phone | the same card and fields in a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
+| from now on | every act dialog on one record; one built before takes it when its screen is next worked on |
+| applied | the restock's acts (2026-12-21), the selling team's transfer acts |
+| pinned by | *Features/WarehouseTransfer/SellingTransferActions*: `An act names its transfer`, `On a phone a drawer` |
+
+## a-file-is-refused-on-the-field
+
+> Owner, 2026-12-22 — as understood: a file's size is checked on the screen from now on, before it is uploaded — the resi's
+> photo on the restock form did not check it yet.
+
+| | |
+| --- | --- |
+| the rule | an upload checks the file against the server's ceiling and the kinds it takes ON ITS FIELD, before anything is sent |
+| how it says it | the field's edge turns red and a line under it says which — *too large* or *not a kind it takes*; the next file taken, or the ×, clears it |
+| how | [`FileDropField`](../../../frontend/src/components/inputs/FileDropField.tsx)'s `maxBytes` and `accept` |
+| from now on | every upload a screen gains or has reworked |
+| applied | the restock form's resi |
+| pinned by | *Components/Inputs/FileDropField*: `Refuses too large`, `Refuses another kind` |
+
+## a-problem-card-leads-with-its-icon
+
+> Owner, 2026-12-22 — as understood, on the transfer page: the broken and the missing cards carry an icon at their start,
+> and so does the reference they came from — the icon in the card; and where a photo already leads the card, no icon.
+
+| | |
+| --- | --- |
+| the icon | a broken card its broken icon, a missing card its missing icon — the same pair the problem badges draw, in the card's tone |
+| a photo | a broken card with its photo shows the photo where the icon would be — one picture leads, never both |
+| how | `LineOutcome`'s `ProblemNoteCard` — one component, so the restock's and the transfer's lines have it alike |
+| applied | the transfer pages and the restock pages ([a-lines-problems-are-a-note-row-under-it](restock_decision.md#a-lines-problems-are-a-note-row-under-it)) |
+| pinned by | *…/Transfers/Detail/Products*: `Problem cards carry their icon` |

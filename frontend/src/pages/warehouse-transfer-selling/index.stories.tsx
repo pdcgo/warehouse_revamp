@@ -43,7 +43,9 @@ export const Mobile: Story = {
 
     const block = canvas.getByTestId("transfer-row-603");
     await waitFor(() => expect(within(block).getByTestId("transfer-route-603")).toHaveTextContent(/Gudang Pusat.*Gudang Cabang/));
-    await expect(within(block).getByTestId("transfer-actions-603")).toBeVisible();
+    // No ⋯ on a card: a hold opens its acts, and the line over the cards says so.
+    await expect(within(block).queryByTestId("transfer-actions-603")).toBeNull();
+    await expect(canvas.getByTestId("transfers-hold-hint")).toBeVisible();
     await fitsTheScreen(canvasElement);
 
     await expect(canvas.getByTestId("transfer-pager")).toBeVisible();

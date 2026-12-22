@@ -288,3 +288,15 @@ export const Interactive: Story = {
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(products[0]!.productCode));
   },
 };
+
+// NO TEAM BADGE ON A ROW — every product listed is the team's own, so the team would only repeat itself down the list
+// (own-pickers-carry-no-team-badge).
+export const RowsCarryNoTeamBadge: Story = {
+  name: "Rows carry no team badge",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-picker-trigger"));
+    const row = await screen.findByTestId(`product-picker-option-${products[0]!.id}`, {}, { timeout: 4000 });
+    await expect(row).toHaveTextContent(products[0]!.name);
+    await expect(row).not.toHaveTextContent(/Gudang Pusat|Team #?11/);
+  },
+};

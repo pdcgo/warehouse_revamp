@@ -60,14 +60,31 @@ export const OnlyTheTeamsOwn: Story = {
   },
 };
 
-// Broken and missing units are the team's loss, so the row says so without opening it.
+// Broken and missing units are the team's loss, so the row says so without opening it — a badge each under the status,
+// as the restock list's.
 export const ProblemsAreOnTheRow: Story = {
   name: "Problems are on the row",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("transfer-problems-605")).toHaveTextContent(/2/);
-    await expect(canvas.queryByTestId("transfer-problems-601")).toBeNull();
+    await expect(canvas.getByTestId("transfer-missing-605")).toHaveTextContent("1 missing");
+    await expect(canvas.getByTestId("transfer-broken-605")).toHaveTextContent("1 broken");
+    await expect(canvas.queryByTestId("transfer-missing-601")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-broken-601")).toBeNull();
+  },
+};
+
+// ASAL → TUJUAN — one warehouse icon on its tile, then the two names as text; the shipping its own column, a dash
+// while none is typed.
+export const TheRouteAndTheShipping: Story = {
+  name: "The route and the shipping",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("transfer-from-603")).toHaveTextContent("Gudang Pusat"));
+    await expect(canvas.getByTestId("transfer-to-603")).toHaveTextContent("Gudang Cabang");
+    await expect(canvas.getByTestId("transfer-cost-603")).toHaveTextContent(/^Rp\s?18\.000$/);
+    await expect(canvas.getByTestId("transfer-cost-601")).toHaveTextContent("—");
   },
 };
 

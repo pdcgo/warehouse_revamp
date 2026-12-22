@@ -9,6 +9,7 @@ import { account } from "../../../../.storybook/financialAccountFixtures";
 import { archiveAccountForStory, noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { shops } from "../../../../.storybook/fixtures";
 import { pickOption } from "../../../components/chrome/layerStory";
+import { pickAccountFrom } from "../../../components/pickers/financialAccountStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
@@ -121,15 +122,12 @@ async function open(canvasElement: HTMLElement) {
 }
 
 /**
- * Pick Paid from — one of the team's active accounts, in the restock form's picker. Picked once the list takes a click,
- * and the note is typed once the closed list has handed the focus back to its trigger (pickOption) — before that frame
- * the keys go to the trigger: the note sent as "T" for "Tokopedia ads — week 2" (#427).
+ * Pick Paid from — one of the team's active accounts, in the restock form's picker, a search select. The note is typed
+ * once the pick has settled and the field has its focus back (pickAccountFrom) — before that frame the keys go to the
+ * field: the note sent as "T" for "Tokopedia ads — week 2" (#427).
  */
 async function pickAccount(accountId: bigint) {
-  await userEvent.click(screen.getByTestId("expense-paid-from"));
-  const option = await screen.findByTestId(`expense-paid-from-option-${accountId}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await pickOption(screen.getByTestId("expense-paid-from"), option);
+  await pickAccountFrom("expense-paid-from", accountId);
 }
 
 /** Pick a shop — offered on Ads only. */
@@ -302,7 +300,7 @@ export const RecordNeedsPaidFrom: Story = {
 
     await pickKind(ExpenseKind.OPERATIONAL);
     await fillIn(screen.getByTestId("expense-amount"), "300000");
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("Choose an account");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveAttribute("placeholder", "Choose an account");
     await expect(screen.getByTestId("expense-form-missing-account")).toBeInTheDocument();
     await expect(save).toBeDisabled();
 
@@ -314,7 +312,7 @@ export const RecordNeedsPaidFrom: Story = {
     await userEvent.click(screen.getByTestId(`expense-paid-from-option-${BCA_GAJI}`));
 
     await waitFor(() => expect(save).toBeEnabled());
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji");
     await userEvent.click(save);
 
     await waitFor(() => expect(expenseScenario.lastCreate?.financeAccountId).toBe(BCA_GAJI));
@@ -337,7 +335,7 @@ export const RecordWithNoAccount: Story = {
     await expect(hint).toHaveTextContent("This team has no account yet");
     await expect(hint).not.toHaveTextContent(/operational|marks/i);
     await expect(screen.getByTestId("expense-open-accounts")).toHaveAttribute("href", "/financial-accounts");
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("No account to choose");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveAttribute("placeholder", "No account to choose");
     await expect(screen.getByTestId("expense-paid-from")).toBeDisabled();
     await expect(screen.getByTestId("expense-form-missing-account")).toBeInTheDocument();
     await expect(screen.getByTestId("submit-cost")).toBeDisabled();
@@ -426,7 +424,7 @@ export const ARefusedAccountIsSaidCleanly: Story = {
       "BCA Operasional is archived — it is not one of the team's active accounts",
     );
     await expect(screen.getByTestId("submit-cost")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).not.toHaveTextContent("BCA Operasional"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).not.toHaveValue("BCA Operasional"));
     await expect(screen.getByTestId("expense-amount")).toHaveValue("2.000.000");
     await expect(canvas.getByTestId("probe-count")).toHaveTextContent("6 rows");
     await expect(expenseScenario.lastCreate).toBeUndefined();

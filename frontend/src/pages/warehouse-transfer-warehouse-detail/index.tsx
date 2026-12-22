@@ -31,9 +31,9 @@ import { FILLS_PHONE, useHoldsPhoneFoot, useIsMobile } from "../../layouts/shell
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
-import { DeliveryFacts } from "./components/DeliveryFacts";
-import { LinesCard } from "./components/LinesCard";
-import { TransferTitleRow } from "./components/TransferTitleRow";
+import { TransferDeliveryFacts } from "../../features/warehouseTransfer/TransferDeliveryFacts";
+import { TransferLinesPanel } from "../../features/warehouseTransfer/TransferLinesPanel";
+import { TransferTitleRow } from "../../features/warehouseTransfer/TransferTitleRow";
 import { ReferencePills } from "../../components/chrome/CopyPill";
 
 type SectionKey = "products" | "delivery" | "note" | "timeline";
@@ -194,7 +194,7 @@ export function WarehouseTransferWarehouseDetailPage() {
   const trailSort = <DateSortToggle order={trailOrder} onChange={setTrailOrder} testId="transfer-detail-timeline-sort" />;
   const content: Record<SectionKey, ReactNode> = {
     products: (
-      <LinesCard
+      <TransferLinesPanel
         transfer={transfer}
         teamId={teamId}
         showPicks={showPicks}
@@ -210,11 +210,13 @@ export function WarehouseTransferWarehouseDetailPage() {
       />
     ),
     delivery: (
-      <DeliveryFacts
+      <TransferDeliveryFacts
         transfer={transfer}
         teamId={teamId}
-        side={side}
-        otherName={nameOf(side === "incoming" ? transfer.fromWarehouseId : transfer.toWarehouseId)}
+        // A warehouse's page reads only the transfers it sends or receives.
+        side={side === "incoming" ? "incoming" : "outgoing"}
+        fromName={nameOf(transfer.fromWarehouseId)}
+        toName={nameOf(transfer.toWarehouseId)}
         ownerName={nameOf(transfer.teamId)}
         narrow={wide}
         asList={isMobile}

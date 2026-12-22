@@ -211,8 +211,9 @@ export const TheDialogKeepsItsHeight: Story = {
     await dialog.findByTestId(`${ID}-supplier-${BANYAK.id}`, {}, { timeout: 4000 });
     const opened = content.getBoundingClientRect().height;
 
-    await expect(dialog.getByTestId(`${ID}-pager-page-1`)).toHaveAttribute("aria-current", "page");
-    await expect(dialog.getByTestId(`${ID}-pager`)).not.toHaveTextContent(/ of /);
+    // The pager is the arrows alone, on screen from the first page (the-pager-is-always-on-screen) — no number.
+    await expect(dialog.getByTestId(`${ID}-pager-prev`)).toBeDisabled();
+    await expect(dialog.queryByTestId(`${ID}-pager-page-1`)).toBeNull();
 
     // The other tab, with its eight rows, keeps the height too.
     await userEvent.click(dialog.getByTestId(`${ID}-tab-others`));

@@ -50,6 +50,13 @@ export interface ProductListItemProps {
    * does not reach a clickable row. Omit it and the SKU is plain text, as on every screen that does not need it.
    */
   productCodeCopyable?: boolean;
+  /**
+   * The owning team's badge — on unless turned off, for a list where the team says nothing to the person reading it
+   * (the product picker on a phone, owner 2026-12-22).
+   */
+  showTeam?: boolean;
+  /** Anything under the name and SKU — a screen's own badges, where it wants them under the SKU rather than at the end. */
+  below?: ReactNode;
 }
 
 // ProductListItem is the shared way to show a product (#128): its cover image, name + SKU, the owning
@@ -68,6 +75,8 @@ export function ProductListItem({
   size = "md",
   onImageClick,
   productCodeCopyable = false,
+  showTeam = true,
+  below,
 }: ProductListItemProps) {
   const { t } = useTranslation();
   const large = size === "lg";
@@ -83,8 +92,9 @@ export function ProductListItem({
   // Don't repeat the SKU underneath when it IS the title (a product with no name).
   const productCode = product.productCode && product.productCode !== title ? product.productCode : undefined;
 
-  const team =
-    teamName ||
+  const team = !showTeam
+    ? undefined
+    : teamName ||
     (product.teamId !== undefined
       ? t("productListItem.teamFallback", { id: product.teamId.toString() })
       : undefined);
@@ -158,6 +168,7 @@ export function ProductListItem({
             </Badge>
           )}
         </HStack>
+        {below}
       </Stack>
 
       {/* Ready first, then ongoing: what is here now is the number the decision rests on, and what

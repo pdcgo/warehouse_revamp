@@ -90,20 +90,30 @@ export function courierLogo(code: string): Logo | undefined {
 export const description =
   "A marketplace's or a courier's logo, drawn before its name — a square app icon or symbol (16 × 16), or a wordmark (32 × 12) for a brand that is one (JNE, J&T, J&T Cargo, TIKI, NCS, Grab, LEX). Decorative: never an <img>, never read aloud, the name beside it says what it is; on a small white plate in dark mode. Draws nothing for a marketplace or a code with no logo (Other, a new courier).";
 
+// The logo is as tall as the LINE it sits on: `sm` beside 12px text (a badge's own size), `md` beside 14px text (a
+// picker's option, where the name is read at the field's size).
+const SIZES = {
+  sm: { square: "4", wideW: "8", wideH: "3" },
+  md: { square: "5", wideW: "10", wideH: "3.5" },
+} as const;
+
 export interface BrandLogoProps {
   /** A marketplace's logo. */
   marketplace?: Marketplace;
   /** A courier's logo, by its code (`jne`, `jnt`, …). */
   courier?: string;
+  /** `sm` (16 × 16, a wordmark 32 × 12) beside 12px text — the default; `md` (20 × 20, 40 × 14) beside 14px text. */
+  size?: keyof typeof SIZES;
 }
 
-export function BrandLogo({ marketplace, courier }: BrandLogoProps) {
+export function BrandLogo({ marketplace, courier, size = "sm" }: BrandLogoProps) {
   const logo =
     marketplace !== undefined ? marketplaceLogo(marketplace) : courier ? courierLogo(courier) : undefined;
   if (!logo) return null;
 
   const wide = logo.shape === "wide";
   const key = marketplace !== undefined ? `marketplace-${marketplace}` : `courier-${courier}`;
+  const box = SIZES[size];
 
   return (
     <Box
@@ -111,8 +121,8 @@ export function BrandLogo({ marketplace, courier }: BrandLogoProps) {
       aria-hidden
       display="inline-block"
       flexShrink={0}
-      w={wide ? "8" : "4"}
-      h={wide ? "3" : "4"}
+      w={wide ? box.wideW : box.square}
+      h={wide ? box.wideH : box.square}
       borderRadius="sm"
       bgSize="contain"
       bgRepeat="no-repeat"

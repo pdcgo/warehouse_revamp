@@ -4,7 +4,8 @@ import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { layerHears, pickOption } from "../../../components/chrome/layerStory";
+import { layerHears } from "../../../components/chrome/layerStory";
+import { pickShownAccount } from "../../../components/pickers/financialAccountStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, rp } from "./kit";
 
@@ -34,12 +35,12 @@ async function openTransfer(canvas: Awaited<ReturnType<typeof loaded>>, from: bi
   return to;
 }
 
-/** Picks the *To* account; the amount is typed once the picked list has handed the focus back (pickOption, #408). */
+/** Picks the *To* account; the amount is typed once the picked list has handed the focus back (pickShownAccount, #408). */
 async function pickTo(to: HTMLElement, id: bigint) {
   await userEvent.click(to);
   const target = await screen.findByTestId(`transfer-to-option-${id}`);
   await waitFor(() => expect(target).toBeVisible());
-  await pickOption(to, target);
+  await pickShownAccount(target);
 }
 
 /**

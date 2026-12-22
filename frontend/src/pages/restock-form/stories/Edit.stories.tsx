@@ -103,7 +103,8 @@ export const ArrivedClosesTheHeaderAndKeepsTheLines: Story = {
     // The restock's note is not in an edit at all (a-restocks-notes-are-a-timeline-added-to-never-edited).
     await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(within(canvas.getByTestId("restock-courier")).getByRole("combobox")).toBeDisabled();
-    await expect(canvas.getByTestId("order-receipt-pick")).toBeDisabled();
+    // The resi's photo is a drop box now — shut too (FileDropField).
+    await expect(canvas.getByTestId("restock-receipt-drop")).toHaveAttribute("data-disabled");
 
     // The lines stay open …
     await expect(canvas.getByTestId("restock-qty-0")).toBeEnabled();
@@ -266,7 +267,8 @@ export const AnEditSendsNoNote: Story = {
 
     await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(canvas.queryByTestId("restock-note-count")).toBeNull();
-    await expect(canvas.getByTestId("restock-line-0-note")).toBeVisible();
+    // A line with no note keeps it behind Tambah Catatan.
+    await expect(canvas.getByTestId("restock-line-0-note-open")).toBeVisible();
 
     const invoice = canvas.getByTestId("restock-invoice-ref");
     await userEvent.clear(invoice);

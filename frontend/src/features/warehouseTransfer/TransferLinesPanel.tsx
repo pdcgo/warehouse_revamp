@@ -2,47 +2,53 @@ import { Fragment, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Flex, Stack, Table, Text } from "@chakra-ui/react";
-import { Boxes, MapPin, Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "lucide-react";
+import { Banknote, Boxes, MapPin, Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "lucide-react";
 
 import type {
   WarehouseTransfer,
   WarehouseTransferItem,
   WarehouseTransferPlacement,
-} from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+} from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import {
   WarehouseTransferProblemType,
   WarehouseTransferStatus as S,
-} from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
-import { ImagePreview, type PreviewTarget } from "../../../components/feedback/ImagePreview";
-import { ProductListItem } from "../../../components/products/ProductListItem";
-import { CountPill, ProblemNoteCard } from "../../../features/inventory/LineOutcome";
-import { RackPill } from "../../../features/inventory/RackPill";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
-import { useProductsByIds } from "../../../features/products/queries";
-import { useRacks } from "../../../features/racks/queries";
-import { type LineCorrectionView, lineCorrection } from "../../../features/receivedCount/corrections";
-import { missingMark } from "../../../features/receivedCount/marks";
-import { brokenOf, goodOf, missingOf, unitsSent } from "../../../features/warehouseTransfer/summary";
-import { useIsMobile } from "../../../layouts/shell";
+} from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
+import { ProductListItem } from "../../components/products/ProductListItem";
+import { CountPill, ProblemNoteCard } from "../inventory/LineOutcome";
+import { RackPill } from "../inventory/RackPill";
+import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { useProductsByIds } from "../products/queries";
+import { useRacks } from "../racks/queries";
+import { type LineCorrectionView, lineCorrection } from "../receivedCount/corrections";
+import { missingMark } from "../receivedCount/marks";
+import { brokenOf, goodOf, missingOf, problemValue, unitsSent } from "./summary";
+import { useIsMobile } from "../../layouts/shell";
+import { formatRupiahNumber } from "../../lib/money";
 
-// THE LINES, AS THE WAREHOUSE HANDLES THEM — the Produk section's content, the restock page's table
-// (restock-warehouse-detail/components/LinesCard) on a transfer. What a line says follows the job at hand:
+// THE LINES — a transfer page's Produk section, both pages': the warehouse's and the selling team's. The restock page's
+// table (restock-warehouse-detail/components/LinesCard) on a transfer. What a line says follows the job at hand:
 //
 //   A, until it ships   Produk · Dikirim · Ambil dari        THE PICK LIST — a pill per rack, the units to take in its circle
 //   on the way          Produk · Dikirim
 //   once counted        Produk · Dikirim · Tiba · Baik · Rusak · Kurang · Disimpan di
 //                       and under a line what went wrong with it, as notes
 //
-// NO MONEY: the goods are the selling team's (a-warehouse-sees-no-seller-money), and a broken unit keeps no photo here.
-export function LinesCard({
+// THE MONEY IS THE SELLING TEAM'S (`showPrices`): a Nilai barang card in the summary, the loss under it once counted, and
+// a line's price and total — two columns at the table's end, the arithmetic as a line on a phone's block. A warehouse
+// reads none of it (a-warehouse-sees-no-seller-money), and a broken unit keeps no photo here.
+export function TransferLinesPanel({
   transfer,
   teamId,
   showPicks,
+  showPrices = false,
   underStats,
 }: {
   transfer: WarehouseTransfer;
   teamId: bigint;
   showPicks: boolean;
+  /** The selling team's page — the goods' value, the loss, each line's price and total. */
+  showPrices?: boolean;
   /** Between the summary and the lines — a phone's note from the selling team. */
   underStats?: ReactNode;
 }) {
@@ -98,7 +104,7 @@ export function LinesCard({
 
   return (
     <Stack gap="card" minW="0">
-      <BoxCards transfer={transfer} counted={counted} showPicks={showPicks} small={isMobile} />
+      <BoxCards transfer={transfer} counted={counted} showPicks={showPicks} showPrices={showPrices} small={isMobile} />
 
       {underStats}
 
@@ -144,6 +150,17 @@ export function LinesCard({
                     </>
                   )}
                 </Flex>
+                {/* The arithmetic: how many at what, and what the line came to (a-phone-reads-each-line-as-a-block). */}
+                {showPrices && (
+                  <Flex justify="space-between" gap="2" fontSize="sm" data-testid={`${id}-value`}>
+                    <Text color="fg.muted">
+                      {item.count.toString()} × {formatRupiahNumber(item.priceUnit)}
+                    </Text>
+                    <Text fontWeight="bold" whiteSpace="nowrap">
+                      {formatRupiahNumber(item.total)}
+                    </Text>
+                  </Flex>
+                )}
                 {counted && correction && (
                   <Text fontSize="xs" color="fg.muted" data-testid={`${id}-arrived-was`}>
                     {t("warehouseTransfer.table.arrived")} {t("receivedCount.was", { count: correction.was.toString() })}
@@ -178,6 +195,12 @@ export function LinesCard({
                   </>
                 )}
                 {(showPicks || counted) && <Table.ColumnHeader>{placesLabel}</Table.ColumnHeader>}
+                {showPrices && (
+                  <>
+                    <Table.ColumnHeader textAlign="end">{t("warehouseTransfer.table.price")}</Table.ColumnHeader>
+                    <Table.ColumnHeader textAlign="end">{t("warehouseTransfer.table.lineTotal")}</Table.ColumnHeader>
+                  </>
+                )}
               </Table.Row>
             </Table.Header>
             {/* The last row draws no line under it — the table ends with the card. */}
@@ -228,11 +251,21 @@ export function LinesCard({
                           )}
                         </Table.Cell>
                       )}
+                      {showPrices && (
+                        <>
+                          <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`${id}-price`}>
+                            {formatRupiahNumber(item.priceUnit)}
+                          </Table.Cell>
+                          <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`${id}-total`}>
+                            {formatRupiahNumber(item.total)}
+                          </Table.Cell>
+                        </>
+                      )}
                     </Table.Row>
                     {wrong && (
                       <Table.Row data-testid={`${id}-problems`}>
                         {/* Under the product's name, past its picture. */}
-                        <Table.Cell colSpan={7} pt="0" ps="16">
+                        <Table.Cell colSpan={9} pt="0" ps="16">
                           <Problems item={item} correction={correction} testId={id} />
                         </Table.Cell>
                       </Table.Row>
@@ -255,11 +288,13 @@ function BoxCards({
   transfer,
   counted,
   showPicks,
+  showPrices,
   small,
 }: {
   transfer: WarehouseTransfer;
   counted: boolean;
   showPicks: boolean;
+  showPrices: boolean;
   small: boolean;
 }) {
   const { t } = useTranslation();
@@ -267,6 +302,20 @@ function BoxCards({
   const sent = unitsSent(items);
   const sum = (of: (item: WarehouseTransferItem) => bigint) => items.reduce((total, item) => total + of(item), 0n);
   const pcs = t("restock.stat.pcs");
+  // THE GOODS' VALUE — the selling team's card, and once counted, what it lost to broken and missing units under it.
+  const loss = counted ? problemValue(transfer) : 0;
+  const value = showPrices && (
+    <SummaryCard
+      large
+      small={small}
+      wide={small}
+      icon={Banknote}
+      label={t("warehouseTransfer.detail.statValue")}
+      value={formatRupiahNumber(transfer.total)}
+      line={loss > 0 ? t("warehouseTransfer.detail.statLoss", { amount: formatRupiahNumber(loss) }) : undefined}
+      testId="transfer-detail-stat-value"
+    />
+  );
 
   if (!counted) {
     const racks = new Set(items.flatMap((item) => item.picks.map((pick) => pick.placementId.toString()))).size;
@@ -302,6 +351,7 @@ function BoxCards({
             testId="transfer-detail-stat-racks"
           />
         )}
+        {value}
       </SummaryStrip>
     );
   }
@@ -367,6 +417,7 @@ function BoxCards({
         line={ofSent}
         testId="transfer-detail-stat-missing"
       />
+      {value}
     </SummaryStrip>
   );
 }

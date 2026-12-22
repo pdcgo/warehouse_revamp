@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Flex, HStack, Heading, Icon, IconButton, Stack } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
-import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import type { WarehouseTransfer } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 
 // A TRANSFER PAGE'S TITLE ROW — the restock page's shape (RestockTitleRow), led by the transfer's NUMBER: it has one from
 // the start, while the tracking number exists only once the box is shipped. That one sits under it, to copy:
@@ -11,7 +11,8 @@ import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/ware
 //   ←  Transfer #603   [Dikirim] [Keluar]                                     [⊡ Tandai Tiba] [✓ Terima]
 //      Resi JNE7788990011 ⧉
 //
-// Drawn twice: as the page's title, and as the sticky bar once that title has scrolled behind it.
+// Both transfer pages' — the warehouse's and the selling team's, each passing its own badges and acts. Drawn twice: as the
+// page's title, and as the sticky bar once that title has scrolled behind it.
 export function TransferTitleRow({
   stuck,
   transfer,

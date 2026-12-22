@@ -5,7 +5,8 @@ import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storyboo
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { financialAccountClient } from "../../../api/clients";
-import { escapeFrom, layerHears, pickOption } from "../../../components/chrome/layerStory";
+import { escapeFrom, layerHears } from "../../../components/chrome/layerStory";
+import { pickShownAccount } from "../../../components/pickers/financialAccountStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, loaded, openMenu, rp } from "./kit";
 
@@ -63,8 +64,8 @@ export const ArchiveOnlyAtZero: Story = {
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${BCA_OPS.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    // The amount is typed once the picked list has handed the focus back to its trigger (pickOption, #408).
-    await pickOption(to, target);
+    // The amount is typed once the picked list has handed the focus back to its trigger (pickShownAccount, #408).
+    await pickShownAccount(target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "600000", { delay: 20 });
     await userEvent.click(screen.getByTestId("transfer-save"));
 
@@ -97,7 +98,7 @@ export const ATransferMovesBothBalancesNotTheTotal: Story = {
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${SHOPEEPAY.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    await pickOption(to, target);
+    await pickShownAccount(target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "500000", { delay: 20 });
     await expect(screen.getByTestId("transfer-after")).toHaveTextContent(rp(10_943_500));
     await userEvent.click(screen.getByTestId("transfer-save"));
@@ -123,7 +124,7 @@ export const ATransferBelowZeroIsWarnedNotBlocked: Story = {
     await userEvent.click(to);
     const target = await screen.findByTestId(`transfer-to-option-${BCA_OPS.id}`);
     await waitFor(() => expect(target).toBeVisible());
-    await pickOption(to, target);
+    await pickShownAccount(target);
     await userEvent.type(screen.getByTestId("transfer-amount"), "1000000", { delay: 20 });
 
     await expect(screen.getByTestId("transfer-below-zero")).toBeVisible();
@@ -156,7 +157,7 @@ export const ATransferOpensOnJakartasDay: Story = {
           await userEvent.click(to);
           const target = await screen.findByTestId(`transfer-to-option-${SHOPEEPAY.id}`);
           await waitFor(() => expect(target).toBeVisible());
-          await pickOption(to, target);
+          await pickShownAccount(target);
           await userEvent.type(screen.getByTestId("transfer-amount"), "1000", { delay: 20 });
           await userEvent.click(screen.getByTestId("transfer-save"));
 

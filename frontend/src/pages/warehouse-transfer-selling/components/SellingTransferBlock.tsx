@@ -1,35 +1,36 @@
-import type { MouseEvent } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Flex, Icon, Span, Spacer, Stack, Text } from "@chakra-ui/react";
-import { ArrowRight } from "lucide-react";
+import { Badge, Box, Flex, Icon, Span, Stack, Text } from "@chakra-ui/react";
+import { ArrowRight, Truck, UserRound, Warehouse } from "lucide-react";
 
 import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
-import { problemUnits } from "../../../features/warehouseTransfer/summary";
-import { TransferItemsCell } from "../../../features/warehouseTransfer/TransferItemsCell";
-import { SellingTransferRowDots } from "../../../features/warehouseTransfer/SellingTransferActions";
+import { useCanWrite } from "../../../features/team/TeamContext";
+import { unitsSent } from "../../../features/warehouseTransfer/summary";
+import { SellingTransferRowSheet, sellingTransferActions } from "../../../features/warehouseTransfer/SellingTransferActions";
+import { TransferProblemBadges } from "../../../features/warehouseTransfer/TransferProblemBadges";
+import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
-import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannelBadge";
+import { CopyText } from "../../../components/chrome/CopyText";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
+import { useHold } from "../../../lib/useHold";
 
-// ONE TRANSFER ON A PHONE — the team's own transfer as a block (a-phone-reads-each-line-as-a-block), the desktop row's
-// facts one context per line, names at full width:
-//
-//   #603 [Dikirim] 2 unit rusak atau kurang                 ⋯     which, where it has got to, what it allows
-//   Gudang Pusat → Gudang Cabang                                  the route leads — by warehouse NAME, wrapping when long
-//   3 produk · 64 pcs                              Rp 1.250.000   what is in it, and the goods' value
-//   SKU-BERAS-5K +2 lainnya                                       (the whole list a tap away, ProductLinesDialog)
-//   [JNE] Ongkir Rp 18.000                                        how it travels, and what that costs — BESIDE the value,
-//                                                                 never inside it (a-transfer-has-the-restocks-two-costs)
-//   10 Nov 08:47 · oleh Fajar Nugroho [oleh Tim Root]             when it was opened, and by whom
-//
-// The ⋯ heads the block as on the restock list's block (the-restock-list-follows-the-screen-rules); the by-line ends it
-// with the override badge after the name (an-override-shows-a-platform-badge) — that line wraps rather than cut the badge
-// off (an inline-flex badge inside `truncate` or a clamp vanishes whole; a long name at 320px needs more than two rows). Room as the restock blocks: 16px inside,
-// 8px between lines. The block opens the transfer, so it lights up and gives under a thumb (a-table-row-lights-up).
+/**
+ * A SELLING TRANSFER ON A PHONE — the selling restock's card (SellingRestockPhoneBlock) with a transfer's facts:
+ *
+ *   #603 [Diterima] [kurang 2]                     10 Nov 08:47   the number and where it has got to; the date
+ *   ⌂ Gudang Pusat → Gudang Cabang                                 the route, by warehouse name — a line of its own
+ *   👤 Ani Rahayu                                   Rp 1.250.000   who opened it; the goods' value
+ *   [logo] JNE Reguler                           [🚚 Rp 18.000]   how it travels, its resi; the shipping as a badge, only
+ *          JNE0123456789 ⧉                            [3 produk]   when there is one — BESIDE the value, never in it
+ *                                                      [64 pcs]   (a-transfer-has-the-restocks-two-costs); the counts
+ *
+ * A TAP OPENS THE TRANSFER; A HOLD OPENS ITS ACTS as a bottom sheet — the card draws no ⋯, and the list says so over
+ * the cards. A transfer whose status allows nothing, or a team only monitored, has no hold.
+ */
 export function SellingTransferBlock({
   transfer,
   teamId,
@@ -47,86 +48,116 @@ export function SellingTransferBlock({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const writable = useCanWrite();
+  const [acts, setActs] = useState(false);
+  const holds = writable && sellingTransferActions(transfer.status).length > 0;
+  const hold = useHold(holds ? () => setActs(true) : undefined);
+
   const id = transfer.id.toString();
-  const problems = problemUnits(transfer);
-  const stop = (e: MouseEvent) => e.stopPropagation();
+  const receipt = transfer.receipt.trim();
+  const courierName = courier?.name ?? (transfer.shipmentId > 0n ? `#${transfer.shipmentId}` : "—");
 
   return (
-    <Stack
-      data-testid={`transfer-row-${id}`}
-      borderWidth="1px"
-      borderRadius="md"
-      p="4"
-      gap="2"
-      minW="0"
-      {...PRESSABLE}
-      onClick={onOpen}
-    >
-      <Flex align="center" gap="2" minW="0">
-        <Text fontWeight="bold" flexShrink={0}>
-          #{id}
-        </Text>
-        <WarehouseTransferStatusBadge status={transfer.status} />
-        {problems > 0n && (
-          <Span fontSize="xs" color="warning.fg" minW="0" truncate data-testid={`transfer-problems-${id}`}>
-            {t("warehouseTransfer.table.problemUnits", { count: Number(problems) })}
-          </Span>
-        )}
-        <Spacer />
-        {/* Its ⋯ — the desktop row's ⋯ menu as a bottom sheet (#208); it stops its own taps. */}
-        <SellingTransferRowDots transfer={transfer} teamId={teamId} />
-      </Flex>
-
-      <Flex
-        align="center"
-        columnGap="1.5"
-        wrap="wrap"
-        fontSize="sm"
-        fontWeight="medium"
+    <>
+      <Stack
+        gap="2.5"
+        p="4"
+        borderWidth="1px"
+        borderRadius="md"
         minW="0"
-        data-testid={`transfer-route-${id}`}
+        data-testid={`transfer-row-${id}`}
+        {...PRESSABLE}
+        {...hold}
+        onClick={onOpen}
       >
-        <Span wordBreak="break-word">{warehouseName(transfer.fromWarehouseId)}</Span>
-        <Icon as={ArrowRight} boxSize="3" color="fg.muted" flexShrink={0} />
-        <Span wordBreak="break-word">{warehouseName(transfer.toWarehouseId)}</Span>
-      </Flex>
+        {/* THE NUMBER AND THE STATUS LEAD, the date at the right — as on the restock cards. */}
+        <Flex align="center" gap="2" wrap="wrap">
+          <Text fontWeight="bold">#{id}</Text>
+          <WarehouseTransferStatusBadge status={transfer.status} />
+          <TransferProblemBadges transfer={transfer} />
+          <Text
+            fontSize="xs"
+            color="fg.muted"
+            ms="auto"
+            flexShrink={0}
+            whiteSpace="nowrap"
+            title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}
+            data-testid={`transfer-when-${id}`}
+          >
+            {formatUnixDateTimeShort(transfer.createdAtUnix)}
+          </Text>
+        </Flex>
 
-      <Flex align="flex-start" justify="space-between" gap="3" minW="0">
-        {/* The product list opens in its dialog, not the transfer — as the restock blocks keep theirs. */}
-        <Box minW="0" fontSize="sm" onClick={stop}>
-          <TransferItemsCell items={transfer.items} transferId={transfer.id} />
-        </Box>
-        <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`transfer-value-${id}`}>
-          {formatRupiahNumber(transfer.total)}
-        </Text>
-      </Flex>
+        {/* THE ROUTE, A LINE OF ITS OWN — by warehouse NAME, wrapping when long, never cut. */}
+        <Flex
+          align="center"
+          columnGap="1.5"
+          wrap="wrap"
+          fontSize="sm"
+          fontWeight="medium"
+          minW="0"
+          data-testid={`transfer-route-${id}`}
+        >
+          <Icon as={Warehouse} boxSize="3.5" color="fg.muted" flexShrink={0} />
+          <Span wordBreak="break-word">{warehouseName(transfer.fromWarehouseId)}</Span>
+          <Icon as={ArrowRight} boxSize="3" color="fg.muted" flexShrink={0} />
+          <Span wordBreak="break-word">{warehouseName(transfer.toWarehouseId)}</Span>
+        </Flex>
 
-      <Flex align="center" gap="2" fontSize="xs" color="fg.muted" minW="0">
-        {transfer.shipmentId > 0n && <ShipmentChannelBadge channelId={transfer.shipmentId} channel={courier} />}
-        <Span data-testid={`transfer-cost-${id}`}>
-          {transfer.shipmentCost > 0
-            ? t("warehouseTransfer.shippingCost", { amount: formatRupiahNumber(transfer.shipmentCost) })
-            : t("warehouseTransfer.table.noCost")}
-        </Span>
-      </Flex>
+        {/* Who opened it at the left, what the goods are worth at the right. */}
+        <Flex align="center" justify="space-between" gap="3">
+          {createdBy && (
+            <Flex align="center" gap="1.5" minW="0" fontSize="xs" color="fg.muted" data-testid={`transfer-created-by-${id}`}>
+              <Icon as={UserRound} boxSize="3.5" flexShrink={0} />
+              <Span truncate>{createdBy}</Span>
+              {transfer.createdByIsOverride && <RootTeamBadge size="xs" flexShrink={0} />}
+            </Flex>
+          )}
+          <Text fontWeight="bold" ms="auto" whiteSpace="nowrap" data-testid={`transfer-value-${id}`}>
+            {formatRupiahNumber(transfer.total)}
+          </Text>
+        </Flex>
 
-      <Text
-        fontSize="xs"
-        color="fg.muted"
-        minW="0"
-        {...(transfer.createdByIsOverride ? { wordBreak: "break-word" } : { truncate: true })}
-        data-testid={`transfer-when-${id}`}
-        title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}
-      >
-        {formatUnixDateTimeShort(transfer.createdAtUnix)}
-        {createdBy && (
-          <Span data-testid={`transfer-created-by-${id}`}>
-            {" · "}
-            {t("warehouseTransfer.table.by", { name: createdBy })}
-            {transfer.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
-          </Span>
-        )}
-      </Text>
-    </Stack>
+        <Flex align="center" gap="3" data-testid={`transfer-parcel-${id}`}>
+          <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
+            {courier && courierLogo(courier.code) ? (
+              <BrandLogo courier={courier.code} />
+            ) : (
+              <Icon as={Truck} boxSize="5" color="fg.muted" />
+            )}
+          </Flex>
+          <Box flex="1" minW="0">
+            <Text fontWeight="bold" truncate textDecoration={courier?.isDeleted ? "line-through" : undefined}>
+              {courierName}
+            </Text>
+            {receipt !== "" ? (
+              <CopyText value={receipt} mono maxW="full" testId={`transfer-receipt-${id}`} />
+            ) : (
+              <Text fontSize="sm" color="fg.muted">
+                —
+              </Text>
+            )}
+          </Box>
+          <Stack gap="1" align="flex-end" flexShrink={0}>
+            {/* The shipping the team pays — its icon and its figure, only when there is one. */}
+            {transfer.shipmentCost > 0 && (
+              <Badge colorPalette="gray" title={t("warehouseTransfer.summary.shipping")} data-testid={`transfer-cost-${id}`}>
+                <Icon as={Truck} boxSize="3" />
+                {formatRupiahNumber(transfer.shipmentCost)}
+              </Badge>
+            )}
+            <Badge colorPalette="gray" data-testid={`transfer-products-${id}`}>
+              {t("restock.inbound.productsBadge", { count: transfer.items.length })}
+            </Badge>
+            <Badge colorPalette="gray" data-testid={`transfer-units-${id}`}>
+              {t("restock.inbound.unitsBadge", { units: unitsSent(transfer.items).toString() })}
+            </Badge>
+          </Stack>
+        </Flex>
+      </Stack>
+
+      {/* Beside the card, never in it: a click in the sheet or a dialog behind it must not open the transfer. */}
+      {holds && <SellingTransferRowSheet transfer={transfer} teamId={teamId} open={acts} onOpenChange={setActs} />}
+    </>
   );
 }

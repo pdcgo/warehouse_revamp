@@ -56,7 +56,8 @@ export const RecordFromTheRestock: Story = {
         warehouseId: 11n,
         shipmentChannelId: 91n,
         resi: "JNE7788990011",
-        supplierId: 0n,
+        // The main supplier — the restock's own, the field opening on it.
+        supplierId: 31n,
         lines: [{ productId: 74n, count: 2n, priceUnit: 65000 }],
       },
     });

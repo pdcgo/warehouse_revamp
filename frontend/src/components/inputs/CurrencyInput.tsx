@@ -97,6 +97,8 @@ export function CurrencyInput({ value, onChange, placeholder = "0", fraction = f
         color="fg.muted"
         pointerEvents="none"
         userSelect="none"
+        // OVER THE INPUT — an input given a ground of its own (a white field on a grey row) painted over the "Rp" under it.
+        zIndex="1"
         data-testid="currency-input-addon"
       >
         Rp

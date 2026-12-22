@@ -1,7 +1,8 @@
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
-import { comboboxPickSettled, pickOption } from "../../components/chrome/layerStory";
+import { comboboxPickSettled } from "../../components/chrome/layerStory";
+import { pickAccountFrom } from "../../components/pickers/financialAccountStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { customShipmentScenario } from "../../../.storybook/customShipmentScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -111,11 +112,8 @@ export async function pickCourier(canvasElement: HTMLElement, code: string) {
 
 /** A FinancialAccountSelect by its test id — its options carry `<testId>-option-<id>`. */
 export async function pickAccount(testId: string, accountId: bigint) {
-  const trigger = await screen.findByTestId(testId);
-  await userEvent.click(trigger);
-  const option = await screen.findByTestId(`${testId}-option-${accountId}`, {}, { timeout: 4000 });
-  // The closed list hands the focus back to its trigger a frame later — the cost typed next lost its zeros to it (#425).
-  await pickOption(trigger, option);
+  // A search select: the pick settles as a combobox's — the cost typed next lost its zeros to a late focus (#425).
+  await pickAccountFrom(testId, accountId);
 }
 
 /**

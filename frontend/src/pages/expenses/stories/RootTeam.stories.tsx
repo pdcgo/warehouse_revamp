@@ -164,7 +164,7 @@ export const RecordOffersNoIklan: Story = {
     await expect(screen.queryByTestId("expense-shop-field")).toBeNull();
 
     await userEvent.type(screen.getByTestId("expense-amount"), "1500000", { delay: 20 });
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Kantor Pusat"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Kantor Pusat"));
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));
 

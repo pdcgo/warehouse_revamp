@@ -122,7 +122,7 @@ export const RecordARefund: Story = {
 
     const dialogEl = await screen.findByTestId("resolution-refund-dialog", {}, { timeout: 3000 });
     const dialog = within(dialogEl);
-    await waitFor(() => expect(dialog.getByTestId("resolution-refund-account")).toHaveTextContent("BCA Operasional"));
+    await waitFor(() => expect(dialog.getByTestId("resolution-refund-account")).toHaveValue("BCA Operasional"));
     const confirm = screen.getByTestId("confirm-action");
     await expect(confirm).toBeDisabled();
     // Typed once the dialog's trap has put its first focus — in a frame after it opens; keys typed before land where it
