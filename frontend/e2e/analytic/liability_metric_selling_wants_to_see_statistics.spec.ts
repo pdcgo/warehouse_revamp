@@ -11,29 +11,29 @@ import { asRoot, call, login, rupiah, signInAs, slugOf, today } from "../shared/
 // (payable_opening · payable_closing · payable_change), grouped daily · weekly · monthly · yearly or by *Tim*
 // (`counterparty` — the other team of each pair).
 //
-// ⚠ THE DOC'S ONE `e2e` GIVEN (1) CANNOT BE SEEDED END TO END, so this spec writes NO `then:` step and its titles carry
-// no given (acceptance_mark.py marks nothing from it). Given 1's case is *Selling 1 owes Warehouse 1 Rp 1.000.000 at
-// yesterday's end · a warehouse fee Rp 200.000 posts today*: a debt at YESTERDAY's end needs a ledger leg stamped before
-// today's Jakarta midnight, and no RPC back-dates one — `liability_logs.created_at` is GORM's insert time
-// (post_entry.go `tx.Create(&entry)`), every posting arrives through an event or an RPC at the moment it runs. Its
-// three thens (Awal Rp 1.000.000 · Akhir Rp 1.200.000 · Perubahan +Rp 200.000) are therefore left ⬜ and the question
-// goes to the owner in the report (#506's review). What a run CAN make is the same two postings TODAY, and that is
-// what this spec proves on the wire:
-//   - the picker offers Hutang & Piutang right after Finance, and adding Hutang asks LiabilityAnalyticService/MetricData
-//     for the seller's own team, daily;
-//   - after the Rp 1.000.000 debt, today's row reads Awal Rp 0 · Akhir Rp 1.000.000 · Perubahan Rp 1.000.000;
-//   - the warehouse fee Rp 200.000 then moves today's Akhir and Perubahan by exactly +Rp 200.000 and leaves Awal —
-//     the arithmetic of the given's thens on the ground the run can make;
-//   - every drawn cell is MetricData's own answer (a day opens where the one before closed);
-//   - grouped by *Tim*, Warehouse 1 is the row (the other team of the pair), Hutang Akhir Rp 1.200.000.
-// The day-edge rule itself (Awal = the position at yesterday's end) is proven with back-dated legs in Go:
+// GIVEN 1 — the doc's one `e2e` given — as the owner reworded it (A, 2026-12-22, #515; 🔄 under
+// analytic-gains-a-hutang-and-piutang-category): *Selling 1 owes Warehouse 1 Rp 1.000.000, posted today · a warehouse
+// fee Rp 200.000 posts today* → Hutang Awal Rp 0 · Hutang Akhir Rp 1.200.000 · Perubahan Hutang +Rp 1.200.000. No RPC
+// back-dates a ledger leg (`liability_logs.created_at` is the insert time), so both postings land today; the day-edge
+// rule itself (Awal = the position at yesterday's end) is proven with back-dated legs in Go:
 // backend/services/liability_service/liability_v1/liability_metric_acceptance_test.go (givens 2, 4, 5, 13).
+// One test.describe named as the given (its case VERBATIM, · is U+00B7), one test for the `e2e` row's one role
+// (selling:owner), one test.step("then: …") per then — acceptance_mark.py marks the thens from it.
+// Analytic writes a positive figure bare and a negative with − (on every metric — the accepted prototype,
+// the-hutang-piutang-prototype-is-accepted), so the then's *+Rp 1.200.000* is read as the cell's positive Rp 1.200.000.
+// Beside the thens, regression steps keep what #506 proved on the wire:
+//   - the picker offers Hutang & Piutang right after Finance (given 12 is its story), and adding Hutang asks
+//     LiabilityAnalyticService/MetricData for the seller's own team, daily;
+//   - every drawn cell is MetricData's own answer (a day opens where the one before closed), the headline too;
+//   - grouped by *Tim*, Warehouse 1 is the row (the other team of the pair), Hutang Akhir Rp 1.200.000.
+// The fee moving today's Akhir by exactly +Rp 200.000 is waited for through MetricData in the seed (Akhir Rp 1.000.000
+// after the debt, then Rp 1.200.000 after the fee).
 //
 // GROUND (beforeAll, as root, from the test runner): Selling 1 = "E2E Liability Metric S1 <SUFFIX>" with its owner;
 // Warehouse 1 = "E2E Liability Metric W1 <SUFFIX>", a flat warehouse fee of Rp 200.000 an order (fee 0 %, floor = cap =
 // 200.000). The Rp 1.000.000 debt is a restock Warehouse 1 accepts with a door charge of Rp 1.000.000 (Restock Accepted
 // → liability, by the e2e's own Pub/Sub); the fee is an order Selling 1 places from Warehouse 1 (Order Placed →
-// liability). Each posting is waited for through MetricData before the screen reads it.
+// liability). Both post in beforeAll — the given's ground, before the when — each waited for through MetricData.
 
 const DIGITS = Date.now().toString().slice(-6);
 // This spec's own letter: usernames, names and account numbers carry it, so no other spec collides.
@@ -168,6 +168,8 @@ async function seed() {
     ).shop.id,
   );
   await asRoot("selling.v1.ShopService/ShopUserAdd", { teamId: ground.seller, shopId: ground.shop, userId: ROOT_USER_ID });
+
+  await postTheFee();
 }
 
 /** THE FEE — a warehouse fee Rp 200.000 posts today: Selling 1 places one order from Warehouse 1. */
@@ -217,93 +219,107 @@ test.beforeAll(async () => {
   await seed();
 });
 
-test("regression: selling:owner adds Hutang under Hutang & Piutang on Analitik — today's row moves by the warehouse fee, and Tim names the warehouse (#506)", async ({ page }) => {
-  const d = today();
-  const asked: Record<string, unknown>[] = [];
-  page.on("request", (req) => {
-    if (req.method() === "POST" && req.url().includes(".LiabilityAnalyticService/MetricData")) {
-      asked.push(JSON.parse(req.postData() ?? "{}") as Record<string, unknown>);
-    }
-  });
+// The given's role and case, VERBATIM (· is U+00B7), as acceptance_mark.case_of reads the doc's list.
+const G1 = {
+  role: "selling:owner",
+  case: "group: daily · add type: hutang · Selling 1 owes Warehouse 1 Rp 1.000.000, posted today · a warehouse fee Rp 200.000 posts today",
+};
 
-  await signInAs(page, OWNER_USERNAME, PASSWORD, ground.seller);
-  await page.goto("/analytic?g=daily&r=7d");
-  await expect(page.getByTestId("current-user")).toHaveText(OWNER_USERNAME);
+// ── given 1 · add analytic metric ─────────────────────────────────────────────────────────────────────────────────────
+test.describe(`${G1.role} wants to see statistics (${G1.case})`, () => {
+  test(`${G1.role} add analytic metric`, async ({ page }) => {
+    const d = today();
+    const asked: Record<string, unknown>[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.url().includes(".LiabilityAnalyticService/MetricData")) {
+        asked.push(JSON.parse(req.postData() ?? "{}") as Record<string, unknown>);
+      }
+    });
 
-  await test.step("regression: the picker offers Hutang & Piutang right after Finance, with Hutang and Piutang in it", async () => {
-    await page.getByTestId("analytic-add-metric").click();
-    const menu = page.getByTestId("analytic-metric-menu");
-    await expect(menu).toBeVisible();
-    const categories = await menu
-      .locator('[data-testid^="analytic-category-"]')
-      .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? "").filter((id) => /^analytic-category-[a-z]+$/.test(id)));
-    expect(categories.indexOf("analytic-category-liability"), `the categories: ${categories.join(", ")}`).toBe(
-      categories.indexOf("analytic-category-finance") + 1,
-    );
-    await menu.getByTestId("analytic-category-liability").click();
-    const metrics = menu.getByTestId("analytic-category-liability-metrics");
-    await expect(metrics.getByTestId(`analytic-metric-${slugOf(PAYABLE)}`)).toBeVisible();
-    await expect(metrics.getByTestId("analytic-metric-metrics-liabilities-receivable")).toBeVisible();
+    await signInAs(page, OWNER_USERNAME, PASSWORD, ground.seller);
+    // group: daily — Analitik over the last 7 days, a row a day.
+    await page.goto("/analytic?g=daily&r=7d");
+    await expect(page.getByTestId("current-user")).toHaveText(OWNER_USERNAME);
 
-    // THE WHEN — add analytic metric: Hutang ticked, its chip on the bar, Done.
-    await metrics.getByTestId(`analytic-metric-${slugOf(PAYABLE)}`).click();
-    await expect(page.getByTestId(`analytic-chip-${slugOf(PAYABLE)}`)).toBeVisible();
-    await menu.getByTestId("analytic-metric-done").click();
-    await expect(menu).toBeHidden();
-  });
+    await test.step("regression: the picker offers Hutang & Piutang right after Finance, with Hutang and Piutang in it", async () => {
+      await page.getByTestId("analytic-add-metric").click();
+      const menu = page.getByTestId("analytic-metric-menu");
+      await expect(menu).toBeVisible();
+      const categories = await menu
+        .locator('[data-testid^="analytic-category-"]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? "").filter((id) => /^analytic-category-[a-z]+$/.test(id)));
+      expect(categories.indexOf("analytic-category-liability"), `the categories: ${categories.join(", ")}`).toBe(
+        categories.indexOf("analytic-category-finance") + 1,
+      );
+      await menu.getByTestId("analytic-category-liability").click();
+      const metrics = menu.getByTestId("analytic-category-liability-metrics");
+      await expect(metrics.getByTestId(`analytic-metric-${slugOf(PAYABLE)}`)).toBeVisible();
+      await expect(metrics.getByTestId("analytic-metric-metrics-liabilities-receivable")).toBeVisible();
 
-  await test.step("regression: the page asks LiabilityAnalyticService/MetricData for the seller's own team, daily, Hutang", async () => {
-    await expect
-      .poll(() =>
-        asked.some(
-          (b) =>
-            String(b.teamId) === ground.seller &&
-            b.groupBy === "GROUP_TYPE_DAILY" &&
-            Array.isArray(b.metricIds) &&
-            (b.metricIds as string[]).includes(PAYABLE),
-        ),
-      )
-      .toBe(true);
-  });
+      // THE WHEN — add analytic metric, type: hutang: Hutang ticked, its chip on the bar, Done.
+      await metrics.getByTestId(`analytic-metric-${slugOf(PAYABLE)}`).click();
+      await expect(page.getByTestId(`analytic-chip-${slugOf(PAYABLE)}`)).toBeVisible();
+      await menu.getByTestId("analytic-metric-done").click();
+      await expect(menu).toBeHidden();
+    });
 
-  await test.step("regression: after the Rp 1.000.000 debt (posted today — the run cannot stamp it yesterday) today reads Hutang Awal Rp 0 · Hutang Akhir Rp 1.000.000 · Perubahan Rp 1.000.000", async () => {
-    await expect(cell(page, d, "payable_closing")).toHaveText(money(DEBT));
-    await expect.soft(cell(page, d, "payable_opening")).toHaveText(money(0));
-    await expect.soft(cell(page, d, "payable_change")).toHaveText(money(DEBT));
-    await drawsTheAnswer(page);
-  });
+    await test.step("regression: the page asks LiabilityAnalyticService/MetricData for the seller's own team, daily, Hutang", async () => {
+      await expect
+        .poll(() =>
+          asked.some(
+            (b) =>
+              String(b.teamId) === ground.seller &&
+              b.groupBy === "GROUP_TYPE_DAILY" &&
+              Array.isArray(b.metricIds) &&
+              (b.metricIds as string[]).includes(PAYABLE),
+          ),
+        )
+        .toBe(true);
+    });
 
-  await postTheFee();
-  await page.reload();
-  await expect(page.getByTestId(`analytic-chip-${slugOf(PAYABLE)}`)).toBeVisible();
+    // Today's row is drawn before the thens read it.
+    await expect(cell(page, d, "payable_closing")).toBeVisible();
 
-  await test.step("regression: the warehouse fee Rp 200.000 moves today's Hutang Akhir and Perubahan by +Rp 200.000 and leaves Hutang Awal — Rp 0 · Rp 1.200.000 · Rp 1.200.000", async () => {
-    await expect(cell(page, d, "payable_closing")).toHaveText(money(DEBT + FEE));
-    await expect.soft(cell(page, d, "payable_opening")).toHaveText(money(0));
-    await expect.soft(cell(page, d, "payable_change")).toHaveText(money(DEBT + FEE));
-    // The headline is the whole window: it opens on the position 7 days ago and closes on today's.
-    await expect.soft(page.getByTestId("analytic-headline-payable_opening-value")).toHaveText(money(0));
-    await expect.soft(page.getByTestId("analytic-headline-payable_closing-value")).toHaveText(money(DEBT + FEE));
-    await expect.soft(page.getByTestId("analytic-headline-payable_change-value")).toHaveText(money(DEBT + FEE));
-    await drawsTheAnswer(page);
-  });
+    await test.step("then: Hutang Awal Rp 0", async () => {
+      // Nothing was owed before today: the day opens on Rp 0.
+      await expect(cell(page, d, "payable_opening")).toHaveText(money(0));
+    });
 
-  await test.step("regression: grouped by Tim, the row is Warehouse 1 — the other team of the pair — Hutang Akhir Rp 1.200.000, and the rows line says what a row is", async () => {
-    await page.getByTestId("analytic-group").click();
-    await page.getByTestId("analytic-group-option-counterparty").click();
-    await expect(page).toHaveURL(/[?&]g=counterparty(&|$)/);
-    const row = page.getByTestId(`analytic-row-${ground.warehouse}`);
-    await expect(row).toContainText(ground.warehouseName);
-    await expect(cell(page, ground.warehouse, "payable_closing")).toHaveText(money(DEBT + FEE));
-    await expect.soft(cell(page, ground.warehouse, "payable_opening")).toHaveText(money(0));
-    await expect.soft(cell(page, ground.warehouse, "payable_change")).toHaveText(money(DEBT + FEE));
-    // The pair is the only one the seller has: one row.
-    await expect.soft(page.locator('[data-testid^="analytic-row-"]')).toHaveCount(1);
-    await expect.soft(page.getByTestId("analytic-rows-line")).toContainText(
-      "teams with a payable or receivable record with yours up to the end of this range",
-    );
-    await expect
-      .poll(() => asked.some((b) => String(b.teamId) === ground.seller && b.groupBy === "GROUP_TYPE_COUNTERPARTY"))
-      .toBe(true);
+    await test.step("then: Hutang Akhir Rp 1.200.000", async () => {
+      // The Rp 1.000.000 debt and the Rp 200.000 warehouse fee, both posted today.
+      await expect(cell(page, d, "payable_closing")).toHaveText(money(DEBT + FEE));
+    });
+
+    await test.step("then: Perubahan Hutang +Rp 1.200.000", async () => {
+      // Akhir − Awal, a rise — Analytic writes a positive bare (a negative carries −).
+      await expect(cell(page, d, "payable_change")).toHaveText(money(DEBT + FEE));
+    });
+
+    await test.step("regression: every drawn day is MetricData's own answer, and the headline opens on Rp 0 and closes on Rp 1.200.000", async () => {
+      // The headline is the whole window: it opens on the position 7 days ago and closes on today's.
+      await expect.soft(page.getByTestId("analytic-headline-payable_opening-value")).toHaveText(money(0));
+      await expect.soft(page.getByTestId("analytic-headline-payable_closing-value")).toHaveText(money(DEBT + FEE));
+      await expect.soft(page.getByTestId("analytic-headline-payable_change-value")).toHaveText(money(DEBT + FEE));
+      await drawsTheAnswer(page);
+    });
+
+    await test.step("regression: grouped by Tim, the row is Warehouse 1 — the other team of the pair — Hutang Akhir Rp 1.200.000, and the rows line says what a row is", async () => {
+      await page.getByTestId("analytic-group").click();
+      await page.getByTestId("analytic-group-option-counterparty").click();
+      await expect(page).toHaveURL(/[?&]g=counterparty(&|$)/);
+      const row = page.getByTestId(`analytic-row-${ground.warehouse}`);
+      await expect(row).toContainText(ground.warehouseName);
+      await expect(cell(page, ground.warehouse, "payable_closing")).toHaveText(money(DEBT + FEE));
+      await expect.soft(cell(page, ground.warehouse, "payable_opening")).toHaveText(money(0));
+      await expect.soft(cell(page, ground.warehouse, "payable_change")).toHaveText(money(DEBT + FEE));
+      // The pair is the only one the seller has: one row.
+      await expect.soft(page.locator('[data-testid^="analytic-row-"]')).toHaveCount(1);
+      await expect.soft(page.getByTestId("analytic-rows-line")).toContainText(
+        "teams with a payable or receivable record with yours up to the end of this range",
+      );
+      await expect
+        .poll(() => asked.some((b) => String(b.teamId) === ground.seller && b.groupBy === "GROUP_TYPE_COUNTERPARTY"))
+        .toBe(true);
+    });
   });
 });

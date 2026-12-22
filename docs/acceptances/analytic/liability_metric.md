@@ -22,9 +22,9 @@ Every given starts from this.
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="3" valign="top">1</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: hutang</b></li><li><code>Selling 1</code> owes <code>Warehouse 1</code> Rp 1.000.000, posted today</li><li>a warehouse fee Rp 200.000 posts today</li></ul></td><td rowspan="3" valign="top">add analytic metric</td><td>Hutang Awal Rp 0</td><td>⬜ untested</td></tr>
-<tr><td>Hutang Akhir Rp 1.200.000</td><td>⬜ untested</td></tr>
-<tr><td>Perubahan Hutang +Rp 1.200.000</td><td>⬜ untested</td></tr>
+<tr><td rowspan="3" valign="top">1</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>selling:owner</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: hutang</b></li><li><code>Selling 1</code> owes <code>Warehouse 1</code> Rp 1.000.000, posted today</li><li>a warehouse fee Rp 200.000 posts today</li></ul></td><td rowspan="3" valign="top">add analytic metric</td><td>Hutang Awal Rp 0</td><td>✅ ok</td></tr>
+<tr><td>Hutang Akhir Rp 1.200.000</td><td>✅ ok</td></tr>
+<tr><td>Perubahan Hutang +Rp 1.200.000</td><td>✅ ok</td></tr>
 <tr><td rowspan="3" valign="top">2</td><td rowspan="3" valign="top"><code>unittest</code></td><td rowspan="3" valign="top"><code>warehouse:owner</code> <code>warehouse:admin</code><br>wants to see statistics<ul><li><b>group: daily</b></li><li>add <b>type: piutang</b></li><li><code>Selling 1</code> owes <code>Warehouse 1</code> Rp 1.000.000 at yesterday's end</li><li>a warehouse fee Rp 200.000 posts today</li></ul></td><td rowspan="3" valign="top">call API <code>LiabilityAnalyticService/MetricData</code></td><td>Piutang Awal Rp 1.000.000</td><td>✅ ok</td></tr>
 <tr><td>Piutang Akhir Rp 1.200.000</td><td>✅ ok</td></tr>
 <tr><td>Perubahan Piutang +Rp 200.000</td><td>✅ ok</td></tr>

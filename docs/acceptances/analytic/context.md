@@ -14,6 +14,6 @@ moves one is checked in its own feature too (*recorded in analytic metric*). Bus
 | [inventory_metric](inventory_metric.md) | 18 | | | |
 | [expense_metric](expense_metric.md) | 40 | | | |
 | [finance_metric](finance_metric.md) | 17 | | | |
-| [liability_metric](liability_metric.md) | 17 | | | 3 |
+| [liability_metric](liability_metric.md) | 20 | | | |
 
 An empty row has not been discussed yet.
