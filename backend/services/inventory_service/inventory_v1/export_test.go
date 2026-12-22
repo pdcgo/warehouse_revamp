@@ -1,11 +1,25 @@
 package inventory_v1
 
 import (
+	"context"
+
 	"gorm.io/gorm"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
+
+// PostCountDebts is postCountDebts — what a count's finalize (and a found's approval) posts to liability inside its
+// transaction, one pair per owning team: the lock-order race test hands it the teams in both orders (#514).
+func (s *Service) PostCountDebts(
+	ctx context.Context,
+	tx *gorm.DB,
+	warehouseID, actor uint64,
+	posted []inventory_mutations.CountTransaction,
+) error {
+	return s.postCountDebts(ctx, tx, warehouseID, actor, posted)
+}
 
 // WithoutRestockListCorrectionCounts runs fn with RestockRequestList leaving each line's `missing_by_correction` 0 — the
 // list as it read before backlog #479 — then puts the fill back: the perf probe times the list both ways on one seed

@@ -57,9 +57,9 @@ func TestRace_LiabilityMetricRootReadsWholeMovements(t *testing.T) {
 
 	res := h.Race(t, 8, func(i int) error {
 		// Half the callers post: each a stream of movements over ITS OWN relationship, both ways, so a pair turns over.
-		// (Two callers posting one relationship in opposite directions at once deadlock in PostEntry — the "Not proved"
-		// item of audits/services/liability_service/concurrency/lock-order.md, which this test first hit — a write-path
-		// question for the owner, not this read's.)
+		// (Each writer keeps its own relationship: two callers posting ONE relationship in opposite directions used to
+		// deadlock in PostEntry — fixed by #511's lock order and raced in post_entry_race_test.go — and this test is
+		// about the read.)
 		if i%2 == 0 {
 			own := [][2]uint64{{teams[0], teams[1]}, {teams[2], teams[3]}, {teams[0], teams[2]}, {teams[1], teams[3]}}[i/2]
 

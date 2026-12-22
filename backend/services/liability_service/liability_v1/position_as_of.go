@@ -14,7 +14,7 @@ import (
 // them — as they stood at the END of a Jakarta day: the financial report's Piutang / Utang antar tim at a period's last
 // day (#450). The list itself reads `liability_balances`, which is only ever NOW.
 //
-// FROM THE LEDGER. Each leg stores the balance it left (`balance_after`, the upsert's RETURNING in postLeg), so a pair's
+// FROM THE LEDGER. Each leg stores the balance it left (`balance_after`, its side's upsert's RETURNING), so a pair's
 // balance at a moment is the `balance_after` of its last leg posted before it. "Last" is the LEG ID: a pair's legs are
 // written under its balance row's lock (moveBalance's upsert), so within a pair the id order IS the posting order — and
 // the pair index `(team_id, counterparty_id, id DESC)` hands that leg over in one probe.

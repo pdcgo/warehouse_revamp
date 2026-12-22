@@ -54,6 +54,8 @@ Answered points are **deleted**, so this is always the current open set.
 > [Critique 9–11](#critique) and the [markup contradiction](#the-markup-is-recorded-as-a-float-percent-and-shipped-as-basis-points).
 > The lock-order deadlock ([Critique 8](#critique)) is **unverified**, not closed: `payment_confirm_race_test.go`
 > exists, no other write path has a race test.
+> ✅ *(2026-12-22, #511)* **Closed — it was real, and it is fixed** the way Critique 8 asked: `PostEntry` locks the
+> pair's two rows ascending `team_id` (owner A); raced in `post_entry_race_test.go` (198 of 400 deadlocked before, 0 now).
 >
 > ✅ **The FRONTEND is implemented too** — `pages/liability-list` (280 lines) and
 > `pages/liability-detail` (631), plus `features/liability/`. It answers Q6 better than this file did:
@@ -799,6 +801,8 @@ renumber would repoint them.
   is the only `raceaudit` test in the service; `PostEntry` and the order-fee path have none, and they are
   the two that post **two legs in opposite directions**. Per the `audit-sql` skill this is exactly what
   `san_race` is for.
+  ✅ *(2026-12-22, #511)* Raced and fixed: `PostEntry` now takes the pair's rows ascending `team_id`
+  ([lock-order.md](../../../audits/services/liability_service/concurrency/lock-order.md)).
 - ✅ **`liability_balances.oldest_unsettled_at` is RATIFIED, and it is decoration.**
   [no-overdue-only-the-threshold](../../business/balance/context_decision.md#no-overdue-only-the-threshold)
   settles that a balance is never due, so the column's *"never, but we will show you how old it is"* is now

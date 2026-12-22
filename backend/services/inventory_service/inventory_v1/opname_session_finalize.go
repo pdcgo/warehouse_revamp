@@ -3,6 +3,7 @@ package inventory_v1
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"connectrpc.com/connect"
@@ -179,12 +180,22 @@ func opnameTransactionTypeProto(t models.TxType) inventoryv1.OpnameTransactionTy
 // broken and the lost of one problem transaction are two entries and a retry is refused by the ledger. A team cannot owe
 // itself. A count's finalize and a found request's approval both call it, so a found posts the same money whichever
 // door it came through.
+//
+// ⚠ ONE PAIR ORDER FOR THE WHOLE TRANSACTION (#514). Each posting holds its pair's two balance rows until the commit,
+// so a transaction posting several pairs takes them in the order it posts them: two transactions handed their teams in
+// opposite orders each hold a pair the other wants next, and Postgres kills one (40P01 — 230 of 400 in
+// count_debts_lock_order_race_test.go before this order). So the pairs are posted by the pair's SMALLER team id, then
+// the larger — the order PostEntry takes one pair's two rows in (#511) — whatever order they come in. A stable sort: one
+// pair's postings keep the order they came in. A finalize hands the teams in team order (PostCountFinalize), which for
+// one warehouse IS this order, so what it writes is unchanged.
 func (s *Service) postCountDebts(
 	ctx context.Context,
 	tx *gorm.DB,
 	warehouseID, actor uint64,
 	posted []inventory_mutations.CountTransaction,
 ) error {
+	debts := make([]countDebt, 0, 3*len(posted))
+
 	for _, ct := range posted {
 		if ct.Transaction.TeamID == warehouseID {
 			continue
@@ -195,18 +206,49 @@ func (s *Service) postCountDebts(
 			kind   StockDamageKind
 		}{{ct.BrokenValue, StockDamageBroken}, {ct.LostValue, StockDamageLost}, {ct.ClaimedValue, StockDamageFound}} {
 			// As the count valued it, the exact double; the ledger posts it unrounded.
-			amount := money.amount
-			if !san_money.Positive(amount) {
+			if !san_money.Positive(money.amount) {
 				continue
 			}
 
-			err := s.liability.PostStockDamage(ctx, tx, ct.Transaction.TeamID, warehouseID, ct.Transaction.ID,
-				actor, amount, money.kind)
-			if err != nil {
-				return err
-			}
+			debts = append(debts, countDebt{
+				teamID: ct.Transaction.TeamID, transactionID: ct.Transaction.ID, amount: money.amount, kind: money.kind,
+			})
+		}
+	}
+
+	sort.SliceStable(debts, func(i, j int) bool {
+		iLow, iHigh := pairOrder(debts[i].teamID, warehouseID)
+		jLow, jHigh := pairOrder(debts[j].teamID, warehouseID)
+
+		if iLow != jLow {
+			return iLow < jLow
+		}
+
+		return iHigh < jHigh
+	})
+
+	for _, d := range debts {
+		err := s.liability.PostStockDamage(ctx, tx, d.teamID, warehouseID, d.transactionID, actor, d.amount, d.kind)
+		if err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+// countDebt is one posting of postCountDebts: what the warehouse owes one team for one transaction, or gives back.
+type countDebt struct {
+	teamID, transactionID uint64
+	amount                float64
+	kind                  StockDamageKind
+}
+
+// pairOrder is a pair of teams as the one lock order sorts it: its smaller team id, then its larger (#511, #514).
+func pairOrder(a, b uint64) (uint64, uint64) {
+	if a < b {
+		return a, b
+	}
+
+	return b, a
 }
