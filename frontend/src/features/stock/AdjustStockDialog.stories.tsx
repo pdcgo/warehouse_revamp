@@ -11,6 +11,7 @@ import { crowdStockRack, emptyStockRack, lastStockAdjust } from "../../../.story
 import { holdUploads } from "../../../.storybook/uploadScenario";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
+import { cropToTheGreen, halvesPng } from "../../components/inputs/imageCropStory";
 import { typeNumber } from "../../components/inputs/numberInputStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { AdjustmentType } from "../../gen/warehouse/stock/v1/adjustment_pb";
@@ -247,6 +248,27 @@ export const PhotoOutlivesItsField: Story = {
     release();
     await waitFor(() => expect(d.getByTestId(`${photo}-shown`)).toHaveAttribute("data-state", "kept"));
     await record(d, "2 units recorded broken on A-01");
+    await expect(lastStockAdjust()?.items[0].imageOfProofUrl).toBeTruthy();
+  },
+};
+
+/** The photo is cropped in place: the cut one goes up and is the one recorded. */
+export const CropThePhoto: Story = {
+  name: "Crop the photo",
+  play: async () => {
+    const d = await dialog();
+    await d.findByTestId(`adjust-line-${KAOS}`);
+    await typeNumber(box(KAOS), "1");
+    const photo = `adjust-photo-${KAOS}`;
+    await userEvent.upload(d.getByTestId(`${photo}-input`), await halvesPng("sobek.png", 1200, 800));
+    await waitFor(() => expect(d.getByTestId(`${photo}-shown`)).toHaveAttribute("data-state", "kept"));
+    const shown = () => within(d.getByTestId(photo)).getByRole("img") as HTMLImageElement;
+
+    await cropToTheGreen(photo);
+    await waitFor(() => expect(d.getByTestId(`${photo}-shown`)).toHaveTextContent("sobek.jpg"));
+    await waitFor(() => expect(Math.abs(shown().naturalWidth - 360)).toBeLessThan(20));
+    await waitFor(() => expect(d.getByTestId(`${photo}-shown`)).toHaveAttribute("data-state", "kept"));
+    await record(d, "1 unit recorded broken on A-01");
     await expect(lastStockAdjust()?.items[0].imageOfProofUrl).toBeTruthy();
   },
 };

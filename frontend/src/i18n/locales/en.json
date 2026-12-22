@@ -272,6 +272,19 @@
     "opensInNewTab": "opens in a new tab",
     "moreFilters": "More Filters"
   },
+  "imageCrop": {
+    "open": "Crop",
+    "title": "Crop Photo",
+    "help": "Drag a corner of the frame to resize it, drag its middle to move it.",
+    "use": "Use Cropped Photo",
+    "unread": "The saved photo could not be opened for cropping. Choose the photo again.",
+    "failed": "The photo could not be cropped. Try another photo.",
+    "ratio": "Frame ratio",
+    "free": "Free",
+    "original": "Original",
+    "area": "Crop frame",
+    "keys": "Arrow keys move the frame. Alt and an arrow key resize it. Plus and minus zoom."
+  },
   "readyLine": {
     "missing": "Not filled in:",
     "more": "+{{count}} more",
@@ -7669,7 +7682,6 @@
         "feeHelp": "Only if the courier asked for more on arrival. It is billed to the team and spread over every unit.",
         "proof": "Photo of the courier's note",
         "proofHelp": "Optional.",
-        "choosePhoto": "Choose Photo",
         "back": "Back",
         "confirm": "Mark Arrived",
         "done": "Restock {{receipt}} marked arrived"

@@ -9,11 +9,11 @@ import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import type { Rack } from "../../gen/warehouse/stock/v1/rack_pb";
+import { shrinkPhoto } from "../../lib/shrinkPhoto";
 import { useDocumentUpload } from "../documents/useDocumentUpload";
 import { PhotoPick } from "../restock/PhotoPick";
 import { type DoorPhoto, keptDoorPhoto } from "../restock/doorPhoto";
 import { useSaveStockRack } from "./queries";
-import { shrinkPhoto } from "./shrinkPhoto";
 
 // rack.proto: a name is 1–100 — the box stops where the server would refuse, and the count says so
 // (a-limited-field-shows-its-count).
@@ -149,7 +149,7 @@ export function RackFormDialog({
                     <Field.Label>{t("stock.racks.form.image")}</Field.Label>
                     {/* A photo changed while it saves would not be the one sent. */}
                     <Fieldset.Root disabled={busy}>
-                      <PhotoPick value={photo} onChange={setPhoto} alt={name} fromGallery testId="rack-photo" />
+                      <PhotoPick value={photo} onChange={setPhoto} alt={name} fromGallery crop testId="rack-photo" />
                     </Fieldset.Root>
                     <Field.HelperText>{t("stock.racks.form.imageHelp")}</Field.HelperText>
                   </Field.Root>

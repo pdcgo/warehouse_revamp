@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Button, Dialog, Field, FileUpload, Icon, Portal, Stack, Text } from "@chakra-ui/react";
-import { Camera, PackageOpen } from "lucide-react";
+import { Button, Dialog, Field, Icon, Portal, Stack, Text } from "@chakra-ui/react";
+import { PackageOpen } from "lucide-react";
 
 import { documentClient, rpcError } from "../../api/clients";
 import type { Restock } from "../../gen/warehouse/stock/v1/restock_pb";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { toaster } from "../../components/feedback/Toaster";
-import { type ReceiptValue, emptyReceipt, hasReceipt, useReceiptUpload } from "../../components/orders/ReceiptUpload";
+import { PhotoPick } from "../restock/PhotoPick";
+import { type DoorPhoto, keptPhoto, photoUploading } from "../restock/doorPhoto";
 import { useArriveStockRestock } from "./queries";
 
 // TANDAI TIBA (restock_flow.md, *Tandai Tiba di Gudang*): the warehouse confirms the parcel is here, ongoing → arrived.
@@ -36,13 +37,13 @@ export function MarkArrivedDialog({
   const navigate = useNavigate();
   const arrive = useArriveStockRestock();
   const [fee, setFee] = useState("");
-  const [proof, setProof] = useState<ReceiptValue>(emptyReceipt);
-  const { upload, busy: uploading, pickerKey } = useReceiptUpload({ teamId: warehouseId, onChange: setProof });
+  const [proof, setProof] = useState<DoorPhoto | null>(null);
+  const proofId = keptPhoto(proof);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const receipt = restock.receipt;
   const value = /^\d+$/.test(fee) ? BigInt(fee) : 0n;
-  const withProof = value > 0n && hasReceipt(proof);
+  const withProof = value > 0n && proofId !== "";
 
   async function submit() {
     setError("");
@@ -51,7 +52,7 @@ export function MarkArrivedDialog({
     if (withProof) {
       setSharing(true);
       try {
-        await documentClient.shareDocument({ teamId: warehouseId, documentId: proof.documentId, withTeamId: restock.teamId });
+        await documentClient.shareDocument({ teamId: warehouseId, documentId: proofId, withTeamId: restock.teamId });
       } catch (err) {
         setError(rpcError(err));
         return;
@@ -65,7 +66,7 @@ export function MarkArrivedDialog({
         warehouseId,
         txId: restock.id,
         additionalShippingFee:
-          value > 0n ? { value, imageOfProofUrl: withProof ? proof.documentId : undefined } : undefined,
+          value > 0n ? { value, imageOfProofUrl: withProof ? proofId : undefined } : undefined,
       });
       toaster.create({ type: "success", title: t("stock.restockDetail.arrive.done", { receipt }) });
       onClose();
@@ -101,27 +102,17 @@ export function MarkArrivedDialog({
                 {value > 0n && (
                   <Field.Root data-testid="stock-arrive-proof-field">
                     <Field.Label>{t("stock.restockDetail.arrive.proof")}</Field.Label>
-                    <FileUpload.Root
-                      key={pickerKey}
-                      accept="image/*,application/pdf"
-                      maxFiles={1}
-                      disabled={uploading}
-                      onFileChange={(d) => {
-                        const file = d.acceptedFiles[0];
-                        if (file) void upload(file);
-                      }}
-                    >
-                      <FileUpload.HiddenInput />
-                      <FileUpload.Trigger asChild>
-                        <Button variant="outline" loading={uploading} data-testid="stock-arrive-proof">
-                          <Icon as={Camera} boxSize="4" />
-                          {t("stock.restockDetail.arrive.choosePhoto")}
-                        </Button>
-                      </FileUpload.Trigger>
-                    </FileUpload.Root>
-                    <Field.HelperText data-testid="stock-arrive-proof-name">
-                      {proof.filename || t("stock.restockDetail.arrive.proofHelp")}
-                    </Field.HelperText>
+                    <PhotoPick
+                      value={proof}
+                      onChange={setProof}
+                      uploadTo={warehouseId}
+                      fromGallery
+                      pdf
+                      crop
+                      alt={t("stock.restockDetail.arrive.proof")}
+                      testId="stock-arrive-proof"
+                    />
+                    <Field.HelperText>{t("stock.restockDetail.arrive.proofHelp")}</Field.HelperText>
                   </Field.Root>
                 )}
 
@@ -140,7 +131,7 @@ export function MarkArrivedDialog({
               <Button
                 colorPalette="brand"
                 loading={arrive.isPending || sharing}
-                disabled={uploading}
+                disabled={photoUploading(proof)}
                 data-testid="stock-arrive-confirm"
                 onClick={submit}
               >

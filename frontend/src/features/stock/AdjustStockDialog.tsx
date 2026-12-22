@@ -285,6 +285,7 @@ export function AdjustStockDialog({
               value={draft.photo}
               onChange={(photo) => edit(line.key, { photo })}
               uploadTo={warehouseId}
+              crop
               alt={t("stock.placement.photoAlt")}
               testId={`adjust-photo-${line.productCode}`}
             />

@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { RACK_PHOTO, STOCK_WAREHOUSE } from "../../../../.storybook/stockFixtures";
 import { holdUploads, refuseUploads, uploadScenario } from "../../../../.storybook/uploadScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
+import { cropToTheGreen, halvesPng } from "../../../components/inputs/imageCropStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { StockRacksPage } from "../index";
 
@@ -96,6 +97,27 @@ export const OpensBig: Story = {
     await layerHears(big);
     await expect(big).toHaveTextContent("B-01");
     await expect(canvas.getByTestId("racks-page")).toBeInTheDocument();
+  },
+};
+
+/** The photo a rack already has is cropped and saved in its place; cropping alone does not save the rack. */
+export const CropTheKeptOne: Story = {
+  name: "Crop the kept one",
+  play: async ({ canvasElement }) => {
+    const canvas = await openForm(canvasElement, "edit-rack-501");
+    await pick(await halvesPng("rak.png", 1500, 1000));
+    await userEvent.click(screen.getByTestId("submit-rack"));
+    await waitFor(() => expect(canvas.getByTestId("rack-photo-501")).toBeVisible(), { timeout: 4000 });
+    await waitFor(() => expect(photoOf(canvas, "501").naturalWidth).toBe(1500));
+    await waitFor(() => expect(screen.queryByTestId("rack-form")).toBeNull());
+
+    await openForm(canvasElement, "edit-rack-501");
+    await cropToTheGreen("rack-photo");
+    await expect(screen.getByTestId("rack-form")).toBeVisible();
+    await expect(photoOf(canvas, "501").naturalWidth).toBe(1500);
+    await userEvent.click(screen.getByTestId("submit-rack"));
+    // 60% to 90% of 1500 across.
+    await waitFor(() => expect(Math.abs(photoOf(canvas, "501").naturalWidth - 450)).toBeLessThan(20), { timeout: 4000 });
   },
 };
 

@@ -6,6 +6,7 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { documentShares } from "../../../.storybook/documentShares";
 import { STOCK_TEAM, STOCK_WAREHOUSE } from "../../../.storybook/stockFixtures";
 import { stockRestock } from "../../../.storybook/stockStub";
+import { cropToTheGreen, halvesPng } from "../../components/inputs/imageCropStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { StockRestockWarehousePage } from "./index";
 
@@ -105,13 +106,12 @@ export const MarkArrivedWithAnExtraFee: Story = {
     await expect(screen.queryByTestId("stock-arrive-proof-field")).toBeNull();
     await userEvent.type(fee, "7000", { delay: 40 });
 
-    const input = await waitFor(() => {
-      const el = document.querySelector<HTMLInputElement>('[data-testid="stock-arrive-proof-field"] input[type="file"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
-    await userEvent.upload(input, new File(["nota"], "nota.jpg", { type: "image/jpeg" }), { applyAccept: false });
-    await waitFor(() => expect(screen.getByTestId("stock-arrive-proof-name")).toHaveTextContent("nota.jpg"));
+    await userEvent.upload(await screen.findByTestId("stock-arrive-proof-input"), await halvesPng("nota.png", 1200, 800));
+    await waitFor(() => expect(screen.getByTestId("stock-arrive-proof-shown")).toHaveAttribute("data-state", "kept"));
+    // Cropped, so a new file goes up in its place — and the arrive sends that one.
+    await cropToTheGreen("stock-arrive-proof");
+    await waitFor(() => expect(screen.getByTestId("stock-arrive-proof-shown")).toHaveTextContent("nota.jpg"));
+    await waitFor(() => expect(screen.getByTestId("stock-arrive-proof-shown")).toHaveAttribute("data-state", "kept"));
     await userEvent.click(screen.getByTestId("stock-arrive-confirm"));
 
     // Arrived, so straight on to putting it away — the placement page, not back to the list.

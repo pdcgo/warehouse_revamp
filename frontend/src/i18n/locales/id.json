@@ -272,6 +272,19 @@
     "opensInNewTab": "terbuka di tab baru",
     "moreFilters": "Filter Lainnya"
   },
+  "imageCrop": {
+    "open": "Crop",
+    "title": "Crop Foto",
+    "help": "Geser sudut bingkai untuk mengubah ukurannya, geser bagian tengah untuk memindahkannya.",
+    "use": "Pakai Hasil Crop",
+    "unread": "Foto tersimpan tidak bisa dibuka untuk dipotong. Pilih ulang fotonya.",
+    "failed": "Foto tidak bisa dipotong. Coba pilih foto lain.",
+    "ratio": "Rasio bingkai",
+    "free": "Bebas",
+    "original": "Asli",
+    "area": "Bingkai crop",
+    "keys": "Tombol panah memindahkan bingkai. Alt dan tombol panah mengubah ukurannya. Plus dan minus mengatur zoom."
+  },
   "readyLine": {
     "missing": "Belum diisi:",
     "more": "+{{count}} lainnya",
@@ -7628,7 +7641,6 @@
         "feeHelp": "Hanya jika kurir meminta tambahan saat tiba. Ditagihkan ke tim dan dibagi ke setiap unit.",
         "proof": "Foto nota kurir",
         "proofHelp": "Tidak wajib.",
-        "choosePhoto": "Pilih Foto",
         "back": "Kembali",
         "confirm": "Tandai Tiba",
         "done": "Restok {{receipt}} ditandai tiba"

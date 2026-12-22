@@ -75,7 +75,7 @@ export default defineConfig({
   // imported as `?url`, a file Vite serves as it is, never a pre-bundled module.
   optimizeDeps: {
     entries: ["index.html"],
-    include: ["recharts", "@chakra-ui/charts", "pdfjs-dist"],
+    include: ["recharts", "@chakra-ui/charts", "pdfjs-dist", "@ark-ui/react/image-cropper"],
   },
   server: {
     // strictPort: fail loudly on a collision rather than silently drifting to another

@@ -214,6 +214,7 @@ export function LineCard({
                       <PhotoPick
                         value={row.photo}
                         onChange={(photo) => patchRow(index, { photo })}
+                        crop
                         alt={t(`${p}.photoAlt`)}
                         mark={photoMark}
                         testId={`placement-photo-${id}-${index}`}

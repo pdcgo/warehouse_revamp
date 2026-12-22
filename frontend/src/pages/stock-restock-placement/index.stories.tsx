@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { STOCK_WAREHOUSE } from "../../../.storybook/stockFixtures";
+import { cropToTheGreen, halvesPng } from "../../components/inputs/imageCropStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { StockRestockPlacementPage } from "./index";
 
@@ -150,6 +151,21 @@ export const ABrokenRowNeedsARack: Story = {
     await pickRack(canvas, "placement-rack-6021-1", "A-02");
     await waitFor(() => expect(canvas.getByTestId("placement-balanced-6021")).toBeVisible());
     await expect(canvas.getByTestId("placement-broken-6021")).toHaveTextContent("2");
+  },
+};
+
+// The broken goods' photo is cropped on its preview, and the rest of the row stays as it was typed.
+export const CropABrokenPhoto: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("placement-add-broken-6021"));
+    await userEvent.type(canvas.getByTestId("placement-qty-6021-1"), "2", { delay: 40 });
+    await userEvent.upload(canvas.getByTestId("placement-photo-6021-1-input"), await halvesPng("sobek.png", 1200, 800));
+
+    await cropToTheGreen("placement-photo-6021-1");
+    const shown = canvas.getByTestId("placement-photo-6021-1-shown");
+    await waitFor(() => expect(shown).toHaveTextContent("sobek.jpg"));
+    await expect(canvas.getByTestId("placement-qty-6021-1")).toHaveValue("2");
   },
 };
 

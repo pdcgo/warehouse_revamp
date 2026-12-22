@@ -116,9 +116,19 @@ events, and the release needs its own time (`ORDER_SLOT_MAP` only flips `type`; 
 
 `RackFormDialog` uploads it on the save, then sends its address as `image_url`. On `RackUpdate` an unset
 `image_url` keeps the photo and an empty one removes it, so a rename from an old list does not undo somebody else's photo. It is a PUBLIC document of
-the warehouse, type `PRODUCT_IMAGE`: no new type, so no change to document_service. `features/stock/shrinkPhoto.ts` makes it at most
+the warehouse, type `PRODUCT_IMAGE`: no new type, so no change to document_service. `lib/shrinkPhoto.ts` makes it at most
 1600px first, because the list and the page draw the same file. Cancel during the upload saves nothing. A replaced or removed
 photo's file stays in storage, as a product's does. Stories: *Pages/Stock/Racks/Photo*.
+
+## A photo is cropped on its preview (2026-12-18)
+
+Owner: *"untuk semuanya kecuali `Foto resi` berikan fitur crop image"* — the courier note (Tandai Tiba), the broken goods (placement,
+adjustment) and the rack. `PhotoPick` takes `crop` (a bigger preview with a Crop button) and `pdf` (the courier note may be one; it is
+named, not cropped); without them it is what the restock pages of `inventory_service` had before. The dialog is
+`components/inputs/ImageCropDialog`, on Ark UI's image cropper (already installed under Chakra). The frame's place comes from the
+cropper, the cut is made from the file (a kept photo is read inside the dialog) by `lib/shrinkPhoto` — the cropper's own `getCroppedImage` draws at screen size. A crop counts as
+a new pick, so it uploads again and the uncropped original is not kept. Ratio chips under the picture (2026-12-18, owner: *"berikan pilihan
+aspectratio"*): Bebas (the default), Asli, 1:1, 4:3, 3:4, 16:9, 9:16 — picking a ratio restarts the frame and the zoom.
 
 ## Pending marks on screen
 
