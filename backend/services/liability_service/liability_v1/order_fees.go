@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"gorm.io/gorm/clause"
+
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_service_models"
 )
@@ -57,13 +59,24 @@ type PlacedOrder struct {
 // perfectly correct, and the redelivery then has to re-post them all — which is only safe because of
 // the idempotency this design already has. Per-fee, a partial success stays done and the redelivery
 // finishes the rest.
+//
+// ⚠ A CANCEL MAY HAVE COME FIRST (ordering-is-each-services-job, #549). The placement and the cancel ride two topics with
+// no ordering key, so the cancel can land before this placement, or between two of its fees, and find nothing (or not
+// everything) to reverse. It is KEPT before it reads (ReverseOrder), and this reads it after every fee is posted: either
+// the cancel saw a fee and reversed it, or it was kept before the fee committed and the read below reverses it. A
+// cancelled order is never left charged, whichever event arrives first.
 func (s *Service) ChargeOrder(ctx context.Context, order PlacedOrder) error {
 	err := s.chargeWarehouseFee(ctx, order)
 	if err != nil {
 		return err
 	}
 
-	return s.chargeProductFees(ctx, order)
+	err = s.chargeProductFees(ctx, order)
+	if err != nil {
+		return err
+	}
+
+	return s.reverseIfCancelled(ctx, order.TeamID, order.OrderID)
 }
 
 // chargeWarehouseFee bills the fulfilling warehouse the fee the ORDER froze (the-event-carries-the-warehouse-fee).
@@ -209,7 +222,62 @@ func (s *Service) postOrderFee(
 // second person, and the ledger records who caused each movement rather than who caused the
 // original (every-entry-names-who-posted-it). `actorIsOverride` is that same canceller's flag, for the same reason: the
 // reversal is stamped by the act that caused it, never by the placement it undoes (an-override-is-stamped-in-every-service).
+//
+// ⚠ THE CANCEL IS KEPT FIRST (ordering-is-each-services-job, #549) — one row per order in `liability_order_cancels`,
+// committed on its own BEFORE the charged fees are read. A cancel that arrives before its placement finds nothing to
+// reverse; the late placement then reads it after charging (ChargeOrder → reverseIfCancelled) and reverses its own
+// fees, named by this canceller. Kept after the read instead, a placement charging between the two would find no
+// cancel and the order would stay charged for good.
 func (s *Service) ReverseOrder(ctx context.Context, teamID, orderID, actorID uint64, actorIsOverride bool) error {
+	kept := liability_service_models.LiabilityOrderCancel{
+		OrderID:    orderID,
+		TeamID:     teamID,
+		ActorID:    actorID,
+		IsOverride: actorIsOverride,
+	}
+
+	// The first cancel kept; a redelivery inserts nothing.
+	err := s.db.
+		WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&kept).
+		Error
+	if err != nil {
+		return err
+	}
+
+	return s.reverseCharged(ctx, teamID, orderID, actorID, actorIsOverride)
+}
+
+// reverseIfCancelled reverses an order's fees when its cancel is already kept — a cancel delivered before the placement
+// that just charged them, or between two of its fees (#549). One read of the kept cancel by its key; none (the common
+// placement) reverses nothing. Every reversal names the CANCEL's actor and flag, as ReverseOrder's do.
+//
+// ⚠ ONLY A CANCEL OF THE PLACEMENT'S OWN SELLING TEAM — the debtor the fees were charged to.
+func (s *Service) reverseIfCancelled(ctx context.Context, teamID, orderID uint64) error {
+	var kept []liability_service_models.LiabilityOrderCancel
+
+	err := s.db.
+		WithContext(ctx).
+		Where("order_id = ? AND team_id = ?", orderID, teamID).
+		Limit(1).
+		Find(&kept).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if len(kept) == 0 {
+		return nil
+	}
+
+	return s.reverseCharged(ctx, teamID, orderID, kept[0].ActorID, kept[0].IsOverride)
+}
+
+// reverseCharged posts the opposite of every order fee the selling team was charged and not yet refunded — the same
+// work whoever runs it, the cancel or a placement that arrived after it: a reversal is keyed like the fee it undoes, so
+// the second to run meets ErrAlreadyPosted and writes nothing.
+func (s *Service) reverseCharged(ctx context.Context, teamID, orderID, actorID uint64, actorIsOverride bool) error {
 	var charged []liability_service_models.LiabilityLog
 
 	// The DEBTOR'S legs only. Both sides of a movement are stored, so reading every row for this

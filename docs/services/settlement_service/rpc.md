@@ -251,6 +251,9 @@ sequenceDiagram
       S->>S: PostEntry — deduction, source order_create_deduction, change = minus the amount, key order-create-deduction:ID:line
     end
   end
+  opt the order's cancel is already kept — it arrived first, or while these rows were posted
+    S->>S: the cancel's rows, as the cancel posts them — its keys, its day, its actor
+  end
   S-->>-B: 200 — a redelivery finds its own row and returns it
 
   CS->>+O: OrderCancel
@@ -258,6 +261,7 @@ sequenceDiagram
   O->>B: OrderCancelled — shop_id, actor_id, occurred_at = the instant the cancel was written
   O-->>-CS: order cancelled
   B->>+S: push /event/settlement-order-cancelled/push
+  S->>S: keep the cancel — order_settlement_cancels, the first one only, COMMITTED before any read
   S->>S: CancelSale — key hash of order, Jakarta act date, cancel
   loop each create deduction not yet reversed
     S->>S: PostEntry — its opposite, same type and source, reverses_id = it
@@ -277,6 +281,7 @@ sequenceDiagram
 | **the handler** | `OrderSaleHandler` in [order_sale.go](../../../backend/services/settlement_service/settlement_v1/order_sale.go), one handler behind both routes, switching on the variant |
 | **a late event after a shop fix** | both posts are ORDER EVENTS (`openSale` → `PostEntry` with source `order`, `cancelSale` → `CancelSale`) — the only event-driven posts into settlement that name a shop. One emitted before a fix of the order's shop and delivered after settlement applied the fix's move still names the old shop; it posts under the account's shop now when it names a shop the order was in before a recorded fix (2026-12-01, #217 — *A late order event lands on the moved account*, below — its proof selling's own move on the claims since #222). Its key is unchanged, so a redelivery finds its row |
 | **a fix before the placement** | a fix can reach settlement before the placement opens the account (the two topics arrive in any order): the placement then opens the account under the latest fix's shop, not the shop it names (2026-12-02, #222 — *A fix that comes before the account is kept*, below) |
+| **a cancel before the placement** | the placement and the cancel ride two topics with no ordering key ([ordering-is-each-services-job](../../technical/event_architecture/context_decision.md#ordering-is-each-services-job)), so the cancel can arrive first and find no live sale. Every cancel is KEPT first (`order_settlement_cancels`, `00017`, one row per order — its own committed statement, before it reads the live sale and the deductions); every placement reads it AFTER posting its rows and, when there is one, posts the cancel's rows itself: `initial_total_cancel` and each deduction's opposite, on the cancel's day, by the cancel's actor and flag, under the cancel's own keys. Either arrival order ends with the same rows, and one side always sees the other — the cancel finds the placement's rows, or the placement finds the kept cancel; whichever runs second meets the first's keys and writes nothing (2026-12-23, #549). A kept cancel is read only by a placement of the same team |
 | **the order learns it opened** | after any committed `initial_total` on an order — this event, an opening by hand, an imported statement — `markOpened` tells the order service in-process (`OrderOpenedMarker` → `cmd/app_development/settlement_opened_marker.go` → `selling_v1.SettlementOpened`), which stamps `orders.settlement_opened_at` once with the row's `created_at` ([a-missing-account-is-found-by-its-opened-at](../../business/settlement/context_decision.md#a-missing-account-is-found-by-its-opened-at)). After the commit and never fatal, like the publish: a failed stamp leaves the order reading *not opened* — the safe side — and a re-post of the same unique_id (a redelivery does it) stamps it. OrderList's `settlement_not_opened` lists the orders still NULL |
 
 ```mermaid

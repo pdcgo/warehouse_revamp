@@ -3909,6 +3909,8 @@ sequenceDiagram
 | still true | [the-order-commits-without-settlement](#the-order-commits-without-settlement): the order never waits on settlement |
 | ✅ built *(2026-10-21)* | `OrderSaleHandler` ([order_sale.go](../../../backend/services/settlement_service/settlement_v1/order_sale.go)) behind `settlement-order-placed` and `settlement-order-cancelled`; the events carry `shop_id` and `marketplace_total`; selling's `OpenSale` / `CancelSale` calls and their adapter are removed. Pinned by `order_sale_test.go` |
 
+🔄 *(2026-12-23, #549)* **The two events arrive in any order** ([ordering-is-each-services-job](../../technical/event_architecture/context_decision.md#ordering-is-each-services-job)) — a cancel delivered before its placement found no live sale and was ACKed, and the late placement then opened a sale nothing closed. Every cancel is now kept first (`order_settlement_cancels`, `00017`), and the placement reads it after posting its rows and closes them itself — the cancel's row and its deductions' opposites, on the cancel's day, by the cancel's actor, under the cancel's keys — so a cancel first ends with the same rows as a cancel in order. *A cancel with nothing live writes no row* ([a-cancel-reverses-the-live-sale](#a-cancel-reverses-the-live-sale)) still holds at the moment it arrives; the row comes with the late placement.
+
 ---
 
 ## one-settlement-metric-reads-both-tables

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"gorm.io/gorm/clause"
+
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/event_source"
@@ -31,6 +33,12 @@ import (
 // Returning an error NACKs, which is right for a database that is briefly down and wrong for a
 // permanently malformed payload — so the subscriptions need a dead-letter policy, and a dead-lettered
 // placement is an account repaired by hand (a-missing-account-is-fixed-by-hand).
+//
+// ⚠ THE TWO EVENTS ARRIVE IN ANY ORDER (ordering-is-each-services-job, #549). They ride two topics with no ordering
+// key, so a cancel can land before the placement it cancels, or while the placement is still posting its rows. The
+// cancel is therefore KEPT (order_settlement_cancels) before it posts anything, and the placement reads it after its own
+// rows: a placement that comes late opens its sale and closes it at once — the same rows, keys, days and actors as when
+// the two arrive in order, so no reader can tell the difference.
 func (s *Service) OrderSaleHandler() event_source.PushHandler {
 	return func(ctx context.Context, event *eventsv1.Event) error {
 		switch variant := event.GetMessage().(type) {
@@ -99,19 +107,21 @@ func (s *Service) openSale(ctx context.Context, placed *eventsv1.OrderPlaced, pl
 		return err
 	}
 
-	if income == nil {
-		return nil
-	}
-
 	// ⚠ THE DEDUCTIONS FOLLOW ONLY AN ESTIMATE OPENED ON THE SUBTOTAL. A redelivered or replayed placement of an order
 	// whose account opened before this build — on what the buyer paid — finds that row (an idempotent hit) and must
 	// not add the deductions to it: Estimasi on the buyer's total less the marketplace's lines counts the gap between
 	// the two twice. That order keeps today's account; nothing else differs.
-	if !san_money.Equal(opened.Entry.Change, -sale) {
-		return nil
+	if income != nil && san_money.Equal(opened.Entry.Change, -sale) {
+		err = s.postCreateDeductions(ctx, placed, income, day)
+		if err != nil {
+			return err
+		}
 	}
 
-	return s.postCreateDeductions(ctx, placed, income, day)
+	// ⚠ A CANCEL THAT CAME FIRST CLOSES WHAT WAS JUST OPENED (ordering-is-each-services-job, #549). Read AFTER every row
+	// of the placement is posted: the cancel keeps itself before it reads the live sale and the deductions, so either it
+	// saw this placement's rows and closed them, or it was kept before they were posted and this read finds it.
+	return s.closeIfCancelled(ctx, placed)
 }
 
 // postCreateDeductions posts one `deduction` row per non-zero line of the order's breakdown, under source
@@ -163,29 +173,131 @@ func createDeductionKey(orderID uint64, line int) string {
 	return "order-create-deduction:" + strconv.FormatUint(orderID, 10) + ":" + strconv.Itoa(line)
 }
 
-// cancelSale posts the order's `initial_total_cancel`, then reverses each of its create deductions.
+// cancelSale keeps the order's cancel, then posts its `initial_total_cancel` and reverses each of its create deductions.
 //
 // ⚠ NOTHING TO CANCEL IS A NORMAL ANSWER. An order with no platform total never opened an account, and
 // one whose opening was dead-lettered has nothing live — the order's own cancel has committed either way. The
 // deductions are reversed all the same: a sale a person already took down by hand leaves them standing otherwise.
+//
+// ⚠ AND IT MAY ONLY MEAN THE PLACEMENT HAS NOT ARRIVED YET (ordering-is-each-services-job, #549). The cancel is KEPT
+// first — committed on its own, BEFORE the live sale and the deductions are read — and every placement reads it after
+// posting its rows (closeIfCancelled). Whatever the timing, one side sees the other: either this cancel finds the
+// placement's rows and closes them, or the placement's read comes after this keep and closes them itself. Kept the
+// other way round — after the read — a placement landing between the two would find neither and leave its sale live.
 func (s *Service) cancelSale(ctx context.Context, cancelled *eventsv1.OrderCancelled, cancelledAt time.Time) error {
-	day := cancelledAt.In(jakarta).Format(time.DateOnly)
-
-	_, err := s.CancelSale(ctx, CancelInput{
-		TeamID:     cancelled.GetTeamId(),
-		ShopID:     cancelled.GetShopId(),
-		OrderID:    cancelled.GetOrderId(),
-		UniqueID:   saleCancelKey(cancelled.GetOrderId(), day),
-		OccurredOn: day,
-		ActorID:    cancelled.GetActorId(),
+	cancel := saleCancel{
+		TeamID:  cancelled.GetTeamId(),
+		ShopID:  cancelled.GetShopId(),
+		OrderID: cancelled.GetOrderId(),
+		Day:     cancelledAt.In(jakarta).Format(time.DateOnly),
+		ActorID: cancelled.GetActorId(),
 		// The CANCEL's flag, beside the cancel's actor — never the placement's.
 		IsOverride: cancelled.GetActorIsOverride(),
+	}
+
+	err := s.keepCancel(ctx, cancel)
+	if err != nil {
+		return err
+	}
+
+	return s.closeSale(ctx, cancel)
+}
+
+// saleCancel is an order's cancel as settlement acts on it — from the *Order Cancelled* event itself, or read back from
+// `order_settlement_cancels` by a placement that arrived after it.
+type saleCancel struct {
+	TeamID  uint64
+	ShopID  uint64
+	OrderID uint64
+
+	// The cancel's ACT date, YYYY-MM-DD — the day its rows count on and the date in their keys
+	// (#the-cancel-key-is-order-plus-act-date).
+	Day string
+
+	ActorID    uint64
+	IsOverride bool
+}
+
+// keepCancel records the order's cancel, once — the first one kept, a redelivery inserting nothing. Its own statement,
+// committed before the caller reads anything (cancelSale says why).
+func (s *Service) keepCancel(ctx context.Context, cancel saleCancel) error {
+	day, err := parseDate(cancel.Day)
+	if err != nil {
+		return err
+	}
+
+	kept := settlement_service_models.OrderSettlementCancel{
+		OrderID:    cancel.OrderID,
+		TeamID:     cancel.TeamID,
+		ShopID:     cancel.ShopID,
+		OccurredOn: day,
+		ActorID:    cancel.ActorID,
+		IsOverride: cancel.IsOverride,
+	}
+
+	err = s.db.
+		WithContext(ctx).
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&kept).
+		Error
+	if err != nil {
+		return dbError(err)
+	}
+
+	return nil
+}
+
+// closeIfCancelled closes what a placement just opened when its order's cancel is already kept — a cancel delivered
+// before the placement, or while it was still posting its rows (#549). One read of the kept cancel by its key; none (the
+// common placement) closes nothing.
+//
+// ⚠ ONLY A CANCEL OF THE PLACEMENT'S OWN TEAM. A cancel naming another team for the order id is not this order's cancel
+// — and would only be refused as the wrong team by the account, redelivered until it dead-lettered.
+func (s *Service) closeIfCancelled(ctx context.Context, placed *eventsv1.OrderPlaced) error {
+	var kept []settlement_service_models.OrderSettlementCancel
+
+	err := s.db.
+		WithContext(ctx).
+		Where("order_id = ? AND team_id = ?", placed.GetOrderId(), placed.GetTeamId()).
+		Limit(1).
+		Find(&kept).
+		Error
+	if err != nil {
+		return dbError(err)
+	}
+
+	if len(kept) == 0 {
+		return nil
+	}
+
+	return s.closeSale(ctx, saleCancel{
+		TeamID:     kept[0].TeamID,
+		ShopID:     kept[0].ShopID,
+		OrderID:    kept[0].OrderID,
+		Day:        kept[0].OccurredOn.Format(time.DateOnly),
+		ActorID:    kept[0].ActorID,
+		IsOverride: kept[0].IsOverride,
+	})
+}
+
+// closeSale posts the cancel's `initial_total_cancel` against the live sale, then the opposite of every create deduction
+// not yet reversed — the same posts whoever runs them, the cancel itself or a placement that arrived after it: every key
+// is the cancel's (the order and the act's date), so the second to run finds the first's rows and writes nothing.
+func (s *Service) closeSale(ctx context.Context, cancel saleCancel) error {
+	_, err := s.CancelSale(ctx, CancelInput{
+		TeamID:     cancel.TeamID,
+		ShopID:     cancel.ShopID,
+		OrderID:    cancel.OrderID,
+		UniqueID:   saleCancelKey(cancel.OrderID, cancel.Day),
+		OccurredOn: cancel.Day,
+		ActorID:    cancel.ActorID,
+		IsOverride: cancel.IsOverride,
 	})
 	if err != nil && !errors.Is(err, ErrNothingToCancel) {
 		return err
 	}
 
-	return s.reverseCreateDeductions(ctx, cancelled, day)
+	return s.reverseCreateDeductions(ctx, cancel)
 }
 
 // reverseCreateDeductions posts the opposite of every create deduction of the order not yet reversed — same type, same
@@ -196,13 +308,13 @@ func (s *Service) cancelSale(ctx context.Context, cancelled *eventsv1.OrderCance
 // source (postEntry holds the two together), so the one read by the order — its index — finds both. Each reversal's
 // key is the cancel's recipe (#the-cancel-key-is-order-plus-act-date) plus the line it undoes, so a redelivered cancel
 // finds its rows — and a reversal a person or an earlier delivery already posted is left alone (a row is reversed once).
-func (s *Service) reverseCreateDeductions(ctx context.Context, cancelled *eventsv1.OrderCancelled, day string) error {
+func (s *Service) reverseCreateDeductions(ctx context.Context, cancel saleCancel) error {
 	var rows []settlement_service_models.SettlementLog
 
 	err := s.db.
 		WithContext(ctx).
 		Where("order_id = ? AND settlement_type = ? AND source_type = ?",
-			cancelled.GetOrderId(), typeDeduction, sourceOrderCreateDeduction).
+			cancel.OrderID, typeDeduction, sourceOrderCreateDeduction).
 		Order("id").
 		Find(&rows).
 		Error
@@ -223,18 +335,18 @@ func (s *Service) reverseCreateDeductions(ctx context.Context, cancelled *events
 		}
 
 		_, err = s.PostEntry(ctx, PostInput{
-			TeamID:         cancelled.GetTeamId(),
-			ShopID:         cancelled.GetShopId(),
-			OrderID:        cancelled.GetOrderId(),
-			UniqueID:       deductionCancelKey(cancelled.GetOrderId(), day, row.UniqueID),
+			TeamID:         cancel.TeamID,
+			ShopID:         cancel.ShopID,
+			OrderID:        cancel.OrderID,
+			UniqueID:       deductionCancelKey(cancel.OrderID, cancel.Day, row.UniqueID),
 			SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_DEDUCTION,
 			SourceType:     settlementv1.SourceType_SOURCE_TYPE_ORDER_CREATE_DEDUCTION,
 			Change:         -row.Change,
-			OccurredOn:     day,
+			OccurredOn:     cancel.Day,
 			ReversesID:     row.ID,
 			Note:           row.Note,
-			ActorID:        cancelled.GetActorId(),
-			IsOverride:     cancelled.GetActorIsOverride(),
+			ActorID:        cancel.ActorID,
+			IsOverride:     cancel.IsOverride,
 		})
 		if err != nil {
 			return err

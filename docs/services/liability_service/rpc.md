@@ -322,6 +322,34 @@ Only the **debtor's legs** are read. Both sides of every movement are stored, so
 for the order would find each fee twice and reverse it twice — refused as a duplicate, but by luck
 rather than by intent.
 
+### A cancel that arrives first is kept (#549)
+
+The placement and the cancel ride two topics with no ordering key
+([ordering-is-each-services-job](../../technical/event_architecture/context_decision.md#ordering-is-each-services-job)),
+so the cancel can reach liability first — or between the placement's two fees, each its own transaction — and find
+nothing (or not everything) to reverse. Taken as it came, the late placement would then charge a cancelled order in
+full, for good.
+
+```mermaid
+sequenceDiagram
+    participant B as Pub/Sub
+    participant T as liability_service
+    B->>T: OrderCancelledEvent, order 8891
+    T->>T: keep the cancel — liability_order_cancels, the first one only, COMMITTED before any read
+    T->>T: read the order's fees charged — none yet, nothing reversed
+    B->>T: OrderPlacedEvent, order 8891, late
+    T->>T: the warehouse fee, the product fees — each its own transaction
+    T->>T: read the kept cancel — found, so every fee is reversed, named by the canceller
+```
+
+| | |
+| --- | --- |
+| the cancel | `ReverseOrder` keeps itself FIRST (`liability_order_cancels`, `00019`, one row per order, ON CONFLICT DO NOTHING), then reverses what it finds charged |
+| the placement | `ChargeOrder` posts its fees, THEN reads the kept cancel (by the order and its selling team) and, when there is one, reverses them — the reversal names the CANCEL's actor and flag, never the placer's |
+| why it cannot miss | the keep commits before the cancel reads, and the placement reads after each fee commits: a fee the cancel did not see was committed after the keep, so the placement's read finds the cancel |
+| twice | a reversal is keyed like the fee it undoes, so whichever side runs second meets `ErrAlreadyPosted` and writes nothing — either arrival order ends with each fee charged once and reversed once |
+| tests | `order_fees_cancel_first_test.go` · `order_fees_cancel_first_race_test.go` (`-tags raceaudit`: the placement as the cancel is kept, the cancel between the two fees, both at once × 20) |
+
 ---
 
 ## `LiabilityDaily` — a warehouse's income half of the daily statement

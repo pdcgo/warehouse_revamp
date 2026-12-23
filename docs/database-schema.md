@@ -3297,6 +3297,14 @@ erDiagram
         boolean     override              "the actor held no role in the creditor team"
         timestamptz changed_at
     }
+
+    liability_order_cancels {
+        bigint      order_id    PK "one per order - the FIRST cancel kept, a redelivery inserts nothing (00019)"
+        bigint      team_id        "the SELLING team, the debtor - only a placement of the same team reads it"
+        bigint      actor_id       "who cancelled - the reversals name them"
+        boolean     is_override    "the cancel's own flag"
+        timestamptz created_at
+    }
 ```
 
 - **Every rupiah column is `double precision`** since `00014` (every-ledger-moves-to-double-rounded-when-frozen) — the
@@ -3478,6 +3486,15 @@ erDiagram
     before it is written. On accept both ride `LiabilityPaymentAccepted`, and the accounts post one
     `team_payment` row on each. `0` = not named: `to` until accepted, and `from` on every payment recorded
     before `00009` — that one's acceptance posts only the `to` leg.
+- **`liability_order_cancels`** (`00019`, #549) — one row per order liability was told *Order Cancelled* for
+  ([ordering-is-each-services-job](technical/event_architecture/context_decision.md#ordering-is-each-services-job)):
+  the placement and the cancel ride two topics with no ordering key, so the cancel can arrive first and find no fee to
+  reverse. Written by EVERY cancel (`ReverseOrder`), its own committed statement, BEFORE it reads the charged fees;
+  every placement (`ChargeOrder`) reads it — by the primary key, with the placement's selling team — AFTER posting its
+  fees and, when there is one, reverses them, named by the canceller and the cancel's flag. A reversal is keyed like
+  the fee it undoes, so whichever side runs second meets `ErrAlreadyPosted` and writes nothing: a cancelled order ends
+  with every fee charged once and reversed once, in either arrival order. ON CONFLICT DO NOTHING keeps the first
+  cancel. Holds no money — the ledger stays `liability_logs`.
 
 ---
 
@@ -3561,8 +3578,19 @@ erDiagram
     timestamptz created_at
   }
 
+  order_settlement_cancels {
+    bigint order_id PK "one per order - the FIRST cancel kept, a redelivery inserts nothing (00017)"
+    bigint team_id "the cancel's team - only a placement of the same team reads it"
+    bigint shop_id "the shop the cancel named"
+    date occurred_on "the cancel's ACT day, Jakarta - its rows' day and the date in their keys"
+    bigint actor_id "who cancelled - its rows name them"
+    boolean is_override "the cancel's own flag"
+    timestamptz created_at
+  }
+
   order_settlements ||--|{ settlement_logs : projects
   shop_settlements ||--|{ settlement_logs : projects
+  order_settlements |o--o| order_settlement_cancels : "a late placement closes it by"
 ```
 
 ### Two grains, and why there are two accounts
@@ -3776,6 +3804,18 @@ erDiagram
   `order_to_shop_id` (by `change_id`); an order event naming a shop the account is not on lands on it when that shop is
   any claim's `order_from_shop_id`. Both reads go by `(order_id, change_id)`. Existing claims were filled from the
   account's from / to; one written before its account existed holds 0 / 0 (unknown).
+
+### An order's cancel is kept (`00017`, #549)
+
+- **`order_settlement_cancels`** — one row per order settlement was told *Order Cancelled* for
+  ([ordering-is-each-services-job](technical/event_architecture/context_decision.md#ordering-is-each-services-job)):
+  the placement and the cancel ride two topics with no ordering key, so the cancel can arrive first and find no live
+  sale. Written by EVERY cancel, its own committed statement, BEFORE the cancel reads the live sale and the deductions;
+  every placement reads it (by the primary key, with the placement's team) AFTER posting its own rows and, when there is
+  one, posts the cancel's rows itself — `initial_total_cancel` and the deductions' opposites, on the cancel's day, by
+  the cancel's actor and flag, under the cancel's keys. A cancel first therefore ends exactly as a cancel in order:
+  the same rows, and the second to run finds the first's keys and writes nothing. ON CONFLICT DO NOTHING keeps the first
+  cancel of an order. No money lives here — it is never read by a report or a screen.
 
 ### Two things the schema deliberately does NOT hold
 

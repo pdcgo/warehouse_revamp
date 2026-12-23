@@ -788,10 +788,13 @@ test.describe("selling:owner wants to cancel an order", () => {
 // (settlement_v1/order_sale.go cancelSale), and the late placement then opens (openSale) a sale nothing ever closes — a
 // cancelled order left with its Estimasi live. Seen while testing (#548): order_selling_wants_to_edit_shop's seed
 // cancelled an order right after placing it and, under the e2e PC's load, three times its cancel row never came.
+// Fixed by #549: settlement KEEPS every cancel (order_settlement_cancels) before it reads the live sale, and a placement
+// reads that after posting its rows — a late placement opens its sale and closes it at once, with exactly the rows of a
+// cancel in order (settlement_v1/order_sale.go cancelSale → keepCancel, openSale → closeIfCancelled).
 // The events are pushed straight to settlement's push routes, as the broker would (the liability specs push theirs the
 // same way), for an order id selling never issued — no real delivery races the test, so the arrival order is the
-// test's own. In order first, the CONTROL (the pushes are well-formed and close the sale); then the cancel first —
-// test.fail until settlement handles it, and the run that fixes it reads "expected to fail, but passed".
+// test's own. In order first, the CONTROL (the pushes are well-formed and close the sale); then the cancel first, which
+// must end with the same rows, and stay so when the broker redelivers both.
 test.describe("regression: an order's settlement closes whichever of its placement and cancel arrives first (#548)", () => {
   const SALE = 120_000;
   const g = { team: "", shop: "" };
@@ -871,12 +874,6 @@ test.describe("regression: an order's settlement closes whichever of its placeme
   });
 
   test("cancelled, then placed — the sale is closed all the same", async ({ page }) => {
-    test.fail(
-      true,
-      "app bug, seen while testing (#548): a cancel delivered before its placement is ACKed as nothing to cancel " +
-        "(settlement_v1/order_sale.go cancelSale → ErrNothingToCancel) and the late placement opens a sale nothing closes — " +
-        "against ordering-is-each-services-job (docs/technical/event_architecture/context_decision.md)",
-    );
     await login(page, ROOT_USERNAME, ROOT_PASSWORD);
     const orderId = orderIdOf(2);
 
@@ -884,5 +881,136 @@ test.describe("regression: an order's settlement closes whichever of its placeme
     await deliver(page, "placed", orderId);
     const account = await accountOf(page, orderId);
     expect(account.live, `the cancelled order's sale is not left live — ${account.read}`).toBe(0);
+    // The same rows a cancel in order leaves (the control above): the sale, and one cancel closing it.
+    expect(account.read).toBe("live sale 0 · sale rows 1 · cancel rows 1");
+
+    // At least once: the broker may deliver either event again, and a redelivery writes nothing.
+    await deliver(page, "placed", orderId);
+    await deliver(page, "cancelled", orderId);
+    expect((await accountOf(page, orderId)).read, "redelivered, both").toBe("live sale 0 · sale rows 1 · cancel rows 1");
+  });
+});
+
+// ── regression: an order's fees are reversed whichever of its placement and cancel arrives first (#549) ───────────────
+//
+// The same ordering-is-each-services-job case on liability's side (Team Balance). An order's placement charges the
+// selling team the warehouse's fee (to the fulfilling warehouse) and a product fee (to the team owning the goods); its
+// cancel reverses what it finds charged (liability_v1/order_fees.go ReverseOrder). Before #549 a cancel arriving first
+// found nothing, was ACKed, and the late placement charged both fees for good — a cancelled order left owing. #549
+// keeps every cancel (liability_order_cancels) before it reads, and the placement reverses its own fees when it finds
+// one (ChargeOrder → reverseIfCancelled), named by the canceller.
+// Pushed straight to liability's own routes (liability-order-placed / -cancelled), as the settlement pair above, for an
+// order id selling never issued; a selling team, its warehouse and the goods' owner of this describe's own, so each
+// pair's balance is these orders' alone. In order first — the CONTROL — then the cancel first: both must end with each
+// fee charged once and reversed once, every pair square, and stay so when the broker redelivers both.
+test.describe("regression: an order's fees are reversed whichever of its placement and cancel arrives first (#549)", () => {
+  const WAREHOUSE_FEE = 4_500;
+  const GOODS = 60_000;
+  const g = { seller: "", warehouse: "", owner: "" };
+
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const team = async (name: string, code: string, type: string) =>
+      String((await api(page, "team.v1.TeamService/TeamCreate", { name, teamCode: code, type, ownerUserId: ROOT_USER_ID })).team.id);
+    g.seller = await team(`E2E Okf Seller ${SUFFIX}`, `OKFS${SUFFIX}`, "TEAM_TYPE_SELLING");
+    g.warehouse = await team(`E2E Okf Warehouse ${SUFFIX}`, `OKFW${SUFFIX}`, "TEAM_TYPE_WAREHOUSE");
+    g.owner = await team(`E2E Okf Goods Owner ${SUFFIX}`, `OKFO${SUFFIX}`, "TEAM_TYPE_SELLING");
+    await page.close();
+  });
+
+  // An order id selling never issued — this run's and the case's own (settlement's pair above uses 9…).
+  const orderIdOf = (n: number) => `8${SUFFIX}${n}`;
+
+  // One of the order's events, delivered to liability's own push route as the broker pushes it.
+  async function deliver(page: Page, kind: "placed" | "cancelled", orderId: string) {
+    const order = { teamId: g.seller, orderId, actorId: ROOT_USER_ID };
+    const event = {
+      eventId: `order-${kind}:${orderId}`,
+      occurredAt: new Date().toISOString(),
+      aggregateId: `order:${orderId}`,
+      ...(kind === "placed"
+        ? {
+            orderPlaced: {
+              ...order,
+              warehouseId: g.warehouse,
+              warehouseFee: WAREHOUSE_FEE,
+              lines: [{ owningTeamId: g.owner, quantity: 2, total: GOODS }],
+            },
+          }
+        : { orderCancelled: order }),
+    };
+    const subscription = `liability-order-${kind}`;
+    const res = await page.request.post(`${API_URL}/event/${subscription}/push`, {
+      data: {
+        message: {
+          data: Buffer.from(JSON.stringify(event)).toString("base64"),
+          attributes: { event_type: `warehouse.events.v1.Order${kind === "placed" ? "Placed" : "Cancelled"}` },
+          messageId: `${event.eventId}-${Date.now()}`,
+        },
+        subscription: `projects/warehouse-e2e/subscriptions/${subscription}`,
+      },
+    });
+    expect(res.status(), `${subscription} for order ${orderId}: ${await res.text()}`).toBe(200);
+  }
+
+  type Log = { amount?: number | string; sourceType?: string; sourceId?: string; reversal?: boolean };
+
+  // The selling team's side of one pair, as the server holds it: the pair's balance, and this order's legs on it.
+  async function pairOf(page: Page, counterpartyId: string, sourceType: string, orderId: string) {
+    const res = await api(page, "liability.v1.LiabilityService/LiabilityLogList", {
+      teamId: g.seller,
+      filter: { counterpartyId },
+      dataRequest: ["LIABILITY_LOG_LIST_DATA_TYPE_LOG"],
+      page: { page: 1, limit: 50 },
+    });
+    const byId: Record<string, Log> = Object.assign({}, ...(res.items ?? []).map((it: { log?: { mapData?: object } }) => it.log?.mapData ?? {}));
+    const legs = ((res.ids ?? []) as unknown[])
+      .map((id) => byId[String(id)])
+      .filter((l): l is Log => !!l && l.sourceType === sourceType && String(l.sourceId) === orderId);
+    const n = (reversal: boolean) => legs.filter((l) => !!l.reversal === reversal);
+
+    return `balance ${Number(res.balance ?? 0)} · charged ${n(false).map((l) => Number(l.amount)).join(",") || "none"} · reversed ${
+      n(true).map((l) => Number(l.amount)).join(",") || "none"
+    }`;
+  }
+
+  // Both pairs the order touches, read whole: what a cancelled order leaves — each fee charged once, reversed once, square.
+  async function feesOf(page: Page, orderId: string) {
+    return [
+      `warehouse fee: ${await pairOf(page, g.warehouse, "LIABILITY_SOURCE_TYPE_ORDER_FEE", orderId)}`,
+      `product fee: ${await pairOf(page, g.owner, "LIABILITY_SOURCE_TYPE_PRODUCT_FEE", orderId)}`,
+    ];
+  }
+  const SQUARE = [
+    `warehouse fee: balance 0 · charged -${WAREHOUSE_FEE} · reversed ${WAREHOUSE_FEE}`,
+    `product fee: balance 0 · charged -${GOODS} · reversed ${GOODS}`,
+  ];
+
+  test("placed, then cancelled — the fees are reversed (the control)", async ({ page }) => {
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const orderId = orderIdOf(1);
+
+    await deliver(page, "placed", orderId);
+    expect(await feesOf(page, orderId), "the placement charged both fees").toEqual([
+      `warehouse fee: balance -${WAREHOUSE_FEE} · charged -${WAREHOUSE_FEE} · reversed none`,
+      `product fee: balance -${GOODS} · charged -${GOODS} · reversed none`,
+    ]);
+    await deliver(page, "cancelled", orderId);
+    expect(await feesOf(page, orderId)).toEqual(SQUARE);
+  });
+
+  test("cancelled, then placed — the fees are reversed all the same", async ({ page }) => {
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const orderId = orderIdOf(2);
+
+    await deliver(page, "cancelled", orderId);
+    await deliver(page, "placed", orderId);
+    expect(await feesOf(page, orderId), "the cancelled order is not left owing").toEqual(SQUARE);
+
+    // At least once: either event again writes nothing.
+    await deliver(page, "placed", orderId);
+    await deliver(page, "cancelled", orderId);
+    expect(await feesOf(page, orderId), "redelivered, both").toEqual(SQUARE);
   });
 });
