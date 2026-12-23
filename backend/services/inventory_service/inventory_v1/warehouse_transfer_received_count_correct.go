@@ -25,9 +25,9 @@ import (
 // correction row. At the batches' prices (a-stock-in-correction-keeps-the-batch-price).
 //
 // In ONE stock transaction, the transfer row locked first (the lock every transfer status change takes): the
-// `adjustment` transaction and its batch and rack rows, the line's arrived count and the correction rows — and, through
-// the batch rows, the Transfer metric's received on the CORRECTION's day, signed
-// (a-received-count-correction-counts-on-its-own-day). No event: no supplier figure and no Team Balance reads a transfer
+// `adjustment` transaction and its batch and rack rows, the line's arrived count and the correction rows — and Warehouse
+// Transfer's accepted (both sides) and missing on the CORRECTION's day, signed
+// (a-received-count-correction-counts-on-its-own-day, transfer_metric_fold.go). No event: no supplier figure and no Team Balance reads a transfer
 // door (the-selling-team-bears-broken-missing-and-lost).
 func (s *Service) WarehouseTransferReceivedCountCorrect(
 	ctx context.Context,
@@ -180,6 +180,13 @@ func (s *Service) WarehouseTransferReceivedCountCorrect(
 		).Error
 		if updateErr != nil {
 			return updateErr
+		}
+
+		// Warehouse Transfer's accepted (both sides) and missing, moved on the correction's day, signed
+		// (transfer_metric_fold.go).
+		foldErr := foldTransferCorrected(tx, t, posted.ID, at)
+		if foldErr != nil {
+			return foldErr
 		}
 
 		return tx.Create(&written).Error

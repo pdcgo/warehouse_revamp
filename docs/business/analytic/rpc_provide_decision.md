@@ -2936,3 +2936,16 @@ Applied without asking (each already decided):
 
 ⛔ Not built — backlog #524 (the server), #525 (live). Acceptance: [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)
 givens 35–44 new, 3 reworded.
+
+✅ Server built 2026-12-23 — backlog #524: `InventoryTransferMetric` is the sixteen fields in his order (`sent_*` kept for
+*out created*, `received_*` for *in accepted*; `in_transit_*` reserved; the supplier filter and group gone — refused),
+migration `00074` (Warehouse Transfer's own report, `inventory_transfer_reports`, re-folded from what inventory holds),
+the writes in `inventory_v1/transfer_metric_fold.go` (the create, the cancel, the accept and a received-count
+correction, each in its stock transaction under the transfer's lock) —
+[rpc.md](../../services/inventory_service/rpc.md#warehouse-transfers-sixteen-fields--created-accepted-missing-broken-built-2026-12-23-backlog-524).
+Three ⚠ my-spec details the build settled: **a received-count correction moves out accepted and in accepted with it and
+missing against it, on its own day, signed, with no transaction** (the accept counted it —
+[a-received-count-correction-counts-on-its-own-day](../inventory/adjustment_decision.md#a-received-count-correction-counts-on-its-own-day));
+**the Neraca's Persediaan keeps its in transit** through a read of its own, `WarehouseTransferInTransitAsOf` — the same
+rule the metric's in transit had, a lost box still on the road; **by product a transfer of two lines counts in both
+rows** (by day, team or warehouse the rows add up to the headline). #525 (the live columns) still ⛔.

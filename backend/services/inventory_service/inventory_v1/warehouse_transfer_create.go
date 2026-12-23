@@ -164,6 +164,12 @@ func (s *Service) WarehouseTransferCreate(
 			return updateErr
 		}
 
+		// Warehouse Transfer's created, both sides, on the create day (transfer_metric_fold.go).
+		foldErr := foldTransferCreated(tx, &t, inventory_ledgers.TxNow(tx))
+		if foldErr != nil {
+			return foldErr
+		}
+
 		return appendTransferLog(tx, t.ID, "", models.TransferCreated, actor, override, "")
 	})
 	if err != nil {

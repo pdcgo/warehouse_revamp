@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/inventory/v1/inventory_analytic.proto.
  */
 export const file_warehouse_inventory_v1_inventory_analytic: GenFile = /*@__PURE__*/
-  fileDesc("Ci93YXJlaG91c2UvaW52ZW50b3J5L3YxL2ludmVudG9yeV9hbmFseXRpYy5wcm90bxIWd2FyZWhvdXNlLmludmVudG9yeS52MSKJAQoTSW52ZW50b3J5TG9zdE1ldHJpYxIeCgpsb3N0X2NvdW50GAEgASgDQgqatRgCCAGgtRgCEh8KC2xvc3RfYW1vdW50GAIgASgBQgqatRgCCAGgtRgDOjGatRgtCgUBBAcDBhIBARoJAQIDBAUGCAkLIhZtZXRyaWNzL2ludmVudG9yeS9sb3N0Ir8BChdJbnZlbnRvcnlMb3N0TWV0cmljQnlJRBJJCgVpdGVtcxgBIAMoCzI6LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5SUQuSXRlbXNFbnRyeRpZCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI6CgV2YWx1ZRgCIAEoCzIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpYzoCOAEiwQEKGEludmVudG9yeUxvc3RNZXRyaWNCeURheRJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSOgoFdmFsdWUYAiABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWM6AjgBIu0FChZJbnZlbnRvcnlSZXN0b2NrTWV0cmljEiEKDW9yZGVyZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNb3JkZXJlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEi0KGWNyZWF0ZWRfdHJhbnNhY3Rpb25fY291bnQYCiABKANCCpq1GAIIAaC1GAISIgoOYWNjZXB0ZWRfY291bnQYASABKANCCpq1GAIIAaC1GAISJwoOYWNjZXB0ZWRfdmFsdWUYAiABKAFCCpq1GAIIAaC1GANIAYgBARIeCgpjb2RfYW1vdW50GAkgASgBQgqatRgCCAGgtRgDEi4KGmFjY2VwdGVkX3RyYW5zYWN0aW9uX2NvdW50GAsgASgDQgqatRgCCAGgtRgCEiEKDW1pc3NpbmdfY291bnQYBCABKANCCpq1GAIIAaC1GAISJgoNbWlzc2luZ192YWx1ZRgMIAEoAUIKmrUYAggBoLUYA0gCiAEBEiAKDGJyb2tlbl9jb3VudBgDIAEoA0IKmrUYAggBoLUYAhIlCgxicm9rZW5fdmFsdWUYDSABKAFCCpq1GAIIAaC1GANIA4gBARIgCgxjYW5jZWxfY291bnQYDiABKANCCpq1GAIIAaC1GAISJQoMY2FuY2VsX3ZhbHVlGA8gASgBQgqatRgCCAGgtRgDSASIAQESLAoYY2FuY2VsX3RyYW5zYWN0aW9uX2NvdW50GBAgASgDQgqatRgCCAGgtRgCOjSatRgwCgUBBAcDBhIBARoJAQIDBAUGCAkLIhltZXRyaWNzL2ludmVudG9yeS9yZXN0b2NrQhAKDl9vcmRlcmVkX3ZhbHVlQhEKD19hY2NlcHRlZF92YWx1ZUIQCg5fbWlzc2luZ192YWx1ZUIPCg1fYnJva2VuX3ZhbHVlQg8KDV9jYW5jZWxfdmFsdWVKBAgHEAhKBAgIEAlSCmxvc3RfY291bnRSCmxvc3RfdmFsdWUiyAEKGkludmVudG9yeVJlc3RvY2tNZXRyaWNCeUlEEkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJRC5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljOgI4ASLKAQobSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5RGF5Ek0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXkuSXRlbXNFbnRyeRpcCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI9CgV2YWx1ZRgCIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpYzoCOAEi6gIKF0ludmVudG9yeVRyYW5zZmVyTWV0cmljEh4KCnNlbnRfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKc2VudF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEiIKDnJlY2VpdmVkX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEicKDnJlY2VpdmVkX3ZhbHVlGAQgASgBQgqatRgCCAGgtRgDSAGIAQESJAoQaW5fdHJhbnNpdF9jb3VudBgFIAEoA0IKmrUYAggBoLUYBRIpChBpbl90cmFuc2l0X3ZhbHVlGAYgASgBQgqatRgCCAGgtRgESAKIAQE6NZq1GDEKBQEEBwMGEgEBGgkBAgMEBQYICQsiGm1ldHJpY3MvaW52ZW50b3J5L3RyYW5zZmVyQg0KC19zZW50X3ZhbHVlQhEKD19yZWNlaXZlZF92YWx1ZUITChFfaW5fdHJhbnNpdF92YWx1ZSLLAQobSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlEEk0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5SUQuSXRlbXNFbnRyeRpdCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI+CgV2YWx1ZRgCIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWM6AjgBIs0BChxJbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Ek4KBWl0ZW1zGAEgAygLMj8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaXQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPgoFdmFsdWUYAiABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljOgI4ASLGBQoVSW52ZW50b3J5UmV0dXJuTWV0cmljEiEKDWNyZWF0ZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNY3JlYXRlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEi0KGWNyZWF0ZWRfdHJhbnNhY3Rpb25fY291bnQYByABKANCCpq1GAIIAaC1GAISHgoKYmFja19jb3VudBgBIAEoA0IKmrUYAggBoLUYAhIjCgpiYWNrX3ZhbHVlGAIgASgBQgqatRgCCAGgtRgDSAGIAQESJwoTYWNjZXB0ZWRfY29kX2Ftb3VudBgIIAEoAUIKmrUYAggBoLUYAxIuChphY2NlcHRlZF90cmFuc2FjdGlvbl9jb3VudBgJIAEoA0IKmrUYAggBoLUYAhIhCg1taXNzaW5nX2NvdW50GAQgASgDQgqatRgCCAGgtRgCEiYKDW1pc3NpbmdfdmFsdWUYCiABKAFCCpq1GAIIAaC1GANIAogBARIgCgxicm9rZW5fY291bnQYAyABKANCCpq1GAIIAaC1GAISJQoMYnJva2VuX3ZhbHVlGAsgASgBQgqatRgCCAGgtRgDSAOIAQESIAoMY2FuY2VsX2NvdW50GAwgASgDQgqatRgCCAGgtRgCEiUKDGNhbmNlbF92YWx1ZRgNIAEoAUIKmrUYAggBoLUYA0gEiAEBEiwKGGNhbmNlbF90cmFuc2FjdGlvbl9jb3VudBgOIAEoA0IKmrUYAggBoLUYAjo1mrUYMQoGAQQHAwUIEgEBGgoBAgMEBQYJBwoLIhhtZXRyaWNzL2ludmVudG9yeS9yZXR1cm5CEAoOX2NyZWF0ZWRfdmFsdWVCDQoLX2JhY2tfdmFsdWVCEAoOX21pc3NpbmdfdmFsdWVCDwoNX2Jyb2tlbl92YWx1ZUIPCg1fY2FuY2VsX3ZhbHVlIsUBChlJbnZlbnRvcnlSZXR1cm5NZXRyaWNCeUlEEksKBWl0ZW1zGAEgAygLMjwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeUlELkl0ZW1zRW50cnkaWwoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSPAoFdmFsdWUYAiABKAsyLS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpYzoCOAEixwEKGkludmVudG9yeVJldHVybk1ldHJpY0J5RGF5EkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeURheS5JdGVtc0VudHJ5GlsKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEjwKBXZhbHVlGAIgASgLMi0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWM6AjgBItUBChRJbnZlbnRvcnlSZWFkeU1ldHJpYxIhCg1vbl9oYW5kX2NvdW50GAEgASgDQgqatRgCCAGgtRgFEiEKDW9uX2hhbmRfdmFsdWUYAiABKAFCCpq1GAIIAaC1GAQSIAoMY2hhbmdlX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEiEKDWNoYW5nZV9hbW91bnQYBCABKAFCCpq1GAIIAaC1GAM6Mpq1GC4KBQEEBwMGEgEBGgkBAgMEBQYICQsiF21ldHJpY3MvaW52ZW50b3J5L3JlYWR5IsIBChhJbnZlbnRvcnlSZWFkeU1ldHJpY0J5SUQSSgoFaXRlbXMYASADKAsyOy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlJRC5JdGVtc0VudHJ5GloKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpYzoCOAEixAEKGUludmVudG9yeVJlYWR5TWV0cmljQnlEYXkSSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlEYXkuSXRlbXNFbnRyeRpaCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI7CgV2YWx1ZRgCIAEoCzIsLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWM6AjgBItwBChZJbnZlbnRvcnlPbmdvaW5nTWV0cmljEi0KGW9uZ29pbmdfdHJhbnNhY3Rpb25fY291bnQYASABKANCCpq1GAIIAaC1GAUSIQoNb25nb2luZ19jb3VudBgCIAEoA0IKmrUYAggBoLUYBRInCg5vbmdvaW5nX2Ftb3VudBgDIAEoAUIKmrUYAggBoLUYBEgAiAEBOjSatRgwCgUBBAcDBhIBARoJAQIDBAUGCAkLIhltZXRyaWNzL2ludmVudG9yeS9vbmdvaW5nQhEKD19vbmdvaW5nX2Ftb3VudCLIAQoaSW52ZW50b3J5T25nb2luZ01ldHJpY0J5SUQSTAoFaXRlbXMYASADKAsyPS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeUlELkl0ZW1zRW50cnkaXAoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSPQoFdmFsdWUYAiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWM6AjgBIsoBChtJbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlEYXkSTQoFaXRlbXMYASADKAsyPi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeURheS5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljOgI4ASLPAgoTTWV0cmljU2VhcmNoUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJFCghncm91cF9ieRgCIAEoDjIlLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkdyb3VwVHlwZUIMukgJggEGEAEgACABEkEKB2ZpbHRlcnMYAyADKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5GaWx0ZXJJdGVtQgi6SAWSAQIQBhI8CgRzb3J0GAQgASgLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuTWV0cmljU29ydEIGukgDyAEBEkIKBHBhZ2UYBSABKAsyLC53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5QYWdpbmF0aW9uRmlsdGVyQga6SAPIAQE6DpK1GAoKCAECAwQFBgkIIl4KFE1ldHJpY1NlYXJjaFJlc3BvbnNlEjQKBGtleXMYASABKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5NZXRyaWNLZXlzEhAKCGhhc19uZXh0GAIgASgIIqECChFNZXRyaWNEYXRhUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJDCghncm91cF9ieRgCIAEoDjIlLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkdyb3VwVHlwZUIKukgHggEEEAEgABJBCgdmaWx0ZXJzGAMgAygLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuRmlsdGVySXRlbUIIukgFkgECEAYSNAoEa2V5cxgEIAEoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLk1ldHJpY0tleXMSIAoKbWV0cmljX2lkcxgFIAMoCUIMukgJkgEGCAEQChgBOg6StRgKCggBAgMEBQYJCCLdCgoKTWV0cmljRGF0YRJFCgpsb3N0X2J5X2lkGAEgASgLMi8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlMb3N0TWV0cmljQnlJREgAEkcKC2xvc3RfYnlfZGF5GAIgASgLMjAud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlMb3N0TWV0cmljQnlEYXlIABJDCgxsb3N0X3N1bW1hcnkYAyABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWNIABJLCg1yZXN0b2NrX2J5X2lkGAQgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJREgAEk0KDnJlc3RvY2tfYnlfZGF5GAUgASgLMjMud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXlIABJJCg9yZXN0b2NrX3N1bW1hcnkYBiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlc3RvY2tNZXRyaWNIABJNCg50cmFuc2Zlcl9ieV9pZBgHIAEoCzIzLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlESAASTwoPdHJhbnNmZXJfYnlfZGF5GAggASgLMjQud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5SAASSwoQdHJhbnNmZXJfc3VtbWFyeRgJIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNIABJJCgxyZXR1cm5fYnlfaWQYCiABKAsyMS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5SURIABJLCg1yZXR1cm5fYnlfZGF5GAsgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeURheUgAEkcKDnJldHVybl9zdW1tYXJ5GAwgASgLMi0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNIABJHCgtyZWFkeV9ieV9pZBgNIAEoCzIwLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeUlESAASSQoMcmVhZHlfYnlfZGF5GA4gASgLMjEud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpY0J5RGF5SAASRQoNcmVhZHlfc3VtbWFyeRgPIAEoCzIsLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNIABJLCg1vbmdvaW5nX2J5X2lkGBAgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlJREgAEk0KDm9uZ29pbmdfYnlfZGF5GBEgASgLMjMud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlEYXlIABJJCg9vbmdvaW5nX3N1bW1hcnkYEiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNIAEIDCgFtImIKEk1ldHJpY0RhdGFSZXNwb25zZRI4CgxtZXRyaWNfZGF0YXMYASADKAsyIi53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY0RhdGESEgoKYXNfb2ZfdW5peBgCIAEoAzL0AQoYSW52ZW50b3J5QW5hbHl0aWNTZXJ2aWNlEm4KDE1ldHJpY1NlYXJjaBIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljU2VhcmNoUmVxdWVzdBosLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljU2VhcmNoUmVzcG9uc2UiA5ACARJoCgpNZXRyaWNEYXRhEikud2FyZWhvdXNlLmludmVudG9yeS52MS5NZXRyaWNEYXRhUmVxdWVzdBoqLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljRGF0YVJlc3BvbnNlIgOQAgFCUlpQZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9pbnZlbnRvcnkvdjE7aW52ZW50b3J5djFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_role_base_v1_role]);
+  fileDesc("Ci93YXJlaG91c2UvaW52ZW50b3J5L3YxL2ludmVudG9yeV9hbmFseXRpYy5wcm90bxIWd2FyZWhvdXNlLmludmVudG9yeS52MSKJAQoTSW52ZW50b3J5TG9zdE1ldHJpYxIeCgpsb3N0X2NvdW50GAEgASgDQgqatRgCCAGgtRgCEh8KC2xvc3RfYW1vdW50GAIgASgBQgqatRgCCAGgtRgDOjGatRgtCgUBBAcDBhIBARoJAQIDBAUGCAkLIhZtZXRyaWNzL2ludmVudG9yeS9sb3N0Ir8BChdJbnZlbnRvcnlMb3N0TWV0cmljQnlJRBJJCgVpdGVtcxgBIAMoCzI6LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5SUQuSXRlbXNFbnRyeRpZCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI6CgV2YWx1ZRgCIAEoCzIrLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpYzoCOAEiwQEKGEludmVudG9yeUxvc3RNZXRyaWNCeURheRJKCgVpdGVtcxgBIAMoCzI7LndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5TG9zdE1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaWQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSOgoFdmFsdWUYAiABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWM6AjgBIu0FChZJbnZlbnRvcnlSZXN0b2NrTWV0cmljEiEKDW9yZGVyZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNb3JkZXJlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEi0KGWNyZWF0ZWRfdHJhbnNhY3Rpb25fY291bnQYCiABKANCCpq1GAIIAaC1GAISIgoOYWNjZXB0ZWRfY291bnQYASABKANCCpq1GAIIAaC1GAISJwoOYWNjZXB0ZWRfdmFsdWUYAiABKAFCCpq1GAIIAaC1GANIAYgBARIeCgpjb2RfYW1vdW50GAkgASgBQgqatRgCCAGgtRgDEi4KGmFjY2VwdGVkX3RyYW5zYWN0aW9uX2NvdW50GAsgASgDQgqatRgCCAGgtRgCEiEKDW1pc3NpbmdfY291bnQYBCABKANCCpq1GAIIAaC1GAISJgoNbWlzc2luZ192YWx1ZRgMIAEoAUIKmrUYAggBoLUYA0gCiAEBEiAKDGJyb2tlbl9jb3VudBgDIAEoA0IKmrUYAggBoLUYAhIlCgxicm9rZW5fdmFsdWUYDSABKAFCCpq1GAIIAaC1GANIA4gBARIgCgxjYW5jZWxfY291bnQYDiABKANCCpq1GAIIAaC1GAISJQoMY2FuY2VsX3ZhbHVlGA8gASgBQgqatRgCCAGgtRgDSASIAQESLAoYY2FuY2VsX3RyYW5zYWN0aW9uX2NvdW50GBAgASgDQgqatRgCCAGgtRgCOjSatRgwCgUBBAcDBhIBARoJAQIDBAUGCAkLIhltZXRyaWNzL2ludmVudG9yeS9yZXN0b2NrQhAKDl9vcmRlcmVkX3ZhbHVlQhEKD19hY2NlcHRlZF92YWx1ZUIQCg5fbWlzc2luZ192YWx1ZUIPCg1fYnJva2VuX3ZhbHVlQg8KDV9jYW5jZWxfdmFsdWVKBAgHEAhKBAgIEAlSCmxvc3RfY291bnRSCmxvc3RfdmFsdWUiyAEKGkludmVudG9yeVJlc3RvY2tNZXRyaWNCeUlEEkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJRC5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljOgI4ASLKAQobSW52ZW50b3J5UmVzdG9ja01ldHJpY0J5RGF5Ek0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXkuSXRlbXNFbnRyeRpcCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI9CgV2YWx1ZRgCIAEoCzIuLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVzdG9ja01ldHJpYzoCOAEi/QYKF0ludmVudG9yeVRyYW5zZmVyTWV0cmljEh4KCnNlbnRfY291bnQYASABKANCCpq1GAIIAaC1GAISIwoKc2VudF92YWx1ZRgCIAEoAUIKmrUYAggBoLUYA0gAiAEBEioKFnNlbnRfdHJhbnNhY3Rpb25fY291bnQYByABKANCCpq1GAIIAaC1GAISJAoQaW5fY3JlYXRlZF9jb3VudBgIIAEoA0IKmrUYAggBoLUYAhIpChBpbl9jcmVhdGVkX3ZhbHVlGAkgASgBQgqatRgCCAGgtRgDSAGIAQESMAocaW5fY3JlYXRlZF90cmFuc2FjdGlvbl9jb3VudBgKIAEoA0IKmrUYAggBoLUYAhImChJvdXRfYWNjZXB0ZWRfY291bnQYCyABKANCCpq1GAIIAaC1GAISKwoSb3V0X2FjY2VwdGVkX3ZhbHVlGAwgASgBQgqatRgCCAGgtRgDSAKIAQESMgoeb3V0X2FjY2VwdGVkX3RyYW5zYWN0aW9uX2NvdW50GA0gASgDQgqatRgCCAGgtRgCEiIKDnJlY2VpdmVkX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEicKDnJlY2VpdmVkX3ZhbHVlGAQgASgBQgqatRgCCAGgtRgDSAOIAQESLgoacmVjZWl2ZWRfdHJhbnNhY3Rpb25fY291bnQYDiABKANCCpq1GAIIAaC1GAISIQoNbWlzc2luZ19jb3VudBgPIAEoA0IKmrUYAggBoLUYAhImCg1taXNzaW5nX3ZhbHVlGBAgASgBQgqatRgCCAGgtRgDSASIAQESIAoMYnJva2VuX2NvdW50GBEgASgDQgqatRgCCAGgtRgCEiUKDGJyb2tlbl92YWx1ZRgSIAEoAUIKmrUYAggBoLUYA0gFiAEBOjOatRgvCgQBBAcDEgEBGggBAgMEBQYJCyIabWV0cmljcy9pbnZlbnRvcnkvdHJhbnNmZXJCDQoLX3NlbnRfdmFsdWVCEwoRX2luX2NyZWF0ZWRfdmFsdWVCFQoTX291dF9hY2NlcHRlZF92YWx1ZUIRCg9fcmVjZWl2ZWRfdmFsdWVCEAoOX21pc3NpbmdfdmFsdWVCDwoNX2Jyb2tlbl92YWx1ZUoECAUQBkoECAYQB1IQaW5fdHJhbnNpdF9jb3VudFIQaW5fdHJhbnNpdF92YWx1ZSLLAQobSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlEEk0KBWl0ZW1zGAEgAygLMj4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5SUQuSXRlbXNFbnRyeRpdCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI+CgV2YWx1ZRgCIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWM6AjgBIs0BChxJbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Ek4KBWl0ZW1zGAEgAygLMj8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5Lkl0ZW1zRW50cnkaXQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAkSPgoFdmFsdWUYAiABKAsyLy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVRyYW5zZmVyTWV0cmljOgI4ASLGBQoVSW52ZW50b3J5UmV0dXJuTWV0cmljEiEKDWNyZWF0ZWRfY291bnQYBSABKANCCpq1GAIIAaC1GAISJgoNY3JlYXRlZF92YWx1ZRgGIAEoAUIKmrUYAggBoLUYA0gAiAEBEi0KGWNyZWF0ZWRfdHJhbnNhY3Rpb25fY291bnQYByABKANCCpq1GAIIAaC1GAISHgoKYmFja19jb3VudBgBIAEoA0IKmrUYAggBoLUYAhIjCgpiYWNrX3ZhbHVlGAIgASgBQgqatRgCCAGgtRgDSAGIAQESJwoTYWNjZXB0ZWRfY29kX2Ftb3VudBgIIAEoAUIKmrUYAggBoLUYAxIuChphY2NlcHRlZF90cmFuc2FjdGlvbl9jb3VudBgJIAEoA0IKmrUYAggBoLUYAhIhCg1taXNzaW5nX2NvdW50GAQgASgDQgqatRgCCAGgtRgCEiYKDW1pc3NpbmdfdmFsdWUYCiABKAFCCpq1GAIIAaC1GANIAogBARIgCgxicm9rZW5fY291bnQYAyABKANCCpq1GAIIAaC1GAISJQoMYnJva2VuX3ZhbHVlGAsgASgBQgqatRgCCAGgtRgDSAOIAQESIAoMY2FuY2VsX2NvdW50GAwgASgDQgqatRgCCAGgtRgCEiUKDGNhbmNlbF92YWx1ZRgNIAEoAUIKmrUYAggBoLUYA0gEiAEBEiwKGGNhbmNlbF90cmFuc2FjdGlvbl9jb3VudBgOIAEoA0IKmrUYAggBoLUYAjo1mrUYMQoGAQQHAwUIEgEBGgoBAgMEBQYJBwoLIhhtZXRyaWNzL2ludmVudG9yeS9yZXR1cm5CEAoOX2NyZWF0ZWRfdmFsdWVCDQoLX2JhY2tfdmFsdWVCEAoOX21pc3NpbmdfdmFsdWVCDwoNX2Jyb2tlbl92YWx1ZUIPCg1fY2FuY2VsX3ZhbHVlIsUBChlJbnZlbnRvcnlSZXR1cm5NZXRyaWNCeUlEEksKBWl0ZW1zGAEgAygLMjwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeUlELkl0ZW1zRW50cnkaWwoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSPAoFdmFsdWUYAiABKAsyLS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpYzoCOAEixwEKGkludmVudG9yeVJldHVybk1ldHJpY0J5RGF5EkwKBWl0ZW1zGAEgAygLMj0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeURheS5JdGVtc0VudHJ5GlsKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEjwKBXZhbHVlGAIgASgLMi0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWM6AjgBItUBChRJbnZlbnRvcnlSZWFkeU1ldHJpYxIhCg1vbl9oYW5kX2NvdW50GAEgASgDQgqatRgCCAGgtRgFEiEKDW9uX2hhbmRfdmFsdWUYAiABKAFCCpq1GAIIAaC1GAQSIAoMY2hhbmdlX2NvdW50GAMgASgDQgqatRgCCAGgtRgCEiEKDWNoYW5nZV9hbW91bnQYBCABKAFCCpq1GAIIAaC1GAM6Mpq1GC4KBQEEBwMGEgEBGgkBAgMEBQYICQsiF21ldHJpY3MvaW52ZW50b3J5L3JlYWR5IsIBChhJbnZlbnRvcnlSZWFkeU1ldHJpY0J5SUQSSgoFaXRlbXMYASADKAsyOy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlJRC5JdGVtc0VudHJ5GloKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgEEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpYzoCOAEixAEKGUludmVudG9yeVJlYWR5TWV0cmljQnlEYXkSSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlYWR5TWV0cmljQnlEYXkuSXRlbXNFbnRyeRpaCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoCRI7CgV2YWx1ZRgCIAEoCzIsLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWM6AjgBItwBChZJbnZlbnRvcnlPbmdvaW5nTWV0cmljEi0KGW9uZ29pbmdfdHJhbnNhY3Rpb25fY291bnQYASABKANCCpq1GAIIAaC1GAUSIQoNb25nb2luZ19jb3VudBgCIAEoA0IKmrUYAggBoLUYBRInCg5vbmdvaW5nX2Ftb3VudBgDIAEoAUIKmrUYAggBoLUYBEgAiAEBOjSatRgwCgUBBAcDBhIBARoJAQIDBAUGCAkLIhltZXRyaWNzL2ludmVudG9yeS9vbmdvaW5nQhEKD19vbmdvaW5nX2Ftb3VudCLIAQoaSW52ZW50b3J5T25nb2luZ01ldHJpY0J5SUQSTAoFaXRlbXMYASADKAsyPS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeUlELkl0ZW1zRW50cnkaXAoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSPQoFdmFsdWUYAiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWM6AjgBIsoBChtJbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlEYXkSTQoFaXRlbXMYASADKAsyPi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNCeURheS5JdGVtc0VudHJ5GlwKCkl0ZW1zRW50cnkSCwoDa2V5GAEgASgJEj0KBXZhbHVlGAIgASgLMi4ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljOgI4ASLPAgoTTWV0cmljU2VhcmNoUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJFCghncm91cF9ieRgCIAEoDjIlLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkdyb3VwVHlwZUIMukgJggEGEAEgACABEkEKB2ZpbHRlcnMYAyADKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5GaWx0ZXJJdGVtQgi6SAWSAQIQBhI8CgRzb3J0GAQgASgLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuTWV0cmljU29ydEIGukgDyAEBEkIKBHBhZ2UYBSABKAsyLC53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5QYWdpbmF0aW9uRmlsdGVyQga6SAPIAQE6DpK1GAoKCAECAwQFBgkIIl4KFE1ldHJpY1NlYXJjaFJlc3BvbnNlEjQKBGtleXMYASABKAsyJi53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5NZXRyaWNLZXlzEhAKCGhhc19uZXh0GAIgASgIIqECChFNZXRyaWNEYXRhUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJDCghncm91cF9ieRgCIAEoDjIlLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkdyb3VwVHlwZUIKukgHggEEEAEgABJBCgdmaWx0ZXJzGAMgAygLMiYud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuRmlsdGVySXRlbUIIukgFkgECEAYSNAoEa2V5cxgEIAEoCzImLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLk1ldHJpY0tleXMSIAoKbWV0cmljX2lkcxgFIAMoCUIMukgJkgEGCAEQChgBOg6StRgKCggBAgMEBQYJCCLdCgoKTWV0cmljRGF0YRJFCgpsb3N0X2J5X2lkGAEgASgLMi8ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlMb3N0TWV0cmljQnlJREgAEkcKC2xvc3RfYnlfZGF5GAIgASgLMjAud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlMb3N0TWV0cmljQnlEYXlIABJDCgxsb3N0X3N1bW1hcnkYAyABKAsyKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeUxvc3RNZXRyaWNIABJLCg1yZXN0b2NrX2J5X2lkGAQgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlJREgAEk0KDnJlc3RvY2tfYnlfZGF5GAUgASgLMjMud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXN0b2NrTWV0cmljQnlEYXlIABJJCg9yZXN0b2NrX3N1bW1hcnkYBiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJlc3RvY2tNZXRyaWNIABJNCg50cmFuc2Zlcl9ieV9pZBgHIAEoCzIzLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNCeUlESAASTwoPdHJhbnNmZXJfYnlfZGF5GAggASgLMjQud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlUcmFuc2Zlck1ldHJpY0J5RGF5SAASSwoQdHJhbnNmZXJfc3VtbWFyeRgJIAEoCzIvLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5VHJhbnNmZXJNZXRyaWNIABJJCgxyZXR1cm5fYnlfaWQYCiABKAsyMS53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeVJldHVybk1ldHJpY0J5SURIABJLCg1yZXR1cm5fYnlfZGF5GAsgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNCeURheUgAEkcKDnJldHVybl9zdW1tYXJ5GAwgASgLMi0ud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZXR1cm5NZXRyaWNIABJHCgtyZWFkeV9ieV9pZBgNIAEoCzIwLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNCeUlESAASSQoMcmVhZHlfYnlfZGF5GA4gASgLMjEud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlSZWFkeU1ldHJpY0J5RGF5SAASRQoNcmVhZHlfc3VtbWFyeRgPIAEoCzIsLndhcmVob3VzZS5pbnZlbnRvcnkudjEuSW52ZW50b3J5UmVhZHlNZXRyaWNIABJLCg1vbmdvaW5nX2J5X2lkGBAgASgLMjIud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlJREgAEk0KDm9uZ29pbmdfYnlfZGF5GBEgASgLMjMud2FyZWhvdXNlLmludmVudG9yeS52MS5JbnZlbnRvcnlPbmdvaW5nTWV0cmljQnlEYXlIABJJCg9vbmdvaW5nX3N1bW1hcnkYEiABKAsyLi53YXJlaG91c2UuaW52ZW50b3J5LnYxLkludmVudG9yeU9uZ29pbmdNZXRyaWNIAEIDCgFtImIKEk1ldHJpY0RhdGFSZXNwb25zZRI4CgxtZXRyaWNfZGF0YXMYASADKAsyIi53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY0RhdGESEgoKYXNfb2ZfdW5peBgCIAEoAyKHAQolV2FyZWhvdXNlVHJhbnNmZXJJblRyYW5zaXRBc09mUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIwCgNkYXkYAiABKAlCI7pIIHIeMhxeWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0kOg6StRgKCggBAgMEBQYJCCJcCiZXYXJlaG91c2VUcmFuc2ZlckluVHJhbnNpdEFzT2ZSZXNwb25zZRIYChBpbl90cmFuc2l0X2NvdW50GAEgASgDEhgKEGluX3RyYW5zaXRfdmFsdWUYAiABKAEymwMKGEludmVudG9yeUFuYWx5dGljU2VydmljZRJuCgxNZXRyaWNTZWFyY2gSKy53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY1NlYXJjaFJlcXVlc3QaLC53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY1NlYXJjaFJlc3BvbnNlIgOQAgESaAoKTWV0cmljRGF0YRIpLndhcmVob3VzZS5pbnZlbnRvcnkudjEuTWV0cmljRGF0YVJlcXVlc3QaKi53YXJlaG91c2UuaW52ZW50b3J5LnYxLk1ldHJpY0RhdGFSZXNwb25zZSIDkAIBEqQBCh5XYXJlaG91c2VUcmFuc2ZlckluVHJhbnNpdEFzT2YSPS53YXJlaG91c2UuaW52ZW50b3J5LnYxLldhcmVob3VzZVRyYW5zZmVySW5UcmFuc2l0QXNPZlJlcXVlc3QaPi53YXJlaG91c2UuaW52ZW50b3J5LnYxLldhcmVob3VzZVRyYW5zZmVySW5UcmFuc2l0QXNPZlJlc3BvbnNlIgOQAgFCUlpQZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9pbnZlbnRvcnkvdjE7aW52ZW50b3J5djFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_role_base_v1_role]);
 
 /**
  * LOST STOCK — the units lost in a warehouse's custody and their value at the batch's price. GROSS: a Found claim never
@@ -259,55 +259,145 @@ export const InventoryRestockMetricByDaySchema: GenMessage<InventoryRestockMetri
   messageDesc(file_warehouse_inventory_v1_inventory_analytic, 5);
 
 /**
- * TRANSFER — each side on its own day (a-transfer-counts-each-side-on-its-own-day): SENT under the sending warehouse on
- * the create day, a cancel taking it back on the cancel day; RECEIVED (the good units) under the receiving warehouse on
- * the accept day; IN TRANSIT a position under the receiving warehouse, every day from the create to the day before the
- * accept (or the cancel). The warehouse filter therefore matches either side, and by warehouse each shows its own.
+ * WAREHOUSE TRANSFER — `metrics/inventory/transfer`, Analitik's Warehouse Transfer, the owner's sixteen fields in his
+ * order (warehouse-transfer-is-the-owners-sixteen-fields; each side on its own day,
+ * a-transfer-counts-each-side-on-its-own-day):
+ *   OUT CREATED   under the SENDING warehouse, the create day — the units the out-leg took and the price they left with;
+ *   IN CREATED    the same, under the RECEIVING warehouse;
+ *   OUT ACCEPTED  under the sender, the accept day — the good units the receiver accepted;
+ *   IN ACCEPTED   the same, under the receiver;
+ *   MISSING / BROKEN  under the receiver, the accept day — the door's rows, priced at the price the units left with.
+ * A CANCEL takes created back on the cancel day — count, amount and transaction −1, both sides (his A: no cancel
+ * fields), so a cancelled transfer nets to zero. A transfer set LOST moves no field; a lost box later accepted counts as
+ * accepted. A received-count correction moves accepted (both sides) and missing on its own day, signed
+ * (a-received-count-correction-counts-on-its-own-day). Grouped by team, product or time, out equals in — the two only
+ * split by warehouse. A TRANSACTION counts once in each row it touches (by product a transfer of two lines counts in
+ * both rows). Under the team owning the goods; no supplier (the owner's word for Return Stock, applied here). A
+ * warehouse reads the counts and the transactions, never an amount. Proto names are kept where the figure existed
+ * (sent_* = out created, received_* = in accepted), so a saved sort keeps working; in transit left for Assets ▸ Ongoing
+ * Stock.
  *
  * @generated from message warehouse.inventory.v1.InventoryTransferMetric
  */
 export type InventoryTransferMetric = Message<"warehouse.inventory.v1.InventoryTransferMetric"> & {
   /**
-   * Units sent.
+   * TRANSFER OUT CREATED count — units the transfer takes out of the sender (its proto name kept): + on the
+   * create day, − on the cancel day.
    *
    * @generated from field: int64 sent_count = 1;
    */
   sentCount: bigint;
 
   /**
-   * Those units at the price the out-leg took them at, rupiah. Unset for a warehouse.
+   * TRANSFER OUT CREATED amount — those units at the price they left with (the out-leg's batch prices),
+   * rupiah, signed like the units. Unset for a warehouse.
    *
    * @generated from field: optional double sent_value = 2;
    */
   sentValue?: number | undefined;
 
   /**
-   * Good units received onto the racks.
+   * TRANSFER OUT CREATED transaction — transfers created: +1 on the create day, −1 on the cancel day.
+   *
+   * @generated from field: int64 sent_transaction_count = 7;
+   */
+  sentTransactionCount: bigint;
+
+  /**
+   * TRANSFER IN CREATED count — the same units under the RECEIVING warehouse: + on the create day, − on the
+   * cancel day.
+   *
+   * @generated from field: int64 in_created_count = 8;
+   */
+  inCreatedCount: bigint;
+
+  /**
+   * TRANSFER IN CREATED amount — those units at the price they left with, rupiah. Unset for a warehouse.
+   *
+   * @generated from field: optional double in_created_value = 9;
+   */
+  inCreatedValue?: number | undefined;
+
+  /**
+   * TRANSFER IN CREATED transaction — +1 on the create day, −1 on the cancel day, under the receiver.
+   *
+   * @generated from field: int64 in_created_transaction_count = 10;
+   */
+  inCreatedTransactionCount: bigint;
+
+  /**
+   * TRANSFER OUT ACCEPTED count — the good units the receiver accepted, under the SENDING warehouse, on the
+   * accept day (a received-count correction moves it on its own day, signed).
+   *
+   * @generated from field: int64 out_accepted_count = 11;
+   */
+  outAcceptedCount: bigint;
+
+  /**
+   * TRANSFER OUT ACCEPTED amount — those units at the price they left with, rupiah. Unset for a warehouse.
+   *
+   * @generated from field: optional double out_accepted_value = 12;
+   */
+  outAcceptedValue?: number | undefined;
+
+  /**
+   * TRANSFER OUT ACCEPTED transaction — transfers accepted: +1 on the accept day, under the sender.
+   *
+   * @generated from field: int64 out_accepted_transaction_count = 13;
+   */
+  outAcceptedTransactionCount: bigint;
+
+  /**
+   * TRANSFER IN ACCEPTED count — the good units accepted onto the receiver's racks (its proto name kept), on
+   * the accept day; a received-count correction moves it on its own day, signed.
    *
    * @generated from field: int64 received_count = 3;
    */
   receivedCount: bigint;
 
   /**
-   * Those units at their batch's price, rupiah. Unset for a warehouse.
+   * TRANSFER IN ACCEPTED amount — those units at their batches' price (the price they left with), rupiah.
+   * Unset for a warehouse.
    *
    * @generated from field: optional double received_value = 4;
    */
   receivedValue?: number | undefined;
 
   /**
-   * Units on the road at the period's edge — a units position.
+   * TRANSFER IN ACCEPTED transaction — +1 on the accept day, under the receiver.
    *
-   * @generated from field: int64 in_transit_count = 5;
+   * @generated from field: int64 received_transaction_count = 14;
    */
-  inTransitCount: bigint;
+  receivedTransactionCount: bigint;
 
   /**
-   * Those units' value at the edge — a position, rupiah. Unset for a warehouse.
+   * MISSING count — units sent but not in the box, under the receiver on the accept day (the door's
+   * warehouse_transfer_problem_items rows); a received-count correction moves it on its own day, signed.
    *
-   * @generated from field: optional double in_transit_value = 6;
+   * @generated from field: int64 missing_count = 15;
    */
-  inTransitValue?: number | undefined;
+  missingCount: bigint;
+
+  /**
+   * MISSING amount — those units at the price they left with, as sent, rupiah. Unset for a warehouse.
+   *
+   * @generated from field: optional double missing_value = 16;
+   */
+  missingValue?: number | undefined;
+
+  /**
+   * BROKEN count — units in the box but unusable, under the receiver on the accept day.
+   *
+   * @generated from field: int64 broken_count = 17;
+   */
+  brokenCount: bigint;
+
+  /**
+   * BROKEN amount — those units at the price they left with, as sent, rupiah. Unset for a warehouse.
+   *
+   * @generated from field: optional double broken_value = 18;
+   */
+  brokenValue?: number | undefined;
 };
 
 /**
@@ -318,7 +408,7 @@ export const InventoryTransferMetricSchema: GenMessage<InventoryTransferMetric> 
   messageDesc(file_warehouse_inventory_v1_inventory_analytic, 6);
 
 /**
- * Keyed by product, supplier (0 = a batch naming none), seller team or warehouse id.
+ * Keyed by product, seller team or warehouse id.
  *
  * @generated from message warehouse.inventory.v1.InventoryTransferMetricByID
  */
@@ -947,6 +1037,67 @@ export const MetricDataResponseSchema: GenMessage<MetricDataResponse> = /*@__PUR
   messageDesc(file_warehouse_inventory_v1_inventory_analytic, 22);
 
 /**
+ * THE TEAM'S GOODS ON A TRANSFER AT A DAY'S END — what the Transfer metric's in transit read before the owner's sixteen
+ * fields (the-transfer-is-where-goods-in-transit-are): every transfer of the team's OWN goods whose out-leg left on or
+ * before the day and that was neither accepted nor cancelled by its end — a box set LOST stays on the road (its units are
+ * still the transfer's) until it turns up and is accepted — its units and their value at the price they left with. Read
+ * live from the transfers and their out-legs, never from a report: no lag. A day still to come reads today.
+ *
+ * The team's OWN transfers (`warehouse_transfers.team_id`): a warehouse owns none, so never the seller money of the
+ * transfers it carries (a-warehouse-sees-no-seller-money). Not paginated: two numbers.
+ *
+ * @generated from message warehouse.inventory.v1.WarehouseTransferInTransitAsOfRequest
+ */
+export type WarehouseTransferInTransitAsOfRequest = Message<"warehouse.inventory.v1.WarehouseTransferInTransitAsOfRequest"> & {
+  /**
+   * The team whose goods these are, and the SCOPE — never another team's.
+   *
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * THE DAY, YYYY-MM-DD, a Jakarta day (a-day-is-a-jakarta-date-string): the goods on the road at its END.
+   *
+   * @generated from field: string day = 2;
+   */
+  day: string;
+};
+
+/**
+ * Describes the message warehouse.inventory.v1.WarehouseTransferInTransitAsOfRequest.
+ * Use `create(WarehouseTransferInTransitAsOfRequestSchema)` to create a new message.
+ */
+export const WarehouseTransferInTransitAsOfRequestSchema: GenMessage<WarehouseTransferInTransitAsOfRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 23);
+
+/**
+ * @generated from message warehouse.inventory.v1.WarehouseTransferInTransitAsOfResponse
+ */
+export type WarehouseTransferInTransitAsOfResponse = Message<"warehouse.inventory.v1.WarehouseTransferInTransitAsOfResponse"> & {
+  /**
+   * Units on the road at the day's end.
+   *
+   * @generated from field: int64 in_transit_count = 1;
+   */
+  inTransitCount: bigint;
+
+  /**
+   * Those units at the price they left with, rupiah — the exact double (the-backend-never-rounds-money).
+   *
+   * @generated from field: double in_transit_value = 2;
+   */
+  inTransitValue: number;
+};
+
+/**
+ * Describes the message warehouse.inventory.v1.WarehouseTransferInTransitAsOfResponse.
+ * Use `create(WarehouseTransferInTransitAsOfResponseSchema)` to create a new message.
+ */
+export const WarehouseTransferInTransitAsOfResponseSchema: GenMessage<WarehouseTransferInTransitAsOfResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_inventory_v1_inventory_analytic, 24);
+
+/**
  * LOST STOCK on the Analytic composer (docs/business/analytic/rpc_provide_decision.md —
  * inventory-lost-counts-the-warehouses-custody-losses, inventory-lost-is-gross,
  * inventory-lost-groups-and-sits-under-inventory, the-inventory-lost-prototype-is-accepted,
@@ -981,6 +1132,18 @@ export const InventoryAnalyticService: GenService<{
     methodKind: "unary";
     input: typeof MetricDataRequestSchema;
     output: typeof MetricDataResponseSchema;
+  },
+  /**
+   * A selling team's own goods ON A WAREHOUSE TRANSFER at the END of a Jakarta day — the financial report's Persediaan
+   * beside the ready stock (#450), read here since in transit left the Transfer metric
+   * (warehouse-transfer-is-the-owners-sixteen-fields).
+   *
+   * @generated from rpc warehouse.inventory.v1.InventoryAnalyticService.WarehouseTransferInTransitAsOf
+   */
+  warehouseTransferInTransitAsOf: {
+    methodKind: "unary";
+    input: typeof WarehouseTransferInTransitAsOfRequestSchema;
+    output: typeof WarehouseTransferInTransitAsOfResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_warehouse_inventory_v1_inventory_analytic, 0);

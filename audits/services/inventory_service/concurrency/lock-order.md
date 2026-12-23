@@ -727,3 +727,36 @@ folds nothing.
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_ReturnStock|TestInterleave_ReturnStock|TestRace_OngoingReturn|TestInterleave_OngoingReturn|TestRace_OrderTransactionReturn|TestInterleave_OrderTransactionReturn' -v ./backend/services/inventory_service/inventory_v1/
 ```
+
+## Warehouse Transfer — the transfer's lock (2026-12-23)
+
+[warehouse-transfer-is-the-owners-sixteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#warehouse-transfer-is-the-owners-sixteen-fields)
+(backlog #524): a transfer's rows of `inventory_transfer_reports` (`00074`) are written by FOUR writers, each ONE upsert
+inside its stock transaction, read off what that transaction just wrote. **No new lock and no new order**: every writer
+already holds the TRANSFER's row lock before it touches stock
+([a-transfer-is-locked-before-any-status-change](../../../../docs/business/inventory/warehouse_transfer_decision.md#a-transfer-is-locked-before-any-status-change)),
+and the report rows are keyed by the transfer, so two transfers never meet on one row and two acts on one transfer
+queue on its lock.
+
+| Writer | Locks, in order |
+| --- | --- |
+| `WarehouseTransferCreate` | as before (the sender's batches, racks; the transfer row is its own INSERT — nobody sees it before commit) → **the transfer's report rows** (created, both sides) → the stock change rows |
+| `WarehouseTransferCancel` | **the transfer `FOR UPDATE`** → the out-leg's rollback (batches, racks) → **the report rows** (created taken back) → the change rows |
+| `WarehouseTransferAccept` | **the transfer `FOR UPDATE`** → the in-leg (batches, racks), the door rows → **the report rows** (accepted, missing, broken) → the change rows |
+| `WarehouseTransferReceivedCountCorrect` | **the transfer `FOR UPDATE`** → batches (id order) → racks → its rows → **the report rows** (accepted ± and missing ∓) → the change rows |
+
+**No cycle.** The report rows come after every lock the writer already took and before the stock transaction's own
+change rows (always last, `inventory_ledgers.StockTransaction`), and no other writer touches a transfer's report rows.
+
+| Claim | Proof |
+| --- | --- |
+| Eight staff accept one box: the accept is folded once — accepted 4 on each side, one transaction each | `TestRace_TransferMetric_EightAcceptsFoldOnce` |
+| A cancel racing the confirm, 12 rounds, both orders hit (6 · 6): a cancelled transfer's created and transactions net to 0, a processed one's stand | `TestRace_TransferMetric_ACancelAgainstTheProcess` |
+| Sixteen creates over 20 units (10 open, 6 refused): only the ten's created, no deadlock | `TestRace_TransferMetric_CreatesAtOnceFoldOnlyWhatOpened` |
+| Eight correct one line at once, ×3: the report's accepted = the line's arrived, missing = the rest | `TestRace_TransferMetric_CorrectionsAtOnceFoldOnlyTheOneThatLanded` |
+| After every race the report equals the migration's re-fold of what committed | `transferReportAgrees` in each of the four |
+| The transfer's own guarantees hold with the folds added | `TestRace_WarehouseTransfer*`, `TestInterleave_WarehouseTransferAccept_TheSecondWaitsForTheFirst`, `TestRace_WarehouseTransferReceivedCountCorrect_TwoCorrectionsAtOnceOneWins` (green) |
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_TransferMetric|TestRace_WarehouseTransfer|TestInterleave_WarehouseTransfer' -v ./backend/services/inventory_service/inventory_v1/
+```

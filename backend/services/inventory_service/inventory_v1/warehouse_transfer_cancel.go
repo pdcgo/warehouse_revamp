@@ -44,6 +44,12 @@ func (s *Service) WarehouseTransferCancel(
 			if rollbackErr != nil {
 				return rollbackErr
 			}
+
+			// Warehouse Transfer's created taken back, both sides, on the cancel day (transfer_metric_fold.go).
+			foldErr := foldTransferCancelled(tx, t, inventory_ledgers.TxNow(tx))
+			if foldErr != nil {
+				return foldErr
+			}
 		}
 
 		return moveTransfer(tx, t, models.TransferCancel, actor, overrideFrom(ctx), msg.GetDescription(), nil)

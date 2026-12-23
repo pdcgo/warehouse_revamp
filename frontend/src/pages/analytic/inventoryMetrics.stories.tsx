@@ -34,6 +34,36 @@ const TransferByWarehouse = at(`?g=warehouse&m=${TRANSFER_ID}&${QUARTER}`);
 const TransferByProduct = at(`?g=product&m=${TRANSFER_ID}&${QUARTER}`);
 const TransferAtCabang = at(`?g=product&m=${TRANSFER_ID}&warehouse=14&${QUARTER}`);
 const TransferDaily = at(`?g=daily&m=${TRANSFER_ID}&r=2026-10-01..2026-10-31`);
+
+/** Warehouse Transfer's sixteen, in the owner's order (warehouse-transfer-is-the-owners-sixteen-fields). */
+const TRANSFER_FIELDS = [
+  "sent_count",
+  "sent_value",
+  "sent_transaction_count",
+  "in_created_count",
+  "in_created_value",
+  "in_created_transaction_count",
+  "out_accepted_count",
+  "out_accepted_value",
+  "out_accepted_transaction_count",
+  "received_count",
+  "received_value",
+  "received_transaction_count",
+  "missing_count",
+  "missing_value",
+  "broken_count",
+  "broken_value",
+];
+const TRANSFER_VALUES = ["sent_value", "in_created_value", "out_accepted_value", "received_value", "missing_value", "broken_value"];
+
+/** Warehouse Transfer's filter bar: the range, seller, warehouse and product — no supplier, shop, user or account. */
+async function hasTransfersFilters(canvas: Canvas) {
+  await expect(canvas.getByTestId("analytic-range")).toBeVisible();
+  for (const f of ["team", "warehouse", "product"]) {
+    await waitFor(() => expect(canvas.getByTestId(`analytic-filter-${f}`)).toBeVisible());
+  }
+  for (const f of ["supplier", "shop", "user", "account"]) await expect(canvas.queryByTestId(`analytic-filter-${f}`)).toBeNull();
+}
 const ReturnByProduct = at(`?g=product&m=${RETURN_ID}&${QUARTER}`);
 const ReturnByWarehouse = at(`?g=warehouse&m=${RETURN_ID}&${QUARTER}`);
 const ReturnByShop = at(`?g=shop&m=${RETURN_ID}&${QUARTER}`);
@@ -177,8 +207,9 @@ export const TheThreeAreUnderInventory: Story = {
     await expect(column.getAllByTestId(/^analytic-metric-metrics-[a-z_-]+$/)).toHaveLength(labels.length);
     await expect(column.queryByTestId(`analytic-metric-${slug(READY_STOCK)}`)).toBeNull();
     // The values a warehouse is not given are marked by the contract — Restock's five amounts (the COD it paid is not
-    // among them — the-restock-metric-is-the-owners-fourteen-fields), then Transfer's, then Return Stock's five (its COD
-    // neither — return-stock-is-the-owners-fourteen-fields).
+    // among them — the-restock-metric-is-the-owners-fourteen-fields), then Transfer's six
+    // (warehouse-transfer-is-the-owners-sixteen-fields), then Return Stock's five (its COD neither —
+    // return-stock-is-the-owners-fourteen-fields).
     await expect(INVENTORY_METRICS.flatMap((d) => d.fields.filter((f) => f.warehouseHidden).map((f) => f.name))).toEqual([
       "ordered_value",
       "accepted_value",
@@ -186,8 +217,11 @@ export const TheThreeAreUnderInventory: Story = {
       "broken_value",
       "cancel_value",
       "sent_value",
+      "in_created_value",
+      "out_accepted_value",
       "received_value",
-      "in_transit_value",
+      "missing_value",
+      "broken_value",
       "created_value",
       "back_value",
       "missing_value",
@@ -201,8 +235,9 @@ export const TheThreeAreUnderInventory: Story = {
   },
 };
 
-// BY SHOP ONLY RETURN STOCK — Restock and Transfer keep Lost stock's groups: under By shop each is greyed, with why.
-// Return Stock groups by shop and by user, and no longer by supplier (return-stock-is-the-owners-fourteen-fields).
+// BY SHOP ONLY RETURN STOCK — Restock keeps Lost stock's groups, Transfer them less the supplier
+// (warehouse-transfer-is-the-owners-sixteen-fields): under By shop each is greyed, with why. Return Stock groups by shop
+// and by user, and no longer by supplier (return-stock-is-the-owners-fourteen-fields).
 export const OnlyReturnStockGroupsByShop: Story = {
   render: () => <ShopGroup />,
   play: async ({ canvasElement }) => {
@@ -220,7 +255,7 @@ export const OnlyReturnStockGroupsByShop: Story = {
         "monthly",
         "yearly",
         "product",
-        "supplier",
+        ...(id === TRANSFER_ID ? [] : ["supplier"]),
         "team",
         "warehouse",
       ]);
@@ -241,9 +276,10 @@ export const OnlyReturnStockGroupsByShop: Story = {
   },
 };
 
-// EACH OF THE THREE TAKES ITS FILTERS — swapped one for the next on the same table: Restock and Transfer keep Lost
-// stock's bar (the range, seller, warehouse, product and supplier), Return Stock's is the range, seller, warehouse,
-// product, shop and user (return-stock-is-the-owners-fourteen-fields).
+// EACH OF THE THREE TAKES ITS FILTERS — swapped one for the next on the same table: Restock keeps Lost stock's bar (the
+// range, seller, warehouse, product and supplier), Transfer's is that bar less the supplier
+// (warehouse-transfer-is-the-owners-sixteen-fields), Return Stock's is the range, seller, warehouse, product, shop and
+// user (return-stock-is-the-owners-fourteen-fields).
 export const EachTakesItsFilters: Story = {
   render: () => <RestockByProduct />,
   play: async ({ canvasElement }) => {
@@ -259,7 +295,7 @@ export const EachTakesItsFilters: Story = {
 
       await waitFor(() => expect(canvas.queryByTestId(`analytic-chip-${slug(order[i - 1]!)}`)).toBeNull());
       await expect(canvas.getByTestId(`analytic-chip-${slug(order[i]!)}`)).toBeVisible();
-      await (order[i] === RETURN_ID ? hasReturnStocksFilters(canvas) : hasLostStocksFilters(canvas));
+      await (order[i] === RETURN_ID ? hasReturnStocksFilters(canvas) : hasTransfersFilters(canvas));
     }
   },
 };
@@ -399,9 +435,9 @@ export const RestockOnAPhone: Story = {
 
 // ── Transfer ─────────────────────────────────────────────────────────────────────────────────────
 
-// BY WAREHOUSE — each warehouse shows what it SENT and what it RECEIVED: Gudang Cabang sends its reserve on to Gudang
-// Pusat, Pusat sends 201 back now and then. What is on the road at the window's end sits under the warehouse it is going
-// to. The movements sum to the headline, and so do the in-transit positions — a position adds up across warehouses.
+// BY WAREHOUSE — each warehouse shows its OUT side and its IN side: Gudang Cabang sends its reserve on to Gudang Pusat,
+// Pusat sends 201 back now and then. Every one of the sixteen sums to the headline — a transfer's side sits in one
+// warehouse's row, so its transactions too — and across the two, out created equals in created.
 export const TransferByWarehouseStory: Story = {
   name: "Transfer by warehouse",
   render: () => <TransferByWarehouse />,
@@ -417,7 +453,13 @@ export const TransferByWarehouseStory: Story = {
     // Cabang sends far more than it gets back; Pusat the other way round.
     await expect(cell(canvas, "14", "sent_count")).toBeGreaterThan(cell(canvas, "14", "received_count"));
     await expect(cell(canvas, "11", "received_count")).toBeGreaterThan(cell(canvas, "11", "sent_count"));
-    await sumsToHeadline(canvas, ["sent_count", "sent_value", "received_count", "received_value", "in_transit_count", "in_transit_value"]);
+    await sumsToHeadline(canvas, TRANSFER_FIELDS);
+    await expect(headline(canvas, "sent_count")).toBe(headline(canvas, "in_created_count"));
+    await expect(headline(canvas, "sent_transaction_count")).toBe(headline(canvas, "in_created_transaction_count"));
+    // Out accepted under the sender, in accepted and the door's missing under the receiver.
+    await expect(headline(canvas, "out_accepted_count")).toBe(headline(canvas, "received_count"));
+    await expect(cell(canvas, "14", "missing_count") + cell(canvas, "11", "missing_count")).toBe(headline(canvas, "missing_count"));
+    await expect(cell(canvas, "14", "in_created_count")).toBe(cell(canvas, "11", "sent_count"));
   },
 };
 
@@ -438,29 +480,31 @@ export const TransferEitherSide: Story = {
   },
 };
 
-// DAILY — sent counts on the day the units leave the sender (the create), received on the receiver's accept day; IN
-// TRANSIT is a position: the headline is the month's LAST day on the road, never the month's days added up. On the graph
-// the units on the road are drawn in their own Positions (units) graph, apart from the day's movements.
-export const TransferDailyInTransitIsAPosition: Story = {
+// DAILY — created counts on the day the units leave the sender (the create), accepted on the receiver's accept day; every
+// field a movement, so the headline is the month's days added up — in transit left the metric for Assets ▸ Ongoing
+// Stock, so there is no position, and no Positions graph.
+export const TransferDailyIsMovementsOnly: Story = {
   render: () => <TransferDaily />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(20);
     await expect(canvas.getAllByTestId(/^analytic-row-/)[0]).toHaveAttribute("data-testid", "analytic-row-2026-10-31");
-    await expect(headline(canvas, "in_transit_count")).toBe(cell(canvas, "2026-10-31", "in_transit_count"));
-    await expect(sum(column(canvas, "in_transit_count"))).toBeGreaterThan(headline(canvas, "in_transit_count"));
+    for (const field of ["sent_count", "received_count", "sent_transaction_count", "received_transaction_count"]) {
+      await expect(headline(canvas, field)).toBeGreaterThan(0);
+    }
+    await expect(canvas.queryByTestId("analytic-headline-in_transit_count")).toBeNull();
 
     await userEvent.click(canvas.getByTestId("analytic-view-graph"));
-    await waitFor(() => expect(canvas.getByTestId("analytic-graph-unitsPosition")).toBeVisible());
-    await expect(canvas.getByTestId("analytic-graph-unitsPosition")).toHaveTextContent("Positions (units)");
+    await waitFor(() => expect(canvas.getByTestId("analytic-graph-count")).toBeVisible());
     await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Counts");
     await expect(canvas.getByTestId("analytic-graph-money")).toBeVisible();
-    await expect(canvas.getByTestId("analytic-graph-position")).toBeVisible();
+    await expect(canvas.queryByTestId("analytic-graph-unitsPosition")).toBeNull();
+    await expect(canvas.queryByTestId("analytic-graph-position")).toBeNull();
   },
 };
 
-// A WAREHOUSE READS ITS OWN SIDE, IN UNITS — Gudang Pusat: what it sent and received and what is coming to it; no value.
+// A WAREHOUSE READS ITS OWN SIDE, IN UNITS — Gudang Pusat: its counts and transactions, out and in; no amount.
 export const TransferAWarehouseReadsUnits: Story = {
   render: () => <TransferByWarehouse />,
   beforeEach: [asTeam(11n)],
@@ -469,12 +513,13 @@ export const TransferAWarehouseReadsUnits: Story = {
 
     await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(1);
     await expect(cell(canvas, "11", "received_count")).toBeGreaterThan(0);
-    await expect(canvas.getByTestId("analytic-headline-in_transit_count")).toBeVisible();
-    await showsNoValue(canvas, ["sent_value", "received_value", "in_transit_value"]);
+    await expect(cell(canvas, "11", "received_transaction_count")).toBeGreaterThan(0);
+    await expect(canvas.getByTestId("analytic-headline-sent_transaction_count")).toBeVisible();
+    await showsNoValue(canvas, TRANSFER_VALUES);
   },
 };
 
-// A WAREHOUSE ON A PHONE — Gudang Pusat's products as blocks: units sent, received and on the road, no value line.
+// A WAREHOUSE ON A PHONE — Gudang Pusat's products as blocks: units sent and received, no value line.
 export const TransferAWarehouseOnAPhone: Story = {
   render: () => <TransferByProduct />,
   beforeEach: [asTeam(11n)],
@@ -485,9 +530,9 @@ export const TransferAWarehouseOnAPhone: Story = {
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     const first = canvas.getAllByTestId(/^analytic-row-/)[0]!;
     await expect(first).toHaveTextContent("Units sent");
-    await expect(first).toHaveTextContent("Units in transit");
+    await expect(first).toHaveTextContent("Units received");
     await expect(first).not.toHaveTextContent("Value");
-    await showsNoValue(canvas, ["sent_value", "received_value", "in_transit_value"]);
+    await showsNoValue(canvas, TRANSFER_VALUES);
   },
 };
 

@@ -489,6 +489,9 @@ type frsInventory struct {
 	t    *testing.T
 	err  error
 	asks []*inventoryv1.MetricDataRequest
+	// transitErr fails the in-transit read alone; transit are its requests.
+	transitErr error
+	transit    []*inventoryv1.WarehouseTransferInTransitAsOfRequest
 }
 
 func (f *frsInventory) MetricData(_ context.Context, req *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error) {
@@ -499,12 +502,23 @@ func (f *frsInventory) MetricData(_ context.Context, req *connect.Request[invent
 		return nil, f.err
 	}
 
-	inTransit := 250.0
-
 	return connect.NewResponse(&inventoryv1.MetricDataResponse{MetricDatas: []*inventoryv1.MetricData{
 		{M: &inventoryv1.MetricData_ReadySummary{ReadySummary: &inventoryv1.InventoryReadyMetric{OnHandValue: 9_000}}},
-		{M: &inventoryv1.MetricData_TransferSummary{TransferSummary: &inventoryv1.InventoryTransferMetric{InTransitValue: &inTransit}}},
 	}}), nil
+}
+
+func (f *frsInventory) WarehouseTransferInTransitAsOf(
+	_ context.Context,
+	req *connect.Request[inventoryv1.WarehouseTransferInTransitAsOfRequest],
+) (*connect.Response[inventoryv1.WarehouseTransferInTransitAsOfResponse], error) {
+	frsValid(f.t, req.Msg)
+	f.transit = append(f.transit, req.Msg)
+
+	if f.transitErr != nil {
+		return nil, f.transitErr
+	}
+
+	return connect.NewResponse(&inventoryv1.WarehouseTransferInTransitAsOfResponse{InTransitCount: 3, InTransitValue: 250}), nil
 }
 
 func TestFinancialReportDeps_Inventory(t *testing.T) {
@@ -537,6 +551,14 @@ func TestFinancialReportDeps_Inventory(t *testing.T) {
 		if req.GetTeamId() != frsTeam || owner != frsTeam || day.GetDateMin() != "2026-11-30" || day.GetDateMax() != "2026-11-30" {
 			t.Fatalf("request = %v, want the team as reader AND owner, the day alone", req)
 		}
+
+		if len(req.GetMetricIds()) != 1 || req.GetMetricIds()[0] != "metrics/inventory/ready" {
+			t.Fatalf("metrics = %v — want Ready stock alone (in transit left the Transfer metric)", req.GetMetricIds())
+		}
+
+		if len(fake.transit) != 1 || fake.transit[0].GetTeamId() != frsTeam || fake.transit[0].GetDay() != "2026-11-30" {
+			t.Fatalf("in-transit requests = %v, want one for the team at the day", fake.transit)
+		}
 	})
 
 	t.Run("an unset in-transit value reads 0", func(t *testing.T) {
@@ -552,16 +574,28 @@ func TestFinancialReportDeps_Inventory(t *testing.T) {
 		_, err := (&financialReportInventory{inventory: &frsInventory{t: t, err: errFrsSource}}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
 		frsSameError(t, err)
 	})
+
+	t.Run("the in-transit read's error is passed through", func(t *testing.T) {
+		_, err := (&financialReportInventory{inventory: &frsInventory{t: t, transitErr: errFrsSource}}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
+		frsSameError(t, err)
+	})
 }
 
-// frsInventoryUnset answers both metrics with their value fields unset — as inventory answers a team that holds nothing.
+// frsInventoryUnset answers Ready stock with its value unset and nothing in transit — as inventory answers a team that
+// holds nothing.
 type frsInventoryUnset struct{}
 
 func (frsInventoryUnset) MetricData(context.Context, *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error) {
 	return connect.NewResponse(&inventoryv1.MetricDataResponse{MetricDatas: []*inventoryv1.MetricData{
 		{M: &inventoryv1.MetricData_ReadySummary{ReadySummary: &inventoryv1.InventoryReadyMetric{}}},
-		{M: &inventoryv1.MetricData_TransferSummary{TransferSummary: &inventoryv1.InventoryTransferMetric{}}},
 	}}), nil
+}
+
+func (frsInventoryUnset) WarehouseTransferInTransitAsOf(
+	context.Context,
+	*connect.Request[inventoryv1.WarehouseTransferInTransitAsOfRequest],
+) (*connect.Response[inventoryv1.WarehouseTransferInTransitAsOfResponse], error) {
+	return connect.NewResponse(&inventoryv1.WarehouseTransferInTransitAsOfResponse{}), nil
 }
 
 // ── financial_account ────────────────────────────────────────────────────────────────────────────────────────────────

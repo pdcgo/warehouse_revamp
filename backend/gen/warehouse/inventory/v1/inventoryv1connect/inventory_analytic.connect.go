@@ -39,6 +39,9 @@ const (
 	// InventoryAnalyticServiceMetricDataProcedure is the fully-qualified name of the
 	// InventoryAnalyticService's MetricData RPC.
 	InventoryAnalyticServiceMetricDataProcedure = "/warehouse.inventory.v1.InventoryAnalyticService/MetricData"
+	// InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure is the fully-qualified name of
+	// the InventoryAnalyticService's WarehouseTransferInTransitAsOf RPC.
+	InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure = "/warehouse.inventory.v1.InventoryAnalyticService/WarehouseTransferInTransitAsOf"
 )
 
 // InventoryAnalyticServiceClient is a client for the
@@ -50,6 +53,10 @@ type InventoryAnalyticServiceClient interface {
 	// The figures of given keys — a key with nothing reads 0. The filters scope the numbers, never the keys
 	// (the-fill-step-scopes-its-numbers-by-the-filters).
 	MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error)
+	// A selling team's own goods ON A WAREHOUSE TRANSFER at the END of a Jakarta day — the financial report's Persediaan
+	// beside the ready stock (#450), read here since in transit left the Transfer metric
+	// (warehouse-transfer-is-the-owners-sixteen-fields).
+	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error)
 }
 
 // NewInventoryAnalyticServiceClient constructs a client for the
@@ -78,13 +85,21 @@ func NewInventoryAnalyticServiceClient(httpClient connect.HTTPClient, baseURL st
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		warehouseTransferInTransitAsOf: connect.NewClient[v1.WarehouseTransferInTransitAsOfRequest, v1.WarehouseTransferInTransitAsOfResponse](
+			httpClient,
+			baseURL+InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure,
+			connect.WithSchema(inventoryAnalyticServiceMethods.ByName("WarehouseTransferInTransitAsOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // inventoryAnalyticServiceClient implements InventoryAnalyticServiceClient.
 type inventoryAnalyticServiceClient struct {
-	metricSearch *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
-	metricData   *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	metricSearch                   *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
+	metricData                     *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
+	warehouseTransferInTransitAsOf *connect.Client[v1.WarehouseTransferInTransitAsOfRequest, v1.WarehouseTransferInTransitAsOfResponse]
 }
 
 // MetricSearch calls warehouse.inventory.v1.InventoryAnalyticService.MetricSearch.
@@ -97,6 +112,12 @@ func (c *inventoryAnalyticServiceClient) MetricData(ctx context.Context, req *co
 	return c.metricData.CallUnary(ctx, req)
 }
 
+// WarehouseTransferInTransitAsOf calls
+// warehouse.inventory.v1.InventoryAnalyticService.WarehouseTransferInTransitAsOf.
+func (c *inventoryAnalyticServiceClient) WarehouseTransferInTransitAsOf(ctx context.Context, req *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error) {
+	return c.warehouseTransferInTransitAsOf.CallUnary(ctx, req)
+}
+
 // InventoryAnalyticServiceHandler is an implementation of the
 // warehouse.inventory.v1.InventoryAnalyticService service.
 type InventoryAnalyticServiceHandler interface {
@@ -106,6 +127,10 @@ type InventoryAnalyticServiceHandler interface {
 	// The figures of given keys — a key with nothing reads 0. The filters scope the numbers, never the keys
 	// (the-fill-step-scopes-its-numbers-by-the-filters).
 	MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error)
+	// A selling team's own goods ON A WAREHOUSE TRANSFER at the END of a Jakarta day — the financial report's Persediaan
+	// beside the ready stock (#450), read here since in transit left the Transfer metric
+	// (warehouse-transfer-is-the-owners-sixteen-fields).
+	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error)
 }
 
 // NewInventoryAnalyticServiceHandler builds an HTTP handler from the service implementation. It
@@ -129,12 +154,21 @@ func NewInventoryAnalyticServiceHandler(svc InventoryAnalyticServiceHandler, opt
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryAnalyticServiceWarehouseTransferInTransitAsOfHandler := connect.NewUnaryHandler(
+		InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure,
+		svc.WarehouseTransferInTransitAsOf,
+		connect.WithSchema(inventoryAnalyticServiceMethods.ByName("WarehouseTransferInTransitAsOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.inventory.v1.InventoryAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InventoryAnalyticServiceMetricSearchProcedure:
 			inventoryAnalyticServiceMetricSearchHandler.ServeHTTP(w, r)
 		case InventoryAnalyticServiceMetricDataProcedure:
 			inventoryAnalyticServiceMetricDataHandler.ServeHTTP(w, r)
+		case InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure:
+			inventoryAnalyticServiceWarehouseTransferInTransitAsOfHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -150,4 +184,8 @@ func (UnimplementedInventoryAnalyticServiceHandler) MetricSearch(context.Context
 
 func (UnimplementedInventoryAnalyticServiceHandler) MetricData(context.Context, *connect.Request[v1.MetricDataRequest]) (*connect.Response[v1.MetricDataResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryAnalyticService.MetricData is not implemented"))
+}
+
+func (UnimplementedInventoryAnalyticServiceHandler) WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryAnalyticService.WarehouseTransferInTransitAsOf is not implemented"))
 }

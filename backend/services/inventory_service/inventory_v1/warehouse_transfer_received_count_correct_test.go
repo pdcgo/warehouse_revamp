@@ -140,6 +140,14 @@ func TestWarehouseTransferReceivedCountCorrect_TooManyLeavesTheNewestLayersFirst
 		t.Fatalf("the correction's day = received %d (Rp %v), want −2 (−Rp 24.000)", d.GetReceivedCount(), d.GetReceivedValue())
 	}
 
+	// The sender's out accepted moves with it, and the 2 go missing at the receiver — no transaction: the accept counted
+	// it (warehouse-transfer-is-the-owners-sixteen-fields).
+	if d := byDay[dayOf(0)]; d.GetOutAcceptedCount() != -2 || !san_money.Equal(d.GetOutAcceptedValue(), -24_000) ||
+		d.GetMissingCount() != 2 || !san_money.Equal(d.GetMissingValue(), 24_000) ||
+		d.GetReceivedTransactionCount() != 0 || d.GetOutAcceptedTransactionCount() != 0 {
+		t.Fatalf("the correction's day = %+v — want out accepted −2 (−Rp 24.000), missing 2 (Rp 24.000), no transaction", d)
+	}
+
 	got = f.mustCorrect(t, 3, 1, f.rakB1)
 
 	b = bBatches(t, f)
@@ -201,6 +209,11 @@ func TestWarehouseTransferReceivedCountCorrect_TooFewFillsTheNextLayer(t *testin
 		dayKeys(dayOf(0))).GetTransferByDay().GetItems()[dayOf(0)]
 	if d.GetReceivedCount() != 1 || !san_money.Equal(d.GetReceivedValue(), 12_000) {
 		t.Fatalf("today = received %d (Rp %v), want +1 (Rp 12.000)", d.GetReceivedCount(), d.GetReceivedValue())
+	}
+
+	if d.GetOutAcceptedCount() != 1 || !san_money.Equal(d.GetOutAcceptedValue(), 12_000) || d.GetMissingCount() != -1 ||
+		!san_money.Equal(d.GetMissingValue(), -12_000) {
+		t.Fatalf("today = %+v — want out accepted +1 (Rp 12.000), missing −1 (−Rp 12.000)", d)
 	}
 
 	if ledgerMatchesReport(t, f.db) == 0 {

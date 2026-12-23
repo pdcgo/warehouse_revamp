@@ -42,8 +42,9 @@ func TestInventoryMetric_ADayAfterTodayReadsTodaysReadyStock(t *testing.T) {
 	}
 }
 
-// Transfer: a day after today is in transit as today — T3's 1 · 12.000 (transferBook) — and sent nothing.
-func TestInventoryMetric_ADayAfterTodayReadsTodaysInTransit(t *testing.T) {
+// Warehouse Transfer — movements only since the owner's sixteen fields (in transit left for Ongoing Stock): a day after
+// today has nothing, and no day after today is ranked.
+func TestInventoryMetric_ADayAfterTodayHasNoTransfer(t *testing.T) {
 	f := transferBook(t)
 
 	window := windowOf(dayOf(3), dayOf(-3))
@@ -52,17 +53,17 @@ func TestInventoryMetric_ADayAfterTodayReadsTodaysInTransit(t *testing.T) {
 		dayKeys(dayOf(-2), dayOf(0)), window).GetTransferByDay().GetItems()
 
 	wantTransfer(t, "today", byDay[dayOf(0)], transferDays[0])
-	wantTransfer(t, "2 days ahead", byDay[dayOf(-2)], transferWant{transit: 1, transitValue: 12_000})
+	wantTransfer(t, "2 days ahead", byDay[dayOf(-2)], transferWant{})
 
 	days, err := searchMetric(f.svc, transferSeller, otMelati, transferMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
-		"in_transit_count", analytic_basev1.SortType_SORT_TYPE_DESC, 0, 10, window)
+		"sent_count", analytic_basev1.SortType_SORT_TYPE_DESC, 0, 10, window)
 	if err != nil {
 		t.Fatalf("search the days: %v", err)
 	}
 
-	// 3 ago 5 on the road, 2 ago 2, today 1, yesterday none (its sent -2 makes it a row).
-	want := []string{dayOf(3), dayOf(2), dayOf(0), dayOf(1)}
+	// 3 ago 2 created, today 1, 2 ago its accept (none created), yesterday the cancel's -2.
+	want := []string{dayOf(3), dayOf(0), dayOf(2), dayOf(1)}
 	if got := days.GetKeys().GetDays().GetDays(); !slices.Equal(got, want) || days.GetHasNext() {
-		t.Fatalf("days by in transit = %v (has next %v) — want %v: no day after today is ranked", got, days.GetHasNext(), want)
+		t.Fatalf("days by out created = %v (has next %v) — want %v: no day after today is ranked", got, days.GetHasNext(), want)
 	}
 }

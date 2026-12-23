@@ -344,10 +344,12 @@ func (a *financialReportOrders) OrderGoods(
 // frInventoryHandlers is the part of *inventory_v1.Service the report reads.
 type frInventoryHandlers interface {
 	MetricData(context.Context, *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error)
+	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[inventoryv1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[inventoryv1.WarehouseTransferInTransitAsOfResponse], error)
 }
 
 // financialReportInventory answers the InventoryReader: the team's OWN goods' value — on hand and in transit — at a
-// day's end (InventoryAnalyticService.MetricData's Ready stock and Transfer headlines).
+// day's end: InventoryAnalyticService.MetricData's Ready stock headline and WarehouseTransferInTransitAsOf (what the
+// Transfer metric's in transit read until warehouse-transfer-is-the-owners-sixteen-fields took it out of that metric).
 type financialReportInventory struct {
 	inventory frInventoryHandlers
 }
@@ -356,9 +358,9 @@ func NewFinancialReportInventory(inventory *inventory_v1.Service) financial_repo
 	return &financialReportInventory{inventory: inventory}
 }
 
-// frInventoryRequest is the one day as the window — both fields are positions, read at the window's last day (never
-// after today: inventory cuts a day still to come at today itself) — and the team as the TEAM key, the goods' OWNER
-// (the reader alone would also count other teams' goods held in a warehouse team's building).
+// frInventoryRequest is the one day as the window — on hand is a position, read at the window's last day (never after
+// today: inventory cuts a day still to come at today itself) — and the team as the TEAM key, the goods' OWNER (the
+// reader alone would also count other teams' goods held in a warehouse team's building).
 func frInventoryRequest(teamID uint64, day string) *inventoryv1.MetricDataRequest {
 	return &inventoryv1.MetricDataRequest{
 		TeamId:  teamID,
@@ -367,8 +369,13 @@ func frInventoryRequest(teamID uint64, day string) *inventoryv1.MetricDataReques
 			frDateRange(day, day),
 			{F: &analytic_basev1.FilterItem_TeamFilter{TeamFilter: &analytic_basev1.TeamFilter{TeamId: teamID}}},
 		},
-		MetricIds: []string{"metrics/inventory/ready", "metrics/inventory/transfer"},
+		MetricIds: []string{"metrics/inventory/ready"},
 	}
+}
+
+// frInTransitRequest is the team's own goods on a transfer at the day's end.
+func frInTransitRequest(teamID uint64, day string) *inventoryv1.WarehouseTransferInTransitAsOfRequest {
+	return &inventoryv1.WarehouseTransferInTransitAsOfRequest{TeamId: teamID, Day: day}
 }
 
 func (a *financialReportInventory) InventoryValueAsOf(
@@ -387,11 +394,14 @@ func (a *financialReportInventory) InventoryValueAsOf(
 		if ready := data.GetReadySummary(); ready != nil {
 			out.OnHandValue = ready.GetOnHandValue()
 		}
-
-		if transfer := data.GetTransferSummary(); transfer != nil {
-			out.InTransitValue = transfer.GetInTransitValue()
-		}
 	}
+
+	transit, err := a.inventory.WarehouseTransferInTransitAsOf(ctx, connect.NewRequest(frInTransitRequest(teamID, day)))
+	if err != nil {
+		return financial_report_v1.InventoryValue{}, err
+	}
+
+	out.InTransitValue = transit.Msg.GetInTransitValue()
 
 	return out, nil
 }

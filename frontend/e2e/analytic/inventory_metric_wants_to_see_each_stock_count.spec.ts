@@ -24,7 +24,7 @@ import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_gro
 //   inventory_metric_wants_to_see_restock_transfer_and_ready_stock.spec.ts (Wati, a warehouse member: units only).
 // - givens 3–8 (unittest: transfer, returned stock, ready stock, opname lost, adjusted lost, lost yesterday/found today)
 //   → backend/services/inventory_service/inventory_v1/inventory_metric_acceptance_test.go ›
-//   TestInventoryMetricAcceptance_3_TransferSentReceivedInTransit, _4_ReturnBackAndBroken, _5_ReadyWithTheirValue,
+//   TestInventoryMetricAcceptance_3_TransferOutCreatedInAccepted, _4_ReturnBackAndBroken, _5_ReadyWithTheirValue,
 //   _6_AnOpnameLoss, _7_AnAdjustedLoss, _8_AFoundLeavesYesterdaysLoss.
 //
 // Business rule (docs/business/analytic/rpc_provide_decision.md):

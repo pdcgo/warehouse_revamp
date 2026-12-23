@@ -138,6 +138,13 @@ func (s *Service) WarehouseTransferAccept(
 			return arrivalErr
 		}
 
+		// Warehouse Transfer's accepted (both sides), missing and broken, on the accept day (transfer_metric_fold.go) —
+		// after the in-leg and the door's rows it reads.
+		foldErr := foldTransferAccepted(tx, t, leg.ID, inventory_ledgers.TxNow(tx))
+		if foldErr != nil {
+			return foldErr
+		}
+
 		t.InboundTransactionID = &leg.ID
 		t.WarehouseAdditionalCost = charge
 		t.WarehouseAdditionalCostNote = msg.GetWarehouseAdditionalCostNote()

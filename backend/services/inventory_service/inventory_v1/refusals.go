@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_refusal"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
@@ -1725,6 +1726,20 @@ func metricValueHidden(metricID string, field protoreflect.Name) error {
 	return refuse(connect.CodeInvalidArgument, sentence, &inventoryv1.InventoryServiceError{
 		Err: &inventoryv1.InventoryServiceError_MetricValueHidden{
 			MetricValueHidden: &inventoryv1.MetricValueHiddenError{MetricId: metricID, Field: string(field)},
+		},
+	})
+}
+
+// inTransitDayNotADay is WarehouseTransferInTransitAsOf's day that matches the pattern but is not on the calendar
+// ("2026-02-31") — the metric reads' own refusal for a window's last day that is not a day (its `metric_refused` case,
+// which the screen already says), since the day is the edge a window's last day would be.
+func inTransitDayNotADay(raw string) error {
+	return refuse(connect.CodeInvalidArgument, fmt.Errorf("day is not a day: %q", raw), &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_MetricRefused{
+			MetricRefused: &analytic_basev1.MetricRefusal{
+				Reason:  analytic_basev1.MetricRefusalReason_METRIC_REFUSAL_REASON_DATE_MAX_NOT_A_DAY,
+				DateMax: raw,
+			},
 		},
 	})
 }

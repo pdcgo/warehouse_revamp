@@ -6,15 +6,17 @@ import { API_URL } from "../env";
 
 // THE FOUR INVENTORY METRICS ON ANALYTIC, END TO END (docs/business/analytic/rpc_provide_decision.md —
 // the-inventory-metrics-prototype-is-accepted, a-transfer-counts-each-side-on-its-own-day,
-// a-warehouse-sees-ready-value-but-a-shelf-only-units, ready-stock-is-folded-in-the-stock-changes-own-step) — against the
-// real server and Postgres:
+// warehouse-transfer-is-the-owners-sixteen-fields, a-warehouse-sees-ready-value-but-a-shelf-only-units,
+// ready-stock-is-folded-in-the-stock-changes-own-step) — against the real server and Postgres:
 //
 //   · a SELLING TEAM owned by Dewi restocks 12 Kaos Metrik at Rp 10.000 into warehouse A (Wati's): A's door finds 11 in
 //     the box, 1 of them broken — 10 good units on the rack, 1 broken, 1 missing;
 //   · Dewi moves 4 of them from A to warehouse B (Wati's too): A processes and ships it, B counts the 4 in — all today;
-//   · DEWI reads it on Analytic: Restock by warehouse (A: 10 accepted, Rp 100.000, 1 broken, 1 missing); Transfer and
-//     Ready stock by warehouse (A sent 4 / Rp 40.000, B received 4 / Rp 40.000, nothing on the road; on hand A 6, B 4 —
-//     the headline 10 and Rp 100.000, the last day's stock);
+//   · DEWI reads it on Analytic: Restock by warehouse (A: 10 accepted, Rp 100.000, 1 broken, 1 missing); Warehouse
+//     Transfer and Ready stock by warehouse (out under A: created 4 / Rp 40.000 and accepted 4 / Rp 40.000, a transaction
+//     each; in under B: created 4 / Rp 40.000 and accepted 4 / Rp 40.000, a transaction each, nothing missing or broken;
+//     no in-transit field any more — it is Assets ▸ Ongoing Stock; on hand A 6, B 4 — the headline 10 and Rp 100.000,
+//     the last day's stock);
 //   · WATI, a warehouse member, opens Dewi's link ranking Restock by value: it opens on units, with no value tile, column
 //     or cell — and her Ready stock shows its value (A's 6 units, Rp 60.000).
 //
@@ -206,14 +208,29 @@ test("Dewi reads Transfer and Ready stock by warehouse: A sent 4, B received 4; 
   const a = (field: string) => page.getByTestId(`analytic-cell-${state.whA}-${field}`);
   const b = (field: string) => page.getByTestId(`analytic-cell-${state.whB}-${field}`);
 
-  // Each side on its own day: A sent at the create, B received at the accept — both today; nothing left on the road.
+  // Each side on its own day (warehouse-transfer-is-the-owners-sixteen-fields): OUT under the sender A — created at the
+  // create (sent_*), accepted at the accept; IN under the receiver B — created at the create, accepted at the accept
+  // (received_*), the door's missing and broken under B too. All today, one transaction each.
   await expect(a("sent_count")).toHaveText("4");
   await expect(a("sent_value")).toHaveText(rp(40_000));
+  await expect(a("sent_transaction_count")).toHaveText("1");
+  await expect(a("out_accepted_count")).toHaveText("4");
+  await expect(a("out_accepted_value")).toHaveText(rp(40_000));
+  await expect(a("out_accepted_transaction_count")).toHaveText("1");
+  await expect(a("in_created_count")).toHaveText("0");
   await expect(a("received_count")).toHaveText("0");
+  await expect(b("in_created_count")).toHaveText("4");
+  await expect(b("in_created_value")).toHaveText(rp(40_000));
+  await expect(b("in_created_transaction_count")).toHaveText("1");
   await expect(b("received_count")).toHaveText("4");
   await expect(b("received_value")).toHaveText(rp(40_000));
+  await expect(b("received_transaction_count")).toHaveText("1");
+  await expect(b("missing_count")).toHaveText("0");
+  await expect(b("broken_count")).toHaveText("0");
   await expect(b("sent_count")).toHaveText("0");
-  await expect(page.getByTestId("analytic-headline-in_transit_count-value")).toHaveText("0");
+  await expect(b("out_accepted_count")).toHaveText("0");
+  // In transit left the metric (it is Assets ▸ Ongoing Stock now): no tile for it.
+  await expect(page.getByTestId("analytic-headline-in_transit_count-value")).toHaveCount(0);
 
   // Ready stock: what each shelf holds at the end of today; the headline is that day's whole stock.
   await expect(a("on_hand_count")).toHaveText("6");

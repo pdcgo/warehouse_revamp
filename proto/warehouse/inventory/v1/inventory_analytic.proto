@@ -29,6 +29,13 @@ service InventoryAnalyticService {
   rpc MetricData(MetricDataRequest) returns (MetricDataResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // A selling team's own goods ON A WAREHOUSE TRANSFER at the END of a Jakarta day — the financial report's Persediaan
+  // beside the ready stock (#450), read here since in transit left the Transfer metric
+  // (warehouse-transfer-is-the-owners-sixteen-fields).
+  rpc WarehouseTransferInTransitAsOf(WarehouseTransferInTransitAsOfRequest) returns (WarehouseTransferInTransitAsOfResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // LOST STOCK — the units lost in a warehouse's custody and their value at the batch's price. GROSS: a Found claim never
@@ -92,14 +99,17 @@ message InventoryLostMetricByDay {
 // transactions (the-restock-metric-is-the-owners-fourteen-fields) ONCE in each row a restock touches, so by product or
 // supplier the rows' transaction counts need not add up to the headline (as Ongoing stock's). Return Stock is grouped
 // by team, shop, user, product or warehouse — no supplier (return-stock-is-the-owners-fourteen-fields) — and counts its
-// transactions the same way.
+// transactions the same way; so does Warehouse Transfer, grouped by team, product or warehouse — no supplier
+// (warehouse-transfer-is-the-owners-sixteen-fields).
 //
 // Read from inventory's own reports, written in each stock change's own transaction (never behind): the day's net change
 // of every stock writer per key and change type (`inventory_stock_daily_changes`) and the door's broken / missing of a
 // restock or a return accept — plus a restock's created, cancelled, the door's amounts and the COD, written by its
 // create, edit, cancel and accept (`inventory_door_daily_reports`), and its transactions, one mark per restock and key
 // (`inventory_metric_transactions`). Return Stock reads its own report, one row per return and key
-// (`inventory_return_reports`), written by the accept and by selling's events. Who reads: the warehouse its own side,
+// (`inventory_return_reports`), written by the accept and by selling's events; Warehouse Transfer its own, one row per
+// transfer and key (`inventory_transfer_reports`), written by the create, the cancel, the accept and a received-count
+// correction. Who reads: the warehouse its own side,
 // the seller owning the goods, the root team every team's, any other team nothing. A WAREHOUSE reads units only on
 // Restock and Return Stock (and the COD it paid) and Transfer — their value fields come back UNSET
 // (a-warehouse-sees-no-seller-money) — and Ready
@@ -237,10 +247,23 @@ message InventoryRestockMetricByDay {
   map<string, InventoryRestockMetric> items = 1;
 }
 
-// TRANSFER — each side on its own day (a-transfer-counts-each-side-on-its-own-day): SENT under the sending warehouse on
-// the create day, a cancel taking it back on the cancel day; RECEIVED (the good units) under the receiving warehouse on
-// the accept day; IN TRANSIT a position under the receiving warehouse, every day from the create to the day before the
-// accept (or the cancel). The warehouse filter therefore matches either side, and by warehouse each shows its own.
+// WAREHOUSE TRANSFER — `metrics/inventory/transfer`, Analitik's Warehouse Transfer, the owner's sixteen fields in his
+// order (warehouse-transfer-is-the-owners-sixteen-fields; each side on its own day,
+// a-transfer-counts-each-side-on-its-own-day):
+//   OUT CREATED   under the SENDING warehouse, the create day — the units the out-leg took and the price they left with;
+//   IN CREATED    the same, under the RECEIVING warehouse;
+//   OUT ACCEPTED  under the sender, the accept day — the good units the receiver accepted;
+//   IN ACCEPTED   the same, under the receiver;
+//   MISSING / BROKEN  under the receiver, the accept day — the door's rows, priced at the price the units left with.
+// A CANCEL takes created back on the cancel day — count, amount and transaction −1, both sides (his A: no cancel
+// fields), so a cancelled transfer nets to zero. A transfer set LOST moves no field; a lost box later accepted counts as
+// accepted. A received-count correction moves accepted (both sides) and missing on its own day, signed
+// (a-received-count-correction-counts-on-its-own-day). Grouped by team, product or time, out equals in — the two only
+// split by warehouse. A TRANSACTION counts once in each row it touches (by product a transfer of two lines counts in
+// both rows). Under the team owning the goods; no supplier (the owner's word for Return Stock, applied here). A
+// warehouse reads the counts and the transactions, never an amount. Proto names are kept where the figure existed
+// (sent_* = out created, received_* = in accepted), so a saved sort keeps working; in transit left for Assets ▸ Ongoing
+// Stock.
 message InventoryTransferMetric {
   option (warehouse.analytic_base.v1.metric) = {
     metric_id: "metrics/inventory/transfer"
@@ -248,8 +271,7 @@ message InventoryTransferMetric {
       FILTER_TYPE_DATE_RANGE,
       FILTER_TYPE_TEAM,
       FILTER_TYPE_WAREHOUSE,
-      FILTER_TYPE_PRODUCT,
-      FILTER_TYPE_SUPPLIER
+      FILTER_TYPE_PRODUCT
     ]
     required_filters: [FILTER_TYPE_DATE_RANGE]
     supported_group_by: [
@@ -259,45 +281,120 @@ message InventoryTransferMetric {
       GROUP_TYPE_MONTHLY,
       GROUP_TYPE_YEARLY,
       GROUP_TYPE_PRODUCT,
-      GROUP_TYPE_SUPPLIER,
       GROUP_TYPE_TEAM,
       GROUP_TYPE_WAREHOUSE
     ]
   };
 
-  // Units sent.
+  // In transit left the metric for Assets ▸ Ongoing Stock (warehouse-transfer-is-the-owners-sixteen-fields).
+  reserved 5, 6;
+  reserved "in_transit_count", "in_transit_value";
+
+  // TRANSFER OUT CREATED count — units the transfer takes out of the sender (its proto name kept): + on the
+  // create day, − on the cancel day.
   int64 sent_count = 1 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units at the price the out-leg took them at, rupiah. Unset for a warehouse.
+
+  // TRANSFER OUT CREATED amount — those units at the price they left with (the out-leg's batch prices),
+  // rupiah, signed like the units. Unset for a warehouse.
   optional double sent_value = 2 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Good units received onto the racks.
+
+  // TRANSFER OUT CREATED transaction — transfers created: +1 on the create day, −1 on the cancel day.
+  int64 sent_transaction_count = 7 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // TRANSFER IN CREATED count — the same units under the RECEIVING warehouse: + on the create day, − on the
+  // cancel day.
+  int64 in_created_count = 8 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // TRANSFER IN CREATED amount — those units at the price they left with, rupiah. Unset for a warehouse.
+  optional double in_created_value = 9 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+
+  // TRANSFER IN CREATED transaction — +1 on the create day, −1 on the cancel day, under the receiver.
+  int64 in_created_transaction_count = 10 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // TRANSFER OUT ACCEPTED count — the good units the receiver accepted, under the SENDING warehouse, on the
+  // accept day (a received-count correction moves it on its own day, signed).
+  int64 out_accepted_count = 11 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // TRANSFER OUT ACCEPTED amount — those units at the price they left with, rupiah. Unset for a warehouse.
+  optional double out_accepted_value = 12 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+
+  // TRANSFER OUT ACCEPTED transaction — transfers accepted: +1 on the accept day, under the sender.
+  int64 out_accepted_transaction_count = 13 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // TRANSFER IN ACCEPTED count — the good units accepted onto the receiver's racks (its proto name kept), on
+  // the accept day; a received-count correction moves it on its own day, signed.
   int64 received_count = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units at their batch's price, rupiah. Unset for a warehouse.
+
+  // TRANSFER IN ACCEPTED amount — those units at their batches' price (the price they left with), rupiah.
+  // Unset for a warehouse.
   optional double received_value = 4 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Units on the road at the period's edge — a units position.
-  int64 in_transit_count = 5 [
+
+  // TRANSFER IN ACCEPTED transaction — +1 on the accept day, under the receiver.
+  int64 received_transaction_count = 14 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
-    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY_POSITION
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units' value at the edge — a position, rupiah. Unset for a warehouse.
-  optional double in_transit_value = 6 [
+
+  // MISSING count — units sent but not in the box, under the receiver on the accept day (the door's
+  // warehouse_transfer_problem_items rows); a received-count correction moves it on its own day, signed.
+  int64 missing_count = 15 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
-    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_POSITION
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // MISSING amount — those units at the price they left with, as sent, rupiah. Unset for a warehouse.
+  optional double missing_value = 16 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+
+  // BROKEN count — units in the box but unusable, under the receiver on the accept day.
+  int64 broken_count = 17 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+
+  // BROKEN amount — those units at the price they left with, as sent, rupiah. Unset for a warehouse.
+  optional double broken_value = 18 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
 }
 
-// Keyed by product, supplier (0 = a batch naming none), seller team or warehouse id.
+// Keyed by product, seller team or warehouse id.
 message InventoryTransferMetricByID {
   map<uint64, InventoryTransferMetric> items = 1;
 }
@@ -654,4 +751,44 @@ message MetricDataResponse {
   repeated MetricData metric_datas = 1;
   // The read's own time: every report is written in its stock change's own transaction, so nothing lags.
   int64 as_of_unix = 2;
+}
+
+// THE TEAM'S GOODS ON A TRANSFER AT A DAY'S END — what the Transfer metric's in transit read before the owner's sixteen
+// fields (the-transfer-is-where-goods-in-transit-are): every transfer of the team's OWN goods whose out-leg left on or
+// before the day and that was neither accepted nor cancelled by its end — a box set LOST stays on the road (its units are
+// still the transfer's) until it turns up and is accepted — its units and their value at the price they left with. Read
+// live from the transfers and their out-legs, never from a report: no lag. A day still to come reads today.
+//
+// The team's OWN transfers (`warehouse_transfers.team_id`): a warehouse owns none, so never the seller money of the
+// transfers it carries (a-warehouse-sees-no-seller-money). Not paginated: two numbers.
+message WarehouseTransferInTransitAsOfRequest {
+  // MetricData's readers (every-member-reads-every-metric-of-their-team).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team whose goods these are, and the SCOPE — never another team's.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE DAY, YYYY-MM-DD, a Jakarta day (a-day-is-a-jakarta-date-string): the goods on the road at its END.
+  string day = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message WarehouseTransferInTransitAsOfResponse {
+  // Units on the road at the day's end.
+  int64 in_transit_count = 1;
+  // Those units at the price they left with, rupiah — the exact double (the-backend-never-rounds-money).
+  double in_transit_value = 2;
 }

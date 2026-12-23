@@ -18,9 +18,9 @@ import (
 // its reader rule, its filters, its group, its key-0 rule and its SQL. Everything else — the request checks, the sort,
 // the page, the zero-fill and the answer — is generated (the-answer-side-is-generated-too, the-sort-is-generated-whole).
 //
-// Lost stock reads `inventory_lost_daily_reports` (lost_metric_shared.go); Restock, Transfer and Ready stock read the
-// stock reports, each its own SQL (inventory_metric_restock.go, _transfer.go, _ready.go); Return Stock its own report,
-// one row per return and key (inventory_metric_return.go); Ongoing stock reads the restocks, transfers and returns on
+// Lost stock reads `inventory_lost_daily_reports` (lost_metric_shared.go); Restock and Ready stock read the stock
+// reports, each its own SQL (inventory_metric_restock.go, _ready.go); Return Stock and Warehouse Transfer each their own
+// report, one row per return or transfer and key (inventory_metric_return.go, _transfer.go); Ongoing stock reads the restocks, transfers and returns on
 // the way (inventory_metric_ongoing.go).
 
 // inventoryMetricQueries makes the queries of one request. Nothing is looked up before the read: the reader is the

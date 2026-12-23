@@ -206,9 +206,10 @@ func imCount(t *testing.T, then string, got, want int64) {
 // ═════ transfer and returned stock ════════════════════════════════════════════════════════════════════════════════
 
 // 3 — selling:all want to see statistics (group daily, transfer; 5 units sent · 3 received · 2 in transit), call
-// MetricData → sent 5, received 3, in transit 2. Today Selling 1 sends 3 units of its own from Warehouse 1 (A) to B,
-// which accepts all 3, and 2 more that are still on the road.
-func TestInventoryMetricAcceptance_3_TransferSentReceivedInTransit(t *testing.T) {
+// MetricData → transfer out created 5, transfer in accepted 3 (reworded with warehouse-transfer-is-the-owners-sixteen-
+// fields: in transit left for Ongoing Stock). Today Selling 1 sends 3 units of its own from Warehouse 1 (A) to B, which
+// accepts all 3, and 2 more that are still on the road.
+func TestInventoryMetricAcceptance_3_TransferOutCreatedInAccepted(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		f := wtStocked(t)
 
@@ -225,9 +226,224 @@ func TestInventoryMetricAcceptance_3_TransferSentReceivedInTransit(t *testing.T)
 
 		row := imServe(t, f.svc, otMelati, wtA, role).today(t, transferMetricID).GetTransferByDay().GetItems()[dayOf(0)]
 
-		imCount(t, "sent 5", row.GetSentCount(), 5)
-		imCount(t, "received 3", row.GetReceivedCount(), 3)
-		imCount(t, "in transit 2", row.GetInTransitCount(), 2)
+		imCount(t, "transfer out created 5", row.GetSentCount(), 5)
+		imCount(t, "transfer in accepted 3", row.GetReceivedCount(), 3)
+	})
+}
+
+// ═════ warehouse transfer — the owner's sixteen fields (35–41) ═══════════════════════════════════════════════════════
+
+// imTransferStocked is the transfer fixture's two warehouses with the seed's Product 1: Selling 1 (Melati) holds 10 at
+// Rp 10.000 a unit on Rak A in Warehouse 1 (A, Gudang 5); Warehouse 2 is B (Gudang 6), its Rak B1 empty.
+func imTransferStocked(t *testing.T) *wtFixture {
+	t.Helper()
+
+	facts := wtFacts()
+	facts[imProduct1.id] = inventory_v1.ProductFact{TeamID: otMelati, ProductCode: "P-001", Name: imProduct1.name}
+
+	f := &wtFixture{sent: &sentEvents{}}
+	f.db = san_testdb.DB(t)
+	f.svc = inventory_v1.NewService(f.db, nil, nil, nil, f.sent.send, facts, nil, nil, nil, nil)
+
+	f.rakA = newRack(t, f.svc, wtA, "rak-a")
+	f.rakB1 = newRack(t, f.svc, wtB, "rak-b1")
+
+	otRestock(t, f.svc, otMelati, imProduct1.id, 10, 100_000, []*inventoryv1.RestockPlacement{{PlacementId: f.rakA, Quantity: 10}})
+
+	return f
+}
+
+// imTransferOn creates a transfer of `count` Product 1 from Warehouse 1 to Warehouse 2, `daysBack` days ago.
+func imTransferOn(t *testing.T, f *wtFixture, daysBack int, count int64) *inventoryv1.WarehouseTransfer {
+	t.Helper()
+
+	res, err := f.svc.WarehouseTransferCreate(on(ctxUser(wtSeller), daysBack), connect.NewRequest(&inventoryv1.WarehouseTransferCreateRequest{
+		TeamId: otMelati, FromWarehouseId: wtA, ToWarehouseId: wtB, Lines: []*inventoryv1.WarehouseTransferLine{wtLine(imProduct1.id, count)},
+	}))
+	if err != nil {
+		t.Fatalf("create %d days ago: %v", daysBack, err)
+	}
+
+	return res.Msg.GetTransfer()
+}
+
+// imAcceptToday ships the transfer and accepts it at Warehouse 2 today: `arrived` in the box, `broken` of them broken.
+func imAcceptToday(t *testing.T, f *wtFixture, tr *inventoryv1.WarehouseTransfer, arrived, broken int64) {
+	t.Helper()
+
+	f.ship(t, tr.GetId())
+
+	_, err := f.accept(tr.GetId(), 0, "", counted(itemOf(t, tr, imProduct1.id), arrived, broken, f.rakB1))
+	if err != nil {
+		t.Fatalf("Warehouse 2 accepts: %v", err)
+	}
+}
+
+// imLastMonday is how many days ago the Monday before today was — never today itself.
+func imLastMonday() int {
+	back := (int(daysAgo(0).Weekday()) + 6) % 7
+	if back == 0 {
+		back = 7
+	}
+
+	return back
+}
+
+// imByWarehouse is today's Warehouse Transfer by warehouse, Warehouse 1 and Warehouse 2, as the reader reads it.
+func imByWarehouse(t *testing.T, r *imReader) map[uint64]*inventoryv1.InventoryTransferMetric {
+	t.Helper()
+
+	return r.read(t, transferMetricID, analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE, ids(wtA, wtB),
+		windowOf(dayOf(3), dayOf(0))).GetTransferById().GetItems()
+}
+
+// 35 — selling:all (group warehouse, warehouse transfer; 5 Product 1 from Warehouse 1 to Warehouse 2, created today,
+// Rp 10.000 a unit), call MetricData → Warehouse 1 row: transfer out created count 5, amount Rp 50.000, transaction 1 ·
+// Warehouse 2 row: transfer in created count 5, amount Rp 50.000, transaction 1.
+func TestInventoryMetricAcceptance_35_TransferCreatedOnBothSides(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		imTransferOn(t, f, 0, 5)
+
+		rows := imByWarehouse(t, imServe(t, f.svc, otMelati, wtA, role))
+
+		imCount(t, "Warehouse 1 row: transfer out created count 5", rows[wtA].GetSentCount(), 5)
+		imMoney(t, "Warehouse 1 row: transfer out created amount Rp 50.000", rows[wtA].SentValue, 50_000)
+		imCount(t, "Warehouse 1 row: transfer out created transaction 1", rows[wtA].GetSentTransactionCount(), 1)
+
+		imCount(t, "Warehouse 2 row: transfer in created count 5", rows[wtB].GetInCreatedCount(), 5)
+		imMoney(t, "Warehouse 2 row: transfer in created amount Rp 50.000", rows[wtB].InCreatedValue, 50_000)
+		imCount(t, "Warehouse 2 row: transfer in created transaction 1", rows[wtB].GetInCreatedTransactionCount(), 1)
+	})
+}
+
+// 36 — selling:all (group warehouse, warehouse transfer; 5 Product 1 from Warehouse 1 to Warehouse 2, accepted at
+// Warehouse 2 today, 4 good, 1 broken, Rp 10.000 a unit), call MetricData → Warehouse 2 row: transfer in accepted count
+// 4, amount Rp 40.000, transaction 1 · Warehouse 1 row: transfer out accepted count 4, amount Rp 40.000, transaction 1 ·
+// Warehouse 2 row: broken count 1, broken amount Rp 10.000.
+func TestInventoryMetricAcceptance_36_TransferAcceptedOnBothSidesBrokenAtTheReceiver(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		imAcceptToday(t, f, imTransferOn(t, f, 0, 5), 5, 1)
+
+		rows := imByWarehouse(t, imServe(t, f.svc, otMelati, wtA, role))
+
+		imCount(t, "Warehouse 2 row: transfer in accepted count 4", rows[wtB].GetReceivedCount(), 4)
+		imMoney(t, "Warehouse 2 row: transfer in accepted amount Rp 40.000", rows[wtB].ReceivedValue, 40_000)
+		imCount(t, "Warehouse 2 row: transfer in accepted transaction 1", rows[wtB].GetReceivedTransactionCount(), 1)
+
+		imCount(t, "Warehouse 1 row: transfer out accepted count 4", rows[wtA].GetOutAcceptedCount(), 4)
+		imMoney(t, "Warehouse 1 row: transfer out accepted amount Rp 40.000", rows[wtA].OutAcceptedValue, 40_000)
+		imCount(t, "Warehouse 1 row: transfer out accepted transaction 1", rows[wtA].GetOutAcceptedTransactionCount(), 1)
+
+		imCount(t, "Warehouse 2 row: broken count 1", rows[wtB].GetBrokenCount(), 1)
+		imMoney(t, "Warehouse 2 row: broken amount Rp 10.000", rows[wtB].BrokenValue, 10_000)
+
+		// The door is the receiver's alone.
+		imCount(t, "Warehouse 1 row: no broken", rows[wtA].GetBrokenCount(), 0)
+	})
+}
+
+// 37 — selling:all (group daily, warehouse transfer; 5 Product 1 accepted today, 1 missing, Rp 10.000 a unit), call
+// MetricData → missing count 1, missing amount Rp 10.000.
+func TestInventoryMetricAcceptance_37_TransferMissingOnTheAcceptDay(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		imAcceptToday(t, f, imTransferOn(t, f, 0, 5), 4, 0)
+
+		row := imServe(t, f.svc, otMelati, wtA, role).today(t, transferMetricID).GetTransferByDay().GetItems()[dayOf(0)]
+
+		imCount(t, "missing count 1", row.GetMissingCount(), 1)
+		imMoney(t, "missing amount Rp 10.000", row.MissingValue, 10_000)
+	})
+}
+
+// 38 — selling:all (group daily, warehouse transfer; 5 Product 1 created on Monday, cancelled today), call MetricData →
+// today's transfer out created count −5, transaction −1 · today's transfer in created count −5, transaction −1 (the
+// owner's A: a cancel takes created back on its day).
+func TestInventoryMetricAcceptance_38_TransferCancelTakesCreatedBack(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		tr := imTransferOn(t, f, imLastMonday(), 5)
+
+		_, err := f.svc.WarehouseTransferCancel(ctxUser(wtSeller), connect.NewRequest(&inventoryv1.WarehouseTransferCancelRequest{
+			TeamId: otMelati, TransferId: tr.GetId(),
+		}))
+		if err != nil {
+			t.Fatalf("cancel today: %v", err)
+		}
+
+		row := imServe(t, f.svc, otMelati, wtA, role).today(t, transferMetricID).GetTransferByDay().GetItems()[dayOf(0)]
+
+		imCount(t, "today's transfer out created count −5", row.GetSentCount(), -5)
+		imCount(t, "today's transfer out created transaction −1", row.GetSentTransactionCount(), -1)
+		imCount(t, "today's transfer in created count −5", row.GetInCreatedCount(), -5)
+		imCount(t, "today's transfer in created transaction −1", row.GetInCreatedTransactionCount(), -1)
+	})
+}
+
+// 39 — selling:all (group daily, warehouse transfer; 5 Product 1 created today), call MetricData → transfer out created
+// count 5, equal to transfer in created count 5.
+func TestInventoryMetricAcceptance_39_TransferOutCreatedEqualsInCreated(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		imTransferOn(t, f, 0, 5)
+
+		row := imServe(t, f.svc, otMelati, wtA, role).today(t, transferMetricID).GetTransferByDay().GetItems()[dayOf(0)]
+
+		imCount(t, "transfer out created count 5", row.GetSentCount(), 5)
+		imCount(t, "equal to transfer in created count 5", row.GetInCreatedCount(), row.GetSentCount())
+	})
+}
+
+// 40 — selling:all (group daily, warehouse transfer; 5 Product 1 created on Monday, marked lost today), call MetricData
+// → no field moves today (a lost transfer is in no field).
+func TestInventoryMetricAcceptance_40_TransferLostMovesNoField(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		tr := imTransferOn(t, f, imLastMonday(), 5)
+		f.ship(t, tr.GetId())
+
+		_, err := markTransferLost(f, otMelati, tr.GetId())
+		if err != nil {
+			t.Fatalf("mark lost today: %v", err)
+		}
+
+		row := imServe(t, f.svc, otMelati, wtA, role).today(t, transferMetricID).GetTransferByDay().GetItems()[dayOf(0)]
+
+		if got := transferGot(row); got != (transferWant{}) {
+			t.Errorf("no field moves today: %+v", got)
+		}
+	})
+}
+
+// 41 — warehouse:all (group warehouse, warehouse transfer; 5 Product 1 from Warehouse 1 to Warehouse 2, created and
+// accepted today), call MetricData → counts and transactions given · no amount given. Each warehouse reads its own side.
+func TestInventoryMetricAcceptance_41_AWarehouseReadsCountsAndTransactions(t *testing.T) {
+	imEachRole(t, imWarehouseAll, func(t *testing.T, role role_basev1.Role) {
+		f := imTransferStocked(t)
+		imAcceptToday(t, f, imTransferOn(t, f, 0, 5), 5, 0)
+
+		sender := imByWarehouse(t, imServe(t, f.svc, otMelati, wtA, role))[wtA]
+
+		imCount(t, "Warehouse 1: transfer out created count given", sender.GetSentCount(), 5)
+		imCount(t, "Warehouse 1: transfer out created transaction given", sender.GetSentTransactionCount(), 1)
+		imCount(t, "Warehouse 1: transfer out accepted count given", sender.GetOutAcceptedCount(), 5)
+		imCount(t, "Warehouse 1: transfer out accepted transaction given", sender.GetOutAcceptedTransactionCount(), 1)
+
+		receiver := imByWarehouse(t, imServe(t, f.svc, otMelati, wtB, role))[wtB]
+
+		imCount(t, "Warehouse 2: transfer in created count given", receiver.GetInCreatedCount(), 5)
+		imCount(t, "Warehouse 2: transfer in created transaction given", receiver.GetInCreatedTransactionCount(), 1)
+		imCount(t, "Warehouse 2: transfer in accepted count given", receiver.GetReceivedCount(), 5)
+		imCount(t, "Warehouse 2: transfer in accepted transaction given", receiver.GetReceivedTransactionCount(), 1)
+
+		for name, row := range map[string]*inventoryv1.InventoryTransferMetric{"Warehouse 1": sender, "Warehouse 2": receiver} {
+			if row.SentValue != nil || row.InCreatedValue != nil || row.OutAcceptedValue != nil || row.ReceivedValue != nil ||
+				row.MissingValue != nil || row.BrokenValue != nil {
+				t.Errorf("%s: no amount given — %+v", name, row)
+			}
+		}
 	})
 }
 

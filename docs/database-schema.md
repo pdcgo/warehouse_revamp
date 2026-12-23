@@ -2253,7 +2253,8 @@ erDiagram
   `warehouse_id = T OR team_id = T` condition, a BitmapOr of the two; the type rides last so a movement's read is judged
   in the index. The door table has `(warehouse_id, day)` and `(team_id, day)`.
 - **In transit** has no table: it is read live from `warehouse_transfers` and the out-leg's `batch_logs` rows (created
-  on or before the edge, accepted or cancelled after it).
+  on or before the edge, accepted or cancelled after it) — since #524 by the Neraca alone (`WarehouseTransferInTransitAsOf`);
+  Warehouse Transfer reads its own report ([`00074`](#warehouse-transfers-sixteen-fields--the-transfers-own-report-00074)).
 - Logical links only (no FK): the reports are derived.
 
 ### Restock tags (`00055`)
@@ -2876,6 +2877,66 @@ erDiagram
   its writes folded. Returns marked before `00071` have no row, so no created or cancel (no backfill). Door rows written
   before `00073` carry their own product as `return_product_id`.
 - **Down** drops the report, the new columns and the index; the re-filled `lost_at` goes with its column.
+
+### Warehouse Transfer's sixteen fields — the transfer's own report (`00074`)
+
+Built 2026-12-23, backlog #524 —
+[warehouse-transfer-is-the-owners-sixteen-fields](business/analytic/rpc_provide_decision.md#warehouse-transfer-is-the-owners-sixteen-fields).
+Analytic's Warehouse Transfer becomes the owner's sixteen fields: transfer out created · transfer in created · transfer
+out accepted · transfer in accepted, each a count, an amount and a transaction, then missing and broken, a count and an
+amount each — by team, product, warehouse and time; no supplier, no in transit (Assets ▸ Ongoing Stock). It no longer
+reads the transfer rows of `inventory_stock_daily_changes` (they stay: Ready stock reads them) — it reads one report of
+its own.
+
+```mermaid
+erDiagram
+    inventory_transfer_reports {
+        date        day                PK "the act's Jakarta day - its stock transaction's clock"
+        bigint      transfer_id        PK "the transfer - every writer holds its row lock"
+        bigint      warehouse_id       PK "the SENDING warehouse for out, the RECEIVING one for in, missing and broken"
+        bigint      product_id         PK "the line's product"
+        bigint      team_id            "the team owning the goods - the transfer's"
+        bigint      out_created_count  "the create day - the units the out-leg took, a cancel's reversal negative on its day"
+        double      out_created_value  "at the price they left with - the out-leg's batch rows"
+        bigint      in_created_count   "the same under the receiver"
+        double      in_created_value
+        bigint      out_accepted_count "the accept day - the good units the receiver minted, a correction signed on its day"
+        double      out_accepted_value "at their batches' price - the price they left with"
+        bigint      in_accepted_count  "the same under the receiver"
+        double      in_accepted_value
+        bigint      missing_count      "the accept day - the door's rows, a correction against accepted on its day"
+        double      missing_value
+        bigint      broken_count       "the accept day - the door's rows"
+        double      broken_value
+        bigint      out_created        "the mark - 1 on the create day's rows, -1 on the cancel day's"
+        bigint      in_created         "the same under the receiver"
+        bigint      out_accepted       "1 on the accept day's rows - CHECK 0 or more"
+        bigint      in_accepted        "1 on the accept day's rows - CHECK 0 or more"
+        timestamptz last_updated
+    }
+    warehouse_transfers ||--o{ inventory_transfer_reports : "the create, the cancel, the accept and a correction fold into"
+    batch_logs }o--o{ inventory_transfer_reports : "the out-leg, the in-leg and a correction's rows - units and their price"
+    warehouse_transfer_problem_items }o--o{ inventory_transfer_reports : "the accept's missing and broken"
+```
+
+- **Who writes the report** (`inventory_v1/transfer_metric_fold.go`), each ONE statement in its own stock transaction,
+  after the stock it moved and under the TRANSFER's row lock (the create inserts the row, so nobody sees it before it
+  commits): the create (created, both sides, a mark each), the cancel (the out-leg's reversal takes created back on the
+  cancel day, a −1 mark each), the accept (accepted both sides with a mark each, the door's missing and broken under the
+  receiver), a received-count correction (accepted both sides and missing against it, signed, no mark). Mark lost,
+  process, ship, arrive and an edit write nothing — a lost transfer is in no field (`transfer_metric_race_test.go`).
+- **How the metric counts a transaction**: a transfer's marks in the row are summed and the row counts their SIGN — once
+  in each row it touches; by product a transfer of two lines counts in both rows.
+- **Indexes**: the primary key leads with the day; `(team_id, day)` and `(warehouse_id, day)` for a reader's window, as
+  Return Stock's report.
+- **The re-fold** (revamp is undeployed): the Up rebuilds the report from the transfers, the out-legs' `batch_logs`
+  (the take on its day, a cancel's reversal on its day), the accepts (`accepted_at`, the in-leg's rows, the door's
+  `warehouse_transfer_problem_items`) and the corrections' rows (`warehouse_transfer_count_corrections` → their
+  transaction). `transfer_metric_refold_migration_test.go` proves a book of five transfers (accepted with missing and
+  broken, cancelled, open, corrected twice, lost) re-folds to exactly what its writes folded.
+- **In transit** still has no table: the Neraca's Persediaan reads it live (`WarehouseTransferInTransitAsOf` — the
+  transfers and their out-legs' take rows), as the Transfer metric did.
+- **Down** drops the report.
 
 ---
 

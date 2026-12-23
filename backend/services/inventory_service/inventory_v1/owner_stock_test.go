@@ -7,7 +7,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_perf"
@@ -294,31 +293,38 @@ func statInTransit(t *testing.T, svc *inventory_v1.Service, owner, lens uint64) 
 	return preview.GetInTransitQty(), preview.GetInTransitValue()
 }
 
-// metricInTransit is the Transfer metric's in transit at today's edge — the headline over the last week, or one row of
-// a by-product / by-warehouse read when `id` is set.
-func metricInTransit(
-	t *testing.T,
-	f *wtFixture,
-	group analytic_basev1.GroupType,
-	id uint64,
-	filters ...*analytic_basev1.FilterItem,
-) (int64, float64) {
+// neracaInTransit is Melati's goods on the road at today's end as the Neraca reads them (WarehouseTransferInTransitAsOf —
+// what the Transfer metric's in transit read before the owner's sixteen fields took it out of that metric).
+func neracaInTransit(t *testing.T, f *wtFixture) (int64, float64) {
 	t.Helper()
 
-	if len(filters) == 0 {
-		filters = []*analytic_basev1.FilterItem{lastWeek()}
+	return inTransitAsOf(t, f, otMelati, dayOf(0))
+}
+
+// roadInTransit is the same rule for one product and / or one RECEIVING warehouse (0 = any), straight off the out-legs'
+// take rows — the read the Transfer metric's by-product and by-warehouse rows made before: the products page's lines
+// must keep agreeing with it.
+func roadInTransit(t *testing.T, f *wtFixture, product, warehouse uint64) (int64, float64) {
+	t.Helper()
+
+	var row struct {
+		Units int64
+		Value float64
 	}
 
-	if group == analytic_basev1.GroupType_GROUP_TYPE_SUMMARY {
-		got := mustRead(t, f.svc, transferSeller, otMelati, transferMetricID, group, nil, filters...).GetTransferSummary()
-
-		return got.GetInTransitCount(), got.GetInTransitValue()
+	err := f.db.Raw(`
+SELECT COALESCE(SUM(-l.change_count), 0)::bigint AS units, COALESCE(SUM(-l.change_valuation), 0)::float8 AS value
+FROM warehouse_transfers t
+JOIN batch_logs l ON l.transaction_id = t.outbound_transaction_id AND l.change_count < 0
+JOIN batches b ON b.id = l.batch_id
+WHERE t.team_id = ? AND t.accepted_at IS NULL AND t.cancelled_at IS NULL
+  AND (? = 0 OR b.product_id = ?) AND (? = 0 OR t.to_warehouse_id = ?)`,
+		otMelati, product, product, warehouse, warehouse).Scan(&row).Error
+	if err != nil {
+		t.Fatalf("the road: %v", err)
 	}
 
-	got := mustRead(t, f.svc, transferSeller, otMelati, transferMetricID, group, ids(id), filters...).
-		GetTransferById().GetItems()[id]
-
-	return got.GetInTransitCount(), got.GetInTransitValue()
+	return row.Units, row.Value
 }
 
 func wantInTransit(t *testing.T, what string, qty int64, value float64, wantQty int64, wantValue float64) {
@@ -341,7 +347,7 @@ func (f *wtFixture) arrive(t *testing.T, id uint64) {
 }
 
 // Each status on its own: one transfer of Kaos Hitam 3 (2 × 10.000 + 1 × 12.000 = 32.000) taken to it, then the list
-// row, the stat and the Transfer metric read the same in transit — and ready never carries it (in neither book).
+// row, the stat and the Neraca's in transit read the same — and ready never carries it (in neither book).
 func TestOwnerStockInTransit_EachStatusCountsOrNot(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -409,8 +415,8 @@ func TestOwnerStockInTransit_EachStatusCountsOrNot(t *testing.T) {
 			qty, value = statInTransit(t, f.svc, otMelati, 0)
 			wantInTransit(t, "the stat", qty, value, wantQty, wantValue)
 
-			qty, value = metricInTransit(t, f, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, 0)
-			wantInTransit(t, "the Transfer metric", qty, value, wantQty, wantValue)
+			qty, value = neracaInTransit(t, f)
+			wantInTransit(t, "the Neraca's in transit", qty, value, wantQty, wantValue)
 
 			row := ownerStock(t, f.svc, otMelati, 0, []uint64{wtKaosHitam})[wtKaosHitam]
 			if row.GetReadyQty() != c.ready {
@@ -420,7 +426,7 @@ func TestOwnerStockInTransit_EachStatusCountsOrNot(t *testing.T) {
 	}
 }
 
-// The warehouse lens reads a transfer under its RECEIVING warehouse only (the Transfer metric's rule): B sees what is on
+// The warehouse lens reads a transfer under its RECEIVING warehouse only (Ongoing Stock's rule): B sees what is on
 // the road to it; A, whose book already shows the units gone, sees none; another building sees none.
 func TestOwnerStockInTransit_CountsUnderTheReceiver(t *testing.T) {
 	f := wtStocked(t)
@@ -536,10 +542,10 @@ func TestOwnerStockByIds_InTransitIsOneStatementPerPage(t *testing.T) {
 	}
 }
 
-// The list row, the stat and the Transfer metric's in transit for the same day agree — in total, per product, and per
-// warehouse under the receiver — over every kind of transfer at once: the metric's own book (one accepted with a unit
+// The list row, the stat and the Neraca's in transit (WarehouseTransferInTransitAsOf, and its rule per product and per
+// receiving warehouse) for the same day agree — over every kind of transfer at once: the metric's own book (one accepted with a unit
 // missing, one cancelled, one created today) plus one lost, one arrived, and one on its way back from B to A.
-func TestOwnerStockInTransit_AgreesWithTheTransferMetric(t *testing.T) {
+func TestOwnerStockInTransit_AgreesWithTheNeracasInTransit(t *testing.T) {
 	f := transferBook(t)
 
 	lost := f.create(t, wtLine(wtKaosHitam, 1))
@@ -562,44 +568,44 @@ func TestOwnerStockInTransit_AgreesWithTheTransferMetric(t *testing.T) {
 		t.Fatalf("B → A: %v", err)
 	}
 
-	summary := analytic_basev1.GroupType_GROUP_TYPE_SUMMARY
-	byProduct := analytic_basev1.GroupType_GROUP_TYPE_PRODUCT
-	byWarehouse := analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE
-
 	// Every warehouse: T3 + lost + back (Kaos Hitam 3), arrived (Kaos Polos 2).
-	mQty, mValue := metricInTransit(t, f, summary, 0)
+	mQty, mValue := neracaInTransit(t, f)
 	if mQty != 5 {
-		t.Fatalf("the metric's in transit = %d, want 5 — the fixture moved", mQty)
+		t.Fatalf("the Neraca's in transit = %d, want 5 — the fixture moved", mQty)
+	}
+
+	if rQty, rValue := roadInTransit(t, f, 0, 0); rQty != mQty || !san_money.Equal(rValue, mValue) {
+		t.Fatalf("the road = %d (Rp %v), the Neraca's %d (Rp %v) — one rule, two reads", rQty, rValue, mQty, mValue)
 	}
 
 	qty, value := statInTransit(t, f.svc, otMelati, 0)
-	wantInTransit(t, "the stat vs the metric", qty, value, mQty, mValue)
+	wantInTransit(t, "the stat vs the Neraca", qty, value, mQty, mValue)
 
 	for _, product := range []uint64{wtKaosHitam, wtKaosPolos} {
-		mQty, mValue = metricInTransit(t, f, byProduct, product)
+		mQty, mValue = roadInTransit(t, f, product, 0)
 		qty, value = inTransitOf(t, f.svc, otMelati, 0, product)
-		wantInTransit(t, "product "+itoa(product)+" vs the metric", qty, value, mQty, mValue)
+		wantInTransit(t, "product "+itoa(product)+" vs the road", qty, value, mQty, mValue)
 	}
 
-	// Under each warehouse: the metric's by-warehouse row and its warehouse filter, against the lens.
+	// Under each warehouse: the road under that receiver, in total and per product, against the lens.
 	for _, c := range []struct {
 		warehouse uint64
 		qty       int64
 	}{{wtA, 1}, {wtB, 4}} {
 		name := "warehouse " + itoa(c.warehouse)
 
-		mQty, mValue = metricInTransit(t, f, byWarehouse, c.warehouse)
+		mQty, mValue = roadInTransit(t, f, 0, c.warehouse)
 		if mQty != c.qty {
-			t.Fatalf("%s: the metric's in transit = %d, want %d", name, mQty, c.qty)
+			t.Fatalf("%s: the road's in transit = %d, want %d", name, mQty, c.qty)
 		}
 
 		qty, value = statInTransit(t, f.svc, otMelati, c.warehouse)
-		wantInTransit(t, name+": the stat vs the metric", qty, value, mQty, mValue)
+		wantInTransit(t, name+": the stat vs the road", qty, value, mQty, mValue)
 
 		for _, product := range []uint64{wtKaosHitam, wtKaosPolos} {
-			mQty, mValue = metricInTransit(t, f, byProduct, product, lastWeek(), warehouseFilter(c.warehouse))
+			mQty, mValue = roadInTransit(t, f, product, c.warehouse)
 			qty, value = inTransitOf(t, f.svc, otMelati, c.warehouse, product)
-			wantInTransit(t, name+": product "+itoa(product)+" vs the metric", qty, value, mQty, mValue)
+			wantInTransit(t, name+": product "+itoa(product)+" vs the road", qty, value, mQty, mValue)
 		}
 	}
 }

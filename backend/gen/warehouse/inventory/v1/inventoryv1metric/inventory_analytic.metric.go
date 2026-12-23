@@ -774,22 +774,42 @@ const InventoryTransferMetricID = "metrics/inventory/transfer"
 type InventoryTransferMetricField string
 
 const (
-	InventoryTransferMetric_SentCount      InventoryTransferMetricField = "sent_count"
-	InventoryTransferMetric_SentValue      InventoryTransferMetricField = "sent_value"
-	InventoryTransferMetric_ReceivedCount  InventoryTransferMetricField = "received_count"
-	InventoryTransferMetric_ReceivedValue  InventoryTransferMetricField = "received_value"
-	InventoryTransferMetric_InTransitCount InventoryTransferMetricField = "in_transit_count"
-	InventoryTransferMetric_InTransitValue InventoryTransferMetricField = "in_transit_value"
+	InventoryTransferMetric_SentCount                   InventoryTransferMetricField = "sent_count"
+	InventoryTransferMetric_SentValue                   InventoryTransferMetricField = "sent_value"
+	InventoryTransferMetric_SentTransactionCount        InventoryTransferMetricField = "sent_transaction_count"
+	InventoryTransferMetric_InCreatedCount              InventoryTransferMetricField = "in_created_count"
+	InventoryTransferMetric_InCreatedValue              InventoryTransferMetricField = "in_created_value"
+	InventoryTransferMetric_InCreatedTransactionCount   InventoryTransferMetricField = "in_created_transaction_count"
+	InventoryTransferMetric_OutAcceptedCount            InventoryTransferMetricField = "out_accepted_count"
+	InventoryTransferMetric_OutAcceptedValue            InventoryTransferMetricField = "out_accepted_value"
+	InventoryTransferMetric_OutAcceptedTransactionCount InventoryTransferMetricField = "out_accepted_transaction_count"
+	InventoryTransferMetric_ReceivedCount               InventoryTransferMetricField = "received_count"
+	InventoryTransferMetric_ReceivedValue               InventoryTransferMetricField = "received_value"
+	InventoryTransferMetric_ReceivedTransactionCount    InventoryTransferMetricField = "received_transaction_count"
+	InventoryTransferMetric_MissingCount                InventoryTransferMetricField = "missing_count"
+	InventoryTransferMetric_MissingValue                InventoryTransferMetricField = "missing_value"
+	InventoryTransferMetric_BrokenCount                 InventoryTransferMetricField = "broken_count"
+	InventoryTransferMetric_BrokenValue                 InventoryTransferMetricField = "broken_value"
 )
 
 // InventoryTransferMetricFields is every number field, in the proto's order — what the query loads when Select is never called.
 var InventoryTransferMetricFields = []InventoryTransferMetricField{
 	InventoryTransferMetric_SentCount,
 	InventoryTransferMetric_SentValue,
+	InventoryTransferMetric_SentTransactionCount,
+	InventoryTransferMetric_InCreatedCount,
+	InventoryTransferMetric_InCreatedValue,
+	InventoryTransferMetric_InCreatedTransactionCount,
+	InventoryTransferMetric_OutAcceptedCount,
+	InventoryTransferMetric_OutAcceptedValue,
+	InventoryTransferMetric_OutAcceptedTransactionCount,
 	InventoryTransferMetric_ReceivedCount,
 	InventoryTransferMetric_ReceivedValue,
-	InventoryTransferMetric_InTransitCount,
-	InventoryTransferMetric_InTransitValue,
+	InventoryTransferMetric_ReceivedTransactionCount,
+	InventoryTransferMetric_MissingCount,
+	InventoryTransferMetric_MissingValue,
+	InventoryTransferMetric_BrokenCount,
+	InventoryTransferMetric_BrokenValue,
 }
 
 // InventoryTransferMetricQueryIface is the service's part of metrics/inventory/transfer: a fresh one per request, from
@@ -805,8 +825,6 @@ type InventoryTransferMetricQueryIface interface {
 	FilterWarehouse(filter *v1.WarehouseFilter)
 	// FilterProduct narrows the figures by FILTER_TYPE_PRODUCT — a dimension, never the reader's scope.
 	FilterProduct(filter *v1.ProductFilter)
-	// FilterSupplier narrows the figures by FILTER_TYPE_SUPPLIER — a dimension, never the reader's scope.
-	FilterSupplier(filter *v1.SupplierFilter)
 	// GroupBySummary reads the headline: one row, no `key` column.
 	GroupBySummary()
 	// GroupByDaily keys the rows by each period's first day: a `key` date column.
@@ -819,8 +837,6 @@ type InventoryTransferMetricQueryIface interface {
 	GroupByYearly()
 	// GroupByProduct keys the rows by GROUP_TYPE_PRODUCT's id: a `key` column.
 	GroupByProduct()
-	// GroupBySupplier keys the rows by GROUP_TYPE_SUPPLIER's id: a `key` column.
-	GroupBySupplier()
 	// GroupByTeam keys the rows by GROUP_TYPE_TEAM's id: a `key` column.
 	GroupByTeam()
 	// GroupByWarehouse keys the rows by GROUP_TYPE_WAREHOUSE's id: a `key` column.
@@ -841,23 +857,43 @@ type InventoryTransferMetricQueryIface interface {
 
 // InventoryTransferMetricRow is one row of the query: each field read from the column named after it.
 type InventoryTransferMetricRow struct {
-	SentCount      int64
-	SentValue      *float64
-	ReceivedCount  int64
-	ReceivedValue  *float64
-	InTransitCount int64
-	InTransitValue *float64
+	SentCount                   int64
+	SentValue                   *float64
+	SentTransactionCount        int64
+	InCreatedCount              int64
+	InCreatedValue              *float64
+	InCreatedTransactionCount   int64
+	OutAcceptedCount            int64
+	OutAcceptedValue            *float64
+	OutAcceptedTransactionCount int64
+	ReceivedCount               int64
+	ReceivedValue               *float64
+	ReceivedTransactionCount    int64
+	MissingCount                int64
+	MissingValue                *float64
+	BrokenCount                 int64
+	BrokenValue                 *float64
 }
 
 // Message copies the row into its message.
 func (r *InventoryTransferMetricRow) Message() *v11.InventoryTransferMetric {
 	return &v11.InventoryTransferMetric{
-		SentCount:      r.SentCount,
-		SentValue:      r.SentValue,
-		ReceivedCount:  r.ReceivedCount,
-		ReceivedValue:  r.ReceivedValue,
-		InTransitCount: r.InTransitCount,
-		InTransitValue: r.InTransitValue,
+		SentCount:                   r.SentCount,
+		SentValue:                   r.SentValue,
+		SentTransactionCount:        r.SentTransactionCount,
+		InCreatedCount:              r.InCreatedCount,
+		InCreatedValue:              r.InCreatedValue,
+		InCreatedTransactionCount:   r.InCreatedTransactionCount,
+		OutAcceptedCount:            r.OutAcceptedCount,
+		OutAcceptedValue:            r.OutAcceptedValue,
+		OutAcceptedTransactionCount: r.OutAcceptedTransactionCount,
+		ReceivedCount:               r.ReceivedCount,
+		ReceivedValue:               r.ReceivedValue,
+		ReceivedTransactionCount:    r.ReceivedTransactionCount,
+		MissingCount:                r.MissingCount,
+		MissingValue:                r.MissingValue,
+		BrokenCount:                 r.BrokenCount,
+		BrokenValue:                 r.BrokenValue,
 	}
 }
 
@@ -868,14 +904,34 @@ func (r *InventoryTransferMetricRow) column(name string) any {
 		return &r.SentCount
 	case InventoryTransferMetric_SentValue:
 		return &r.SentValue
+	case InventoryTransferMetric_SentTransactionCount:
+		return &r.SentTransactionCount
+	case InventoryTransferMetric_InCreatedCount:
+		return &r.InCreatedCount
+	case InventoryTransferMetric_InCreatedValue:
+		return &r.InCreatedValue
+	case InventoryTransferMetric_InCreatedTransactionCount:
+		return &r.InCreatedTransactionCount
+	case InventoryTransferMetric_OutAcceptedCount:
+		return &r.OutAcceptedCount
+	case InventoryTransferMetric_OutAcceptedValue:
+		return &r.OutAcceptedValue
+	case InventoryTransferMetric_OutAcceptedTransactionCount:
+		return &r.OutAcceptedTransactionCount
 	case InventoryTransferMetric_ReceivedCount:
 		return &r.ReceivedCount
 	case InventoryTransferMetric_ReceivedValue:
 		return &r.ReceivedValue
-	case InventoryTransferMetric_InTransitCount:
-		return &r.InTransitCount
-	case InventoryTransferMetric_InTransitValue:
-		return &r.InTransitValue
+	case InventoryTransferMetric_ReceivedTransactionCount:
+		return &r.ReceivedTransactionCount
+	case InventoryTransferMetric_MissingCount:
+		return &r.MissingCount
+	case InventoryTransferMetric_MissingValue:
+		return &r.MissingValue
+	case InventoryTransferMetric_BrokenCount:
+		return &r.BrokenCount
+	case InventoryTransferMetric_BrokenValue:
+		return &r.BrokenValue
 	default:
 		return nil
 	}
@@ -891,10 +947,16 @@ func zeroInventoryTransferMetricRow(fields []InventoryTransferMetricField) func(
 			switch field {
 			case InventoryTransferMetric_SentValue:
 				r.SentValue = new(float64)
+			case InventoryTransferMetric_InCreatedValue:
+				r.InCreatedValue = new(float64)
+			case InventoryTransferMetric_OutAcceptedValue:
+				r.OutAcceptedValue = new(float64)
 			case InventoryTransferMetric_ReceivedValue:
 				r.ReceivedValue = new(float64)
-			case InventoryTransferMetric_InTransitValue:
-				r.InTransitValue = new(float64)
+			case InventoryTransferMetric_MissingValue:
+				r.MissingValue = new(float64)
+			case InventoryTransferMetric_BrokenValue:
+				r.BrokenValue = new(float64)
 			}
 		}
 
@@ -906,10 +968,20 @@ func zeroInventoryTransferMetricRow(fields []InventoryTransferMetricField) func(
 var inventoryTransferMetricColumns = []string{
 	"sent_count",
 	"sent_value",
+	"sent_transaction_count",
+	"in_created_count",
+	"in_created_value",
+	"in_created_transaction_count",
+	"out_accepted_count",
+	"out_accepted_value",
+	"out_accepted_transaction_count",
 	"received_count",
 	"received_value",
-	"in_transit_count",
-	"in_transit_value",
+	"received_transaction_count",
+	"missing_count",
+	"missing_value",
+	"broken_count",
+	"broken_value",
 }
 
 // InventoryTransferMetricRawSql is the SQL the query runs, its values inlined — for logs and tests.
@@ -924,12 +996,22 @@ type inventoryTransferMetricSort struct {
 
 // inventoryTransferMetricSorts are the fields a table may be sorted by (can_sort) — each its order and what a search selects.
 var inventoryTransferMetricSorts = map[string]inventoryTransferMetricSort{
-	"sent_count":       {order: san_metric.Sort{Column: "sent_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_SentCount}},
-	"sent_value":       {order: san_metric.Sort{Column: "sent_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_SentValue}},
-	"received_count":   {order: san_metric.Sort{Column: "received_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_ReceivedCount}},
-	"received_value":   {order: san_metric.Sort{Column: "received_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_ReceivedValue}},
-	"in_transit_count": {order: san_metric.Sort{Column: "in_transit_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_InTransitCount}},
-	"in_transit_value": {order: san_metric.Sort{Column: "in_transit_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_InTransitValue}},
+	"sent_count":                     {order: san_metric.Sort{Column: "sent_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_SentCount}},
+	"sent_value":                     {order: san_metric.Sort{Column: "sent_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_SentValue}},
+	"sent_transaction_count":         {order: san_metric.Sort{Column: "sent_transaction_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_SentTransactionCount}},
+	"in_created_count":               {order: san_metric.Sort{Column: "in_created_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_InCreatedCount}},
+	"in_created_value":               {order: san_metric.Sort{Column: "in_created_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_InCreatedValue}},
+	"in_created_transaction_count":   {order: san_metric.Sort{Column: "in_created_transaction_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_InCreatedTransactionCount}},
+	"out_accepted_count":             {order: san_metric.Sort{Column: "out_accepted_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_OutAcceptedCount}},
+	"out_accepted_value":             {order: san_metric.Sort{Column: "out_accepted_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_OutAcceptedValue}},
+	"out_accepted_transaction_count": {order: san_metric.Sort{Column: "out_accepted_transaction_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_OutAcceptedTransactionCount}},
+	"received_count":                 {order: san_metric.Sort{Column: "received_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_ReceivedCount}},
+	"received_value":                 {order: san_metric.Sort{Column: "received_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_ReceivedValue}},
+	"received_transaction_count":     {order: san_metric.Sort{Column: "received_transaction_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_ReceivedTransactionCount}},
+	"missing_count":                  {order: san_metric.Sort{Column: "missing_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_MissingCount}},
+	"missing_value":                  {order: san_metric.Sort{Column: "missing_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_MissingValue}},
+	"broken_count":                   {order: san_metric.Sort{Column: "broken_count"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_BrokenCount}},
+	"broken_value":                   {order: san_metric.Sort{Column: "broken_value"}, selects: []InventoryTransferMetricField{InventoryTransferMetric_BrokenValue}},
 }
 
 // applyInventoryTransferMetricFilters checks a request's filters and hands each to the query. A filter metrics/inventory/transfer does not
@@ -944,8 +1026,7 @@ func applyInventoryTransferMetricFilters(query InventoryTransferMetricQueryIface
 		case v1.FilterType_FILTER_TYPE_DATE_RANGE,
 			v1.FilterType_FILTER_TYPE_TEAM,
 			v1.FilterType_FILTER_TYPE_WAREHOUSE,
-			v1.FilterType_FILTER_TYPE_PRODUCT,
-			v1.FilterType_FILTER_TYPE_SUPPLIER:
+			v1.FilterType_FILTER_TYPE_PRODUCT:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
 			return san_metric.FilterEmpty()
 		default:
@@ -972,8 +1053,6 @@ func applyInventoryTransferMetricFilters(query InventoryTransferMetricQueryIface
 			query.FilterWarehouse(item.GetWarehouseFilter())
 		case v1.FilterType_FILTER_TYPE_PRODUCT:
 			query.FilterProduct(item.GetProductFilter())
-		case v1.FilterType_FILTER_TYPE_SUPPLIER:
-			query.FilterSupplier(item.GetSupplierFilter())
 		}
 	}
 
@@ -1016,10 +1095,6 @@ func applyInventoryTransferMetricGroup(query InventoryTransferMetricQueryIface, 
 		query.GroupByProduct()
 
 		return san_metric.KeyID, nil
-	case v1.GroupType_GROUP_TYPE_SUPPLIER:
-		query.GroupBySupplier()
-
-		return san_metric.KeyID, nil
 	case v1.GroupType_GROUP_TYPE_TEAM:
 		query.GroupByTeam()
 
@@ -1041,7 +1116,6 @@ var inventoryTransferMetricGroups = map[v1.GroupType]bool{
 	v1.GroupType_GROUP_TYPE_MONTHLY:   true,
 	v1.GroupType_GROUP_TYPE_YEARLY:    true,
 	v1.GroupType_GROUP_TYPE_PRODUCT:   true,
-	v1.GroupType_GROUP_TYPE_SUPPLIER:  true,
 	v1.GroupType_GROUP_TYPE_TEAM:      true,
 	v1.GroupType_GROUP_TYPE_WAREHOUSE: true,
 }

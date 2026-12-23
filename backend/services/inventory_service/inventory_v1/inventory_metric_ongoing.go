@@ -15,7 +15,7 @@ import (
 // ONE source of on-the-way rows, a UNION ALL of three kinds; each row is one stretch of one transaction's line on the
 // way: its kind and id, the warehouse it HEADS to, the seller owning it, its product and supplier (0 = none), the
 // Jakarta day it started and the day it ended (none yet), and its units and value. A row is on the way at an edge day E
-// when it started on or before E and had not ended by E's end — readTransit's rule.
+// when it started on or before E and had not ended by E's end.
 //
 //	restock   `restocks` + `restock_items`: from the create until the FIRST of accepted / cancelled / lost (LEAST over
 //	          the ones set — arrived and not yet accepted still counts); ⚠ a lost box later signed for as arrived
@@ -23,8 +23,9 @@ import (
 //	          the accept. Under the restock's warehouse and team, the line's product and supplier; the line's count and its
 //	          total — the product page's *Dikirim* (ProductStockSummaryResponse.ongoing_value_est: Σ line totals, no
 //	          shipping). ⚠ An edited ongoing restock: a past day reads it as it stands now (its lines and its warehouse).
-//	transfer  `warehouse_transfers` + the out-leg's take rows (transitSource's join): from the out-leg until the FIRST of
-//	          accepted / cancelled / lost — unlike Transfer's in transit, which keeps a lost box — and again from a lost
+//	transfer  `warehouse_transfers` + the out-leg's take rows: from the out-leg until the FIRST of
+//	          accepted / cancelled / lost — unlike the Neraca's in transit (WarehouseTransferInTransitAsOf), which keeps
+//	          a lost box — and again from a lost
 //	          box's sign as arrived until the accept, as a restock. Under the RECEIVING warehouse, the transfer's team (the
 //	          owner of every unit sent, so the batch's), the batch's product and supplier; the out-leg's units and value
 //	          (the transfer's total).
@@ -66,7 +67,7 @@ type ongoingStretch struct {
 // The restock's join — each line under its restock.
 const ongoingRestockFrom = "restocks rs JOIN restock_items i ON i.restock_id = rs.id"
 
-// The transfer's join — the out-leg's take rows and their batches (transitSource's).
+// The transfer's join — the out-leg's take rows and their batches (WarehouseTransferInTransitAsOf's).
 const ongoingTransferFrom = "warehouse_transfers t " +
 	"JOIN batch_logs l ON l.transaction_id = t.outbound_transaction_id AND l.change_count < 0 " +
 	"JOIN batches b ON b.id = l.batch_id"
@@ -195,7 +196,7 @@ func ongoingSource(q *stockQuery, first, last time.Time) (string, []any) {
 // The headline and an id row read the source between the edge and itself: its bounds ARE the rule — started by the
 // edge's end and not ended by it — so every row it returns is on the way at the edge.
 //
-// A time group is read as a RUNNING SUM, not as readTransit's join of every edge to every row: each stretch once (its
+// A time group is read as a RUNNING SUM, not as a join of every edge to every row: each stretch once (its
 // lines summed — a transaction's lines share their stretch), +1 and its figures on the day it started and −1 and its
 // figures on the day it ended, summed per day; an edge's position is the days up to it. Equal to the join's rule at
 // every edge (TestOngoingMetric_ATimeGroupEqualsEachDaysHeadline): a stretch is on the way at E exactly when it started

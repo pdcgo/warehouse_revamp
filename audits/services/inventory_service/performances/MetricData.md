@@ -395,6 +395,78 @@ report), and this host's Docker loopback swings ±30 % between runs.
 go test -tags perfaudit -p 1 -run 'TestPerf_ReturnStock|TestPerf_OngoingReturn|TestPerf_OrderTransactionReturn' -v ./backend/services/inventory_service/inventory_v1/
 ```
 
+## Warehouse Transfer's sixteen fields — #524, 2026-12-23
+
+[warehouse-transfer-is-the-owners-sixteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#warehouse-transfer-is-the-owners-sixteen-fields):
+Warehouse Transfer no longer reads the transfer rows of the year's change report and the transfers' out-legs (for in
+transit) — it reads ONE report of its own, `inventory_transfer_reports` (`00074`), a row per transfer, day, warehouse and
+product. In transit left the metric; the Neraca reads it from `WarehouseTransferInTransitAsOf`.
+
+**Old vs new, same seed, one process each** — `TestPerf_InventoryMetrics` on this file's busy year; BEFORE is the
+queued base `b59fd853` in a throwaway worktree, AFTER the build (which also seeds the year of transfers below into the
+new report), warm, 5 runs, medians:
+
+| Transfer read | before | after | |
+| --- | --- | --- | --- |
+| search — warehouse, by day, 30 days (by *in transit* → by *missing*) | 3.4 ms | 1.7 ms | |
+| search — seller, by product, 365 days | 15.0 ms | 12.3 ms | |
+| search — warehouse, by product, 365 days | 17.2 ms | 21.8 ms | a bitmap scan of the warehouse's year, ≈ 7 300 report rows |
+| data — seller, 12 months | 14.2 ms | 11.0 ms | |
+| data — **root, headline, 365 days** | **379 ms** | **97 ms** | the root scan of finding 2, now over 145 000 report rows instead of the year's change rows |
+| data — seller, the last 20 days of a year by day | 3.6 ms | 1.6 ms | |
+| the Neraca's in transit — a seller, today · 180 days ago | 4.4 · 6.9 ms (Transfer's headline) | 1.2 · 1.1 ms (`WarehouseTransferInTransitAsOf`) | |
+
+The *all five* lines (Ready stock carries them) read 1.54 → 1.99 s, 2.02 → 2.39 s and 1.92 → 3.21 s — Ready's page I/O
+on a busy machine (other cards' runs beside it), not Transfer: its part of the root headline fell by ≈ 280 ms.
+
+**The report at volume** — `transfer_metric_perf_test.go` `TestPerf_WarehouseTransferMetric`: 145 440 rows, 50 transfers
+a day of two products, created on both sides on its day and accepted three days later (one in ten cancelled the next
+day instead), over 20 warehouses × 30 sellers × 10 000 products:
+
+| read | median | |
+| --- | --- | --- |
+| search — warehouse, by day, 30 days, by missing | 1.4–2.2 ms | |
+| search — seller, by product, 365 days | 9.2–12.8 ms | |
+| search — warehouse, by product, 365 days | 11.5–17.8 ms | |
+| data — seller, 12 months | 10.1–11.4 ms | |
+| data — **root, headline, 365 days** | **87 ms** | the figures summed straight, the transactions over a narrow per-transfer step (below) |
+| search — seller, by day, 365 days, by in-accepted transaction | 8.8–9.8 ms | |
+| data — warehouse, 30 days by day · headline 365 days | 1.8–2.2 · 7.4–9.6 ms | |
+| search — **root, by product, 365 days, by out-created transaction** | **546–600 ms** | HEAVY — finding 8 |
+
+**The headline's shape, measured before it was built** (a scratch probe on the same rows, EXPLAIN ANALYZE, warm): every
+figure summed per transfer first, then summed — 234–414 ms (the per-transfer sort spills, ≈ 7 MB on disk per worker);
+`COUNT(DISTINCT transfer_id) FILTER (…)` per transaction — 523 ms (Postgres sorts the whole row for it, 21 MB on disk);
+the figures straight plus the four marks per transfer in a narrow hash — **100 ms**, built.
+
+### Finding 8 — root ranking a year of products by a transfer transaction 🟢 accepted (owner A, 2026-12-23)
+
+By product a transaction is the sign of each transfer's marks under the product, so root's ranking of every product of
+the year sorts the year's 145 000 rows by product and transfer (≈ 7–8 MB on disk per worker) — 546–600 ms. Every reader
+below root stays a bitmap scan of its own rows (≤ 22 ms). Same cause as findings 2, 3 and 6 (root reads every row of a
+year); Return Stock's same read is 524 ms, Restock's 1.28 s.
+✅ **Accepted as it is (owner A, 2026-12-23)** — listed on *Revisit at real volume* beside findings 2, 3, 5 and 6. **→ Recommend (for discussion, not built):** A leave it — root only, rare, under 0.6 s. B the headline's narrow shape for
+keyed reads too (the figures by key, joined to the marks per key and transfer) — measured on the probe at 366 ms
+against 135 ms for today's shape outside the ranking: no clear gain, so not built. No index helps: root reads the whole
+year.
+
+**The writes** (`TestPerf_WarehouseTransferCreate` / `Accept` / `TestPerf_WarehouseTransferReceivedCountCorrect`, before
+→ after, same seed, one process each):
+
+| write | statements | median before → after | the fold's own statement |
+| --- | --- | --- | --- |
+| `WarehouseTransferCreate`, 1 line · 20 lines | 22 → 23 · 22 → 23 | 8.1 → 8.5–9.0 ms (the first three runs 36–51 ms beside other cards' load) · 19.0 → 20.5 ms | 0.5–1.1 ms · 1.3–2.9 ms |
+| `WarehouseTransferAccept`, 1 line · 20 lines | 25 → 26 · 25 → 26 | 10.7 → 9.7–17.6 ms · 16.6 → 19.2 ms | |
+| `WarehouseTransferReceivedCountCorrect`, 1 line · 20 lines | 33 → 34 · 33 → 34 | 13.1 → 13.8 ms · 22.6 → 24.1 ms | |
+| `WarehouseTransferCancel` | +1 | not measured — the create's statement, read off the out-leg's reversal | |
+
+Every fold is one `INSERT … SELECT … ON CONFLICT DO UPDATE` over the transaction's own `batch_logs`
+(`batch_logs_transaction_idx`), the transfer's items and door rows (by `transfer_id`).
+
+```sh
+go test -tags perfaudit -p 1 -run 'TestPerf_WarehouseTransferMetric|TestPerf_InventoryMetrics$|TestPerf_WarehouseTransferCreate$|TestPerf_WarehouseTransferAccept$|TestPerf_WarehouseTransferReceivedCountCorrect$' -v ./backend/services/inventory_service/inventory_v1/
+```
+
 ---
 
 ## Not measured

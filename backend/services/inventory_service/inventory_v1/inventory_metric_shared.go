@@ -24,15 +24,16 @@ import (
 // Read from the reports every stock change writes in its own transaction (inventory_ledgers.StockTransaction):
 // `inventory_stock_daily_changes` (each day's net change per key and change type) and `inventory_door_daily_reports`
 // (a restock's broken / missing, created, cancel and COD) — and Restock's transactions from
-// `inventory_metric_transactions`; Return Stock its own report, `inventory_return_reports` (inventory_metric_return.go).
-// Lost stock's filters and groups (Return Stock: shop and user for supplier); the reader is Lost stock's
-// (`warehouse_id = T OR team_id = T`, root every team's) — plus, for a WAREHOUSE, Restock's, Transfer's and Return
-// Stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
+// `inventory_metric_transactions`; Return Stock its own report, `inventory_return_reports` (inventory_metric_return.go);
+// Warehouse Transfer its own, `inventory_transfer_reports` (inventory_metric_transfer.go).
+// Lost stock's filters and groups (Return Stock: shop and user for supplier; Warehouse Transfer: no supplier); the reader
+// is Lost stock's (`warehouse_id = T OR team_id = T`, root every team's) — plus, for a WAREHOUSE, Restock's, Transfer's
+// and Return Stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
 // (a-warehouse-sees-ready-value-but-a-shelf-only-units) nor the courier COD (the-warehouse-sees-the-cod-it-paid).
 //
-// Movements (Restock, Returned stock, Transfer's sent and received, Ready stock's change) are the window's sum.
-// Positions (Ready stock's on hand, Transfer's in transit) are read at an EDGE: a period's last day cut by the window
-// and never after today, the headline and an id row the window's last day (a-position-is-its-own-stat-type).
+// Movements (Restock, Returned stock, Warehouse Transfer, Ready stock's change) are the window's sum. Positions (Ready
+// stock's on hand) are read at an EDGE: a period's last day cut by the window and never after today, the headline and an
+// id row the window's last day (a-position-is-its-own-stat-type).
 //
 // The request checks, the sort, the page and the answer are GENERATED (inventoryv1metric — the san_analytic decisions);
 // this service writes each metric's query (inventory_metric_query.go), built from the SQL in this file and each metric's
@@ -66,8 +67,9 @@ func newStockMetric(prototype proto.Message, hidden ...protoreflect.Name) *stock
 var (
 	restockMetric = newStockMetric(&inventoryv1.InventoryRestockMetric{},
 		"ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value")
-	transferMetric = newStockMetric(&inventoryv1.InventoryTransferMetric{}, "sent_value", "received_value", "in_transit_value")
-	returnMetric   = newStockMetric(&inventoryv1.InventoryReturnMetric{},
+	transferMetric = newStockMetric(&inventoryv1.InventoryTransferMetric{},
+		"sent_value", "in_created_value", "out_accepted_value", "received_value", "missing_value", "broken_value")
+	returnMetric = newStockMetric(&inventoryv1.InventoryReturnMetric{},
 		"created_value", "back_value", "missing_value", "broken_value", "cancel_value")
 	readyMetric   = newStockMetric(&inventoryv1.InventoryReadyMetric{})
 	ongoingMetric = newStockMetric(&inventoryv1.InventoryOngoingMetric{}, "ongoing_amount")

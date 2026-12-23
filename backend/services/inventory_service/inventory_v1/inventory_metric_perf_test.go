@@ -108,8 +108,10 @@ func perfStockReportBackground(t *testing.T, db *gorm.DB) {
 func TestPerf_InventoryMetrics(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	perfStockReportBackground(t, db)
-	// Return Stock reads its own report (00073, return_metric_perf_test.go's busy year of returns).
+	// Return Stock reads its own report (00073, return_metric_perf_test.go's busy year of returns), Warehouse Transfer its
+	// own (00074, transfer_metric_perf_test.go's busy year of transfers).
 	perfReturnStockYear(t, db)
+	perfTransferYear(t, db)
 
 	svc := inventory_v1.NewService(db, nil, nil, nil, (&sentEvents{}).send, perfFacts(20), nil, nil, nil, nil)
 
@@ -193,12 +195,27 @@ func TestPerf_InventoryMetrics(t *testing.T) {
 		perfRun(t, db, probe, m.id+" data root summary-365d", 1, data(m.id, 1, summary, 364, 0, nil))
 	}
 
-	perfRun(t, db, probe, "transfer search warehouse daily-30d by in transit", 30,
-		search(transferMetricID, "in_transit_count", otWarehouse, daily, 29, 0))
+	perfRun(t, db, probe, "transfer search warehouse daily-30d by missing", 30,
+		search(transferMetricID, "missing_count", otWarehouse, daily, 29, 0))
 	perfRun(t, db, probe, "transfer search seller product-365d", 20, search(transferMetricID, "sent_count", 100, product, 364, 0))
 	perfRun(t, db, probe, "transfer search warehouse product-365d", 20, search(transferMetricID, "received_count", otWarehouse, product, 364, 0))
 	perfRun(t, db, probe, "transfer data seller monthly-365d", 12, data(transferMetricID, 100, monthly, 364, 0, byMonth))
 	perfRun(t, db, probe, "transfer data root summary-365d", 1, data(transferMetricID, 1, summary, 364, 0, nil))
+
+	// THE NERACA'S IN TRANSIT (financial_report_deps.go): a seller's goods on the road at a day's end — what the
+	// Transfer metric's in transit headline answered before the sixteen fields — over this file's 2 000 transfers.
+	inTransit := func(back int) func(int) error {
+		return func(int) error {
+			_, err := svc.WarehouseTransferInTransitAsOf(seller, connect.NewRequest(&inventoryv1.WarehouseTransferInTransitAsOfRequest{
+				TeamId: 100, Day: today.AddDate(0, 0, -back).Format("2006-01-02"),
+			}))
+
+			return err
+		}
+	}
+
+	perfRun(t, db, probe, "in transit as of today, seller", 1, inTransit(0))
+	perfRun(t, db, probe, "in transit as of 180 days ago, seller", 1, inTransit(180))
 
 	perfRun(t, db, probe, "ready search warehouse product (10 000 held)", 20, search(readyMetricID, "on_hand_value", otWarehouse, product, 364, 0))
 	perfRun(t, db, probe, "ready data warehouse daily-30d", 30, data(readyMetricID, otWarehouse, daily, 29, 0, byDay))

@@ -25,7 +25,9 @@ func TestInventoryMetric_AKeyWithNothingAnswersWhatItsReaderSees(t *testing.T) {
 		value []protoreflect.Name
 	}{
 		{restockMetricID, []protoreflect.Name{"ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"}},
-		{transferMetricID, []protoreflect.Name{"sent_value", "received_value", "in_transit_value"}},
+		{transferMetricID, []protoreflect.Name{
+			"sent_value", "in_created_value", "out_accepted_value", "received_value", "missing_value", "broken_value",
+		}},
 		{returnMetricID, []protoreflect.Name{"back_value"}},
 	} {
 		for _, who := range []struct {

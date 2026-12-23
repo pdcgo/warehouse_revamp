@@ -13,10 +13,12 @@
 //     other team nothing (`warehouse_id = T OR team_id = T`);
 //   · a WAREHOUSE is given counts and transactions only on Restock, Transfer and Return Stock — their amount fields are
 //     LEFT OUT (unset), and ranking by one is refused; Restock's and Return Stock's COD it is given (it paid it);
-//   · movements add over the window; POSITIONS (in transit) are read at an edge — a time row at its period's
-//     last day, an id row and the headline at the window's last day, never a day still to come — and add across keys;
-//   · Transfer's sides each on their own day (a-transfer-counts-each-side-on-its-own-day): sent under the sender on the
-//     create day, received under the receiver on the accept day, in transit under the receiver in between.
+//   · movements add over the window (none of the three holds a POSITION now — a position would be read at an edge: a
+//     time row at its period's last day, an id row and the headline at the window's last day, never a day to come);
+//   · Warehouse Transfer is the owner's sixteen fields (warehouse-transfer-is-the-owners-sixteen-fields), each side on
+//     its own day: out created under the sender and in created under the receiver on the create day, out accepted
+//     under the sender and in accepted, missing under the receiver on the accept day — each with its transaction;
+//     what is on the road is Assets ▸ Ongoing Stock's now.
 //   · Restock from the raise to the count (the-restock-before-the-accept-prototype-is-accepted): a simulated restock is
 //     raised and counted in on one day, so its ordered is its lot on that day; a warehouse is given the courier's COD.
 //   · Return Stock (return-stock-is-the-owners-fourteen-fields): created on the day the order is marked return, the
@@ -71,12 +73,35 @@ const METRIC: Record<
     sellerMoney: new Set(["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"]),
     transactions: new Set(["created_transaction_count", "accepted_transaction_count", "cancel_transaction_count"]),
   },
+  // The owner's sixteen, in his order (warehouse-transfer-is-the-owners-sixteen-fields) — in transit left the metric.
   [TRANSFER_ID]: {
     key: "transfer",
-    fields: ["sent_count", "sent_value", "received_count", "received_value", "in_transit_count", "in_transit_value"],
-    positions: new Set(["in_transit_count", "in_transit_value"]),
-    sellerMoney: new Set(["sent_value", "received_value", "in_transit_value"]),
-    transactions: new Set(),
+    fields: [
+      "sent_count",
+      "sent_value",
+      "sent_transaction_count",
+      "in_created_count",
+      "in_created_value",
+      "in_created_transaction_count",
+      "out_accepted_count",
+      "out_accepted_value",
+      "out_accepted_transaction_count",
+      "received_count",
+      "received_value",
+      "received_transaction_count",
+      "missing_count",
+      "missing_value",
+      "broken_count",
+      "broken_value",
+    ],
+    positions: new Set(),
+    sellerMoney: new Set(["sent_value", "in_created_value", "out_accepted_value", "received_value", "missing_value", "broken_value"]),
+    transactions: new Set([
+      "sent_transaction_count",
+      "in_created_transaction_count",
+      "out_accepted_transaction_count",
+      "received_transaction_count",
+    ]),
   },
   // The owner's fourteen, in his order (return-stock-is-the-owners-fourteen-fields) — `back_*` read *accepted*.
   [RETURN_ID]: {
@@ -185,6 +210,8 @@ interface Moving {
   missing: number;
   sent: string;
   accepted: string;
+  /** The transfer its transactions mark. */
+  ref: string;
 }
 
 type Facts = Record<MetricKey, Fact[]>;
@@ -232,7 +259,19 @@ function simulate(): Facts {
       const received = m.units - m.missing;
       put(m.to, m.product, received);
       const price = product(m.product).price;
-      fact(out.transfer, day, m.product, m.to, { received_count: received, received_value: received * price });
+      // Accepted on both sides, one transaction each; the door's missing under the receiver.
+      fact(out.transfer, day, m.product, m.from, {
+        out_accepted_count: received,
+        out_accepted_value: received * price,
+        out_accepted_transaction_count: 1,
+      }, m.ref);
+      fact(out.transfer, day, m.product, m.to, {
+        received_count: received,
+        received_value: received * price,
+        received_transaction_count: 1,
+        missing_count: m.missing,
+        missing_value: m.missing * price,
+      }, m.ref);
     }
 
     for (const w of WAREHOUSES) {
@@ -339,14 +378,15 @@ function simulate(): Facts {
         missing: seeded(`tm|${day}|${o.p}`) < 0.15 ? 1 : 0,
         sent: day,
         accepted: addDay(day, between(`ta|${day}|${o.p}`, 2, 4)),
+        ref: `tr|${day}|${o.p}`,
       });
-      fact(out.transfer, day, o.p, o.from, { sent_count: units, sent_value: units * price });
-    }
-
-    // 6. At the day's end: what is on the road — under the warehouse it is going to.
-    for (const m of moving.filter((x) => x.sent <= day && day < x.accepted)) {
-      const price = product(m.product).price;
-      fact(out.transfer, day, m.product, m.to, { in_transit_count: m.units, in_transit_value: m.units * price });
+      // Created on both sides, on the create day, one transaction each.
+      fact(out.transfer, day, o.p, o.from, { sent_count: units, sent_value: units * price, sent_transaction_count: 1 }, `tr|${day}|${o.p}`);
+      fact(out.transfer, day, o.p, o.to, {
+        in_created_count: units,
+        in_created_value: units * price,
+        in_created_transaction_count: 1,
+      }, `tr|${day}|${o.p}`);
     }
   }
 

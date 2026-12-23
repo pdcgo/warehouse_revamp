@@ -2432,7 +2432,7 @@ for them ([the-transfer-is-where-goods-in-transit-are](../../business/inventory/
 | does not count | `cancel` (the out-leg rolled back) and `accepted` (booked at B — whatever arrived good, broken or missing). Read by **status**: a cancel keeps `outbound_transaction_id` on the row, so "an outbound and no inbound" in SQL would count every cancelled transfer |
 | value | the lines' `total` — what the out-leg took ([the-system-fills-a-transfers-prices](../../business/inventory/warehouse_transfer_decision.md#the-system-fills-a-transfers-prices)), exact |
 | the lens | under the **receiving** warehouse only — B sees what is on the road to it, A (whose book already shows the units gone) sees none; the Transfer metric's rule ([the-inventory-metrics-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-inventory-metrics-prototype-is-accepted)) |
-| equals | the Transfer metric's in transit for today — in total, per product, per warehouse (`TestOwnerStockInTransit_AgreesWithTheTransferMetric`) |
+| equals | the Neraca's in transit for today (`WarehouseTransferInTransitAsOf`), and its rule per product and per receiving warehouse (`TestOwnerStockInTransit_AgreesWithTheNeracasInTransit`) |
 | a product only on the road | is a row (nothing ready, N in transit), not absent |
 | the query | one per call: the page's lines by `(transfer_id, product_id)` inside `transfer_id = ANY(ARRAY(<the team's open transfers>))` — an InitPlan over inventory `00045`'s partial index `warehouse_transfers_in_transit_idx (team_id, to_warehouse_id) WHERE <the predicate above>`; the stat joins the same transfers to their lines |
 
@@ -2903,7 +2903,8 @@ sequenceDiagram
 **What moves on which day** — the CORRECTION's Jakarta day, signed; the accept's day never re-folded: Restock
 `accepted_count` / `accepted_value` (the `restock_correction` change rows) and `missing_count` (the door row);
 Transfer `received_count` / `received_value` (`transfer_correction`; in transit unchanged — it is read from the transfer's
-status); Ready stock through the same change rows; the supplier's restock figures via the event.
+status) — since #524 Warehouse Transfer's report: in accepted and out accepted ±, missing ∓
+([below](#warehouse-transfers-sixteen-fields--created-accepted-missing-broken-built-2026-12-23-backlog-524)); Ready stock through the same change rows; the supplier's restock figures via the event.
 
 **Concurrency** — parent row → batches (id order) → rack rows → count locks → writes → report rows: no cycle; two
 corrections from one form, one lands and the other is refused as stale; a count and a correction queue on the shelf rows
@@ -3213,7 +3214,7 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 | metric (`metric_id`, oneof prefix) | fields — `field_stat_type` | its day | warehouse · seller · supplier |
 | --- | --- | --- | --- |
 | **Restock** `metrics/inventory/restock`, `restock_` | the owner's fourteen, in his order (since #520, 2026-12-23 — [below](#restocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-520)): `ordered_count` QTY (*created*) · `ordered_value` CURRENCY (*opt.*) · `created_transaction_count` QTY · `accepted_count` QTY · `accepted_value` CURRENCY (*opt.*) · `cod_amount` CURRENCY · `accepted_transaction_count` QTY · `missing_count` QTY · `missing_value` CURRENCY (*opt.*) · `broken_count` QTY · `broken_value` CURRENCY (*opt.*) · `cancel_count` QTY · `cancel_value` CURRENCY (*opt.*) · `cancel_transaction_count` QTY | created: the create day, each edit's difference on its day, never lowered by a cancel; cancel: the cancel day; accepted, missing, broken and the COD: the accept's Jakarta day (a received-count correction on its own); a lost restock in no field | the warehouse the restock goes to · the restocking team · the line's supplier |
-| **Transfer** `metrics/inventory/transfer`, `transfer_` | `sent_count` QTY · `sent_value` CURRENCY (*opt.*) · `received_count` QTY · `received_value` CURRENCY (*opt.*) · `in_transit_count` **QTY_POSITION** · `in_transit_value` POSITION (*opt.*) | sent: the create day, under the SENDER (a cancel takes it back on the cancel day); received (good units): the accept day, under the RECEIVER; in transit: every day from the create to the day before the accept or cancel, under the RECEIVER | as said · the batch's owner · the batch's |
+| **Warehouse Transfer** `metrics/inventory/transfer`, `transfer_` | the owner's sixteen, in his order (since #524, 2026-12-23 — [below](#warehouse-transfers-sixteen-fields--created-accepted-missing-broken-built-2026-12-23-backlog-524)): `sent_count` QTY (*out created*) · `sent_value` CURRENCY (*opt.*) · `sent_transaction_count` QTY · `in_created_count` QTY · `in_created_value` CURRENCY (*opt.*) · `in_created_transaction_count` QTY · `out_accepted_count` QTY · `out_accepted_value` CURRENCY (*opt.*) · `out_accepted_transaction_count` QTY · `received_count` QTY (*in accepted*) · `received_value` CURRENCY (*opt.*) · `received_transaction_count` QTY · `missing_count` QTY · `missing_value` CURRENCY (*opt.*) · `broken_count` QTY · `broken_value` CURRENCY (*opt.*) | created: the create day (a cancel takes it back on the cancel day); accepted, missing, broken: the accept day (a received-count correction on its own); a lost transfer in no field | out under the SENDER, in, missing and broken under the RECEIVER · the transfer's team · — (no supplier) |
 | **Returned stock** `metrics/inventory/return`, `return_` | `back_count` QTY · `back_value` CURRENCY (*opt.*) · `broken_count` QTY · `missing_count` QTY | the return accept's Jakarta day | the return warehouse · the ordering team (a borrowed line under its own mapped product) · the layer's batch's |
 | **Ready stock** `metrics/inventory/ready`, `ready_` | `on_hand_count` **QTY_POSITION** · `on_hand_value` POSITION · `change_count` QTY · `change_amount` CURRENCY (since #517, 2026-12-22 — [ready-stock-moves-to-assets-with-its-change](../../business/analytic/rpc_provide_decision.md#ready-stock-moves-to-assets-with-its-change)) | on hand: the end of each Jakarta day; the change: the period's end minus its start — its days' change rows | where it sits · the batch's owner · the batch's |
 | **Ongoing stock** `metrics/inventory/ongoing`, `ongoing_` (#517 — [below](#ongoing-stock--assets-built-2026-12-22-backlog-517)) | `ongoing_transaction_count` **QTY_POSITION** · `ongoing_count` **QTY_POSITION** · `ongoing_amount` POSITION (*opt.*) | the end of each Jakarta day — what is on the way | where it HEADS (a restock's warehouse, a transfer's receiving one, a return's return warehouse) · the seller owning it (a return: the ordering team) · a restock line's, or the batch's |
@@ -3225,9 +3226,9 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 | reader | Lost stock's: `warehouse_id = T OR team_id = T` of the request's `team_id` — the warehouse where it happened and the seller owning the goods; root every team's; any other team nothing. Roles: root, administrator, selling owner / admin / CS, warehouse owner / admin / staff |
 | a warehouse caller | a WAREHOUSE role (`isWarehouseRole` of the caller's role) gets Restock's (ordered, lost and accepted), Transfer's, Returned stock's and Ongoing stock's value fields **unset** (optional — absent, not 0) and cannot sort by one (InvalidArgument); Restock's courier COD it reads ([the-warehouse-sees-the-cod-it-paid](../../technical/frontend/restock_decision.md#the-warehouse-sees-the-cod-it-paid)), and Ready stock's value and change amount, and sorts by them ([a-warehouse-sees-ready-value-but-a-shelf-only-units](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-ready-value-but-a-shelf-only-units)) |
 | movements | the window's sum (headline = the sum of its rows). Ready's change (#517) = the position at a period's END minus at its START = Σ the change rows of its days, every type (a revaluation's: value, no unit) — from its first day cut by the window's start through its position's own edge (cut by the window's end and by today); the headline and an id row: the window's start through the window's edge. Read in the position's statement: the headline / an id row read the change rows from the window's start in the one scan (a `CASE` on `day > edge` splits position from change); a time group's `ch` starts at the earliest period's start |
-| **positions** (Ready's on hand, in transit) | read at an EDGE, never summed over time: the headline and an id row at the window's last day; a time row at its period's last day — both cut by the window's end and by today; keys add up. Ready is read **backwards from today**: Σ batches now (key) − Σ changes after the edge (key) — a window ending today reads the batches alone. In transit is read live from `warehouse_transfers` × the out-leg's `batch_logs` (⚠ a box set lost stays in transit until it turns up and is accepted) |
+| **positions** (Ready's on hand) | read at an EDGE, never summed over time: the headline and an id row at the window's last day; a time row at its period's last day — both cut by the window's end and by today; keys add up. Ready is read **backwards from today**: Σ batches now (key) − Σ changes after the edge (key) — a window ending today reads the batches alone. In transit left Transfer with #524: the Neraca reads it from [`WarehouseTransferInTransitAsOf`](#warehouse-transfers-sixteen-fields--created-accepted-missing-broken-built-2026-12-23-backlog-524) (⚠ a box set lost stays in transit until it turns up and is accepted) |
 | search | MetricSearch ranks every key of the scope with any figure past dust (whichever field is sorted), in SQL — the generated search over the metric's query since #468 — the key DESC breaking ties, `has_next` past the page; key 0 (a batch naming no supplier) counts everywhere but is never a Supplier row. A position's time search ranks every period of the window up to today. Since #517 a Ready key whose only figure is its change (emptied in the window: nothing on hand, a change below 0) ranks too |
-| source | `inventory_stock_daily_changes` (00042: day × warehouse × owner × product × supplier × `change_type`, the signed units and value of every `batch_logs` row) — Restock = `restock` + `restock_correction`, Transfer = `transfer_out` negated / `transfer_in` + `transfer_correction` (a received-count correction on its own day, signed), Returned stock = `return`, Ready = all; `inventory_door_daily_reports` (00042: a restock's or a return's broken / missing; 00056: a restock's ordered, lost and COD). Both folded by `inventory_ledgers.StockTransaction` ([database-schema.md](../../database-schema.md#the-four-inventory-metrics-reports-00042)) |
+| source | `inventory_stock_daily_changes` (00042: day × warehouse × owner × product × supplier × `change_type`, the signed units and value of every `batch_logs` row) — Restock = `restock` + `restock_correction`, Ready = all (Transfer read `transfer_out` / `transfer_in` + `transfer_correction` until #524 — now its own report, `inventory_transfer_reports`; Returned stock read `return` until #522); `inventory_door_daily_reports` (00042: a restock's or a return's broken / missing; 00056: a restock's ordered, lost and COD). Both folded by `inventory_ledgers.StockTransaction` ([database-schema.md](../../database-schema.md#the-four-inventory-metrics-reports-00042)) |
 
 ```mermaid
 sequenceDiagram
@@ -3268,7 +3269,7 @@ still on the way):
 | kind | on the way | units · value | warehouse · seller · product · supplier |
 | --- | --- | --- | --- |
 | restock (`restocks` × `restock_items`) | create → the FIRST of accepted / cancelled / lost (arrived still counts); ⚠ a lost box signed for as arrived (`arrived_at > lost_at`) again from the sign → accept | the line's count · its total (the product page's *Dikirim* — no shipping) | its warehouse · its team · the line's · the line's (none → 0) |
-| transfer (`warehouse_transfers` × the out-leg's take rows × `batches`) | the out-leg → the FIRST of accepted / cancelled / lost (Transfer's *in transit* keeps a lost box — this does not); a lost box signed for again from the sign → accept | the out-leg's −units · −value | the RECEIVING warehouse · the transfer's team (it owns every unit sent) · the batch's · the batch's |
+| transfer (`warehouse_transfers` × the out-leg's take rows × `batches`) | the out-leg → the FIRST of accepted / cancelled / lost (the Neraca's in transit, `WarehouseTransferInTransitAsOf`, keeps a lost box — this does not); a lost box signed for again from the sign → accept | the out-leg's −units · −value | the RECEIVING warehouse · the transfer's team (it owns every unit sent) · the batch's · the batch's |
 | return (`inventory_ongoing_returns` 00071 × the take's `batch_logs` × `batches`) | the order's `return` mark → its end (the accept, or the parcel marked lost); a row whose mark has not arrived counts nowhere | the take's rows NETTED per batch (a rolled-back take adds nothing), negated — the batch price the order took (⚠ no markup: inventory records none at the take) | the row's return warehouse · the ordering team · the batch's · the batch's |
 
 `ongoing_transaction_count` = the distinct (kind, id) on the way — once in each row it touches, so by product, supplier
@@ -3460,6 +3461,63 @@ redelivered, a transaction once per row, the two warehouses, the shop and user f
 27 through selling's RPCs and the pushed events) and `return_metric_race_test.go`. Lock order:
 [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#return-stock--the-takes-lock-2026-12-23).
 Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#return-stocks-fourteen-fields--522-2026-12-23).
+
+### Warehouse Transfer's sixteen fields — created, accepted, missing, broken (built 2026-12-23, backlog #524)
+
+[warehouse-transfer-is-the-owners-sixteen-fields](../../business/analytic/rpc_provide_decision.md#warehouse-transfer-is-the-owners-sixteen-fields) —
+migration `00074`, `inventory_v1/transfer_metric_fold.go`, `inventory_v1/inventory_metric_transfer.go`,
+`inventory_v1/transfer_in_transit_as_of.go`. Warehouse Transfer (`metrics/inventory/transfer`) is the owner's sixteen
+fields in his order, grouped by team · product · warehouse and time — no supplier (a supplier group or filter is refused
+InvalidArgument), no in transit (Assets ▸ Ongoing Stock; the proto reserves 5 and 6). The proto keeps `sent_*` for *out
+created* and `received_*` for *in accepted*, so a saved sort by them still opens. It reads ONE report,
+`inventory_transfer_reports`, a row per transfer, Jakarta day, warehouse and product:
+
+| fact | its day | its warehouse | written by |
+| --- | --- | --- | --- |
+| out created + its transaction | the create | the sender | `WarehouseTransferCreate`, in its stock transaction — the out-leg's take rows |
+| in created + its transaction | the create | the receiver | the same statement |
+| created taken back, transactions −1 | the cancel | both | `WarehouseTransferCancel` — the out-leg's reversal rows (the owner's A: no cancel fields) |
+| out accepted / in accepted + their transactions | the accept | the sender / the receiver | `WarehouseTransferAccept` — the good units the in-leg minted |
+| missing, broken | the accept | the receiver | the same statement — the door's `warehouse_transfer_problem_items` |
+| accepted ± and missing ∓, no transaction | the correction | both / the receiver | `WarehouseTransferReceivedCountCorrect` — its adjustment's rows ([a-received-count-correction-counts-on-its-own-day](../../business/inventory/adjustment_decision.md#a-received-count-correction-counts-on-its-own-day)) |
+
+**An amount is the units at the price they left with** — the out-leg's batch rows, which the in-leg's batches, the
+door's rows and a correction's pieces all copy. **A transaction** is the sign of a transfer's marks in the row asked —
+once in each row it touches (by day, team or warehouse the rows add up to the headline; by product a transfer of two
+lines counts in both). Mark lost moves no field; a lost box that turns up is accepted like any other. Grouped by team,
+product or time, out created equals in created. A warehouse reads the counts and the four transactions, never an amount
+(the six `*_value` unset, a sort by one refused).
+
+```mermaid
+sequenceDiagram
+  participant ui as Analitik or the transfer screens
+  participant inv as inventory_service
+  participant db as inventory DB
+  ui->>inv: WarehouseTransferCreate, Cancel, Accept or ReceivedCountCorrect
+  inv->>db: stock tx - the transfer row FOR UPDATE, then batches, racks, legs, door rows
+  inv->>db: same tx - ONE upsert into inventory_transfer_reports, read off what this tx wrote
+  inv->>db: same tx, last - the stock change rows
+  ui->>inv: MetricData or MetricSearch, Warehouse Transfer
+  inv->>db: ONE statement over inventory_transfer_reports
+```
+
+**The Neraca's in transit** — `InventoryAnalyticService.WarehouseTransferInTransitAsOf{team_id, day}` →
+`in_transit_count` / `in_transit_value`: the team's own goods whose out-leg left on or before the day and whose transfer
+was neither accepted nor cancelled by its end (⚠ a box set lost stays on the road, as the metric's in transit read it), a
+day still to come read as today, a day not on the calendar refused (`metric_refused`, `DATE_MAX_NOT_A_DAY`). Read live
+from `warehouse_transfers` × the out-leg's take rows, the reads Transfer's in transit made before — so the Persediaan line
+reads the same figure
+([financial_report_service rpc.md](../financial_report_service/rpc.md#neraca--at-the-end-of-the-periods-last-day-d)).
+Roles: MetricData's.
+
+The re-fold: `00074`'s Up rebuilds the report from what inventory holds, proven equal to what the writes fold by
+`transfer_metric_refold_migration_test.go`. Pinned by `transfer_metric_data_test.go` (each field on its day, each side
+under its warehouse, the readers, the Neraca's in transit at every day's end and a lost box),
+`inventory_metric_acceptance_test.go` (givens 3, 35–41 of
+[inventory_metric.md](../../acceptances/analytic/inventory_metric.md)), the received-count correction's tests and
+`transfer_metric_race_test.go`. Lock order:
+[lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#warehouse-transfer--the-transfers-lock-2026-12-23).
+Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#warehouse-transfers-sixteen-fields--524-2026-12-23).
 
 ## The warehouse's product picker — `WarehouseProductSearch`
 

@@ -234,8 +234,8 @@ func ownerLastRestockRows(
 // transferInTransitWhere is the in-transit definition as SQL over `warehouse_transfers t`: a transfer whose out-leg is
 // written and whose units no warehouse has booked again (the-transfer-is-where-goods-in-transit-are) — created,
 // process, shipped, arrived, and LOST: no ledger moves at a loss, so a lost box stays in transit until it turns up and
-// is accepted (cancel-before-processed-lost-only-in-transit). The same set the Transfer metric's in transit reads for
-// today (`inventory_metric_transfer.go`: neither accepted nor cancelled), so the two screens agree.
+// is accepted (cancel-before-processed-lost-only-in-transit). The same set the Neraca's in transit reads for today
+// (`transfer_in_transit_as_of.go`: neither accepted nor cancelled), so the two agree.
 //
 // Read by STATUS, never by "no inbound transaction": a cancel rolls the out-leg back but keeps its id on the row, so
 // `inbound_transaction_id IS NULL` alone would count every cancelled transfer. The statuses are LITERALS, not bound
@@ -252,7 +252,7 @@ type ownerInTransitScan struct {
 // ownerInTransitRows fills in_transit_qty / in_transit_value from the lines of the team's transfers between their two
 // legs — the units out of the sender's book and not yet in the receiver's. The value is the lines' `total`, what the
 // out-leg took (the-system-fills-a-transfers-prices), exact. Under the lens a transfer counts for its RECEIVING
-// warehouse only — the Transfer metric's rule (the-inventory-metrics-prototype-is-accepted); the sender's book already
+// warehouse only — Ongoing Stock's rule (analytic-gains-an-assets-category); the sender's book already
 // shows the units gone. One statement for the whole page.
 //
 // The open transfers are fenced first — `transfer_id = ANY(ARRAY(…))`, an InitPlan (a team has a few hundred open
