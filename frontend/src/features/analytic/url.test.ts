@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { type MetricDef, TABLE_GROUPS, groupOffered, offeredTo } from "./catalogue";
-import { DEFAULT_RANGE, formatReportState, parseReportState } from "./url";
+import { DEFAULT_RANGE, defaultSort, formatReportState, parseReportState } from "./url";
 
 // THE PERIOD IN A REPORT'S LINK (the-report-lives-in-the-url, the-quick-ranges-are-days-then-months-then-years; backlog
 // #457). A month preset — Last 1 month up to Last 1 year — used to be written `r=undefinedd`, which nothing reads, so the
@@ -80,5 +80,29 @@ describe("a metric the reader may not read", () => {
   it("hides no other group from a CS, and none without a reader", () => {
     expect(TABLE_GROUPS.filter((g) => !groupOffered(g, forACs))).toEqual(["counterparty"]);
     expect(TABLE_GROUPS.filter((g) => !groupOffered(g, () => true))).toEqual([]);
+  });
+});
+
+// A SAVED LINK SORTED BY A FIELD THAT LEFT ITS METRIC (inventory_metric 23 — the-restock-metric-is-the-owners-fourteen-
+// fields: Restock's `lost_count` / `lost_value` are gone): the metric stays on the report and the sort is dropped, so the
+// table opens on its default — the first field, Created count — as a hidden sort falls back
+// (the-hutang-piutang-prototype-is-accepted), never on the service's refusal. A kept field's sort still opens as saved.
+describe("a link sorted by a field its metric no longer has", () => {
+  const RESTOCK = "metrics/inventory/restock";
+
+  it.each(["lost_count", "lost_value"])("keeps Restock and drops a sort by %s — the default sort follows", (field) => {
+    const state = parseReportState(new URLSearchParams({ g: "product", m: RESTOCK, r: "7d", s: `${RESTOCK}:${field}:desc` }));
+
+    expect(state.metricIds).toEqual([RESTOCK]);
+    expect(state.sort).toBeNull();
+    expect(defaultSort(state.groupBy, state.metricIds)).toEqual({ by: "field", metricId: RESTOCK, field: "ordered_count", dir: "desc" });
+  });
+
+  it("still opens a saved sort by created count or created amount — their proto names kept", () => {
+    for (const field of ["ordered_count", "ordered_value"]) {
+      const state = parseReportState(new URLSearchParams({ g: "product", m: RESTOCK, r: "7d", s: `${RESTOCK}:${field}:asc` }));
+
+      expect(state.sort).toEqual({ by: "field", metricId: RESTOCK, field, dir: "asc" });
+    }
   });
 });

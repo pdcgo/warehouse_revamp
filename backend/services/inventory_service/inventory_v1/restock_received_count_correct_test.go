@@ -304,6 +304,22 @@ func TestRestockReceivedCountCorrect_TooManyTakesUnitsOutOnTheCorrectionDay(t *t
 	wantRestock(t, "the week", mustRead(t, f.svc, restockSeller, ledgerSellingTeam, restockMetricID,
 		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil).GetRestockSummary(), 11, 120_200, 1, 3)
 
+	// The door's AMOUNTS (the-restock-metric-is-the-owners-fourteen-fields): each unit at its share of the restock's
+	// total — Kaos Hitam 10.000 + 3.000 ÷ 15 = 10.200, Kaos Polos 12.200; the correction's 2 on its own day.
+	for _, c := range []struct {
+		what            string
+		m               *inventoryv1.InventoryRestockMetric
+		missing, broken float64
+	}{
+		{"the accept's day", byDay[dayOf(2)], 12_200, 10_200},
+		{"the correction's day", byDay[dayOf(0)], 20_400, 0},
+	} {
+		if !san_money.Equal(c.m.GetMissingValue(), c.missing) || !san_money.Equal(c.m.GetBrokenValue(), c.broken) {
+			t.Fatalf("%s: missing Rp %v, broken Rp %v — want Rp %v, Rp %v", c.what, c.m.GetMissingValue(),
+				c.m.GetBrokenValue(), c.missing, c.broken)
+		}
+	}
+
 	if ledgerMatchesReport(t, f.db) == 0 {
 		t.Fatal("the ledger-vs-report check compared nothing")
 	}

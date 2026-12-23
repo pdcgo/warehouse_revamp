@@ -160,9 +160,10 @@ func (s *Service) RestockRequestUpdate(
 		// `stored` still hold what was there: editOngoing overwrites the restock, editArrived the stored lines in place.
 		changes = restockEditChanges(&rr, stored, msg)
 
-		// THE ORDERED AS IT WAS, taken out on the edit day — read here for the same reason: from the warehouse, the
+		// THE CREATED AS IT WAS, taken out on the edit day — read here for the same reason: from the warehouse, the
 		// shipping and the lines still stored (the-restock-before-the-accept-prototype-is-accepted).
 		before := restockShareFacts(&rr, stored, restockOrdered, -1)
+		oldWarehouse := rr.WarehouseID
 
 		// The transaction's clock, so the trail's edit and its difference on Analytic share one day.
 		editedAt = inventory_ledgers.TxNow(tx)
@@ -212,11 +213,27 @@ func (s *Service) RestockRequestUpdate(
 			return linkErr
 		}
 
-		// THE DIFFERENCE: what was ordered out, what is ordered in — they net per key, so an unchanged line adds nothing,
+		// THE DIFFERENCE: what was created out, what is created in — they net per key, so an unchanged line adds nothing,
 		// a moved restock leaves the old warehouse and reaches the new one, and changed shipping moves every line's share.
 		after := restockShareFacts(&rr, rr.Items, restockOrdered, 1)
 
-		return inventory_ledgers.NoteRestockFacts(tx, append(before, after...)...)
+		factsErr := inventory_ledgers.NoteRestockFacts(tx, append(before, after...)...)
+		if factsErr != nil {
+			return factsErr
+		}
+
+		// A WAREHOUSE CHANGE moves the created transaction with the units, on the edit day
+		// (the-restock-metric-is-the-owners-fourteen-fields). Any other edit leaves it where the create put it.
+		if rr.WarehouseID == oldWarehouse {
+			return nil
+		}
+
+		moves, movesErr := restockCreatedMoves(tx, &rr, rr.WarehouseID)
+		if movesErr != nil {
+			return movesErr
+		}
+
+		return inventory_ledgers.NoteMetricTransactions(tx, moves...)
 	})
 	if err != nil {
 		// An ongoing edit to a resi or an Order ID another restock of the team holds

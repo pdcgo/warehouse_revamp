@@ -23,7 +23,8 @@ import (
 //
 // Read from the reports every stock change writes in its own transaction (inventory_ledgers.StockTransaction):
 // `inventory_stock_daily_changes` (each day's net change per key and change type) and `inventory_door_daily_reports`
-// (a restock's or a return's broken / missing). Lost stock's filters and groups; the reader is Lost stock's
+// (a restock's or a return's broken / missing; a restock's created, cancel and COD) — and Restock's transactions from
+// `inventory_metric_transactions`. Lost stock's filters and groups; the reader is Lost stock's
 // (`warehouse_id = T OR team_id = T`, root every team's) — plus, for a WAREHOUSE, Restock's, Transfer's and Returned
 // stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
 // (a-warehouse-sees-ready-value-but-a-shelf-only-units) nor Restock's courier COD (the-warehouse-sees-the-cod-it-paid).
@@ -62,7 +63,8 @@ func newStockMetric(prototype proto.Message, hidden ...protoreflect.Name) *stock
 }
 
 var (
-	restockMetric  = newStockMetric(&inventoryv1.InventoryRestockMetric{}, "ordered_value", "lost_value", "accepted_value")
+	restockMetric = newStockMetric(&inventoryv1.InventoryRestockMetric{},
+		"ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value")
 	transferMetric = newStockMetric(&inventoryv1.InventoryTransferMetric{}, "sent_value", "received_value", "in_transit_value")
 	returnMetric   = newStockMetric(&inventoryv1.InventoryReturnMetric{}, "back_value")
 	readyMetric    = newStockMetric(&inventoryv1.InventoryReadyMetric{})

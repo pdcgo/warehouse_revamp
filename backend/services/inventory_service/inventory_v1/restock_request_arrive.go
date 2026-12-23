@@ -104,17 +104,9 @@ func (s *Service) RestockRequestArrive(
 			return logErr
 		}
 
-		itemsErr := tx.Where("restock_id = ?", rr.ID).Order("id").Find(&rr.Items).Error
-		if itemsErr != nil {
-			return itemsErr
-		}
-
-		if from != restockStatusLost {
-			return nil
-		}
-
-		// The box was given up and turned up: lost reads what is still lost — every line taken back, as ordered.
-		return inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockLost, -1)...)
+		// The lines, for the answer. A lost box that turns up takes nothing back on Analytic's Restock — no lost field
+		// remains (the-restock-metric-is-the-owners-fourteen-fields); its accept counts as any accept.
+		return tx.Where("restock_id = ?", rr.ID).Order("id").Find(&rr.Items).Error
 	})
 	if err != nil {
 		return nil, restockErr(err)

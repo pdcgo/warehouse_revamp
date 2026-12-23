@@ -119,6 +119,11 @@ export interface Fact {
    * it goes to). Absent with `owner` absent: every reader.
    */
   readers?: string[];
+  /**
+   * The restock a fact's TRANSACTION marks belong to (Restock's `*_transaction_count`, ±1 each): a restock counts once
+   * in each row it touches — the sign of its marks summed under the row (inventory_metric_restock.go), never their sum.
+   */
+  ref?: string;
   values: Record<string, number>;
 }
 
@@ -207,11 +212,12 @@ export function orderMoves(order: string, placed: string, today: string): { day:
   return out.filter((m) => m.day <= today);
 }
 
-// ── RESTOCK BEFORE THE ACCEPT — the worked restocks (#85, served since 2026-11-19) ─────────────────────
+// ── RESTOCK — the worked restocks (#85, served since 2026-11-19; the owner's fourteen fields since #520 / #521) ────
 //
-// The accepted prototype's figures (the-restock-before-the-accept-prototype-is-accepted), kept as the facts the inventory
-// stub answers Restock from while a story asks for them (.storybook/inventoryMetricsFixtures.ts `workedRestocks`), so the
-// live stories draw the pictures the owner accepted. inventory_service folds the same steps (restock_metric_fold.go).
+// The accepted prototype's restocks (the-restock-before-the-accept-prototype-is-accepted), kept as the facts the inventory
+// stub answers Restock from while a story asks for them (.storybook/inventoryMetricsFixtures.ts `workedRestocks`), read
+// as the owner's fourteen fields (the-restock-metric-is-the-owners-fourteen-fields). inventory_service folds the same
+// steps (restock_metric_fold.go).
 
 /** A restock's state: where it goes, its lines (product → units) and the shipping its team paid. */
 interface RestockState {
@@ -301,17 +307,24 @@ function orderedOf(state: RestockState): Map<string, { units: number; value: num
 }
 
 /**
- * One restock's facts, each step on its own day: ordered units and value on the create day; an edit's DIFFERENCE on the
- * edit day — a warehouse change takes it out under the old warehouse and puts it in under the new one that day; a cancel
- * takes the ordered back on its day (a-cancelled-restock-takes-its-ordered-back-on-its-day); lost on the lost day, taken
- * back on the day a lost box turns up (a-lost-box-that-turns-up-takes-its-lost-back-on-its-day); at the accept the
- * accepted four as served —
- * accepted units at the landed price ((shipping + COD) / units added to each unit), broken, missing — and the COD, spread
- * like the shipping. Read by the seller and the warehouse the fact is under (and root).
+ * One restock's facts, each step on its own day (restock_metric_fold.go, the-restock-metric-is-the-owners-fourteen-fields):
+ *   create   created units and amount, every line · created transaction +1 under each line
+ *   edit     created as it was taken out, as it is put in — the DIFFERENCE on the edit day; a warehouse change takes it
+ *            out under the old warehouse and puts it in under the new one, its created transaction with it; a line the
+ *            edit adds carries no created transaction (the restock was created once)
+ *   cancel   cancel units and amount, every line · cancel transaction +1 — created is never lowered (the owner's A)
+ *   accept   accepted units at the landed price ((shipping + COD) / units added to each unit), missing and broken with
+ *            their amounts, the COD spread like the shipping · accepted transaction +1
+ *   lost, a lost box turning up: nothing — lost left the metric (the owner's B)
+ * An amount is the units' share of the restock's total — goods + the shipping its team paid, spread over the units
+ * ordered as the landed price spreads it — never the courier's COD. Read by the seller and the warehouse the fact is
+ * under (and root); `ref` names the restock, whose transaction marks a row counts once (their sign).
  */
-function restockFacts(steps: RestockStep[], today: string): Fact[] {
+function restockFacts(steps: RestockStep[], today: string, ref: string): Fact[] {
   const out: Fact[] = [];
   let state: RestockState | undefined;
+  /** Where each line's created transaction sits now — product → warehouse. */
+  const createdUnder = new Map<string, string>();
 
   const push = (day: string, warehouse: string, product: string, values: Record<string, number>) => {
     if (day > today) return;
@@ -322,39 +335,48 @@ function restockFacts(steps: RestockStep[], today: string): Fact[] {
       team: SAMPLE_SELLER,
       warehouse,
       readers: [SAMPLE_SELLER, warehouse],
+      ref,
       values,
     });
   };
-  const ordered = (day: string, s: RestockState, sign: 1 | -1) => {
+  const created = (day: string, s: RestockState, sign: 1 | -1) => {
     for (const [product, f] of orderedOf(s)) push(day, s.warehouse, product, { ordered_count: sign * f.units, ordered_value: sign * f.value });
   };
 
   for (const step of steps) {
     if (step.kind === "create") {
       state = step.state;
-      ordered(step.day, state, 1);
+      for (const [product, f] of orderedOf(state)) {
+        push(step.day, state.warehouse, product, { ordered_count: f.units, ordered_value: f.value, created_transaction_count: 1 });
+        createdUnder.set(product, state.warehouse);
+      }
       continue;
     }
     if (!state) continue;
 
     if (step.kind === "edit") {
       const next: RestockState = { ...state, ...step.state };
-      ordered(step.day, state, -1);
-      ordered(step.day, next, 1);
+      created(step.day, state, -1);
+      created(step.day, next, 1);
+      if (next.warehouse !== state.warehouse) {
+        for (const [product, warehouse] of createdUnder) {
+          if (warehouse === next.warehouse) continue;
+          push(step.day, warehouse, product, { created_transaction_count: -1 });
+          push(step.day, next.warehouse, product, { created_transaction_count: 1 });
+          createdUnder.set(product, next.warehouse);
+        }
+      }
       state = next;
     } else if (step.kind === "cancel") {
-      ordered(step.day, state, -1);
-    } else if (step.kind === "lost" || step.kind === "arrive") {
-      // A lost box that turns up (lost → arrived, a-late-lost-box-is-signed-for-as-arrived) is no longer lost; an
-      // ordinary arrival counts nothing.
-      const wasLost = steps.some((s) => s.kind === "lost" && s.day < step.day);
-      if (step.kind === "arrive" && !wasLost) continue;
-      const sign = step.kind === "lost" ? 1 : -1;
-      for (const [product, f] of orderedOf(state)) push(step.day, state.warehouse, product, { lost_count: sign * f.units, lost_value: sign * f.value });
+      for (const [product, f] of orderedOf(state)) {
+        push(step.day, state.warehouse, product, { cancel_count: f.units, cancel_value: f.value, cancel_transaction_count: 1 });
+      }
     } else if (step.kind === "accept") {
       const units = Object.values(state.lines).reduce((s, n) => s + n, 0);
       const cod = step.cod ?? 0;
       const landedExtra = (state.shipping + cod) / units;
+      // A missing or broken unit's amount: its line's share of the restock's total over the line's units.
+      const shareOfUnit = (product: string) => priceOf(product) + state!.shipping / units;
       for (const [product, n] of Object.entries(state.lines)) {
         const broken = step.broken?.[product] ?? 0;
         const missing = step.missing?.[product] ?? 0;
@@ -362,9 +384,12 @@ function restockFacts(steps: RestockStep[], today: string): Fact[] {
         push(step.day, state.warehouse, product, {
           accepted_count: accepted,
           accepted_value: accepted * (priceOf(product) + landedExtra),
-          broken_count: broken,
-          missing_count: missing,
           cod_amount: (cod * n) / units,
+          accepted_transaction_count: 1,
+          missing_count: missing,
+          missing_value: missing * shareOfUnit(product),
+          broken_count: broken,
+          broken_value: broken * shareOfUnit(product),
         });
       }
     }
@@ -441,8 +466,9 @@ function build(): Record<string, Fact[]> {
     "metrics/warehouse_fee": [],
     "metrics/orders/moves": [],
     // Served by inventory_service; the inventory stub answers a story asking for the worked restocks from these facts.
-    "metrics/inventory/restock": [...SAMPLE_RESTOCKS_OCTOBER, ...backgroundRestocks(jakartaToday())].flatMap((r) =>
-      restockFacts(r, jakartaToday()),
+    // Each restock is named by its place in the list (`ref`), so its transactions count once in each row it touches.
+    "metrics/inventory/restock": [...SAMPLE_RESTOCKS_OCTOBER, ...backgroundRestocks(jakartaToday())].flatMap((r, i) =>
+      restockFacts(r, jakartaToday(), `restock-${i}`),
     ),
   };
 

@@ -6501,15 +6501,20 @@
         "capital_in": "Capital deposit"
       },
       "inventoryRestock": {
-        "ordered_count": "Units ordered",
-        "ordered_value": "Value ordered",
-        "lost_count": "Units lost on the way",
-        "lost_value": "Value lost on the way",
-        "accepted_count": "Units accepted",
-        "accepted_value": "Value accepted",
-        "broken_count": "Broken at the door",
-        "missing_count": "Missing at the door",
-        "cod_amount": "Courier COD"
+        "ordered_count": "Created count",
+        "ordered_value": "Created amount",
+        "created_transaction_count": "Created transaction",
+        "accepted_count": "Accepted count",
+        "accepted_value": "Accepted amount",
+        "cod_amount": "Accepted COD amount",
+        "accepted_transaction_count": "Accepted transaction",
+        "missing_count": "Missing count",
+        "missing_value": "Missing amount",
+        "broken_count": "Broken count",
+        "broken_value": "Broken amount",
+        "cancel_count": "Cancel count",
+        "cancel_value": "Cancel amount",
+        "cancel_transaction_count": "Cancel transaction"
       },
       "inventoryTransfer": {
         "sent_count": "Units sent",

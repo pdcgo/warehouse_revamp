@@ -80,7 +80,57 @@ describe("metricHeadings", () => {
     // Restock's fields name no word of *Restock*.
     expect(rows(tOf.en, [def(RESTOCK)])[0]![2]).toEqual(def(RESTOCK).fields.map((f) => fieldLabel(tOf.en, def(RESTOCK), f.name)));
     expect(rows(tOf.id, [def(RESTOCK)])[0]![2]).toEqual(def(RESTOCK).fields.map((f) => fieldLabel(tOf.id, def(RESTOCK), f.name)));
-    expect(shortFieldLabel(tOf.en, def(RESTOCK), "ordered_count")).toBe("Units ordered");
+    expect(shortFieldLabel(tOf.en, def(RESTOCK), "ordered_count")).toBe("Created count");
+  });
+
+  // inventory_metric 22 — Restock's columns are the owner's fourteen, in his order, no lost
+  // (the-restock-metric-is-the-owners-fourteen-fields): en his words, id ⚠ my spec.
+  it("heads Restock with the owner's fourteen fields, in his order — no lost", () => {
+    expect(rows(tOf.en, [def(RESTOCK)])).toEqual([
+      [
+        "Restock",
+        14,
+        [
+          "Created count",
+          "Created amount",
+          "Created transaction",
+          "Accepted count",
+          "Accepted amount",
+          "Accepted COD amount",
+          "Accepted transaction",
+          "Missing count",
+          "Missing amount",
+          "Broken count",
+          "Broken amount",
+          "Cancel count",
+          "Cancel amount",
+          "Cancel transaction",
+        ],
+      ],
+    ]);
+    expect(rows(tOf.id, [def(RESTOCK)])).toEqual([
+      [
+        "Restok",
+        14,
+        [
+          "Unit dibuat",
+          "Nilai dibuat",
+          "Transaksi dibuat",
+          "Unit diterima",
+          "Nilai diterima",
+          "COD diterima",
+          "Transaksi diterima",
+          "Unit kurang",
+          "Nilai kurang",
+          "Unit rusak",
+          "Nilai rusak",
+          "Unit batal",
+          "Nilai batal",
+          "Transaksi batal",
+        ],
+      ],
+    ]);
+    expect(def(RESTOCK).fields.some((f) => f.name.startsWith("lost"))).toBe(false);
   });
 
   it("keeps Expenses' types in Biaya's words; only its total drops the metric's word", () => {

@@ -337,28 +337,38 @@ const InventoryRestockMetricID = "metrics/inventory/restock"
 type InventoryRestockMetricField string
 
 const (
-	InventoryRestockMetric_OrderedCount  InventoryRestockMetricField = "ordered_count"
-	InventoryRestockMetric_OrderedValue  InventoryRestockMetricField = "ordered_value"
-	InventoryRestockMetric_LostCount     InventoryRestockMetricField = "lost_count"
-	InventoryRestockMetric_LostValue     InventoryRestockMetricField = "lost_value"
-	InventoryRestockMetric_AcceptedCount InventoryRestockMetricField = "accepted_count"
-	InventoryRestockMetric_AcceptedValue InventoryRestockMetricField = "accepted_value"
-	InventoryRestockMetric_BrokenCount   InventoryRestockMetricField = "broken_count"
-	InventoryRestockMetric_MissingCount  InventoryRestockMetricField = "missing_count"
-	InventoryRestockMetric_CodAmount     InventoryRestockMetricField = "cod_amount"
+	InventoryRestockMetric_OrderedCount             InventoryRestockMetricField = "ordered_count"
+	InventoryRestockMetric_OrderedValue             InventoryRestockMetricField = "ordered_value"
+	InventoryRestockMetric_CreatedTransactionCount  InventoryRestockMetricField = "created_transaction_count"
+	InventoryRestockMetric_AcceptedCount            InventoryRestockMetricField = "accepted_count"
+	InventoryRestockMetric_AcceptedValue            InventoryRestockMetricField = "accepted_value"
+	InventoryRestockMetric_CodAmount                InventoryRestockMetricField = "cod_amount"
+	InventoryRestockMetric_AcceptedTransactionCount InventoryRestockMetricField = "accepted_transaction_count"
+	InventoryRestockMetric_MissingCount             InventoryRestockMetricField = "missing_count"
+	InventoryRestockMetric_MissingValue             InventoryRestockMetricField = "missing_value"
+	InventoryRestockMetric_BrokenCount              InventoryRestockMetricField = "broken_count"
+	InventoryRestockMetric_BrokenValue              InventoryRestockMetricField = "broken_value"
+	InventoryRestockMetric_CancelCount              InventoryRestockMetricField = "cancel_count"
+	InventoryRestockMetric_CancelValue              InventoryRestockMetricField = "cancel_value"
+	InventoryRestockMetric_CancelTransactionCount   InventoryRestockMetricField = "cancel_transaction_count"
 )
 
 // InventoryRestockMetricFields is every number field, in the proto's order — what the query loads when Select is never called.
 var InventoryRestockMetricFields = []InventoryRestockMetricField{
 	InventoryRestockMetric_OrderedCount,
 	InventoryRestockMetric_OrderedValue,
-	InventoryRestockMetric_LostCount,
-	InventoryRestockMetric_LostValue,
+	InventoryRestockMetric_CreatedTransactionCount,
 	InventoryRestockMetric_AcceptedCount,
 	InventoryRestockMetric_AcceptedValue,
-	InventoryRestockMetric_BrokenCount,
-	InventoryRestockMetric_MissingCount,
 	InventoryRestockMetric_CodAmount,
+	InventoryRestockMetric_AcceptedTransactionCount,
+	InventoryRestockMetric_MissingCount,
+	InventoryRestockMetric_MissingValue,
+	InventoryRestockMetric_BrokenCount,
+	InventoryRestockMetric_BrokenValue,
+	InventoryRestockMetric_CancelCount,
+	InventoryRestockMetric_CancelValue,
+	InventoryRestockMetric_CancelTransactionCount,
 }
 
 // InventoryRestockMetricQueryIface is the service's part of metrics/inventory/restock: a fresh one per request, from
@@ -410,29 +420,39 @@ type InventoryRestockMetricQueryIface interface {
 
 // InventoryRestockMetricRow is one row of the query: each field read from the column named after it.
 type InventoryRestockMetricRow struct {
-	OrderedCount  int64
-	OrderedValue  *float64
-	LostCount     int64
-	LostValue     *float64
-	AcceptedCount int64
-	AcceptedValue *float64
-	BrokenCount   int64
-	MissingCount  int64
-	CodAmount     float64
+	OrderedCount             int64
+	OrderedValue             *float64
+	CreatedTransactionCount  int64
+	AcceptedCount            int64
+	AcceptedValue            *float64
+	CodAmount                float64
+	AcceptedTransactionCount int64
+	MissingCount             int64
+	MissingValue             *float64
+	BrokenCount              int64
+	BrokenValue              *float64
+	CancelCount              int64
+	CancelValue              *float64
+	CancelTransactionCount   int64
 }
 
 // Message copies the row into its message.
 func (r *InventoryRestockMetricRow) Message() *v11.InventoryRestockMetric {
 	return &v11.InventoryRestockMetric{
-		OrderedCount:  r.OrderedCount,
-		OrderedValue:  r.OrderedValue,
-		LostCount:     r.LostCount,
-		LostValue:     r.LostValue,
-		AcceptedCount: r.AcceptedCount,
-		AcceptedValue: r.AcceptedValue,
-		BrokenCount:   r.BrokenCount,
-		MissingCount:  r.MissingCount,
-		CodAmount:     r.CodAmount,
+		OrderedCount:             r.OrderedCount,
+		OrderedValue:             r.OrderedValue,
+		CreatedTransactionCount:  r.CreatedTransactionCount,
+		AcceptedCount:            r.AcceptedCount,
+		AcceptedValue:            r.AcceptedValue,
+		CodAmount:                r.CodAmount,
+		AcceptedTransactionCount: r.AcceptedTransactionCount,
+		MissingCount:             r.MissingCount,
+		MissingValue:             r.MissingValue,
+		BrokenCount:              r.BrokenCount,
+		BrokenValue:              r.BrokenValue,
+		CancelCount:              r.CancelCount,
+		CancelValue:              r.CancelValue,
+		CancelTransactionCount:   r.CancelTransactionCount,
 	}
 }
 
@@ -443,20 +463,30 @@ func (r *InventoryRestockMetricRow) column(name string) any {
 		return &r.OrderedCount
 	case InventoryRestockMetric_OrderedValue:
 		return &r.OrderedValue
-	case InventoryRestockMetric_LostCount:
-		return &r.LostCount
-	case InventoryRestockMetric_LostValue:
-		return &r.LostValue
+	case InventoryRestockMetric_CreatedTransactionCount:
+		return &r.CreatedTransactionCount
 	case InventoryRestockMetric_AcceptedCount:
 		return &r.AcceptedCount
 	case InventoryRestockMetric_AcceptedValue:
 		return &r.AcceptedValue
-	case InventoryRestockMetric_BrokenCount:
-		return &r.BrokenCount
-	case InventoryRestockMetric_MissingCount:
-		return &r.MissingCount
 	case InventoryRestockMetric_CodAmount:
 		return &r.CodAmount
+	case InventoryRestockMetric_AcceptedTransactionCount:
+		return &r.AcceptedTransactionCount
+	case InventoryRestockMetric_MissingCount:
+		return &r.MissingCount
+	case InventoryRestockMetric_MissingValue:
+		return &r.MissingValue
+	case InventoryRestockMetric_BrokenCount:
+		return &r.BrokenCount
+	case InventoryRestockMetric_BrokenValue:
+		return &r.BrokenValue
+	case InventoryRestockMetric_CancelCount:
+		return &r.CancelCount
+	case InventoryRestockMetric_CancelValue:
+		return &r.CancelValue
+	case InventoryRestockMetric_CancelTransactionCount:
+		return &r.CancelTransactionCount
 	default:
 		return nil
 	}
@@ -472,10 +502,14 @@ func zeroInventoryRestockMetricRow(fields []InventoryRestockMetricField) func() 
 			switch field {
 			case InventoryRestockMetric_OrderedValue:
 				r.OrderedValue = new(float64)
-			case InventoryRestockMetric_LostValue:
-				r.LostValue = new(float64)
 			case InventoryRestockMetric_AcceptedValue:
 				r.AcceptedValue = new(float64)
+			case InventoryRestockMetric_MissingValue:
+				r.MissingValue = new(float64)
+			case InventoryRestockMetric_BrokenValue:
+				r.BrokenValue = new(float64)
+			case InventoryRestockMetric_CancelValue:
+				r.CancelValue = new(float64)
 			}
 		}
 
@@ -487,13 +521,18 @@ func zeroInventoryRestockMetricRow(fields []InventoryRestockMetricField) func() 
 var inventoryRestockMetricColumns = []string{
 	"ordered_count",
 	"ordered_value",
-	"lost_count",
-	"lost_value",
+	"created_transaction_count",
 	"accepted_count",
 	"accepted_value",
-	"broken_count",
-	"missing_count",
 	"cod_amount",
+	"accepted_transaction_count",
+	"missing_count",
+	"missing_value",
+	"broken_count",
+	"broken_value",
+	"cancel_count",
+	"cancel_value",
+	"cancel_transaction_count",
 }
 
 // InventoryRestockMetricRawSql is the SQL the query runs, its values inlined — for logs and tests.
@@ -508,15 +547,20 @@ type inventoryRestockMetricSort struct {
 
 // inventoryRestockMetricSorts are the fields a table may be sorted by (can_sort) — each its order and what a search selects.
 var inventoryRestockMetricSorts = map[string]inventoryRestockMetricSort{
-	"ordered_count":  {order: san_metric.Sort{Column: "ordered_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_OrderedCount}},
-	"ordered_value":  {order: san_metric.Sort{Column: "ordered_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_OrderedValue}},
-	"lost_count":     {order: san_metric.Sort{Column: "lost_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_LostCount}},
-	"lost_value":     {order: san_metric.Sort{Column: "lost_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_LostValue}},
-	"accepted_count": {order: san_metric.Sort{Column: "accepted_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_AcceptedCount}},
-	"accepted_value": {order: san_metric.Sort{Column: "accepted_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_AcceptedValue}},
-	"broken_count":   {order: san_metric.Sort{Column: "broken_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_BrokenCount}},
-	"missing_count":  {order: san_metric.Sort{Column: "missing_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_MissingCount}},
-	"cod_amount":     {order: san_metric.Sort{Column: "cod_amount"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CodAmount}},
+	"ordered_count":              {order: san_metric.Sort{Column: "ordered_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_OrderedCount}},
+	"ordered_value":              {order: san_metric.Sort{Column: "ordered_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_OrderedValue}},
+	"created_transaction_count":  {order: san_metric.Sort{Column: "created_transaction_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CreatedTransactionCount}},
+	"accepted_count":             {order: san_metric.Sort{Column: "accepted_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_AcceptedCount}},
+	"accepted_value":             {order: san_metric.Sort{Column: "accepted_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_AcceptedValue}},
+	"cod_amount":                 {order: san_metric.Sort{Column: "cod_amount"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CodAmount}},
+	"accepted_transaction_count": {order: san_metric.Sort{Column: "accepted_transaction_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_AcceptedTransactionCount}},
+	"missing_count":              {order: san_metric.Sort{Column: "missing_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_MissingCount}},
+	"missing_value":              {order: san_metric.Sort{Column: "missing_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_MissingValue}},
+	"broken_count":               {order: san_metric.Sort{Column: "broken_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_BrokenCount}},
+	"broken_value":               {order: san_metric.Sort{Column: "broken_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_BrokenValue}},
+	"cancel_count":               {order: san_metric.Sort{Column: "cancel_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CancelCount}},
+	"cancel_value":               {order: san_metric.Sort{Column: "cancel_value"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CancelValue}},
+	"cancel_transaction_count":   {order: san_metric.Sort{Column: "cancel_transaction_count"}, selects: []InventoryRestockMetricField{InventoryRestockMetric_CancelTransactionCount}},
 }
 
 // applyInventoryRestockMetricFilters checks a request's filters and hands each to the query. A filter metrics/inventory/restock does not

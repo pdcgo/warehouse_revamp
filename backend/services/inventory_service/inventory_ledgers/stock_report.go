@@ -22,12 +22,14 @@ import (
 // Every `batch_logs` row is written by one of three functions here — MintBatches, BatchWrites.Flush and Revalue — and
 // each NOTES what it wrote on the transaction's StockReport: the units and value per (warehouse, owner, product,
 // supplier, change type). A restock or return accept also notes its door rows (NoteDoor), and a restock's create, edit,
-// cancel, lost, sign and accept its facts that are not stock (NoteRestockFacts — ordered, lost on the way, the courier's
-// COD: the-restock-before-the-accept-prototype-is-accepted). StockTransaction then writes both reports as the
-// transaction's last statements, each ONE multi-row upsert in key order:
+// cancel and accept its facts that are not stock (NoteRestockFacts — created, cancelled, the courier's COD:
+// the-restock-metric-is-the-owners-fourteen-fields) and its transaction marks (NoteMetricTransactions). StockTransaction
+// then writes the reports as the transaction's last statements, each ONE multi-row upsert in key order:
 //
-//	inventory_door_daily_reports   — broken / missing at a restock's or a return's door; a restock's ordered, lost and
-//	                                  COD
+//	inventory_door_daily_reports   — broken / missing at a restock's or a return's door, and their amounts; a restock's
+//	                                  created, cancelled and COD
+//	inventory_metric_transactions  — a restock's transaction marks — created, accepted, cancelled — one row per restock
+//	                                  and key (metric_transactions.go)
 //	inventory_stock_daily_changes  — every change, netted per day, key and type: Restock, Transfer, Returned stock and
 //	                                  Ready stock all read it
 //
@@ -41,8 +43,8 @@ import (
 //
 // CONCURRENCY: each upsert's conflict takes the existing row's lock and adds — two writers into one row queue and
 // neither is lost. Keys are summed first (a statement may not touch a row twice) and written sorted, so two
-// transactions touching several rows take them in the same order; the door rows come before the change rows, always;
-// and nothing locks anything after them (lock-order.md).
+// transactions touching several rows take them in the same order; the door rows come before the transaction marks,
+// and those before the change rows, always; and nothing locks anything after them (lock-order.md).
 
 // ErrNoStockReport is a ledger write made outside StockTransaction — its change would be missing from the report.
 var ErrNoStockReport = errors.New("a stock change outside a stock transaction (inventory_ledgers.StockTransaction)")
@@ -50,11 +52,12 @@ var ErrNoStockReport = errors.New("a stock change outside a stock transaction (i
 // reportDayLayout is a Jakarta day as the reports key it (a-day-is-a-jakarta-date-string).
 const reportDayLayout = "2006-01-02"
 
-// reportBatchSize keeps a multi-row upsert well under Postgres's 65 535 parameters (13 per door row, 8 per change row).
+// reportBatchSize keeps a multi-row upsert well under Postgres's 65 535 parameters (15 per door row, 10 per transaction
+// mark, 8 per change row).
 const reportBatchSize = 1000
 
 // doorColumns is the parameters one door row binds.
-const doorColumns = 13
+const doorColumns = 15
 
 // The door sources.
 const (
@@ -122,23 +125,30 @@ type DoorKey struct {
 	Source      string
 }
 
-// DoorSum is what a door found under one key — and, for a restock, what the transaction moved of its ordered, lost on
-// the way and courier's COD (signed but the COD).
+// DoorSum is what a door found under one key, units and their amount — and, for a restock, what the transaction moved
+// of its created, its cancelled and the courier's COD (signed but the cancel and the COD).
 type DoorSum struct {
 	Broken       int64
 	Missing      int64
+	BrokenValue  float64
+	MissingValue float64
 	Ordered      int64
 	OrderedValue float64
-	Lost         int64
-	LostValue    float64
+	Cancel       int64
+	CancelValue  float64
 	COD          float64
 }
 
 // empty is whether the sum adds nothing to its row — every count 0 and every value dust (within 4 places, san_money's
 // rule): an edit that changed nothing, or moved a key out and back in.
 func (s *DoorSum) empty() bool {
-	return s.Broken == 0 && s.Missing == 0 && s.Ordered == 0 && s.Lost == 0 &&
-		math.Abs(s.OrderedValue) < 0.00005 && math.Abs(s.LostValue) < 0.00005 && math.Abs(s.COD) < 0.00005
+	return s.Broken == 0 && s.Missing == 0 && s.Ordered == 0 && s.Cancel == 0 &&
+		dust(s.BrokenValue) && dust(s.MissingValue) && dust(s.OrderedValue) && dust(s.CancelValue) && dust(s.COD)
+}
+
+// dust is a value within 4 places of 0 (san_money's rule).
+func dust(v float64) bool {
+	return math.Abs(v) < 0.00005
 }
 
 // StockReport is ONE stock transaction's report rows, gathered in memory until StockTransaction writes them.
@@ -146,6 +156,7 @@ type StockReport struct {
 	now     time.Time
 	changes map[ChangeKey]*ChangeSum
 	door    map[DoorKey]*DoorSum
+	marks   map[MetricTransactionKey]*MetricTransactionSum
 	// The `order` rows per order transaction, and the take time of each take a rollback reversed (sold_totals.go).
 	sold       map[uint64]*soldNote
 	reversedAt map[uint64]time.Time
@@ -171,6 +182,7 @@ func newStockReport(now time.Time) *StockReport {
 		now:        now,
 		changes:    map[ChangeKey]*ChangeSum{},
 		door:       map[DoorKey]*DoorSum{},
+		marks:      map[MetricTransactionKey]*MetricTransactionSum{},
 		sold:       map[uint64]*soldNote{},
 		reversedAt: map[uint64]time.Time{},
 	}
@@ -256,15 +268,18 @@ func noteLogs(tx *gorm.DB, logs []inventory_service_models.BatchLog, batchOf fun
 	return nil
 }
 
-// DoorRow is units a restock's or a return's door found broken or missing — never stock.
+// DoorRow is units a restock's or a return's door found broken or missing — never stock — and their amounts (a
+// restock's: the units' share of its total, the-restock-metric-is-the-owners-fourteen-fields; a return's none yet).
 type DoorRow struct {
-	WarehouseID uint64
-	TeamID      uint64
-	ProductID   uint64
-	SupplierID  uint64
-	Source      string
-	Broken      int64
-	Missing     int64
+	WarehouseID  uint64
+	TeamID       uint64
+	ProductID    uint64
+	SupplierID   uint64
+	Source       string
+	Broken       int64
+	Missing      int64
+	BrokenValue  float64
+	MissingValue float64
 }
 
 // doorSum is the transaction's sum under one door key, made on first use.
@@ -294,15 +309,22 @@ func NoteDoor(tx *gorm.DB, rows ...DoorRow) error {
 			WarehouseID: r.WarehouseID, TeamID: r.TeamID, ProductID: r.ProductID, SupplierID: r.SupplierID, Source: r.Source,
 		})
 
-		sum.Broken += max(r.Broken, 0)
-		sum.Missing += max(r.Missing, 0)
+		if r.Broken > 0 {
+			sum.Broken += r.Broken
+			sum.BrokenValue += r.BrokenValue
+		}
+
+		if r.Missing > 0 {
+			sum.Missing += r.Missing
+			sum.MissingValue += r.MissingValue
+		}
 	}
 
 	return nil
 }
 
-// NoteDoorCorrection adds a received-count correction's door rows (KOREKSI JUMLAH TERIMA): Missing SIGNED — units taken
-// out of the batch are missing +N, units put back −N — on the correction's own day
+// NoteDoorCorrection adds a received-count correction's door rows (KOREKSI JUMLAH TERIMA): Missing and its amount
+// SIGNED — units taken out of the batch are missing +N, units put back −N — on the correction's own day
 // (a-received-count-correction-counts-on-its-own-day: "signed … past days never re-folded"). Broken never moves; a row
 // with no missing change is skipped.
 func NoteDoorCorrection(tx *gorm.DB, rows ...DoorRow) error {
@@ -321,15 +343,16 @@ func NoteDoorCorrection(tx *gorm.DB, rows ...DoorRow) error {
 		})
 
 		sum.Missing += r.Missing
+		sum.MissingValue += r.MissingValue
 	}
 
 	return nil
 }
 
 // RestockFact is what one restock write moved of one line's figures before (and beside) the accept — never stock
-// (the-restock-before-the-accept-prototype-is-accepted): units and value ORDERED, units and value LOST ON THE WAY, each
-// signed (a cancel, an edit's old side, a lost box signed for as arrived are negative), and the courier's COD at the
-// accept. Keyed like the accept's door row: the restock's warehouse and team, the line's product and supplier.
+// (the-restock-metric-is-the-owners-fourteen-fields): units and value CREATED, signed (an edit's old side is negative),
+// units and value CANCELLED, and the courier's COD at the accept. Keyed like the accept's door row: the restock's
+// warehouse and team, the line's product and supplier.
 type RestockFact struct {
 	WarehouseID  uint64
 	TeamID       uint64
@@ -337,8 +360,8 @@ type RestockFact struct {
 	SupplierID   uint64
 	Ordered      int64
 	OrderedValue float64
-	Lost         int64
-	LostValue    float64
+	Cancel       int64
+	CancelValue  float64
 	COD          float64
 }
 
@@ -359,20 +382,25 @@ func NoteRestockFacts(tx *gorm.DB, facts ...RestockFact) error {
 
 		sum.Ordered += f.Ordered
 		sum.OrderedValue += f.OrderedValue
-		sum.Lost += f.Lost
-		sum.LostValue += f.LostValue
+		sum.Cancel += f.Cancel
+		sum.CancelValue += f.CancelValue
 		sum.COD += f.COD
 	}
 
 	return nil
 }
 
-// write is the transaction's last statements: the door rows, then the change rows — each sorted, each one upsert per
-// thousand keys — and, the very last, the supplier's sold totals (sold_totals.go).
+// write is the transaction's last statements: the door rows, the transaction marks, then the change rows — each sorted,
+// each one upsert per thousand keys — and, the very last, the supplier's sold totals (sold_totals.go).
 func (r *StockReport) write(tx *gorm.DB) error {
 	day := r.now.In(wib).Format(reportDayLayout)
 
 	err := r.writeDoor(tx, day)
+	if err != nil {
+		return err
+	}
+
+	err = r.writeMarks(tx, day)
 	if err != nil {
 		return err
 	}
@@ -413,24 +441,27 @@ func (r *StockReport) writeDoor(tx *gorm.DB, day string) error {
 
 		for _, k := range chunk {
 			s := r.door[k]
-			values = append(values, "(CAST(? AS date), ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS double precision), ?, "+
-				"CAST(? AS double precision), CAST(? AS double precision), NOW())")
+			values = append(values, "(CAST(? AS date), ?, ?, ?, ?, ?, ?, ?, CAST(? AS double precision), "+
+				"CAST(? AS double precision), ?, CAST(? AS double precision), ?, CAST(? AS double precision), "+
+				"CAST(? AS double precision), NOW())")
 			args = append(args, day, k.WarehouseID, k.TeamID, k.ProductID, k.SupplierID, k.Source, s.Broken, s.Missing,
-				s.Ordered, s.OrderedValue, s.Lost, s.LostValue, s.COD)
+				s.BrokenValue, s.MissingValue, s.Ordered, s.OrderedValue, s.Cancel, s.CancelValue, s.COD)
 		}
 
 		err := tx.Exec(`
 INSERT INTO inventory_door_daily_reports
-    (day, warehouse_id, team_id, product_id, supplier_id, source, broken_count, missing_count,
-     ordered_count, ordered_value, lost_count, lost_value, cod_amount, last_updated)
+    (day, warehouse_id, team_id, product_id, supplier_id, source, broken_count, missing_count, broken_value,
+     missing_value, ordered_count, ordered_value, cancel_count, cancel_value, cod_amount, last_updated)
 VALUES `+strings.Join(values, ", ")+`
 ON CONFLICT (day, warehouse_id, team_id, product_id, supplier_id, source) DO UPDATE SET
     broken_count  = inventory_door_daily_reports.broken_count + EXCLUDED.broken_count,
     missing_count = inventory_door_daily_reports.missing_count + EXCLUDED.missing_count,
+    broken_value  = inventory_door_daily_reports.broken_value + EXCLUDED.broken_value,
+    missing_value = inventory_door_daily_reports.missing_value + EXCLUDED.missing_value,
     ordered_count = inventory_door_daily_reports.ordered_count + EXCLUDED.ordered_count,
     ordered_value = inventory_door_daily_reports.ordered_value + EXCLUDED.ordered_value,
-    lost_count    = inventory_door_daily_reports.lost_count + EXCLUDED.lost_count,
-    lost_value    = inventory_door_daily_reports.lost_value + EXCLUDED.lost_value,
+    cancel_count  = inventory_door_daily_reports.cancel_count + EXCLUDED.cancel_count,
+    cancel_value  = inventory_door_daily_reports.cancel_value + EXCLUDED.cancel_value,
     cod_amount    = inventory_door_daily_reports.cod_amount + EXCLUDED.cod_amount,
     last_updated  = NOW()`, args...).Error
 		if err != nil {

@@ -6,16 +6,23 @@ import { RESTOCK_ID, workedRestocks } from "../../../../.storybook/inventoryMetr
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { AnalyticPage } from "../index";
 
-// docs/acceptances/analytic/inventory_metric.md — its `frontend` givens, both as `warehouse:owner`: the screen a
-// warehouse reads drops the seller's money. Gudang Pusat (11) reads Restock by day over the worked October restocks
-// (inventoryMetricsFixtures.ts `workedRestocks`, the accepted prototype's book): R5's 10 units raised on 7 October, R1
-// accepted on 10 October with 1 broken and 2 missing. The server leaves every value unset for a warehouse
-// (TestRestockMetric_TheWarehouseReadsUnitsOnlyAndAStrangerNothing, TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid);
-// the stub answers as it does.
+// docs/acceptances/analytic/inventory_metric.md — its `frontend` givens. 2 and 15 as `warehouse:owner`: the screen a
+// warehouse reads drops the seller's money. 22 and 23 as `selling:owner`: Restock's columns are the owner's fourteen in
+// his order (the-restock-metric-is-the-owners-fourteen-fields), and a saved link sorted by a lost field opens on the
+// first field. Each reads Restock over the worked October restocks (inventoryMetricsFixtures.ts `workedRestocks`, the
+// accepted prototype's book): R5's 10 units raised on 7 October, R1 accepted on 10 October with 1 broken and 2 missing.
+// The server leaves every amount unset for a warehouse (TestRestockMetric_TheWarehouseReadsUnitsOnlyAndAStrangerNothing,
+// TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid); the stub answers as it does.
 
 const RestockByDay = routedPage(
   [{ path: "/analytic", element: <AnalyticPage /> }],
   `/analytic?g=daily&m=${RESTOCK_ID}&r=2026-10-01..2026-10-20`,
+);
+
+/** A link saved while Restock still had *Units lost on the way* — ranked by it, by product. */
+const SavedLostSortedLink = routedPage(
+  [{ path: "/analytic", element: <AnalyticPage /> }],
+  `/analytic?g=product&m=${RESTOCK_ID}&r=2026-10-01..2026-10-20&s=${RESTOCK_ID}:lost_count:desc`,
 );
 
 const meta = {
@@ -53,6 +60,9 @@ const num = (text: string | null) => (/[-−]/.test(text ?? "") ? -1 : 1) * Numb
 
 const cell = (canvas: Canvas, key: string, field: string) => num(canvas.getByTestId(`analytic-cell-${key}-${field}`).textContent);
 
+const column = (canvas: Canvas, field: string): number[] =>
+  canvas.getAllByTestId(new RegExp(`^analytic-cell-[\\d-]+-${field}$`)).map((c: HTMLElement) => num(c.textContent));
+
 /** No tile, no column (sort heading) and no cell of `field` anywhere on the screen. */
 async function notShown(canvas: Canvas, field: string) {
   await expect(canvas.queryByTestId(`analytic-headline-${field}`)).toBeNull();
@@ -60,10 +70,26 @@ async function notShown(canvas: Canvas, field: string) {
   await expect(canvas.queryAllByTestId(new RegExp(`^analytic-cell-[\\d-]+-${field}$`))).toHaveLength(0);
 }
 
+/** Restock's amounts — none is given to a warehouse (the COD it paid is not an amount of the goods). */
+const AMOUNTS = ["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"];
+
+/**
+ * The table's field headings, in the order they stand — their sort test ids (the time column's own left out) and their
+ * words (a heading of three words or more holds its spaces as no-break ones — ReportTable `inTwoLines`).
+ */
+const headings = (canvas: Canvas) =>
+  canvas
+    .getAllByTestId(/^analytic-sort-/)
+    .filter((h: HTMLElement) => h.dataset.testid !== "analytic-sort-key")
+    .map((h: HTMLElement) => ({
+      field: h.dataset.testid!.replace("analytic-sort-", ""),
+      label: h.textContent?.replaceAll("\u00a0", " ").trim(),
+    }));
+
 /**
  * inventory_metric 2 — `warehouse:owner` wants to see statistics (group: daily · add type: restock · restock accepted
  * today · good, broken and missing counted at the door), add analytic metric → value column not shown. The accept's
- * counts stay (R1, 10 October: 37 good, 1 broken, 2 missing); no value of any kind is a column or a tile.
+ * counts stay (R1, 10 October: 37 good, 1 broken, 2 missing); no amount of any kind is a column or a tile.
  */
 export const AWarehouseSeesNoValueColumn: Story = {
   name: "2 · A warehouse: value column not shown",
@@ -74,22 +100,82 @@ export const AWarehouseSeesNoValueColumn: Story = {
     await expect(cell(canvas, "2026-10-10", "accepted_count")).toBe(37);
     await expect(cell(canvas, "2026-10-10", "broken_count")).toBe(1);
     await expect(cell(canvas, "2026-10-10", "missing_count")).toBe(2);
-    for (const f of ["accepted_value", "ordered_value", "lost_value"]) await notShown(canvas, f);
+    for (const f of AMOUNTS) await notShown(canvas, f);
   },
 };
 
 /**
  * inventory_metric 15 — `warehouse:owner` wants to see statistics (group: daily · add type: restock · restock of 10
- * units created), add analytic metric → ordered 10, value not shown. R5 is raised on 7 October with 10 units.
+ * units created), add analytic metric → created 10, value not shown. R5 is raised on 7 October with 10 units — one
+ * created transaction; its created amount is no column and no tile.
  */
 export const AWarehouseSeesOrderedWithoutItsValue: Story = {
-  name: "15 · A warehouse: ordered 10, value not shown",
+  name: "15 · A warehouse: created 10, value not shown",
   render: () => <RestockByDay />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("analytic-sort-ordered_count")).toBeVisible();
+    await expect(canvas.getByTestId("analytic-sort-ordered_count")).toHaveTextContent("Created count");
     await expect(cell(canvas, "2026-10-07", "ordered_count")).toBe(10);
-    await notShown(canvas, "ordered_value");
+    await expect(cell(canvas, "2026-10-07", "created_transaction_count")).toBe(1);
+    for (const f of AMOUNTS) await notShown(canvas, f);
+  },
+};
+
+/**
+ * inventory_metric 22 — `selling:owner` wants to see statistics (group: daily · add type: restock), add analytic metric
+ * → columns in this order: created count, created amount, created transaction, accepted count, accepted amount,
+ * accepted COD amount, accepted transaction, missing count, missing amount, broken count, broken amount, cancel count,
+ * cancel amount, cancel transaction — no lost. Read off the table's headings as they stand on the screen.
+ */
+export const RestocksColumnsInTheOwnersOrder: Story = {
+  name: "22 · Restock's columns in the owner's order, no lost",
+  render: () => <RestockByDay />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(headings(canvas)).toEqual([
+      { field: "ordered_count", label: "Created count" },
+      { field: "ordered_value", label: "Created amount" },
+      { field: "created_transaction_count", label: "Created transaction" },
+      { field: "accepted_count", label: "Accepted count" },
+      { field: "accepted_value", label: "Accepted amount" },
+      { field: "cod_amount", label: "Accepted COD amount" },
+      { field: "accepted_transaction_count", label: "Accepted transaction" },
+      { field: "missing_count", label: "Missing count" },
+      { field: "missing_value", label: "Missing amount" },
+      { field: "broken_count", label: "Broken count" },
+      { field: "broken_value", label: "Broken amount" },
+      { field: "cancel_count", label: "Cancel count" },
+      { field: "cancel_value", label: "Cancel amount" },
+      { field: "cancel_transaction_count", label: "Cancel transaction" },
+    ]);
+    await expect(canvas.queryAllByTestId(/^analytic-(sort|headline)-lost_/)).toHaveLength(0);
+    await expect(canvas.queryAllByTestId(/^analytic-cell-[\d-]+-lost_/)).toHaveLength(0);
+  },
+};
+
+/**
+ * inventory_metric 23 — `selling:owner` wants to see statistics with a saved Analitik link sorted by lost, open the link
+ * → opens sorted by the first field, never an error. The link ranks Restock by product by `lost_count`, a field the
+ * metric no longer has: Restock stays on the table, ranked by Created count, and the service is never asked to rank by
+ * lost (it would refuse).
+ */
+export const ASavedLostSortedLinkOpensOnTheFirstField: Story = {
+  name: "23 · A saved link sorted by lost opens sorted by the first field",
+  render: () => <SavedLostSortedLink />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.queryByTestId("analytic-error")).toBeNull();
+    await expect(canvas.getByTestId(`analytic-chip-${RESTOCK_ID.replaceAll("/", "-")}`)).toBeVisible();
+    const created = column(canvas, "ordered_count");
+    await expect(created.length).toBeGreaterThan(1);
+    await expect([...created].sort((a, b) => b - a)).toEqual(created);
+    const searches = inventoryMetricCalls.filter((c) => c.rpc === "metricSearch");
+    await expect(searches.length).toBeGreaterThan(0);
+    await expect(searches.every((c) => c.sortField === "ordered_count")).toBe(true);
   },
 };

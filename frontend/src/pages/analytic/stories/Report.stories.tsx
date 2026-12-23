@@ -189,7 +189,7 @@ export const AWarehouseBySellerSeesNoMoney: Story = {
     for (const f of ["ordered_count", "accepted_count", "broken_count", "missing_count"]) {
       await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
     }
-    for (const f of ["ordered_value", "lost_value", "accepted_value"]) {
+    for (const f of ["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"]) {
       await expect(canvas.queryByTestId(`analytic-headline-${f}`)).toBeNull();
       await expect(canvas.queryByTestId(`analytic-sort-${f}`)).toBeNull();
       await expect(canvas.queryAllByTestId(new RegExp(`^analytic-cell-\\d+-${f}$`))).toHaveLength(0);

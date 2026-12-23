@@ -36,23 +36,41 @@ func perfRestockDoorVolume(t *testing.T, db *gorm.DB) {
 
 	quiet := db.Session(&gorm.Session{Logger: logger.Discard})
 
-	err := quiet.Exec(`
+	// The fourteen fields (the-restock-metric-is-the-owners-fourteen-fields): created gross, a cancel on a fiftieth,
+	// broken / missing with their amounts on a tenth, a COD on a fifth — and the transaction marks: a restock of three
+	// lines (200 a day), its created mark on every line, accepted on four in five, cancelled on a fiftieth.
+	statements := []string{`
 INSERT INTO inventory_door_daily_reports
-    (day, warehouse_id, team_id, product_id, supplier_id, source, ordered_count, ordered_value, lost_count, lost_value,
-     cod_amount)
-SELECT CURRENT_DATE - d, 5 + (g % 20), 100 + (g % 30), 1000 + ((g * 11 + d) % 10000), g % 25, 'restock',
-       (g % 7) - 1, ((g % 7) - 1) * 15500.0,
+    (day, warehouse_id, team_id, product_id, supplier_id, source, ordered_count, ordered_value,
+     broken_count, broken_value, missing_count, missing_value, cancel_count, cancel_value, cod_amount)
+SELECT CURRENT_DATE - d, 5 + ((g / 3) % 20), 100 + ((g / 3) % 30), 1000 + ((g * 11 + d) % 10000), g % 25, 'restock',
+       1 + g % 7, (1 + g % 7) * 15500.0,
+       CASE WHEN g % 10 = 0 THEN 1 ELSE 0 END, CASE WHEN g % 10 = 0 THEN 15500.0 ELSE 0 END,
+       CASE WHEN g % 10 = 5 THEN 1 ELSE 0 END, CASE WHEN g % 10 = 5 THEN 15500.0 ELSE 0 END,
        CASE WHEN g % 50 = 0 THEN 1 + g % 5 ELSE 0 END, CASE WHEN g % 50 = 0 THEN (1 + g % 5) * 15500.0 ELSE 0 END,
        CASE WHEN g % 5 = 0 THEN 2500.0 ELSE 0 END
 FROM generate_series(0, 364) d CROSS JOIN generate_series(1, 600) g
-ON CONFLICT DO NOTHING`).Error
-	if err != nil {
-		t.Fatalf("restock door volume: %v", err)
+ON CONFLICT DO NOTHING`, `
+INSERT INTO inventory_metric_transactions
+    (day, source, ref_id, warehouse_id, team_id, product_id, supplier_id, created, accepted, cancelled)
+SELECT CURRENT_DATE - d, 'restock', 1 + d * 200 + g / 3, 5 + ((g / 3) % 20), 100 + ((g / 3) % 30),
+       1000 + ((g * 11 + d) % 10000), g % 25,
+       1, CASE WHEN (g / 3) % 5 <> 0 THEN 1 ELSE 0 END, CASE WHEN (g / 3) % 50 = 0 THEN 1 ELSE 0 END
+FROM generate_series(0, 364) d CROSS JOIN generate_series(1, 600) g
+ON CONFLICT DO NOTHING`}
+
+	for _, statement := range statements {
+		err := quiet.Exec(statement).Error
+		if err != nil {
+			t.Fatalf("restock door volume: %v", err)
+		}
 	}
 
-	err = quiet.Exec("ANALYZE inventory_door_daily_reports").Error
-	if err != nil {
-		t.Fatalf("analyze: %v", err)
+	for _, table := range []string{"inventory_door_daily_reports", "inventory_metric_transactions"} {
+		err := quiet.Exec("ANALYZE " + table).Error
+		if err != nil {
+			t.Fatalf("analyze %s: %v", table, err)
+		}
 	}
 }
 
@@ -126,6 +144,10 @@ func TestPerf_RestockMetric(t *testing.T) {
 
 	perfRun(t, db, probe, "restock search warehouse product-365d", 20, search("accepted_count", otWarehouse, product, 364, 0))
 	perfRun(t, db, probe, "restock search seller daily-30d", 30, search("accepted_count", 100, daily, 29, 0))
+	perfRun(t, db, probe, "restock search seller product-365d by created tx", 20,
+		search("created_transaction_count", 100, product, 364, 0))
+	perfRun(t, db, probe, "restock search root product-365d by created tx", 20,
+		search("created_transaction_count", 1, product, 364, 0))
 	perfRun(t, db, probe, "restock data seller product-365d", 20, data(100, product, 364, 0, ids(products...)))
 	perfRun(t, db, probe, "restock data warehouse daily-30d", 30, data(otWarehouse, daily, 29, 0, dayKeys(days...)))
 	perfRun(t, db, probe, "restock data warehouse summary-365d", 1, data(otWarehouse, summary, 364, 0, nil))

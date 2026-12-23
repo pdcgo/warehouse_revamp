@@ -174,40 +174,62 @@ func (x *InventoryLostMetricByDay) GetItems() map[string]*InventoryLostMetric {
 	return nil
 }
 
-// RESTOCK — a restock from the day it is raised to the day it is counted in (the-inventory-metrics-prototype-is-accepted,
-// widened before the accept by the-restock-before-the-accept-prototype-is-accepted): what is ORDERED (the create day;
-// each edit's difference on the edit day — lines, warehouse, shipping, ongoing and arrived; a cancel taking it back on
-// the cancel day — a-cancelled-restock-takes-its-ordered-back-on-its-day), what is LOST ON THE WAY (the lost day; taken
-// back on the day a lost box is signed for as arrived — a-lost-box-that-turns-up-takes-its-lost-back-on-its-day), what
-// the warehouse ACCEPTED onto its racks and what its door found broken or missing (the accept day), and the courier's
-// COD (the accept day, Terima's final figure). Warehouse = where the restock goes — a warehouse change moves its ordered
-// out of the old warehouse and into the new one on the edit day. The values are the restock's total (goods + the
-// shipping its team paid, never the courier's COD — the-couriers-charge-stays-out-of-total); by product or supplier the
-// shipping, and at the accept the COD, is spread over the units ORDERED as the landed price spreads it. A warehouse
-// reads the units and the COD it paid (the-warehouse-sees-the-cod-it-paid), never a value.
+// RESTOCK — the owner's fourteen fields, in his order (the-restock-metric-is-the-owners-fourteen-fields; how each reads
+// before the accept: the-restock-before-the-accept-prototype-is-accepted):
+//
+//	CREATED   what was ordered, on the create day; each edit's difference on the edit day (lines, warehouse, shipping —
+//	          ongoing and arrived); never lowered by a cancel (his A). Its transaction +1 on the create day; a warehouse
+//	          change moves it, with the units, out of the old warehouse and into the new one on the edit day.
+//	ACCEPTED  the good units the warehouse put on its racks at their landed value, the courier's COD it paid (Terima's
+//	          final figure) and +1 transaction — the accept day.
+//	MISSING / BROKEN  what the door found, on the accept day (a received-count correction on its own day, signed).
+//	CANCEL    the units, their amount and +1 transaction, on the cancel day.
+//
+// A restock lost on the way is in NO field (his B): a lost box that turns up and is accepted counts as accepted.
+// Warehouse = where the restock goes. Every amount is the units' share of the restock's total — the goods plus the
+// shipping its team paid, spread over the units ORDERED as the landed price spreads it; never the courier's COD
+// (the-couriers-charge-stays-out-of-total), which is its own field — except accepted, which is the landed value the
+// racks hold (the COD inside it). A TRANSACTION counts once in each row it touches: by product or supplier the rows need
+// not add up to the headline. A warehouse reads the counts, the transactions and the COD it paid
+// (the-warehouse-sees-the-cod-it-paid), never an amount. Proto names are kept where the figure existed (ordered_* read
+// CREATED), so a saved sort keeps working; lost_count / lost_value are gone.
 type InventoryRestockMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Units ordered — signed: an edit that removes units, a warehouse change's old warehouse, or a cancel reads negative.
+	// CREATED count — units ordered: + on the create day, an edit's difference on the edit day (a warehouse change's old
+	// warehouse reads negative); never lowered by a cancel.
 	OrderedCount int64 `protobuf:"varint,5,opt,name=ordered_count,json=orderedCount,proto3" json:"ordered_count,omitempty"`
-	// Those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset for a warehouse.
+	// CREATED amount — those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset
+	// for a warehouse.
 	OrderedValue *float64 `protobuf:"fixed64,6,opt,name=ordered_value,json=orderedValue,proto3,oneof" json:"ordered_value,omitempty"`
-	// Units given up as lost on the way — negative on the day a lost box is signed for as arrived.
-	LostCount int64 `protobuf:"varint,7,opt,name=lost_count,json=lostCount,proto3" json:"lost_count,omitempty"`
-	// Those units' share of the restock's total, rupiah, signed like the units. Unset for a warehouse.
-	LostValue *float64 `protobuf:"fixed64,8,opt,name=lost_value,json=lostValue,proto3,oneof" json:"lost_value,omitempty"`
-	// Good units accepted onto the racks.
+	// CREATED transaction — restocks raised: +1 on the create day; a warehouse change moves it (−1 the old warehouse, +1
+	// the new) on the edit day. Never lowered by a cancel.
+	CreatedTransactionCount int64 `protobuf:"varint,10,opt,name=created_transaction_count,json=createdTransactionCount,proto3" json:"created_transaction_count,omitempty"`
+	// ACCEPTED count — good units accepted onto the racks.
 	AcceptedCount int64 `protobuf:"varint,1,opt,name=accepted_count,json=acceptedCount,proto3" json:"accepted_count,omitempty"`
-	// Those units at their landed price (the batch's), rupiah. Unset for a warehouse.
+	// ACCEPTED amount — those units at their landed price (the batch's), rupiah. Unset for a warehouse.
 	AcceptedValue *float64 `protobuf:"fixed64,2,opt,name=accepted_value,json=acceptedValue,proto3,oneof" json:"accepted_value,omitempty"`
-	// Units the door found broken.
-	BrokenCount int64 `protobuf:"varint,3,opt,name=broken_count,json=brokenCount,proto3" json:"broken_count,omitempty"`
-	// Units the line ordered that were not in the box.
+	// ACCEPTED COD amount — the courier's charge the warehouse paid at the door, rupiah: Terima's final figure, on the
+	// accept day. A warehouse reads it (the-warehouse-sees-the-cod-it-paid).
+	CodAmount float64 `protobuf:"fixed64,9,opt,name=cod_amount,json=codAmount,proto3" json:"cod_amount,omitempty"`
+	// ACCEPTED transaction — restocks accepted: +1 on the accept day.
+	AcceptedTransactionCount int64 `protobuf:"varint,11,opt,name=accepted_transaction_count,json=acceptedTransactionCount,proto3" json:"accepted_transaction_count,omitempty"`
+	// MISSING count — units the line ordered that were not in the box; a received-count correction moves it on its day.
 	MissingCount int64 `protobuf:"varint,4,opt,name=missing_count,json=missingCount,proto3" json:"missing_count,omitempty"`
-	// The courier's charge the warehouse paid at the door, rupiah — Terima's final figure, on the accept day. A warehouse
-	// reads it (the-warehouse-sees-the-cod-it-paid).
-	CodAmount     float64 `protobuf:"fixed64,9,opt,name=cod_amount,json=codAmount,proto3" json:"cod_amount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// MISSING amount — those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset
+	// for a warehouse.
+	MissingValue *float64 `protobuf:"fixed64,12,opt,name=missing_value,json=missingValue,proto3,oneof" json:"missing_value,omitempty"`
+	// BROKEN count — units the door found broken.
+	BrokenCount int64 `protobuf:"varint,3,opt,name=broken_count,json=brokenCount,proto3" json:"broken_count,omitempty"`
+	// BROKEN amount — those units' share of the restock's total (goods + shipping), rupiah. Unset for a warehouse.
+	BrokenValue *float64 `protobuf:"fixed64,13,opt,name=broken_value,json=brokenValue,proto3,oneof" json:"broken_value,omitempty"`
+	// CANCEL count — units of the restocks cancelled, on the cancel day.
+	CancelCount int64 `protobuf:"varint,14,opt,name=cancel_count,json=cancelCount,proto3" json:"cancel_count,omitempty"`
+	// CANCEL amount — those units' share of the restock's total (goods + shipping), rupiah. Unset for a warehouse.
+	CancelValue *float64 `protobuf:"fixed64,15,opt,name=cancel_value,json=cancelValue,proto3,oneof" json:"cancel_value,omitempty"`
+	// CANCEL transaction — restocks cancelled: +1 on the cancel day.
+	CancelTransactionCount int64 `protobuf:"varint,16,opt,name=cancel_transaction_count,json=cancelTransactionCount,proto3" json:"cancel_transaction_count,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *InventoryRestockMetric) Reset() {
@@ -254,16 +276,9 @@ func (x *InventoryRestockMetric) GetOrderedValue() float64 {
 	return 0
 }
 
-func (x *InventoryRestockMetric) GetLostCount() int64 {
+func (x *InventoryRestockMetric) GetCreatedTransactionCount() int64 {
 	if x != nil {
-		return x.LostCount
-	}
-	return 0
-}
-
-func (x *InventoryRestockMetric) GetLostValue() float64 {
-	if x != nil && x.LostValue != nil {
-		return *x.LostValue
+		return x.CreatedTransactionCount
 	}
 	return 0
 }
@@ -282,9 +297,16 @@ func (x *InventoryRestockMetric) GetAcceptedValue() float64 {
 	return 0
 }
 
-func (x *InventoryRestockMetric) GetBrokenCount() int64 {
+func (x *InventoryRestockMetric) GetCodAmount() float64 {
 	if x != nil {
-		return x.BrokenCount
+		return x.CodAmount
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetAcceptedTransactionCount() int64 {
+	if x != nil {
+		return x.AcceptedTransactionCount
 	}
 	return 0
 }
@@ -296,9 +318,44 @@ func (x *InventoryRestockMetric) GetMissingCount() int64 {
 	return 0
 }
 
-func (x *InventoryRestockMetric) GetCodAmount() float64 {
+func (x *InventoryRestockMetric) GetMissingValue() float64 {
+	if x != nil && x.MissingValue != nil {
+		return *x.MissingValue
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetBrokenCount() int64 {
 	if x != nil {
-		return x.CodAmount
+		return x.BrokenCount
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetBrokenValue() float64 {
+	if x != nil && x.BrokenValue != nil {
+		return *x.BrokenValue
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetCancelCount() int64 {
+	if x != nil {
+		return x.CancelCount
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetCancelValue() float64 {
+	if x != nil && x.CancelValue != nil {
+		return *x.CancelValue
+	}
+	return 0
+}
+
+func (x *InventoryRestockMetric) GetCancelTransactionCount() int64 {
+	if x != nil {
+		return x.CancelTransactionCount
 	}
 	return 0
 }
@@ -1709,33 +1766,46 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12A\n" +
-	"\x05value\x18\x02 \x01(\v2+.warehouse.inventory.v1.InventoryLostMetricR\x05value:\x028\x01\"\xba\x04\n" +
+	"\x05value\x18\x02 \x01(\v2+.warehouse.inventory.v1.InventoryLostMetricR\x05value:\x028\x01\"\xcd\a\n" +
 	"\x16InventoryRestockMetric\x12/\n" +
 	"\rordered_count\x18\x05 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\forderedCount\x124\n" +
 	"\rordered_value\x18\x06 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x00R\forderedValue\x88\x01\x01\x12)\n" +
-	"\n" +
-	"lost_count\x18\a \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\tlostCount\x12.\n" +
-	"\n" +
-	"lost_value\x18\b \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x01R\tlostValue\x88\x01\x01\x121\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x00R\forderedValue\x88\x01\x01\x12F\n" +
+	"\x19created_transaction_count\x18\n" +
+	" \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x17createdTransactionCount\x121\n" +
 	"\x0eaccepted_count\x18\x01 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\racceptedCount\x126\n" +
 	"\x0eaccepted_value\x18\x02 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x02R\racceptedValue\x88\x01\x01\x12-\n" +
-	"\fbroken_count\x18\x03 \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vbrokenCount\x12/\n" +
-	"\rmissing_count\x18\x04 \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\fmissingCount\x12)\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x01R\racceptedValue\x88\x01\x01\x12)\n" +
 	"\n" +
 	"cod_amount\x18\t \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\tcodAmount:4\x9a\xb5\x180\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\tcodAmount\x12H\n" +
+	"\x1aaccepted_transaction_count\x18\v \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x18acceptedTransactionCount\x12/\n" +
+	"\rmissing_count\x18\x04 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\fmissingCount\x124\n" +
+	"\rmissing_value\x18\f \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x02R\fmissingValue\x88\x01\x01\x12-\n" +
+	"\fbroken_count\x18\x03 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vbrokenCount\x122\n" +
+	"\fbroken_value\x18\r \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x03R\vbrokenValue\x88\x01\x01\x12-\n" +
+	"\fcancel_count\x18\x0e \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vcancelCount\x122\n" +
+	"\fcancel_value\x18\x0f \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x04R\vcancelValue\x88\x01\x01\x12D\n" +
+	"\x18cancel_transaction_count\x18\x10 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x16cancelTransactionCount:4\x9a\xb5\x180\n" +
 	"\x05\x01\x04\a\x03\x06\x12\x01\x01\x1a\t\x01\x02\x03\x04\x05\x06\b\t\v\"\x19metrics/inventory/restockB\x10\n" +
-	"\x0e_ordered_valueB\r\n" +
-	"\v_lost_valueB\x11\n" +
-	"\x0f_accepted_value\"\xdb\x01\n" +
+	"\x0e_ordered_valueB\x11\n" +
+	"\x0f_accepted_valueB\x10\n" +
+	"\x0e_missing_valueB\x0f\n" +
+	"\r_broken_valueB\x0f\n" +
+	"\r_cancel_valueJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\n" +
+	"lost_countR\n" +
+	"lost_value\"\xdb\x01\n" +
 	"\x1aInventoryRestockMetricByID\x12S\n" +
 	"\x05items\x18\x01 \x03(\v2=.warehouse.inventory.v1.InventoryRestockMetricByID.ItemsEntryR\x05items\x1ah\n" +
 	"\n" +

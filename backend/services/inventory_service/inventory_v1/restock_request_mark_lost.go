@@ -72,13 +72,9 @@ func (s *Service) RestockRequestMarkLost(
 			return logErr
 		}
 
-		itemsErr := tx.Where("restock_id = ?", rr.ID).Order("id").Find(&rr.Items).Error
-		if itemsErr != nil {
-			return itemsErr
-		}
-
-		// Lost on the way: every line's units and its share of the total, as ordered now (a lost restock is never edited).
-		return inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockLost, 1)...)
+		// The lines, for the answer. A restock lost on the way is in no field of Analytic's Restock
+		// (the-restock-metric-is-the-owners-fourteen-fields, the owner's B): nothing is noted.
+		return tx.Where("restock_id = ?", rr.ID).Order("id").Find(&rr.Items).Error
 	})
 	if err != nil {
 		return nil, restockErr(err)

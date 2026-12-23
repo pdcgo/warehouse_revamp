@@ -34,9 +34,11 @@ import { SUFFIX, login, api, ongoingOf, inboundRow } from "../shared/restock_hel
 // - `cancel recorded in operational account history` — the account's page: `Restock #<id> cancelled — money returned`.
 // - `cancel recorded in finance analytic metric` — Analytic › Finance › Account changes, by account, filtered to the paying
 //   account: its Restock figure this week, −Rp 110.000 once paid, nets back to nothing once the money is returned.
-// - Not a row of its own — a regression step of a-cancelled-restock-takes-its-ordered-back-on-its-day (#85): Analytic ›
-//   Inventory › Restock this week, filtered to the product, reads Units ordered 10 before the cancel and 0 after it (the
-//   cancel takes it back on its day; a product netting to nothing is no row, so the headline is what reads 0).
+// - Not a row of its own — a regression step of the-restock-metric-is-the-owners-fourteen-fields (#520, the owner's A,
+//   which replaced a-cancelled-restock-takes-its-ordered-back-on-its-day): Analytic › Inventory › Restock this week,
+//   filtered to the product, reads created 10 before the cancel and STILL 10 after it — a cancel never lowers created —
+//   with the cancel in its own fields on the cancel day: 10 units, their share of the restock's total (goods + the
+//   shipping its team paid, Rp 110.000) and 1 cancel transaction, beside 1 created transaction.
 test.describe("selling:all wants to cancel a restock", () => {
   // 360 s, not 120: on a loaded run the finance metric read below may poll up to 155 s (see financeRestock).
   test.describe.configure({ timeout: 360_000 });
@@ -315,11 +317,23 @@ test.describe("selling:all wants to cancel a restock", () => {
           // From 10 to none — a dash or a 0, whichever the picker draws for none.
           await expect.soft(async () => ongoingIs(page, p, /^(0|—)$/)).toPass({ timeout: 25_000 });
         });
-        // Regression (a-cancelled-restock-takes-its-ordered-back-on-its-day): Restock's Units ordered this week, filtered
-        // to the product, nets back to 0 — raised and cancelled the same week. The headline answers first ("—" until the
-        // answer is in), since a product netting to nothing is no row at all.
-        await test.step("regression: a cancel takes its ordered back", async () => {
-          await expect.soft(async () => orderedIs(0)).toPass({ timeout: 35_000 });
+        // Regression (the-restock-metric-is-the-owners-fourteen-fields, the owner's A): Restock this week, filtered to the
+        // product — created keeps its 10 units and its 1 transaction, and the cancel counts in its own fields on the cancel
+        // day: 10 units, their share of the restock's total (goods + shipping) and 1 transaction. The headline answers
+        // first ("—" until the answer is in).
+        await test.step("regression: a cancel keeps created and counts in cancel", async () => {
+          await expect
+            .soft(async () => {
+              await page.goto(`/analytic?g=product&m=metrics/inventory/restock&r=7d&product=${pid}`);
+              await expect(page.getByTestId("analytic-headline-cancel_count-value")).toHaveText("10", { timeout: 3_000 });
+              await expect(page.getByTestId(`analytic-cell-${pid}-cancel_count`)).toHaveText("10");
+              await expect(page.getByTestId(`analytic-cell-${pid}-cancel_value`)).toHaveText(rupiah(amount));
+              await expect(page.getByTestId(`analytic-cell-${pid}-cancel_transaction_count`)).toHaveText("1");
+              await expect(page.getByTestId("analytic-headline-ordered_count-value")).toHaveText("10");
+              await expect(page.getByTestId(`analytic-cell-${pid}-ordered_count`)).toHaveText("10");
+              await expect(page.getByTestId(`analytic-cell-${pid}-created_transaction_count`)).toHaveText("1");
+            })
+            .toPass({ timeout: 35_000 });
         });
 
         if (c.returned) {

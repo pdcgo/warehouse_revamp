@@ -24,6 +24,7 @@ import (
 var raceOwnerTables = []string{
 	// A restock's create adds its ordered to the door report (the-restock-before-the-accept-prototype-is-accepted).
 	"inventory_door_daily_reports",
+	"inventory_metric_transactions",
 	"restock_logs",
 	"restock_items",
 	"restocks",

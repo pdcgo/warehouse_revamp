@@ -39,6 +39,21 @@ import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_gro
 // THE WHEN, as the person does it: Analytic over the last 7 days, filtered to Product 1
 // (`?g=daily&r=7d&product=<id>`), Add Metric › Inventory › Restock, Done. The thens read today's row. The figures are
 // written in the accept's own transaction, but a read is still re-loaded until it lands.
+//
+// Given 21 (e2e, selling:owner · restock of 10 Product 1 created today · restock of 5 Product 1 made yesterday, cancelled
+// today → created count 10 · created transaction 1 · cancel count 5 · cancel transaction 1) has NO then step here: a run
+// cannot make a restock YESTERDAY. A restock's created lands on its stock transaction's Jakarta day
+// (inventory_ledgers.TxNow — time.Now() in a server; only Go's WithNow moves it) and no RPC back-dates it, so every
+// restock a run raises is created today. Its case on a past day is Go's: inventory_metric_acceptance_test.go ›
+// TestInventoryMetricAcceptance_16_ACancelOnItsOwnDay (Monday's created count still 10 after the cancel). What a run CAN
+// make stands here as `regression:` steps, in a team of its own (Selling 21) — the same two restocks, both created today,
+// the 5 cancelled today: today's row reads created count 15 (the cancel never takes its 5 back from created), created
+// transaction 2, cancel count 5, cancel transaction 1 — the four test ids #521 names for given 21
+// (`analytic-cell-<day>-ordered_count|created_transaction_count|cancel_count|cancel_transaction_count`). Rewording
+// given 21 to this ground is the owner's pick (the tester's report for #521).
+//
+// Business rule for given 21 (rpc_provide_decision.md the-restock-metric-is-the-owners-fourteen-fields): created on the
+// day it is raised, never lowered by a cancel; cancel count, amount and transaction on the cancel's day.
 
 const DIGITS = Date.now().toString().slice(-6);
 const SUFFIX = `${DIGITS}s`;
@@ -48,6 +63,8 @@ const PER_UNIT = 10_000;
 const RESTOCK = "metrics/inventory/restock";
 
 const OWNER = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" } as const;
+// Given 21's seller's owner (Selling 21, a team of its own).
+const OWNER21 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "cown" } as const;
 
 // The given's case, VERBATIM (· is U+00B7), and its thens.
 const G1 = {
@@ -66,6 +83,13 @@ const ground = {
   account: "",
   category: "",
   product: { id: "", code: "", name: "" }, // Product 1
+};
+
+// Given 21's ground — its own selling team; the warehouse W and the category are given 1's.
+const ground21 = {
+  team: "", // Selling 21
+  account: "",
+  product: { id: "", code: "", name: "" }, // its Product 1
 };
 
 async function seed() {
@@ -129,10 +153,70 @@ async function seed() {
   });
 }
 
+// GIVEN 21's ground on TODAY (see the header: a run cannot make a restock yesterday) — Selling 21 raises two restocks of
+// its Product 1 into W at Rp 10.000 a unit, 10 and 5, and calls the 5 off (the money not back: it posts nothing).
+async function seed21() {
+  ground21.team = String(
+    (
+      await asRoot("team.v1.TeamService/TeamCreate", {
+        name: `E2E Stock Counts Canceller ${SUFFIX}`,
+        teamCode: `IMC${DIGITS}`,
+        type: "TEAM_TYPE_SELLING",
+        ownerUserId: ROOT_USER_ID,
+      })
+    ).team.id,
+  );
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground21.team,
+    username: username(OWNER21.key),
+    password: PASSWORD,
+    name: `Stock Counts ${OWNER21.key} ${SUFFIX}`,
+    role: OWNER21.role,
+  });
+  ground21.account = String(
+    (
+      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+        teamId: ground21.team,
+        type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+        provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+        name: `E2E stock counts 21 ${SUFFIX}`,
+        holderName: "E2E",
+        accountNumber: `E2E-IM21-${SUFFIX}`,
+        openingBalance: 10_000_000,
+        openingOn: today(),
+      })
+    ).account.id,
+  );
+  const name = `Sabun Stok 21 ${SUFFIX}`;
+  const made = (
+    await asRoot("product.v1.ProductService/ProductCreate", {
+      teamId: ground21.team,
+      productCodePart: `IMC${DIGITS}`,
+      name,
+      categoryId: ground.category,
+    })
+  ).product;
+  const p = (ground21.product = { id: String(made.id), code: String(made.productCode), name });
+  const raise = async (count: number) =>
+    asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+      teamId: ground21.team,
+      warehouseId: ground.warehouse,
+      financeAccountId: ground21.account,
+      items: [{ productId: p.id, productCode: p.code, name: p.name, count, total: count * PER_UNIT }],
+    });
+  await raise(10);
+  const five = await raise(5);
+  await asRoot("inventory.v1.RestockRequestService/RestockRequestCancel", {
+    teamId: ground21.team,
+    requestId: five.request.id,
+    moneyReturned: false,
+  });
+}
+
 /** THE WHEN — Analytic over the last 7 days, daily, filtered to Product 1, Restock added. */
-async function when(page: Page) {
-  await page.goto(`/analytic?g=daily&r=7d&product=${ground.product.id}`);
-  await expect(page.getByTestId("current-user")).toHaveText(username(OWNER.key));
+async function when(page: Page, who: string = username(OWNER.key), productId: string = ground.product.id) {
+  await page.goto(`/analytic?g=daily&r=7d&product=${productId}`);
+  await expect(page.getByTestId("current-user")).toHaveText(who);
   await addMetric(page, "inventory", RESTOCK);
 }
 
@@ -151,6 +235,7 @@ test.describe.configure({ timeout: 90_000 });
 test.beforeAll(async () => {
   test.setTimeout(300_000);
   await seed();
+  await seed21();
 });
 
 // ── 1 · Restock accepted today: 8 good, 1 broken, 1 missing — the seller's owner ────────────────────────────────────
@@ -170,6 +255,33 @@ test.describe(`${OWNER.given} wants to see statistics (${G1.case})`, () => {
     });
     await test.step(G1.missing, async () => {
       await expect.soft(page.getByTestId(day("missing_count"))).toHaveText("1");
+    });
+  });
+});
+
+// ── 21 · on a today ground — two restocks created today, the 5 cancelled today (a run cannot make yesterday) ─────────
+
+test.describe(`${OWNER21.given} wants to see statistics — regression: two restocks of Product 1 created today, the 5 cancelled today`, () => {
+  test(`${OWNER21.given} add analytic metric`, async ({ page }) => {
+    await signInAs(page, username(OWNER21.key), PASSWORD, ground21.team);
+    await when(page, username(OWNER21.key), ground21.product.id);
+    await lands(page, day("cancel_count"), "5");
+
+    await test.step("regression: created count 15 — the cancel never takes its 5 back from created", async () => {
+      await expect.soft(page.getByTestId(day("ordered_count"))).toHaveText("15");
+      await expect.soft(page.getByTestId(day("ordered_value"))).toHaveText(rupiah(15 * PER_UNIT));
+      await expect.soft(page.getByTestId("analytic-headline-ordered_count-value")).toHaveText("15");
+    });
+    await test.step("regression: created transaction 2 — one for each restock raised today", async () => {
+      await expect.soft(page.getByTestId(day("created_transaction_count"))).toHaveText("2");
+    });
+    await test.step("regression: cancel count 5 with its amount, on the cancel's day", async () => {
+      await expect.soft(page.getByTestId(day("cancel_count"))).toHaveText("5");
+      await expect.soft(page.getByTestId(day("cancel_value"))).toHaveText(rupiah(5 * PER_UNIT));
+      await expect.soft(page.getByTestId("analytic-headline-cancel_count-value")).toHaveText("5");
+    });
+    await test.step("regression: cancel transaction 1", async () => {
+      await expect.soft(page.getByTestId(day("cancel_transaction_count"))).toHaveText("1");
     });
   });
 });

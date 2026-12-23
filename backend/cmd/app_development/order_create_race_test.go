@@ -36,6 +36,7 @@ var orderRaceTables = []string{
 	"inventory_supplier_sold_totals",
 	"inventory_stock_daily_changes",
 	"inventory_door_daily_reports",
+	"inventory_metric_transactions",
 	"order_drafts",
 	"shops",
 	"team_return_configurations",

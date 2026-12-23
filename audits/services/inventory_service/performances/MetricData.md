@@ -191,6 +191,42 @@ restock's few lines.
 
 ---
 
+## Restock's fourteen fields — #520, 2026-12-23
+
+[the-restock-metric-is-the-owners-fourteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#the-restock-metric-is-the-owners-fourteen-fields):
+Restock reads six more door columns (the door's amounts, cancel) and a THIRD branch — the transaction marks of
+`inventory_metric_transactions` (`00072`), grouped per restock and row — in the SAME one statement. Measured by
+`TestPerf_RestockMetric` (the seed widened: 600 door rows a day × 365 with created, broken / missing and their amounts, a
+cancel on a fiftieth; 219 000 marks — 200 restocks of three lines a day, accepted on four in five), warm, 5 runs, medians:
+
+| Restock read | queries | #85's seed (237 250 door rows) | now (+ 219 000 marks) | |
+| --- | --- | --- | --- | --- |
+| search — warehouse, by product, 365 days | 1 | 64.0 ms | 55.4 ms | |
+| search — seller, by day, 30 days | 1 | 2.9 ms | 3.0 ms | |
+| search — **seller**, by product, 365 days, **by created transaction** | 1 | — | 37.1 ms | new: the marks grouped per product and restock |
+| search — **root**, by product, 365 days, **by created transaction** | 1 | — | **1 278 ms** | HEAVY — finding 2's year scan (≈ 600 ms of change rows) + the door's 138 ms + 219 000 mark groups (307 ms) + the hash of 535 000 rows |
+| data — seller, 20 products, 365 days | 1 | 8.6 ms | 16.7 ms | |
+| data — warehouse, 30 days | 1 | 4.5 ms | 5.1 ms | |
+| data — warehouse, headline, 365 days | 1 | 16.9 ms | 27.3 ms | |
+| data — **root, headline, 365 days** | 1 | 624 ms | **906 ms** | +45 %: the marks' 73 000 restock groups (122 ms) beside finding 2's scan |
+
+**Finding 3 — root's year of Restock grows by the marks.** 🟢 accepted (owner A, 2026-12-23). Every reader's read stays a bitmap scan of its own rows
+(≤ 56 ms); root, which reads every restock of the year, pays for the marks it groups: +282 ms on the headline and
+1.3 s to rank its products by a transaction count. Same cause as finding 2 (root reads every row of a year), one more
+branch of it.
+✅ **Accepted as it is (owner A, 2026-12-23)** — listed on *Revisit at real volume* beside findings 2 and 5. **→ Recommend (for discussion, not built):** nothing now — root ranking a year of products by a transaction is rare and
+answers in under 1.5 s; if it becomes a habit, a per-day per-restock rollup of the marks (one row per restock and day
+instead of per line) halves the mark branch, and finding 2's rollup question covers the rest. No index helps: root reads
+the whole year, so the seq scan and the ref-ordered index scan are the right plans. A pure index is not added
+([a-pure-index-is-added-without-asking](../../../../docs/technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)
+needs a measured gain).
+
+**The writes:** create, cancel and accept each add ONE statement — the marks' multi-row upsert, after the door rows;
+an edit adds one read and one upsert only when it changes the warehouse; mark lost and sign from lost lose their door
+upsert. Not timed — one upsert of a restock's few lines.
+
+---
+
 ## Ongoing stock — #517, 2026-12-22
 
 `metrics/inventory/ongoing` (Assets ▸ Ongoing Stock — [inventory_metric_ongoing.go](../../../../backend/services/inventory_service/inventory_v1/inventory_metric_ongoing.go)) reads no report: its

@@ -2809,6 +2809,17 @@ Applied without asking (each already decided):
 givens 16–23 new, 9 · 10 · 15 reworded, 12 · 13 · 14 ⛔ replaced; [restock.md](../../acceptances/inventory/restock.md)'s
 mark-lost-restock *lost recorded in analytic metric* ⛔ replaced.
 
+✅ Server built 2026-12-23 — backlog #520: `InventoryRestockMetric` is the fourteen fields in his order (proto
+`lost_count` / `lost_value` reserved 7, 8), migration `00072` (the door's amounts and cancel, lost dropped, the
+`inventory_metric_transactions` marks, the restock rows re-folded from the restocks), the restock writes in
+`inventory_v1/restock_metric_fold.go` — [rpc.md](../../services/inventory_service/rpc.md#restocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-520).
+Two ⚠ my-spec details the build settled: **by product or supplier a transaction counts in each row its restock touches**,
+so those rows need not add up to the headline (by day, team or warehouse they do); **a line an edit adds carries no
+created transaction** — the restock was created once, on its create day, and its edit day counts no second creation (a
+warehouse change moves the transaction, netting 0 that day). #521 (the live columns) still ⛔.
+
+✅ Built 2026-12-23 — backlog #521: the fourteen are Restock's columns on Analitik, in his order, read off the served descriptor (`frontend/src/features/analytic/catalogue.ts`), each named in `analytic.fieldOf.inventoryRestock` — en his words (*Created count · Created amount · Created transaction · Accepted count · Accepted amount · Accepted COD amount · Accepted transaction · Missing count · Missing amount · Broken count · Broken amount · Cancel count · Cancel amount · Cancel transaction*), id the ⚠ my-spec row above; the table, the headline cards, the graphs, a phone's blocks and the Excel file read them. A warehouse is given the counts, the transactions and the COD (the five amounts come back unset). A saved link sorted by `lost_count` / `lost_value` opens sorted by the first field, *Created count* — `parseSort` finds no such field and the default sort follows (`features/analytic/url.ts`), never the service's refusal; a saved sort by created count or amount still opens as saved (their proto names kept). The Storybook stub folds the worked restocks the server's way (`features/analytic/sample.ts` `restockFacts`, `.storybook/inventoryMetricsFixtures.ts` — a transaction is the sign of a restock's marks per row). Acceptance givens 15, 22 and 23 are stories (`pages/analytic/stories/InventoryMetric.stories.tsx`; 22 also `pages/analytic/metricHeadings.test.ts`, 23 also `features/analytic/url.test.ts`); given 21 is the tester's e2e on the cells `analytic-cell-<day>-<field>`.
+
 ---
 
 ## return-stock-is-the-owners-fourteen-fields

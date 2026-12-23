@@ -15,7 +15,7 @@ import (
 var returnFields = []protoreflect.Name{"back_count", "back_value", "broken_count", "missing_count"}
 
 func readReturn(q *stockQuery) (string, []any) {
-	src, args := doorMovementSource("return", "'return'", "back_count", "back_value", q)
+	src, args := doorMovementSource("return", "'return'", "back_count", "back_value", q, nil, nil)
 
 	return readMovement(q, src, args, returnFields)
 }

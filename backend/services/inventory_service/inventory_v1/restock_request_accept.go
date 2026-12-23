@@ -278,28 +278,39 @@ func (s *Service) RestockRequestAccept(
 			}
 		}
 
-		// THE DOOR on Analytic's Restock (the-inventory-metrics-prototype-is-accepted: broken and missing at the door),
+		// THE DOOR on Analytic's Restock (the-inventory-metrics-prototype-is-accepted: broken and missing at the door;
+		// their amounts the units' share of the restock's total — the-restock-metric-is-the-owners-fourteen-fields),
 		// keyed like the batch the line's good units mint — the restock's warehouse and team, the line's supplier — and
 		// written as the transaction's last rows, with its stock changes (inventory_ledgers.StockTransaction).
 		door := make([]inventory_ledgers.DoorRow, 0, len(rr.Items))
 		for i := range rr.Items {
 			item := rr.Items[i]
 			line := counted[item.ID]
+			missing := item.Count - line.received
 
 			door = append(door, inventory_ledgers.DoorRow{
-				WarehouseID: rr.WarehouseID,
-				TeamID:      rr.TeamID,
-				ProductID:   item.ProductID,
-				SupplierID:  derefID(item.SupplierID),
-				Source:      inventory_ledgers.DoorRestock,
-				Broken:      line.broken,
-				Missing:     item.Count - line.received,
+				WarehouseID:  rr.WarehouseID,
+				TeamID:       rr.TeamID,
+				ProductID:    item.ProductID,
+				SupplierID:   derefID(item.SupplierID),
+				Source:       inventory_ledgers.DoorRestock,
+				Broken:       line.broken,
+				Missing:      missing,
+				BrokenValue:  restockUnitsShare(&rr, item, allQty, line.broken),
+				MissingValue: restockUnitsShare(&rr, item, allQty, missing),
 			})
 		}
 
 		doorErr := inventory_ledgers.NoteDoor(tx, door...)
 		if doorErr != nil {
 			return doorErr
+		}
+
+		// ACCEPTED TRANSACTION on the accept day, once per key.
+		marksErr := inventory_ledgers.NoteMetricTransactions(tx,
+			restockMarks(&rr, rr.Items, inventory_ledgers.MetricTransactionSum{Accepted: 1})...)
+		if marksErr != nil {
+			return marksErr
 		}
 
 		// THE COURIER'S COD on Analytic's Restock, on the accept day: Terima's final figure, spread over the lines by the

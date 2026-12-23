@@ -11,24 +11,26 @@ import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
-// RESTOCK, FROM THE RAISE TO THE COUNT, on the Analytic composer — LIVE (backlog #85, the owner's accept of 2026-11-19:
-// the-restock-before-the-accept-prototype-is-accepted). Served by inventory_service (`InventoryRestockMetric`) and
-// answered here over the stub transport (inventoryAnalyticStub.ts) from the accepted prototype's worked restocks — the
-// meta's beforeEach asks the stub for them (`workedRestocks`), its cleanup puts the simulation back.
+// RESTOCK ON THE ANALYTIC COMPOSER — LIVE, the owner's fourteen fields (backlog #520 the server, #521 the columns:
+// the-restock-metric-is-the-owners-fourteen-fields; first live as #85, the-restock-before-the-accept-prototype-is-accepted).
+// Served by inventory_service (`InventoryRestockMetric`) and answered here over the stub transport
+// (inventoryAnalyticStub.ts) from the accepted prototype's worked restocks — the meta's beforeEach asks the stub for them
+// (`workedRestocks`), its cleanup puts the simulation back.
 //
-// What the checklist asks (acceptances/inventory/restock.md, 12 rows): a restock recorded at create, adjusted at every edit
-// — warehouse, shipping cost, lines, ongoing and arrived —, lost recorded at mark lost, the COD recorded at accept. Read as
-// Restock's nine fields:
-//   Units / Value ordered — on the create day; an edit's DIFFERENCE on the edit day, a warehouse change −/+ under the two
-//     warehouses that day (past days never change — an-expense-correction-counts-on-the-day-it-is-made); a cancel takes it
-//     back on its day (a-cancelled-restock-takes-its-ordered-back-on-its-day); the value is the restock's total, goods +
-//     shipping (the-couriers-charge-stays-out-of-total), spread over the units as the landed price is;
-//   Units / Value lost on the way — on the lost day; taken back the day a lost box is signed for as arrived
-//     (a-lost-box-that-turns-up-takes-its-lost-back-on-its-day);
-//   the accepted four, as before — on the accept day;
-//   Courier COD — on the accept day, Terima's final figure (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
-// A warehouse reads the units and the COD it paid (the-warehouse-sees-the-cod-it-paid), never a value
-// (a-warehouse-sees-no-seller-money): the service leaves the three values unset.
+// The fourteen, in his order (restock_metric_fold.go folds the same steps):
+//   Created count · amount · transaction — on the create day; an edit's DIFFERENCE on the edit day, a warehouse change
+//     −/+ under the two warehouses that day, its transaction with it (past days never change —
+//     an-expense-correction-counts-on-the-day-it-is-made); NEVER lowered by a cancel (the owner's A); a line an edit adds
+//     carries no created transaction. The amount is the restock's total, goods + shipping
+//     (the-couriers-charge-stays-out-of-total), spread over the units as the landed price is;
+//   Accepted count · amount · COD amount · transaction — on the accept day; the COD is Terima's final figure
+//     (the-courier-charge-is-noted-at-tiba-and-final-at-terima);
+//   Missing count · amount, Broken count · amount — at the door, on the accept day, each unit at its share of the total;
+//   Cancel count · amount · transaction — on the cancel day.
+// Lost on the way is in no field (the owner's B). A TRANSACTION counts once in each row its restock touches, so by day,
+// team or warehouse the rows add up to the headline, by product or supplier they need not.
+// A warehouse reads the counts, the transactions and the COD it paid (the-warehouse-sees-the-cod-it-paid), never an
+// amount (a-warehouse-sees-no-seller-money): the service leaves the five amounts unset.
 //
 // THE WORKED RESTOCKS (sample.ts SAMPLE_RESTOCKS_OCTOBER — Toko Melati's, Gudang Pusat unless named; nothing else
 // restocks 1–20 Oct):
@@ -82,55 +84,106 @@ type Story = StoryObj<typeof meta>;
 
 type Canvas = ReturnType<typeof within>;
 
+/** The owner's fourteen, in his order. */
 const FIELDS = [
   "ordered_count",
   "ordered_value",
-  "lost_count",
-  "lost_value",
+  "created_transaction_count",
   "accepted_count",
   "accepted_value",
-  "broken_count",
-  "missing_count",
   "cod_amount",
+  "accepted_transaction_count",
+  "missing_count",
+  "missing_value",
+  "broken_count",
+  "broken_value",
+  "cancel_count",
+  "cancel_value",
+  "cancel_transaction_count",
 ] as const;
 type Field = (typeof FIELDS)[number];
 
-/** What a warehouse is not given — the seller's money. */
-const VALUES: Field[] = ["ordered_value", "lost_value", "accepted_value"];
+/** What a warehouse is not given — the seller's money: every amount but the COD it paid. */
+const VALUES: Field[] = ["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"];
+
+/** The transactions — a restock once in each row it touches. */
+const TRANSACTIONS: Field[] = ["created_transaction_count", "accepted_transaction_count", "cancel_transaction_count"];
+
+/** What adds up across ANY rows — everything but the transactions. */
+const MOVEMENTS: Field[] = FIELDS.filter((f) => !TRANSACTIONS.includes(f));
+
+/** What a warehouse reads — the counts, the transactions and the COD. */
+const A_WAREHOUSES: Field[] = FIELDS.filter((f) => !VALUES.includes(f));
 
 /** Each worked day's figures, as root and Toko Melati read them; a day not named, and a field not named, is 0. */
 const OCTOBER_DAYS: Record<string, Partial<Record<Field, number>>> = {
-  "2026-10-01": { ordered_count: 5, ordered_value: 615_000 }, // R6 created: 5 × 120.000 + 15.000
-  "2026-10-02": { ordered_count: 6, ordered_value: 1_092_000 }, // R7 created
-  "2026-10-05": { lost_count: 5, lost_value: 615_000 }, // R6 lost — its whole ordered value
-  "2026-10-06": { ordered_count: 30, ordered_value: 2_130_000 }, // R1 created: 900.000 + 1.200.000 + 30.000
-  "2026-10-07": { ordered_count: 10, ordered_value: 460_000 }, // R5 created
-  "2026-10-08": { ordered_count: 10, ordered_value: 450_000 }, // R1 edited: + 10 × 45.000, the ongkir unchanged
-  "2026-10-09": { ordered_count: 2, ordered_value: 190_000 }, // R7 edited while arrived: + 2 × 95.000
-  // R1 accepted: 37 good at the landed price ((30.000 + 20.000) / 40 = 1.250 a unit), 1 broken, 2 missing, COD 20.000.
-  "2026-10-10": { accepted_count: 37, accepted_value: 2_386_250, broken_count: 1, missing_count: 2, cod_amount: 20_000 },
-  "2026-10-11": { ordered_count: -10, ordered_value: -460_000 }, // R5 cancelled — its ordered taken back
-  "2026-10-12": { ordered_count: 10, ordered_value: 1_820_000, accepted_count: 8, accepted_value: 1_282_000 }, // R2 created; R7 accepted
-  "2026-10-13": {}, // R2 moved Cabang → Pusat: −10 and +10, the day nets 0
-  "2026-10-14": { ordered_count: 4, ordered_value: 400_000 }, // R3 created
-  "2026-10-15": { ordered_count: 100, ordered_value: 695_000 }, // R4 created
-  "2026-10-16": { ordered_value: 15_000, accepted_count: 10, accepted_value: 1_820_000 }, // R4's ongkir 20.000 → 35.000; R2 accepted
-  "2026-10-17": { lost_count: 4, lost_value: 400_000 }, // R3 lost
-  "2026-10-18": { lost_count: -5, lost_value: -615_000 }, // R6 turns up — its lost taken back
-  "2026-10-19": { accepted_count: 5, accepted_value: 620_000, cod_amount: 5_000 }, // R6 accepted
-  "2026-10-20": { accepted_count: 97, accepted_value: 697_650, missing_count: 3, cod_amount: 10_000 }, // R4 accepted
+  "2026-10-01": { ordered_count: 5, ordered_value: 615_000, created_transaction_count: 1 }, // R6 created: 5 × 120.000 + 15.000
+  "2026-10-02": { ordered_count: 6, ordered_value: 1_092_000, created_transaction_count: 1 }, // R7 created
+  // 5 Oct: R6 lost on the way — in no field.
+  "2026-10-06": { ordered_count: 30, ordered_value: 2_130_000, created_transaction_count: 1 }, // R1 created: 900.000 + 1.200.000 + 30.000
+  "2026-10-07": { ordered_count: 10, ordered_value: 460_000, created_transaction_count: 1 }, // R5 created
+  "2026-10-08": { ordered_count: 10, ordered_value: 450_000 }, // R1 edited: + 10 × 45.000, the ongkir unchanged — no second creation
+  "2026-10-09": { ordered_count: 2, ordered_value: 190_000 }, // R7 edited while arrived: + 2 × 95.000 — the added line no transaction
+  // R1 accepted: 37 good at the landed price ((30.000 + 20.000) / 40 = 1.250 a unit); 1 Kemeja broken and 2 Kaos missing,
+  // each at its share of the total (the ongkir 30.000 / 40 = 750 a unit): 120.750 and 2 × 45.750.
+  "2026-10-10": {
+    accepted_count: 37,
+    accepted_value: 2_386_250,
+    cod_amount: 20_000,
+    accepted_transaction_count: 1,
+    missing_count: 2,
+    missing_value: 91_500,
+    broken_count: 1,
+    broken_value: 120_750,
+  },
+  "2026-10-11": { cancel_count: 10, cancel_value: 460_000, cancel_transaction_count: 1 }, // R5 cancelled — created untouched
+  "2026-10-12": {
+    ordered_count: 10, // R2 created (under Gudang Cabang)
+    ordered_value: 1_820_000,
+    created_transaction_count: 1,
+    accepted_count: 8, // R7 accepted
+    accepted_value: 1_282_000,
+    accepted_transaction_count: 1,
+  },
+  "2026-10-13": {}, // R2 moved Cabang → Pusat: −10 and +10, its transaction −1 and +1 — the day nets 0
+  "2026-10-14": { ordered_count: 4, ordered_value: 400_000, created_transaction_count: 1 }, // R3 created
+  "2026-10-15": { ordered_count: 100, ordered_value: 695_000, created_transaction_count: 1 }, // R4 created
+  "2026-10-16": { ordered_value: 15_000, accepted_count: 10, accepted_value: 1_820_000, accepted_transaction_count: 1 }, // R4's ongkir 20.000 → 35.000; R2 accepted
+  // 17 Oct: R3 lost; 18 Oct: R6 turns up — in no field.
+  "2026-10-19": { accepted_count: 5, accepted_value: 620_000, cod_amount: 5_000, accepted_transaction_count: 1 }, // R6 accepted
+  // R4 accepted: 97 good; 3 Kotak Makan missing at 7.000 + 350 each.
+  "2026-10-20": { accepted_count: 97, accepted_value: 697_650, cod_amount: 10_000, accepted_transaction_count: 1, missing_count: 3, missing_value: 22_050 },
 };
 
 const TOTALS: Record<Field, number> = {
-  ordered_count: 167,
-  ordered_value: 7_407_000,
-  lost_count: 4,
-  lost_value: 400_000,
+  ordered_count: 177,
+  ordered_value: 7_867_000,
+  created_transaction_count: 7,
   accepted_count: 157,
   accepted_value: 6_805_900,
-  broken_count: 1,
-  missing_count: 5,
   cod_amount: 35_000,
+  accepted_transaction_count: 5,
+  missing_count: 5,
+  missing_value: 113_550,
+  broken_count: 1,
+  broken_value: 120_750,
+  cancel_count: 10,
+  cancel_value: 460_000,
+  cancel_transaction_count: 1,
+};
+
+/**
+ * Each product's transactions over 1–20 Oct — a restock once in each product row it touches: R1 under Kaos and Kemeja,
+ * R4 under Botol and Kotak, R7's added Tas Selempang accepted but never created. 9 created and 8 accepted against the
+ * headline's 7 and 5.
+ */
+const PRODUCT_TRANSACTIONS: Record<string, Partial<Record<Field, number>>> = {
+  "201": { created_transaction_count: 2, accepted_transaction_count: 1, cancel_transaction_count: 1 }, // R1, R5
+  "202": { created_transaction_count: 2, accepted_transaction_count: 2 }, // R6, R1
+  "203": { created_transaction_count: 1, accepted_transaction_count: 1 }, // R4
+  "204": { created_transaction_count: 1, accepted_transaction_count: 1 }, // R4
+  "205": { created_transaction_count: 2, accepted_transaction_count: 2 }, // R7, R2
+  "206": { created_transaction_count: 1, accepted_transaction_count: 1 }, // R3 created; R7's added line accepted
 };
 
 const OCTOBER_1_TO_20 = Array.from({ length: 20 }, (_, i) => `2026-10-${String(i + 1).padStart(2, "0")}`);
@@ -158,7 +211,7 @@ const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
 const rowKeys = (canvas: Canvas) => canvas.getAllByTestId(/^analytic-row-/).map((r: HTMLElement) => r.dataset.testid!.replace("analytic-row-", ""));
 
 async function sumsToHeadline(canvas: Canvas, fields: readonly string[]) {
-  for (const field of fields) await expect(headline(canvas, field)).toBe(sum(column(canvas, field)));
+  for (const field of fields) await expect({ field, value: headline(canvas, field) }).toEqual({ field, value: sum(column(canvas, field)) });
 }
 
 /** A warehouse's screen: none of `fields` as a tile, a column (sort heading) or a cell. */
@@ -182,8 +235,8 @@ const slug = (id: string) => id.replaceAll("/", "-");
 
 // ── the picker ───────────────────────────────────────────────────────────────────────────────────
 
-// INVENTORY › RESTOCK, WIDENED — the same leaf, the same place, read off its SERVED descriptor; its fields run ordered →
-// lost → the accepted four → the COD, and the contract marks the three values a warehouse is not given.
+// INVENTORY › RESTOCK — the same leaf, the same place, read off its SERVED descriptor: the owner's fourteen in his order,
+// no lost; the contract marks the five amounts a warehouse is not given, the COD it paid not among them.
 export const RestockGainsItsFields: Story = {
   name: "Picker: Inventory › Restock",
   render: () => <Nothing />,
@@ -202,20 +255,22 @@ export const RestockGainsItsFields: Story = {
     await expect(def.fields.map((f) => f.name)).toEqual([...FIELDS]);
     await expect(def.fields.filter((f) => f.warehouseHidden).map((f) => f.name)).toEqual(VALUES);
     await expect(def.fields.find((f) => f.name === "cod_amount")).toMatchObject({ kind: "money", warehouseHidden: false });
+    for (const f of TRANSACTIONS) await expect(def.fields.find((x) => x.name === f)).toMatchObject({ kind: "count", canSort: true });
     await expect(def.supportedGroupBy).toEqual(INVENTORY_METRICS[0]!.supportedGroupBy);
     await expect(def.supportedFilters).toEqual(INVENTORY_METRICS[0]!.supportedFilters);
 
     await userEvent.click(column.getByTestId(`analytic-metric-${slug(RESTOCK_ID)}`));
     await waitFor(() => expect(canvas.getByTestId(`analytic-chip-${slug(RESTOCK_ID)}`)).toHaveTextContent("Restock"));
-    await waitFor(() => expect(canvas.getByTestId("analytic-sort-ordered_count")).toHaveTextContent("Units ordered"));
-    await expect(canvas.getByTestId("analytic-sort-cod_amount")).toHaveTextContent("Courier COD");
+    await waitFor(() => expect(canvas.getByTestId("analytic-sort-ordered_count")).toHaveTextContent("Created count"));
+    await expect(canvas.getByTestId("analytic-sort-cod_amount")).toHaveTextContent("Accepted COD amount");
+    await expect(canvas.getByTestId("analytic-sort-cancel_transaction_count")).toHaveTextContent("Cancel transaction");
   },
 };
 
-// THE ACCEPTED FOUR STAY — on the same October days, the accept's four still read as they did (units and value accepted,
-// broken, missing on the accept day), beside the new five; no prototype is drawn any more.
+// THE ACCEPTED FIGURES STAY — on the same October days, the accept's count, amount, COD, missing and broken read as
+// they did; beside them the new amounts and transactions. No prototype is drawn any more.
 export const TheAcceptedFourStay: Story = {
-  name: "The accepted four stay",
+  name: "The accepted figures stay",
   render: () => <RestockDaily />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -223,7 +278,7 @@ export const TheAcceptedFourStay: Story = {
     // Compared as booleans: a failing match on a MetricDef would print its whole generated descriptor graph.
     await expect(PROTOTYPE_METRICS.length === 0).toBe(true);
     for (const f of FIELDS) await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
-    for (const f of ["accepted_count", "accepted_value", "broken_count", "missing_count"] as const) {
+    for (const f of ["accepted_count", "accepted_value", "cod_amount", "broken_count", "missing_count"] as const) {
       await expect({ f, value: cell(canvas, "2026-10-10", f) }).toEqual({ f, value: OCTOBER_DAYS["2026-10-10"]![f] });
       await expect({ f, value: headline(canvas, f) }).toEqual({ f, value: TOTALS[f] });
     }
@@ -245,9 +300,10 @@ export const StillNoShopGroup: Story = {
 
 // ── the days ─────────────────────────────────────────────────────────────────────────────────────
 
-// BY DAY — every worked restock's step on its own day: ordered at create, an edit's difference at the edit (a line, a
-// line while arrived, the ongkir), the cancel and the turned-up box taking back on their days, lost on the lost day, the
-// accepted four and the COD on the accept day. The headline is the sum of the days.
+// BY DAY — every worked restock's step on its own day: created at create with its transaction, an edit's difference
+// at the edit (a line, a line while arrived, the ongkir) with none, the cancel in the cancel fields while created stays,
+// the accepted figures, missing, broken and the COD on the accept day; the lost and turned-up days read nothing. By day
+// every field — the transactions too — adds up to the headline.
 export const RestockByDay: Story = {
   name: "By day — the worked restocks",
   render: () => <RestockDaily />,
@@ -260,12 +316,13 @@ export const RestockByDay: Story = {
     }
     for (const field of FIELDS) await expect({ field, value: headline(canvas, field) }).toEqual({ field, value: TOTALS[field] });
     await sumsToHeadline(canvas, FIELDS);
-    await expect(canvas.getByTestId("analytic-cell-2026-10-11-ordered_value")).toHaveTextContent("−Rp 460.000");
+    await expect(canvas.getByTestId("analytic-cell-2026-10-11-cancel_value")).toHaveTextContent("Rp 460.000");
+    await expect(canvas.getByTestId("analytic-cell-2026-10-11-ordered_count")).toHaveTextContent(/^0$/);
   },
 };
 
-// A WAREHOUSE CHANGE — on the edit day R2's ten pairs of Sepatu Kanvas leave Gudang Cabang and arrive under Gudang Pusat;
-// the day nets nothing.
+// A WAREHOUSE CHANGE — on the edit day R2's ten pairs of Sepatu Kanvas leave Gudang Cabang and arrive under Gudang Pusat,
+// its created transaction with them; the day nets nothing.
 export const AWarehouseChangeMovesItOnTheEditDay: Story = {
   name: "A warehouse change, by warehouse",
   render: () => <TheMoveDay />,
@@ -276,15 +333,19 @@ export const AWarehouseChangeMovesItOnTheEditDay: Story = {
     await waitFor(() => expect(canvas.getByTestId("analytic-row-14")).toHaveTextContent("Gudang Cabang"));
     await expect(cell(canvas, "11", "ordered_count")).toBe(10);
     await expect(cell(canvas, "11", "ordered_value")).toBe(1_820_000);
+    await expect(cell(canvas, "11", "created_transaction_count")).toBe(1);
     await expect(cell(canvas, "14", "ordered_count")).toBe(-10);
     await expect(cell(canvas, "14", "ordered_value")).toBe(-1_820_000);
+    await expect(cell(canvas, "14", "created_transaction_count")).toBe(-1);
     await expect(headline(canvas, "ordered_count")).toBe(0);
     await expect(headline(canvas, "ordered_value")).toBe(0);
+    await expect(headline(canvas, "created_transaction_count")).toBe(0);
   },
 };
 
 // AN EDIT BY PRODUCT — R1's Kaos Polos Hitam goes 20 → 30 on 8 Oct: +10 units and their goods, and the unchanged ongkir
-// spread over 40 units instead of 30 moves 2.500 from Kemeja Flanel to Kaos; the restock's difference is +450.000.
+// spread over 40 units instead of 30 moves 2.500 from Kemeja Flanel to Kaos; the restock's difference is +450.000. The
+// restock was created on the 6th — the edit day counts no transaction.
 export const AnEditByProduct: Story = {
   name: "An edit's difference, by product",
   render: () => <TheEditDay />,
@@ -298,10 +359,11 @@ export const AnEditByProduct: Story = {
     await expect(cell(canvas, "202", "ordered_count")).toBe(0);
     await expect(cell(canvas, "202", "ordered_value")).toBe(-2_500);
     await expect(headline(canvas, "ordered_value")).toBe(450_000);
+    for (const key of ["201", "202"]) await expect(cell(canvas, key, "created_transaction_count")).toBe(0);
   },
 };
 
-// BY SELLER, AS ROOT — the team that raised the restocks; root reads every team's.
+// BY SELLER, AS ROOT — the team that raised the restocks; root reads every team's, each field its whole.
 export const RestockBySellerAsRoot: Story = {
   name: "By seller, as root",
   render: () => <RestockBySeller />,
@@ -311,11 +373,12 @@ export const RestockBySellerAsRoot: Story = {
 
     await expect(rowKeys(canvas)).toEqual(["12"]);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-12")).toHaveTextContent("Toko Melati"));
-    for (const field of FIELDS) await expect(cell(canvas, "12", field)).toBe(TOTALS[field]);
+    for (const field of FIELDS) await expect({ field, value: cell(canvas, "12", field) }).toEqual({ field, value: TOTALS[field] });
   },
 };
 
-// BY PRODUCT — the window's products, each named; the rows add up to the headline.
+// BY PRODUCT — the window's products, each named; the counts and amounts add up to the headline, the transactions do not:
+// a restock counts once in each product it touches (R1 under Kaos and Kemeja), so 9 created against the headline's 7.
 export const RestockByProductStory: Story = {
   name: "By product",
   render: () => <RestockByProduct />,
@@ -324,15 +387,23 @@ export const RestockByProductStory: Story = {
 
     await expect([...rowKeys(canvas)].sort()).toEqual(["201", "202", "203", "204", "205", "206"]);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Sepatu Kanvas"));
-    await sumsToHeadline(canvas, FIELDS);
-    for (const field of FIELDS) await expect(headline(canvas, field)).toBe(TOTALS[field]);
+    await sumsToHeadline(canvas, MOVEMENTS);
+    for (const field of FIELDS) await expect({ field, value: headline(canvas, field) }).toEqual({ field, value: TOTALS[field] });
+    for (const [product, figures] of Object.entries(PRODUCT_TRANSACTIONS)) {
+      for (const field of TRANSACTIONS) {
+        await expect({ product, field, value: cell(canvas, product, field) }).toEqual({ product, field, value: figures[field] ?? 0 });
+      }
+    }
+    await expect(sum(column(canvas, "created_transaction_count"))).toBe(9);
+    await expect(headline(canvas, "created_transaction_count")).toBe(7);
   },
 };
 
 // ── who reads ────────────────────────────────────────────────────────────────────────────────────
 
-// A WAREHOUSE READS UNITS AND ITS COD — Gudang Pusat, by day: what is ordered to it, lost on the way, accepted and found
-// at its door, and the COD it paid — never a value. R2 reaches it on the 13th, the day it was moved there.
+// A WAREHOUSE READS COUNTS, TRANSACTIONS AND ITS COD — Gudang Pusat, by day: what is created for it, accepted, found
+// missing or broken at its door and cancelled, each restock as a transaction, and the COD it paid — never an amount. R2
+// reaches it on the 13th, the day it was moved there, with its created transaction.
 export const AWarehouseReadsUnitsAndCod: Story = {
   name: "A warehouse: units and COD",
   render: () => <RestockDaily />,
@@ -341,19 +412,20 @@ export const AWarehouseReadsUnitsAndCod: Story = {
     const canvas = await loaded(canvasElement);
 
     await showsNoValue(canvas, VALUES);
-    for (const f of ["ordered_count", "lost_count", "accepted_count", "broken_count", "missing_count", "cod_amount"]) {
-      await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
-    }
+    for (const f of A_WAREHOUSES) await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
     await expect(cell(canvas, "2026-10-12", "ordered_count")).toBe(0);
+    await expect(cell(canvas, "2026-10-12", "created_transaction_count")).toBe(0);
     await expect(cell(canvas, "2026-10-13", "ordered_count")).toBe(10);
+    await expect(cell(canvas, "2026-10-13", "created_transaction_count")).toBe(1);
     await expect(cell(canvas, "2026-10-10", "cod_amount")).toBe(20_000);
-    await expect(headline(canvas, "ordered_count")).toBe(TOTALS.ordered_count);
-    await expect(headline(canvas, "cod_amount")).toBe(TOTALS.cod_amount);
-    await sumsToHeadline(canvas, ["ordered_count", "lost_count", "accepted_count", "cod_amount"]);
+    await expect(cell(canvas, "2026-10-11", "cancel_count")).toBe(10);
+    for (const f of A_WAREHOUSES) await expect({ f, value: headline(canvas, f) }).toEqual({ f, value: TOTALS[f] });
+    await sumsToHeadline(canvas, A_WAREHOUSES);
   },
 };
 
-// THE OLD WAREHOUSE SEES IT LEAVE — Gudang Cabang: R2 ordered to it on the 12th, taken away on the 13th.
+// THE OLD WAREHOUSE SEES IT LEAVE — Gudang Cabang: R2 created for it on the 12th, taken away on the 13th with its
+// transaction; over the two days it nets nothing.
 export const TheOldWarehouseSeesItLeave: Story = {
   name: "The old warehouse sees it leave",
   render: () => <CabangsTwoDays />,
@@ -363,13 +435,16 @@ export const TheOldWarehouseSeesItLeave: Story = {
 
     await expect(cell(canvas, "2026-10-12", "ordered_count")).toBe(10);
     await expect(cell(canvas, "2026-10-13", "ordered_count")).toBe(-10);
+    await expect(cell(canvas, "2026-10-12", "created_transaction_count")).toBe(1);
+    await expect(cell(canvas, "2026-10-13", "created_transaction_count")).toBe(-1);
     await expect(headline(canvas, "ordered_count")).toBe(0);
+    await expect(headline(canvas, "created_transaction_count")).toBe(0);
     await showsNoValue(canvas, VALUES);
   },
 };
 
-// A LINK RANKED BY A VALUE, OPENED BY A WAREHOUSE — it opens on its default (units ordered) instead of the server's
-// refusal, and never asks to rank by a value.
+// A LINK RANKED BY AN AMOUNT, OPENED BY A WAREHOUSE — it opens on its default (created count) instead of the server's
+// refusal, and never asks to rank by an amount.
 export const AWarehouseOpensAValueSortedLink: Story = {
   name: "A warehouse opens a value-sorted link",
   render: () => <RestockByProductByValue />,
@@ -389,7 +464,7 @@ export const AWarehouseOpensAValueSortedLink: Story = {
 
 // ── the graph and the phone ──────────────────────────────────────────────────────────────────────
 
-// BY MONTH — August to October, the counts and the money each in its graph; the headline the sum of the months.
+// BY MONTH — August to October; the headline the sum of the months, the transactions too (a time row).
 export const RestockMonthlyStory: Story = {
   name: "By month",
   render: () => <RestockMonthly />,
@@ -398,20 +473,24 @@ export const RestockMonthlyStory: Story = {
 
     await expect(rowKeys(canvas)).toEqual(["2026-10-01", "2026-09-01", "2026-08-01"]);
     await expect(cell(canvas, "2026-09-01", "ordered_count")).toBeGreaterThan(0);
+    await expect(cell(canvas, "2026-09-01", "created_transaction_count")).toBeGreaterThan(0);
     await sumsToHeadline(canvas, FIELDS);
   },
 };
 
-// BY DAY AS A GRAPH — the units in one graph, the money in another: the ordered spikes on the create days, the edits'
-// and the take-backs as small steps, the accepts and their COD.
+// BY DAY AS A GRAPH — the counts and transactions in one graph, the money in another: the created spikes on the create
+// days, the edits as small steps, the cancel on its day, the accepts and their COD.
 export const RestockDailyGraphStory: Story = {
   name: "Graph by day",
   render: () => <RestockDailyGraph />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("analytic-graph-count")).toBeVisible(), { timeout: 6000 });
-    await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Units lost on the way");
-    await expect(canvas.getByTestId("analytic-graph-money")).toHaveTextContent("Value ordered");
+    await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Cancel count");
+    await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Created transaction");
+    await expect(canvas.getByTestId("analytic-graph-money")).toHaveTextContent("Created amount");
+    await expect(canvas.getByTestId("analytic-graph-money")).toHaveTextContent("Cancel amount");
+    await expect(canvas.getByTestId("analytic-graph-count")).not.toHaveTextContent(/lost/i);
   },
 };
 
@@ -421,8 +500,8 @@ export const RestockGraph: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("analytic-graph-count")).toBeVisible(), { timeout: 6000 });
-    await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Units ordered");
-    await expect(canvas.getByTestId("analytic-graph-money")).toHaveTextContent("Courier COD");
+    await expect(canvas.getByTestId("analytic-graph-count")).toHaveTextContent("Created count");
+    await expect(canvas.getByTestId("analytic-graph-money")).toHaveTextContent("Accepted COD amount");
   },
 };
 
@@ -436,7 +515,8 @@ export const RestockOnAPhone: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Sepatu Kanvas"));
-    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Units ordered");
-    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Courier COD");
+    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Created count");
+    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Accepted COD amount");
+    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Cancel transaction");
   },
 };

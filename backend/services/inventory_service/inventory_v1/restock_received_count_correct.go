@@ -197,14 +197,17 @@ func (s *Service) RestockReceivedCountCorrect(
 			ids = append(ids, int64(item.ID))
 			counts = append(counts, line.GetReceivedCount())
 
-			// THE DOOR, signed, on the correction's day: units out are missing +N, units back −N.
+			// THE DOOR, signed, on the correction's day: units out are missing +N, units back −N — and their amount, the
+			// units' share of the restock's total, as the accept priced its missing
+			// (the-restock-metric-is-the-owners-fourteen-fields).
 			door = append(door, inventory_ledgers.DoorRow{
-				WarehouseID: rr.WarehouseID,
-				TeamID:      rr.TeamID,
-				ProductID:   item.ProductID,
-				SupplierID:  derefID(item.SupplierID),
-				Source:      inventory_ledgers.DoorRestock,
-				Missing:     piece.UnitsOut,
+				WarehouseID:  rr.WarehouseID,
+				TeamID:       rr.TeamID,
+				ProductID:    item.ProductID,
+				SupplierID:   derefID(item.SupplierID),
+				Source:       inventory_ledgers.DoorRestock,
+				Missing:      piece.UnitsOut,
+				MissingValue: restockUnitsShare(&rr, *item, allQty, piece.UnitsOut),
 			})
 
 			item.ReceivedCount = line.GetReceivedCount()

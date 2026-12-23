@@ -6459,15 +6459,20 @@
         "capital_in": "Setoran modal"
       },
       "inventoryRestock": {
-        "ordered_count": "Unit dipesan",
-        "ordered_value": "Nilai dipesan",
-        "lost_count": "Unit hilang di jalan",
-        "lost_value": "Nilai hilang di jalan",
+        "ordered_count": "Unit dibuat",
+        "ordered_value": "Nilai dibuat",
+        "created_transaction_count": "Transaksi dibuat",
         "accepted_count": "Unit diterima",
         "accepted_value": "Nilai diterima",
-        "broken_count": "Rusak saat diterima",
-        "missing_count": "Kurang saat diterima",
-        "cod_amount": "Ongkir COD"
+        "cod_amount": "COD diterima",
+        "accepted_transaction_count": "Transaksi diterima",
+        "missing_count": "Unit kurang",
+        "missing_value": "Nilai kurang",
+        "broken_count": "Unit rusak",
+        "broken_value": "Nilai rusak",
+        "cancel_count": "Unit batal",
+        "cancel_value": "Nilai batal",
+        "cancel_transaction_count": "Transaksi batal"
       },
       "inventoryTransfer": {
         "sent_count": "Unit dikirim",

@@ -33,6 +33,10 @@ import (
 //	R3 14 Oct  4 × Tas, ongkir 20.000 · lost 17 Oct
 //	R4 15 Oct  50 × Botol + 50 × Kotak, ongkir 20.000 · edited 16 Oct: ongkir → 35.000 · accepted 20 Oct: 3 missing,
 //	           COD 10.000
+//
+// Read as the owner's fourteen fields (the-restock-metric-is-the-owners-fourteen-fields): created is never lowered by
+// R5's cancel, which counts in cancel on the 11th; R6's and R3's lost is in no field; the door's broken and missing carry
+// their share of the restock's total; each restock is a transaction once per row it touches.
 
 const (
 	octSeller   uint64 = 12
@@ -262,29 +266,49 @@ func octAll(t *testing.T) *octBook {
 	return b
 }
 
-// octFields is Restock's nine fields, in the proto's order.
+// octFields is Restock's fourteen fields, in the proto's order — the owner's.
 var octFields = []string{
-	"ordered_count", "ordered_value", "lost_count", "lost_value",
-	"accepted_count", "accepted_value", "broken_count", "missing_count", "cod_amount",
+	"ordered_count", "ordered_value", "created_transaction_count",
+	"accepted_count", "accepted_value", "cod_amount", "accepted_transaction_count",
+	"missing_count", "missing_value", "broken_count", "broken_value",
+	"cancel_count", "cancel_value", "cancel_transaction_count",
+}
+
+// octTransactions are the fields that count a restock once in each row it touches — by product or supplier its rows
+// need not add up to the headline.
+var octTransactions = map[string]bool{
+	"created_transaction_count": true, "accepted_transaction_count": true, "cancel_transaction_count": true,
 }
 
 // octValues is what a warehouse is not given.
-var octValues = map[string]bool{"ordered_value": true, "lost_value": true, "accepted_value": true}
+var octValues = map[string]bool{
+	"ordered_value": true, "accepted_value": true, "missing_value": true, "broken_value": true, "cancel_value": true,
+}
 
 // octFigs is one answer's figures by field name, and which values came back set.
 type octFigs map[string]float64
 
 func figsOf(m *inventoryv1.InventoryRestockMetric) (octFigs, map[string]bool) {
 	set := map[string]bool{
-		"ordered_value": m.OrderedValue != nil, "lost_value": m.LostValue != nil, "accepted_value": m.AcceptedValue != nil,
+		"ordered_value": m.OrderedValue != nil, "accepted_value": m.AcceptedValue != nil,
+		"missing_value": m.MissingValue != nil, "broken_value": m.BrokenValue != nil, "cancel_value": m.CancelValue != nil,
 	}
 
 	return octFigs{
-		"ordered_count": float64(m.GetOrderedCount()), "ordered_value": m.GetOrderedValue(),
-		"lost_count": float64(m.GetLostCount()), "lost_value": m.GetLostValue(),
-		"accepted_count": float64(m.GetAcceptedCount()), "accepted_value": m.GetAcceptedValue(),
-		"broken_count": float64(m.GetBrokenCount()), "missing_count": float64(m.GetMissingCount()),
-		"cod_amount": m.GetCodAmount(),
+		"ordered_count":              float64(m.GetOrderedCount()),
+		"ordered_value":              m.GetOrderedValue(),
+		"created_transaction_count":  float64(m.GetCreatedTransactionCount()),
+		"accepted_count":             float64(m.GetAcceptedCount()),
+		"accepted_value":             m.GetAcceptedValue(),
+		"cod_amount":                 m.GetCodAmount(),
+		"accepted_transaction_count": float64(m.GetAcceptedTransactionCount()),
+		"missing_count":              float64(m.GetMissingCount()),
+		"missing_value":              m.GetMissingValue(),
+		"broken_count":               float64(m.GetBrokenCount()),
+		"broken_value":               m.GetBrokenValue(),
+		"cancel_count":               float64(m.GetCancelCount()),
+		"cancel_value":               m.GetCancelValue(),
+		"cancel_transaction_count":   float64(m.GetCancelTransactionCount()),
 	}, set
 }
 
@@ -301,32 +325,39 @@ func wantFigs(t *testing.T, what string, got *inventoryv1.InventoryRestockMetric
 	}
 }
 
-// THE ACCEPTED PICTURE, day by day (restockPrototype.stories.tsx OCTOBER_DAYS): every worked step on its own day — a
-// day not named, and a field not named, is 0.
+// THE OCTOBER BOOK, day by day (restockPrototype.stories.tsx OCTOBER_DAYS, read as the owner's fourteen fields): every
+// worked step on its own day — a day not named, and a field not named, is 0. The door's amounts are the units' share of
+// the restock's total: R1's 2 Kaos missing at 45.000 + 30.000 ÷ 40 = 45.750 each, its broken Kemeja 120.750; R4's 3
+// Kotak at 7.000 + 35.000 ÷ 100 = 7.350 each. R2's move to Pusat on the 13th nets 0 in the day's headline.
 var octDays = map[int]octFigs{
-	1:  {"ordered_count": 5, "ordered_value": 615_000},
-	2:  {"ordered_count": 6, "ordered_value": 1_092_000},
-	5:  {"lost_count": 5, "lost_value": 615_000},
-	6:  {"ordered_count": 30, "ordered_value": 2_130_000},
-	7:  {"ordered_count": 10, "ordered_value": 460_000},
-	8:  {"ordered_count": 10, "ordered_value": 450_000},
-	9:  {"ordered_count": 2, "ordered_value": 190_000},
-	10: {"accepted_count": 37, "accepted_value": 2_386_250, "broken_count": 1, "missing_count": 2, "cod_amount": 20_000},
-	11: {"ordered_count": -10, "ordered_value": -460_000},
-	12: {"ordered_count": 10, "ordered_value": 1_820_000, "accepted_count": 8, "accepted_value": 1_282_000},
+	1: {"ordered_count": 5, "ordered_value": 615_000, "created_transaction_count": 1},
+	2: {"ordered_count": 6, "ordered_value": 1_092_000, "created_transaction_count": 1},
+	5: {},
+	6: {"ordered_count": 30, "ordered_value": 2_130_000, "created_transaction_count": 1},
+	7: {"ordered_count": 10, "ordered_value": 460_000, "created_transaction_count": 1},
+	8: {"ordered_count": 10, "ordered_value": 450_000},
+	9: {"ordered_count": 2, "ordered_value": 190_000},
+	10: {"accepted_count": 37, "accepted_value": 2_386_250, "accepted_transaction_count": 1, "cod_amount": 20_000,
+		"broken_count": 1, "broken_value": 120_750, "missing_count": 2, "missing_value": 91_500},
+	11: {"cancel_count": 10, "cancel_value": 460_000, "cancel_transaction_count": 1},
+	12: {"ordered_count": 10, "ordered_value": 1_820_000, "created_transaction_count": 1,
+		"accepted_count": 8, "accepted_value": 1_282_000, "accepted_transaction_count": 1},
 	13: {},
-	14: {"ordered_count": 4, "ordered_value": 400_000},
-	15: {"ordered_count": 100, "ordered_value": 695_000},
-	16: {"ordered_value": 15_000, "accepted_count": 10, "accepted_value": 1_820_000},
-	17: {"lost_count": 4, "lost_value": 400_000},
-	18: {"lost_count": -5, "lost_value": -615_000},
-	19: {"accepted_count": 5, "accepted_value": 620_000, "cod_amount": 5_000},
-	20: {"accepted_count": 97, "accepted_value": 697_650, "missing_count": 3, "cod_amount": 10_000},
+	14: {"ordered_count": 4, "ordered_value": 400_000, "created_transaction_count": 1},
+	15: {"ordered_count": 100, "ordered_value": 695_000, "created_transaction_count": 1},
+	16: {"ordered_value": 15_000, "accepted_count": 10, "accepted_value": 1_820_000, "accepted_transaction_count": 1},
+	17: {},
+	18: {},
+	19: {"accepted_count": 5, "accepted_value": 620_000, "cod_amount": 5_000, "accepted_transaction_count": 1},
+	20: {"accepted_count": 97, "accepted_value": 697_650, "cod_amount": 10_000, "accepted_transaction_count": 1,
+		"missing_count": 3, "missing_value": 22_050},
 }
 
 var octTotals = octFigs{
-	"ordered_count": 167, "ordered_value": 7_407_000, "lost_count": 4, "lost_value": 400_000,
-	"accepted_count": 157, "accepted_value": 6_805_900, "broken_count": 1, "missing_count": 5, "cod_amount": 35_000,
+	"ordered_count": 177, "ordered_value": 7_867_000, "created_transaction_count": 7,
+	"accepted_count": 157, "accepted_value": 6_805_900, "cod_amount": 35_000, "accepted_transaction_count": 5,
+	"missing_count": 5, "missing_value": 113_550, "broken_count": 1, "broken_value": 120_750,
+	"cancel_count": 10, "cancel_value": 460_000, "cancel_transaction_count": 1,
 }
 
 var (
@@ -368,42 +399,47 @@ func TestRestockBeforeAccept_EveryStepOnItsOwnDay(t *testing.T) {
 	}
 }
 
-// A CANCEL takes the ordered back on the cancel day (a-cancelled-restock-takes-its-ordered-back-on-its-day): R5 alone —
-// +10 / +Rp 460.000 on the 7th, −10 / −Rp 460.000 on the 11th, nothing on the days between; the window reads 0.
-func TestRestockBeforeAccept_ACancelTakesItsOrderedBackOnItsDay(t *testing.T) {
+// A CANCEL counts on its own day and leaves created alone (the-restock-metric-is-the-owners-fourteen-fields, the
+// owner's A): R5 alone — created +10 / +Rp 460.000 and a transaction on the 7th, nothing on the days between, the
+// cancel's 10 / Rp 460.000 and its transaction on the 11th; the window reads both, created never lowered.
+func TestRestockBeforeAccept_ACancelCountsOnItsOwnDay(t *testing.T) {
 	b := newOctBook(t)
 	b.r5(t)
 
 	byDay := mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
 		dayKeys(octDay(7), octDay(9), octDay(11)), octWindow()).GetRestockByDay().GetItems()
-	wantFigs(t, "the create day", byDay[octDay(7)], octFigs{"ordered_count": 10, "ordered_value": 460_000})
+	wantFigs(t, "the create day", byDay[octDay(7)], octFigs{"ordered_count": 10, "ordered_value": 460_000,
+		"created_transaction_count": 1})
 	wantFigs(t, "a day between", byDay[octDay(9)], octFigs{})
-	wantFigs(t, "the cancel day", byDay[octDay(11)], octFigs{"ordered_count": -10, "ordered_value": -460_000})
+	wantFigs(t, "the cancel day", byDay[octDay(11)], octFigs{"cancel_count": 10, "cancel_value": 460_000,
+		"cancel_transaction_count": 1})
 
 	wantFigs(t, "the window", mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID,
-		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, octWindow()).GetRestockSummary(), octFigs{})
+		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, octWindow()).GetRestockSummary(),
+		octFigs{"ordered_count": 10, "ordered_value": 460_000, "created_transaction_count": 1,
+			"cancel_count": 10, "cancel_value": 460_000, "cancel_transaction_count": 1})
 }
 
-// A LOST BOX THAT TURNS UP takes its lost back on the day it is signed for
-// (a-lost-box-that-turns-up-takes-its-lost-back-on-its-day), and the accept counts as usual on its own day: R6. An
-// ordinary sign (R7 on the 7th) counts nothing.
-func TestRestockBeforeAccept_ALostBoxThatTurnsUpTakesItsLostBack(t *testing.T) {
+// A LOST BOX IS IN NO FIELD (the-restock-metric-is-the-owners-fourteen-fields, the owner's B): R6 marked lost on the 5th
+// and signed for on the 18th moves nothing either day; its accept on the 19th counts as any accept. An ordinary sign (R7
+// on the 7th) counts nothing either.
+func TestRestockBeforeAccept_ALostBoxIsInNoField(t *testing.T) {
 	b := newOctBook(t)
 	b.r6(t)
 	b.r7(t)
 
 	byDay := mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
 		dayKeys(octDay(5), octDay(7), octDay(18), octDay(19)), octWindow()).GetRestockByDay().GetItems()
-	wantFigs(t, "the lost day", byDay[octDay(5)], octFigs{"lost_count": 5, "lost_value": 615_000})
+	wantFigs(t, "the lost day", byDay[octDay(5)], octFigs{})
 	wantFigs(t, "an ordinary sign", byDay[octDay(7)], octFigs{})
-	wantFigs(t, "the day it turned up", byDay[octDay(18)], octFigs{"lost_count": -5, "lost_value": -615_000})
-	wantFigs(t, "the accept", byDay[octDay(19)], octFigs{"accepted_count": 5, "accepted_value": 620_000, "cod_amount": 5_000})
+	wantFigs(t, "the day it turned up", byDay[octDay(18)], octFigs{})
+	wantFigs(t, "the accept", byDay[octDay(19)], octFigs{"accepted_count": 5, "accepted_value": 620_000, "cod_amount": 5_000,
+		"accepted_transaction_count": 1})
 
-	summary := mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY,
-		nil, octWindow()).GetRestockSummary()
-	if summary.GetLostCount() != 0 || math.Abs(summary.GetLostValue()) >= 0.0001 {
-		t.Fatalf("lost over the window = %d / Rp %v — want 0: nothing is still lost", summary.GetLostCount(), summary.GetLostValue())
-	}
+	wantFigs(t, "the window", mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID,
+		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, octWindow()).GetRestockSummary(),
+		octFigs{"ordered_count": 13, "ordered_value": 1_897_000, "created_transaction_count": 2,
+			"accepted_count": 13, "accepted_value": 1_902_000, "cod_amount": 5_000, "accepted_transaction_count": 2})
 }
 
 // AN EDIT BY PRODUCT (screenshot 07): R1's Kaos 20 → 30 on the 8th — Kaos +10 / +Rp 452.500, and the unchanged ongkir
@@ -445,9 +481,9 @@ func TestRestockBeforeAccept_AnEditsDifferenceByProduct(t *testing.T) {
 	}
 }
 
-// A WAREHOUSE CHANGE (screenshot 04, checklist row 59): on the edit day R2 leaves Gudang Cabang (−10 / −Rp 1.820.000)
-// and reaches Gudang Pusat (+10 / +Rp 1.820.000); the day nets 0. Cabang reads it arrive on the 12th and leave on the
-// 13th, Pusat from the 13th — each in units only.
+// A WAREHOUSE CHANGE (screenshot 04, checklist row 59): on the edit day R2 leaves Gudang Cabang (−10 / −Rp 1.820.000,
+// its created transaction −1) and reaches Gudang Pusat (+10 / +Rp 1.820.000, +1); the day nets 0. Cabang reads it arrive
+// on the 12th and leave on the 13th, Pusat from the 13th — each in units and transactions only.
 func TestRestockBeforeAccept_AWarehouseChangeMovesItOnTheEditDay(t *testing.T) {
 	b := newOctBook(t)
 	b.r2(t)
@@ -456,8 +492,10 @@ func TestRestockBeforeAccept_AWarehouseChangeMovesItOnTheEditDay(t *testing.T) {
 
 	byWarehouse := mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE,
 		ids(octPusat, octCabang), moveDay).GetRestockById().GetItems()
-	wantFigs(t, "Gudang Pusat on the move day", byWarehouse[octPusat], octFigs{"ordered_count": 10, "ordered_value": 1_820_000})
-	wantFigs(t, "Gudang Cabang on the move day", byWarehouse[octCabang], octFigs{"ordered_count": -10, "ordered_value": -1_820_000})
+	wantFigs(t, "Gudang Pusat on the move day", byWarehouse[octPusat], octFigs{"ordered_count": 10, "ordered_value": 1_820_000,
+		"created_transaction_count": 1})
+	wantFigs(t, "Gudang Cabang on the move day", byWarehouse[octCabang], octFigs{"ordered_count": -10, "ordered_value": -1_820_000,
+		"created_transaction_count": -1})
 	wantFigs(t, "the move day's headline", mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID,
 		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, moveDay).GetRestockSummary(), octFigs{})
 
@@ -465,25 +503,34 @@ func TestRestockBeforeAccept_AWarehouseChangeMovesItOnTheEditDay(t *testing.T) {
 	cabangDays := mustRead(t, b.svc, cabang, octCabang, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
 		dayKeys(octDay(12), octDay(13)), octWindow()).GetRestockByDay().GetItems()
 
-	if got := cabangDays[octDay(12)]; got.GetOrderedCount() != 10 || got.OrderedValue != nil {
-		t.Fatalf("Cabang on the 12th = %+v — want 10 ordered, no value", got)
+	if got := cabangDays[octDay(12)]; got.GetOrderedCount() != 10 || got.GetCreatedTransactionCount() != 1 || got.OrderedValue != nil {
+		t.Fatalf("Cabang on the 12th = %+v — want 10 created, one transaction, no value", got)
 	}
 
-	if got := cabangDays[octDay(13)]; got.GetOrderedCount() != -10 || got.OrderedValue != nil {
-		t.Fatalf("Cabang on the 13th = %+v — want −10 ordered, no value", got)
+	if got := cabangDays[octDay(13)]; got.GetOrderedCount() != -10 || got.GetCreatedTransactionCount() != -1 || got.OrderedValue != nil {
+		t.Fatalf("Cabang on the 13th = %+v — want −10 created, the transaction moved out, no value", got)
+	}
+
+	// Over the two days Cabang holds nothing of R2 — created and moved out again.
+	cabangWindow := mustRead(t, b.svc, cabang, octCabang, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY,
+		nil, windowOf(octDay(12), octDay(13))).GetRestockSummary()
+	if cabangWindow.GetOrderedCount() != 0 || cabangWindow.GetCreatedTransactionCount() != 0 {
+		t.Fatalf("Cabang over the 12th–13th = %+v — want nothing: R2 moved on", cabangWindow)
 	}
 
 	pusatDays := mustRead(t, b.svc, octPusatCtx, octPusat, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
 		dayKeys(octDay(12), octDay(13)), octWindow()).GetRestockByDay().GetItems()
-	if pusatDays[octDay(12)].GetOrderedCount() != 0 || pusatDays[octDay(13)].GetOrderedCount() != 10 {
-		t.Fatalf("Pusat = %d on the 12th, %d on the 13th — want 0 then 10", pusatDays[octDay(12)].GetOrderedCount(),
-			pusatDays[octDay(13)].GetOrderedCount())
+	if pusatDays[octDay(12)].GetOrderedCount() != 0 || pusatDays[octDay(13)].GetOrderedCount() != 10 ||
+		pusatDays[octDay(13)].GetCreatedTransactionCount() != 1 {
+		t.Fatalf("Pusat = %d on the 12th, %d (%d transactions) on the 13th — want 0 then 10 and one",
+			pusatDays[octDay(12)].GetOrderedCount(), pusatDays[octDay(13)].GetOrderedCount(),
+			pusatDays[octDay(13)].GetCreatedTransactionCount())
 	}
 }
 
 // WHO READS (a-warehouse-sees-no-seller-money, the-warehouse-sees-the-cod-it-paid): the warehouse the restock goes to
-// reads the units and the COD it paid — the DATA it receives carries no value, ordered, lost or accepted, in any group;
-// it may not rank by one. Another seller and another warehouse read nothing.
+// reads the counts, the transactions and the COD it paid — the DATA it receives carries no amount, created, accepted,
+// missing, broken or cancel, in any group; it may not rank by one. Another seller and another warehouse read nothing.
 func TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid(t *testing.T) {
 	b := octAll(t)
 
@@ -514,10 +561,11 @@ func TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid(t *testing.T) {
 
 	headline := mustRead(t, b.svc, octPusatCtx, octPusat, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY,
 		nil, octWindow()).GetRestockSummary()
-	if headline.GetOrderedCount() != 167 || headline.GetLostCount() != 4 || headline.GetAcceptedCount() != 157 ||
-		headline.GetCodAmount() != 35_000 {
-		t.Fatalf("Gudang Pusat's headline = %+v — want 167 ordered, 4 lost, 157 accepted, COD Rp 35.000", headline)
-	}
+	wantFigs(t, "Gudang Pusat's headline", headline, octFigs{
+		"ordered_count": 177, "created_transaction_count": 7, "accepted_count": 157, "cod_amount": 35_000,
+		"accepted_transaction_count": 5, "missing_count": 5, "broken_count": 1, "cancel_count": 10,
+		"cancel_transaction_count": 1,
+	})
 
 	tenth := mustRead(t, b.svc, octPusatCtx, octPusat, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
 		dayKeys(octDay(10)), octWindow()).GetRestockByDay().GetItems()[octDay(10)]
@@ -525,7 +573,7 @@ func TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid(t *testing.T) {
 		t.Fatalf("Gudang Pusat's COD on the 10th = %v — want Rp 20.000", tenth.GetCodAmount())
 	}
 
-	for _, field := range []string{"ordered_value", "lost_value", "accepted_value"} {
+	for _, field := range []string{"ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"} {
 		_, err := searchMetric(b.svc, octPusatCtx, octPusat, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_PRODUCT,
 			field, analytic_basev1.SortType_SORT_TYPE_DESC, 0, 10, octWindow())
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -553,7 +601,9 @@ func TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid(t *testing.T) {
 }
 
 // THE HEADLINE IS THE SUM OF ITS ROWS (the-headline-is-the-sum-of-its-rows): in every group the search's keys, read back,
-// add up to the headline in every field — the shipping and the COD spread over the units leave nothing outside a row.
+// add up to the headline in every field — the shipping and the COD spread over the units leave nothing outside a row —
+// but the transactions by product or supplier, where a restock counts once in each row it touches
+// (TestRestockMetric_ATransactionCountsOnceInEachRowItTouches).
 func TestRestockBeforeAccept_TheHeadlineIsTheSumOfItsRows(t *testing.T) {
 	b := octAll(t)
 
@@ -595,7 +645,13 @@ func TestRestockBeforeAccept_TheHeadlineIsTheSumOfItsRows(t *testing.T) {
 			t.Fatalf("%s: no rows", group)
 		}
 
+		byLine := group == analytic_basev1.GroupType_GROUP_TYPE_PRODUCT || group == analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER
+
 		for _, f := range octFields {
+			if byLine && octTransactions[f] {
+				continue
+			}
+
 			if math.Abs(sum[f]-headline[f]) >= 0.0001 {
 				t.Errorf("%s: Σ rows %s = %v — the headline reads %v", group, f, sum[f], headline[f])
 			}
@@ -608,6 +664,55 @@ func TestRestockBeforeAccept_TheHeadlineIsTheSumOfItsRows(t *testing.T) {
 
 	wantFigs(t, "the headline", mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID,
 		analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil, octWindow()).GetRestockSummary(), octTotals)
+}
+
+// A TRANSACTION COUNTS ONCE IN EACH ROW IT TOUCHES (the-restock-metric-is-the-owners-fourteen-fields' transactions, as
+// Ongoing stock's): by supplier R1's Kaos and Kemeja (both 32) count R1 once, R4's Botol and Kotak (33) once, R7's
+// Sepatu and Tas (31) once — while by product each of those lines' rows counts it. R7's Tas came by an edit: a line an
+// edit adds carries no created transaction (only a warehouse change moves it). By warehouse R2 created in Cabang and
+// moved to Pusat counts in Pusat alone over the window; the rows add up to the headline there.
+func TestRestockMetric_ATransactionCountsOnceInEachRowItTouches(t *testing.T) {
+	b := octAll(t)
+
+	read := func(group analytic_basev1.GroupType, keys ...uint64) map[uint64]*inventoryv1.InventoryRestockMetric {
+		return mustRead(t, b.svc, octSellerCtx, octSeller, restockMetricID, group, ids(keys...), octWindow()).
+			GetRestockById().GetItems()
+	}
+
+	type tx struct{ created, accepted, cancelled int64 }
+
+	check := func(what string, got map[uint64]*inventoryv1.InventoryRestockMetric, want map[uint64]tx) {
+		for key, w := range want {
+			m := got[key]
+			g := tx{m.GetCreatedTransactionCount(), m.GetAcceptedTransactionCount(), m.GetCancelTransactionCount()}
+
+			if g != w {
+				t.Errorf("%s %d: created / accepted / cancel transactions = %v — want %v", what, key, g, w)
+			}
+		}
+	}
+
+	check("supplier", read(analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER, 31, 32, 33), map[uint64]tx{
+		31: {3, 2, 0}, // R7, R2, R3 created · R7, R2 accepted
+		32: {3, 2, 1}, // R6, R1, R5 · R6, R1 · R5 cancelled
+		33: {1, 1, 0}, // R4
+	})
+
+	check("product", read(analytic_basev1.GroupType_GROUP_TYPE_PRODUCT, 201, 202, 203, 204, 205, 206), map[uint64]tx{
+		octKaos.id:   {2, 1, 1}, // R1, R5
+		octKemeja.id: {2, 2, 0}, // R6, R1
+		octBotol.id:  {1, 1, 0}, // R4
+		octKotak.id:  {1, 1, 0}, // R4
+		octSepatu.id: {2, 2, 0}, // R7, R2
+		octTas.id:    {1, 1, 0}, // R3 created; R7's Tas, added by an edit, accepted only
+	})
+
+	check("warehouse", read(analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE, octPusat, octCabang), map[uint64]tx{
+		octPusat:  {7, 5, 1},
+		octCabang: {0, 0, 0},
+	})
+
+	check("team", read(analytic_basev1.GroupType_GROUP_TYPE_TEAM, octSeller), map[uint64]tx{octSeller: {7, 5, 1}})
 }
 
 // restockAnswers is one MetricData answer's Restock messages by key — the summary keyed "", a time or id group by its key.

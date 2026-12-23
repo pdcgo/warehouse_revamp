@@ -2417,6 +2417,9 @@ erDiagram
   (`the-couriers-charge-stays-out-of-total`). Exact doubles.
 - **No history replayed**: like the door rows of `00042` and Lost stock (`lost-stock-is-not-backfilled`), the five count
   from the build — a restock raised before it and edited, cancelled, lost or accepted after shows only that later step.
+- 🔄 *(2026-12-23, `00072`)* lost on the way is dropped, a cancel no longer lowers ordered (it has cancel columns of its
+  own), and the restock rows are re-folded from the restocks:
+  [below](#restocks-fourteen-fields--the-doors-amounts-cancel-and-the-transaction-marks-00072).
 - **No index added**: Restock reads its door rows through the same `(warehouse_id, day)` / `(team_id, day)` indexes
   (perf: [MetricData.md](../audits/services/inventory_service/performances/MetricData.md)).
 
@@ -2734,6 +2737,71 @@ erDiagram
   ([rpc.md](services/inventory_service/rpc.md)).
 - **Primary key only**: every write goes by the order; how the metric reads the table is its own section of
   [rpc.md](services/inventory_service/rpc.md).
+
+### Restock's fourteen fields — the door's amounts, cancel and the transaction marks (`00072`)
+
+Built 2026-12-23, backlog #520 —
+[the-restock-metric-is-the-owners-fourteen-fields](business/analytic/rpc_provide_decision.md#the-restock-metric-is-the-owners-fourteen-fields).
+Analytic's Restock becomes the owner's fourteen fields: created · accepted (with the COD) · missing · broken · cancel,
+each count with its amount, and the created / accepted / cancel transactions. The door report (`00042`, `00056`) gains
+the door's amounts and the cancel and loses lost on the way (a restock lost on the way is in no field, the owner's B);
+created (`ordered_*`) is no longer lowered by a cancel (the owner's A). A count of restocks cannot ride the door report
+— one restock lands in a row per product and supplier there — so a new table keeps each restock's transaction MARKS.
+
+```mermaid
+erDiagram
+    inventory_door_daily_reports {
+        date        day           PK "the restock write's Jakarta day - its stock transaction's clock"
+        bigint      warehouse_id  PK
+        bigint      team_id       PK
+        bigint      product_id    PK
+        bigint      supplier_id   PK
+        text        source        PK "restock return"
+        bigint      broken_count  "the accept's door"
+        bigint      missing_count "the accept's door, a correction's signed"
+        double      broken_value  "NEW - the broken units' share of the restock's total"
+        double      missing_value "NEW - the missing units' share, signed like the count"
+        bigint      ordered_count "CREATED - create plus, each edit its difference; a cancel no longer minus"
+        double      ordered_value "CREATED - the lines' share of the restock's total, goods and shipping"
+        bigint      cancel_count  "NEW - the cancel day's units - CHECK 0 or more, restock only"
+        double      cancel_value  "NEW - their share of the total - restock only"
+        double      cod_amount    "the accept's courier charge"
+        timestamptz last_updated
+    }
+    inventory_metric_transactions {
+        date        day          PK "the write's Jakarta day"
+        text        source       PK "restock - CHECK"
+        bigint      ref_id       PK "the restock"
+        bigint      warehouse_id PK "where the restock goes"
+        bigint      team_id      PK "the restocking team"
+        bigint      product_id   PK "a line's product"
+        bigint      supplier_id  PK "the line's supplier, 0 when none"
+        bigint      created      "plus 1 the create day - a warehouse change minus 1 the old, plus 1 the new"
+        bigint      accepted     "plus 1 the accept day"
+        bigint      cancelled    "plus 1 the cancel day"
+        timestamptz last_updated
+    }
+    restocks ||--o{ inventory_door_daily_reports : "create, edit, cancel, accept, correction add to"
+    restocks ||--o{ inventory_metric_transactions : "create, warehouse change, accept, cancel mark"
+```
+
+- **Dropped**: `lost_count`, `lost_value` (the restock-only CHECK re-made without them, with the cancel columns).
+- **Who writes the marks**: `RestockRequestCreate` (created +1 per line's key), `RestockRequestUpdate` only on a
+  warehouse change (every key the created transaction sits under now −1, the same product and supplier under the new
+  warehouse +1 — read from the table under the restock's row lock), `RestockRequestAccept` (accepted +1),
+  `RestockRequestCancel` (cancelled +1). Mark lost and the sign of a lost box write nothing. `inventory_ledgers.NoteMetricTransactions`,
+  written by the stock transaction after the door rows and before the change rows, one upsert, keys sorted.
+- **How the metric counts them**: per row of the asked group and per restock, the SIGN of the marks' sum — a restock
+  counts once in each row it touches (by product or supplier the rows need not add up to the headline; by day, team or
+  warehouse they do), −1 where a warehouse change took it out.
+- **Indexes**: the primary key leads with the day; `(team_id, day)` and `(warehouse_id, day)` for a reader's window, as
+  the door report's; `(source, ref_id)` for a warehouse change's read.
+- **The re-fold** (revamp is undeployed): the Up deletes every `restock` door row and rebuilds both tables from the
+  restocks as they stand — created on the create day (an earlier edit's difference and a warehouse change land there,
+  under the warehouse as it is now), cancel on the cancel day, broken / missing (the accept's problem rows) with their
+  amounts and the COD on `accepted_at`'s day, each received-count correction's missing on its own day; the marks the same
+  way. `restock_metric_refold_migration_test.go` proves a book with no edit re-folds to exactly what its writes folded.
+- **Down** drops the table and the new columns and brings lost back empty; the re-folded rows stay.
 
 ---
 

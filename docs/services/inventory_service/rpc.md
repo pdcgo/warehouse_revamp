@@ -3212,7 +3212,7 @@ Built 2026-11-12, the backend ([the-four-inventory-metrics-filter-like-lost-stoc
 
 | metric (`metric_id`, oneof prefix) | fields — `field_stat_type` | its day | warehouse · seller · supplier |
 | --- | --- | --- | --- |
-| **Restock** `metrics/inventory/restock`, `restock_` | `ordered_count` QTY · `ordered_value` CURRENCY (*opt.*) · `lost_count` QTY · `lost_value` CURRENCY (*opt.*) · `accepted_count` QTY · `accepted_value` CURRENCY (*optional*) · `broken_count` QTY · `missing_count` QTY · `cod_amount` CURRENCY (since #85, 2026-11-19 — [below](#restock-before-the-accept--ordered-lost-on-the-way-and-the-couriers-cod-built-2026-11-19-backlog-85)) | ordered: the create day, each edit's difference on its day, a cancel taking it back on its; lost: the lost day, taken back the day a lost box is signed for; the accepted four and the COD: the accept's Jakarta day | the warehouse the restock goes to (it received, for the accepted four) · the restocking team · the line's supplier |
+| **Restock** `metrics/inventory/restock`, `restock_` | the owner's fourteen, in his order (since #520, 2026-12-23 — [below](#restocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-520)): `ordered_count` QTY (*created*) · `ordered_value` CURRENCY (*opt.*) · `created_transaction_count` QTY · `accepted_count` QTY · `accepted_value` CURRENCY (*opt.*) · `cod_amount` CURRENCY · `accepted_transaction_count` QTY · `missing_count` QTY · `missing_value` CURRENCY (*opt.*) · `broken_count` QTY · `broken_value` CURRENCY (*opt.*) · `cancel_count` QTY · `cancel_value` CURRENCY (*opt.*) · `cancel_transaction_count` QTY | created: the create day, each edit's difference on its day, never lowered by a cancel; cancel: the cancel day; accepted, missing, broken and the COD: the accept's Jakarta day (a received-count correction on its own); a lost restock in no field | the warehouse the restock goes to · the restocking team · the line's supplier |
 | **Transfer** `metrics/inventory/transfer`, `transfer_` | `sent_count` QTY · `sent_value` CURRENCY (*opt.*) · `received_count` QTY · `received_value` CURRENCY (*opt.*) · `in_transit_count` **QTY_POSITION** · `in_transit_value` POSITION (*opt.*) | sent: the create day, under the SENDER (a cancel takes it back on the cancel day); received (good units): the accept day, under the RECEIVER; in transit: every day from the create to the day before the accept or cancel, under the RECEIVER | as said · the batch's owner · the batch's |
 | **Returned stock** `metrics/inventory/return`, `return_` | `back_count` QTY · `back_value` CURRENCY (*opt.*) · `broken_count` QTY · `missing_count` QTY | the return accept's Jakarta day | the return warehouse · the ordering team (a borrowed line under its own mapped product) · the layer's batch's |
 | **Ready stock** `metrics/inventory/ready`, `ready_` | `on_hand_count` **QTY_POSITION** · `on_hand_value` POSITION · `change_count` QTY · `change_amount` CURRENCY (since #517, 2026-12-22 — [ready-stock-moves-to-assets-with-its-change](../../business/analytic/rpc_provide_decision.md#ready-stock-moves-to-assets-with-its-change)) | on hand: the end of each Jakarta day; the change: the period's end minus its start — its days' change rows | where it sits · the batch's owner · the batch's |
@@ -3296,6 +3296,10 @@ sequenceDiagram
 
 ### Restock before the accept — ordered, lost on the way and the courier's COD (built 2026-11-19, backlog #85)
 
+🔄 *2026-12-23 (#520):* a cancel no longer takes created (`ordered_*`) back — it has cancel fields of its own — and mark
+lost / sign from lost note nothing: lost is out of the metric. The fourteen fields:
+[below](#restocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-520).
+
 [the-restock-before-the-accept-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-restock-before-the-accept-prototype-is-accepted),
 [a-cancelled-restock-takes-its-ordered-back-on-its-day](../../business/analytic/rpc_provide_decision.md#a-cancelled-restock-takes-its-ordered-back-on-its-day),
 [a-lost-box-that-turns-up-takes-its-lost-back-on-its-day](../../business/analytic/rpc_provide_decision.md#a-lost-box-that-turns-up-takes-its-lost-back-on-its-day) —
@@ -3340,6 +3344,57 @@ accept, two edits at once — the report's ordered always the lines as they stan
 [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#restock-before-the-accept-on-the-door-report-2026-11-19).
 Performance: every Restock read still ONE statement, before → after within noise; the door report's growth measured —
 nothing added ([MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#restock-before-the-accept--85-2026-11-19)).
+
+### Restock's fourteen fields — created, accepted, missing, broken, cancel (built 2026-12-23, backlog #520)
+
+[the-restock-metric-is-the-owners-fourteen-fields](../../business/analytic/rpc_provide_decision.md#the-restock-metric-is-the-owners-fourteen-fields) —
+migration `00072`, `inventory_v1/restock_metric_fold.go`, `inventory_ledgers/metric_transactions.go`,
+`inventory_v1/inventory_metric_restock.go`. Restock is the owner's fourteen fields in his order; created is GROSS (a
+cancel lands in its own fields on its own day — his A) and a restock lost on the way is in no field (his B). Each write
+adds, in its own stock transaction, on its Jakarta day:
+
+| write | door rows (counts and amounts) | transaction marks |
+| --- | --- | --- |
+| `RestockRequestCreate` | + created, every line | created +1, every line's key |
+| `RestockRequestUpdate` (ongoing or arrived) | − created as stored, + as written (netting per key) | a warehouse change only: every key the created transaction sits under −1, the same product and supplier under the new warehouse +1 |
+| `RestockRequestCancel` | + cancel, every line (created untouched) | cancelled +1, every line's key |
+| `RestockRequestMarkLost`, `RestockRequestArrive` | nothing — lost is in no field | nothing |
+| `RestockRequestAccept` | + broken / missing and their amounts, + the courier's COD | accepted +1, every line's key |
+| `RestockReceivedCountCorrect` | + missing and its amount, signed, on the correction's day | nothing |
+
+**An amount is the units' share of the restock's total** — goods plus shipping, spread over the units ORDERED, as the
+landed price spreads it: `units × (line total ÷ line count) + shipping × units ÷ Σ count` (created and cancel the whole
+line, missing and broken their units). Accepted keeps the batch's landed value; the COD spreads like the shipping.
+
+**A transaction is a MARK, not a door figure**: a restock's lines land in a door row per product and supplier, so
+summing them would count one restock once per line. `inventory_metric_transactions` keeps ±1 per write and key; the read
+groups the marks per restock AND per row of the asked group and counts the SIGN of each sum — a restock counts once in
+each row it touches, −1 where a warehouse change took it out, 0 where it moved in and out again. By day, team or
+warehouse the rows add up to the headline; by product or supplier a restock of two lines counts in both rows. A line an
+edit adds carries no mark (the restock was created once).
+
+```mermaid
+sequenceDiagram
+  participant s as Selling team or warehouse
+  participant inv as inventory_service
+  participant db as inventory DB
+  s->>inv: create, edit, cancel, accept, correct the count
+  inv->>db: StockTransaction - the restock row FOR UPDATE first, the write as before
+  inv->>db: same tx - upsert the door rows (counts, amounts, the COD), keys sorted
+  inv->>db: same tx - upsert the transaction marks, keys sorted (create, cancel, accept, a warehouse change)
+  s->>inv: MetricData or MetricSearch, Restock
+  inv->>db: ONE statement - the accept's change rows UNION the door rows UNION the marks grouped per restock and row
+```
+
+A warehouse reads the counts, the three transactions and the COD it paid — never an amount (`ordered_value`,
+`accepted_value`, `missing_value`, `broken_value`, `cancel_value` unset, a sort by one refused). The re-fold: `00072`'s Up
+rebuilds every `restock` door row and mark from the restocks as they stand (undeployed dev data), proven equal to what
+the writes fold by `restock_metric_refold_migration_test.go`. Pinned by `inventory_metric_acceptance_test.go` (givens
+9–20 of [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)), `restock_metric_before_accept_test.go`
+(the October book's every day and window, the warehouse change, a transaction once per row) and
+`restock_received_count_correct_test.go` (the correction's missing amount). Lock order:
+[lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#restocks-fourteen-fields--the-transaction-marks-2026-12-23).
+Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#restocks-fourteen-fields--520-2026-12-23).
 
 ## The warehouse's product picker — `WarehouseProductSearch`
 

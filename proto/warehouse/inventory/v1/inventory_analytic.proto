@@ -88,28 +88,36 @@ message InventoryLostMetricByDay {
 // a-transfer-counts-each-side-on-its-own-day, a-warehouse-sees-ready-value-but-a-shelf-only-units,
 // ready-stock-is-folded-in-the-stock-changes-own-step). Each takes Lost stock's filters and groups; Seller is the team
 // owning the goods (the batch's owner), Warehouse where the stock changed, Supplier the batch's own (0 = none). No count
-// of restocks or returns: a restock or a return of two products lands in two product rows
-// (product-is-its-own-line-metric).
+// of returns: a return of two products lands in two product rows (product-is-its-own-line-metric). Restock counts its
+// transactions (the-restock-metric-is-the-owners-fourteen-fields) ONCE in each row a restock touches, so by product or
+// supplier the rows' transaction counts need not add up to the headline (as Ongoing stock's).
 //
 // Read from inventory's own reports, written in each stock change's own transaction (never behind): the day's net change
 // of every stock writer per key and change type (`inventory_stock_daily_changes`) and the door's broken / missing of a
-// restock or a return accept — plus a restock's ordered, lost and COD, written by its create, edit, cancel, lost, sign
-// and accept (`inventory_door_daily_reports`). Who reads: the warehouse its own side, the seller owning the goods, the
+// restock or a return accept — plus a restock's created, cancelled, the door's amounts and the COD, written by its
+// create, edit, cancel and accept (`inventory_door_daily_reports`), and its transactions, one mark per restock and key
+// (`inventory_metric_transactions`). Who reads: the warehouse its own side, the seller owning the goods, the
 // root team every team's, any other team nothing. A WAREHOUSE reads units only on Restock (and the COD it paid),
 // Transfer and Returned stock — their value fields come back UNSET (a-warehouse-sees-no-seller-money) — and Ready
 // stock's every field: units AND value, and the change of both (a-warehouse-sees-ready-value-but-a-shelf-only-units).
 
-// RESTOCK — a restock from the day it is raised to the day it is counted in (the-inventory-metrics-prototype-is-accepted,
-// widened before the accept by the-restock-before-the-accept-prototype-is-accepted): what is ORDERED (the create day;
-// each edit's difference on the edit day — lines, warehouse, shipping, ongoing and arrived; a cancel taking it back on
-// the cancel day — a-cancelled-restock-takes-its-ordered-back-on-its-day), what is LOST ON THE WAY (the lost day; taken
-// back on the day a lost box is signed for as arrived — a-lost-box-that-turns-up-takes-its-lost-back-on-its-day), what
-// the warehouse ACCEPTED onto its racks and what its door found broken or missing (the accept day), and the courier's
-// COD (the accept day, Terima's final figure). Warehouse = where the restock goes — a warehouse change moves its ordered
-// out of the old warehouse and into the new one on the edit day. The values are the restock's total (goods + the
-// shipping its team paid, never the courier's COD — the-couriers-charge-stays-out-of-total); by product or supplier the
-// shipping, and at the accept the COD, is spread over the units ORDERED as the landed price spreads it. A warehouse
-// reads the units and the COD it paid (the-warehouse-sees-the-cod-it-paid), never a value.
+// RESTOCK — the owner's fourteen fields, in his order (the-restock-metric-is-the-owners-fourteen-fields; how each reads
+// before the accept: the-restock-before-the-accept-prototype-is-accepted):
+//   CREATED   what was ordered, on the create day; each edit's difference on the edit day (lines, warehouse, shipping —
+//             ongoing and arrived); never lowered by a cancel (his A). Its transaction +1 on the create day; a warehouse
+//             change moves it, with the units, out of the old warehouse and into the new one on the edit day.
+//   ACCEPTED  the good units the warehouse put on its racks at their landed value, the courier's COD it paid (Terima's
+//             final figure) and +1 transaction — the accept day.
+//   MISSING / BROKEN  what the door found, on the accept day (a received-count correction on its own day, signed).
+//   CANCEL    the units, their amount and +1 transaction, on the cancel day.
+// A restock lost on the way is in NO field (his B): a lost box that turns up and is accepted counts as accepted.
+// Warehouse = where the restock goes. Every amount is the units' share of the restock's total — the goods plus the
+// shipping its team paid, spread over the units ORDERED as the landed price spreads it; never the courier's COD
+// (the-couriers-charge-stays-out-of-total), which is its own field — except accepted, which is the landed value the
+// racks hold (the COD inside it). A TRANSACTION counts once in each row it touches: by product or supplier the rows need
+// not add up to the headline. A warehouse reads the counts, the transactions and the COD it paid
+// (the-warehouse-sees-the-cod-it-paid), never an amount. Proto names are kept where the figure existed (ordered_* read
+// CREATED), so a saved sort keeps working; lost_count / lost_value are gone.
 message InventoryRestockMetric {
   option (warehouse.analytic_base.v1.metric) = {
     metric_id: "metrics/inventory/restock"
@@ -134,51 +142,84 @@ message InventoryRestockMetric {
     ]
   };
 
-  // Units ordered — signed: an edit that removes units, a warehouse change's old warehouse, or a cancel reads negative.
+  // Lost on the way left the metric (the-restock-metric-is-the-owners-fourteen-fields, owner B).
+  reserved 7, 8;
+  reserved "lost_count", "lost_value";
+
+  // CREATED count — units ordered: + on the create day, an edit's difference on the edit day (a warehouse change's old
+  // warehouse reads negative); never lowered by a cancel.
   int64 ordered_count = 5 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset for a warehouse.
+  // CREATED amount — those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset
+  // for a warehouse.
   optional double ordered_value = 6 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Units given up as lost on the way — negative on the day a lost box is signed for as arrived.
-  int64 lost_count = 7 [
+  // CREATED transaction — restocks raised: +1 on the create day; a warehouse change moves it (−1 the old warehouse, +1
+  // the new) on the edit day. Never lowered by a cancel.
+  int64 created_transaction_count = 10 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units' share of the restock's total, rupiah, signed like the units. Unset for a warehouse.
-  optional double lost_value = 8 [
-    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
-    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
-  ];
-  // Good units accepted onto the racks.
+  // ACCEPTED count — good units accepted onto the racks.
   int64 accepted_count = 1 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units at their landed price (the batch's), rupiah. Unset for a warehouse.
+  // ACCEPTED amount — those units at their landed price (the batch's), rupiah. Unset for a warehouse.
   optional double accepted_value = 2 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Units the door found broken.
-  int64 broken_count = 3 [
+  // ACCEPTED COD amount — the courier's charge the warehouse paid at the door, rupiah: Terima's final figure, on the
+  // accept day. A warehouse reads it (the-warehouse-sees-the-cod-it-paid).
+  double cod_amount = 9 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // ACCEPTED transaction — restocks accepted: +1 on the accept day.
+  int64 accepted_transaction_count = 11 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Units the line ordered that were not in the box.
+  // MISSING count — units the line ordered that were not in the box; a received-count correction moves it on its day.
   int64 missing_count = 4 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // The courier's charge the warehouse paid at the door, rupiah — Terima's final figure, on the accept day. A warehouse
-  // reads it (the-warehouse-sees-the-cod-it-paid).
-  double cod_amount = 9 [
+  // MISSING amount — those units' share of the restock's total (goods + shipping), rupiah, signed like the units. Unset
+  // for a warehouse.
+  optional double missing_value = 12 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // BROKEN count — units the door found broken.
+  int64 broken_count = 3 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // BROKEN amount — those units' share of the restock's total (goods + shipping), rupiah. Unset for a warehouse.
+  optional double broken_value = 13 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // CANCEL count — units of the restocks cancelled, on the cancel day.
+  int64 cancel_count = 14 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // CANCEL amount — those units' share of the restock's total (goods + shipping), rupiah. Unset for a warehouse.
+  optional double cancel_value = 15 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // CANCEL transaction — restocks cancelled: +1 on the cancel day.
+  int64 cancel_transaction_count = 16 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
 }
 

@@ -354,14 +354,18 @@ export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetric
 /**
  * THE THREE INVENTORY METRICS beside Lost stock, served by inventory_service (the-inventory-metrics-prototype-is-accepted),
  * each with Lost stock's filters and groups (the-four-inventory-metrics-filter-like-lost-stock), in the tree's order:
- *   Restock — from the raise to the count (the-restock-before-the-accept-prototype-is-accepted): units and value
- *     ORDERED on the create day, each edit's difference on its day and a cancel taking it back on its; units and value
- *     LOST ON THE WAY on the lost day, taken back the day a lost box is signed for; units and value accepted, broken and
- *     missing at the door, and the courier's COD, on the accept day — under the warehouse the restock goes to.
+ *   Restock — the owner's fourteen fields, in his order, read off the descriptor (the-restock-metric-is-the-owners-
+ *     fourteen-fields; live since backlog #521): CREATED count · amount · transaction on the create day, an edit's
+ *     difference on its day, never lowered by a cancel (`ordered_count` / `ordered_value` keep their proto names, so a
+ *     saved sort keeps working); ACCEPTED count · amount · COD amount · transaction on the accept day; MISSING and BROKEN
+ *     count · amount at the door; CANCEL count · amount · transaction on the cancel day — under the warehouse the restock
+ *     goes to. A transaction counts once in each row its restock touches. Lost left the metric: a link sorted by
+ *     `lost_count` / `lost_value` opens on the default sort (parseSort finds no such field — url.ts), never the server's
+ *     refusal.
  *   Transfer — sent under the sender on the create day, received under the receiver on the accept day, in transit a
  *     units and value POSITION under the receiver (a-transfer-counts-each-side-on-its-own-day).
  *   Returned stock — back on the shelf, its value, broken (thrown away) and missing, on the return accept day.
- * A warehouse reads units only (their values come back unset) — and Restock's COD, which it paid
+ * A warehouse reads counts and transactions only (every amount comes back unset) — and Restock's COD, which it paid
  * (the-warehouse-sees-the-cod-it-paid). Ready stock, the fourth served with them, moved to Assets (ASSET_METRICS —
  * ready-stock-moves-to-assets-with-its-change).
  */

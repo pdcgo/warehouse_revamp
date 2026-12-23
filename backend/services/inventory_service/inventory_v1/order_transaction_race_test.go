@@ -35,6 +35,7 @@ var ledgerTables = []string{
 	"inventory_supplier_sold_totals",
 	"inventory_stock_daily_changes",
 	"inventory_door_daily_reports",
+	"inventory_metric_transactions",
 	"inventory_lost_daily_reports",
 	"found_requests",
 	"problem_claimed_transactions",

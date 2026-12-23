@@ -114,6 +114,9 @@ async function pickGroup(canvas: Canvas, group: string) {
 
 const slug = (id: string) => id.replaceAll("/", "-");
 
+/** Restock's amounts — what a warehouse is not given (every one but the COD it paid). */
+const RESTOCK_AMOUNTS = ["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"];
+
 // ── the catalogue ────────────────────────────────────────────────────────────────────────────────
 
 // THE PICKER — Inventory holds Lost stock and the three, in the tree's order, each SERVED (read off its descriptor) —
@@ -139,11 +142,14 @@ export const TheThreeAreUnderInventory: Story = {
     }
     await expect(column.getAllByTestId(/^analytic-metric-metrics-[a-z_-]+$/)).toHaveLength(labels.length);
     await expect(column.queryByTestId(`analytic-metric-${slug(READY_STOCK)}`)).toBeNull();
-    // The values a warehouse is not given are marked by the contract.
+    // The values a warehouse is not given are marked by the contract — Restock's five amounts (the COD it paid is not
+    // among them — the-restock-metric-is-the-owners-fourteen-fields), then Transfer's and Returned stock's.
     await expect(INVENTORY_METRICS.flatMap((d) => d.fields.filter((f) => f.warehouseHidden).map((f) => f.name))).toEqual([
       "ordered_value",
-      "lost_value",
       "accepted_value",
+      "missing_value",
+      "broken_value",
+      "cancel_value",
       "sent_value",
       "received_value",
       "in_transit_value",
@@ -220,8 +226,9 @@ export const ThreeOnOneTable: Story = {
     await expect(cell(canvas, "205", "on_hand_count")).toBe(
       readyReport("12", "product", { from: "2026-08-01", to: "2026-10-31" }).get("205")?.units ?? 0,
     );
-    // Lost stock's units lost beside Restock's units lost on the way (#85) — one field name, a column for each metric.
-    await expect(canvas.getAllByTestId("analytic-cell-205-lost_count")).toHaveLength(2);
+    // Lost stock's units lost — Restock has no lost field any more (the-restock-metric-is-the-owners-fourteen-fields,
+    // owner B), so the one `lost_count` column is Lost stock's.
+    await expect(canvas.getAllByTestId("analytic-cell-205-lost_count")).toHaveLength(1);
     await expect(
       inventoryMetricCalls.some((c) => c.rpc === "metricData" && c.metricIds.join(",") === `${RESTOCK_ID},${READY_STOCK}`),
     ).toBe(true);
@@ -298,12 +305,12 @@ export const RestockAWarehouseReadsUnits: Story = {
     await expect(cell(canvas, "11", "accepted_count")).toBeGreaterThan(0);
     await expect(headline(canvas, "accepted_count")).toBe(cell(canvas, "11", "accepted_count"));
     for (const f of ["accepted_count", "broken_count", "missing_count"]) await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
-    await showsNoValue(canvas, ["ordered_value", "lost_value", "accepted_value"]);
+    await showsNoValue(canvas, RESTOCK_AMOUNTS);
   },
 };
 
 // A LINK SORTED BY VALUE, OPENED BY A WAREHOUSE — the seller's link ranks products by value accepted; Gudang Pusat opens
-// it on its default instead of the server's refusal — units ordered, Restock's first field since #85 (as the accepted
+// it on its default instead of the server's refusal — created count, Restock's first field (as the accepted
 // Pages/Analytic/Restock pins) — and never asks to rank by a value.
 export const RestockAWarehouseOpensAValueSortedLink: Story = {
   render: () => <RestockByProduct />,
@@ -315,14 +322,14 @@ export const RestockAWarehouseOpensAValueSortedLink: Story = {
     await expect(canvas.getByTestId("analytic-rows-line")).toHaveTextContent("Rows: products with restock in this period");
     const units = column(canvas, "ordered_count");
     await expect([...units].sort((a, b) => b - a)).toEqual(units);
-    await showsNoValue(canvas, ["ordered_value", "lost_value", "accepted_value"]);
+    await showsNoValue(canvas, RESTOCK_AMOUNTS);
     const searches = inventoryMetricCalls.filter((c) => c.rpc === "metricSearch");
     await expect(searches.length).toBeGreaterThan(0);
     await expect(searches.every((c) => c.sortField === "ordered_count")).toBe(true);
   },
 };
 
-// ON A PHONE — each product a block of its figures (Restock's nine since #85 — Pages/Analytic/Restock reads the rest).
+// ON A PHONE — each product a block of its figures (Restock's fourteen — Pages/Analytic/Restock reads the rest).
 export const RestockOnAPhone: Story = {
   render: () => <RestockByProduct />,
   globals: { viewport: { value: "mobile2" } },
@@ -331,8 +338,8 @@ export const RestockOnAPhone: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Sepatu Kanvas"));
-    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Value accepted");
-    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Missing at the door");
+    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Accepted amount");
+    await expect(canvas.getByTestId("analytic-row-205")).toHaveTextContent("Missing count");
   },
 };
 

@@ -85,8 +85,15 @@ func (s *Service) RestockRequestCancel(
 			return itemsErr
 		}
 
-		// The ordered taken back, every line, on the cancel day: ordered reads what is still on order.
-		return inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockOrdered, -1)...)
+		// CANCEL on the cancel day: every line's units and its share of the total, and the transaction once per key —
+		// created keeps what was created (the-restock-metric-is-the-owners-fourteen-fields, the owner's A).
+		factsErr := inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockCancelled, 1)...)
+		if factsErr != nil {
+			return factsErr
+		}
+
+		return inventory_ledgers.NoteMetricTransactions(tx,
+			restockMarks(&rr, rr.Items, inventory_ledgers.MetricTransactionSum{Cancelled: 1})...)
 	})
 	if err != nil {
 		return nil, restockErr(err)

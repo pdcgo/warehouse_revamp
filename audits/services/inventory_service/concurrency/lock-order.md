@@ -664,3 +664,34 @@ returned.
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_OngoingReturn|TestInterleave_OngoingReturn' -v ./backend/services/inventory_service/inventory_v1/
 ```
+
+## Restock's fourteen fields — the transaction marks (2026-12-23)
+
+[the-restock-metric-is-the-owners-fourteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#the-restock-metric-is-the-owners-fourteen-fields)
+(backlog #520): a restock's create, accept and cancel — and its edit, on a warehouse change only — also write its
+transaction marks to `inventory_metric_transactions` (`00072`). **One upsert added at the end, between the door rows and
+the change rows**; no lock before them moves:
+
+| Writer | Locks, in order |
+| --- | --- |
+| `RestockRequestCreate` | as before → door report upsert → **marks upsert** |
+| `RestockRequestUpdate` | as before (**`restocks` `FOR UPDATE`** first) → *(a warehouse change: read the restock's marks — under its row lock)* → door report upsert → **marks upsert** (a warehouse change only) |
+| `RestockRequestCancel` | as before → door report upsert → **marks upsert** |
+| `RestockRequestAccept` | as before → door report upsert → **marks upsert** → change report upsert |
+| `RestockRequestMarkLost`, `RestockRequestArrive` | as before, minus the door upsert — lost is in no field now, so they note nothing |
+| `RestockReceivedCountCorrect` | unchanged — its door rows now also carry the missing units' amount (the same upsert) |
+
+**No cycle, no wait.** A mark row's key holds the restock's id, and every write of one restock takes that restock's row
+lock FIRST (create: the row is its own insert), so two transactions never meet on a mark row; the marks are written sorted
+after the door rows and before the change rows in every writer, and nothing locks after the change rows but the sold
+totals, as before. The warehouse change's read of the marks happens under the restock's row lock, so the marks it moves
+are the ones every earlier write of the restock committed.
+
+| Claim | Proof |
+| --- | --- |
+| Two edits of one ongoing restock at once, and an edit against the accept, keep the report exact | `TestRace_RestockMetric_*` (green with the marks) |
+| The door report's other writers keep their order and add into one row | `TestRace_StockReport_*` (green) |
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_RestockMetric|TestRace_StockReport' -v ./backend/services/inventory_service/inventory_v1/
+```

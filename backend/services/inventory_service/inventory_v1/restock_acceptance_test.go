@@ -1021,7 +1021,8 @@ func TestRestockAcceptance_67_CancelWithTheMoneyKept(t *testing.T) {
 
 // 70 — selling:all report an ongoing restock lost, with a reason, call RestockRequestMarkLost → ongoing stock of 1
 // product decreases · target warehouse sees restock lost · total warehouse receive decreases · operational account
-// balance unchanged · lost recorded in analytic metric.
+// balance unchanged · ⛔ *lost recorded in analytic metric* is replaced by the-restock-metric-is-the-owners-fourteen-fields:
+// a lost restock is in no Restock field — raised and lost today, today reads its create alone.
 func TestRestockAcceptance_70_ALostRestock(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		r := w.rsaRaise(t, 0, rsaLine(rsaProduct1, 10))
@@ -1044,7 +1045,10 @@ func TestRestockAcceptance_70_ALostRestock(t *testing.T) {
 			}
 		}
 
-		rsaWant(t, "lost recorded in analytic metric", w.rsaMetric(t).GetLostCount(), 10)
+		metric := w.rsaMetric(t)
+		rsaWant(t, "a lost restock is in no Restock field (today: its create alone)",
+			fmt.Sprint(metric.GetOrderedCount(), metric.GetCreatedTransactionCount(), metric.GetCancelCount(),
+				metric.GetCancelTransactionCount(), metric.GetAcceptedCount(), metric.GetMissingCount()), "10 1 0 0 0 0")
 	})
 }
 

@@ -126,8 +126,15 @@ func (s *Service) RestockRequestCreate(
 			return linkErr
 		}
 
-		// ORDERED on the create day: every line's units and its share of the total, under the warehouse it goes to.
-		return inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockOrdered, 1)...)
+		// CREATED on the create day: every line's units and its share of the total, under the warehouse it goes to —
+		// and its transaction, once per key (the-restock-metric-is-the-owners-fourteen-fields).
+		factsErr := inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockOrdered, 1)...)
+		if factsErr != nil {
+			return factsErr
+		}
+
+		return inventory_ledgers.NoteMetricTransactions(tx,
+			restockMarks(&rr, rr.Items, inventory_ledgers.MetricTransactionSum{Created: 1})...)
 	})
 	if err != nil {
 		// A resi or an Order ID another restock of the team holds (a-reference-in-use-stops-the-restock-form): 00048's

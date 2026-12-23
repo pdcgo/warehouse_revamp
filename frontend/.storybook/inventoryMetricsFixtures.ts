@@ -36,35 +36,51 @@ export const RETURN_ID = "metrics/inventory/return";
 
 type MetricKey = "restock" | "transfer" | "return";
 
-/** Each metric's facts, its fields, the ones that are POSITIONS and the ones a warehouse is not given. */
-const METRIC: Record<string, { key: MetricKey; fields: string[]; positions: Set<string>; sellerMoney: Set<string> }> = {
+/**
+ * Each metric's facts, its fields, the ones that are POSITIONS, the ones a warehouse is not given and the TRANSACTION
+ * counts — a restock counted once in each row it touches: its marks summed per restock under the row, then their sign
+ * (inventory_metric_restock.go).
+ */
+const METRIC: Record<
+  string,
+  { key: MetricKey; fields: string[]; positions: Set<string>; sellerMoney: Set<string>; transactions: Set<string> }
+> = {
+  // The owner's fourteen, in his order (the-restock-metric-is-the-owners-fourteen-fields) — lost left the metric.
   [RESTOCK_ID]: {
     key: "restock",
     fields: [
       "ordered_count",
       "ordered_value",
-      "lost_count",
-      "lost_value",
+      "created_transaction_count",
       "accepted_count",
       "accepted_value",
-      "broken_count",
-      "missing_count",
       "cod_amount",
+      "accepted_transaction_count",
+      "missing_count",
+      "missing_value",
+      "broken_count",
+      "broken_value",
+      "cancel_count",
+      "cancel_value",
+      "cancel_transaction_count",
     ],
     positions: new Set(),
-    sellerMoney: new Set(["ordered_value", "lost_value", "accepted_value"]),
+    sellerMoney: new Set(["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"]),
+    transactions: new Set(["created_transaction_count", "accepted_transaction_count", "cancel_transaction_count"]),
   },
   [TRANSFER_ID]: {
     key: "transfer",
     fields: ["sent_count", "sent_value", "received_count", "received_value", "in_transit_count", "in_transit_value"],
     positions: new Set(["in_transit_count", "in_transit_value"]),
     sellerMoney: new Set(["sent_value", "received_value", "in_transit_value"]),
+    transactions: new Set(),
   },
   [RETURN_ID]: {
     key: "return",
     fields: ["back_count", "back_value", "broken_count", "missing_count"],
     positions: new Set(),
     sellerMoney: new Set(["back_value"]),
+    transactions: new Set(),
   },
 };
 
@@ -77,13 +93,14 @@ const PUSAT = "11";
 const CABANG = "14";
 const WAREHOUSES = [PUSAT, CABANG];
 
-/** One day's figures of one product in one warehouse, owned by one seller. */
+/** One day's figures of one product in one warehouse, owned by one seller — `ref` the restock its transactions mark. */
 interface Fact {
   day: string;
   product: string;
   supplier: string;
   team: string;
   warehouse: string;
+  ref?: string;
   values: Record<string, number>;
 }
 
@@ -164,8 +181,8 @@ function simulate(): Facts {
   );
   const moving: Moving[] = [];
   const product = (id: string) => SAMPLE_PRODUCTS.find((p) => p.id === id)!;
-  const fact = (bucket: Fact[], day: string, p: string, warehouse: string, values: Record<string, number>) =>
-    bucket.push({ day, product: p, supplier: product(p).supplier, team: SAMPLE_SELLER, warehouse, values });
+  const fact = (bucket: Fact[], day: string, p: string, warehouse: string, values: Record<string, number>, ref?: string) =>
+    bucket.push({ day, product: p, supplier: product(p).supplier, team: SAMPLE_SELLER, warehouse, ref, values });
   const take = (w: string, p: string, n: number) => {
     const held = stock[w]![p] ?? 0;
     const taken = Math.min(held, n);
@@ -198,15 +215,27 @@ function simulate(): Facts {
           const missing = seeded(`rm|${day}|${w}|${p}`) < 0.15 ? between(`rmc|${day}|${w}|${p}`, 1, 3) : 0;
           const accepted = lot - broken - missing;
           put(w, p, accepted);
-          fact(out.restock, day, p, w, {
-            // Raised and counted in the same day: its lot is ordered that day (no shipping in the simulation).
-            ordered_count: lot,
-            ordered_value: lot * price,
-            accepted_count: accepted,
-            accepted_value: accepted * price,
-            broken_count: broken,
-            missing_count: missing,
-          });
+          fact(
+            out.restock,
+            day,
+            p,
+            w,
+            {
+              // Raised and counted in the same day: its lot is created that day (no shipping in the simulation), one
+              // restock — one created and one accepted transaction; a missing or broken unit at the price.
+              ordered_count: lot,
+              ordered_value: lot * price,
+              created_transaction_count: 1,
+              accepted_count: accepted,
+              accepted_value: accepted * price,
+              accepted_transaction_count: 1,
+              missing_count: missing,
+              missing_value: missing * price,
+              broken_count: broken,
+              broken_value: broken * price,
+            },
+            `sim|${day}|${w}|${p}`,
+          );
         }
 
         // 3. Returns land at the team's return warehouse only (only-the-return-warehouse-accepts-a-return).
@@ -271,13 +300,14 @@ export const workedRestocks = { on: false };
 
 function factsOf(metric: MetricKey): Fact[] {
   if (metric === "restock" && workedRestocks.on) {
-    // Every worked fact names its product, supplier, seller and warehouse (sample.ts restockFacts).
+    // Every worked fact names its product, supplier, seller, warehouse and restock (sample.ts restockFacts).
     return sampleFacts(RESTOCK_ID).map((f) => ({
       day: f.day,
       product: f.product!,
       supplier: f.supplier!,
       team: f.team!,
       warehouse: f.warehouse!,
+      ref: f.ref,
       values: f.values,
     }));
   }
@@ -360,11 +390,17 @@ export function hiddenFromWarehouse(metricId: string, field: string): boolean {
   return METRIC[metricId]?.sellerMoney.has(field) ?? false;
 }
 
-/** One metric's figures by key — movements summed over the window, positions at each key's edge, the reader's scope. */
+/**
+ * One metric's figures by key — movements summed over the window, positions at each key's edge, a TRANSACTION count as
+ * the sign of each restock's marks under the key (a restock counted once in each row it touches — so by product or
+ * supplier the rows need not add up to the headline), the reader's scope.
+ */
 function rollUp(metricId: string, group: TableGroup | "summary", filters: ReportFilters, reader: string): Map<ReportKey, MetricBody> {
   const metric = METRIC[metricId]!;
   const empty = (): MetricBody => Object.fromEntries(metric.fields.map((f) => [f, 0]));
   const out = new Map<ReportKey, MetricBody>();
+  /** key → restock → transaction field → its marks' sum. */
+  const marks = new Map<ReportKey, Map<string, Record<string, number>>>();
 
   for (const fact of factsOf(metric.key)) {
     if (!inScope(fact, filters) || !readable(fact, reader)) continue;
@@ -377,8 +413,23 @@ function rollUp(metricId: string, group: TableGroup | "summary", filters: Report
     if (adds.length === 0) continue;
 
     const body = out.get(key) ?? empty();
-    for (const f of adds) body[f] = (body[f] ?? 0) + (fact.values[f] ?? 0);
+    for (const f of adds) {
+      if (!metric.transactions.has(f)) {
+        body[f] = (body[f] ?? 0) + (fact.values[f] ?? 0);
+        continue;
+      }
+      const byRef = marks.get(key) ?? new Map<string, Record<string, number>>();
+      const sums = byRef.get(fact.ref ?? "") ?? {};
+      sums[f] = (sums[f] ?? 0) + (fact.values[f] ?? 0);
+      byRef.set(fact.ref ?? "", sums);
+      marks.set(key, byRef);
+    }
     out.set(key, body);
+  }
+
+  for (const [key, byRef] of marks) {
+    const body = out.get(key)!;
+    for (const sums of byRef.values()) for (const [f, n] of Object.entries(sums)) body[f] = (body[f] ?? 0) + Math.sign(n);
   }
 
   return out;

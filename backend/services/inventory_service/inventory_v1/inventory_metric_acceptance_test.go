@@ -28,7 +28,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 )
 
-// THE INVENTORY METRICS' `unittest` ACCEPTANCE GIVENS — docs/acceptances/analytic/inventory_metric.md 3–14, one test per
+// THE INVENTORY METRICS' `unittest` ACCEPTANCE GIVENS — docs/acceptances/analytic/inventory_metric.md 3–20, one test per
 // id (TestInventoryMetricAcceptance_<id>_…), one subtest per role the given names (`selling:all` = the selling owner,
 // admin and CS; `warehouse:all` = the warehouse owner, admin and staff), each in a database of its own (inventory owns
 // every write these metrics count, so a `unittest`).
@@ -414,14 +414,47 @@ func imRestockBook(t *testing.T) *imRestocks {
 func (b *imRestocks) create(t *testing.T, daysBack int, count int64) *inventoryv1.RestockRequest {
 	t.Helper()
 
+	return b.createShipped(t, daysBack, count, 0)
+}
+
+// createShipped is a restock of `count` × Product 1 whose team paid `shipping` for it.
+func (b *imRestocks) createShipped(t *testing.T, daysBack int, count int64, shipping float64) *inventoryv1.RestockRequest {
+	t.Helper()
+
 	res, err := b.svc.RestockRequestCreate(on(ctxUser(1), daysBack), connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
-		TeamId: octSeller, WarehouseId: octPusat, FinanceAccountId: octAccount, Items: octItems([]octLine{{imProduct1, count}}),
+		TeamId: octSeller, WarehouseId: octPusat, FinanceAccountId: octAccount, ShipmentCost: shipping,
+		Items: octItems([]octLine{{imProduct1, count}}),
 	}))
 	if err != nil {
 		t.Fatalf("create %d days ago: %v", daysBack, err)
 	}
 
 	return res.Msg.GetRequest()
+}
+
+func (b *imRestocks) cancel(t *testing.T, daysBack int, r *inventoryv1.RestockRequest) {
+	t.Helper()
+
+	_, err := b.svc.RestockRequestCancel(on(ctxUser(1), daysBack), connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{
+		TeamId: octSeller, RequestId: r.GetId(),
+	}))
+	b.step(t, fmt.Sprintf("cancel %d days ago", daysBack), err)
+}
+
+// accept counts the restock's one line in at the door `daysBack` days ago: `received` in the box, `broken` of them
+// broken — the good ones on the fixture's rack.
+func (b *imRestocks) accept(t *testing.T, daysBack int, r *inventoryv1.RestockRequest, received, broken int64) {
+	t.Helper()
+
+	line := &inventoryv1.RestockRequestReceivedLine{ItemId: r.GetItems()[0].GetId(), ReceivedCount: received, BrokenCount: broken}
+	if good := received - broken; good > 0 {
+		line.Placements = placedOn(b.rack, good)
+	}
+
+	_, err := b.svc.RestockRequestAccept(on(ctxUser(7), daysBack), connect.NewRequest(&inventoryv1.RestockRequestAcceptRequest{
+		TeamId: octPusat, RequestId: r.GetId(), Lines: []*inventoryv1.RestockRequestReceivedLine{line},
+	}))
+	b.step(t, fmt.Sprintf("accept %d days ago", daysBack), err)
 }
 
 func (b *imRestocks) step(t *testing.T, what string, err error) {
@@ -435,23 +468,60 @@ func (b *imRestocks) step(t *testing.T, what string, err error) {
 func (b *imRestocks) restockToday(t *testing.T, role role_basev1.Role) *inventoryv1.InventoryRestockMetric {
 	t.Helper()
 
-	return imServe(t, b.svc, octSeller, octPusat, role).today(t, restockMetricID).GetRestockByDay().GetItems()[dayOf(0)]
+	return b.restockOn(t, role, 0)
+}
+
+// restockOn is the role's daily Restock row `daysBack` days ago (within the last few days' window).
+func (b *imRestocks) restockOn(t *testing.T, role role_basev1.Role, daysBack int) *inventoryv1.InventoryRestockMetric {
+	t.Helper()
+
+	return imServe(t, b.svc, octSeller, octPusat, role).
+		read(t, restockMetricID, analytic_basev1.GroupType_GROUP_TYPE_DAILY, dayKeys(dayOf(daysBack)), windowOf(dayOf(3), dayOf(0))).
+		GetRestockByDay().GetItems()[dayOf(daysBack)]
+}
+
+// imNoRestockField says a Restock row is in no field: every count 0, every amount 0 or unset.
+func imNoRestockField(t *testing.T, then string, m *inventoryv1.InventoryRestockMetric) {
+	t.Helper()
+
+	msg := m.ProtoReflect()
+	fields := msg.Descriptor().Fields()
+
+	for i := range fields.Len() {
+		fd := fields.Get(i)
+		if !msg.Has(fd) {
+			continue
+		}
+
+		v := msg.Get(fd)
+
+		var zero bool
+		if fd.Kind() == protoreflect.DoubleKind {
+			zero = san_money.Equal(v.Float(), 0)
+		} else {
+			zero = v.Int() == 0
+		}
+
+		if !zero {
+			t.Errorf("%s: %s = %v — want nothing in any field", then, fd.Name(), v)
+		}
+	}
 }
 
 // 9 — selling:all (group daily, restock; restock of 10 units created today · Product 1 Rp 10.000 a unit), call
-// MetricData → ordered 10 with its value.
-func TestInventoryMetricAcceptance_9_OrderedOnTheCreateDay(t *testing.T) {
+// MetricData → created 10 with its value (`ordered_count` / `ordered_value` read CREATED).
+func TestInventoryMetricAcceptance_9_CreatedOnTheCreateDay(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		b := imRestockBook(t)
 		b.create(t, 0, 10)
 
 		row := b.restockToday(t, role)
-		imCount(t, "ordered 10", row.GetOrderedCount(), 10)
-		imMoney(t, "ordered 10 with its value", row.OrderedValue, 100_000)
+		imCount(t, "created 10", row.GetOrderedCount(), 10)
+		imMoney(t, "created 10 with its value", row.OrderedValue, 100_000)
 	})
 }
 
-// 10 — selling:all (2 units removed from a restock today · Rp 10.000 a unit), call MetricData → ordered −2 with its
+// 10 — selling:all (2 units removed from a restock today · Rp 10.000 a unit), call MetricData → created −2 with its
 // value. The restock of 10 was raised two days ago; today's edit takes it to 8.
 func TestInventoryMetricAcceptance_10_AnEditRemovingUnits(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
@@ -465,8 +535,8 @@ func TestInventoryMetricAcceptance_10_AnEditRemovingUnits(t *testing.T) {
 		b.step(t, "edit 10 → 8 today", err)
 
 		row := b.restockToday(t, role)
-		imCount(t, "ordered −2", row.GetOrderedCount(), -2)
-		imMoney(t, "ordered −2 with its value", row.OrderedValue, -20_000)
+		imCount(t, "created −2", row.GetOrderedCount(), -2)
+		imMoney(t, "created −2 with its value", row.OrderedValue, -20_000)
 	})
 }
 
@@ -490,9 +560,9 @@ func TestInventoryMetricAcceptance_11_TheCODOnTheAcceptDay(t *testing.T) {
 	})
 }
 
-// 12 — selling:all (restock of 10 units marked lost today · Rp 10.000 a unit), call MetricData → lost 10 with its
-// value. Raised two days ago.
-func TestInventoryMetricAcceptance_12_ARestockMarkedLost(t *testing.T) {
+// 12 — ⛔ replaced by the-restock-metric-is-the-owners-fourteen-fields: a lost restock is in no Restock field. Raised two
+// days ago, marked lost today: today's row is in no field, and the create day keeps its 10.
+func TestInventoryMetricAcceptance_12_ALostRestockIsInNoField(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		b := imRestockBook(t)
 		r := b.create(t, 2, 10)
@@ -502,33 +572,30 @@ func TestInventoryMetricAcceptance_12_ARestockMarkedLost(t *testing.T) {
 		}))
 		b.step(t, "mark lost today", err)
 
-		row := b.restockToday(t, role)
-		imCount(t, "lost 10", row.GetLostCount(), 10)
-		imMoney(t, "lost 10 with its value", row.LostValue, 100_000)
+		imNoRestockField(t, "the lost day", b.restockToday(t, role))
+		imCount(t, "the create day keeps its 10", b.restockOn(t, role, 2).GetOrderedCount(), 10)
 	})
 }
 
-// 13 — selling:all (restock of 10 units cancelled today · Rp 10.000 a unit), call MetricData → ordered −10 with its
-// value. Raised two days ago; the cancel takes its ordered back on its own day.
-func TestInventoryMetricAcceptance_13_ACancelTakesOrderedBack(t *testing.T) {
+// 13 — ⛔ replaced by the-restock-metric-is-the-owners-fourteen-fields: created keeps its 10; the cancel is counted in
+// the cancel fields (given 16). Raised two days ago, cancelled today: today takes nothing back from created.
+func TestInventoryMetricAcceptance_13_ACancelLeavesCreated(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		b := imRestockBook(t)
 		r := b.create(t, 2, 10)
+		b.cancel(t, 0, r)
 
-		_, err := b.svc.RestockRequestCancel(on(ctxUser(1), 0), connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{
-			TeamId: octSeller, RequestId: r.GetId(),
-		}))
-		b.step(t, "cancel today", err)
-
-		row := b.restockToday(t, role)
-		imCount(t, "ordered −10", row.GetOrderedCount(), -10)
-		imMoney(t, "ordered −10 with its value", row.OrderedValue, -100_000)
+		today := b.restockToday(t, role)
+		imCount(t, "nothing taken back from created today", today.GetOrderedCount(), 0)
+		imMoney(t, "nothing taken back from created today", today.OrderedValue, 0)
+		imCount(t, "the cancel in the cancel fields", today.GetCancelCount(), 10)
+		imCount(t, "created keeps its 10", b.restockOn(t, role, 2).GetOrderedCount(), 10)
 	})
 }
 
-// 14 — selling:all (lost restock of 10 units arrives today · Rp 10.000 a unit), call MetricData → lost −10 with its
-// value. Raised three days ago, marked lost two days ago, signed for at the warehouse today.
-func TestInventoryMetricAcceptance_14_ALostRestockArrives(t *testing.T) {
+// 14 — ⛔ replaced by the-restock-metric-is-the-owners-fourteen-fields: nothing to take back — no lost field remains.
+// Raised three days ago, marked lost two days ago, signed for at the warehouse today: today is in no field.
+func TestInventoryMetricAcceptance_14_ALostRestockArrivesTakesNothingBack(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		b := imRestockBook(t)
 		r := b.create(t, 3, 10)
@@ -543,8 +610,87 @@ func TestInventoryMetricAcceptance_14_ALostRestockArrives(t *testing.T) {
 		}))
 		b.step(t, "arrives today", err)
 
+		imNoRestockField(t, "the day it turned up", b.restockToday(t, role))
+		imNoRestockField(t, "the lost day", b.restockOn(t, role, 2))
+	})
+}
+
+// 16 — selling:all (restock of 10 units created on Monday, cancelled today · Rp 10.000 a unit), call MetricData →
+// cancel count 10, cancel amount Rp 100.000 · cancel transaction 1 · Monday's created count still 10. "Monday" is two
+// days ago (the window's own day; the weekday is not the point).
+func TestInventoryMetricAcceptance_16_ACancelOnItsOwnDay(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := imRestockBook(t)
+		r := b.create(t, 2, 10)
+		b.cancel(t, 0, r)
+
+		today := b.restockToday(t, role)
+		imCount(t, "cancel count 10", today.GetCancelCount(), 10)
+		imMoney(t, "cancel amount Rp 100.000", today.CancelValue, 100_000)
+		imCount(t, "cancel transaction 1", today.GetCancelTransactionCount(), 1)
+
+		monday := b.restockOn(t, role, 2)
+		imCount(t, "Monday's created count still 10", monday.GetOrderedCount(), 10)
+		imCount(t, "Monday's created transaction still 1", monday.GetCreatedTransactionCount(), 1)
+	})
+}
+
+// 17 — selling:all (2 restocks created today), call MetricData → created transaction 2.
+func TestInventoryMetricAcceptance_17_TwoRestocksCreated(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := imRestockBook(t)
+		b.create(t, 0, 10)
+		b.create(t, 0, 4)
+
+		imCount(t, "created transaction 2", b.restockToday(t, role).GetCreatedTransactionCount(), 2)
+	})
+}
+
+// 18 — selling:all (restock accepted today: 8 good · 1 broken · 1 missing · Rp 10.000 a unit), call MetricData →
+// accepted transaction 1 · broken count 1, broken amount Rp 10.000 · missing count 1, missing amount Rp 10.000. Raised
+// two days ago with 10 units; 9 in the box, 1 of them broken.
+func TestInventoryMetricAcceptance_18_TheAcceptsTransactionAndItsDoor(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := imRestockBook(t)
+		r := b.create(t, 2, 10)
+		b.accept(t, 0, r, 9, 1)
+
 		row := b.restockToday(t, role)
-		imCount(t, "lost −10", row.GetLostCount(), -10)
-		imMoney(t, "lost −10 with its value", row.LostValue, -100_000)
+		imCount(t, "accepted transaction 1", row.GetAcceptedTransactionCount(), 1)
+		imCount(t, "accepted 8", row.GetAcceptedCount(), 8)
+		imCount(t, "broken count 1", row.GetBrokenCount(), 1)
+		imMoney(t, "broken amount Rp 10.000", row.BrokenValue, 10_000)
+		imCount(t, "missing count 1", row.GetMissingCount(), 1)
+		imMoney(t, "missing amount Rp 10.000", row.MissingValue, 10_000)
+	})
+}
+
+// 19 — warehouse:all (one restock created today, another cancelled today), call MetricData → created transaction 1,
+// cancel transaction 1 · no created or cancel amount given. The cancelled one was raised two days ago.
+func TestInventoryMetricAcceptance_19_AWarehouseReadsTheTransactions(t *testing.T) {
+	imEachRole(t, imWarehouseAll, func(t *testing.T, role role_basev1.Role) {
+		b := imRestockBook(t)
+		b.create(t, 0, 10)
+		b.cancel(t, 0, b.create(t, 2, 5))
+
+		row := b.restockToday(t, role)
+		imCount(t, "created transaction 1", row.GetCreatedTransactionCount(), 1)
+		imCount(t, "cancel transaction 1", row.GetCancelTransactionCount(), 1)
+
+		if row.OrderedValue != nil || row.CancelValue != nil {
+			t.Errorf("a warehouse was given an amount: created %v, cancel %v — want neither", row.OrderedValue, row.CancelValue)
+		}
+	})
+}
+
+// 20 — selling:all (restock of 10 units, Rp 100.000 + shipping Rp 10.000; 1 broken at the accept today), call
+// MetricData → broken amount Rp 11.000, the shipping share included. Raised two days ago; all 10 in the box.
+func TestInventoryMetricAcceptance_20_TheBrokenAmountCarriesTheShipping(t *testing.T) {
+	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
+		b := imRestockBook(t)
+		r := b.createShipped(t, 2, 10, 10_000)
+		b.accept(t, 0, r, 10, 1)
+
+		imMoney(t, "broken amount Rp 11.000", b.restockToday(t, role).BrokenValue, 11_000)
 	})
 }
