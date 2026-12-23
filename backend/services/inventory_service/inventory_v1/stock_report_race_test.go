@@ -2,7 +2,7 @@
 
 // Concurrency audit for THE STOCK REPORTS (inventory_ledgers/stock_report.go — ready-stock-is-folded-in-the-stock-changes-
 // own-step): every stock change adds its units and value to its day's `inventory_stock_daily_changes` rows, and a
-// restock's or a return's door to `inventory_door_daily_reports`, as its transaction's LAST statements — one
+// restock's door to `inventory_door_daily_reports`, as its transaction's LAST statements — one
 // INSERT … ON CONFLICT DO UPDATE each, keys sorted. Many changes at one second land on ONE row; none may be lost, and the
 // rows must never deadlock against the ledgers they follow. Build-tagged: san_race COMMITS.
 //

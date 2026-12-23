@@ -21,17 +21,17 @@ import (
 //
 // Every `batch_logs` row is written by one of three functions here — MintBatches, BatchWrites.Flush and Revalue — and
 // each NOTES what it wrote on the transaction's StockReport: the units and value per (warehouse, owner, product,
-// supplier, change type). A restock or return accept also notes its door rows (NoteDoor), and a restock's create, edit,
+// supplier, change type). A restock accept also notes its door rows (NoteDoor), and a restock's create, edit,
 // cancel and accept its facts that are not stock (NoteRestockFacts — created, cancelled, the courier's COD:
 // the-restock-metric-is-the-owners-fourteen-fields) and its transaction marks (NoteMetricTransactions). StockTransaction
 // then writes the reports as the transaction's last statements, each ONE multi-row upsert in key order:
 //
-//	inventory_door_daily_reports   — broken / missing at a restock's or a return's door, and their amounts; a restock's
+//	inventory_door_daily_reports   — broken / missing at a restock's door, and their amounts; a restock's
 //	                                  created, cancelled and COD
 //	inventory_metric_transactions  — a restock's transaction marks — created, accepted, cancelled — one row per restock
 //	                                  and key (metric_transactions.go)
-//	inventory_stock_daily_changes  — every change, netted per day, key and type: Restock, Transfer, Returned stock and
-//	                                  Ready stock all read it
+//	inventory_stock_daily_changes  — every change, netted per day, key and type: Restock and Ready stock read it (Return
+//	                                  Stock and Warehouse Transfer read reports of their own)
 //
 // and, last, a supplier's running sold totals from the transaction's `order` rows (inventory_supplier_sold_totals —
 // sold_totals.go: the take's and every rollback's).
@@ -59,11 +59,9 @@ const reportBatchSize = 1000
 // doorColumns is the parameters one door row binds.
 const doorColumns = 15
 
-// The door sources.
-const (
-	DoorRestock = "restock"
-	DoorReturn  = "return"
-)
+// The door source — a restock's only: a return's door is its own table (order_return_problem_items), and Return Stock
+// reads its own report (inventory_return_reports); its `return` rows here went in inventory 00075 (#547).
+const DoorRestock = "restock"
 
 type stockReportKey struct{}
 
@@ -268,8 +266,8 @@ func noteLogs(tx *gorm.DB, logs []inventory_service_models.BatchLog, batchOf fun
 	return nil
 }
 
-// DoorRow is units a restock's or a return's door found broken or missing — never stock — and their amounts (a
-// restock's: the units' share of its total, the-restock-metric-is-the-owners-fourteen-fields; a return's none yet).
+// DoorRow is units a restock's door found broken or missing — never stock — and their amounts (the units' share of the
+// restock's total, the-restock-metric-is-the-owners-fourteen-fields).
 type DoorRow struct {
 	WarehouseID  uint64
 	TeamID       uint64

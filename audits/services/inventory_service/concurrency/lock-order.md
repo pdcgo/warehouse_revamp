@@ -760,3 +760,14 @@ change rows (always last, `inventory_ledgers.StockTransaction`), and no other wr
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_TransferMetric|TestRace_WarehouseTransfer|TestInterleave_WarehouseTransfer' -v ./backend/services/inventory_service/inventory_v1/
 ```
+
+## A return's door report dropped (2026-12-23)
+
+MetricData.md finding 7 (owner A, #547): `OrderTransactionReturn` (the accept) no longer upserts
+`inventory_door_daily_reports` — its row above loses that one statement at the end of its stock transaction; nothing
+else moves. The door report's statement 1 in [the stock reports' order](#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12)
+now runs for a restock's writes only (create, edit, cancel, arrive, accept, a received-count correction). **One lock
+fewer, no new edge** — the restock writers' order is unchanged. Proof: `TestRace_StockReport_*`,
+`TestRace_OrderTransactionReturn_OnceForEightCallers` and `TestInterleave_OrderTransactionReturn_SecondWaitsOnTheTake`
+unchanged and green; `TestOrderTransactionReturn_BrokenAndMissingAreDoorRowsNotTheWarehouses` asserts the accept writes
+no door report row.

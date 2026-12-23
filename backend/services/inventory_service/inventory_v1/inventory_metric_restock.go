@@ -67,7 +67,7 @@ type markField struct {
 	column string
 }
 
-// doorMovementSource is a stock-in with a door — a restock's or a return's: its change rows (units and value, one
+// doorMovementSource is a stock-in with a door — a restock's: its change rows (units and value, one
 // change type) beside its door rows (broken, missing) of the same name, each over the window and the scope, as one row
 // set aliased by the caller: day, the four dimensions, then <count>, <value>, broken_count, missing_count, each of
 // `doorExtra` — door columns the change rows read as 0 (Restock's created, cancel, COD and the door's amounts) — and

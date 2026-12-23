@@ -339,6 +339,15 @@ func TestOrderTransactionReturn_BrokenAndMissingAreDoorRowsNotTheWarehouses(t *t
 		t.Fatalf("%d custody rows (stock problems, Inventory Lost, other transactions) for a door loss, want none", custody)
 	}
 
+	// The door table is the return's only record of them: no row of the stock transaction's door report (MetricData.md
+	// finding 7, owner A 2026-12-23, #547) — Return Stock reads its own report, and nothing read a return's rows there.
+	var doorReport int64
+
+	f.db.Raw(`SELECT count(*) FROM inventory_door_daily_reports WHERE warehouse_id = ?`, rtReturnWarehouse).Scan(&doorReport)
+	if doorReport != 0 {
+		t.Fatalf("%d door report rows for a return's broken and missing, want none", doorReport)
+	}
+
 	err = inventory_ledgers.Verify(f.db, got.GetTransactionId())
 	if err != nil {
 		t.Fatalf("verify: %v", err)

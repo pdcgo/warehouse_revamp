@@ -2255,6 +2255,8 @@ erDiagram
 - **In transit** has no table: it is read live from `warehouse_transfers` and the out-leg's `batch_logs` rows (created
   on or before the edge, accepted or cancelled after it) — since #524 by the Neraca alone (`WarehouseTransferInTransitAsOf`);
   Warehouse Transfer reads its own report ([`00074`](#warehouse-transfers-sixteen-fields--the-transfers-own-report-00074)).
+- **A return's door rows** went in [`00075`](#a-returns-door-rows-dropped-00075): the door table holds a restock's door
+  alone; a return's broken and missing are `order_return_problem_items` and Return Stock's own report (`00073`).
 - Logical links only (no FK): the reports are derived.
 
 ### Restock tags (`00055`)
@@ -2937,6 +2939,28 @@ erDiagram
 - **In transit** still has no table: the Neraca's Persediaan reads it live (`WarehouseTransferInTransitAsOf` — the
   transfers and their out-legs' take rows), as the Transfer metric did.
 - **Down** drops the report.
+
+### A return's door rows dropped (`00075`)
+
+Built 2026-12-23, backlog #547 — `audits/services/inventory_service/performances/MetricData.md` finding 7 (owner A).
+A return's accept wrote its broken and missing into `inventory_door_daily_reports` under `source = 'return'` for the
+old Returned stock; Return Stock reads its own report since `00073` and Restock reads `source = 'restock'` only, so
+the accept stops writing them and the migration deletes the rows written so far (dev data).
+
+```mermaid
+erDiagram
+    inventory_door_daily_reports {
+        text        source              "CHECK restock only - was restock or return"
+    }
+```
+
+- **`source`** — `CHECK (source IN ('restock'))`; the column stays in the primary key, as
+  `inventory_metric_transactions.source` does (`00072`).
+- **`inventory_door_daily_reports_restock_only_check` stays** — it kept a return's rows free of a restock's created,
+  cancel and COD (`00056`, `00072`); with one source left it holds on every row, and `00072`'s Down (run by the
+  Restock re-fold test) still drops it by name.
+- `order_return_problem_items` (the return's own door table) is untouched.
+- **Down** lets `return` in again; the deleted rows stay gone.
 
 ---
 

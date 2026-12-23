@@ -6,7 +6,7 @@
 //	inventory_stock_daily_changes  ≈ 1 460 000   4 000 rows a day × 365 — 20 warehouses (5…24) × 30 sellers (100…129)
 //	                                              × 10 000 products × 25 suppliers, half the rows orders; per warehouse
 //	                                              12.5 restock rows a day (≈ 4 560 a year), as many of each other type
-//	inventory_door_daily_reports      18 250     50 a day
+//	inventory_door_daily_reports       9 125     25 a day, a restock's door (a return writes none since 00075)
 //	batches                          200 000     with units — 10 000 per warehouse, ≈ 6 700 per seller
 //	warehouse_transfers                2 000     over the year, 2 out-leg rows each; 5 % open, 5 % cancelled
 //
@@ -51,11 +51,13 @@ func perfStockReportBackground(t *testing.T, db *gorm.DB) {
 		     'transfer_out','transfer_in','return','sample','lost','found','revaluation'])[1 + ((g / 20) % 16)] AS ty) t
 		 ON CONFLICT DO NOTHING`,
 
+		// A restock's door only (a return writes none since inventory 00075, #547): 25 rows a day, as before.
 		`INSERT INTO inventory_door_daily_reports
 		     (day, warehouse_id, team_id, product_id, supplier_id, source, broken_count, missing_count)
 		 SELECT CURRENT_DATE - d, 5 + (g % 20), 100 + (g % 30), 1000 + ((g * 3 + d) % 10000), g % 25,
-		        CASE WHEN g % 2 = 0 THEN 'restock' ELSE 'return' END, g % 3, (g + 1) % 2
+		        'restock', g % 3, (g + 1) % 2
 		 FROM generate_series(0, 364) d CROSS JOIN generate_series(1, 50) g
+		 WHERE g % 2 = 0
 		 ON CONFLICT DO NOTHING`,
 
 		`INSERT INTO inventory_transactions (warehouse_id, team_id, tx_type, description)

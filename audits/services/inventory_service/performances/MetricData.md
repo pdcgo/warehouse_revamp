@@ -368,13 +368,25 @@ accepted and cancel marks each sit on exactly one row, so `SUM(created)` equals 
 sort — a query rewrite for the product group only, measured old-vs-new before it is built. No index helps: root reads the
 whole year.
 
-### Finding 7 — a return's door rows are written and no longer read 🟢 to drop (owner A, 2026-12-23; #547)
+### Finding 7 — a return's door rows are written and no longer read ✅ built (#547)
 
 `PostReturn` still upserts the return's broken / missing into `inventory_door_daily_reports` (`source = 'return'`) —
 Returned stock read them; Return Stock now reads its own report, and nothing else reads that source (Restock reads
 `source = 'restock'` only). At 20 lines the upsert is 1.5 ms of the accept's 23 ms.
 ✅ **Owner A (2026-12-23): drop it** — #547, after #524's green. **→ Recommend (for discussion, not built):** drop the `return` door write (and its rows) in a later slice — a write-path
 change, the owner's call; left as is it costs only the time.
+
+✅ **Built (#547, 2026-12-23).** `PostReturn` notes no door row any more (`inventory_mutations/post_return.go`): a
+return's broken and missing live in its own door table (`order_return_problem_items`) and Return Stock's report. The
+door report's writers are a restock's alone — `NoteDoor` (`RestockRequestAccept`), `NoteDoorCorrection`
+(`RestockReceivedCountCorrect`), `NoteRestockFacts` (the restock's create, edit, cancel, arrive and accept) — and its
+one reader is Restock (`inventory_metric_restock.go`, `doorMovementSource("restock", …)` → `d.source = 'restock'`).
+Inventory `00075` deletes the `return` rows and narrows `source` to `'restock'` (00072's `restock_only_check` stays:
+with one source it holds on every row, and the Restock re-fold test still runs 00072's Down over it). The accept (`TestPerf_OrderTransactionReturn`, the busy-year background, 6 runs before and 5 after, interleaved): **25 → 24
+statements** at 1 line and at 20, in every run; the dropped upsert took 0.52–1.00 ms at 1 line and 1.08–1.50 ms at 20 in
+the runs before. The wall medians stay inside this host's noise beside other cards' builds (20 lines: before 21.8–28.2 ms,
+median 23.2; after 20.6–38.4 ms, median 26.0; the last three interleaved rounds 21.8 vs 22.3) — a 1–1.5 ms drop does not
+show through ±30 %.
 
 **The writes** (`TestPerf_OrderTransactionReturn`, `TestPerf_OngoingReturn` with the busy year seeded):
 
