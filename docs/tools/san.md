@@ -1282,7 +1282,7 @@ sequenceDiagram
     S->>R: runs/<stamp>/fingerprint.json — the files tested
     S->>C: copy the checkout (no .git, no build output), node_modules hard-linked
     S->>G: go test -count=1 ./... in the copy, on its own warehouse_test_go (cap 30 min)
-    S->>V: vitest run --project=storybook in the copy, on its own browser port 6116+ (cap 20 min)
+    S->>V: vitest run --project=storybook --testTimeout=30000 in the copy, on its own browser port 6116+ (cap 20 min, 30 s a story)
     opt only LOAD failures (a-file-that-fails-to-load-is-re-run-once)
         S->>V: each load-failed story file once more, by itself, in the copy
     end
@@ -1387,6 +1387,27 @@ estimates — the spec times travel with it — and its own cap there is these c
 The dry run prints each batch's estimate and cap (`· about 1218s · cap 1h0m52s`), so a batch nearing its cap is visible
 before the run.
 
+#### A story gets 30 s in a full run
+
+Backlog #545 ([a-file-that-fails-to-load-is-re-run-once](../development_lifecycle_decision.md#a-file-that-fails-to-load-is-re-run-once),
+🔄 2026-12-23). Vitest caps each story at **15 s** in browser mode — its own default; `frontend/vitest.config.ts` sets
+none. A full run raises it to **30 s** from its command line: `san test full`'s Storybook part runs `vitest run
+--project=storybook --testTimeout=30000`, and so does each story file it re-runs after a load failure and each story file
+[`san test accept-run`](#test-accept-run) re-runs to judge a run. Every other story run — a builder's `npx vitest run
+--project=storybook <files>`, `npm run test:stories` — keeps 15 s, so a slow story still shows early.
+
+| Why | |
+| --- | --- |
+| a lone spike reds the gate | in two of the three full runs before (`20261222-202357`, `20261223-001148` — the gates of #531 and #540) ONE story ran past 15 s on the busy e2e PC while nothing else ran past 9 s (*Summary › A filter leaves the cards*, *warehouse_hours 3*); each was steadied after (#537, #544), then the next spike landed on another story |
+| still a failed check | a timeout inside a story is a CHECK failure, never re-run ([below](#a-file-that-fails-to-load-is-re-run-once)) — a story that hangs still fails, after 30 s |
+| the flag reaches the stories | proved 2026-12-23 on vitest 4.1.10: `ConfirmDialog.stories.tsx` with `--testTimeout=1` — all 14 stories *Test timed out in 1ms*; with `--testTimeout=30000` — 14 passed |
+
+The run record names the cap: `story_cap_secs` on the Storybook part and on each story re-run in `run.json`; *Each
+story capped at 30 s* in `summary.md`'s Storybook section and *Each story re-run capped at 30 s* under its *Re-run once*
+table. The plan (`--dry-run`) prints it beside the part's 20-min cap, and `accept-run`'s plan below its files. The
+constant is `fullStoryTimeout` in `tools/san/test_full.go`; `tools/san/test_story_cap_test.go` pins the argument
+building, the record, and that `frontend/vitest.config.ts` sets no cap of its own.
+
 ### A file that fails to load is re-run once
 
 The rule is [a-file-that-fails-to-load-is-re-run-once](../development_lifecycle_decision.md#a-file-that-fails-to-load-is-re-run-once):
@@ -1425,7 +1446,7 @@ The **why** on a *Per file* line is the error's first MESSAGE line (#407). Vites
 
 | | Storybook | e2e |
 | --- | --- | --- |
-| re-run | each load-failed file by itself: `vitest run --project=storybook <file>` in the copy (cap 10 min), after the full Storybook run | each load-failed spec alone, then the batch's other specs (they never ran) together — fresh batches on the same worker's database, ports and events project, before the template is dropped (`--shared-db`: on `warehouse_test`) |
+| re-run | each load-failed file by itself: `vitest run --project=storybook --testTimeout=30000 <file>` in the copy (cap 10 min, [30 s a story](#a-story-gets-30-s-in-a-full-run)), after the full Storybook run | each load-failed spec alone, then the batch's other specs (they never ran) together — fresh batches on the same worker's database, ports and events project, before the template is dropped (`--shared-db`: on `warehouse_test`) |
 | only when | every Storybook failure is a load failure — a failed check makes the part red, nothing is re-run | no e2e batch failed a test or hit its cap |
 | green | the re-run ran tests and none failed | the fresh batch passed with tests run |
 | logs | `stories-rerun-<n>.log` | `w<K>-rerun<n>.log` / `.json` |
@@ -1712,7 +1733,7 @@ test ([#269](#a-batch-that-stopped-before-any-test-is-re-run-once) — re-run wh
 unattributed; no in-run re-run red.
 
 **What it does:** re-runs each of those files **once, by itself, now, in the live tree** — a story file with `vitest run
---project=storybook <file>`, a load-failed e2e batch as its load-failed spec alone and then its other specs, on :8081/:5175
+--project=storybook --testTimeout=30000 <file>` (a full run's [30 s a story](#a-story-gets-30-s-in-a-full-run)), a load-failed e2e batch as its load-failed spec alone and then its other specs, on :8081/:5175
 like a level-2 run (it refuses while any full run is live — that run moves `last_green.json` when it ends — or
 another e2e run holds `frontend/.e2e-lock`). When every re-run is green, it moves
 `e2e_report/last_green.json` to **that run's** fingerprint (`runs/<stamp>/fingerprint.json` — never today's tree; the

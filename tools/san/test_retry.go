@@ -117,6 +117,8 @@ type Rerun struct {
 	Green  bool   `json:"green"`
 	Result string `json:"result"`
 	Log    string `json:"log,omitempty"`
+	// stories: the cap on each story of the re-run (vitest --testTimeout) — a full run's 30 s (#545).
+	StoryCapSecs int `json:"story_cap_secs,omitempty"`
 	// accept-run: whether the file re-run in the live tree reads as the run tested it (its fingerprint hash).
 	SameAsRun *bool `json:"same_as_run,omitempty"`
 }
@@ -702,11 +704,12 @@ func normStoryPath(p string) string {
 type storyRunner func(ctx context.Context, file, logPath string) *Rerun
 
 // vitestFileRunner is the real storyRunner: vitest on that one file, in frontend, with env added (the frozen copy's
-// own browser port).
+// own browser port). Both of its callers judge a full run — its load re-runs, and accept-run's — so each story gets
+// a full run's cap (storyArgv, fullStoryTimeout — #545).
 func vitestFileRunner(frontend string, env ...string) storyRunner {
 	return func(ctx context.Context, file, logPath string) *Rerun {
-		argv := []string{"node", filepath.Join("node_modules", "vitest", "vitest.mjs"), "run", "--project=storybook", file}
-		r := &Rerun{Part: "stories", File: file, Log: logPath}
+		argv := storyArgv(file)
+		r := &Rerun{Part: "stories", File: file, Log: logPath, StoryCapSecs: int(fullStoryTimeout / time.Second)}
 
 		res, err := runCapped(ctx, frontend, argv, env, logPath, storyRerunCap, nil)
 		r.Exit, r.Secs, r.CapHit = res.Exit, res.Secs, res.CapHit

@@ -504,6 +504,10 @@ func runSummary(r *RunRecord) string {
 			fmt.Fprintf(&b, "Ran on %s.\n\n", part.p.Where)
 		}
 
+		if part.p.StoryCapSecs > 0 {
+			fmt.Fprintf(&b, "Each story capped at %d s (vitest `--testTimeout`).\n\n", part.p.StoryCapSecs)
+		}
+
 		for _, f := range part.p.Failures {
 			fmt.Fprintf(&b, "- %s\n", f)
 		}
@@ -631,7 +635,13 @@ func rerunTable(reruns []*Rerun, withSame bool) string {
 		b.WriteString("| part | file | kind | why | where | result | log |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 	}
 
+	storyCap := 0
+
 	for _, x := range reruns {
+		if x.StoryCapSecs > 0 {
+			storyCap = x.StoryCapSecs
+		}
+
 		col := x.Where
 		if x.Worker != "" {
 			col += " (" + x.Worker + ", " + x.Batch + ")"
@@ -648,6 +658,10 @@ func rerunTable(reruns []*Rerun, withSame bool) string {
 
 		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s | %s | `%s` |\n", x.Part, x.File, x.Kind,
 			strings.ReplaceAll(x.Why, "|", "\\|"), col, x.Result, filepath.Base(x.Log))
+	}
+
+	if storyCap > 0 {
+		fmt.Fprintf(&b, "\nEach story re-run capped at %d s (vitest `--testTimeout`).\n", storyCap)
 	}
 
 	return b.String()

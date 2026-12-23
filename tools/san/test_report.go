@@ -94,6 +94,8 @@ type PartResult struct {
 	Log      string   `json:"log"`
 	// Where it ran: the go test's own database, the Storybook run's vitest browser port.
 	Where string `json:"where,omitempty"`
+	// StoryCapSecs is the Storybook run's cap on each story (vitest --testTimeout): a full run's 30 s (#545).
+	StoryCapSecs int `json:"story_cap_secs,omitempty"`
 	// Classes sorts a failed Storybook run's failures per file into load and check failures.
 	Classes *FailureClass `json:"failure_classes,omitempty"`
 }

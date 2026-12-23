@@ -51,7 +51,29 @@ const (
 	// storiesPortEnv names that port to frontend/vitest.config.ts (vitest's --browser.api.port flag does not reach the
 	// browser server, which reads the config file).
 	storiesPortEnv = "STORIES_BROWSER_PORT"
+
+	// fullStoryTimeout is each story's cap in a full run's Storybook part and in its load re-runs — `san test full`,
+	// and `san test accept-run` judging one (#545, docs/development_lifecycle_decision.md
+	// #a-file-that-fails-to-load-is-re-run-once, 🔄 2026-12-23). Vitest's own, 15 s in browser mode, stays for every
+	// other story run (frontend/vitest.config.ts sets none), so a builder's slow story still shows early. Why 30 s: in
+	// two of three full runs one story ran past 15 s on the busy e2e PC while nothing else passed 9 s. A timeout inside
+	// a story is still a failed check, never re-run.
+	fullStoryTimeout = 30 * time.Second
 )
+
+// storyArgv is the Storybook vitest run of a full run (no files: every story file) or of its re-runs (the files
+// named), each story capped at fullStoryTimeout. Vitest takes --testTimeout from the command line over its config.
+func storyArgv(files ...string) []string {
+	argv := []string{"node", filepath.Join("node_modules", "vitest", "vitest.mjs"), "run", "--project=storybook",
+		fmt.Sprintf("--testTimeout=%d", fullStoryTimeout.Milliseconds())}
+
+	return append(argv, files...)
+}
+
+// storyCapLabel names fullStoryTimeout for the plan and the run record: "30 s a story".
+func storyCapLabel() string {
+	return fmt.Sprintf("%d s a story", int(fullStoryTimeout/time.Second))
+}
 
 // copySkipDirs are never copied, wherever they sit.
 var copySkipDirs = map[string]bool{
@@ -201,8 +223,7 @@ func planFull(root string, opts fullOptions, now time.Time) (*fullPlan, error) {
 	}
 
 	if !opts.skips("stories") {
-		p.Stories = append([]string{"node", filepath.Join("node_modules", "vitest", "vitest.mjs"), "run",
-			"--project=storybook"}, opts.Stories...)
+		p.Stories = storyArgv(opts.Stories...)
 
 		port, err := pickFreePort(storiesPortMin, storiesPortSpan)
 		if err != nil {
@@ -327,7 +348,7 @@ func (p *fullPlan) print(out io.Writer, fp *Fingerprint, m *Measurement) {
 
 	if p.Stories != nil {
 		fmt.Fprintf(out, "  %d stories    %s   (in the copy's frontend, vitest browser port :%d — not the live tree's :6106; "+
-			"cap %s)\n", step, strings.Join(p.Stories, " "), p.StoriesPort, storybookCap)
+			"cap %s, %s)\n", step, strings.Join(p.Stories, " "), p.StoriesPort, storybookCap, storyCapLabel())
 		step++
 	}
 
@@ -699,6 +720,7 @@ func runFull(ctx context.Context, root string, opts fullOptions, out io.Writer) 
 		rec.Stories = runPart(ctx, copyFrontend, plan.Stories, storiesEnv, filepath.Join(dir, "stories.log"), storybookCap,
 			"stories", out)
 		rec.Stories.Where = fmt.Sprintf("vitest browser port :%d", plan.StoriesPort)
+		rec.Stories.StoryCapSecs = int(fullStoryTimeout / time.Second)
 
 		// A story file that only failed to LOAD (the cold copy's Vite re-bundling mid-run) is re-run once, by itself.
 		rec.Reruns = append(rec.Reruns, rerunStoryLoads(ctx, rec.Stories, dir, "the frozen copy",

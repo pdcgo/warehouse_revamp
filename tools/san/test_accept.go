@@ -336,6 +336,10 @@ func (p *acceptPlan) print(out io.Writer, where string) {
 	}
 
 	fmt.Fprintf(out, "  re-run       %d files, each ONCE by itself, now, %s\n", files, where)
+
+	if len(p.Stories) > 0 {
+		fmt.Fprintf(out, "               story files with a full run's cap, %s (#545)\n", storyCapLabel())
+	}
 }
 
 // acceptExec runs the re-runs; tests replace it.
