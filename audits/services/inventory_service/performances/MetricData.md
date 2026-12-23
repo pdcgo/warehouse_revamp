@@ -368,12 +368,12 @@ accepted and cancel marks each sit on exactly one row, so `SUM(created)` equals 
 sort — a query rewrite for the product group only, measured old-vs-new before it is built. No index helps: root reads the
 whole year.
 
-### Finding 7 — a return's door rows are written and no longer read 🟡 open
+### Finding 7 — a return's door rows are written and no longer read 🟢 to drop (owner A, 2026-12-23; #547)
 
 `PostReturn` still upserts the return's broken / missing into `inventory_door_daily_reports` (`source = 'return'`) —
 Returned stock read them; Return Stock now reads its own report, and nothing else reads that source (Restock reads
 `source = 'restock'` only). At 20 lines the upsert is 1.5 ms of the accept's 23 ms.
-**→ Recommend (for discussion, not built):** drop the `return` door write (and its rows) in a later slice — a write-path
+✅ **Owner A (2026-12-23): drop it** — #547, after #524's green. **→ Recommend (for discussion, not built):** drop the `return` door write (and its rows) in a later slice — a write-path
 change, the owner's call; left as is it costs only the time.
 
 **The writes** (`TestPerf_OrderTransactionReturn`, `TestPerf_OngoingReturn` with the busy year seeded):
