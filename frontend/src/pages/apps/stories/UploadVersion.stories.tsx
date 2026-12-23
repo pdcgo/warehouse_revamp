@@ -3,8 +3,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { appScenario, refuseAppFiles } from "../../../../.storybook/appScenario";
 import { holdUploads, refuseUploads } from "../../../../.storybook/uploadScenario";
+import { formatFileSize } from "../../../lib/fileSize";
 import { userEvent } from "../../../lib/userEventStory";
-import { formatFileSize } from "../components/fileSize";
 import { APP_LIMITS } from "../limits";
 import { APPS_META, PHONE, detailLoaded, fakeFile, historyLoaded, isBottomSheet, popup, rowAction, tr, typeInto, versionOrder } from "./kit";
 

@@ -4,20 +4,29 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
-import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import {
+  dialogGivesTheFocusBack,
+  layerTakesTheFocus,
+  menuHearsOutside,
+  openRowSheet,
+  pickRowMenuItem,
+  rightClickRow,
+  rowMenuOrder,
+} from "../../../components/chrome/rowMenuStory";
 import { PHONE, SELLING_META, WAREHOUSE_META, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { DESKTOP, SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } from "../../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { holdCard } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S ACTS ARE ITS MENU (backlog #207,
 // a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). None of a parcel's acts on these lists is the
 // team's next step, so no row keeps a button: on a desktop the ⋯ at the row's right end (the Aksi column, back since the
 // owner's *"three dot in right is better than right click"*, 2026-12-01) opens its menu, and a RIGHT-CLICK on the row
-// opens the same menu at the pointer as a shortcut (no ✎ in the Tag cell); on a phone the block's ⋯ opens the same items
-// as a bottom sheet.
+// opens the same menu at the pointer as a shortcut (no ✎ in the Tag cell). On a phone the same items open as a bottom sheet:
+// the team's card is HELD (it draws no ⋯), the warehouse's block has its ⋯.
 //
-//   the team's list      Ubah Tag · Ubah Ongkir (Kami bayar, until the handover) · ── · Batalkan (until picked, red)
+//   the team's list      Ubah Tag · Ubah Ongkir (until the handover) · ── · Batalkan (until picked, red)
 //   its inbound rows     Ubah Tag · Ubah Resi · Ubah Harga · ── · Tandai Hilang (red) — by the parcel's step
 //   the warehouse queue  Ubah Tag
 //   a monitor            nothing — no menu, no ⋯
@@ -56,13 +65,13 @@ const headers = (canvasElement: HTMLElement) => [...canvasElement.querySelectorA
 
 /**
  * THE TEAM'S ROW — a right-click on 802 opens *Parcel #802* at the pointer: Ubah Tag, Ubah Ongkir. The parcel does not
- * open. Every row ends with its ⋯ in the Actions column (after Value); no Tag cell carries a ✎.
+ * open. Every row ends with its ⋯ in the Actions column (after Created); no Tag cell carries a ✎.
  */
 export const SellingRightClick: Story = {
   name: "Selling — the ⋯ opens the row's menu, a right-click nothing",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(headers(canvasElement).slice(-2)).toEqual(["Value", "Actions"]);
+    await expect(headers(canvasElement).slice(-2)).toEqual(["Created", "Actions"]);
     const last = [...canvas.getByTestId("custom-shipment-row-802").querySelectorAll("td")].at(-1)!;
     await expect(last.contains(canvas.getByTestId("custom-shipment-actions-802"))).toBe(true);
     await expect(canvasElement.querySelectorAll("[data-testid^='custom-shipment-list-tag-edit-']")).toHaveLength(0);
@@ -112,6 +121,7 @@ export const SellingCancelIsLastAndRed: Story = {
     await expect(rowMenuOrder(menu)).toEqual([
       "custom-shipment-row-menu-801-title",
       "custom-shipment-action-edit-tags-801",
+      "custom-shipment-action-edit-cost-801",
       "custom-shipment-row-menu-801-rule",
       "custom-shipment-action-cancel-801",
     ]);
@@ -148,7 +158,7 @@ export const WarehouseRightClick: Story = {
  * never opened. #902 (arrived): Ubah Tag, Ubah Harga.
  */
 export const InboundRightClick: Story = {
-  name: "Selling — an inbound row's menu",
+  name: "Selling — a reshipping row's menu",
   beforeEach: (context: StoryContext) => INBOUND_SELLING_META.beforeEach(context),
   render: () => <SellingWithInbound />,
   play: async ({ canvasElement }) => {
@@ -185,21 +195,32 @@ export const InboundRightClick: Story = {
   },
 };
 
+/** The team's card held — its acts' sheet, once it holds the focus and hears a click outside. */
+async function holdForActs(card: HTMLElement, menuTestId: string): Promise<HTMLElement> {
+  await holdCard(card);
+  const sheet = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
+  await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+  await layerTakesTheFocus(sheet);
+  await menuHearsOutside();
+  return sheet;
+}
+
 /**
- * ON A PHONE — the block's ⋯ opens the row's menu as a bottom sheet named *Parcel #801*: Ubah Tag, a rule, Batalkan in
- * red; Batalkan opens its confirm; the parcel never opened.
+ * ON A PHONE — a HELD card opens the row's menu as a bottom sheet named *Parcel #801*: Ubah Tag, Ubah Ongkir, a rule,
+ * Batalkan in red; Batalkan opens its confirm; the parcel never opened.
  */
 export const PhoneSellingSheet: Story = {
-  name: "Phone — the block's ⋯ opens the menu as a sheet",
+  name: "Phone — a held card opens its acts",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
-    const sheet = await openRowSheet(canvas.getByTestId("custom-shipment-actions-801"), "custom-shipment-row-menu-801");
+    const sheet = await holdForActs(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801");
     await expect(within(sheet).getByTestId("custom-shipment-row-menu-801-title")).toHaveTextContent("Parcel #801");
     await expect(rowMenuOrder(sheet)).toEqual([
       "custom-shipment-row-menu-801-title",
       "custom-shipment-action-edit-tags-801",
+      "custom-shipment-action-edit-cost-801",
       "custom-shipment-row-menu-801-rule",
       "custom-shipment-action-cancel-801",
     ]);
@@ -210,7 +231,7 @@ export const PhoneSellingSheet: Story = {
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
     await userEvent.click(screen.getByTestId("confirm-dismiss"));
     await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
-    // A click in the dialog stopped at the block — it never opened the parcel either.
+    // A click in the dialog stopped at the card — it never opened the parcel either.
     await new Promise((r) => setTimeout(r, 300));
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
     await fitsTheScreen(canvasElement);
@@ -231,9 +252,9 @@ export const PhoneWarehouseSheet: Story = {
   },
 };
 
-/** ON A PHONE, AN INBOUND BLOCK's ⋯ (it replaced the block's act icons) opens the same items as the desktop row's menu. */
+/** ON A PHONE, AN INBOUND CARD held opens the same items as the desktop row's menu. */
 export const PhoneInboundSheet: Story = {
-  name: "Phone — an inbound block's ⋯",
+  name: "Phone — a reshipping card held",
   globals: PHONE,
   beforeEach: (context: StoryContext) => INBOUND_SELLING_META.beforeEach(context),
   render: () => <SellingWithInbound />,
@@ -241,7 +262,7 @@ export const PhoneInboundSheet: Story = {
     const canvas = await loaded(canvasElement, "custom-shipment-row-in-901");
     const block = canvas.getByTestId("custom-shipment-row-in-901");
     await expect(block.querySelectorAll("[data-testid^='inbound-action-']")).toHaveLength(0);
-    const sheet = await openRowSheet(within(block).getByTestId("inbound-actions-901"), "custom-shipment-row-menu-901");
+    const sheet = await holdForActs(block, "custom-shipment-row-menu-901");
     await expect(rowMenuOrder(sheet)).toEqual([
       "custom-shipment-row-menu-901-title",
       "custom-shipment-action-edit-tags-901",
@@ -254,9 +275,9 @@ export const PhoneInboundSheet: Story = {
   },
 };
 
-/** A MONITOR ON A PHONE (the admin team reading Toko Melati) — no ⋯ on any block: there is nothing it may do. */
+/** A MONITOR ON A PHONE (the admin team reading Toko Melati) — nothing it may do: a hold opens no sheet, and no line offers one. */
 export const MonitorPhoneHasNoDots: Story = {
-  name: "Monitor — no ⋯ on a phone's block",
+  name: "Monitor — a held card opens nothing",
   globals: PHONE,
   beforeEach: () => {
     asAdminTeam()();
@@ -265,7 +286,9 @@ export const MonitorPhoneHasNoDots: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(canvas.getByTestId("custom-shipments-table")).toHaveAttribute("data-layout", "phone");
-    await expect(canvasElement.querySelectorAll("[data-testid^='custom-shipment-actions-']")).toHaveLength(0);
+    await expect(canvas.queryByTestId("custom-shipments-hold-hint")).toBeNull();
+    await holdCard(canvas.getByTestId("custom-shipment-row-801"));
+    await expect(screen.queryByTestId("custom-shipment-row-menu-801")).toBeNull();
   },
 };
 
@@ -290,30 +313,11 @@ export const EditCostGivesTheFocusBack: Story = {
  * times over with the pointer left where the item was; the focus is back on the inbound row's ⋯ each time.
  */
 export const InboundEditResiGivesTheFocusBack: Story = {
-  name: "Selling — an inbound row's Ubah Resi gives the focus back to the ⋯",
+  name: "Selling — a reshipping row's Ubah Resi gives the focus back to the ⋯",
   beforeEach: (context: StoryContext) => INBOUND_SELLING_META.beforeEach(context),
   render: () => <SellingWithInbound />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "custom-shipment-row-in-901");
     await dialogGivesTheFocusBack(canvas.getByTestId("custom-shipment-row-in-901"), "custom-shipment-row-menu-901", "inbound-action-edit-resi-901");
-  },
-};
-
-/**
- * ON A PHONE, UBAH ONGKIR GIVES THE FOCUS BACK TO THE BLOCK'S ⋯ — every time (#245): 802's ⋯ → its sheet → *Edit Cost*,
- * then Esc, three times over; the focus is back on the block's ⋯ once the dialog has gone, never on the page. (The
- * dialog recorded the sheet's item — the sheet's trap handed the focus back to the ⋯ only later — so on close the focus
- * fell to `<body>`; `RowMenuButton` now hands it to the ⋯ as the sheet closes, and the parcel's own fallback is gone.)
- */
-export const PhoneEditCostGivesTheFocusBack: Story = {
-  name: "Phone — Ubah Ongkir gives the focus back to the block's ⋯",
-  globals: PHONE,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const block = canvas.getByTestId("custom-shipment-row-802");
-    await dialogGivesTheFocusBack(block, "custom-shipment-row-menu-802", "custom-shipment-action-edit-cost-802", {
-      sheetDots: within(block).getByTestId("custom-shipment-actions-802"),
-    });
-    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
   },
 };

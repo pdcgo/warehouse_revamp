@@ -44,8 +44,9 @@ export function CustomShipmentKindBadge({ kind }: { kind: CustomShipmentKind }) 
   );
 }
 
-/** Who pays the courier — the team (*Kami bayar*) or the warehouse (*Gudang bayar*), as the reader calls it. */
+/** Who pays the courier — nobody (*Tanpa ongkir*), the team or the warehouse, as the reader calls it. */
 export function payerKey(payer: CustomShipmentPayer, side: "selling" | "warehouse"): string {
+  if (payer === "NONE") return "customShipment.payer.none";
   if (side === "selling") return payer === "TEAM" ? "customShipment.payer.team" : "customShipment.payer.warehouse";
 
   return payer === "TEAM" ? "customShipment.payer.teamForWarehouse" : "customShipment.payer.warehouseForWarehouse";

@@ -3,6 +3,7 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { AnalyticPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE ANALYTIC PAGE'S TABLE IS BANDED (a-statistic-table-is-banded-and-its-headings-bold, owner 2026-12-02: *"for now
 // use just in page analytic"*) — the one table in the app that switches the band on (`<Table.Root striped>`, theme.ts's
@@ -16,7 +17,7 @@ const ByShopSorted = routedPage(
   `/analytic?g=shop&m=${CREATED},metrics/settlement&s=${CREATED}:created_count:desc`,
 );
 
-const AT_1440 = { viewport: { value: "desktop1440" } };
+const AT_1440 = testsAt("desktop1440");
 
 const meta = {
   title: "Pages/Every Team/Analytic/Banded table",

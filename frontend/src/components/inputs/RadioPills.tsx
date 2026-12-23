@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
-import { HStack, RadioCard } from "@chakra-ui/react";
+import type { ElementType, ReactNode } from "react";
+import { HStack, Icon, RadioCard } from "@chakra-ui/react";
+import { Check } from "lucide-react";
 
 export const description =
-  "One choice among two to four, on a form: rounded pills, each with its radio mark and its label, the chosen one drawn in the main tone. A radio, not a segmented switch — it reads as a field to answer, and each option keeps its own width. Emits the option's value. An option may carry a `mark` (a ⚠ after its label) for a choice the screen holds but cannot act on yet.";
+  "One choice among two to four, on a form: rounded pills, each with its round mark and its label, the chosen one ticked and drawn in the main tone. A radio, not a segmented switch — it reads as a field to answer, and each option keeps its own width. Emits the option's value. An option may lead with an `icon` (what it is, before its label), and may carry a `mark` (a ⚠ after its label) for a choice the screen holds but cannot act on yet.";
 
 export interface RadioPillOption<V extends string> {
   value: V;
   label: string;
+  /** Before the label — the icon the option is known by elsewhere (a kind's badge icon). */
+  icon?: ElementType;
   /** A ⚠ after the label — an option the screen holds but cannot act on yet (`features/pending`). */
   mark?: ReactNode;
   testId?: string;
@@ -25,6 +28,8 @@ export interface RadioPillsProps<V extends string> {
 // small either/or, a capital in or out, a fill-in or a move-in, a bank or a wallet. It replaced Chakra's segmented
 // control in the account dialogs: a segment is a view switch, and these are answers to a field. Built on RadioCard,
 // so the chosen pill takes the main tone from theme.ts (`a-chosen-option-is-in-the-main-tone`).
+//
+// THE CHOSEN ONE'S MARK IS A CHECK, not a dot (owner, 2026-12-23) — the round mark the supplier popup's cards tick.
 export function RadioPills<V extends string>({ value, onChange, options, ariaLabel, testId }: RadioPillsProps<V>) {
   return (
     <RadioCard.Root
@@ -45,7 +50,14 @@ export function RadioPills<V extends string>({ value, onChange, options, ariaLab
           >
             <RadioCard.ItemHiddenInput />
             <RadioCard.ItemControl px="3" py="1.5" gap="2" alignItems="center">
-              <RadioCard.ItemIndicator />
+              <RadioCard.ItemIndicator
+                checked={
+                  <span data-checked="">
+                    <Icon as={Check} boxSize="3" strokeWidth={3} />
+                  </span>
+                }
+              />
+              {option.icon && <Icon as={option.icon} boxSize="4" aria-hidden />}
               <RadioCard.ItemText>{option.label}</RadioCard.ItemText>
               {option.mark}
             </RadioCard.ItemControl>

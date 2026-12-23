@@ -10,6 +10,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, BERAS, besideTheSidebarOnADesktop, loaded, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE TWO LEDGERS — Riwayat Stok and Riwayat Penempatan, sections of the page since #446 (they were tabs): every movement
 // here, filterable by batch; the put-aways and the moves between racks, filterable by rack and batch — over the loaded
@@ -24,7 +25,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_OWNER)();

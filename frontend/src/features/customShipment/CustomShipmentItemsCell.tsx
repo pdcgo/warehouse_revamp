@@ -3,14 +3,29 @@ import { Span, Stack } from "@chakra-ui/react";
 
 import { ProductLinesDialog } from "../../components/products/ProductLinesDialog";
 import type { ProductLine } from "../../components/products/ProductLinesDialog";
-import type { CustomShipment } from "./customShipments";
+import type { CustomShipmentItem } from "./customShipments";
+
+/** What the cell reads of a parcel — an outbound one as it is, an inbound one through its lines. */
+export interface ParcelGoods {
+  id: bigint;
+  items: Pick<CustomShipmentItem, "id" | "productId" | "productCode" | "name" | "quantity" | "total">[];
+}
 
 /**
  * A list row's products, as the restock lists draw theirs (RestockItemsCell): how many and how many pieces, then the
  * first SKU — more than one opens the whole list in a dialog titled with the parcel's number (no identity card: the title
  * names it — owner, 2026-12-21).
  */
-export function CustomShipmentItemsCell({ shipment, picturesFor }: { shipment: CustomShipment; picturesFor?: bigint }) {
+export function CustomShipmentItemsCell({
+  shipment,
+  picturesFor,
+  showPrices = false,
+}: {
+  shipment: ParcelGoods;
+  picturesFor?: bigint;
+  /** The owning team reads its goods' value; a warehouse never does (a-warehouse-sees-no-seller-money). */
+  showPrices?: boolean;
+}) {
   const { t } = useTranslation();
   const [first, ...rest] = shipment.items;
 
@@ -36,7 +51,7 @@ export function CustomShipmentItemsCell({ shipment, picturesFor }: { shipment: C
       ) : (
         <ProductLinesDialog
           lines={lines}
-          showPrices={false}
+          showPrices={showPrices}
           picturesFor={picturesFor}
           title={t("customShipment.itemsTitle", { id: shipment.id.toString() })}
           label={t("customShipment.table.firstAndMore", { productCode: first.productCode, count: rest.length })}

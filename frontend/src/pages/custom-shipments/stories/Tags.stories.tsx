@@ -11,8 +11,8 @@ import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — THEIR TAGS (backlog #193, on #192's backend). Custom shipments have a tag list of their own
 // (custom-shipments-have-their-own-tag-list) on the order tags' accepted design (the-order-tags-prototype-is-accepted):
-// the parcel's tags as chips in a Tags column right before the dates — two chips + `+N`, at most two lines, the system's
-// first, purple with a lock — a line of chips in each phone block, and a Tag filter last in the strip: SEVERAL tags, a
+// the parcel's tags as chips in a Tags column right before the dates — the first chip + `+N` on one line, the system's
+// first, purple with a lock — a line of chips in each phone card, and a Tag filter last in the strip: SEVERAL tags, a
 // parcel shown when it carries ANY of them, kept in the address and sent as the list's `tag_ids`. The stub's
 // CustomShipmentService plays the tags (.storybook/customShipmentTagScenario.ts).
 //
@@ -86,42 +86,45 @@ const headers = (canvasElement: HTMLElement) =>
 const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]")].map((chip) => chip.textContent);
 
 /**
- * CHIPS ON EVERY ROW — a Tags column after Courier, right before Created: 801's first two chips by name and a `+1` naming
- * Sampel VIP on hover; 802's admin-made *Cek Gudang* purple with a lock; a custom tag plain; a parcel with none draws
- * nothing. The two chips sit on one line (a cell is at most two).
+ * CHIPS ON EVERY ROW — a Tags column after Status, right before Created: 801's first chip by name and a `+2` naming the
+ * rest on hover; 802's admin-made *Cek Gudang* purple with a lock; a custom tag plain; a parcel with none draws a round
+ * grey +. The chip and the `+N` sit on one line.
  */
 export const SellingChips: Story = {
   name: "Selling — chips on every row, before the dates",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const cols = headers(canvasElement);
-    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Courier") + 1);
+    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Status") + 1);
     await expect(cols[cols.indexOf("Tags") + 1]).toBe("Created");
 
     const chips801 = canvas.getByTestId("custom-shipment-list-tags-801");
-    await expect(chipNames(chips801)).toEqual(["Bungkus Ulang", "Fragile"]);
-    await expect(canvas.getByTestId("custom-shipment-list-tags-801-more")).toHaveTextContent("+1");
-    await expect(canvas.getByTestId("custom-shipment-list-tags-801-more")).toHaveAttribute("title", "Sampel VIP");
-    await expect(canvas.getByTestId(`custom-shipment-list-tags-801-${TAG.fragile}`)).toHaveAttribute("data-tag-type", "custom");
-    await expect(canvas.queryByTestId(`custom-shipment-list-tags-801-${TAG.fragile}-lock`)).toBeNull();
+    const more801 = canvas.getByTestId("custom-shipment-list-tags-801-more");
+    await expect(chipNames(chips801)).toEqual(["Bungkus Ulang"]);
+    await expect(more801).toHaveTextContent("+2");
+    await expect(more801).toHaveAttribute("title", "Fragile, Sampel VIP");
+    await expect(canvas.getByTestId(`custom-shipment-list-tags-801-${TAG.bungkusUlang}`)).toHaveAttribute("data-tag-type", "custom");
+    await expect(canvas.queryByTestId(`custom-shipment-list-tags-801-${TAG.bungkusUlang}-lock`)).toBeNull();
 
     await expect(canvas.getByTestId(`custom-shipment-list-tags-802-${TAG.cekGudang}`)).toHaveAttribute("data-tag-type", "system");
     await expect(canvas.getByTestId(`custom-shipment-list-tags-802-${TAG.cekGudang}-lock`)).toBeInTheDocument();
     await expect(canvas.getByTestId(`custom-shipment-list-tags-804-${TAG.sampelVip}`)).toHaveTextContent("Sampel VIP");
-    // An empty cell draws no chips, and no ✎ either — the row's menu tags the parcel (#207, TagEdit.stories.tsx).
+    // An empty cell offers a + and draws no chip and no ✎ (a-tag-cell-offers-a-plus-and-opens-its-editor).
     await expect(canvas.queryByTestId("custom-shipment-list-tags-803")).toBeNull();
     await expect(canvas.getByTestId("custom-shipment-list-tags-cell-803").textContent).toBe("");
     await expect(canvasElement.querySelectorAll("[data-testid^='custom-shipment-list-tag-edit-']")).toHaveLength(0);
 
-    const [a, b] = [...chips801.querySelectorAll("[data-tag-type]")] as HTMLElement[];
-    await expect(Math.abs(a!.getBoundingClientRect().top - b!.getBoundingClientRect().top)).toBeLessThan(4);
+    const chip = chips801.querySelector("[data-tag-type]")!.getBoundingClientRect();
+    const more = more801.getBoundingClientRect();
+    await expect(Math.abs(chip.top + chip.height / 2 - (more.top + more.height / 2))).toBeLessThan(4);
   },
 };
 
 /**
- * ANY OF THE PICKED — the Tag filter, last in the strip after the warehouse's, takes Sampel VIP and then *Cek Gudang*: the
+ * ANY OF THE PICKED — the Tag filter, last in the strip after the kind's, takes Sampel VIP and then *Cek Gudang*: the
  * parcels carrying either are left (801, 804; then 802 too). Kept in the address (`?tag=11,1`), sent as the list's
- * `tag_ids`, counted by the strip's Hapus Filter; the picks sit as chips in the field.
+ * `tag_ids`, counted by the strip's Reset; the shut field reads the first pick and a `+1` naming the other, one line
+ * (the-tag-filter-stays-on-one-line).
  */
 export const SellingFilter: Story = {
   name: "Selling — filter, several tags, any of them",
@@ -129,7 +132,8 @@ export const SellingFilter: Story = {
     const canvas = await loaded(canvasElement);
 
     const strip = [...canvasElement.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
-    await expect(strip.indexOf("custom-shipment-tag-filter")).toBe(strip.indexOf("custom-shipment-warehouse-filter") + 1);
+    await expect(strip.indexOf("custom-shipment-tag-filter")).toBe(strip.indexOf("custom-shipment-kind-filter") + 1);
+    await expect(strip.indexOf("custom-shipment-kind-filter")).toBe(strip.indexOf("custom-shipment-warehouse-filter") + 1);
 
     await openTagFilter(canvasElement);
     await userEvent.click(screen.getByTestId(`custom-shipment-tag-filter-option-${TAG.sampelVip}`));
@@ -140,8 +144,12 @@ export const SellingFilter: Story = {
     await expect(customShipmentTagScenario.listTagIds.at(-1)).toEqual([TAG.sampelVip, TAG.cekGudang]);
 
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`tag=${TAG.sampelVip}%2C${TAG.cekGudang}`));
-    await expect(canvas.getByTestId(`custom-shipment-tag-filter-pick-${TAG.sampelVip}`)).toHaveTextContent("Sampel VIP");
-    await expect(canvas.getByTestId(`custom-shipment-tag-filter-pick-${TAG.cekGudang}`)).toHaveTextContent("Cek Gudang");
+    // Open, the field is the search's; shut, it says what is picked.
+    await expect(canvas.queryByTestId(`custom-shipment-tag-filter-pick-${TAG.sampelVip}`)).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(canvas.getByTestId(`custom-shipment-tag-filter-pick-${TAG.sampelVip}`)).toHaveTextContent("Sampel VIP"));
+    await expect(canvas.getByTestId("custom-shipment-tag-filter-more")).toHaveTextContent("+1");
+    await expect(canvas.getByTestId("custom-shipment-tag-filter-more")).toHaveAttribute("title", "Cek Gudang");
     await expect(canvas.getByTestId("custom-shipment-filters-clear")).toBeVisible();
   },
 };
@@ -229,7 +237,7 @@ export const AMonitorReadsAndFilters: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-801"))).toEqual(["Bungkus Ulang", "Fragile"]);
+    await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-801"))).toEqual(["Bungkus Ulang"]);
     await expect(canvas.queryByTestId("open-create-custom-shipment")).toBeNull();
 
     await openTagFilter(canvasElement);
@@ -239,17 +247,17 @@ export const AMonitorReadsAndFilters: Story = {
 };
 
 /**
- * ON A PHONE — each block draws a line of chips under its status (all three of 801's, wrapping across the block); the Tag
- * filter sits in the Filter sheet with the others; nothing runs past the screen's edge.
+ * ON A PHONE — each card ends with a line of chips (801's first two and a `+1`); the Tag filter sits in the Filter sheet with the others; nothing runs past the screen's edge.
  */
 export const SellingOnAPhone: Story = {
-  name: "Phone — a line of chips per block, the filter in the sheet",
+  name: "Phone — a line of chips per card, the filter in the sheet",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
     await expect(canvas.getByTestId("custom-shipments-table")).toHaveAttribute("data-layout", "phone");
-    await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-801"))).toEqual(["Bungkus Ulang", "Fragile", "Sampel VIP"]);
+    await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-801"))).toEqual(["Bungkus Ulang", "Fragile"]);
+    await expect(canvas.getByTestId("custom-shipment-list-tags-801-more")).toHaveTextContent("+1");
     await expect(canvas.queryByTestId("custom-shipment-list-tags-803")).toBeNull();
     await fitsTheScreen(canvasElement);
 
@@ -282,17 +290,18 @@ function tableFits(canvasElement: HTMLElement) {
 }
 
 /**
- * BESIDE THE OPEN SIDEBAR AT 1440 — the selling list with its Tags column fits its box (as the order lists were measured:
- * the-order-tags-prototype-is-accepted, *width*); 801's two chips and `+1` hold one line.
+ * BESIDE THE OPEN SIDEBAR AT 1440 — the selling list's twelve columns are wider than their box, so the table slides inside
+ * it: the page itself never scrolls sideways (every column kept, the-selling-list-keeps-twelve-columns).
  */
 export const SellingFitsBesideTheOpenSidebar: Story = {
-  name: "1440 beside the open sidebar — the selling list fits",
+  name: "1440 beside the open sidebar — the table slides in its box",
   decorators: [besideTheOpenSidebar],
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await expect(window.innerWidth).toBe(1440);
-    const { table, box } = tableFits(canvasElement);
-    await expect(table).toBeLessThanOrEqual(box);
+    const box = within(canvasElement).getByTestId("custom-shipments-table").parentElement!;
+    await expect(getComputedStyle(box).overflowX).toBe("auto");
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
 

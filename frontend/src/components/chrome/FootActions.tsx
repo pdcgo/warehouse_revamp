@@ -9,7 +9,8 @@ export const description =
   "A phone detail page's actions, at the foot of the screen (a-phone-pages-main-act-is-the-big-button-at-the-foot): " +
   "the MAIN one — the `primary` action, or the only one — a big button across the screen; a second one its icon " +
   "beside it; past two, the others behind a ⋯ that opens a drawer from the bottom. The tab bar is gone while it is " +
-  "there (PhoneFoot). Takes the list a header's CompactActions takes.";
+  "there (PhoneFoot). A destructive act that is alone there is outlined, not filled. Takes the list a header's " +
+  "CompactActions takes.";
 
 // ONE BIG BUTTON, AND THE REST SMALL:
 //
@@ -74,7 +75,9 @@ export function FootActions({
           flex="1"
           minW="0"
           size="md"
-          // The page's one act in the main tone even where the list marks none.
+          // The page's one act in the main tone even where the list marks none. A DESTRUCTIVE one — a cancel left alone — is
+          // outlined, never a full red bar where the thumb rests.
+          variant={main.danger ? "outline" : "solid"}
           colorPalette={main.danger ? "error" : "brand"}
           disabled={main.disabled}
           loading={main.loading}

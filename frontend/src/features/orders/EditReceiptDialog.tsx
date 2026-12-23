@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, CloseButton, Dialog, Field, Input, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
-import { ReceiptUpload, emptyReceipt } from "../../components/orders/ReceiptUpload";
+import { ReceiptDropField, emptyReceipt } from "../../components/orders/ReceiptUpload";
 import type { ReceiptValue } from "../../components/orders/ReceiptUpload";
 import { toaster } from "../../components/feedback/Toaster";
 import { useOrder, useUpdateOrderReceipt } from "./queries";
@@ -126,7 +126,15 @@ export function EditReceiptDialog({
 
                     <Field.Root>
                       <Field.Label>{t("orders.editReceipt.file")}</Field.Label>
-                      <ReceiptUpload teamId={teamId} value={receipt} onChange={setReceipt} disabled={busy} />
+                      {/* The resi as a field, as on the restock form and the order form. */}
+                      <ReceiptDropField
+                        teamId={teamId}
+                        value={receipt}
+                        onChange={setReceipt}
+                        disabled={busy}
+                        testId="edit-receipt-file"
+                      />
+                      <Field.HelperText>{t("orders.receiptHelp")}</Field.HelperText>
                     </Field.Root>
 
                     {error && (

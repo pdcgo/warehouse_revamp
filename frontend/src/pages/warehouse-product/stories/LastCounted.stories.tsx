@@ -8,6 +8,7 @@ import { MovementKind } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDate, formatUnixDateShort } from "../../../lib/datetime";
 import { AtBeras, BERAS, besideTheSidebarOnADesktop, loaded, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // LAST COUNTED — docs/acceptances/inventory/adjustment.md's `frontend` given 2, as the given's `warehouse:owner`
 // (backlog #196). Gudang Pusat's (11) Beras (74) stands for `Product 1`, A-01-1 (41) for `Rack 1`. A recount that
@@ -25,7 +26,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_OWNER)();

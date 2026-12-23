@@ -23,6 +23,7 @@ import { LiabilityLimitsPage } from "../../pages/liability-limits";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
 import { FinancialAccountDetailPage } from "../../pages/financial-account-detail";
 import { BundlesPage } from "../../pages/bundles";
+import { testsAt } from "../../../.storybook/testViewport";
 
 // THE "BY ROOT TEAM" BADGE ON THE LIVE SCREENS (an-override-shows-a-platform-badge, accepted as
 // the-override-badge-is-accepted-as-by-root-team). Every read a screen names a person from serves the record's
@@ -55,7 +56,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const DESKTOP = { viewport: { value: "desktop1440" } };
+const DESKTOP = testsAt("desktop1440");
 const PHONE = { viewport: { value: "mobile2" } };
 
 /** Open the badge's sentence as the device does — a hover on a desktop, a tap on a phone — and return it. */

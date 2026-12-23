@@ -222,3 +222,34 @@ export const APastedPictureFillsABox: Story = {
     await expect(canvas.getByTestId("product-images-help")).toHaveTextContent("1/5");
   },
 };
+
+/** SIX DROPPED ON FIVE BOXES — the first five are taken and a toast says so; the drop is never ignored whole. */
+export const SixDroppedKeepFive: Story = {
+  name: "Six dropped, five kept",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const colours = ["#16a34a", "#9333ea", "#dc2626", "#a16207", "#0284c7", "#0f766e"];
+
+    await drop(canvasElement, await Promise.all(colours.map((colour, i) => picture(`foto-${i + 1}.png`, colour))));
+
+    await toastSays("Only 5 images allowed");
+    await waitFor(() => expect(canvas.getByTestId("product-image-4")).toBeVisible(), { timeout: 6000 });
+    await expect(canvas.getByTestId("product-images-help")).toHaveTextContent("5/5");
+  },
+};
+
+/** A FILE THAT IS NO PICTURE is refused at the gallery, in red, and nothing is uploaded; the next good one clears it. */
+export const NotAPicture: Story = {
+  name: "Not a picture",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await drop(canvasElement, [new File(["%PDF"], "katalog.pdf", { type: "application/pdf" })]);
+    await waitFor(() => expect(canvas.getByTestId("product-images-input")).toHaveTextContent("Only a picture."));
+    await expect(canvas.queryByTestId("product-image-0")).toBeNull();
+
+    await drop(canvasElement, [await picture("depan.png", "#16a34a")]);
+    await waitFor(() => expect(canvas.getByTestId("product-image-0")).toBeVisible(), { timeout: 4000 });
+    await expect(canvas.getByTestId("product-images-input")).not.toHaveTextContent("Only a picture.");
+  },
+};

@@ -236,7 +236,9 @@ export function customShipmentRows(): ParcelRow[] {
       supplierId: 32n,
       items: [item(803n, 1, PRODUCT.kecap, 4, { restockItemId: 5121n, brokenNote: "Botol pecah" })],
       recipient: { name: "CV Cahaya Abadi", phone: "0812-2222-3333", address: "Jl. Raya Darmo 45, Surabaya" },
+      // TANPA ONGKIR — the supplier pays the courier itself.
       shipmentChannelId: JNT,
+      payer: P.UNSPECIFIED,
       logs: [step(NONE, S.REQUESTED, EKO, 1)],
     }),
     parcel({

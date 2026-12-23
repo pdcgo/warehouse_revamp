@@ -1,5 +1,14 @@
 # Development state — inventory / restock
 
+✅ **2026-12-23: a supplier's reshipping is worked as a restock** — screens only, no backend
+([a-reshipping-is-treated-as-a-restock](../../technical/frontend/restock_decision.md#a-reshipping-is-treated-as-a-restock)).
+In Restok Masuk it is ticked (`restock-pick-in-<id>`), printed with the restocks (`?ids=502,in-902` — its labels one call
+each, marked `oneByOne`), set arrived with the restock's own dialog (`features/restock/ArriveBoxDialog`, the slip's photo not
+kept — `arrivePhoto`) and counted in on the same page; its number carries the kind's icon. Its page is
+`pages/reshipping-detail`. On a phone the bulk bar is at the foot of the screen
+([a-phones-bulk-bar-is-at-the-foot](../../technical/frontend/context_decision.md#a-phones-bulk-bar-is-at-the-foot)). ⚠ Test
+ids that moved: [custom_shipment_selling.md](custom_shipment_selling.md).
+
 ✅ **2026-12-22: the restock form and Kirim Ulang reworked** — screens only, no backend. The product popup (shared
 `ProductPickerShell`): a search icon, every page numbered when the read gives a total, *Ongoing*, *Tambahkan n*, *Lihat n
 Dipilih* opening the ticked ones; the own pickers draw no team badge. The supplier popup (`SupplierChannelPicker`): chip

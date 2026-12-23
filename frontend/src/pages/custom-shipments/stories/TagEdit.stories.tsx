@@ -10,14 +10,15 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } from "../../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
-import { openRowSheet, pickRowMenuItem, rightClickRow } from "../../../components/chrome/rowMenuStory";
+import { layerTakesTheFocus, menuHearsOutside, pickRowMenuItem, rightClickRow } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
+import { holdCard } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S TAGS EDITED FROM THE ROW (backlog #202,
 // custom-shipment-tags-are-edited-in-the-row-too). For anyone who may tag the parcel (every role but a monitor, both
-// sides, every status — inbound rows on the selling list too) the row's menu offers *Ubah Tag* (#207: a right-click on a
-// desktop row, the block's ⋯ on a phone — no ✎ in the cell any more); it opens the parcel page's own Tag box in a dialog —
+// sides, every status — inbound rows on the selling list too) the row's menu offers *Ubah Tag* (the ⋯ on a desktop row, a
+// held card on a phone — no ✎ in the cell), and a click on the Tag cell opens the same; it is the parcel page's own Tag box in a dialog —
 // a popup of the size and place of the menu's *Ubah Ongkir* (#230; it was a popover under the row's Tag cell) — and a
 // bottom sheet on a phone: add from the list, *Buat tag*, × on a tag; Root / the
 // Administrator also *Buat tag sistem* and × on a system tag (Kelola tag stays on the parcel's page). The answer is set
@@ -68,7 +69,7 @@ async function loaded(canvasElement: HTMLElement, first = "custom-shipment-row-8
 
 const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]")].map((chip) => chip.textContent);
 
-/** The row's chips by name — none when the row draws no chips. */
+/** The row's chips by name — the first alone on a desktop (the rest a `+N`, named on hover), none when it draws no chips. */
 const rowChips = (canvas: Canvas, id: string) => {
   const chips = canvas.queryByTestId(`custom-shipment-list-tags-${id}`);
   return chips ? chipNames(chips) : [];
@@ -81,17 +82,25 @@ const rowIds = (canvasElement: HTMLElement) =>
     .map((id) => id.replace("custom-shipment-row-", ""))
     .sort();
 
+/** A phone's card held — its acts' sheet, live. */
+async function heldSheet(card: HTMLElement, menuId: string): Promise<HTMLElement> {
+  await holdCard(card);
+  const sheet = await screen.findByTestId(menuId, {}, { timeout: 3000 });
+  await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+  await layerTakesTheFocus(sheet);
+  await menuHearsOutside();
+  return sheet;
+}
+
 /**
- * The row's menu → *Ubah Tag* (the row's ⋯ on a desktop; the block's ⋯ on a phone) — its dialog (a sheet on a phone),
+ * The row's menu → *Ubah Tag* (the row's ⋯ on a desktop; the card held on a phone) — its dialog (a sheet on a phone),
  * once it is live: in, holding the focus and hearing Esc and a click outside (layerHears). `inbound`: the selling
  * list's inbound reshipping row.
  */
 async function openRowTagsPanel(canvas: Canvas, id: string, { inbound = false } = {}): Promise<HTMLElement> {
   const menuId = `custom-shipment-row-menu-${id}`;
-  const menu =
-    window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(inbound ? `inbound-actions-${id}` : `custom-shipment-actions-${id}`), menuId)
-      : (await rightClickRow(canvas.getByTestId(inbound ? `custom-shipment-row-in-${id}` : `custom-shipment-row-${id}`), menuId)).menu;
+  const row = canvas.getByTestId(inbound ? `custom-shipment-row-in-${id}` : `custom-shipment-row-${id}`);
+  const menu = window.innerWidth < 768 ? await heldSheet(row, menuId) : (await rightClickRow(row, menuId)).menu;
   await pickRowMenuItem(menu, `custom-shipment-action-edit-tags-${id}`);
   const panel = await screen.findByTestId(`custom-shipment-list-tag-popover-${id}`, {}, { timeout: 3000 });
   await layerHears(panel);
@@ -219,6 +228,9 @@ export const SellingAddsFromTheRow: Story = {
   },
 };
 
+/** What the row's `+N` names on hover — "" while the row has none. */
+const rowMore = (canvas: Canvas, id: string) => canvas.queryByTestId(`custom-shipment-list-tags-${id}-more`)?.getAttribute("title") ?? "";
+
 /** BUAT TAG FROM THE ROW — a name nobody has used is made (CustomShipmentTagCreate) and put on 805 at once. */
 export const SellingCreatesFromTheRow: Story = {
   name: "Selling — Buat tag from the row",
@@ -229,7 +241,8 @@ export const SellingCreatesFromTheRow: Story = {
     await withTheListReReadHeld(async () => {
       await addBox(popover, "Kirim Sore");
       await userEvent.click(screen.getByTestId("custom-shipment-tag-add-create-custom"));
-      await waitFor(() => expect(rowChips(canvas, "805")).toEqual(["Bungkus Ulang", "Kirim Sore"]));
+      await waitFor(() => expect(rowMore(canvas, "805")).toBe("Kirim Sore"));
+      await expect(rowChips(canvas, "805")).toEqual(["Bungkus Ulang"]);
     });
 
     await expect(customShipmentTagScenario.calls).toEqual([
@@ -240,19 +253,19 @@ export const SellingCreatesFromTheRow: Story = {
   },
 };
 
-/** × IN THE DIALOG — Fragile comes off 801 (CustomShipmentTagRemove): the row's chips close up, its `+1` gone. */
+/** × IN THE DIALOG — Fragile comes off 801 (CustomShipmentTagRemove): the row's `+2` is a `+1`. */
 export const SellingRemovesFromTheRow: Story = {
   name: "Selling — × in the dialog takes a tag off",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("custom-shipment-list-tags-801-more")).toHaveTextContent("+1");
+    await expect(canvas.getByTestId("custom-shipment-list-tags-801-more")).toHaveTextContent("+2");
     const popover = await openRowTags(canvas, "801");
     await expect(chipNames(popover.getByTestId("custom-shipment-tags"))).toEqual(["Bungkus Ulang", "Fragile", "Sampel VIP"]);
 
     await withTheListReReadHeld(async () => {
       await userEvent.click(popover.getByTestId(`custom-shipment-tag-${TAG.fragile}-remove`));
-      await waitFor(() => expect(rowChips(canvas, "801")).toEqual(["Bungkus Ulang", "Sampel VIP"]));
-      await expect(canvas.queryByTestId("custom-shipment-list-tags-801-more")).toBeNull();
+      await waitFor(() => expect(rowMore(canvas, "801")).toBe("Sampel VIP"));
+      await expect(rowChips(canvas, "801")).toEqual(["Bungkus Ulang"]);
     });
 
     await expect(customShipmentTagScenario.calls.at(-1)).toEqual({ rpc: "CustomShipmentTagRemove", teamId: 12n, parcelId: 801n, tagId: TAG.fragile });
@@ -261,8 +274,8 @@ export const SellingRemovesFromTheRow: Story = {
 
 /**
  * NEITHER THE MENU NOR THE DIALOG OPENS THE PARCEL — not the ⋯, not *Edit Tags*, not a click in the dialog or its add
- * list; Escape and the dialog's × close it. A click on the cell's chips is still a click on the row: it opens the
- * parcel, as before.
+ * list; Escape and the dialog's × close it. A click on the Tag cell opens the same dialog
+ * (a-tag-cell-offers-a-plus-and-opens-its-editor); a click anywhere else on the row opens the parcel.
  */
 export const TheTriggerDoesNotOpenTheParcel: Story = {
   name: "Selling — the menu and the dialog never open the parcel",
@@ -294,7 +307,14 @@ export const TheTriggerDoesNotOpenTheParcel: Story = {
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
     await expect(canvas.getByTestId("custom-shipments-selling")).toBeVisible();
 
-    await userEvent.click(canvas.getByTestId(`custom-shipment-list-tags-801-${TAG.fragile}`));
+    await userEvent.click(canvas.getByTestId("custom-shipment-list-tags-cell-801"));
+    const fromTheCell = await screen.findByTestId("custom-shipment-list-tag-popover-801", {}, { timeout: 3000 });
+    await layerHears(fromTheCell);
+    await userEvent.click(within(fromTheCell).getByTestId("custom-shipment-list-tag-close-801"));
+    await waitFor(() => expect(screen.queryByTestId("custom-shipment-list-tag-popover-801")).toBeNull());
+    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("custom-shipment-recipient-801"));
     await canvas.findByTestId("custom-shipment-detail-page", {}, { timeout: 4000 });
   },
 };
@@ -511,7 +531,8 @@ export const AMonitorHasNoTrigger: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(rowChips(canvas, "801")).toEqual(["Bungkus Ulang", "Fragile"]);
+    await expect(rowChips(canvas, "801")).toEqual(["Bungkus Ulang"]);
+    await expect(rowMore(canvas, "801")).toBe("Fragile, Sampel VIP");
     await expect(canvasElement.querySelectorAll("[data-testid^='custom-shipment-list-tag-edit-']")).toHaveLength(0);
     await expect(canvas.getByTestId("custom-shipment-list-tags-cell-803")).toBeEmptyDOMElement();
 
@@ -546,7 +567,7 @@ export const AFilteredListDropsTheRow: Story = {
  * does: Fragile goes on in place; its page, opened before, opens again with it.
  */
 export const InboundRowTagsFromTheRow: Story = {
-  name: "Selling — an inbound row tags from its cell; its page follows",
+  name: "Selling — a reshipping row tags from its cell; its page follows",
   beforeEach: (context: StoryContext) => INBOUND_SELLING_META.beforeEach(context),
   render: () => <SellingWithInbound />,
   play: async ({ canvasElement }) => {
@@ -560,7 +581,8 @@ export const InboundRowTagsFromTheRow: Story = {
     const popover = await openRowTags(canvas, "901", { inbound: true });
     await withTheListReReadHeld(async () => {
       await pickTag(popover, TAG.fragile);
-      await waitFor(() => expect(rowChips(canvas, "901")).toEqual(["Fragile", "Retur Supplier"]));
+      await waitFor(() => expect(rowChips(canvas, "901")).toEqual(["Fragile"]));
+      await expect(rowMore(canvas, "901")).toBe("Retur Supplier");
     });
     await expect(customShipmentTagScenario.calls.at(-1)).toEqual({ rpc: "CustomShipmentTagAdd", teamId: 12n, parcelId: 901n, tagId: TAG.fragile });
     await userEvent.keyboard("{Escape}");
@@ -576,12 +598,12 @@ export const InboundRowTagsFromTheRow: Story = {
 };
 
 /**
- * ON A PHONE — 803's block draws no chip line and no ✎; its ⋯ opens the row's menu as a sheet, whose *Edit Tags* opens a
+ * ON A PHONE — 803's card draws no chip line and no ✎; held, it opens the row's menu as a sheet, whose *Edit Tags* opens a
  * bottom sheet (the Filter sheet's) holding the same box — the menu's sheet gone; Fragile goes on and the block's line
  * shows it; Selesai closes the sheet; the parcel never opened.
  */
 export const PhoneTagsFromABlock: Story = {
-  name: "Phone — ⋯ then Edit Tags opens a sheet",
+  name: "Phone — held, then Edit Tags opens a sheet",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

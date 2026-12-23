@@ -67,8 +67,8 @@ export function OrderRowMenu({
   /** The team the actions are sent as — the list's own; from the root team, the row's selling team (`actingTeamFor`). */
   teamId: bigint | undefined;
   /** The row's order — its id, its shop now, the reference the person reads, its own selling team (a shop fix's) and,
-   *  where the list passes them, its tags (*Ubah Tag* is offered only then). */
-  order: ShopFixRow & { teamId: bigint; tags?: Order["tags"] };
+   *  where the list passes them, its tags with what Ubah Tag's identity card says (*Ubah Tag* is offered only then). */
+  order: ShopFixRow & { teamId: bigint } & ({ tags?: undefined } | Pick<Order, "tags" | "receiptCode" | "shipmentChannelId" | "status">);
   /** Which status the order is in — the key to the action table. */
   stage: OrderStageId | undefined;
   /** The warehouse fulfilling it. Equal to `teamId` when a crew is reading its own queue. */
@@ -96,7 +96,18 @@ export function OrderRowMenu({
   const step = rowStepOf(stage, actions);
   const fixable = shopFixable && teamId !== undefined;
   // The row's order with its tags — `undefined` when the list passed none, so no *Ubah Tag*.
-  const tagged = order.tags !== undefined ? { id, teamId: order.teamId, warehouseId, tags: order.tags } : undefined;
+  const tagged =
+    order.tags !== undefined
+      ? {
+          id,
+          teamId: order.teamId,
+          warehouseId,
+          tags: order.tags,
+          receiptCode: order.receiptCode,
+          shipmentChannelId: order.shipmentChannelId,
+          status: order.status,
+        }
+      : undefined;
   const taggable = useMayTagOrder(tagged);
 
   const items: RowMenuItem[] = [

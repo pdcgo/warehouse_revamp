@@ -167,9 +167,11 @@ function Step({
   const handoverFacts =
     kind === "status" && log.toStatus === "HANDED_OVER"
       ? [
-          shipment.payer === "WAREHOUSE"
-            ? t("customShipment.timeline.warehousePaid", { amount: formatRupiahNumber(shipment.shippingCost ?? 0) })
-            : t(side === "selling" ? "customShipment.timeline.teamPaid" : "customShipment.timeline.teamPaidForWarehouse"),
+          shipment.payer === "NONE"
+            ? t("customShipment.payer.none")
+            : shipment.payer === "WAREHOUSE"
+              ? t("customShipment.timeline.warehousePaid", { amount: formatRupiahNumber(shipment.shippingCost ?? 0) })
+              : t(side === "selling" ? "customShipment.timeline.teamPaid" : "customShipment.timeline.teamPaidForWarehouse"),
           shipment.resi ? t("customShipment.timeline.resi", { resi: shipment.resi }) : "",
         ].filter(Boolean)
       : [];

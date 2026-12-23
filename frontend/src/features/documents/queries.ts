@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { documentClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
 
@@ -29,22 +29,36 @@ export function linkLife(link: DocumentLink | undefined, now: number): number {
 // always-fresh default. No retry: a preview that cannot load is not a failed attachment, and the card falls back to the
 // file's name.
 export function useDocumentLink(args: { teamId: bigint; documentId: string }) {
-  const { teamId, documentId } = args;
-  const query = useQuery({
+  const query = useQuery(documentLinkQuery(args));
+
+  return { url: usableUrl(query.data), loading: query.isFetching, query };
+}
+
+/** SEVERAL DOCUMENTS' LINKS at once, by document id — "" while one is still being read (a payment's transfer slips). */
+export function useDocumentLinks(args: { teamId: bigint; documentIds: string[] }): Record<string, string> {
+  const { teamId, documentIds } = args;
+  const queries = useQueries({ queries: documentIds.map((documentId) => documentLinkQuery({ teamId, documentId })) });
+
+  return Object.fromEntries(documentIds.map((id, i) => [id, usableUrl(queries[i]?.data)]));
+}
+
+function documentLinkQuery({ teamId, documentId }: { teamId: bigint; documentId: string }) {
+  return queryOptions({
     queryKey: key.documents(teamId, { link: documentId }),
     enabled: documentId !== "" && teamId > 0n,
     retry: false,
-    staleTime: (q) => linkLife(q.state.data, Date.now()),
+    staleTime: (q) => linkLife(q.state.data as DocumentLink | undefined, Date.now()),
     queryFn: async (): Promise<DocumentLink> => {
       const res = await documentClient.getDownloadUrl({ teamId, documentId });
 
       return { url: res.url, expiresAt: res.expiresAtUnix > 0n ? Number(res.expiresAtUnix) * 1000 : null };
     },
   });
+}
 
-  const link = query.data;
-  // A link past its life is never drawn, even for the beat before the fresh one lands.
+/** A link past its life is never drawn, even for the beat before the fresh one lands. */
+function usableUrl(link: DocumentLink | undefined): string {
   const usable = link !== undefined && (link.expiresAt === null || link.expiresAt - LINK_MARGIN_MS > Date.now());
 
-  return { url: usable ? link.url : "", loading: query.isFetching, query };
+  return usable ? link.url : "";
 }

@@ -189,7 +189,7 @@ export const At1440NothingIsCut: Story = {
 /**
  * ANY OF THE PICKED — the Tag filter, after the shop's and before the date, takes VIP and then *Audit Admin*: the orders
  * carrying either are left (101, 104 for VIP; 103 for Audit Admin). Kept in the address (`?tag=11,1`), counted by the
- * strip's Clear, and the picks sit as chips in the field.
+ * strip's Reset; the shut field reads the first pick and a `+1` naming the other, one line (the-tag-filter-stays-on-one-line).
  */
 export const AnyOfThePickedTags: Story = {
   name: "Filter — several tags, any of them",
@@ -207,8 +207,10 @@ export const AnyOfThePickedTags: Story = {
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["101", "103", "104"]));
 
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent(`tag=${TAG.vip}%2C${TAG.audit}`));
-    await expect(canvas.getByTestId(`order-tag-filter-pick-${TAG.vip}`)).toHaveTextContent("VIP");
-    await expect(canvas.getByTestId(`order-tag-filter-pick-${TAG.audit}`)).toHaveTextContent("Audit Admin");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(canvas.getByTestId(`order-tag-filter-pick-${TAG.vip}`)).toHaveTextContent("VIP"));
+    await expect(canvas.getByTestId("order-tag-filter-more")).toHaveTextContent("+1");
+    await expect(canvas.getByTestId("order-tag-filter-more")).toHaveAttribute("title", "Audit Admin");
     await expect(canvas.getByTestId("orders-filters-clear")).toBeVisible();
   },
 };

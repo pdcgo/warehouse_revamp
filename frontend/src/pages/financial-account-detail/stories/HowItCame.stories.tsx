@@ -13,6 +13,7 @@ import { SourceType } from "../../../gen/warehouse/settlement/v1/settlement_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { userEvent } from "../../../lib/userEventStory";
 import { AccountLogTable } from "../components/AccountLogTable";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // HOW A STATEMENT ROW CAME, WHERE FROM AND WHO (owner, a-statement-row-says-how-it-came-where-from-and-who; mock
 // accepts/q8_withdrawal_actor/03) — every row of an account's statement says how it came in BOLD (*Manual* / *Otomatis*,
@@ -109,7 +110,7 @@ const meta = {
   title: "Pages/Every Team/Accounts/Detail/How it came",
   component: AccountLogTable,
   parameters: { viewport: { options: { ...DESKTOPS, ...PHONE_VIEWPORTS } } },
-  globals: { viewport: { value: "desktop1662" } },
+  globals: testsAt("desktop1662"),
   args: { logs: EVERY_KIND, actorName, describe: (text: string) => text },
 } satisfies Meta<typeof AccountLogTable>;
 
@@ -163,7 +164,7 @@ export const EveryRowKind: Story = {
 /** The same lines in Indonesian — *Manual*, *Otomatis · Ekstensi Chrome*, *Otomatis · Impor file*. */
 export const EveryRowKindIndonesian: Story = {
   name: "Every row kind · Indonesian",
-  globals: { locale: "id", viewport: { value: "desktop1662" } },
+  globals: { locale: "id", ...testsAt("desktop1662") },
   play: async ({ canvasElement }) => {
     await everyLineReads(canvasElement, "id");
   },

@@ -1,7 +1,9 @@
+import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { RowTagsPopup } from "../../../components/chrome/RowTagsPopup";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
+import { ProductIdentityCard } from "../ProductIdentityCard";
 import { ProductTagsBox } from "./ProductTagsBox";
 import { tagsOfProduct } from "./productTags";
 import { useProductTags } from "./tagQueries";
@@ -25,8 +27,8 @@ import { useProductTags } from "./tagQueries";
 // The warehouse's stock list (features/inventory/WarehouseStockList) offers none: nobody who reads it owns the product —
 // a warehouse never does, and Root and the Administrator read it from the root team's Inventory.
 
-/** A list row's product — its id, the team that owns it, and its own tags as the list read them (`Product.tags`). */
-export type RowProduct = Pick<Product, "id" | "teamId" | "tags">;
+/** A list row's product — its id, the team that owns it, its own tags as the list read them (`Product.tags`), and what its identity card says. */
+export type RowProduct = Pick<Product, "id" | "teamId" | "tags" | "name" | "productCode" | "defaultImageUrl" | "defaultImageThumbnailUrl">;
 
 export function ProductRowTagsPopup({
   product,
@@ -60,7 +62,10 @@ export function ProductRowTagsPopup({
       }}
       returnFocus={returnFocus}
     >
-      <RowTagsBox product={product} />
+      <Stack gap="section">
+        <ProductIdentityCard product={product} testId={`product-list-tag-product-${rowRef}`} />
+        <RowTagsBox product={product} />
+      </Stack>
     </RowTagsPopup>
   );
 }

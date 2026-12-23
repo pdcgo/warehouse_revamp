@@ -2,48 +2,56 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Flex, Icon, Stack, Table, Text } from "@chakra-ui/react";
-import { Boxes, MapPin, Package, TriangleAlert } from "lucide-react";
+import { Banknote, Boxes, MapPin, Package, TriangleAlert } from "lucide-react";
 
-import { ImagePreview, type PreviewTarget } from "../../../components/feedback/ImagePreview";
-import { ProductListItem } from "../../../components/products/ProductListItem";
-import type { CustomShipment, CustomShipmentItem, CustomShipmentPick } from "../../../features/customShipment/customShipments";
-import { unitsOf } from "../../../features/customShipment/customShipments";
-import { useOpenGoodsMissing } from "../../../features/customShipment/GoodsMissing";
-import { CountPill } from "../../../features/inventory/LineOutcome";
-import { RackPill } from "../../../features/inventory/RackPill";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
-import { useProductsByIds } from "../../../features/products/queries";
-import { useIsMobile } from "../../../layouts/shell";
+import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
+import { ProductListItem } from "../../components/products/ProductListItem";
+import type { CustomShipment, CustomShipmentItem, CustomShipmentPick } from "./customShipments";
+import { unitsOf } from "./customShipments";
+import { useOpenGoodsMissing } from "./GoodsMissing";
+import { CountPill } from "../inventory/LineOutcome";
+import { RackPill } from "../inventory/RackPill";
+import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { useProductsByIds } from "../products/queries";
+import { useIsMobile } from "../../layouts/shell";
+import { formatRupiahNumber } from "../../lib/money";
 
-// THE PARCEL'S GOODS, AS THE WAREHOUSE HANDLES THEM — the Barang section's content, the transfer page's lines
+// THE PARCEL'S GOODS — the Barang section's content on both parcel pages, the transfer page's lines
 // (features/warehouseTransfer/TransferLinesPanel) on a parcel:
 //
-//   [Produk 2] [Jumlah 5 pcs] [Rak diambil 3]
-//   Produk (its picture, name, SKU) · Jumlah · Ambil dari — a pill per rack, the units to take in its circle
+//   the warehouse      [Produk 2] [Jumlah 5 pcs] [Rak diambil 3]
+//                      Produk (its picture, name, SKU) · Jumlah · Ambil dari — a pill per rack, the units to take in its circle
+//   the selling team   [Produk 2] [Jumlah 5 pcs] [Nilai sampel Rp 65.000]
+//                      Produk · Jumlah · Nilai — what each line's batches were worth (a-sample-is-a-stock-out-at-batch-value)
 //
 // The racks are read while the parcel is still in the warehouse (`showPicks`). A reship's units were never on a rack
-// (a-restocks-broken-units-are-just-broken-for-now): its lines say what was broken instead. NO MONEY
-// (a-warehouse-sees-no-seller-money). On a phone each line is a block.
+// (a-restocks-broken-units-are-just-broken-for-now): its lines say what was broken instead, and it has no value of its own.
+// THE MONEY IS THE SELLING TEAM'S (`showValue`) — a warehouse reads none (a-warehouse-sees-no-seller-money). On a phone each
+// line is a block.
 export function ParcelLines({
   shipment,
   picks,
   teamId,
   showPicks,
+  showValue = false,
   underStats,
 }: {
   shipment: CustomShipment;
   /** Between the summary and the lines — a phone's note from the team. */
   underStats?: ReactNode;
   picks: CustomShipmentPick[];
-  /** The warehouse reading — whose catalogue the pictures come from. */
+  /** The team reading — whose catalogue the pictures come from. */
   teamId: bigint;
   showPicks: boolean;
+  /** The selling team's page — a sample's value, in the summary and on each line. */
+  showValue?: boolean;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const items = shipment.items;
   const reship = shipment.kind === "RESTOCK_RESHIP";
   const racks = showPicks && !reship;
+  const value = showValue && !reship;
   const picksOf = (item: CustomShipmentItem) => picks.filter((pick) => pick.productId === item.productId);
   // WHAT THE WAREHOUSE DID NOT FIND, ON THE LINE IT IS ABOUT — a badge under the line's quantity while the note is open.
   const open = useOpenGoodsMissing(shipment);
@@ -124,7 +132,7 @@ export function ParcelLines({
           emphasis
           large
           small={isMobile}
-          wide={isMobile && racks}
+          wide={isMobile && (racks || value)}
           icon={Package}
           label={t("customShipment.detail.statProducts")}
           value={items.length.toString()}
@@ -147,6 +155,16 @@ export function ParcelLines({
             label={t("customShipment.detail.statRacks")}
             value={rackCount.toString()}
             testId="custom-shipment-stat-racks"
+          />
+        )}
+        {value && (
+          <SummaryCard
+            large
+            small={isMobile}
+            icon={Banknote}
+            label={t("customShipment.summary.goods")}
+            value={formatRupiahNumber(shipment.total ?? 0)}
+            testId="custom-shipment-total"
           />
         )}
       </SummaryStrip>
@@ -181,6 +199,14 @@ export function ParcelLines({
                 />
                 {missingBadge(item)}
               </Flex>
+              {value && (
+                <Flex justify="space-between" gap="2" fontSize="sm">
+                  <Text color="fg.muted">{t("customShipment.table.value")}</Text>
+                  <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`custom-shipment-value-${item.productId}`}>
+                    {formatRupiahNumber(item.total ?? 0)}
+                  </Text>
+                </Flex>
+              )}
               {racks && (
                 <Flex align="center" gap="2" wrap="wrap">
                   <Text fontSize="xs" color="fg.muted">
@@ -209,6 +235,7 @@ export function ParcelLines({
                 <Table.ColumnHeader textAlign="end">{t("customShipment.table.qty")}</Table.ColumnHeader>
                 {racks && <Table.ColumnHeader>{t("customShipment.table.pickFrom")}</Table.ColumnHeader>}
                 {reship && <Table.ColumnHeader>{t("customShipment.table.brokenNote")}</Table.ColumnHeader>}
+                {value && <Table.ColumnHeader textAlign="end">{t("customShipment.table.value")}</Table.ColumnHeader>}
               </Table.Row>
             </Table.Header>
             {/* The last row draws no line under it — the table ends with the card. */}
@@ -224,6 +251,11 @@ export function ParcelLines({
                   </Table.Cell>
                   {racks && <Table.Cell>{places(item)}</Table.Cell>}
                   {reship && <Table.Cell>{brokenNote(item)}</Table.Cell>}
+                  {value && (
+                    <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`custom-shipment-value-${item.productId}`}>
+                      {formatRupiahNumber(item.total ?? 0)}
+                    </Table.Cell>
+                  )}
                 </Table.Row>
               ))}
             </Table.Body>

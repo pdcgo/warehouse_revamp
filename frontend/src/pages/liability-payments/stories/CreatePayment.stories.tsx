@@ -136,7 +136,7 @@ export const TheTeamStep: Story = {
     await expect(dialog).toHaveTextContent(tr("liabilityDetail.makePayment"));
     await expect(dialog).toHaveTextContent(tr("liabilityDetail.recordDescriptionPick"));
     await expect(screen.getByTestId("record-submit")).toBeDisabled();
-    await expect(screen.getByTestId("record-proof-pick")).toBeDisabled();
+    await expect(screen.getByTestId("record-proof-input")).toBeDisabled();
 
     await userEvent.click(within(team).getByRole("combobox"));
     const gudang = await screen.findByTestId(optionOf(GUDANG_PUSAT));

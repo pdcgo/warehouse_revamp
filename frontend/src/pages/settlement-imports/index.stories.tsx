@@ -166,7 +166,7 @@ export const OnlyAnXlsxIsAccepted: Story = {
   play: async ({ canvasElement }) => {
     const { d } = await prepareImport(canvasElement, SHOPEE.id, "statement.csv", "text/csv");
 
-    await expect(await d.findByTestId("import-file-error")).toHaveTextContent(".xlsx");
+    await expect(await d.findByTestId("import-file-refused")).toHaveTextContent(".xlsx");
     await expect(d.getByTestId("start-import")).toBeDisabled();
   },
 };

@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityDetailPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE FOUR VIEWS ARE A LEFT NAV (the-team-page-tabs-are-a-left-nav — owner: *"layouting vertical tab like other
 // detail"*): Semua · Piutang · Hutang · Perubahan batas since the payment views left for Kewajiban ▸ Pembayaran
@@ -199,7 +200,7 @@ const CLEAR = "rgba(0, 0, 0, 0)";
 
 export const TheChosenItemIsLit: Story = {
   name: "The chosen item is lit",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const edge = (view: string) => getComputedStyle(canvas.getByTestId(`liability-detail-tab-${view}`)).borderLeftColor;
@@ -218,7 +219,7 @@ export const TheChosenItemIsLit: Story = {
 // *Team payment history* left with it; no item carries a count.
 export const NoItemCarriesACount: Story = {
   name: "No item carries a count",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("liability-detail-waiting-theirs-count")).toHaveTextContent("1 payment"));
@@ -232,7 +233,7 @@ export const NoItemCarriesACount: Story = {
 // not written to it, as the tabs never were (a view that switches to a different list is *not in the URL*).
 export const TheViewIsNotWrittenToTheAddress: Story = {
   name: "The view is not written to the address",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   render: () => <AtAWeek />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -252,7 +253,7 @@ export const TheViewIsNotWrittenToTheAddress: Story = {
 // last; only the chosen item takes Tab.
 export const TheArrowKeysMoveBetweenViews: Story = {
   name: "The arrow keys move between views",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const tab = (view: string) => canvas.getByTestId(`liability-detail-tab-${view}`);
@@ -356,7 +357,7 @@ async function inIndonesian(canvasElement: HTMLElement) {
 
 export const InIndonesian: Story = {
   name: "In Indonesian",
-  globals: { viewport: { value: "desktop1440" }, locale: "id" },
+  globals: { ...testsAt("desktop1440"), locale: "id" },
   decorators: [besideTheOpenSidebar],
   play: async ({ canvasElement }) => {
     await inIndonesian(canvasElement);

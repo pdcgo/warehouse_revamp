@@ -239,14 +239,17 @@ export function FilterBar({
       </Flex>
     );
 
-    if (!applied || applied.length === 0) return row;
+    if (!applied) return row;
 
+    // The row keeps its place in the tree whether or not the line is there: moved, the first pick drew the open sheet
+    // afresh and shut the list it was made in.
+    //
     // ON A PHONE the line is one row that scrolls sideways — a phone's height is the list's — and Reset stays at the
     // sheet's foot, where a phone already clears.
     return (
       <Stack gap="2" w="full" minW="0">
         {row}
-        <AppliedLine applied={applied} testId={testId} scroll />
+        {applied.length > 0 && <AppliedLine applied={applied} testId={testId} scroll />}
       </Stack>
     );
   }

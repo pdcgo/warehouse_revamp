@@ -152,7 +152,7 @@ export const RecordARefund: Story = {
   },
 };
 
-/** RETUR — opens the live Paket Baru on *Kirim balik ke supplier*, restock 503 picked, saying it records the return. */
+/** RETUR — opens the live Paket Baru as *Retur ke Supplier*: restock 503 given, not asked, with no kind to pick. */
 export const ReturnOpensPaketBaru: Story = {
   name: "Record — a return opens Paket Baru on the restock",
   parameters: { resolutionSeed: "empty" },
@@ -162,8 +162,9 @@ export const ReturnOpensPaketBaru: Story = {
     await pickRecord("return");
 
     const form = await canvas.findByTestId("custom-shipment-form", {}, { timeout: 4000 });
-    await expect(within(form).getByTestId("custom-shipment-form-return")).toHaveTextContent("Return for restock #503");
-    await waitFor(() => expect(within(form).getByTestId("custom-shipment-form-kind-reship")).toHaveAttribute("data-state", "checked"));
+    await expect(within(form).getByTestId("custom-shipment-form-return")).toHaveTextContent("Restock #503");
+    await expect(within(form).getByTestId("custom-shipment-form-title")).toHaveTextContent("Return to Supplier");
+    await expect(within(form).queryByTestId("custom-shipment-form-kind")).toBeNull();
     await waitFor(() => expect(within(form).getByTestId("custom-shipment-form-name")).toHaveValue("PT Sumber Makmur"), { timeout: 4000 });
   },
 };

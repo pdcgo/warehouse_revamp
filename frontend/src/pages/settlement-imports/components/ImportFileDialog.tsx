@@ -7,7 +7,6 @@ import {
   CloseButton,
   Dialog,
   Field,
-  FileUpload,
   HStack,
   Icon,
   Portal,
@@ -15,8 +14,9 @@ import {
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { FileSpreadsheet, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { MarketplaceBadge } from "../../../components/badges/MarketplaceBadge";
+import { FileDropField } from "../../../components/inputs/FileDropField";
 import { ShopSelect } from "../../../components/pickers/ShopSelect";
 import { useShopOptions } from "../../../features/shops/queries";
 import { ShopStatusBadge } from "../../../features/shops/ShopStatusBadge";
@@ -29,6 +29,7 @@ import {
   useImportStream,
 } from "../../../features/settlementImport/useImportStream";
 import { LogLevel } from "../../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
+import { formatFileSize } from "../../../lib/fileSize";
 
 // A statement is the .xlsx the platform exports — both readers take nothing else.
 const ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -61,7 +62,6 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
   const [open, setOpen] = useState(false);
   const [shopId, setShopId] = useState(0n);
   const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState("");
   const [showLog, setShowLog] = useState(false);
 
   // A statement import writes on the shop (a-write-needs-a-grant-or-a-manager): the picker offers only the shops this
@@ -84,7 +84,6 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
     reset();
     setShopId(0n);
     setFile(null);
-    setFileError("");
     setShowLog(false);
   }
 
@@ -93,27 +92,6 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
     if (!next && running) detach();
     if (!next) clear();
     setOpen(next);
-  }
-
-  function pick(picked: File | undefined) {
-    setFileError("");
-    setFile(null);
-    if (!picked) return;
-
-    if (!picked.name.toLowerCase().endsWith(".xlsx")) {
-      setFileError(t("settlementImports.dialog.notXlsx"));
-      return;
-    }
-    if (picked.size > MAX_FILE_BYTES) {
-      setFileError(t("settlementImports.dialog.tooLarge"));
-      return;
-    }
-    setFile(picked);
-  }
-
-  function rejectFile() {
-    setFile(null);
-    setFileError(t("settlementImports.dialog.notXlsx"));
   }
 
   function begin() {
@@ -167,37 +145,28 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
                     )}
                   </Field.Root>
 
-                  <Field.Root required invalid={fileError !== ""}>
+                  {/* The drop box of the other uploads. The file stays here until the import starts, so the box shows its
+                      size where theirs show a link. Off until the shop says whose statement this is. */}
+                  <Field.Root required>
                     <Field.Label>{t("settlementImports.dialog.file")}</Field.Label>
-                    <FileUpload.Root
+                    <FileDropField
+                      title={t("settlementImports.dialog.dropTitle")}
+                      description={t("settlementImports.dialog.dropHint")}
                       accept={ACCEPT}
-                      maxFiles={1}
+                      maxBytes={MAX_FILE_BYTES}
+                      tooLargeText={t("settlementImports.dialog.tooLarge")}
+                      wrongTypeText={t("settlementImports.dialog.notXlsx")}
+                      attached={file ? { name: file.name, mimeType: file.type, url: "", note: formatFileSize(file.size) } : undefined}
+                      onFile={setFile}
+                      onRemove={() => setFile(null)}
                       disabled={!importable}
-                      onFileChange={(details) =>
-                        // A file the `accept` list filtered out arrives as REJECTED, not as nothing — say why.
-                        details.rejectedFiles.length > 0 && details.acceptedFiles.length === 0
-                          ? rejectFile()
-                          : pick(details.acceptedFiles[0])
-                      }
-                    >
-                      <FileUpload.HiddenInput data-testid="import-file-input" />
-                      <FileUpload.Trigger asChild>
-                        <Button variant="outline" colorPalette="brand" data-testid="import-pick-file">
-                          <Icon as={FileSpreadsheet} boxSize="4" />
-                          {file ? t("settlementImports.dialog.replaceFile") : t("settlementImports.dialog.pickFile")}
-                        </Button>
-                      </FileUpload.Trigger>
-                    </FileUpload.Root>
-                    {file && (
-                      <Text fontSize="sm" data-testid="import-file-name">
-                        {file.name}
-                      </Text>
-                    )}
-                    {fileError ? (
-                      <Field.ErrorText data-testid="import-file-error">{fileError}</Field.ErrorText>
-                    ) : (
-                      <Field.HelperText>{t("settlementImports.dialog.fileHelp")}</Field.HelperText>
-                    )}
+                      removeLabel={t("settlementImports.dialog.removeFile")}
+                      dropText={t("settlementImports.dialog.dropRelease")}
+                      testId="import-file"
+                    />
+                    <Field.HelperText>
+                      {t(shop ? "settlementImports.dialog.fileHelp" : "settlementImports.dialog.shopFirst")}
+                    </Field.HelperText>
                   </Field.Root>
                 </Stack>
               ) : (

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { RestockStatusBadge } from "../../../components/badges/RestockStatusBadge";
 import { AddLabelSourceSelect } from "../../../features/labels/AddLabelSourceSelect";
+import type { SourceId } from "../../../features/labels/labelSet";
 import { useLabelableRestocks } from "../../../features/restock/queries";
 import { useDebounced } from "../../../lib/useDebounced";
 
@@ -16,8 +17,8 @@ export function AddRestockSelect({
 }: {
   teamId: bigint | undefined;
   /** The restocks already on the page. */
-  taken: bigint[];
-  onAdd: (id: bigint) => void;
+  taken: SourceId[];
+  onAdd: (id: SourceId) => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation();

@@ -31,9 +31,9 @@ import { cameFrom, fromHere } from "../../lib/cameFrom";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { parseShipmentId } from "../custom-shipment-pick";
-import { ParcelFacts } from "./components/ParcelFacts";
-import { ParcelLines } from "./components/ParcelLines";
-import { ParcelTitleRow } from "./components/ParcelTitleRow";
+import { ParcelFacts } from "../../features/customShipment/ParcelFacts";
+import { ParcelLines } from "../../features/customShipment/ParcelLines";
+import { ParcelTitleRow } from "../../features/customShipment/ParcelTitleRow";
 import { ReferencePills } from "../../components/chrome/CopyPill";
 
 type SectionKey = "products" | "delivery" | "info" | "tags" | "note" | "timeline";
@@ -207,8 +207,8 @@ export function CustomShipmentWarehouseDetailPage() {
       />
     ),
     // On a phone Paket holds the info too — one tab for both.
-    delivery: <ParcelFacts shipment={shipment} part={isMobile ? "all" : "parcel"} narrow={wide} asList={isMobile} />,
-    info: <ParcelFacts shipment={shipment} part="info" narrow={wide} asList={isMobile} />,
+    delivery: <ParcelFacts shipment={shipment} side="warehouse" part={isMobile ? "all" : "parcel"} narrow={wide} asList={isMobile} />,
+    info: <ParcelFacts shipment={shipment} side="warehouse" part="info" narrow={wide} asList={isMobile} />,
     tags: <CustomShipmentTagsBox parcelId={shipment.id} tags={shipment.tags} api={tagsApi} fill={isMobile} />,
     // The selling team's note for whoever packs it — read whole; none says so.
     note: shipment.note ? (

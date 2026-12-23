@@ -21,6 +21,7 @@ import { useHandOverCustomShipment } from "./queries";
 //   Gudang bayar   Ongkir dibayar gudang *  [Rp 0        ]     the REAL cost, typed now — required, 0 allowed; the team
 //                  ditagih ke Toko Melati lewat Saldo Tim      owes it back (the-warehouse-cost-is-the-couriers-charge-
 //                                                              at-the-door's shape)
+//   Tanpa ongkir   ✓ Tanpa ongkir — nothing to pay, and no cost field
 //   Kami bayar     ⓘ Ongkir dibayar Toko Melati — gudang tidak membayar kurir     no cost field: the team's cost is not
 //                                                              the warehouse's to know (the-warehouse-sees-the-ongkir-it-paid)
 //
@@ -35,6 +36,7 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
   const [cost, setCost] = useState("");
   const [resi, setResi] = useState("");
   const warehousePays = shipment.payer === "WAREHOUSE";
+  const noFreight = shipment.payer === "NONE";
 
   async function confirm() {
     try {
@@ -69,9 +71,13 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
             <Icon as={warehousePays ? TriangleAlert : CircleCheck} />
           </Alert.Indicator>
           <Alert.Content>
-            <Alert.Title fontWeight="bold">{t(warehousePays ? "customShipment.handover.unpaidTitle" : "customShipment.handover.paidTitle")}</Alert.Title>
+            <Alert.Title fontWeight="bold">
+              {t(noFreight ? "customShipment.payer.none" : warehousePays ? "customShipment.handover.unpaidTitle" : "customShipment.handover.paidTitle")}
+            </Alert.Title>
             <Alert.Description color="fg.muted">
-              {t(warehousePays ? "customShipment.handover.unpaidHint" : "customShipment.handover.paidHint", { team: owner })}
+              {noFreight
+                ? t("customShipment.handover.noFreightHint")
+                : t(warehousePays ? "customShipment.handover.unpaidHint" : "customShipment.handover.paidHint", { team: owner })}
             </Alert.Description>
           </Alert.Content>
         </Alert.Root>

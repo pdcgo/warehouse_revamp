@@ -8,6 +8,7 @@ import { inventoryClient, orderClient, productClient, rackClient, restockClient,
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, loaded, settled } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE PAGE'S READS (the-speed-audits-old-findings-are-fixed-smallest-first) — the page of sections (#446) makes exactly
 // the reads the six tabs made, each once: no read was added for the shape. Its racks are read once and handed to Move and
@@ -18,7 +19,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();

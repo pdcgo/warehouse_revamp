@@ -48,6 +48,7 @@ import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
 
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { pickPath } from "../../features/picking/bulkPick";
+import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
 import { fromHere } from "../../lib/cameFrom";
 import { useOrders, useOrderStat } from "../../features/orders/queries";
 import { OrderExportView, useOrderExport } from "../../features/orders/useOrderExport";
@@ -67,7 +68,7 @@ import { deadlineUrgency, hoursFromNow, orderDeadline, orderPlatformDate } from 
 import { useTypists } from "../../features/orders/typists";
 import { ActorName, RootTeamBadge } from "../../components/entity/ActorName";
 import { NO_SHOPS, useShopsByIds, type ShopNames } from "../../features/shops/queries";
-import { useIsMobile, useIsWide } from "../../layouts/shell";
+import { FILLS_PHONE, useIsMobile, useIsWide } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover, formatUnixRelative } from "../../lib/datetime";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
@@ -526,9 +527,36 @@ export function PickQueuePage() {
     );
   }
 
+  // THE ACTION CARD — ON SCREEN FROM THE START (owner: *"aksi yang perlu centang apa tidak bisa muncul
+  // dari awal saja?"*, the-bulk-actions-are-always-on-screen): an instruction until a row is ticked, the actions
+  // after (the-bulk-bar-instructs-until-a-tick). Tried in the table's header for a day and dropped (owner: *"jelek
+  // sih ternyata"*, the-bulk-actions-stay-above-the-table). Export is in the header's actions
+  // (export-is-a-header-action).
+  // On a phone it is at the foot of the screen, from the first tick on.
+  const bulkBar = (
+    <BulkBar
+      count={selectedOrders.length}
+      total={totalItems}
+      canWrite={mayWrite}
+      moves={tickedMoves}
+      movable={movable}
+      pickable={pickable}
+      // A move runs on the ticked orders that allow it — its number on the menu said how many.
+      onMove={(to) => {
+        const takes = selectedOrders.filter((order) => allowsMove(order.status, to));
+        requestMove(takes, to, selectedOrders.length - takes.length);
+      }}
+      // Paksa Selesai Dikemas takes the Dikemas ones, as Ambil Pesanan does — counted the same way.
+      onForce={() => setForcingMany(selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED))}
+      onPickList={openPickList}
+      onPrint={printSelected}
+      onClear={() => setSelected(new Set())}
+    />
+  );
+
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
-    <Stack gap="section" animationStyle="enter">
+    <Stack {...(mobile ? { ...FILLS_PHONE, flex: "1" } : {})} gap="section" animationStyle="enter">
       {/* THE HEADER'S ACTIONS, ONE LIST FOR BOTH SHELLS (HeaderActions). A phone's header is one row
           (the-phone-header-is-one-row), its actions their icons — past two they fold into ⋯ (a-phone-header-action-is-an-icon);
           Scan Label is PINNED, always its own icon (scan-label-stays-an-icon-on-a-phone): it is how the crew opens an order
@@ -751,29 +779,7 @@ export function PickQueuePage() {
               </Text>
             )}
 
-            {/* THE ACTION CARD — ON SCREEN FROM THE START (owner: *"aksi yang perlu centang apa tidak bisa muncul
-                dari awal saja?"*, the-bulk-actions-are-always-on-screen): an instruction until a row is ticked, the actions
-                after (the-bulk-bar-instructs-until-a-tick). Tried in the table's header for a day and dropped (owner: *"jelek
-                sih ternyata"*, the-bulk-actions-stay-above-the-table). Export is in the header's actions
-                (export-is-a-header-action). */}
-            <BulkBar
-              count={selectedOrders.length}
-              total={totalItems}
-              canWrite={mayWrite}
-              moves={tickedMoves}
-              movable={movable}
-              pickable={pickable}
-              // A move runs on the ticked orders that allow it — its number on the menu said how many.
-              onMove={(to) => {
-                const takes = selectedOrders.filter((order) => allowsMove(order.status, to));
-                requestMove(takes, to, selectedOrders.length - takes.length);
-              }}
-              // Paksa Selesai Dikemas takes the Dikemas ones, as Ambil Pesanan does — counted the same way.
-              onForce={() => setForcingMany(selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED))}
-              onPickList={openPickList}
-              onPrint={printSelected}
-              onClear={() => setSelected(new Set())}
-            />
+            {!mobile && bulkBar}
 
             {/* The first load shows the rows' shape, never a spinner on an empty page (motion-is-small-quick-and-shared). */}
             {loading ? (
@@ -1017,6 +1023,7 @@ export function PickQueuePage() {
           key={String(taggedOrder.id)}
           order={taggedOrder}
           rowRef={`#${taggedOrder.id}`}
+          status={<WarehouseStatusBadge status={taggedOrder.status} />}
           phone={mobile}
           open={tagging.open}
           onOpenChange={(open) => setTagging({ id: taggedOrder.id, open })}
@@ -1036,6 +1043,8 @@ export function PickQueuePage() {
           void applyMove(list, "toConfirm", reason);
         }}
       />
+
+      {mobile && bulkBar}
     </Stack>
   );
 }

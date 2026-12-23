@@ -16,6 +16,7 @@ import {
   rowIds,
   search,
 } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // KEWAJIBAN ▸ PEMBAYARAN, FILTERED BY A TEAM (the-team-page-links-its-payments-to-pembayaran — owner: *"payment must have
 // team filter"*). Beside the period, the shared TeamSelect over this team's pairs (every team it has a payment with is
@@ -193,7 +194,7 @@ export const Phone: Story = {
 /** 06 · IN INDONESIAN — *Semua tim* while no team is picked. */
 export const InIndonesian: Story = {
   name: "In Indonesian",
-  globals: { viewport: { value: "desktop1440" }, locale: "id" },
+  globals: { ...testsAt("desktop1440"), locale: "id" },
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     const input = within(canvas.getByTestId("liability-payments-filter-team")).getByRole("combobox");

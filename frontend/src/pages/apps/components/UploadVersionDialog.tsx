@@ -13,7 +13,7 @@ import { AppsRefused } from "../actions";
 import type { AppsRefusal, VersionDraft } from "../actions";
 import { APP_LIMITS, downloadName } from "../limits";
 import { AppsPopup } from "./AppsPopup";
-import { formatFileSize } from "./fileSize";
+import { formatFileSize } from "../../../lib/fileSize";
 
 // UNGGAH VERSI (root-publishes-apps-and-the-teams-download-them, *a version*) — opened from an app's row, so it is about
 // that app and says it at the top (a-dialog-from-a-record-is-about-that-record): its name and its latest version. The

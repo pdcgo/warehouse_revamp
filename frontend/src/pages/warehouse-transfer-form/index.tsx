@@ -24,6 +24,7 @@ import { ArrowLeft, ArrowRight, Package, PackagePlus, Plus, Trash2, Warehouse } 
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
+import { GoodsSummary } from "../../features/inventory/GoodsSummary";
 import { useStockAvailability } from "../../features/inventory/queries";
 import { useCreateWarehouseTransfer } from "../../features/warehouseTransfer/queries";
 import { TRANSFER_PATH } from "../../features/warehouseTransfer/summary";
@@ -39,7 +40,6 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
-import { TransferFormSummary } from "./components/TransferFormSummary";
 
 interface LineDraft {
   productId: bigint;
@@ -509,9 +509,11 @@ export function WarehouseTransferFormPage() {
       css={{ "& > *:not([data-testid='transfer-form-summary'])": { flexShrink: 0 } }}
       data-testid="transfer-form-save-column"
     >
-      <TransferFormSummary
+      <GoodsSummary
         lines={lines.map((l) => ({ key: l.productId.toString(), name: l.name || l.productCode, count: countOf(l.count) }))}
+        hint={t("warehouseTransfer.form.valueHint")}
         testId="transfer-form-summary"
+        piecesTestId="transfer-form-pieces"
       />
       {noteCard}
       {!phone && saveBlock}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Box } from "@chakra-ui/react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import {
@@ -8,6 +9,7 @@ import {
   keepsTheFocusGivenAsItMounts,
   keepsTheFocusOnceTheListLands,
 } from "../../components/pickers/pickerDialogStory";
+import { userEvent } from "../../lib/userEventStory";
 import { RestockTagFilter } from "./RestockTagFilter";
 import type { RestockTag } from "./restockTags";
 
@@ -97,5 +99,38 @@ export const AFocusGivenAsItMountsStays: Story = {
       options: () => canvas.queryAllByTestId(/^restock-tag-filter-option-/),
     });
     await expect(canvas.getByTestId(`restock-tag-filter-pick-${broken.id}`)).toHaveTextContent("Barang rusak");
+  },
+};
+
+// ONE LINE HOWEVER MANY ARE PICKED (the-tag-filter-stays-on-one-line) — the first pick by name and "+2" for the rest, hover
+// naming them; the open list takes the room back to search in, and the shut field is as tall as with nothing picked.
+export const OneLineHoweverManyArePicked: Story = {
+  name: "One line, however many are picked",
+  render: () => (
+    <Box maxW="3xs">
+      <Filter shown={tags} initial={tags.map((tag) => tag.id)} />
+    </Box>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const picks = () => canvas.getByTestId("restock-tag-filter-picks");
+
+    await expect(canvas.getByTestId(`restock-tag-filter-pick-${missing.id}`)).toHaveTextContent("Barang kurang");
+    await expect(canvas.queryByTestId(`restock-tag-filter-pick-${broken.id}`)).toBeNull();
+    const more = canvas.getByTestId("restock-tag-filter-more");
+    await expect(more).toHaveTextContent("+2");
+    await expect(more).toHaveAttribute("title", "Barang rusak, Mendesak");
+    const shut = picks().getBoundingClientRect().height;
+    await expect(shut).toBeLessThan(40);
+
+    // Open, the picks leave the field to the search; the list still ticks them.
+    await userEvent.click(canvas.getByTestId("restock-tag-filter-input"));
+    await waitFor(() => expect(canvas.queryByTestId("restock-tag-filter-more")).toBeNull());
+    await waitFor(() =>
+      expect(canvas.getByTestId(`restock-tag-filter-option-${missing.id}`)).toHaveAttribute("data-state", "checked"),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(canvas.getByTestId("restock-tag-filter-more")).toHaveTextContent("+2"));
+    await expect(picks().getBoundingClientRect().height).toBe(shut);
   },
 };

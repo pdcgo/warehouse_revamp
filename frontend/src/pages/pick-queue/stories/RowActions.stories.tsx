@@ -17,6 +17,7 @@ import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone"
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE WAREHOUSE'S ORDER LIST — A ROW'S ACTIONS (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 // At most ONE button at the row's right end — the step's MAIN action (the-rows-button-is-its-steps-main-action), a short
@@ -55,7 +56,7 @@ const Routed = routedPage(
   "/warehouse-orders?step=all",
 );
 
-const DESKTOP = { viewport: { value: "desktop1440" } };
+const DESKTOP = testsAt("desktop1440");
 const NARROW_DESKTOP = { viewport: { value: "desktop1280" } };
 const PHONE = { viewport: { value: "phone390" } };
 

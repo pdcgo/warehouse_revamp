@@ -345,9 +345,8 @@ export const OrderUploadsALabel: Story = {
     // The card's read is the dialog's: it opens on it at once, and reads the order again, fresh, as it does in the web app.
     await waitFor(() => expect(system.detailAsks).toEqual([4301n, 4301n]), { timeout: 5000 });
 
-    const input = dialog.querySelector<HTMLInputElement>('[data-testid="order-receipt-upload"] input[type="file"]');
-    await userEvent.upload(input as HTMLInputElement, labelPdf(), { applyAccept: false });
-    await waitFor(() => expect(within(dialog).getByTestId("order-receipt-attached")).toHaveTextContent("resi-shopee-261202SWXA0001.pdf"), {
+    await userEvent.upload(within(dialog).getByTestId("edit-receipt-file-input"), labelPdf(), { applyAccept: false });
+    await waitFor(() => expect(within(dialog).getByTestId("edit-receipt-file-name")).toHaveTextContent("resi-shopee-261202SWXA0001.pdf"), {
       timeout: 5000,
     });
     await userEvent.click(within(dialog).getByTestId("edit-receipt-save"));
@@ -378,7 +377,8 @@ export const OrderUploadsALabelId: Story = {
     await userEvent.click(canvas.getByTestId("swx-card-receipt"));
     const dialog = await screen.findByTestId("edit-receipt-dialog");
     await expect(dialog).toHaveTextContent("Edit Resi");
-    await waitFor(() => expect(within(dialog).getByTestId("order-receipt-pick")).toHaveTextContent("Lampirkan Resi"), { timeout: 5000 });
+    await waitFor(() => expect(within(dialog).getByTestId("edit-receipt-file")).toBeVisible(), { timeout: 5000 });
+    await expect(within(dialog).queryByTestId("edit-receipt-file-name")).toBeNull();
     // Never printed: no reprint hint.
     await expect(within(dialog).queryByTestId("edit-receipt-reprint-hint")).toBeNull();
   },
@@ -395,7 +395,7 @@ export const OrderReplacesItsLabel: Story = {
     await userEvent.click(canvas.getByTestId("swx-card-receipt"));
     const dialog = await screen.findByTestId("edit-receipt-dialog");
     await waitFor(() => expect(within(dialog).getByTestId("edit-receipt-code")).toHaveValue("SWX00000000009T"), { timeout: 5000 });
-    await expect(within(dialog).getByTestId("order-receipt-attached")).toHaveTextContent("label-lama.pdf");
+    await expect(within(dialog).getByTestId("edit-receipt-file-name")).toHaveTextContent("label-lama.pdf");
     await expect(within(dialog).getByTestId("edit-receipt-reprint-hint")).toBeVisible();
 
     const code = within(dialog).getByTestId("edit-receipt-code");

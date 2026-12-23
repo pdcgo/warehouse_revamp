@@ -4,6 +4,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtTwoPages, PRINT_META, drawn, groupOf, page, shown, withResi } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE PRINT PAGE — the preview: each order's label drawn as it will print, two pages as two papers, an invalid label said
 // in its paper's place, and the zoom (the-print-page-previews-each-label). What the stories share is ./kit.tsx.
@@ -114,7 +115,7 @@ export const AnAwbOutsideThePattern: Story = {
 // Only the screen zooms: the printed paper is always its true size.
 export const TheZoom: Story = {
   name: "Zoom",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
     await drawn(canvasElement);

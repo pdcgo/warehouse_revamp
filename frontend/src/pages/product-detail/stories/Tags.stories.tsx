@@ -6,6 +6,7 @@ import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sess
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { At, AtTepung, PRODUCT_DETAIL_META, loaded } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // PRODUCT DETAIL — THE TAG CARD (backlog #148, live: the-team-code-and-product-tags-prototype-is-accepted). The product's
 // own tags in a card of their own — its nav item, the first side card beside Info (stacked: after Batch) — as the order
@@ -37,7 +38,7 @@ async function tagCard(canvasElement: HTMLElement) {
 export const TheTagCard: Story = {
   name: "The Tag card",
   // Wide enough for the side cards beside the main column (useSideBySide).
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const { canvas, card } = await tagCard(canvasElement);
 

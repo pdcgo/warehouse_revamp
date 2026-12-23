@@ -7,6 +7,7 @@ import { PRODUCT_TAG, productTagScenario } from "../../../../.storybook/productT
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { besideTheSidebarOnADesktop, loaded, routedAt, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE WAREHOUSE PRODUCT PAGE — THE PRODUCT'S TAGS, READ-ONLY (backlog #148, live: the-team-code-and-product-tags-
 // prototype-is-accepted). A warehouse holding the product's stock sees its tags (products-have-their-own-tag-list, 🔄 who
@@ -26,7 +27,7 @@ const meta = {
   component: AtMinyak,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(GUDANG_PUSAT)();
     asRole(Role.WAREHOUSE_STAFF)();

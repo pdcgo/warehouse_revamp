@@ -16,7 +16,8 @@ import { userEvent } from "../../../lib/userEventStory";
 //   803  reship, Diminta — restock 512's 4 broken Kecap already thrown away
 //   804  sample, handed over — no note: nothing drawn
 //
-// What it pins: the notice above the parcel and the trail row as the team reads them, the parcel STILL Diminta with
+// What it pins: the notice above the parcel — one dated line — how many on the product's row, and the trail step with each
+// product as an identity card (the-goods-not-found-are-identity-cards-in-the-trail), the parcel STILL Diminta with
 // Batalkan in the header (a-custom-shipment-is-cancelled-only-while-requested) — the team decides; its cancel is the
 // one write, and after it the notice goes while the trail keeps the note.
 
@@ -54,8 +55,8 @@ const kinds = (canvasElement: HTMLElement) =>
 
 const writes = () => customShipmentWrites().map((c) => ({ rpc: c.rpc, ...c.req }));
 
-// THE TEAM READS THE NOTE — at the top, above the parcel: which warehouse cannot find what, on which rack, its note, and
-// what the team may do. The parcel is still Diminta and Batalkan is in the header; the trail row says who wrote it.
+// THE TEAM READS THE NOTE — at the top, one line: not found, and when it was recorded. The parcel is still Diminta and
+// Batalkan is in the header; the trail step says who wrote it, the warehouse's note, and what is missing from which rack.
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
@@ -63,16 +64,7 @@ export const Default: Story = {
 
     const notice = await canvas.findByTestId("custom-shipment-goods-missing-notice");
     await expect(notice).toHaveAttribute("data-side", "selling");
-    await waitFor(() =>
-      expect(canvas.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveTextContent("Gudang Pusat cannot find the goods"),
-    );
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-line-74-41")).toHaveTextContent(
-      "Beras Pandan Wangi 5kg ×3 · rack A-01-1",
-    );
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-note")).toHaveTextContent("Sudah cek A-01-1");
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveTextContent(
-      "The parcel stays Requested. Cancel it if it cannot wait",
-    );
+    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveTextContent(/^Goods not found, recorded on /);
 
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
     await expect(canvas.getByTestId("custom-shipment-action-cancel-801")).toBeVisible();
@@ -81,7 +73,11 @@ export const Default: Story = {
 
     await expect(kinds(canvasElement)).toEqual(["goods-missing", "created"]);
     await waitFor(() => expect(canvas.getByTestId(`${row}-by`)).toHaveTextContent("Budi Santoso"));
-    await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("Beras Pandan Wangi 5kg ×3 · rack A-01-1");
+    await expect(canvas.getByTestId(`${row}-title`)).toHaveTextContent("Goods missing");
+    await expect(canvas.getByTestId(`${row}-note`)).toHaveTextContent("Sudah cek A-01-1");
+    await expect(canvas.getByTestId(`${row}-product-74`)).toHaveTextContent("Beras Pandan Wangi 5kg");
+    await expect(canvas.getByTestId(`${row}-count-74`)).toHaveTextContent("3 pcs");
+    await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("A-01-1");
   },
 };
 
@@ -92,8 +88,12 @@ export const Mobile: Story = {
 
     await expect(window.innerWidth).toBe(390);
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-goods-missing-notice")).toBeVisible(), { timeout: 5000 });
-    // Batalkan is in the header's ⋯ on a phone.
-    await expect(canvas.getByTestId("custom-shipment-actions-801")).toBeVisible();
+    // Batalkan is at the foot of Barang on a phone, its icon beside Ubah Ongkir.
+    await expect(canvas.getByTestId("custom-shipment-detail-foot")).toContainElement(canvas.getByTestId("custom-shipment-action-cancel-801"));
+    await fitsTheScreen(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("custom-shipment-detail-tab-timeline"));
+    await waitFor(() => expect(canvas.getByTestId(`custom-shipment-timeline-missing-${seeded["801"]}-product-74`)).toBeVisible());
     await fitsTheScreen(canvasElement);
   },
 };
@@ -117,7 +117,7 @@ export const TheTeamCancelsAfterTheNote: Story = {
   },
 };
 
-// A RESHIP'S NOTE — the broken units were never on a rack, so the note names none, and a cancel moves no rack stock.
+// A RESHIP'S NOTE — the broken units were never on a rack, so the trail's card says so where a rack would be.
 export const AReshipsNote: Story = {
   name: "A reship's note",
   render: () => <At803 />,
@@ -125,10 +125,9 @@ export const AReshipsNote: Story = {
     const canvas = await opened(canvasElement);
 
     await canvas.findByTestId("custom-shipment-goods-missing-notice");
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-line-76-0")).toHaveTextContent(
-      "Kecap Manis 600ml ×4 · broken, never on a rack",
-    );
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveTextContent("no rack stock moves");
+    const row = `custom-shipment-timeline-missing-${seeded["803"]}`;
+    await expect(canvas.getByTestId(`${row}-count-76`)).toHaveTextContent("4 pcs");
+    await expect(canvas.getByTestId(`${row}-line-76-0`)).toHaveTextContent("Broken, never on a rack");
     await expect(canvas.getByTestId("custom-shipment-action-cancel-803")).toBeVisible();
   },
 };
@@ -146,9 +145,9 @@ export const NothingWithoutANote: Story = {
 };
 
 // RECORDED AGAIN — the warehouse may note a parcel again while Diminta (the-goods-missing-prototype-is-accepted's
-// default): each note is its own trail row, and the notice reads the LATEST.
+// default): each note is its own trail step with its own cards, and the notice is the LATEST's date.
 export const RecordedAgainTheNoticeReadsTheLatest: Story = {
-  name: "Recorded again · the notice reads the latest",
+  name: "Recorded again · a step each",
   beforeEach: () => {
     goodsMissingForStory(801n, {
       lines: [{ itemId: 80101n, rackId: 41n, quantity: 1n }],
@@ -162,10 +161,9 @@ export const RecordedAgainTheNoticeReadsTheLatest: Story = {
 
     await waitFor(() => expect(noteRowIds(canvasElement)).toHaveLength(2));
     await expect(kinds(canvasElement)).toEqual(["goods-missing", "goods-missing", "created"]);
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-line-74-41")).toHaveTextContent(
-      "Beras Pandan Wangi 5kg ×1 · rack A-01-1",
-    );
-    await expect(canvas.getByTestId("custom-shipment-goods-missing-notice-note")).toHaveTextContent("Tinggal satu yang tidak ada.");
+    const latest = noteRowIds(canvasElement).find((id) => id !== `custom-shipment-timeline-missing-${seeded["801"]}`)!;
+    await expect(canvas.getByTestId(`${latest}-count-74`)).toHaveTextContent("1 pcs");
+    await expect(canvas.getByTestId(`${latest}-note`)).toHaveTextContent("Tinggal satu yang tidak ada.");
     await expect(canvas.getByTestId(`custom-shipment-timeline-missing-${seeded["801"]}-note`)).toHaveTextContent("Sudah cek A-01-1");
   },
 };

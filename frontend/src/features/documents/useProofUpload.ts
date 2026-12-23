@@ -8,6 +8,8 @@ import { useDocumentUpload } from "./useDocumentUpload";
 export interface UploadedProof {
   id: string;
   filename: string;
+  /** What it was stored as — a picture is previewed, a PDF drawn as a document. */
+  mimeType: string;
 }
 
 // ⚠ FOUR CALLS, AND THE SHARE IS ONE OF THEM (a-payment-must-carry-proof).
@@ -48,7 +50,7 @@ export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }
           withTeamId: shareWithTeamId,
         });
 
-        return { id: document.id, filename: document.filename };
+        return { id: document.id, filename: document.filename, mimeType: document.mimeType };
       } catch (err) {
         setError(rpcError(err));
 

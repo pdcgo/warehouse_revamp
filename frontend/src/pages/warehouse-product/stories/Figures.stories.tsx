@@ -11,6 +11,7 @@ import { BatchListResponseSchema } from "../../../gen/warehouse/inventory/v1/inv
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { AtBeras, BERAS, berasAsDrawn, besideTheSidebarOnADesktop, loaded, routedAt, settled, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE FOUR FIGURES (the-figure-sought-leads-and-each-says-what-it-counts; #446 README ⚠9, ⚠11) — Tersedia (lit), Nilai
 // stok, Rak, Terakhir dihitung — each saying what it counts. The stock value is the SERVER's figure — ProductStockSummary's
@@ -22,7 +23,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();

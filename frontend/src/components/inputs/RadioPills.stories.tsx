@@ -46,6 +46,9 @@ export const OneChoiceInTheMainTone: Story = {
     await userEvent.click(canvas.getByTestId("pill-out"));
     await waitFor(() => expect(outRadio).toBeChecked());
     await expect(inRadio).not.toBeChecked();
+    // Its mark is a check, not a dot — and only the chosen one carries it.
+    await expect(canvas.getByTestId("pill-out").querySelector("svg")).toBeVisible();
+    await expect(canvas.getByTestId("pill-in").querySelector("svg")).toBeNull();
     await expect(getComputedStyle(canvas.getByTestId("pill-out")).borderColor).toBe("rgb(225, 29, 72)");
   },
 };

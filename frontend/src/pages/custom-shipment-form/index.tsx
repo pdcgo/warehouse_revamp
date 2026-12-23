@@ -1,32 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  Badge,
   Box,
   Button,
   Card,
   Field,
   Flex,
+  Grid,
+  Heading,
+  HStack,
   Icon,
   IconButton,
   Input,
-  Select,
+  Separator,
   SimpleGrid,
-  Span,
+  Skeleton,
   Spacer,
-  Spinner,
   Stack,
   Text,
   Textarea,
-  createListCollection,
+  useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ClipboardList, Gift, Package, PackagePlus, Plus, Trash2, Undo2, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
+import { GoodsSummary } from "../../features/inventory/GoodsSummary";
 import { useStockAvailability } from "../../features/inventory/queries";
+import { useProductsByIds } from "../../features/products/queries";
 import type {
   CustomShipmentKind,
   CustomShipmentPayer,
@@ -37,33 +43,69 @@ import type {
 import { CUSTOM_SHIPMENTS_PATH, customShipmentPath, reshipLeft } from "../../features/customShipment/customShipments";
 import { useCreateCustomShipment, useReshipOptions } from "../../features/customShipment/queries";
 import { wireKind, wirePayer } from "../../features/customShipment/adapt";
+import { PayerField } from "../../features/customShipment/PayerField";
+import { useRestockRequest } from "../../features/restock/queries";
+import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
+import { CopyText } from "../../components/chrome/CopyText";
+import { IdentityCard } from "../../components/chrome/IdentityCard";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { OwnStockedProductPicker } from "../../components/products/OwnStockedProductPicker";
+import { ProductListItem } from "../../components/products/ProductListItem";
 import type { PickedProduct } from "../../components/products/ProductSelect";
+import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
+import { useIsMobile } from "../../layouts/shell";
 import { cameFrom } from "../../lib/cameFrom";
 import { formatUnixDate } from "../../lib/datetime";
 // Backlog #101 — a restock's `return` resolution opens this form on its restock.
 import { isReturnFormState } from "../../features/restockResolution/resolutions";
 import { NoteField } from "../../features/restockResolution/ResolutionSection";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { ReshipRestockSelect } from "./components/ReshipRestockSelect";
+import { ReshipSupplierSelect } from "./components/ReshipSupplierSelect";
+import { CUSTOM_SHIPMENT_FORM_PENDING } from "./pending";
 
 interface SampleLine {
   productId: bigint;
   productCode: string;
   name: string;
   count: string;
+  /** The cover, as the picker showed it — how the product looks, never saved. */
+  imageUrl?: string;
+  thumbnailUrl?: string;
 }
 
 const countOf = (raw: string) => (/^\d+$/.test(raw) ? BigInt(raw) : 0n);
+// The contract's limits (custom_shipment.proto), each shown as a count under its field (a-limited-field-shows-its-count).
+const MAX_NAME = 200;
+const MAX_PHONE = 50;
+const MAX_ADDRESS = 500;
+const MAX_NOTE = 1000;
 const EMPTY_RECIPIENT: CustomShipmentRecipient = { name: "", phone: "", address: "" };
 /** The supplier key of a reship line — its supplier's id, or "none" for a line that named none. */
 const supplierKey = (line: ReshipLine) => (line.supplierId > 0n ? line.supplierId.toString() : "none");
+
+function CardTitle({ title, hint, hintTestId }: { title: string; hint?: ReactNode; hintTestId?: string }) {
+  return (
+    <Stack gap="0.5" minW="0">
+      <Heading size="sm">{title}</Heading>
+      {hint && (
+        <Text fontSize="xs" color="fg.muted" data-testid={hintTestId}>
+          {hint}
+        </Text>
+      )}
+    </Stack>
+  );
+}
 
 // PAKET BARU — the selling team asks its warehouse to send a parcel that is not an order
 // (the-selling-team-asks-the-warehouse-ships). The form asks only what the TEAM decides — what goes, to whom, by which
@@ -78,18 +120,30 @@ const supplierKey = (line: ReshipLine) => (line.supplierId > 0n ? line.supplierI
 //                 (a-restocks-broken-units-are-just-broken-for-now).
 //   Penerima    name · phone · address — free text. A reship's is the supplier, PREFILLED from what supplier_service keeps
 //               (its name, its `contact`, its `address`), each still editable; a fact it lacks is left to type.
-//   Pengiriman  the courier (a shipment channel) and WHO PAYS (the-courier-is-paid-by-the-team-or-by-the-warehouse, 🔄 A):
-//                 (• Gudang bayar) — nothing more now: the warehouse types the real cost at the handover;
-//                 ( Kami bayar )   — the team's account (required) and its cost (may follow, until the handover).
-//               Asked first, then filled (the-charge-is-asked-for-before-it-is-filled): Kami bayar's fields are hidden
-//               until it is picked.
+//   Pengiriman  the courier (a shipment channel) on its own row, then WHO PAYS IT
+//               (the-courier-is-paid-by-the-team-or-by-the-warehouse, 🔄 A):
+//                 (• Tanpa ongkir)   — nobody here pays it, the receiver does;
+//                 ( Dibayar gudang ) — nothing more now: the warehouse types the real cost at the handover;
+//                 ( Dibayar tim )    — the team's account (required) and its cost (may follow, until the handover).
+//               Asked first, then filled (the-charge-is-asked-for-before-it-is-filled): Dibayar tim's fields are hidden
+//               until it is picked. ⚠ Tanpa ongkir carries a mark: pending.ts.
 //   Catatan     for the warehouse.
 // One ready line over the button (a-save-button-says-what-it-waits-for).
 //
+// IN THE TRANSFER FORM'S SHAPE (the-restock-form-follows-the-screen-rules, as Kirim Ulang's):
+//
+//   2xl   [ Asal barang · Barang 2fr ] [ Penerima · Pengiriman 1fr ] [ Ringkasan · Catatan · Siap · Buat 22rem, sticky ]
+//   lg    [ Asal barang · Barang · Penerima · Pengiriman           ] [ Ringkasan · Catatan · Siap · Buat 22rem, sticky ]
+//   below one column; phone — Asal barang its own card, and Buat Paket at the screen's foot
+//
+// WHERE THE GOODS COME FROM LEADS THEM, as the transfer's route does: the kind, then the warehouse or the problem restock.
+// OPENED FOR A RESTOCK'S RETURN (#101) the kind and the restock are given, not asked — the form names the restock as its
+// identity and takes the act's own title, *Retur ke Supplier*.
+//
 // It sends CustomShipmentCreate as the team: a sample names its warehouse and each product with its count; a reship its
 // restock and each broken line (restock line + product) with its count — the server copies the codes, names, broken notes
-// and the supplier from its own rows. *Gudang bayar* sends account 0 and cost 0; *Kami bayar* the account, the cost as
-// typed (empty = 0). One key per form (`idempotency_key`): a double tap cannot take a sample's stock twice.
+// and the supplier from its own rows. *Dibayar tim* sends the account, the cost as typed (empty = 0); the other two send
+// account 0 and cost 0. One key per form (`idempotency_key`): a double tap cannot take a sample's stock twice.
 export function CustomShipmentFormPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -103,9 +157,16 @@ export function CustomShipmentFormPage() {
   // resolution recorded WITH the parcel it creates, in the server's one step (CustomShipmentCreate's `resolution` —
   // a-restock-problem-is-settled-by-resolution-rows: `return` rides the outbound reship parcel). 0 = a plain Paket Baru.
   const returnFor = isReturnFormState(location.state) ? BigInt(location.state.resolutionReturn.restockId) : 0n;
+  const returning = returnFor > 0n;
+  // Its status and resi — the restock's own read, the choices below carry neither.
+  const returnRestock = useRestockRequest({ teamId, requestId: returnFor });
   const [resolutionNote, setResolutionNote] = useState("");
+  const phone = useIsMobile();
+  // How many columns the width holds — read on the first render (`ssr: false`), so a wide screen never paints one column
+  // first and then jumps.
+  const columns = useBreakpointValue({ base: "one", lg: "two", "2xl": "three" }, { ssr: false }) ?? "one";
 
-  const [kind, setKind] = useState<CustomShipmentKind>(returnFor > 0n ? "RESTOCK_RESHIP" : "SAMPLE");
+  const [kind, setKind] = useState<CustomShipmentKind>(returning ? "RESTOCK_RESHIP" : "SAMPLE");
   // SAMPLE
   const [warehouseId, setWarehouseId] = useState(0n);
   const [lines, setLines] = useState<SampleLine[]>([]);
@@ -116,7 +177,7 @@ export function CustomShipmentFormPage() {
   // BOTH
   const [recipient, setRecipient] = useState<CustomShipmentRecipient>(EMPTY_RECIPIENT);
   const [courierId, setCourierId] = useState(0n);
-  const [payer, setPayer] = useState<CustomShipmentPayer>("WAREHOUSE");
+  const [payer, setPayer] = useState<CustomShipmentPayer>("NONE");
   const [accountId, setAccountId] = useState(0n);
   const [cost, setCost] = useState("");
   const [note, setNote] = useState("");
@@ -137,36 +198,31 @@ export function CustomShipmentFormPage() {
   // One parcel goes to ONE supplier: the restock's broken lines grouped by theirs — picked for the person when there is
   // only one, asked when there are several.
   const suppliers = useMemo(() => {
-    const seen = new Map<string, ReshipSupplier | undefined>();
-    for (const line of option?.lines ?? []) seen.set(supplierKey(line), line.supplier);
+    const seen = new Map<string, { key: string; supplier?: ReshipSupplier; broken: number }>();
+    for (const line of option?.lines ?? []) {
+      const key = supplierKey(line);
+      const row = seen.get(key) ?? { key, supplier: line.supplier, broken: 0 };
+      row.broken += Number(reshipLeft(line));
+      seen.set(key, row);
+    }
 
-    return [...seen.entries()].map(([key, supplier]) => ({ key, supplier }));
+    return [...seen.values()];
   }, [option]);
   const supplierChosen = suppliers.length === 1 ? suppliers[0]!.key : supplierPick;
   const reshipLines = (option?.lines ?? []).filter((line) => supplierKey(line) === supplierChosen);
   const chosenSupplier = suppliers.find((s) => s.key === supplierChosen)?.supplier;
 
-  const restockCollection = useMemo(
-    () =>
-      createListCollection({
-        items: options.map((o) => ({
-          value: o.restockId.toString(),
-          label: t("customShipment.form.restockOption", {
-            id: o.restockId.toString(),
-            // The team names arrive later than the options — the labels follow them (teams.data below).
-            warehouse: teams.data?.[o.warehouseId.toString()]?.name || t("customShipment.teamRef", { id: o.warehouseId.toString() }),
-            count: Number(o.lines.reduce((sum, line) => sum + reshipLeft(line), 0n)),
-          }),
-        })),
-      }),
-    [options, teams.data, t],
-  );
+  // The broken lines' pictures, in one read (a-product-line-shows-its-picture) — a failed read leaves the placeholder.
+  const covers = useProductsByIds({
+    teamId,
+    productIds: useMemo(() => (option?.lines ?? []).map((line) => line.productId), [option]),
+  });
 
   const back = () => navigate(cameFrom(location) ?? CUSTOM_SHIPMENTS_PATH);
 
   // #101 — the restock a return was opened for, picked once its choices land.
   useEffect(() => {
-    if (returnFor > 0n && restockId === 0n && options.some((o) => o.restockId === returnFor)) pickRestock(returnFor);
+    if (returning && restockId === 0n && options.some((o) => o.restockId === returnFor)) pickRestock(returnFor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returnFor, options]);
 
@@ -215,7 +271,17 @@ export function CustomShipmentFormPage() {
 
   function pick(products: PickedProduct[]) {
     setLines((before) =>
-      products.map((p) => before.find((l) => l.productId === p.id) ?? { productId: p.id, productCode: p.productCode, name: p.name, count: "1" }),
+      products.map(
+        (p) =>
+          before.find((l) => l.productId === p.id) ?? {
+            productId: p.id,
+            productCode: p.productCode,
+            name: p.name,
+            count: "1",
+            imageUrl: p.defaultImageUrl,
+            thumbnailUrl: p.defaultImageThumbnailUrl,
+          },
+      ),
     );
   }
 
@@ -279,11 +345,11 @@ export function CustomShipmentFormPage() {
         note: note.trim(),
         idempotencyKey,
         // #101 — the restock's RETURN row, recorded with this parcel under the restock's lock.
-        resolution: returnFor > 0n ? { note: resolutionNote.trim() } : undefined,
+        resolution: returning ? { note: resolutionNote.trim() } : undefined,
       });
       toaster.create({ type: "success", title: t("customShipment.toast.created") });
       // #101 — the return resolution was recorded with its parcel: back to the restock.
-      if (created && returnFor > 0n) {
+      if (created && returning) {
         back();
         return;
       }
@@ -293,313 +359,449 @@ export function CustomShipmentFormPage() {
     }
   }
 
+  const setCountOf = (key: string, value: string) => setReshipCounts((c) => ({ ...c, [key]: value }));
+  const removeLine = (productId: bigint) => setLines((before) => before.filter((l) => l.productId !== productId));
   const setField = (field: keyof CustomShipmentRecipient) => (value: string) => setRecipient((r) => ({ ...r, [field]: value }));
 
-  return (
-    <Stack gap="section" data-testid="custom-shipment-form">
-      <Button size="xs" variant="ghost" alignSelf="flex-start" data-testid="custom-shipment-form-back" onClick={back}>
-        <Icon as={ArrowLeft} boxSize="4" />
-        {t("customShipment.form.back")}
-      </Button>
+  // ── WHERE THE GOODS COME FROM — the kind on its own row; under it a sample's warehouse, or a return's problem restock with
+  // its supplier beside it. ─────────────────────────────────────────────────────────────────────────────────────────────
+  const restockFacts = option && (
+    <Text as="span" data-testid="custom-shipment-form-restock-facts">
+      {t("customShipment.form.restockFacts", {
+        warehouse: warehouseName(option.warehouseId),
+        date: formatUnixDate(option.acceptedAtUnix),
+      })}
+    </Text>
+  );
 
-      {/* #101 — opened for a restock's return: said, and the resolution's own note. */}
-      {returnFor > 0n && (
-        <Card.Root borderColor="orange.muted" data-testid="custom-shipment-form-return">
-          <Card.Body>
-            <Stack gap="field">
-              <Text fontWeight="bold">{t("restockResolution.returnForm.title", { id: returnFor.toString() })}</Text>
-              <Text fontSize="sm" color="fg.muted">
-                {t("restockResolution.returnForm.hint")}
-              </Text>
-              <NoteField value={resolutionNote} onChange={setResolutionNote} testId="custom-shipment-form-return-note" />
-            </Stack>
-          </Card.Body>
-        </Card.Root>
-      )}
+  const kindField = (
+    <Field.Root required>
+      <Field.Label>
+        {t("customShipment.form.kind")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <RadioPills
+        value={kind}
+        onChange={changeKind}
+        ariaLabel={t("customShipment.form.kind")}
+        testId="custom-shipment-form-kind"
+        options={[
+          { value: "SAMPLE", label: t("customShipment.kind.sample"), icon: Gift, testId: "custom-shipment-form-kind-sample" },
+          { value: "RESTOCK_RESHIP", label: t("customShipment.kind.reship"), icon: Undo2, testId: "custom-shipment-form-kind-reship" },
+        ]}
+      />
+      <Field.HelperText data-testid="custom-shipment-form-kind-hint">
+        {t(kind === "SAMPLE" ? "customShipment.form.sampleHint" : "customShipment.form.reshipHint")}
+      </Field.HelperText>
+    </Field.Root>
+  );
 
-      {/* JENIS — the two kinds the owner named; the in-person sample stays on Rack detail. */}
-      <Card.Root>
-        <Card.Header>
-          <Card.Title>{t("customShipment.form.kind")}</Card.Title>
-        </Card.Header>
-        <Card.Body>
-          <Stack gap="2">
-            <RadioPills
-              value={kind}
-              onChange={changeKind}
-              ariaLabel={t("customShipment.form.kind")}
-              testId="custom-shipment-form-kind"
-              options={[
-                { value: "SAMPLE", label: t("customShipment.kind.sample"), testId: "custom-shipment-form-kind-sample" },
-                { value: "RESTOCK_RESHIP", label: t("customShipment.kind.reship"), testId: "custom-shipment-form-kind-reship" },
-              ]}
-            />
-            <Text fontSize="sm" color="fg.muted" data-testid="custom-shipment-form-kind-hint">
-              {t(kind === "SAMPLE" ? "customShipment.form.sampleHint" : "customShipment.form.reshipHint")}
-            </Text>
-          </Stack>
-        </Card.Body>
-      </Card.Root>
+  const warehouseField = (
+    <Field.Root required>
+      <Field.Label>
+        {t("customShipment.form.warehouse")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <Box w="full" data-testid="custom-shipment-form-warehouse">
+        {/* Warehouses only, so the pick is the name alone (a-one-type-picker-shows-the-name-alone). */}
+        <TeamSelect
+          value={warehouseId > 0n ? warehouseId : undefined}
+          teamType={TeamType.WAREHOUSE}
+          showType={false}
+          icon={Warehouse}
+          placeholder={t("customShipment.form.warehousePlaceholder")}
+          onChange={changeWarehouse}
+          sheetTitle={t("customShipment.form.warehouse")}
+        />
+      </Box>
+      <Field.HelperText>{t("customShipment.form.warehouseHint")}</Field.HelperText>
+    </Field.Root>
+  );
 
-      {/* BARANG */}
-      {kind === "SAMPLE" ? (
-        <Card.Root data-testid="custom-shipment-form-sample">
-          <Card.Header>
-            <Card.Title>{t("customShipment.form.goods")}</Card.Title>
-          </Card.Header>
-          <Card.Body>
-            <Stack gap="card">
-              <Field.Root required>
-                <Field.Label>
-                  {t("customShipment.form.warehouse")}
-                  <Field.RequiredIndicator />
-                </Field.Label>
-                <Box w="full" maxW={{ md: "sm" }} data-testid="custom-shipment-form-warehouse">
-                  <TeamSelect
-                    value={warehouseId > 0n ? warehouseId : undefined}
-                    teamType={TeamType.WAREHOUSE}
-                    placeholder={t("customShipment.form.warehousePlaceholder")}
-                    onChange={changeWarehouse}
-                  />
-                </Box>
-              </Field.Root>
-
-              <Flex align="center" gap="card" wrap="wrap">
-                <Text fontWeight="bold" fontSize="sm">
-                  {t("customShipment.form.products")}
-                </Text>
-                <Spacer />
-                <OwnStockedProductPicker
-                  teamId={teamId}
-                  warehouseId={warehouseId}
-                  value={lines.map((l) => l.productId)}
-                  onChange={pick}
-                  disabled={warehouseId === 0n}
-                  trigger={
-                    <Button size="xs" variant="outline" disabled={warehouseId === 0n} data-testid="custom-shipment-form-pick">
-                      <Icon as={Plus} boxSize="4" />
-                      {t("customShipment.form.pickProducts")}
-                    </Button>
-                  }
-                />
-              </Flex>
-
-              {warehouseId === 0n ? (
-                <Text color="fg.muted" data-testid="custom-shipment-form-warehouse-first">
-                  {t("customShipment.form.warehouseFirst")}
-                </Text>
-              ) : lines.length === 0 ? (
-                <Text color="fg.muted" data-testid="custom-shipment-form-no-lines">
-                  {t("customShipment.form.noLines")}
-                </Text>
-              ) : (
-                <Stack gap="card">
-                  {lines.map((line) => {
-                    const available = availableOf(line.productId);
-                    const over = available !== undefined && countOf(line.count) > available;
-
-                    return (
-                      <Flex key={line.productId.toString()} gap="card" align="center" wrap="wrap" data-testid={`custom-shipment-form-line-${line.productId}`}>
-                        <Stack gap="0" flex="1" minW="48">
-                          <Span fontWeight="medium">{line.name}</Span>
-                          <Span fontSize="xs" color="fg.muted">
-                            {line.productCode}
-                          </Span>
-                        </Stack>
-                        <Stack gap="0" align="end">
-                          <QuantityInput
-                            value={line.count}
-                            onChange={(v) => setCount(line.productId, v)}
-                            min={1}
-                            max={available !== undefined ? Number(available) : undefined}
-                            testId={`custom-shipment-form-count-${line.productId}`}
-                          />
-                          <Span fontSize="xs" color={over ? "error.fg" : "fg.muted"} data-testid={`custom-shipment-form-available-${line.productId}`}>
-                            {available === undefined
-                              ? t("customShipment.form.availableUnknown")
-                              : t("customShipment.form.available", { count: available.toString() })}
-                          </Span>
-                        </Stack>
-                        <IconButton
-                          size="xs"
-                          variant="ghost"
-                          aria-label={t("customShipment.form.removeLine")}
-                          data-testid={`custom-shipment-form-remove-${line.productId}`}
-                          onClick={() => setLines((before) => before.filter((l) => l.productId !== line.productId))}
-                        >
-                          <Icon as={Trash2} boxSize="4" />
-                        </IconButton>
-                      </Flex>
-                    );
-                  })}
-                </Stack>
-              )}
-            </Stack>
-          </Card.Body>
-        </Card.Root>
+  const restockField = (
+    <Field.Root required>
+      <Field.Label>
+        {t("customShipment.form.restock")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <Box w="full">
+        <ReshipRestockSelect
+          options={reshipOptions.isPending ? undefined : options}
+          value={restockId}
+          onChange={pickRestock}
+          title={t("customShipment.form.restock")}
+          testId="custom-shipment-form-restock"
+        />
+      </Box>
+      {reshipOptions.isError ? (
+        <Text fontSize="xs" color="error.fg" data-testid="custom-shipment-form-restock-error">
+          {rpcError(reshipOptions.error)}
+        </Text>
       ) : (
-        <Card.Root data-testid="custom-shipment-form-reship">
-          <Card.Header>
-            <Card.Title>{t("customShipment.form.goods")}</Card.Title>
-          </Card.Header>
-          <Card.Body>
-            <Stack gap="card">
-              <Field.Root required>
-                <Field.Label>
-                  {t("customShipment.form.restock")}
-                  <Field.RequiredIndicator />
-                </Field.Label>
-                {reshipOptions.isPending ? (
-                  <Spinner size="sm" colorPalette="brand" data-testid="custom-shipment-form-restock-loading" />
-                ) : reshipOptions.isError ? (
-                  <Text color="error.fg" data-testid="custom-shipment-form-restock-error">
-                    {rpcError(reshipOptions.error)}
-                  </Text>
-                ) : options.length === 0 ? (
-                  <Text color="fg.muted" data-testid="custom-shipment-form-no-restock">
-                    {t("customShipment.form.noRestock")}
-                  </Text>
-                ) : (
-                  <Select.Root
-                    collection={restockCollection}
-                    value={restockId > 0n ? [restockId.toString()] : []}
-                    onValueChange={(e) => e.value[0] && pickRestock(BigInt(e.value[0]))}
-                    maxW={{ md: "md" }}
-                  >
-                    <Select.HiddenSelect />
-                    <Select.Control>
-                      <Select.Trigger data-testid="custom-shipment-form-restock">
-                        <Select.ValueText placeholder={t("customShipment.form.restockPlaceholder")} />
-                      </Select.Trigger>
-                      <Select.IndicatorGroup>
-                        <Select.Indicator />
-                      </Select.IndicatorGroup>
-                    </Select.Control>
-                    <Select.Positioner>
-                      <Select.Content>
-                        {restockCollection.items.map((item) => (
-                          <Select.Item item={item} key={item.value} data-testid={`custom-shipment-form-restock-option-${item.value}`}>
-                            <Select.ItemText>{item.label}</Select.ItemText>
-                            <Select.ItemIndicator />
-                          </Select.Item>
-                        ))}
-                      </Select.Content>
-                    </Select.Positioner>
-                  </Select.Root>
-                )}
-                {option && (
-                  <Field.HelperText data-testid="custom-shipment-form-restock-facts">
-                    {t("customShipment.form.restockFacts", {
-                      warehouse: warehouseName(option.warehouseId),
-                      date: formatUnixDate(option.acceptedAtUnix),
-                    })}
-                  </Field.HelperText>
-                )}
-              </Field.Root>
-
-              {/* ONE PARCEL, ONE SUPPLIER — asked only when the restock's broken lines name several. */}
-              {suppliers.length > 1 && (
-                <Field.Root required>
-                  <Field.Label>
-                    {t("customShipment.form.supplier")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
-                  <RadioPills
-                    value={supplierPick}
-                    onChange={pickSupplier}
-                    ariaLabel={t("customShipment.form.supplier")}
-                    testId="custom-shipment-form-supplier"
-                    options={suppliers.map((s) => ({
-                      value: s.key,
-                      label: s.supplier?.name ?? t("customShipment.form.noSupplier"),
-                      testId: `custom-shipment-form-supplier-${s.key}`,
-                    }))}
-                  />
-                  <Field.HelperText>{t("customShipment.form.supplierHint")}</Field.HelperText>
-                </Field.Root>
-              )}
-
-              {reshipLines.length > 0 && (
-                <Stack gap="card" data-testid="custom-shipment-form-broken-lines">
-                  {reshipLines.map((line) => {
-                    const key = line.restockItemId.toString();
-                    const left = reshipLeft(line);
-                    const over = countOf(reshipCounts[key] ?? "") > left;
-
-                    return (
-                      <Flex key={key} gap="card" align="center" wrap="wrap" data-testid={`custom-shipment-form-broken-${line.productId}`}>
-                        <Stack gap="0" flex="1" minW="48">
-                          <Span fontWeight="medium">{line.name}</Span>
-                          <Span fontSize="xs" color="fg.muted">
-                            {line.productCode}
-                            {line.storeName && ` · ${line.storeName}`}
-                          </Span>
-                          {line.brokenNote && (
-                            <Span fontSize="xs" color="fg.muted">
-                              {t("customShipment.form.brokenNote", { note: line.brokenNote })}
-                            </Span>
-                          )}
-                        </Stack>
-                        <Stack gap="0" align="end">
-                          <QuantityInput
-                            value={reshipCounts[key] ?? ""}
-                            onChange={(v) => setReshipCounts((c) => ({ ...c, [key]: v }))}
-                            min={0}
-                            max={Number(left)}
-                            testId={`custom-shipment-form-broken-count-${line.productId}`}
-                          />
-                          <Span fontSize="xs" color={over ? "error.fg" : "fg.muted"} data-testid={`custom-shipment-form-broken-left-${line.productId}`}>
-                            {/* The sentence adds up: what is left, of the broken units, after those on a live reship and
-                                those a goods-missing note named on a cancelled one (the-reship-line-counts-the-units-not-found)
-                                — each part only when it holds a unit. */}
-                            {line.notFound > 0n
-                              ? line.alreadySent > 0n
-                                ? t("customShipment.form.brokenLeftAfterSentGone", {
-                                    count: left.toString(),
-                                    broken: line.broken.toString(),
-                                    sent: line.alreadySent.toString(),
-                                    gone: line.notFound.toString(),
-                                  })
-                                : t("customShipment.form.brokenLeftAfterGone", {
-                                    count: left.toString(),
-                                    broken: line.broken.toString(),
-                                    gone: line.notFound.toString(),
-                                  })
-                              : line.alreadySent > 0n
-                                ? t("customShipment.form.brokenLeftAfterSent", {
-                                    count: left.toString(),
-                                    broken: line.broken.toString(),
-                                    sent: line.alreadySent.toString(),
-                                  })
-                                : t("customShipment.form.brokenLeft", { count: left.toString() })}
-                          </Span>
-                        </Stack>
-                      </Flex>
-                    );
-                  })}
-                </Stack>
-              )}
-            </Stack>
-          </Card.Body>
-        </Card.Root>
+        restockFacts && <Field.HelperText>{restockFacts}</Field.HelperText>
       )}
+    </Field.Root>
+  );
 
-      {/* PENERIMA — free text, the label the warehouse writes. A reship's comes from its supplier. */}
-      <Card.Root data-testid="custom-shipment-form-recipient">
-        <Card.Header>
-          <Card.Title>{t("customShipment.form.recipient")}</Card.Title>
-          {kind === "RESTOCK_RESHIP" && supplierChosen !== "" && restockId > 0n && (
-            <Card.Description data-testid="custom-shipment-form-prefilled">
-              {chosenSupplier
-                ? chosenSupplier.contact && chosenSupplier.address
-                  ? t("customShipment.form.prefilled", { name: chosenSupplier.name })
-                  : t("customShipment.form.prefilledPartly", { name: chosenSupplier.name })
-                : t("customShipment.form.prefilledNone")}
-            </Card.Description>
-          )}
-        </Card.Header>
-        <Card.Body>
+  // ONE PARCEL, ONE SUPPLIER — beside the restock: filled in when its broken lines name one, asked when they name several.
+  const supplierField = (
+    <Field.Root required disabled={suppliers.length === 0}>
+      <Field.Label>
+        {t("customShipment.form.supplier")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <Box w="full">
+        <ReshipSupplierSelect
+          suppliers={suppliers}
+          value={suppliers.length === 0 ? "" : supplierChosen}
+          onChange={pickSupplier}
+          title={t("customShipment.form.supplier")}
+          placeholder={t(suppliers.length === 0 && !returning ? "customShipment.form.supplierAfterRestock" : "customShipment.form.supplierPlaceholder")}
+          disabled={suppliers.length === 0}
+          testId="custom-shipment-form-supplier"
+        />
+      </Box>
+      {suppliers.length > 1 && <Field.HelperText>{t("customShipment.form.supplierHint")}</Field.HelperText>}
+    </Field.Root>
+  );
+
+  const sourceSection = (
+    <Stack gap="card" data-testid="custom-shipment-form-source">
+      <CardTitle
+        title={t("customShipment.form.source")}
+        hint={t(returning ? "customShipment.form.returnSourceHint" : "customShipment.form.sourceHint")}
+      />
+      {returning ? (
+        // THE RESTOCK GIVEN, NOT ASKED — the one this return was opened from, its number and status over its
+        // resi to copy; its supplier beside it.
+        <SimpleGrid columns={{ base: 1, md: 2 }} gap="card">
+          <IdentityCard
+            icon={ClipboardList}
+            title={
+              <HStack gap="2" minW="0" wrap="wrap">
+                <Text>{t("customShipment.detail.restockRef", { id: returnFor.toString() })}</Text>
+                {returnRestock.data && <RestockStatusBadge status={returnRestock.data.status} />}
+              </HStack>
+            }
+            under={
+              <Box fontSize="sm" minW="0" color="fg.muted">
+                {reshipOptions.isError || returnRestock.isError ? (
+                  rpcError(reshipOptions.error ?? returnRestock.error)
+                ) : returnRestock.isPending ? (
+                  <Skeleton h="5" w="32" />
+                ) : returnRestock.data?.receipt ? (
+                  <CopyText value={returnRestock.data.receipt} mono fontSize="sm" maxW="full" testId="custom-shipment-form-return-resi" />
+                ) : (
+                  t("restock.actions.sign.noReceipt")
+                )}
+              </Box>
+            }
+            testId="custom-shipment-form-return"
+          />
+          {supplierField}
+        </SimpleGrid>
+      ) : (
+        <>
+          {kindField}
           <SimpleGrid columns={{ base: 1, md: 2 }} gap="card">
+            {kind === "SAMPLE" ? (
+              warehouseField
+            ) : (
+              <>
+                {restockField}
+                {supplierField}
+              </>
+            )}
+          </SimpleGrid>
+        </>
+      )}
+    </Stack>
+  );
+
+  // ── THE GOODS ON GREY, EDGE TO EDGE, as the transfer form's lines — the rule runs the card's full width, the lines sit on
+  // a grey ground down to the card's foot, and the line under the pointer is a shade darker. ───────────────────────────────
+  const picker = (testId: string, full = false) => (
+    <OwnStockedProductPicker
+      teamId={teamId}
+      warehouseId={warehouseId}
+      value={lines.map((l) => l.productId)}
+      onChange={pick}
+      disabled={warehouseId === 0n}
+      trigger={
+        <Button type="button" variant="outline" w={full ? "full" : undefined} disabled={warehouseId === 0n} data-testid={testId}>
+          <Icon as={PackagePlus} boxSize="4" />
+          {t("customShipment.form.pickProducts")}
+        </Button>
+      }
+    />
+  );
+
+  const bleed = "calc(var(--card-padding) * -1)";
+  const rows = (children: ReactNode, testId: string) => (
+    <Stack
+      gap="0"
+      mx={bleed}
+      mb={bleed}
+      bg="bg.subtle"
+      borderTopWidth="1px"
+      borderBottomRadius="l3"
+      separator={<Separator />}
+      css={{ "& :is(input, textarea)": { bg: "bg" } }}
+      data-testid={testId}
+    >
+      {children}
+    </Stack>
+  );
+
+  // ONE LINE — the product with its count (and its bin) at its end; ON A PHONE the bin at its end and the count under it,
+  // across the row (a-phone-reads-each-line-as-a-block).
+  const row = ({
+    key,
+    product,
+    below,
+    count,
+    remove,
+    testId,
+  }: {
+    key: string;
+    product: { id: bigint; productCode: string; name: string; defaultImageUrl?: string; defaultImageThumbnailUrl?: string };
+    below?: ReactNode;
+    count: ReactNode;
+    remove?: ReactNode;
+    testId: string;
+  }) => (
+    <Box
+      key={key}
+      px="var(--card-padding)"
+      py="card"
+      transitionProperty="background-color"
+      transitionDuration="hover"
+      _hover={{ bg: "bg.muted" }}
+      _last={{ borderBottomRadius: "l3" }}
+      data-testid={testId}
+    >
+      <Stack gap="card">
+        <ProductListItem
+          product={product}
+          productCodeCopyable
+          below={below}
+          action={
+            phone ? (
+              remove
+            ) : (
+              <Flex gap="card" align="start" justify="end">
+                {count}
+                {remove && <Box pt="6">{remove}</Box>}
+              </Flex>
+            )
+          }
+        />
+        {phone && count}
+      </Stack>
+    </Box>
+  );
+
+  const countField = ({
+    value,
+    onChange,
+    min,
+    max,
+    over,
+    helper,
+    testId,
+  }: {
+    value: string;
+    onChange: (v: string) => void;
+    min: number;
+    max?: number;
+    over: boolean;
+    helper?: ReactNode;
+    testId: string;
+  }) => (
+    <Field.Root w={phone ? "full" : "40"} required={min > 0} invalid={over}>
+      <Field.Label>
+        {t("customShipment.form.count")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <QuantityInput fill size="sm" min={min} max={max} value={value} onChange={onChange} aria-label={t("customShipment.form.count")} testId={testId} />
+      {helper}
+    </Field.Root>
+  );
+
+  const sampleLines = lines.map((line) => {
+    const available = availableOf(line.productId);
+    const over = available !== undefined && countOf(line.count) > available;
+
+    return row({
+      key: line.productId.toString(),
+      product: {
+        id: line.productId,
+        productCode: line.productCode,
+        name: line.name,
+        defaultImageUrl: line.imageUrl,
+        defaultImageThumbnailUrl: line.thumbnailUrl,
+      },
+      count: countField({
+        value: line.count,
+        onChange: (v) => setCount(line.productId, v),
+        min: 1,
+        max: available !== undefined ? Number(available) : undefined,
+        over,
+        helper: (
+          <Field.HelperText color={over ? "error.fg" : undefined} data-testid={`custom-shipment-form-available-${line.productId}`}>
+            {available === undefined
+              ? t("customShipment.form.availableUnknown")
+              : t("customShipment.form.available", { count: available.toString() })}
+          </Field.HelperText>
+        ),
+        testId: `custom-shipment-form-count-${line.productId}`,
+      }),
+      remove: (
+        <IconButton
+          type="button"
+          size="xs"
+          variant="ghost"
+          colorPalette="error"
+          aria-label={t("customShipment.form.removeLine")}
+          data-testid={`custom-shipment-form-remove-${line.productId}`}
+          onClick={() => removeLine(line.productId)}
+        >
+          <Icon as={Trash2} boxSize="4" />
+        </IconButton>
+      ),
+      testId: `custom-shipment-form-line-${line.productId}`,
+    });
+  });
+
+  // WHAT IS LEFT OF THE BROKEN UNITS, as badges — how many can still go, how many broke, and those a goods-missing note named
+  // on a cancelled parcel (only when there are any). Those already on another parcel are left out: *sisa* has them taken off.
+  const leftBadges = (line: ReshipLine, over: boolean) => (
+    <Flex gap="1.5" wrap="wrap" data-testid={`custom-shipment-form-broken-left-${line.productId}`}>
+      <Badge colorPalette={over ? "error" : "gray"}>{t("customShipment.form.brokenLeft", { count: reshipLeft(line).toString() })}</Badge>
+      <Badge colorPalette="error">{t("customShipment.form.brokenUnits", { count: Number(line.broken) })}</Badge>
+      {line.notFound > 0n && (
+        <Badge colorPalette="warning">{t("customShipment.goodsMissing.rowBadge", { count: line.notFound.toString() })}</Badge>
+      )}
+    </Flex>
+  );
+
+  const brokenLines = reshipLines.map((line) => {
+    const key = line.restockItemId.toString();
+    const left = reshipLeft(line);
+    const over = countOf(reshipCounts[key] ?? "") > left;
+    const cover = covers.data?.get(line.productId.toString());
+
+    return row({
+      key,
+      product: {
+        id: line.productId,
+        productCode: line.productCode,
+        name: line.name,
+        defaultImageUrl: cover?.defaultImageUrl,
+        defaultImageThumbnailUrl: cover?.defaultImageThumbnailUrl,
+      },
+      below: leftBadges(line, over),
+      count: countField({
+        value: reshipCounts[key] ?? "",
+        onChange: (v) => setCountOf(key, v),
+        min: 0,
+        max: Number(left),
+        over,
+        testId: `custom-shipment-form-broken-count-${line.productId}`,
+      }),
+      testId: `custom-shipment-form-broken-${line.productId}`,
+    });
+  });
+
+  // The reship's empty words: nothing to send back at all, else the thing to pick first.
+  const nothingBroken = reshipOptions.isSuccess && (returning ? !option : options.length === 0);
+  const goodsCard = (
+    <Card.Root data-testid={kind === "SAMPLE" ? "custom-shipment-form-sample" : "custom-shipment-form-reship"}>
+      <Card.Body>
+        <Stack gap="card">
+          {!phone && sourceSection}
+          {!phone && <Separator mx={bleed} />}
+
+          {kind === "SAMPLE" ? (
+            <>
+              {/* ON A PHONE THE TITLE AND ITS HINT TAKE THE WIDTH, PILIH PRODUK UNDER THEM. */}
+              <Flex gap="card" direction={phone ? "column" : "row"} align={phone ? "stretch" : "center"}>
+                <CardTitle title={t("customShipment.form.products")} hint={t("customShipment.form.productsHint")} />
+                {!phone && <Spacer />}
+                {lines.length > 0 && picker("custom-shipment-form-pick", phone)}
+              </Flex>
+              {lines.length === 0 ? (
+                <EmptyHint
+                  icon={Package}
+                  title={t("customShipment.form.noLines")}
+                  description={t(warehouseId === 0n ? "customShipment.form.warehouseFirst" : "customShipment.form.noLinesHint")}
+                  action={picker("custom-shipment-form-pick")}
+                  testId={warehouseId === 0n ? "custom-shipment-form-warehouse-first" : "custom-shipment-form-no-lines"}
+                />
+              ) : (
+                rows(sampleLines, "custom-shipment-form-lines")
+              )}
+            </>
+          ) : (
+            <>
+              <CardTitle title={t("customShipment.form.brokenGoods")} hint={reshipLines.length > 0 && t("customShipment.form.brokenGoodsHint")} />
+              {reshipLines.length > 0 ? (
+                rows(brokenLines, "custom-shipment-form-broken-lines")
+              ) : reshipOptions.isPending ? (
+                <Skeleton h="24" data-testid="custom-shipment-form-restock-loading" />
+              ) : (
+                <EmptyHint
+                  icon={Package}
+                  title={t("customShipment.form.noBroken")}
+                  description={t(
+                    nothingBroken
+                      ? returning
+                        ? "customShipment.form.returnNothing"
+                        : "customShipment.form.noRestock"
+                      : restockId > 0n
+                        ? "customShipment.form.supplierFirst"
+                        : "customShipment.form.restockFirst",
+                  )}
+                  testId={nothingBroken ? "custom-shipment-form-no-restock" : "custom-shipment-form-no-broken"}
+                />
+              )}
+            </>
+          )}
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
+
+  // ON A PHONE WHERE THE GOODS COME FROM IS ITS OWN CARD, as the transfer form's route — over the goods, which keep theirs.
+  const sourceCard = (
+    <Card.Root data-testid="custom-shipment-form-source-card">
+      <Card.Body>{sourceSection}</Card.Body>
+    </Card.Root>
+  );
+
+  // Two fields a row where the card is wide, one where it is narrow (the third column, a phone).
+  const pair = columns === "three" || phone ? 1 : 2;
+
+  // ── PENERIMA — free text, the label the warehouse writes. A return's comes from its supplier. ───────────────────────
+  const prefilledFrom = kind === "RESTOCK_RESHIP" && supplierChosen !== "" && restockId > 0n;
+  const recipientCard = (
+    <Card.Root data-testid="custom-shipment-form-recipient">
+      <Card.Body>
+        <Stack gap="card">
+          <CardTitle
+            title={t("customShipment.form.recipient")}
+            hint={
+              !prefilledFrom
+                ? t("customShipment.form.recipientHint")
+                : !chosenSupplier
+                  ? t("customShipment.form.prefilledNone")
+                  : chosenSupplier.contact && chosenSupplier.address
+                    ? t("customShipment.form.prefilled", { name: chosenSupplier.name })
+                    : t("customShipment.form.prefilledPartly", { name: chosenSupplier.name })
+            }
+            hintTestId={prefilledFrom ? "custom-shipment-form-prefilled" : undefined}
+          />
+          <SimpleGrid columns={pair} gap="card">
             <Field.Root required>
               <Field.Label>
                 {t("customShipment.form.name")}
@@ -607,11 +809,12 @@ export function CustomShipmentFormPage() {
               </Field.Label>
               <Input
                 value={recipient.name}
-                maxLength={200}
+                maxLength={MAX_NAME}
                 placeholder={t("customShipment.form.namePlaceholder")}
                 data-testid="custom-shipment-form-name"
                 onChange={(e) => setField("name")(e.target.value)}
               />
+              <CharCount value={recipient.name} max={MAX_NAME} testId="custom-shipment-form-name-limit" />
             </Field.Root>
             <Field.Root required>
               <Field.Label>
@@ -620,132 +823,233 @@ export function CustomShipmentFormPage() {
               </Field.Label>
               <Input
                 value={recipient.phone}
-                maxLength={50}
+                maxLength={MAX_PHONE}
                 placeholder={t("customShipment.form.phonePlaceholder")}
                 data-testid="custom-shipment-form-phone"
                 onChange={(e) => setField("phone")(e.target.value)}
               />
+              <CharCount value={recipient.phone} max={MAX_PHONE} testId="custom-shipment-form-phone-limit" />
             </Field.Root>
-            <Field.Root required gridColumn={{ md: "span 2" }}>
+            <Field.Root required gridColumn="1 / -1">
               <Field.Label>
                 {t("customShipment.form.address")}
                 <Field.RequiredIndicator />
               </Field.Label>
               <Textarea
                 value={recipient.address}
-                maxLength={500}
-                rows={2}
+                maxLength={MAX_ADDRESS}
+                rows={3}
+                autoresize
+                maxH="12rem"
                 placeholder={t("customShipment.form.addressPlaceholder")}
                 data-testid="custom-shipment-form-address"
                 onChange={(e) => setField("address")(e.target.value)}
               />
+              <CharCount value={recipient.address} max={MAX_ADDRESS} testId="custom-shipment-form-address-limit" />
             </Field.Root>
           </SimpleGrid>
-        </Card.Body>
-      </Card.Root>
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
 
-      {/* PENGIRIMAN — the courier, then who pays it. */}
-      <Card.Root data-testid="custom-shipment-form-shipping">
-        <Card.Header>
-          <Card.Title>{t("customShipment.form.shipping")}</Card.Title>
-        </Card.Header>
-        <Card.Body>
-          <Stack gap="card">
-            <Field.Root required maxW={{ md: "sm" }}>
+  // ── PENGIRIMAN — the courier, then who pays it; the team's account and cost only once it is the team. ───────────────
+  const shippingCard = (
+    <Card.Root data-testid="custom-shipment-form-shipping">
+      <Card.Body>
+        <Stack gap="card">
+          <CardTitle title={t("customShipment.form.shipping")} />
+          <SimpleGrid columns={pair} gap="card">
+            <Field.Root required>
               <Field.Label>
                 {t("customShipment.form.courier")}
                 <Field.RequiredIndicator />
               </Field.Label>
-              <ShipmentChannelSelect
-                value={courierId > 0n ? courierId : undefined}
-                onChange={setCourierId}
-                placeholder={t("customShipment.form.courierPlaceholder")}
-              />
+              <Box w="full">
+                <ShipmentChannelSelect
+                  value={courierId > 0n ? courierId : undefined}
+                  onChange={setCourierId}
+                  placeholder={t("customShipment.form.courierPlaceholder")}
+                  sheetTitle={t("customShipment.form.courier")}
+                />
+              </Box>
             </Field.Root>
-            <Field.Root required>
-              <Field.Label>
-                {t("customShipment.form.payer")}
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <RadioPills
-                value={payer}
-                onChange={setPayer}
-                ariaLabel={t("customShipment.form.payer")}
-                testId="custom-shipment-form-payer"
-                options={[
-                  { value: "WAREHOUSE", label: t("customShipment.payer.warehouse"), testId: "custom-shipment-form-payer-warehouse" },
-                  { value: "TEAM", label: t("customShipment.payer.team"), testId: "custom-shipment-form-payer-team" },
-                ]}
-              />
-              <Field.HelperText data-testid="custom-shipment-form-payer-hint">
-                {t(payer === "WAREHOUSE" ? "customShipment.form.warehousePaysHint" : "customShipment.form.teamPaysHint")}
-              </Field.HelperText>
-            </Field.Root>
-            {payer === "TEAM" && (
-              <SimpleGrid columns={{ base: 1, md: 2 }} gap="card" data-testid="custom-shipment-form-team-pays">
-                <Field.Root required>
-                  <Field.Label>
-                    {t("customShipment.form.account")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
+          </SimpleGrid>
+          <PayerField
+            value={payer}
+            onChange={setPayer}
+            noFreightMark={<NotImplemented list={CUSTOM_SHIPMENT_FORM_PENDING} id="noFreight" />}
+            testId="custom-shipment-form-payer"
+          />
+          {payer === "TEAM" && (
+            <SimpleGrid columns={pair} gap="card" data-testid="custom-shipment-form-team-pays">
+              <Field.Root required>
+                <Field.Label>
+                  {t("customShipment.form.account")}
+                  <Field.RequiredIndicator />
+                </Field.Label>
+                <Box w="full">
                   <FinancialAccountSelect
                     teamId={teamId}
                     value={accountId > 0n ? accountId : undefined}
                     onChange={setAccountId}
+                    sheetTitle={t("customShipment.form.account")}
                     testId="custom-shipment-form-account"
                   />
-                </Field.Root>
-                <Field.Root>
-                  <Field.Label>{t("customShipment.form.cost")}</Field.Label>
-                  <CurrencyInput value={cost} onChange={setCost} data-testid="custom-shipment-form-cost" />
-                  <Field.HelperText>{t("customShipment.form.costHint")}</Field.HelperText>
-                </Field.Root>
-              </SimpleGrid>
-            )}
+                </Box>
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>{t("customShipment.form.cost")}</Field.Label>
+                <CurrencyInput value={cost} onChange={setCost} data-testid="custom-shipment-form-cost" />
+                <Field.HelperText>{t("customShipment.form.costHint")}</Field.HelperText>
+              </Field.Root>
+            </SimpleGrid>
+          )}
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
+
+  // ── THE NOTE OVER BUAT PAKET — the warehouse's. A return has a second, its resolution's, in the same card: each then
+  // says whom it is for. ───────────────────────────────────────────────────────────────────────────────────────────────
+  const noteCard = (
+    <Card.Root>
+      <Card.Body>
+        <Stack gap="card">
+          <Heading size="sm">{t(returning ? "customShipment.form.notesTitle" : "customShipment.form.noteTitle")}</Heading>
+          <Field.Root>
+            {returning && <Field.Label>{t("customShipment.form.noteForWarehouse")}</Field.Label>}
+            <Textarea
+              value={note}
+              maxLength={MAX_NOTE}
+              rows={returning ? 3 : 6}
+              autoresize
+              maxH="24rem"
+              placeholder={t("customShipment.form.notePlaceholder")}
+              aria-label={t("customShipment.form.noteTitle")}
+              data-testid="custom-shipment-form-note"
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <Flex w="full" gap="card" justify="space-between" align="start">
+              <Field.HelperText>{t("customShipment.form.noteHint")}</Field.HelperText>
+              <CharCount value={note} max={MAX_NOTE} testId="custom-shipment-form-note-limit" />
+            </Flex>
+          </Field.Root>
+          {returning && (
+            <NoteField
+              label={t("customShipment.form.noteForResolution")}
+              value={resolutionNote}
+              onChange={setResolutionNote}
+              rows={3}
+              testId="custom-shipment-form-return-note"
+            />
+          )}
+        </Stack>
+      </Card.Body>
+    </Card.Root>
+  );
+
+  const saveBlock = (
+    <Stack gap="2">
+      <ReadyLine missing={missing} readyLabel={t("customShipment.form.ready")} testId="custom-shipment-form" />
+      <Button
+        colorPalette="brand"
+        // The big button at a phone's foot (a-phone-pages-main-act-is-the-big-button-at-the-foot).
+        size={phone ? "md" : undefined}
+        disabled={missing.length > 0}
+        loading={create.isPending}
+        data-testid="custom-shipment-form-submit"
+        onClick={() => void submit()}
+      >
+        <Icon as={Plus} boxSize="4" />
+        {t("customShipment.form.submit")}
+      </Button>
+    </Stack>
+  );
+
+  // THE SUMMARY, THE NOTE AND BUAT, STICKY beside the cards — capped at the window: the summary's line list gives way, the
+  // note and the button never do. One column on a phone: nothing sticks.
+  const saveColumn = (
+    <Stack
+      gap="section"
+      minW="0"
+      position={columns === "one" ? undefined : "sticky"}
+      top="page"
+      maxH={columns === "one" ? undefined : "calc(100dvh - var(--chakra-spacing-page) * 2)"}
+      css={{ "& > *:not([data-testid='custom-shipment-form-summary'])": { flexShrink: 0 } }}
+      data-testid="custom-shipment-form-save-column"
+    >
+      <GoodsSummary
+        lines={sending.map((l) => ({ key: `${l.restockItemId}-${l.productId}`, name: l.name || l.productCode, count: l.quantity }))}
+        hint={t(kind === "SAMPLE" ? "customShipment.form.sampleValueHint" : "customShipment.form.reshipValueHint")}
+        testId="custom-shipment-form-summary"
+        piecesTestId="custom-shipment-form-pieces"
+      />
+      {noteCard}
+      {!phone && saveBlock}
+    </Stack>
+  );
+
+  const words = (id: "subtitle" | "returnSubtitle") => t(`customShipment.form.${id}${phone ? "Short" : ""}`);
+
+  return (
+    // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared). It fills the canvas, as the transfer
+    // form does.
+    <Stack gap="section" animationStyle="enter" data-testid="custom-shipment-form">
+      <NotImplementedSummary list={CUSTOM_SHIPMENT_FORM_PENDING} />
+
+      {/* THE TOP ARROW AND THE TITLE ON ONE ROW, what the page does under them — one short line on a phone; a return names
+          its restock as a badge, as Kirim Ulang does. */}
+      <Stack gap="1.5">
+        <Flex align="center" gap="card">
+          <IconButton size="xs" variant="ghost" aria-label={t("customShipment.form.back")} data-testid="custom-shipment-form-back" onClick={back}>
+            <Icon as={ArrowLeft} boxSize="4" />
+          </IconButton>
+          <Heading size="md" data-testid="custom-shipment-form-title">
+            {returning ? t("customShipment.form.returnTitle") : t("customShipment.new")}
+          </Heading>
+        </Flex>
+        <Flex align="center" gap="2" minW="0">
+          {returning && (
+            <Badge size="md" variant="subtle" flexShrink={0}>
+              {t("customShipment.detail.restockRef", { id: returnFor.toString() })}
+            </Badge>
+          )}
+          <Text fontSize="sm" color="fg.muted" truncate={phone} minW="0" data-testid="custom-shipment-form-subtitle">
+            {words(returning ? "returnSubtitle" : "subtitle")}
+          </Text>
+        </Flex>
+      </Stack>
+
+      {columns === "three" ? (
+        <Grid templateColumns="minmax(0, 2fr) minmax(0, 1fr) 22rem" gap="section" alignItems="start" data-testid="custom-shipment-form-columns" data-columns="3">
+          {goodsCard}
+          <Stack gap="section" minW="0">
+            {recipientCard}
+            {shippingCard}
           </Stack>
-        </Card.Body>
-      </Card.Root>
-
-      <Field.Root>
-        <Field.Label>{t("customShipment.form.note")}</Field.Label>
-        <Textarea
-          value={note}
-          maxLength={1000}
-          rows={2}
-          placeholder={t("customShipment.form.notePlaceholder")}
-          data-testid="custom-shipment-form-note"
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </Field.Root>
-
-      <Card.Root data-testid="custom-shipment-form-summary">
-        <Card.Body>
-          <Flex gap="card" align="center" wrap="wrap">
-            <Stack gap="0">
-              <Text fontWeight="bold" data-testid="custom-shipment-form-pieces">
-                {t("customShipment.table.itemsSummary", { count: sending.length, pieces: pieces.toString() })}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                {t(kind === "SAMPLE" ? "customShipment.form.sampleValueHint" : "customShipment.form.reshipValueHint")}
-              </Text>
-            </Stack>
-            <Spacer />
-            <Stack gap="1" align={{ base: "stretch", sm: "end" }}>
-              <ReadyLine missing={missing} readyLabel={t("customShipment.form.ready")} testId="custom-shipment-form" />
-              <Button
-                colorPalette="brand"
-                disabled={missing.length > 0}
-                loading={create.isPending}
-                data-testid="custom-shipment-form-submit"
-                onClick={submit}
-              >
-                <Icon as={Plus} boxSize="4" />
-                {t("customShipment.form.submit")}
-              </Button>
-            </Stack>
-          </Flex>
-        </Card.Body>
-      </Card.Root>
+          {saveColumn}
+        </Grid>
+      ) : columns === "two" ? (
+        <Grid templateColumns="minmax(0, 1fr) 22rem" gap="section" alignItems="start" data-testid="custom-shipment-form-columns" data-columns="2">
+          <Stack gap="section" minW="0">
+            {goodsCard}
+            {recipientCard}
+            {shippingCard}
+          </Stack>
+          {saveColumn}
+        </Grid>
+      ) : (
+        <Stack gap="section" data-testid="custom-shipment-form-columns" data-columns="1">
+          {phone && sourceCard}
+          {goodsCard}
+          {recipientCard}
+          {shippingCard}
+          {saveColumn}
+          {/* BUAT PAKET AND WHAT IT WAITS FOR, AT THE SCREEN'S FOOT on a phone, the tab bar giving way (PhoneFoot). */}
+          {phone && <PhoneFoot testId="custom-shipment-form-foot">{saveBlock}</PhoneFoot>}
+        </Stack>
+      )}
     </Stack>
   );
 }

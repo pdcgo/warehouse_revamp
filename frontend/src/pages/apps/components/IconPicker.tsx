@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { APP_LIMITS, iconRefusal } from "../limits";
 import { AppIcon } from "./AppIcon";
-import { formatFileSize } from "./fileSize";
+import { formatFileSize } from "../../../lib/fileSize";
 
 // THE ICON PICKER in Tambah / Ubah Aplikasi (apps-get-a-detail-page-an-icon-and-a-markdown-guide, *the icon*: *"optional;
 // Root adds, replaces or removes it in Tambah / Ubah aplikasi; a square PNG, JPG or WebP up to 1 MB"*).

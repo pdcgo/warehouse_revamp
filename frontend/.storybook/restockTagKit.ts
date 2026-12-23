@@ -4,6 +4,7 @@
 import { RestockProblemType } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { restockFixtures } from "./restockFixtures";
 import { resetRestockStub } from "./restockStub";
+import { testsAt } from "./testViewport";
 
 export { TAG, restockTagScenario } from "./restockTagScenario";
 
@@ -34,5 +35,5 @@ export function secondProblemRestock(): () => void {
 export const TAG_VIEWPORTS = {
   phone390: { name: "Phone 390", styles: { width: "390px", height: "844px" }, type: "mobile" },
 };
-export const DESKTOP = { viewport: { value: "desktop1440" } };
+export const DESKTOP = testsAt("desktop1440");
 export const PHONE = { viewport: { value: "phone390" } };

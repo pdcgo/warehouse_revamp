@@ -45,7 +45,7 @@ export const TheWarehouseLeadsTheForm: Story = {
     const top = (el: HTMLElement) => el.getBoundingClientRect().top;
 
     const band = canvas.getByTestId("order-warehouse-band");
-    const firstCard = canvas.getByTestId("order-create-receipt-preview");
+    const firstCard = canvas.getByTestId("order-create-receipt-card");
 
     await expect(top(band)).toBeLessThan(top(firstCard));
 

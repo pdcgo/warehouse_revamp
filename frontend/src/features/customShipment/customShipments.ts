@@ -37,11 +37,15 @@
 //     A reship's units a note named are not offered again once that reship is cancelled — ReshipLine's `not_found`
 //     (missing-reship-units-are-not-offered-again).
 
+import type { LucideIcon } from "lucide-react";
+import { Ban, ClipboardCheck, ClipboardList, List, Truck } from "lucide-react";
+
 import type { CustomShipmentTag } from "./tags/customShipmentTags";
 
 export type CustomShipmentKind = "SAMPLE" | "RESTOCK_RESHIP";
 export type CustomShipmentStatus = "REQUESTED" | "PICKED" | "HANDED_OVER" | "CANCELLED";
-export type CustomShipmentPayer = "TEAM" | "WAREHOUSE";
+/** NONE — *Tanpa ongkir*: nobody here pays a courier (the receiver does). */
+export type CustomShipmentPayer = "NONE" | "TEAM" | "WAREHOUSE";
 
 export interface CustomShipmentRecipient {
   name: string;
@@ -216,6 +220,15 @@ export const STATUS_TABS: { value: "all" | Lowercase<CustomShipmentStatus>; stat
   { value: "cancelled", status: "CANCELLED", labelKey: "customShipment.status.cancelled" },
 ];
 
+/** Each tab's icon — a phone's status pills draw it before the name, a statistics card at its corner. */
+export const STATUS_TAB_ICON: Record<(typeof STATUS_TABS)[number]["value"], LucideIcon> = {
+  all: List,
+  requested: ClipboardList,
+  picked: ClipboardCheck,
+  handed_over: Truck,
+  cancelled: Ban,
+};
+
 export const statusTab = (value: string) => STATUS_TABS.find((tab) => tab.value === value) ?? STATUS_TABS[0]!;
 
 export const KIND_KEYS: Record<CustomShipmentKind, string> = {
@@ -233,18 +246,18 @@ export const STATUS_KEYS: Record<CustomShipmentStatus, string> = {
 // WHAT THE SELLING TEAM MAY DO, BY STATUS — the one matrix the list's ⋯ and the detail's header read (the transfer's
 // SellingTransferActions shape):
 //
-//   requested → Ubah Ongkir (Kami bayar only) · Batalkan     nobody has touched the goods yet
-//   picked    → Ubah Ongkir (Kami bayar only)                the goods are in the basket — no cancel from here on, as an
-//                                                            order (no-cancel-after-the-warehouse-confirms) and a transfer
-//                                                            (cancel-before-processed-lost-only-in-transit)
-//   handed over · cancelled → nothing                        the cost is final at the handover
+//   requested → Ubah Ongkir · Batalkan     nobody has touched the goods yet
+//   picked    → Ubah Ongkir                the goods are in the basket — no cancel from here on, as an order
+//                                          (no-cancel-after-the-warehouse-confirms) and a transfer
+//                                          (cancel-before-processed-lost-only-in-transit)
+//   handed over · cancelled → nothing      the cost, and who pays it, are final at the handover
 export type SellingAction = "editCost" | "cancel";
 
-export function sellingActions(shipment: Pick<CustomShipment, "status" | "payer">): SellingAction[] {
+export function sellingActions(shipment: Pick<CustomShipment, "status">): SellingAction[] {
   const actions: SellingAction[] = [];
   const open = shipment.status === "REQUESTED" || shipment.status === "PICKED";
 
-  if (open && shipment.payer === "TEAM") actions.push("editCost");
+  if (open) actions.push("editCost");
   if (shipment.status === "REQUESTED") actions.push("cancel");
 
   return actions;

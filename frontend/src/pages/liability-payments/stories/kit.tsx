@@ -23,6 +23,7 @@ import { Sidebar } from "../../../layouts/desktop/Sidebar";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityPaymentsPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // KEWAJIBAN ▸ PEMBAYARAN'S STORIES — what the page's story files share (stories-are-grouped-by-the-part-of-the-screen):
 // the routes (the bare page, or inside the app's desktop frame with the real sidebar, Pembayaran lit), who reads, the
@@ -379,14 +380,14 @@ export const PAGE_META = {
     dataRouter: true,
     layout: "fullscreen",
   },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: asMelatiOwner,
 } as const;
 
 /** The rows' meta — the bare page, Gudang Pusat's Owner reading OTHER_PAIRS. */
 export const ROWS_META = {
   parameters: { signedIn: true, dataRouter: true },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: asRowsReader,
 } as const;
 

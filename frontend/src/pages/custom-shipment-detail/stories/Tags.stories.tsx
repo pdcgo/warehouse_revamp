@@ -78,12 +78,12 @@ const chipIds = (canvasElement: HTMLElement) =>
 const detailReads = () => customShipmentScenario.calls.filter((c) => c.rpc === "CustomShipmentDetail").length;
 
 /**
- * THE BOX — in the parcel card, the card's full width, right before Catatan; 801's three custom tags by name, each with
+ * THE BOX — a section of its own beside the goods, under Paket; 801's three custom tags by name, each with
  * its × (the warehouse's *Bungkus Ulang* too — a parcel's tags are one set); the line says both sides see the same tags.
  * No *Kelola tag*: rename and delete are the admins'.
  */
 export const TheTagsBox: Story = {
-  name: "Selling — the box, in the parcel card before Catatan",
+  name: "Selling — the box, a section of its own",
   play: async ({ canvasElement }) => {
     const { canvas, section } = await box(canvasElement);
     await expect(chipIds(canvasElement)).toEqual([
@@ -99,8 +99,7 @@ export const TheTagsBox: Story = {
     await expect(section.getByTestId("custom-shipment-tag-add")).toBeInTheDocument();
 
     const field = canvas.getByTestId("custom-shipment-detail-tags");
-    await expect(canvas.getByTestId("custom-shipment-parcel-card")).toContainElement(field);
-    await expect(field.nextElementSibling).toBe(canvas.getByTestId("custom-shipment-detail-note").parentElement);
+    await expect(field.previousElementSibling).toBe(canvas.getByTestId("custom-shipment-detail-delivery"));
   },
 };
 
@@ -382,16 +381,16 @@ export const AMonitorOnlyReads: Story = {
   },
 };
 
-/** ON A PHONE — the box in the parcel card, its add box the full width; nothing runs off the screen. */
+/** ON A PHONE — the Tag tab: the chips in a card, *Tambah Tag* at the foot of the screen; nothing runs off it. */
 export const OnAPhone: Story = {
-  name: "Phone — the box in the parcel card",
+  name: "Phone — the Tag tab",
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    const { canvas, section } = await box(canvasElement);
     await expect(window.innerWidth).toBe(390);
-    await expect(section.getByTestId(`custom-shipment-tag-${TAG.fragile}`)).toBeVisible();
-    const add = section.getByTestId("custom-shipment-tag-add");
-    await expect(Math.abs(add.getBoundingClientRect().width - canvas.getByTestId("custom-shipment-detail-tags").getBoundingClientRect().width)).toBeLessThan(2);
+    await userEvent.click(await within(canvasElement).findByTestId("custom-shipment-detail-tab-tags", {}, { timeout: 4000 }));
+    const { section } = await box(canvasElement);
+    await waitFor(() => expect(section.getByTestId(`custom-shipment-tag-${TAG.fragile}`)).toBeVisible());
+    await expect(section.getByRole("button", { name: "Add Tag" })).toBeVisible();
     await fitsTheScreen(canvasElement);
   },
 };

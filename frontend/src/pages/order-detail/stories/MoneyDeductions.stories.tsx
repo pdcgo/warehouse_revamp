@@ -16,6 +16,7 @@ import { formatRupiah } from "../../../lib/money";
 import { ORDER_C_BUYER_PAID, shortNoBreakdown, withDeductions } from "../../order-settlement/fixtures";
 import { netReceived, type OrderSettlement, type SourceType } from "../../order-settlement/model";
 import { FULL, ORDER_DETAIL_META, SELLER, WAREHOUSE } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE ORDER PAGE'S MONEY WHEN THE ORDER CARRIES THE MARKETPLACE'S BREAKDOWN (#498 —
 // harga-jual-is-the-subtotal-when-the-order-has-its-deductions). Harga jual is Shopee's *Subtotal Pesanan*
@@ -35,7 +36,7 @@ import { FULL, ORDER_DETAIL_META, SELLER, WAREHOUSE } from "./kit";
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options) as string;
 const norm = (s: string) => s.replace(/\s/g, " ");
 
-const DESKTOP = { locale: "id", viewport: { value: "desktop1440" } };
+const DESKTOP = { locale: "id", ...testsAt("desktop1440") };
 const PHONE = { locale: "id", viewport: { value: "phone390" } };
 
 /** Order C's two lines and fee — total beli 60.000, the worked example's. */

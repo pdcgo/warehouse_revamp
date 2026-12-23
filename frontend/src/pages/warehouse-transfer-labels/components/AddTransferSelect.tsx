@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { AddLabelSourceSelect } from "../../../features/labels/AddLabelSourceSelect";
+import type { SourceId } from "../../../features/labels/labelSet";
 import { useLabelableTransfers } from "../../../features/warehouseTransfer/queries";
 import { useDebounced } from "../../../lib/useDebounced";
 
@@ -16,8 +17,8 @@ export function AddTransferSelect({
 }: {
   warehouseId: bigint | undefined;
   /** The transfers already on the page. */
-  taken: bigint[];
-  onAdd: (id: bigint) => void;
+  taken: SourceId[];
+  onAdd: (id: SourceId) => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation();

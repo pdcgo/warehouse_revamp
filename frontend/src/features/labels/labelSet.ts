@@ -15,6 +15,12 @@ export interface RunLabel extends PrintLabel {
 }
 
 /**
+ * WHICH TRANSACTION — its number, as the address carries it (`?ids=503,502`). Another kind on the same print has a prefix
+ * (a supplier's reshipping among the restocks, `in-902`), so two with the same number stay two.
+ */
+export type SourceId = string;
+
+/**
  * ONE TRANSACTION'S LABELS.
  *
  *   loading       not in yet
@@ -23,7 +29,7 @@ export interface RunLabel extends PrintLabel {
  *   ready         Diterima — one per placement; Tiba — its own lines, one per product, no placement
  */
 export interface LabelSet {
-  id: bigint;
+  id: SourceId;
   state: "loading" | "error" | "notPrintable" | "ready";
   error: unknown;
   /** Signed for and not counted yet. */
@@ -35,6 +41,8 @@ export interface LabelSet {
 
 /** How one transaction is named beside its number — its status badge, and the parcel it came in. */
 export interface LabelSource {
+  /** Its number as it is drawn; `#<id>` when left out. */
+  number?: ReactNode;
   status: ReactNode;
   receipt: string;
 }
@@ -50,9 +58,9 @@ export interface LabelWords {
   /** The only one on the page has no labels yet; and the button to its own page. */
   notPrintable: { title: (id: string) => string; text: string; open: string };
   /** Said once for a Tiba one: no placement, and where the counts come from. */
-  arrivedNote: string;
+  arrivedNote: (id: SourceId) => string;
   /** How many of a line a Tiba one's label stands for. */
-  expected: (count: number) => string;
+  expected: (count: number, id: SourceId) => string;
   /** The card naming every transaction on the print. */
   list: { title: string; remove: (id: string) => string; jump: (id: string) => string; full: string };
 }

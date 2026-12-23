@@ -16,8 +16,8 @@ import { userEvent } from "../../../lib/userEventStory";
 // RESTOK MASUK · INBOUND RESHIPPING PARCELS (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A
 // supplier's reshipping is an INBOUND custom shipment the warehouse sees in its incoming list like a restock on its way
 // (a-suppliers-reshipping-comes-in-as-a-custom-shipment, 🔄 *"A"*) — asked for with `direction` INBOUND (a warehouse's
-// custom-shipment queue stays what it ships): a row per parcel in the tab of its step, marked *Reshipping from supplier*,
-// naming the restock it settles; *Tandai Tiba* (the door charge noted) and *Terima* (the count: what is in the box,
+// custom-shipment queue stays what it ships): a row per parcel in the tab of its step, its number marked with the kind's icon,
+// naming the restock it settles, ticked and printed with the restocks; *Tandai Tiba* (the door charge noted) and *Terima* (the count: what is in the box,
 // broken among it, the good units' rack; the charge final) on the row. No seller price anywhere — the server answers none.
 //
 // The seed: #901 (503's, on its way, 2 Beras by JNE) and #902 (504's, at the door, 15 Gula, Rp 8.000 noted at Tiba).
@@ -26,7 +26,7 @@ const Incoming = warehouseAt("/inventories/restock");
 const OnItsWay = warehouseAt("/inventories/restock?status=ongoing");
 
 const meta = {
-  title: "Pages/Warehouse/Inventories/Restock/List/Inbound",
+  title: "Pages/Warehouse/Inventories/Restock/List/Reshipping",
   component: Incoming,
   ...WAREHOUSE_META,
   globals: DESKTOP,
@@ -57,8 +57,9 @@ export const InTheIncomingList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     const row901 = within(canvas.getByTestId("inbound-row-901"));
-    await expect(row901.getByTestId("custom-shipment-kind-reshipping")).toHaveTextContent("Reshipping from supplier");
-    await waitFor(() => expect(row901.getByTestId("inbound-for-901")).toHaveTextContent("for restock #503 · Toko Melati"));
+    await expect(row901.getByTestId("inbound-number-901")).toHaveTextContent("#901");
+    await expect(row901.getByTestId("inbound-number-901")).toHaveAccessibleName("Reshipping 901");
+    await waitFor(() => expect(row901.getByTestId("inbound-for-901")).toHaveTextContent("Restock #503 · Toko Melati"));
     await expect(row901.getByTestId("inbound-status-on_the_way")).toBeVisible();
     await expect(row901.getByTestId("inbound-action-sign-901")).toHaveTextContent("Set Arrived");
     await expect(within(canvas.getByTestId("inbound-row-902")).getByTestId("inbound-action-receive-902")).toHaveTextContent("Count In");
@@ -90,9 +91,9 @@ export const SignForItWithACharge: Story = {
     const canvas = await listed(canvasElement);
     await userEvent.click(canvas.getByTestId("inbound-action-sign-901"));
     const dialog = within(await heard(screen.findByRole("alertdialog", {}, { timeout: 3000 })));
-    await userEvent.click(dialog.getByTestId("inbound-sign-courier-asked-yes"));
-    await typeInto(dialog.getByTestId("inbound-sign-courier-charge"), "5000");
-    await typeInto(dialog.getByTestId("inbound-sign-courier-note"), "COD diminta kurir");
+    await userEvent.click(dialog.getByTestId("sign-courier-asked-yes"));
+    await typeInto(await dialog.findByTestId("sign-courier-charge"), "5000");
+    await typeInto(dialog.getByTestId("sign-courier-note"), "COD diminta kurir");
     await userEvent.click(dialog.getByTestId("confirm-action"));
 
     await waitFor(() => expect(within(canvas.getByTestId("inbound-row-901")).getByTestId("inbound-status-arrived")).toBeVisible());
@@ -116,9 +117,9 @@ export const SetArrivedWithAChargeAndNoNote: Story = {
     await expect(box).toHaveTextContent("Set Arrived — Reshipping #901");
     await expect(dialog.getByTestId("confirm-action")).toHaveTextContent("Set Arrived");
 
-    await userEvent.click(dialog.getByTestId("inbound-sign-courier-asked-yes"));
+    await userEvent.click(dialog.getByTestId("sign-courier-asked-yes"));
     await expect(await dialog.findByTestId("confirm-action")).toBeDisabled();
-    await typeInto(dialog.getByTestId("inbound-sign-courier-charge"), "5000");
+    await typeInto(await dialog.findByTestId("sign-courier-charge"), "5000");
     await waitFor(() => expect(dialog.getByTestId("confirm-action")).toBeEnabled());
     await userEvent.click(dialog.getByTestId("confirm-action"));
 
@@ -183,13 +184,17 @@ export const AShortCountReopensTheRestock: Story = {
   },
 };
 
-/** ON A PHONE — each parcel a block, its act at its foot; nothing runs off. */
+/** ON A PHONE — each parcel a restock's card: a tap picks it, a hold opens it, and its acts are on its page; nothing runs off. */
 export const OnAPhone: Story = {
   name: "Phone — the parcels as blocks",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
-    await expect(canvas.getByTestId("inbound-action-sign-901")).toBeVisible();
+    const card = canvas.getByTestId("inbound-row-902");
+    await expect(canvas.queryByTestId("inbound-action-receive-902")).toBeNull();
+    await userEvent.click(card);
+    await waitFor(() => expect(card).toHaveAttribute("data-picked", "true"));
+    await expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^1 selected$/);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
@@ -222,5 +227,29 @@ export const AnOldParcelGivesItsClockOnHover: Story = {
     const recent = canvas.getByTestId("inbound-created-902");
     await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
     await expect(recent).not.toHaveAttribute("title");
+  },
+};
+
+/** TICKED AND PRINTED WITH THE RESTOCKS — #902 at the door has labels, #901 on its way has none yet; one run for both. */
+export const PrintedWithTheRestocks: Story = {
+  name: "Tick and print — with a restock",
+  play: async ({ canvasElement }) => {
+    const canvas = await listed(canvasElement);
+    const box = (id: string) => canvas.getByTestId(`restock-pick-${id}`).querySelector("input")!;
+    await expect(box("in-902")).toBeEnabled();
+    await expect(box("in-901")).toBeDisabled();
+
+    await userEvent.click(box("502"));
+    await userEvent.click(box("in-902"));
+    await waitFor(() => expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^2 selected$/));
+    await userEvent.click(canvas.getByTestId("restock-print-picked"));
+
+    // The page of labels holds both; only the reshipping is read by itself, and the page says so.
+    await waitFor(() => expect(canvas.getByTestId("labels-group-in-902")).toBeVisible(), { timeout: 4000 });
+    await expect(canvas.getByTestId("labels-group-502")).toBeVisible();
+    await expect(canvas.getByTestId("labels-restock-in-902")).toHaveTextContent("#902");
+    await expect(canvas.getByTestId("labels-restock-in-902-count")).toHaveTextContent("15 labels");
+    await expect(within(canvas.getByTestId("labels-group-in-902")).getByTestId("labels-arrived-note")).toBeVisible();
+    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
   },
 };

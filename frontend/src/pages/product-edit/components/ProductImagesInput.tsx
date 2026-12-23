@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, FileUpload, Icon, IconButton, Image, SimpleGrid, Spinner, Stack, Text } from "@chakra-ui/react";
-import { ImagePlus, Plus, Star, X } from "lucide-react";
+import { Badge, Box, Button, FileUpload, Flex, Icon, IconButton, Image, SimpleGrid, Spinner, Stack, Text } from "@chakra-ui/react";
+import { ImagePlus, Plus, Star, TriangleAlert, X } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import { DocumentResourceType } from "../../../gen/warehouse/document/v1/document_pb";
 import { useDocumentUpload } from "../../../features/documents/useDocumentUpload";
@@ -70,7 +70,12 @@ async function fileFromUrl(url: string): Promise<File | "blocked" | "not-image">
 //   ┌──────────────────────┐
 //   │ Sampul             ✕ │   the cover — the first image, always the big box
 //   └──────────────────────┘
-//   [ ★ ✕ ] [ ★ ✕ ] [ + ] [ + ]   the rest; ★ makes one the cover, + picks a file
+//   [ ★ ✕ ] [ ★ ✕ ] [ +   ] [ +   ]   the rest; ★ makes one the cover, + picks a file
+//                   [ 4/5 ] [ 5/5 ]   an empty one says which of the five it is
+//
+// IT MOVES A LITTLE (owner, 2026-12-23): an empty box answers the pointer as the drop box does — its icon lifts into the
+// main tone — and gives under a press; with a file dragged over the gallery every empty box's icon lifts at once; a
+// picture settles into its box as it lands. No new timing: the app's own two beats (motion-is-small-quick-and-shared).
 //
 // FILES ARE DROPPED ANYWHERE ON THE GALLERY, several at once, and fill the empty boxes in order; clicking an empty box
 // picks them instead. A PICTURE FROM A WEB PAGE drops too, and an image copied anywhere PASTES with Ctrl+V (owner: *"di
@@ -81,10 +86,24 @@ async function fileFromUrl(url: string): Promise<File | "blocked" | "not-image">
 // `value` (the uploaded URLs) is our single source of truth for how many images exist. Chakra's
 // FileUpload keeps its OWN cumulative list of picked File objects, which would drift from `value`
 // (it accumulates across picks and is not touched by our Remove) — so we REMOUNT it after every
-// commit (a bumped `pickerKey`) to reset that internal list, and cap `maxFiles` to the remaining
-// room. That way each pick's `acceptedFiles` is exactly the newly-chosen files, never a stale sum.
+// commit (a bumped `pickerKey`) to reset that internal list. That way each pick's `acceptedFiles` is exactly the
+// newly-chosen files, never a stale sum. `maxFiles` is NOT capped to the remaining room: past its cap the picker refuses
+// the whole drop without a word, where `onFiles` keeps the first ones that fit and says so.
 // How the gallery looks while something is dragged over it — a file, or a web page's picture.
-const DRAGGING = { bg: "brand.subtle", outline: "2px dashed", outlineColor: "brand.solid", outlineOffset: "4px" } as const;
+const LIFTED = { color: "brand.fg", translate: "0 -2px" } as const;
+const DRAGGING = {
+  bg: "brand.subtle",
+  outline: "2px dashed",
+  outlineColor: "brand.solid",
+  outlineOffset: "4px",
+  "& [data-drop-icon]": LIFTED,
+} as const;
+// An empty box's icon, moving with the box it is in.
+const DROP_ICON = { transitionProperty: "color, translate", transitionDuration: "hover", "data-drop-icon": "" } as const;
+// The server's ceiling on one picture (docstore.go DefaultMaxSizeBytes), checked before any upload.
+const MAX_IMAGE_MB = 15;
+// More than any one drop — see `maxFiles` above.
+const ANY_NUMBER = 1000;
 
 export function ProductImagesInput({
   teamId,
@@ -111,6 +130,8 @@ export function ProductImagesInput({
   // A picture dragged from a web page over the gallery — the dropzone lights only for FILES, so this lights it for a
   // page's picture too.
   const [webDrag, setWebDrag] = useState(false);
+  // A picture refused before it was sent — too large, or not a picture — said under the gallery until the next one.
+  const [refused, setRefused] = useState("");
 
   // commit updates the images AND resets the picker so its internal file list can't accumulate.
   function commit(next: ProductImageValue[]) {
@@ -142,16 +163,20 @@ export function ProductImagesInput({
       return;
     }
 
-    // Only take as many as there is room for; ignore the rest with a nudge. (The picker's maxFiles
-    // already caps a single pick to the remaining room; this is the belt-and-suspenders cap.)
+    const small = files.filter((file) => file.size <= MAX_IMAGE_MB * 1024 * 1024);
+    setRefused(small.length < files.length ? t("orders.receiptTooLarge", { max: MAX_IMAGE_MB }) : "");
+
+    // Only take as many as there is room for; ignore the rest with a nudge.
     const room = max - value.length;
-    const take = files.slice(0, room);
+    const take = small.slice(0, room);
 
     if (take.length === 0) {
+      // Nothing to send — the picker still forgets the file, so the same one picked again is refused again.
+      setPickerKey((k) => k + 1);
       return;
     }
 
-    if (files.length > room) {
+    if (small.length > room) {
       toaster.create({
         type: "info",
         title: t("products.toast.tooManyImages", { max }),
@@ -222,6 +247,7 @@ export function ProductImagesInput({
   }, []);
 
   function removeAt(index: number) {
+    setRefused("");
     commit(value.filter((_, i) => i !== index));
   }
 
@@ -243,6 +269,11 @@ export function ProductImagesInput({
           borderWidth="1px"
           borderRadius="l2"
           overflow="hidden"
+          bg="bg.muted"
+          // It settles into its box as it lands — and the two that trade places by ★.
+          animationName="scale-in, fade-in"
+          animationDuration="enter"
+          animationTimingFunction="ease-out"
           data-slot={cover ? "cover" : "small"}
         >
           <Image
@@ -301,12 +332,15 @@ export function ProductImagesInput({
           borderStyle="dashed"
           borderRadius="l2"
           display="flex"
+          flexDirection="column"
+          gap="1"
           alignItems="center"
           justifyContent="center"
           data-slot={cover ? "cover" : "small"}
           data-testid={`product-image-uploading-${index}`}
         >
           <Spinner size={cover ? "md" : "sm"} colorPalette="brand" />
+          {!cover && <Position n={index + 1} max={max} />}
         </Box>
       );
     }
@@ -325,8 +359,13 @@ export function ProductImagesInput({
           borderRadius="l2"
           color="fg.muted"
           flexDirection="column"
-          gap="2"
+          gap={cover ? "2" : "1"}
           whiteSpace="normal"
+          transitionProperty="background-color, border-color, scale"
+          transitionDuration="hover"
+          _hover={{ bg: "bg.subtle", borderColor: "border.fieldHover" }}
+          _active={{ scale: "0.98" }}
+          css={{ "&:hover:not(:disabled) [data-drop-icon]": LIFTED }}
           disabled={busy}
           aria-label={t("products.addImages")}
           data-slot={cover ? "cover" : "small"}
@@ -334,13 +373,16 @@ export function ProductImagesInput({
         >
           {cover ? (
             <>
-              <Icon as={ImagePlus} boxSize="8" />
+              <Icon as={ImagePlus} boxSize="8" {...DROP_ICON} />
               <Text textStyle="sm" maxW="15rem" textAlign="center">
                 {t("products.imageDrop")}
               </Text>
             </>
           ) : (
-            <Icon as={Plus} boxSize="5" />
+            <>
+              <Icon as={Plus} boxSize="5" {...DROP_ICON} />
+              <Position n={index + 1} max={max} />
+            </>
           )}
         </Button>
       </FileUpload.Trigger>
@@ -356,12 +398,15 @@ export function ProductImagesInput({
         key={pickerKey}
         w="full"
         accept="image/*"
-        maxFiles={Math.max(1, max - value.length)}
+        maxFiles={ANY_NUMBER}
         disabled={busy || full}
         onFileChange={(details) => {
           if (details.acceptedFiles.length > 0) {
             void onFiles(details.acceptedFiles);
           }
+        }}
+        onFileReject={({ files }) => {
+          if (files.some((file) => file.errors.includes("FILE_INVALID_TYPE"))) setRefused(t("products.imageWrongType"));
         }}
       >
         <FileUpload.HiddenInput />
@@ -414,9 +459,25 @@ export function ProductImagesInput({
         </FileUpload.Dropzone>
       </FileUpload.Root>
 
+      {refused && (
+        <Flex align="center" gap="1.5" color="fg.error" fontSize="xs" data-testid="product-images-refused">
+          <Icon as={TriangleAlert} boxSize="3.5" />
+          {refused}
+        </Flex>
+      )}
+
       <Text color="fg.muted" fontSize="xs" data-testid="product-images-help">
         {t("products.imagesHelp", { used: value.length, max })}
       </Text>
     </Stack>
+  );
+}
+
+/** Which of the gallery's boxes an empty small one is — *3/5*. */
+function Position({ n, max }: { n: number; max: number }) {
+  return (
+    <Text as="span" fontSize="xs" fontWeight="normal" color="fg.muted" fontVariantNumeric="tabular-nums">
+      {n}/{max}
+    </Text>
   );
 }

@@ -36,7 +36,7 @@ const rowIds = (canvasElement: HTMLElement) =>
  * FIRST chip — the admins' *Audit Gudang*, locked — and a `+2` naming the rest on hover, on one line (#223).
  */
 export const ChipsOnTheInboundRows: Story = {
-  name: "Chips on the inbound rows",
+  name: "Chips on the reshipping rows",
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

@@ -55,7 +55,7 @@ export const EditResiSendsOnlyTheNumber: Story = {
     const dialog = await screen.findByTestId("edit-receipt-dialog");
     const code = await within(dialog).findByTestId("edit-receipt-code");
     await expect(code).toHaveValue(FULL.receiptCode);
-    await expect(within(dialog).getByTestId("order-receipt-attached")).toHaveTextContent(FULL.receipt!.filename);
+    await expect(within(dialog).getByTestId("edit-receipt-file-name")).toHaveTextContent(FULL.receipt!.filename);
     // Nothing changed yet, so there is nothing to save.
     await expect(within(dialog).getByTestId("edit-receipt-save")).toBeDisabled();
 

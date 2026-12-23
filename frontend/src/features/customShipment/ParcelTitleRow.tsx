@@ -3,17 +3,18 @@ import { useTranslation } from "react-i18next";
 import { Flex, HStack, Heading, Icon, IconButton, Stack } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
 
-import type { CustomShipment } from "../../../features/customShipment/customShipments";
+import type { CustomShipment } from "./customShipments";
 
-// THE PARCEL PAGE'S TITLE ROW — the transfer page's shape, led by the parcel's number; its resi under it, to copy:
+// A PARCEL PAGE'S TITLE ROW — the transfer page's shape, led by the parcel's number:
 //
 //   ←  Paket #801   [Diminta] [Sampel]                                  [Ambil] [Barang Tidak Ketemu]
-//      Resi JNE7788990011 ⧉
 //
-// Drawn twice: as the page's title, and as the sticky bar once that title has scrolled behind it.
+// Both parcel pages' — the warehouse's and the selling team's, each passing its own acts. Drawn twice: as the page's title, and as the sticky bar once that title has scrolled behind it.
 export function ParcelTitleRow({
   stuck,
   shipment,
+  title,
+  prefix = "custom-shipment",
   onBack,
   titleRef,
   badges,
@@ -21,7 +22,11 @@ export function ParcelTitleRow({
   badgesUnder = false,
 }: {
   stuck: boolean;
-  shipment: CustomShipment;
+  shipment: Pick<CustomShipment, "id">;
+  /** What the page calls the record — *Paket #801* when left out. */
+  title?: string;
+  /** The test ids' prefix. */
+  prefix?: string;
   onBack: () => void;
   titleRef?: RefObject<HTMLDivElement>;
   badges: ReactNode;
@@ -41,7 +46,7 @@ export function ParcelTitleRow({
         flexShrink={0}
         aria-label={back}
         title={back}
-        data-testid={stuck ? "custom-shipment-sticky-back" : "custom-shipment-back"}
+        data-testid={stuck ? `${prefix}-sticky-back` : `${prefix}-back`}
         onClick={onBack}
       >
         <Icon as={ArrowLeft} boxSize="4" />
@@ -49,12 +54,11 @@ export function ParcelTitleRow({
 
       <Stack gap={stuck ? "0" : "1"} minW="0" flex="1">
         <HStack gap="2" minW="0" wrap={stuck ? "nowrap" : "wrap"}>
-          <Heading size={stuck ? "md" : "lg"} minW="0" truncate data-testid={id("custom-shipment-title")}>
-            {t("customShipment.detail.title", { id: shipment.id.toString() })}
+          <Heading size={stuck ? "md" : "lg"} minW="0" truncate data-testid={id(`${prefix}-title`)}>
+            {title ?? t("customShipment.detail.title", { id: shipment.id.toString() })}
           </Heading>
           {!badgesUnder && badges}
         </HStack>
-
 
         {badgesUnder && (
           <HStack gap="2" wrap="wrap">

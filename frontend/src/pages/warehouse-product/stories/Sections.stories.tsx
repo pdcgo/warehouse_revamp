@@ -8,6 +8,7 @@ import { formatUnixDateShort } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, settled, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE SECTIONS AND THEIR NAV (the-product-page-is-one-page-of-sections; #446 README ⚠10, ⚠12) — Rak · Batch · Harga
 // Modal · Riwayat Stok · Riwayat Penempatan · Info, the nav on the left lighting the one being read and scrolling to one
@@ -19,7 +20,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();
@@ -62,6 +63,7 @@ export const ScrollingLightsTheSectionInView: Story = {
 /** 1440 beside the open sidebar — Info is the LAST section: beside Rak it would cut Rak's *Opname terakhir* (⚠10). */
 export const InfoLastAt1440: Story = {
   name: "1440 — Info last",
+  globals: { viewport: { value: "desktop1440" } },
   play: async ({ canvasElement }) => {
     const canvas = await settled(canvasElement);
 

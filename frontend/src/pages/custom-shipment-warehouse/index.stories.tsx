@@ -34,9 +34,9 @@ export const Default: Story = {
     await expect(canvas.getByTestId("custom-shipment-actions-801")).toBeVisible();
     await expect(canvas.queryByTestId("open-create-custom-shipment")).toBeNull();
     // THE FREIGHT — the amount over who pays; the team's own amount never reaches the warehouse, so it reads "Rp -".
-    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("Rp -Team pays");
+    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("Rp -Paid by the team");
     await expect(canvas.getByTestId("custom-shipment-pay-802")).not.toHaveTextContent("18.000");
-    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent("Rp 12.000Warehouse pays");
+    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent("Rp 12.000Paid by the warehouse");
   },
 };
 

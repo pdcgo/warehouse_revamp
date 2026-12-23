@@ -98,7 +98,7 @@ export const AnotherMarketplaceDropsTheShopAndTheFile: Story = {
     await pickMarketplace(Marketplace.TIKTOK);
 
     await expect(within(screen.getByTestId("import-shop")).getByTestId("shop-select")).toHaveValue("");
-    await expect(screen.getByTestId("import-file-name")).not.toHaveTextContent(EXPORT.name);
+    await expect(screen.queryByTestId("import-file-name")).toBeNull();
     await expect(screen.getByTestId("import-submit")).toBeDisabled();
   },
 };
@@ -166,7 +166,7 @@ export const RootTeamImportsIntoThePickedTeam: Story = {
     await pickTeam(screen.getByTestId("orders-import-team-picker"), "SL-01");
     await pickMarketplace(Marketplace.SHOPEE);
     await expect(within(screen.getByTestId("import-shop")).getByTestId("shop-select")).toHaveValue("");
-    await expect(screen.getByTestId("import-file-name")).not.toHaveTextContent(EXPORT.name);
+    await expect(screen.queryByTestId("import-file-name")).toBeNull();
     await pickShop(MELATI_SHOPEE.id);
     await userEvent.upload(screen.getByTestId("import-file-input"), EXPORT);
     await userEvent.click(screen.getByTestId("import-submit"));
@@ -200,7 +200,7 @@ export const AMarketplaceWithNoReaderSaysNotYet: Story = {
     await pickMarketplace(Marketplace.LAZADA);
 
     await expect(await screen.findByTestId("import-unsupported")).toHaveTextContent("cannot be imported yet");
-    await expect(screen.queryByTestId("import-drop-zone")).not.toBeInTheDocument();
+    await expect(screen.queryByTestId("import-file")).not.toBeInTheDocument();
     await expect(screen.getByTestId("import-submit")).toBeDisabled();
   },
 };

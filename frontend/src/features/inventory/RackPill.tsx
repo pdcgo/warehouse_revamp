@@ -27,6 +27,7 @@ export function RackPill({
   warning = false,
   tone = "gray",
   keepName = false,
+  small = false,
   testId,
 }: {
   /** What the pill reads — the rack's code, or the unplaced pile's name. */
@@ -42,6 +43,8 @@ export function RackPill({
   tone?: "gray" | "primary" | "success";
   /** The name stays on a phone too — a screen whose owner asked for it there. */
   keepName?: boolean;
+  /** A size down, level with a card's small badges beside it (a goods-missing card's SKU). */
+  small?: boolean;
   /** The pill's test id; its name is `<testId>-name`, its units `<testId>-count`. */
   testId?: string;
 }) {
@@ -52,18 +55,18 @@ export function RackPill({
     <Badge
       variant="surface"
       colorPalette={warning ? "warning" : tone}
-      size="md"
+      size={small ? "sm" : "md"}
       rounded="full"
-      ps="2.5"
-      pe={quantity === undefined ? "2.5" : "0.5"}
-      gap="1.5"
+      ps={small ? "2" : "2.5"}
+      pe={quantity !== undefined ? "0.5" : small ? "2" : "2.5"}
+      gap={small ? "1" : "1.5"}
       maxW="full"
       title={name || undefined}
       data-testid={testId}
       data-rack-code={rackCode}
       data-quantity={quantity?.toString()}
     >
-      <Icon as={Grid3x3} boxSize="3.5" />
+      <Icon as={Grid3x3} boxSize={small ? "3" : "3.5"} />
       <Span fontWeight="bold">{label}</Span>
       {showName && (
         <Span fontSize="xs" color="fg.muted" truncate data-testid={testId ? `${testId}-name` : undefined}>
@@ -73,7 +76,7 @@ export function RackPill({
       {quantity !== undefined && (
         <>
           {/* Not drawn between two flex items, but read: "A-01-1 4", never "A-01-14". */}{" "}
-          <UnitsCircle units={quantity} testId={testId ? `${testId}-count` : undefined} />
+          <UnitsCircle units={quantity} small={small} testId={testId ? `${testId}-count` : undefined} />
         </>
       )}
     </Badge>
@@ -81,13 +84,13 @@ export function RackPill({
 }
 
 /** How many, in a circle filled with the pill's own tone. */
-export function UnitsCircle({ units, testId }: { units: number | bigint; testId?: string }) {
+export function UnitsCircle({ units, small = false, testId }: { units: number | bigint; small?: boolean; testId?: string }) {
   return (
     <Badge
       variant="solid"
-      size="sm"
+      size={small ? "xs" : "sm"}
       rounded="full"
-      minW="5"
+      minW={small ? "4" : "5"}
       justifyContent="center"
       fontWeight="bold"
       fontVariantNumeric="tabular-nums"

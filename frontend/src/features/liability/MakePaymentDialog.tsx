@@ -7,23 +7,20 @@ import {
   Dialog,
   Drawer,
   Field,
-  FileUpload,
-  Flex,
   HStack,
-  Icon,
-  IconButton,
   Portal,
   Stack,
   Text,
   Textarea,
 } from "@chakra-ui/react";
-import { Paperclip, X } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
+import { FilesDropField } from "../../components/inputs/FileDropField";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { formatRupiah } from "../../lib/money";
+import { useDocumentLinks } from "../documents/queries";
 import { useProofUpload, type UploadedProof } from "../documents/useProofUpload";
 import { useRecordPayment } from "./queries";
 
@@ -31,6 +28,8 @@ import { useRecordPayment } from "./queries";
 const PROOF_ACCEPT = "image/*,application/pdf";
 // The contract's own ceiling — `LiabilityPaymentRecordRequest.document_ids` takes at most 10.
 const MAX_PROOFS = 10;
+// The server's ceiling on one file (docstore.go DefaultMaxSizeBytes), checked on the field before any upload.
+const MAX_PROOF_MB = 15;
 
 /** A team this team OWES, and how much — one choice of the dialog's team field (Kewajiban ▸ Pembayaran). Its type is
  * the team field's own badge (TeamSelect reads it with the name). */
@@ -114,12 +113,15 @@ export function MakePaymentDialog({
   // Remounting the picker after every upload resets Chakra's own file list, which otherwise accumulates across picks
   // (ReceiptUpload's and ProductImagesInput's reason for the same key).
   const [pickerKey, setPickerKey] = useState(0);
-  // A synchronous guard: FileUpload can fire onFileChange twice for one pick, and state lags.
+  // Slips going up — one after another, until the last of the pick. The ref is the synchronous guard: FileUpload can fire
+  // onFileChange twice for one pick, and state lags.
+  const [uploading, setUploading] = useState(false);
   const uploadingRef = useRef(false);
 
   // A slip is SHARED with the team it pays as it uploads — so none is taken before that team is known.
   const proof = useProofUpload({ teamId: payerTeamId, shareWithTeamId: to?.teamId ?? 0n });
-  const busy = record.isPending || proof.uploading;
+  const links = useDocumentLinks({ teamId: payerTeamId, documentIds: proofs.map((p) => p.id) });
+  const busy = record.isPending || uploading;
 
   // ⚠ PROOF IS PART OF "READY", not a nicety. The contract requires amount > 0 AND at least one
   // document (a-payment-must-carry-proof) — this mirrors the server rather than inventing a second
@@ -153,17 +155,21 @@ export function MakePaymentDialog({
     proof.setError("");
   }
 
-  async function pick(file: File | undefined) {
-    if (!file || uploadingRef.current) return;
+  async function pick(files: File[]) {
+    if (files.length === 0 || uploadingRef.current) return;
 
     uploadingRef.current = true;
+    setUploading(true);
     try {
-      const uploaded = await proof.upload(file);
-      if (uploaded) {
+      for (const file of files) {
+        const uploaded = await proof.upload(file);
+        // One that failed stops the pick — its reason is on the field, and the next upload would wipe it.
+        if (!uploaded) break;
         setProofs((prev) => [...prev, uploaded]);
       }
     } finally {
       uploadingRef.current = false;
+      setUploading(false);
       setPickerKey((k) => k + 1);
     }
   }
@@ -266,56 +272,40 @@ export function MakePaymentDialog({
           word. Uploading also SHARES the file with them: without that they would get
           NotFound on the one thing they have to look at.
 
-          ⚠ CHAKRA'S FILE UPLOAD (chakra-first-whenever-it-has-the-component) — a trigger button with its
-          icon, as the order form's receipt and the settlement import pick a file. It was the browser's
-          native file input, which kept reading "No file chosen" beside a file already attached. */}
+          The resi's drop box, for several files (FilesDropField): the slips stand inside it, and a file too large, of
+          another kind, or whose upload failed is said under it. */}
       <Field.Root required>
         <Field.Label>{t("liabilityDetail.recordProof")}</Field.Label>
-
-        {proofs.length > 0 && (
-          <Stack gap="0.5" pb="1" data-testid="record-proof-list">
-            {proofs.map((p) => (
-              <Flex key={p.id} align="center" gap="field">
-                <Icon as={Paperclip} boxSize="4" color="fg.muted" />
-                <Text fontSize="sm" lineClamp={1} flex="1">
-                  {p.filename}
-                </Text>
-                <IconButton
-                  size="xs"
-                  variant="ghost"
-                  aria-label={t("liabilityDetail.recordProofRemove")}
-                  disabled={busy}
-                  data-testid={`record-proof-remove-${p.id}`}
-                  onClick={() => setProofs((prev) => prev.filter((x) => x.id !== p.id))}
-                >
-                  <Icon as={X} boxSize="4" />
-                </IconButton>
-              </Flex>
-            ))}
-          </Stack>
-        )}
-
-        <FileUpload.Root
-          key={pickerKey}
+        <FilesDropField
+          title={t("liabilityDetail.recordProofDropTitle")}
+          description={t("liabilityDetail.recordProofDropHint")}
           accept={PROOF_ACCEPT}
-          maxFiles={1}
-          disabled={busy || proofs.length >= MAX_PROOFS || to === undefined}
-          onFileChange={(details) => void pick(details.acceptedFiles[0])}
-        >
-          <FileUpload.HiddenInput data-testid="record-proof-input" />
-          <FileUpload.Trigger asChild>
-            <Button variant="outline" colorPalette="brand" loading={proof.uploading} data-testid="record-proof-pick">
-              <Icon as={Paperclip} boxSize="4" />
-              {proofs.length > 0 ? t("liabilityDetail.recordProofAttachAnother") : t("liabilityDetail.recordProofAttach")}
-            </Button>
-          </FileUpload.Trigger>
-        </FileUpload.Root>
-
+          maxBytes={MAX_PROOF_MB * 1024 * 1024}
+          tooLargeText={t("orders.receiptTooLarge", { max: MAX_PROOF_MB })}
+          wrongTypeText={t("orders.receiptWrongType")}
+          maxFiles={MAX_PROOFS}
+          tooManyText={t("liabilityDetail.recordProofTooMany", { max: MAX_PROOFS })}
+          files={proofs.map((p) => ({ id: p.id, name: p.filename, mimeType: p.mimeType, url: links[p.id] ?? "" }))}
+          onFiles={(files) => void pick(files)}
+          onRemove={(id) => {
+            proof.setError("");
+            setProofs((prev) => prev.filter((p) => p.id !== id));
+          }}
+          busy={uploading}
+          disabled={record.isPending || to === undefined}
+          pickerKey={pickerKey}
+          removeLabel={t("liabilityDetail.recordProofRemove")}
+          openLabel={t("orders.receiptOpen")}
+          dropText={t("orders.receiptDropRelease")}
+          addText={t("liabilityDetail.recordProofAttachAnother")}
+          error={proof.error}
+          testId="record-proof"
+        />
         <Field.HelperText>
-          {to ? t("liabilityDetail.recordProofHelp") : t("liabilityDetail.recordProofTeamFirst")}
+          {to
+            ? t("liabilityDetail.recordProofHelp", { files: MAX_PROOFS, max: MAX_PROOF_MB })
+            : t("liabilityDetail.recordProofTeamFirst")}
         </Field.HelperText>
-
-        {proof.error && <Field.ErrorText data-testid="record-proof-error">{proof.error}</Field.ErrorText>}
       </Field.Root>
 
       {error && (

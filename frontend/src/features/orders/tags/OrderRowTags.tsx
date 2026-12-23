@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
+import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { RowTagsPopup } from "../../../components/chrome/RowTagsPopup";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
+import { OrderIdentityCard } from "../OrderIdentityCard";
 import { OrderTagsBox } from "./OrderTagsBox";
 import { tagsOfOrder } from "./orderTags";
 import type { OrderSides } from "./tagQueries";
@@ -22,8 +25,8 @@ import { useOrderTags } from "./tagQueries";
 // into every cached list page holding the order, its page and its pick page, so the row's chips change in place; then
 // the domain re-reads — a Tag-filtered list drops a row that no longer carries a picked tag, and its popup goes with it.
 
-/** A list row's order — its two sides, its id and its own tags as the list read them (`Order.tags`). */
-export interface RowOrder extends OrderSides {
+/** A list row's order — its two sides, its id, its own tags as the list read them (`Order.tags`), and what its identity card says. */
+export interface RowOrder extends OrderSides, Pick<Order, "receiptCode" | "shipmentChannelId" | "status"> {
   id: bigint;
   tags: Order["tags"];
 }
@@ -31,12 +34,15 @@ export interface RowOrder extends OrderSides {
 export function OrderRowTagsPopup({
   order,
   rowRef,
+  status,
   phone,
   open,
   onOpenChange,
   returnFocus,
 }: {
   order: RowOrder;
+  /** The identity card's badge, where the list names the statuses its own way (the warehouse's). */
+  status?: ReactNode;
   /** The row's name as its menu's title says it — the marketplace's reference, or `#<id>`. */
   rowRef: string;
   phone: boolean;
@@ -60,7 +66,10 @@ export function OrderRowTagsPopup({
       }}
       returnFocus={returnFocus}
     >
-      <RowTagsBox order={order} />
+      <Stack gap="section">
+        <OrderIdentityCard order={order} status={status} testId={`order-list-tag-order-${order.id}`} />
+        <RowTagsBox order={order} />
+      </Stack>
     </RowTagsPopup>
   );
 }

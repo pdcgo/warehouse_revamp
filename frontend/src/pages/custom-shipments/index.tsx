@@ -1,135 +1,135 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
-import { Box, Button, Flex, Heading, Icon, Spacer, Span, Spinner, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { PackageOpen, Plus, SearchX } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Box, Button, Collapsible, Flex, HStack, Heading, Icon, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Info, PackageOpen, Plus, Pointer, SearchX, Shapes, Tags, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { personName } from "../../lib/users";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { canWrite, useCanWrite, useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useActors } from "../../features/users/queries";
-import type { CustomShipment, CustomShipmentKind } from "../../features/customShipment/customShipments";
+import type { CustomShipmentKind } from "../../features/customShipment/customShipments";
 import {
   CUSTOM_SHIPMENTS_PATH,
   STATUS_TABS,
+  STATUS_TAB_ICON,
   customShipmentPath,
   statusTab,
 } from "../../features/customShipment/customShipments";
 import { useCustomShipments } from "../../features/customShipment/queries";
-import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "../../features/customShipment/CustomShipmentBadges";
-import { CustomShipmentBlock, ItemsLine, PayLine } from "../../features/customShipment/CustomShipmentBlock";
-// #207 — a row's acts are its menu: right-click on a desktop row, the block's ⋯ on a phone
-// (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) — Ubah Tag, Ubah Ongkir, Batalkan.
-import { useCustomShipmentRowMenu } from "../../features/customShipment/rowMenu";
-// The *Barang tidak ketemu* badge beside the status while the parcel waits on the team — on BOTH lists, the team's and
-// the warehouse's queue (backlog #88 P6, the-goods-missing-badge-is-on-both-lists); the status alone without a note.
-import { StatusWithGoodsMissing } from "../../features/customShipment/GoodsMissing";
-import { useIsMobile } from "../../layouts/shell";
-import { CompactActions } from "../../components/chrome/CompactActions";
-import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
-import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
-import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
-import { EmptyHint } from "../../components/feedback/EmptyHint";
-import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
-import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
-import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
-import { TeamSelect } from "../../components/teams/TeamSelect";
-import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
-import { formatRupiahNumber } from "../../lib/money";
-import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
-// Backlog #101 — the inbound reshipping parcels beside the outbound ones (custom shipments go both ways).
-import { SellingInboundRows } from "../../features/restockResolution/InboundRows";
-// Backlog #193 — the parcels' tags: a Tag column, a line of chips per phone block, and the Tag filter
-// (custom-shipments-have-their-own-tag-list, on the accepted order-tag design: the-order-tags-prototype-is-accepted);
-// #202 — the row also tags the parcel, in a popover under its Tag cell (custom-shipment-tags-are-edited-in-the-row-too),
-// opened since #207 from the row's menu (*Ubah Tag*).
-import { CustomShipmentRowTags } from "../../features/customShipment/tags/CustomShipmentRowTags";
+import { CustomShipmentKindBadge } from "../../features/customShipment/CustomShipmentBadges";
+import { InboundKindBadge } from "../../features/restockResolution/InboundRows";
+import { inboundParcelPath } from "../../features/restockResolution/resolutions";
 import { CustomShipmentTagFilter } from "../../features/customShipment/tags/CustomShipmentTagFilter";
 import { NO_TAGS, TAGS_CODEC } from "../../features/customShipment/tags/customShipmentTags";
 import { NO_CUSTOM_SHIPMENT_TAGS, useCustomShipmentTagCatalogue } from "../../features/customShipment/tags/tagQueries";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { useIsMobile } from "../../layouts/shell";
+import { CompactActions } from "../../components/chrome/CompactActions";
+import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { SectionNav } from "../../components/chrome/SectionNav";
+import { StatsToggle } from "../../components/chrome/StatsToggle";
+import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
+import type { AppliedFilter } from "../../components/chrome/FilterBar";
+import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
+import { TeamSelect } from "../../components/teams/TeamSelect";
+import { fromHere } from "../../lib/cameFrom";
+import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
+import { InboundParcelEntry } from "./components/InboundParcelEntry";
+import { OutboundParcel } from "./components/OutboundParcel";
+import { ParcelSummary } from "./components/ParcelSummary";
+import { CUSTOM_SHIPMENT_SELLING_PENDING as PENDING } from "./pending";
+import { parcelSummaryOf } from "./summary";
 
 const STATUS_CODEC = oneOfCodec(STATUS_TABS.map((tab) => tab.value));
 // "reshipping" (#101) — the supplier's reshipping, the inbound kind: the seller's third pick (the warehouse's queue holds
 // only what it ships, so its strip offers two).
-const KIND_CODEC = optionalCodec(oneOfCodec<"sample" | "reship" | "reshipping">(["sample", "reship", "reshipping"]));
+type KindPick = "sample" | "reship" | "reshipping";
+const KIND_CODEC = optionalCodec(oneOfCodec<KindPick>(["sample", "reship", "reshipping"]));
 const KIND_OF: Record<"sample" | "reship", CustomShipmentKind> = { sample: "SAMPLE", reship: "RESTOCK_RESHIP" };
+const KIND_LABEL: Record<KindPick, string> = {
+  sample: "customShipment.kind.sample",
+  reship: "customShipment.kind.reship",
+  reshipping: "restockResolution.inbound.kind",
+};
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-/** KIRIM PAKET — the selling team's own parcels (the-selling-team-asks-the-warehouse-ships). */
+// KIRIM PAKET — THE SELLING TEAM'S OWN PARCELS (the-selling-team-asks-the-warehouse-ships), in the shape of its two other
+// lists of goods on the move, the restocks' and the transfers':
+//
+//   Kirim Paket                                                                                          [+ Paket Baru]
+//   Paket di luar pesanan yang diminta tim ini: …
+//   [⌕ Cari …                               ] [⌂ Semua gudang ⌄] [◇ Semua jenis ⌄] [🏷 Semua tag ⌄] [↺ Reset]
+//   Semua · Diminta · Diambil · Diserahkan · Dibatalkan                                                  [▥ Statistik ⌄]
+//   #801  [⌂] Gudang Pusat → Rina Kusuma  3 produk · 5 pcs  195.000  Rp -  [JNE]  [Sampel]  [Diminta]  [Fragile]  10 Nov 08:47  ⋯
+//
+// TWO WAYS IN ONE LIST (#101): the parcels the warehouse sends for the team, and a supplier's reshipping coming in for a
+// problem restock. The ROUTE says which way each goes — ./components/ParcelEntry draws both. The inbound ones sit under
+// Semua: their steps are a restock box's, not the outbound tabs'.
+//
+// A ROW'S ACTS ARE ITS ⋯ (a phone card HELD): none is the team's next step — picking and the handover are the warehouse's.
+//
+// EVERY FILTER IS THE SERVER'S, and lives in the URL (a-lists-filters-live-in-the-url).
 export function CustomShipmentSellingPage() {
-  return <CustomShipmentList side="selling" />;
-}
-
-// ONE LIST, TWO READERS — as the transfer's two lists are one shape (the-transfer-lists-read-as-blocks-on-a-phone):
-//
-//   the team        its own parcels: ＋ Paket Baru, the warehouse it ships from, the sample's value, its ongkir
-//   the warehouse   the parcels it ships: whose they are, no money but the ongkir IT paid
-//                   (a-warehouse-sees-no-seller-money, the-warehouse-sees-the-ongkir-it-paid); a row opens its pick page
-//
-// The strip, then the STATUS TABS, as the accepted transfer lists draw them; the KIND is a filter in the strip — one
-// fixed choice of two (components/pickers/ChoiceFilter), so a second tab row is not stacked on the first. Every pick lives in the URL
-// (a-lists-filters-live-in-the-url).
-//
-// A ROW'S ACTS ARE ITS MENU (#207): none is the team's next step, so the row carries no button and no ⋯ — a right-click
-// on it (the block's ⋯ on a phone) offers Ubah Tag to anyone who may tag, and the team's Ubah Ongkir / Batalkan.
-//
-// EVERY FILTER IS THE SERVER'S — CustomShipmentList is paged, so a filter on the client would narrow one page and lie
-// about the rest. The free text goes as typed, however short (the server answers a one-letter term too), after a
-// typing pause so a word is one request rather than one per letter.
-function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { current } = useTeam();
   const phone = useIsMobile();
-  const mySide = current?.teamType === TeamType.SELLING ? "selling" : current?.teamType === TeamType.WAREHOUSE ? "warehouse" : null;
+  const isSelling = current?.teamType === TeamType.SELLING;
+  // Only a selling team asks — another team type draws the one line below and reads nothing.
+  const teamId = isSelling ? current?.teamId : undefined;
 
   const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [search, setSearch] = useUrlState("q", "", textCodec);
   const [kind, setKind] = useUrlState("kind", undefined, KIND_CODEC);
   const [warehouseFilter, setWarehouseFilter] = useUrlState("warehouse", 0n, idCodec);
-  // THE TAG FILTER (#193): several tags of the parcels' one list, a parcel shown when it carries ANY of them, in the
-  // address (`?tag=1,2`) like every filter, sent as the list's `tag_ids` — the server narrows the rows and the count alike.
+  // Several tags of the parcels' one list, a parcel shown when it carries ANY of them.
   const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  // The Statistik panel — shut on every visit, page state only.
+  const [statsOpen, setStatsOpen] = useState(false);
 
   const active = statusTab(tab);
-  // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
-  // this page.
-  const q = search;
   const query = useCustomShipments({
-    // Only this side's team asks — another team type draws the one line below and reads nothing.
-    teamId: mySide === side ? current?.teamId : undefined,
+    teamId,
     status: active.status,
     kind: kind && kind !== "reshipping" ? KIND_OF[kind] : undefined,
-    inboundKind: side === "selling" && kind === "reshipping",
-    q,
-    warehouseId: side === "selling" ? warehouseFilter : 0n,
+    inboundKind: kind === "reshipping",
+    // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone.
+    q: search,
+    warehouseId: warehouseFilter,
     tagIds,
     page,
     pageSize,
   });
-  // #101: the selling team's list answers its inbound parcels too (the server's — they sit under Semua: their steps are a
-  // restock box's, not the outbound tabs'); the inbound kind picked holds only them. Drawn above the page's outbound rows.
   const rows = query.data?.shipments ?? [];
-  const inbound = side === "selling" ? (query.data?.inbound ?? []) : [];
+  const inbound = query.data?.inbound ?? [];
+  // Counted from the rows on THIS page; a count over the whole filter waits for a read of its own (./pending.ts).
+  const stat = useMemo(() => (query.data ? parcelSummaryOf(query.data.shipments, query.data.inbound) : undefined), [query.data]);
   const totalItems = query.data?.totalItems ?? 0;
   const loading = query.isPending;
   const refreshing = query.isFetching && !query.isPending;
   const error = query.isError ? rpcError(query.error) : "";
-  const teams = useTeamsByIds({ ids: rows.map((s) => (side === "selling" ? s.warehouseId : s.teamId)) });
-  const couriers = useShipmentChannelsByIds(rows.map((s) => s.shipmentChannelId));
-  const actors = useActors(rows.map((s) => s.createdByUserId));
-  // The Tag filter's options — the parcels' one list, every team's (a picker feed).
-  const tagCatalogue = useCustomShipmentTagCatalogue(mySide === side ? current?.teamId : undefined).data ?? NO_CUSTOM_SHIPMENT_TAGS;
+  const both = [...rows, ...inbound];
+  const teams = useTeamsByIds({ ids: [...both.map((s) => s.warehouseId), warehouseFilter] });
+  const couriers = useShipmentChannelsByIds(both.map((s) => s.shipmentChannelId));
+  const actors = useActors(both.map((s) => s.createdByUserId));
+  const tagCatalogue = useCustomShipmentTagCatalogue(teamId).data ?? NO_CUSTOM_SHIPMENT_TAGS;
 
-  const filtered = search !== "" || kind !== undefined || (side === "selling" && warehouseFilter > 0n) || tagIds.length > 0;
-  const writable = side === "selling" && canWrite(current);
+  const filterCount =
+    (search !== "" ? 1 : 0) + (kind !== undefined ? 1 : 0) + (warehouseFilter > 0n ? 1 : 0) + (tagIds.length > 0 ? 1 : 0);
+  const writable = canWrite(current);
 
+  // Any filter change restarts at page 1 — the page number belongs to the old question.
   function refilter(apply: () => void) {
     apply();
     setPage(1);
@@ -142,21 +142,52 @@ function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
       setTagIds(NO_TAGS);
     });
 
-  if (!current || mySide !== side) {
+  if (!current || !isSelling) {
     return (
       <Text color="fg.muted" data-testid="custom-shipment-wrong-team">
-        {t(side === "selling" ? "customShipment.sellingOnly" : "customShipment.warehouseOnly")}
+        {t("customShipment.sellingOnly")}
       </Text>
     );
   }
 
-  const otherTeam = (id: bigint) => teams.data?.[id.toString()]?.name || t("customShipment.teamRef", { id: id.toString() });
+  const warehouseName = (id: bigint) => teams.data?.[id.toString()]?.name || t("customShipment.teamRef", { id: id.toString() });
   const createdBy = (id: bigint) =>
     id === 0n ? "" : personName(actors.data?.get(id.toString()), t("customShipment.userRef", { id: id.toString() }));
   const openNew = () => navigate(`${CUSTOM_SHIPMENTS_PATH}/new`);
+  const open = (path: string) => navigate(path, { state: fromHere(location) });
+
+  // The sheet's filters that narrow the list, named under a phone's search — each with its own ×.
+  const applied: AppliedFilter[] = [
+    ...(warehouseFilter > 0n
+      ? [
+          {
+            id: "warehouse",
+            group: t("customShipment.table.warehouse"),
+            label: warehouseName(warehouseFilter),
+            onRemove: () => refilter(() => setWarehouseFilter(0n)),
+          },
+        ]
+      : []),
+    ...(kind !== undefined
+      ? [
+          {
+            id: "kind",
+            group: t("customShipment.table.kind"),
+            label: t(KIND_LABEL[kind]),
+            onRemove: () => refilter(() => setKind(undefined)),
+          },
+        ]
+      : []),
+    ...tagIds.map((id) => ({
+      id: `tag-${id}`,
+      group: t("customShipment.tags.column"),
+      label: tagCatalogue.find((tag) => tag.id === id)?.name ?? `#${id}`,
+      onRemove: () => refilter(() => setTagIds(tagIds.filter((other) => other !== id))),
+    })),
+  ];
 
   function emptyHint() {
-    if (filtered) {
+    if (filterCount > 0) {
       return (
         <EmptyHint
           icon={SearchX}
@@ -177,12 +208,8 @@ function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
     return (
       <EmptyHint
         icon={PackageOpen}
-        title={
-          whole
-            ? t(side === "selling" ? "customShipment.empty" : "customShipment.emptyWarehouse")
-            : t("customShipment.emptyTab", { status: t(active.labelKey).toLowerCase() })
-        }
-        description={whole && side === "selling" ? t("customShipment.emptyHint") : undefined}
+        title={whole ? t("customShipment.empty") : t("customShipment.emptyTab", { status: t(active.labelKey).toLowerCase() })}
+        description={whole ? t("customShipment.emptyHint") : undefined}
         action={
           whole && writable ? (
             <Button colorPalette="brand" data-testid="open-create-custom-shipment-empty" onClick={openNew}>
@@ -196,279 +223,237 @@ function CustomShipmentList({ side }: { side: "selling" | "warehouse" }) {
     );
   }
 
-  const title = t(side === "selling" ? "customShipment.title" : "customShipment.titleWarehouse");
+  const entries = () => (
+    <>
+      {inbound.map((parcel) => (
+        <InboundParcelEntry
+          key={`in-${parcel.id}`}
+          parcel={parcel}
+          phone={phone}
+          warehouseName={warehouseName(parcel.warehouseId)}
+          warehouse={teams.data?.[parcel.warehouseId.toString()]}
+          createdBy={createdBy(parcel.createdByUserId)}
+          courier={couriers.data?.get(parcel.shipmentChannelId.toString())}
+          onOpen={() => open(inboundParcelPath(parcel.id))}
+        />
+      ))}
+      {rows.map((shipment) => (
+        <OutboundParcel
+          key={shipment.id.toString()}
+          shipment={shipment}
+          phone={phone}
+          warehouseName={warehouseName(shipment.warehouseId)}
+          warehouse={teams.data?.[shipment.warehouseId.toString()]}
+          createdBy={createdBy(shipment.createdByUserId)}
+          courier={couriers.data?.get(shipment.shipmentChannelId.toString())}
+          onOpen={() => open(customShipmentPath(shipment.id))}
+        />
+      ))}
+    </>
+  );
+
+  const list = () => {
+    if (both.length === 0) return error ? null : emptyHint();
+
+    if (phone) {
+      return (
+        <Stack gap="3" data-testid="custom-shipments-table" data-layout="phone">
+          {writable && (
+            <HStack gap="1.5" color="fg.muted" data-testid="custom-shipments-hold-hint">
+              <Icon as={Pointer} boxSize="3.5" flexShrink={0} />
+              <Text fontSize="xs">{t("customShipment.sellingHoldHint")}</Text>
+            </HStack>
+          )}
+          {entries()}
+        </Stack>
+      );
+    }
+
+    return (
+      // Twelve columns do not fit every window — the table scrolls inside its own box, never the page.
+      <Box overflowX="auto" w="full" maxW="full" minW="0">
+        <Table.Root size="sm" data-testid="custom-shipments-table">
+          <Table.Header>
+            <Table.Row>
+              {/* The number leads; its heading is only spoken (the-id-column-has-no-heading). */}
+              <Table.ColumnHeader aria-label={t("customShipment.table.parcel")} />
+              <Table.ColumnHeader>{t("customShipment.table.warehouse")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.recipient")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("customShipment.table.value")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("customShipment.table.freight")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.kind")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.status")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.tags.column")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.created")}</Table.ColumnHeader>
+              {writable && <Table.ColumnHeader textAlign="end">{t("customShipment.table.actions")}</Table.ColumnHeader>}
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>{entries()}</Table.Body>
+        </Table.Root>
+      </Box>
+    );
+  };
+
+  // At the end of the tab row on a desktop, an icon beside Filter on a phone (a-statistics-button-ends-the-tab-row).
+  const statsToggle = (
+    <StatsToggle
+      open={statsOpen}
+      onToggle={() => setStatsOpen((isOpen) => !isOpen)}
+      label={t("customShipment.summary.statistics")}
+      compact={phone}
+      testId="custom-shipment-summary-toggle"
+    />
+  );
 
   return (
-    <Stack gap="section" data-testid={`custom-shipments-${side}`}>
-      {phone ? (
-        // ON A PHONE THE PAGE NAMES ITSELF (the-phone-shell-has-no-top-bar); Paket Baru is its ＋
-        // (a-phone-header-action-is-an-icon).
-        <Flex align="center" gap="2" data-layout="phone">
-          <Heading size="md" flex="1" minW="0">
-            {title}
-          </Heading>
-          {writable && (
-            <CompactActions
-              menuLabel={t("customShipment.actions.menu")}
-              actions={[
-                { id: "create", label: t("customShipment.new"), icon: Plus, primary: true, testId: "open-create-custom-shipment", onClick: openNew },
-              ]}
-            />
-          )}
-        </Flex>
-      ) : (
-        writable && (
-          <Flex align="center" gap="card">
-            <Spacer />
-            <Button size="xs" colorPalette="brand" data-testid="open-create-custom-shipment" onClick={openNew}>
-              <Icon as={Plus} boxSize="4" />
-              {t("customShipment.new")}
-            </Button>
-          </Flex>
-        )
-      )}
+    <Stack gap="section" animationStyle="enter" data-testid="custom-shipments-selling">
+      <Flex align="flex-start" gap="card" data-layout={phone ? "phone" : undefined}>
+        {/* THE PAGE NAMES ITSELF, on both shells (the-desktop-shell-has-no-top-bar), and under it what the list is. */}
+        <Stack gap="0" flex="1" minW="0">
+          <Heading size="md">{t("customShipment.title")}</Heading>
+          <Text fontSize="sm" color="fg.muted" truncate={phone} data-testid="custom-shipment-subtitle">
+            {t(phone ? "customShipment.sellingSubtitleShort" : "customShipment.sellingSubtitle")}
+          </Text>
+        </Stack>
+        {!writable ? null : phone ? (
+          <CompactActions
+            menuLabel={t("customShipment.actions.menu")}
+            actions={[
+              { id: "create", label: t("customShipment.new"), icon: Plus, primary: true, testId: "open-create-custom-shipment", onClick: openNew },
+            ]}
+          />
+        ) : (
+          <Button colorPalette="brand" data-testid="open-create-custom-shipment" onClick={openNew}>
+            <Icon as={Plus} boxSize="4" />
+            {t("customShipment.new")}
+          </Button>
+        )}
+      </Flex>
+
+      {/* What is done the long way — the statistics, counted from the page (./pending.ts). */}
+      <NotImplementedSummary list={PENDING} />
 
       <FilterBar
-        active={filtered}
-        count={
-          (search !== "" ? 1 : 0) +
-          (kind !== undefined ? 1 : 0) +
-          (side === "selling" && warehouseFilter > 0n ? 1 : 0) +
-          (tagIds.length > 0 ? 1 : 0)
-        }
+        active={filterCount > 0}
+        count={filterCount}
         testId="custom-shipment-filters"
         onClear={clear}
+        reset
+        applied={phone ? applied : undefined}
+        actions={phone ? statsToggle : undefined}
       >
         <SettledSearch
           word={search}
           onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("customShipment.searchPlaceholder")}
           testId="custom-shipment-search"
+          fill
         />
-        <FilterField w="13rem" testId="custom-shipment-kind-filter">
+        <FilterField w="15rem" testId="custom-shipment-warehouse-filter">
+          <TeamSelect
+            icon={Warehouse}
+            showType={false}
+            value={warehouseFilter > 0n ? warehouseFilter : undefined}
+            teamType={TeamType.WAREHOUSE}
+            placeholder={t("customShipment.warehouseAll")}
+            onChange={(id) => refilter(() => setWarehouseFilter(id))}
+          />
+        </FilterField>
+        <FilterField w="16rem" testId="custom-shipment-kind-filter">
           <ChoiceFilter
+            icon={Shapes}
             value={kind}
             onChange={(value) => refilter(() => setKind(value))}
             options={[
-              { value: "sample", label: t("customShipment.kind.sample") },
-              { value: "reship", label: t("customShipment.kind.reship") },
-              ...(side === "selling" ? [{ value: "reshipping" as const, label: t("restockResolution.inbound.kind") }] : []),
+              { value: "sample", label: t(KIND_LABEL.sample), node: <CustomShipmentKindBadge kind="SAMPLE" /> },
+              { value: "reship", label: t(KIND_LABEL.reship), node: <CustomShipmentKindBadge kind="RESTOCK_RESHIP" /> },
+              { value: "reshipping", label: t(KIND_LABEL.reshipping), node: <InboundKindBadge /> },
             ]}
             placeholder={t("customShipment.kindAll")}
             testId="custom-shipment-kind"
           />
         </FilterField>
-        {side === "selling" && (
-          <FilterField w="15rem" testId="custom-shipment-warehouse-filter">
-            <TeamSelect
-              value={warehouseFilter > 0n ? warehouseFilter : undefined}
-              teamType={TeamType.WAREHOUSE}
-              placeholder={t("customShipment.warehouseAll")}
-              onChange={(id) => refilter(() => setWarehouseFilter(id))}
-            />
-          </FilterField>
-        )}
-        {/* THE TAG FILTER, last in the strip — after the warehouse's on the team's list, after the kind on the warehouse's
-            (as the order lists put theirs after the shop's and beside the courier's). */}
         <FilterField w="15rem" testId="custom-shipment-tag-filter">
-          <CustomShipmentTagFilter tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
+          <CustomShipmentTagFilter icon={Tags} tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
         </FilterField>
       </FilterBar>
 
-      <Tabs.Root value={tab} onValueChange={(e) => refilter(() => setTab(e.value as typeof tab))} lazyMount unmountOnExit>
-        <Tabs.List overflowX="auto" overflowY="hidden" {...(phone ? { flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}>
-          {STATUS_TABS.map((item) => (
-            <Tabs.Trigger
-              key={item.value}
-              value={item.value}
-              flexShrink={phone ? 0 : undefined}
-              data-testid={`custom-shipment-tab-${item.value}`}
-            >
-              {t(item.labelKey)}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
+      <Tabs.Root value={tab} onValueChange={(e) => refilter(() => setTab(e.value as typeof tab))}>
+        {/* On a phone the statuses are pills, as many rows as they need — the restock and transfer lists'. */}
+        {phone ? (
+          <SectionNav
+            compact
+            wrap
+            select
+            sections={STATUS_TABS.map((item) => ({ key: item.value, label: t(item.labelKey), icon: STATUS_TAB_ICON[item.value] }))}
+            ariaLabel={t("customShipment.statusNav")}
+            active={tab}
+            onSelect={(value) => refilter(() => setTab(value))}
+            testIdOf={(value) => `custom-shipment-tab-${value}`}
+          />
+        ) : (
+          <Flex align="stretch" gap="2" borderBottomWidth="1px" borderColor="border">
+            <Tabs.List flex="1" minW="0" borderBottomWidth="0" flexWrap="nowrap" overflowX="auto" overflowY="hidden">
+              {STATUS_TABS.map((item) => (
+                <Tabs.Trigger key={item.value} value={item.value} flexShrink={0} data-testid={`custom-shipment-tab-${item.value}`}>
+                  {t(item.labelKey)}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            <Flex align="center" flexShrink={0}>
+              {statsToggle}
+            </Flex>
+          </Flex>
+        )}
+
+        {/* THE STATISTICS, UNDER THE TABS AND SHUT — the tab above decides which strip. */}
+        <Collapsible.Root open={statsOpen} lazyMount unmountOnExit>
+          <Collapsible.Content>
+            <Stack gap="1.5" pt="card" data-testid="custom-shipment-summary-panel">
+              <ParcelSummary tab={tab} data={stat} pending={loading} refreshing={refreshing} error={error} />
+              <Flex align="center" gap="1.5" color="fg.muted" data-testid="custom-shipment-summary-caption">
+                <Icon as={Info} boxSize="3.5" flexShrink={0} />
+                <Text fontSize="xs">{t("customShipment.summary.caption")}</Text>
+                <NotImplemented list={PENDING} id="sellingStat" />
+              </Flex>
+            </Stack>
+          </Collapsible.Content>
+        </Collapsible.Root>
 
         <Tabs.Content value={tab}>
-          <RefreshOverlay busy={refreshing}>
-            <Stack gap="section">
-              {error && (
-                <Text color="error.fg" data-testid="custom-shipments-error">
-                  {error}
-                </Text>
-              )}
+          <Stack gap="section">
+            {error && (
+              <Text color="error.fg" data-testid="custom-shipments-error">
+                {error}
+              </Text>
+            )}
 
-              {loading ? (
-                <Spinner colorPalette="brand" data-testid="custom-shipments-loading" />
-              ) : rows.length === 0 && inbound.length === 0 ? (
-                !error && emptyHint()
-              ) : phone ? (
-                <Stack gap="3" data-testid="custom-shipments-table" data-layout="phone">
-                  <SellingInboundRows parcels={inbound} phone />
-                  {rows.map((s) => (
-                    <CustomShipmentBlock
-                      key={s.id.toString()}
-                      shipment={s}
-                      side={side}
-                      otherTeam={otherTeam(side === "selling" ? s.warehouseId : s.teamId)}
-                      createdBy={createdBy(s.createdByUserId)}
-                      courier={couriers.data?.get(s.shipmentChannelId.toString())}
-                      onOpen={() => navigate(customShipmentPath(s.id))}
-                    />
-                  ))}
-                </Stack>
-              ) : (
-                <Box overflowX="auto">
-                  <Table.Root size="sm" data-testid="custom-shipments-table">
-                    <Table.Header>
-                      <Table.Row>
-                        <Table.ColumnHeader>{t("customShipment.table.parcel")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.kind")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.recipient")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>
-                          {t(side === "selling" ? "customShipment.table.warehouse" : "customShipment.table.owner")}
-                        </Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
-                        {/* The parcel's tags (#193), right before the dates on both lists — where the order and restock lists
-                            carry theirs (after whose it is / its status — here the status sits under the parcel's number).
-                            Two chips + N, two lines at most, the system's first. */}
-                        <Table.ColumnHeader>{t("customShipment.tags.column")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.created")}</Table.ColumnHeader>
-                        {side === "selling" && <Table.ColumnHeader textAlign="end">{t("customShipment.table.value")}</Table.ColumnHeader>}
-                        {/* THE ⋯ COLUMN (owner, 2026-12-01: *"three dot in right is better than right click"*): a row's acts
-                            open from the ⋯ at its right end, a right-click as the shortcut — for anyone who may act (a
-                            monitor has none, so no column). */}
-                        {canWrite(current) && <Table.ColumnHeader textAlign="end">{t("customShipment.table.actions")}</Table.ColumnHeader>}
-                      </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                      <SellingInboundRows parcels={inbound} phone={false} />
-                      {rows.map((s) => (
-                        <CustomShipmentTableRow
-                          key={s.id.toString()}
-                          shipment={s}
-                          side={side}
-                          otherTeam={otherTeam(side === "selling" ? s.warehouseId : s.teamId)}
-                          createdBy={createdBy(s.createdByUserId)}
-                          courier={couriers.data?.get(s.shipmentChannelId.toString())}
-                          onOpen={() => navigate(customShipmentPath(s.id))}
-                        />
-                      ))}
-                    </Table.Body>
-                  </Table.Root>
-                </Box>
-              )}
+            {loading ? (
+              <ListSkeleton testId="custom-shipments-loading" />
+            ) : (
+              <Box animationStyle="swap">
+                <RefreshOverlay busy={refreshing}>{list()}</RefreshOverlay>
+              </Box>
+            )}
 
-              {/* The pager is always on screen (the-pager-is-always-on-screen, every-list-pages-with-the-growing-pager). */}
-              {!loading && (
-                <GrowingPager
-                  page={page}
-                  onPageChange={setPage}
-                  hasNext={query.isPlaceholderData ? undefined : page * pageSize < totalItems}
-                  resetKey={[tab, search, kind, warehouseFilter, tagIds.join(","), pageSize].join("|")}
-                  pageSize={pageSize}
-                  pageSizeOptions={PAGE_SIZE_OPTIONS}
-                  onPageSizeChange={(n) => {
-                    setPageSize(n);
-                    setPage(1);
-                  }}
-                  testId="custom-shipment-pager"
-                />
-              )}
-            </Stack>
-          </RefreshOverlay>
+            <GrowingPager
+              page={page}
+              onPageChange={setPage}
+              hasNext={query.isPlaceholderData ? undefined : page * pageSize < totalItems}
+              resetKey={[tab, search, kind, warehouseFilter, tagIds.join(","), pageSize].join("|")}
+              pageSize={pageSize}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+              testId="custom-shipment-pager"
+            />
+          </Stack>
         </Tabs.Content>
       </Tabs.Root>
     </Stack>
-  );
-}
-
-/**
- * ONE PARCEL ON A DESKTOP — a row of the table, its acts in its right-click menu (#207). The menu's dialogs are mounted
- * beside the row, never inside it, so a click in one never reaches the row's own click (which opens the parcel).
- */
-function CustomShipmentTableRow({
-  shipment: s,
-  side,
-  otherTeam,
-  createdBy: by,
-  courier,
-  onOpen,
-}: {
-  shipment: CustomShipment;
-  side: "selling" | "warehouse";
-  otherTeam: string;
-  createdBy: string;
-  courier: ShipmentChannel | undefined;
-  onOpen: () => void;
-}) {
-  const { t } = useTranslation();
-  const menu = useCustomShipmentRowMenu(s, side);
-  const acting = useCanWrite();
-
-  return (
-    <>
-      <RowMenu title={menu.title} items={menu.items} testId={`custom-shipment-row-menu-${s.id}`}>
-        <Table.Row data-testid={`custom-shipment-row-${s.id}`} cursor="pointer" onClick={onOpen}>
-          {/* ONE CONTEXT PER CELL, NEVER THREE LINES (one-context-per-column-and-never-three-lines): the parcel and where it
-              stands; its kind; who it goes to; the other end; what is in it; how it travels and who pays; its tags; when
-              and by whom it was asked for; the sample's value (the team's). */}
-          <Table.Cell>
-            <Stack gap="1" align="start">
-              <Span fontWeight="medium">#{s.id.toString()}</Span>
-              <StatusWithGoodsMissing shipment={s} status={<CustomShipmentStatusBadge status={s.status} />} />
-            </Stack>
-          </Table.Cell>
-          <Table.Cell>
-            <CustomShipmentKindBadge kind={s.kind} />
-          </Table.Cell>
-          <Table.Cell data-testid={`custom-shipment-recipient-${s.id}`}>
-            <Stack gap="0">
-              <Span>{s.recipient.name}</Span>
-              <Span fontSize="xs" color="fg.muted">
-                {s.recipient.phone}
-              </Span>
-            </Stack>
-          </Table.Cell>
-          <Table.Cell data-testid={`custom-shipment-other-${s.id}`}>{otherTeam}</Table.Cell>
-          <Table.Cell>
-            <ItemsLine shipment={s} />
-          </Table.Cell>
-          <Table.Cell>
-            <Stack gap="0" align="start">
-              <ShipmentChannelBadge channelId={s.shipmentChannelId} channel={courier} />
-              <PayLine shipment={s} side={side} />
-            </Stack>
-          </Table.Cell>
-          <Table.Cell data-testid={`custom-shipment-list-tags-cell-${s.id}`}>
-            <CustomShipmentRowTags parcel={s} phone={false} tags={menu.tags} />
-          </Table.Cell>
-          <Table.Cell>
-            <Stack gap="0">
-              <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>
-                {formatUnixDateTimeShort(s.createdAtUnix)}
-              </Span>
-              {by && (
-                <Span fontSize="xs" color="fg.muted">
-                  {t("customShipment.table.by", { name: by })}
-                </Span>
-              )}
-            </Stack>
-          </Table.Cell>
-          {side === "selling" && (
-            <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`custom-shipment-value-${s.id}`}>
-              {s.kind === "SAMPLE" ? formatRupiahNumber(s.total ?? 0) : "—"}
-            </Table.Cell>
-          )}
-          {acting && (
-            <Table.Cell textAlign="end">
-              <RowMenuDots label={t("customShipment.actions.menu")} testId={`custom-shipment-actions-${s.id}`} />
-            </Table.Cell>
-          )}
-        </Table.Row>
-      </RowMenu>
-      {menu.dialog}
-    </>
   );
 }

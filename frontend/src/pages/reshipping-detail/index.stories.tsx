@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { layerHears } from "../../components/chrome/layerStory";
-import { A_01_1, confirmAccept, countWhole } from "../../features/receiving/storyReceiving";
-import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingAt, typeInto, warehouseAt } from "../../features/restockResolution/storyKit";
+import { DESKTOP, PHONE, SELLING_META, resolutionCalls, sellingAt, typeInto } from "../../features/restockResolution/storyKit";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { countedInForStory } from "../../../.storybook/restockResolutionScenario";
 import { userEvent } from "../../lib/userEventStory";
 
-// ONE INBOUND RESHIPPING PARCEL (backlog #101, live since the-restock-resolutions-prototype-is-accepted), read by either
+// A SUPPLIER'S RESHIPPING (backlog #101, live since the-restock-resolutions-prototype-is-accepted), read by either
 // side through CustomShipmentDetail (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the selling team sees its
 // lines priced (its price values the stock and moves no money — his rule), edits the resi until Tiba
 // (CustomShipmentResiSet) and the prices until Terima (CustomShipmentPricesSet), marks it Hilang while on its way
@@ -15,12 +15,11 @@ import { userEvent } from "../../lib/userEventStory";
 // the door charge (CustomShipmentArrive) and counts it in (CustomShipmentReceive).
 
 const Seller901 = sellingAt("/inventories/custom-shipments/in/901");
-const Warehouse901 = warehouseAt("/inventories/custom-shipments/in/901");
-const Warehouse902 = warehouseAt("/inventories/custom-shipments/in/902");
+const Seller902 = sellingAt("/inventories/custom-shipments/in/902");
 const AnOutboundId = sellingAt("/inventories/custom-shipments/in/801");
 
 const meta = {
-  title: "Pages/Selling/Inventories/Custom Shipments/Inbound",
+  title: "Pages/Selling/Inventories/Custom Shipments/Detail/Reshipping",
   component: Seller901,
   ...SELLING_META,
   globals: DESKTOP,
@@ -55,7 +54,8 @@ export const TheSellersView: Story = {
   decorators: [inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
-    await expect(canvas.getByTestId("inbound-title")).toHaveTextContent("Reshipping #901");
+    await expect(canvas.getByTestId("inbound-title")).toHaveTextContent("Parcel #901");
+    await expect(canvas.getAllByTestId("custom-shipment-kind-reshipping")[0]).toHaveTextContent("Reshipping");
     await tabTitleIs("#901 · PDC Warehouse");
     await expect(canvas.getByTestId("inbound-status-on_the_way")).toBeVisible();
     await expect(canvas.getByTestId("inbound-supplier")).toHaveTextContent("PT Sumber Makmur");
@@ -115,62 +115,17 @@ export const MarkItLost: Story = {
   },
 };
 
-/**
- * THE WAREHOUSE'S VIEW — #902 at its door: no seller price; the courier's charge noted at Tiba; Terima — its own page —
- * counts it in and the lines read what came: good, broken, short, the rack.
- */
-export const TheWarehousesView: Story = {
-  name: "Warehouse — at the door, then counted in",
-  render: () => <Warehouse902 />,
-  ...WAREHOUSE_META,
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-    await expect(canvas.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "warehouse");
-    await expect(canvas.getByTestId("inbound-lines")).not.toHaveTextContent("16.000");
-    await expect(canvas.queryByTestId("inbound-total")).toBeNull();
-    await expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("Rp 8.000");
-    await expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("noted at Tiba");
-    // A note given reads as it always did: the note, a dash, what it means.
-    await expect(canvas.getByTestId("inbound-door-charge-line")).toHaveTextContent(/^Ongkir COD diminta kurir — noted at Tiba/);
-
-    // Terima is a page of its own (pages/custom-shipment-accept): the whole box counted to a rack, then back here.
-    await userEvent.click(canvas.getByTestId("inbound-action-receive-902"));
-    await canvas.findByTestId("inbound-accept-page", {}, { timeout: 4000 });
-    await countWhole(canvasElement, 73n, A_01_1);
-    await confirmAccept(canvasElement);
-
-    await waitFor(() => expect(canvas.getByTestId("inbound-status-received")).toBeVisible());
-    // The parcel is read again after the count — its lines answer a moment after its status does.
-    await waitFor(() => expect(canvas.getByTestId("inbound-good-73")).toHaveTextContent("15"));
-    await expect(canvas.getByTestId("inbound-shortcount-73")).toHaveTextContent("0");
-    await waitFor(() => expect(canvas.getByTestId("inbound-lines")).toHaveTextContent("A-01-1"));
-    await waitFor(() => expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("owes it back"));
+/** COUNTED IN — 902 came one short and one broken: each line's Penyesuaian says it. */
+export const CountedIn: Story = {
+  name: "Seller — counted in, one broken and one short",
+  render: () => <Seller902 />,
+  beforeEach: (context) => {
+    SELLING_META.beforeEach(context);
+    countedInForStory();
   },
 };
 
-/**
- * A CHARGE WITH NO NOTE (the-couriers-charge-note-is-optional) — #901 set arrived with Rp 5.000 and nothing for what it was
- * for: the page reads the amount, and its line starts at what it means — no dangling dash before it.
- */
-export const AChargeWithNoNote: Story = {
-  name: "Warehouse — a charge with no note",
-  render: () => <Warehouse901 />,
-  ...WAREHOUSE_META,
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-    await userEvent.click(await canvas.findByTestId("inbound-action-sign-901"));
-    const dialog = await confirmOpened();
-    await userEvent.click(dialog.getByTestId("inbound-sign-courier-asked-yes"));
-    await typeInto(await dialog.findByTestId("inbound-sign-courier-charge"), "5000");
-    await waitFor(() => expect(dialog.getByTestId("confirm-action")).toBeEnabled());
-    await userEvent.click(dialog.getByTestId("confirm-action"));
-
-    await waitFor(() => expect(canvas.getByTestId("inbound-door-charge")).toHaveTextContent("Rp 5.000"));
-    await expect(canvas.getByTestId("inbound-door-charge-line")).toHaveTextContent(/^noted at Tiba — final at count-in$/);
-  },
-};
-
-/** ON A PHONE — the header one row (back, number, step, ⋯), the kind under it; nothing runs off. */
+/** ON A PHONE — the header one row (back, number, step), the sections as tabs, the acts at the foot; nothing runs off. */
 export const OnAPhone: Story = {
   name: "Phone — the seller's page",
   globals: PHONE,

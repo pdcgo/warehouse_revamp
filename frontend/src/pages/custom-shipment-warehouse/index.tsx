@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge, Box, Button, Checkbox, Flex, Heading, Icon, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { Boxes, ClipboardList, Info, PackageCheck, PackageOpen, Plus, SearchX, Shapes, Tags, Truck, Users } from "lucide-react";
+import { Boxes, ClipboardList, PackageCheck, PackageOpen, SearchX, Shapes, Tags, Truck, Users } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { personName } from "../../lib/users";
@@ -19,20 +19,22 @@ import type { CustomShipment, CustomShipmentKind } from "../../features/customSh
 import { STATUS_TABS, customShipmentPath, statusTab } from "../../features/customShipment/customShipments";
 import { customShipmentPickPath, toPick } from "../../features/customShipment/customShipmentPick";
 import { useCustomShipments } from "../../features/customShipment/queries";
-import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "../../features/customShipment/CustomShipmentBadges";
+import { CustomShipmentKindBadge, CustomShipmentStatusBadge, payerKey } from "../../features/customShipment/CustomShipmentBadges";
 import { CustomShipmentItemsCell } from "../../features/customShipment/CustomShipmentItemsCell";
 import { StatusWithGoodsMissing } from "../../features/customShipment/GoodsMissing";
 import { HandoverDialog } from "../../features/customShipment/HandoverDialog";
 import { useCustomShipmentRowMenu } from "../../features/customShipment/rowMenu";
-import { CustomShipmentRowTags } from "../../features/customShipment/tags/CustomShipmentRowTags";
+import { CustomShipmentIdentityCard } from "../../features/customShipment/CustomShipmentIdentityCard";
+import { CustomShipmentTagCell } from "../../features/customShipment/tags/CustomShipmentTagCell";
 import { CustomShipmentTagFilter } from "../../features/customShipment/tags/CustomShipmentTagFilter";
 import { NO_TAGS, TAGS_CODEC } from "../../features/customShipment/tags/customShipmentTags";
-import { NO_CUSTOM_SHIPMENT_TAGS, useCustomShipmentTagCatalogue, useMayTagParcel } from "../../features/customShipment/tags/tagQueries";
+import { NO_CUSTOM_SHIPMENT_TAGS, useCustomShipmentTagCatalogue } from "../../features/customShipment/tags/tagQueries";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
-import { useIsMobile } from "../../layouts/shell";
+import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
 import { BulkBar } from "../../components/chrome/BulkBar";
+import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -196,8 +198,26 @@ export function CustomShipmentWarehousePage() {
     );
   }
 
+  // SEVERAL AT ONCE — above the list on a desktop, an instruction until a tick (a-lists-ticked-rows-act-from-the-bulk-card);
+  // on a phone at the foot of the screen, from the first pick on.
+  const bulkBar = writable && (
+    <BulkBar
+      count={picked.length}
+      of={t("warehouseTransfer.bulk.ofMax", { max: BULK_PICK_MAX })}
+      title={t("customShipment.bulk.title")}
+      hint={t("customShipment.bulk.hint")}
+      onClear={() => setTicked([])}
+      testId="custom-shipment-bulk"
+    >
+      <Button colorPalette="brand" data-testid="custom-shipment-bulk-pick" onClick={() => openPick(picked)}>
+        <Icon as={ClipboardList} boxSize="4" />
+        {t("customShipment.actions.pick")}
+      </Button>
+    </BulkBar>
+  );
+
   return (
-    <Stack gap="section" data-testid="custom-shipments-warehouse">
+    <Stack {...(phone ? { ...FILLS_PHONE, flex: "1" } : {})} gap="section" data-testid="custom-shipments-warehouse">
       {/* THE PAGE NAMES ITSELF, on both shells (the-desktop-shell-has-no-top-bar). */}
       <Stack gap="0" data-layout={phone ? "phone" : undefined}>
         <Heading size="md">{t("customShipment.titleWarehouse")}</Heading>
@@ -310,22 +330,7 @@ export function CustomShipmentWarehousePage() {
                 </Text>
               )}
 
-              {/* SEVERAL AT ONCE — the order list's card, an instruction until a tick. */}
-              {writable && (
-                <BulkBar
-                  count={picked.length}
-                  of={t("warehouseTransfer.bulk.ofMax", { max: BULK_PICK_MAX })}
-                  title={t("customShipment.bulk.title")}
-                  hint={t(phone ? "customShipment.bulk.hintHold" : "customShipment.bulk.hint")}
-                  onClear={() => setTicked([])}
-                  testId="custom-shipment-bulk"
-                >
-                  <Button colorPalette="brand" data-testid="custom-shipment-bulk-pick" onClick={() => openPick(picked)}>
-                    <Icon as={ClipboardList} boxSize="4" />
-                    {t("customShipment.actions.pick")}
-                  </Button>
-                </BulkBar>
-              )}
+              {!phone && bulkBar}
 
               {loading ? (
                 <ListSkeleton testId="custom-shipments-loading" />
@@ -334,10 +339,15 @@ export function CustomShipmentWarehousePage() {
               ) : phone ? (
                 <Stack gap="3" data-testid="custom-shipments-table" data-layout="phone">
                   {writable && (
-                    <Flex align="center" gap="1.5" color="fg.muted" data-testid="custom-shipments-hold-hint">
-                      <Icon as={Info} boxSize="3.5" flexShrink={0} />
-                      <Text fontSize="xs">{t("warehouseTransfer.holdHint")}</Text>
-                    </Flex>
+                    <PickAllLine
+                      picked={picked.length}
+                      all={allOnPage}
+                      some={someOnPage}
+                      disabled={pickableOnPage.length === 0 || (full && !someOnPage)}
+                      onToggleAll={togglePage}
+                      testId="custom-shipment-pick-all"
+                      hintTestId="custom-shipments-hold-hint"
+                    />
                   )}
                   {rows.map((s) => (
                     <ParcelPhoneBlock
@@ -432,6 +442,7 @@ export function CustomShipmentWarehousePage() {
       </Tabs.Root>
 
       {handing && <HandoverDialog shipment={handing} onClose={() => setHanding(null)} />}
+      {phone && bulkBar}
     </Stack>
   );
 }
@@ -470,8 +481,6 @@ function WarehouseRow({
 }) {
   const { t } = useTranslation();
   const menu = useCustomShipmentRowMenu(s, "warehouse");
-  const mayTag = useMayTagParcel(s);
-  const openTags = mayTag && menu.tags ? () => menu.tags.onEditingChange(true) : undefined;
 
   return (
     <>
@@ -516,49 +525,24 @@ function WarehouseRow({
           <Table.Cell>
             <StatusWithGoodsMissing shipment={s} status={<CustomShipmentStatusBadge status={s.status} />} />
           </Table.Cell>
-          {/* THE FREIGHT — what it cost (0 while there is none), and under it who pays. */}
+          {/* THE FREIGHT — what it cost (0 while there is none), and under it who pays; *Tanpa ongkir* stands alone. */}
           <Table.Cell data-testid={`custom-shipment-pay-${s.id}`}>
             <Stack gap="1" align="start">
-              <Span fontSize="sm" whiteSpace="nowrap">
-                {(s.shippingCost ?? 0) > 0 ? formatRupiahNumber(s.shippingCost ?? 0) : "Rp -"}
-              </Span>
+              {s.payer !== "NONE" && (
+                <Span fontSize="sm" whiteSpace="nowrap">
+                  {(s.shippingCost ?? 0) > 0 ? formatRupiahNumber(s.shippingCost ?? 0) : "Rp -"}
+                </Span>
+              )}
               <Badge colorPalette="gray" variant="subtle">
-                {t(s.payer === "WAREHOUSE" ? "customShipment.freight.warehouse" : "customShipment.freight.team")}
+                {t(payerKey(s.payer, "selling"))}
               </Badge>
             </Stack>
           </Table.Cell>
-          {/* THE TAG CELL OPENS UBAH TAG, NOT THE PARCEL — for whoever may tag: a round grey + while it has none, and the
-              cell alone a step darker under the pointer, as the restock lists' tag cell. */}
-          <Table.Cell
-            data-testid={`custom-shipment-list-tags-cell-${s.id}`}
-            data-opens={openTags ? "tags" : undefined}
-            css={openTags ? { "&&&:is(:hover, [data-hover])": { bg: "bg.emphasized" } } : undefined}
-            onClick={
-              openTags
-                ? (e) => {
-                    e.stopPropagation();
-                    openTags();
-                  }
-                : undefined
-            }
-          >
-            {openTags && s.tags.length === 0 && (
-              <Badge
-                colorPalette="gray"
-                variant="subtle"
-                rounded="full"
-                boxSize="6"
-                p="0"
-                justifyContent="center"
-                role="img"
-                aria-label={t("customShipment.table.addTag")}
-                data-testid={`custom-shipment-list-tags-add-${s.id}`}
-              >
-                <Icon as={Plus} boxSize="3.5" />
-              </Badge>
-            )}
-            <CustomShipmentRowTags parcel={s} phone={false} narrow tags={menu.tags} />
-          </Table.Cell>
+          <CustomShipmentTagCell
+            parcel={s}
+            identity={<CustomShipmentIdentityCard shipment={s} testId={`custom-shipment-list-tag-parcel-${s.id}`} />}
+            tags={menu.tags}
+          />
           <Table.Cell>
             <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>
               {formatUnixDateTimeShort(s.createdAtUnix)}

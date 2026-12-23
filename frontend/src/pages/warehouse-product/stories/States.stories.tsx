@@ -9,6 +9,7 @@ import { inventoryClient, productClient, rpcError } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, routedAt, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 const FAILED = new ConnectError("the shelves could not be read", Code.Internal);
 
@@ -21,7 +22,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();
