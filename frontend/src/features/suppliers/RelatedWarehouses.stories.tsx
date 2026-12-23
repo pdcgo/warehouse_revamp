@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { RelatedWarehouses, VISIBLE_WAREHOUSES, description } from "./RelatedWarehouses";
 import type { SupplierWarehouse } from "./goods";
 

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderLabelReason } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
 // ONE ORDER — Penerima and Pengiriman — the buyer's username under the customer, the order's own leg, and the shipping

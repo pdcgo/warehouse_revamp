@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dayKey, teams } from "../../../.storybook/fixtures";
 import { settlementWindowCalls } from "../../../.storybook/settlementAnalyticStub";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { SettlementReportPage } from "./index";
 
 // THE SETTLEMENT REPORT — sales against what the marketplace actually moved, over time and by who

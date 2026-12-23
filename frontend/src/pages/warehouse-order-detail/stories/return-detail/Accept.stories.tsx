@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { asTeam } from "../../../../../.storybook/pageStory";
 import { returnAcceptScenario, withOrdersInReturn } from "../../../../../.storybook/sessionScenario";
 import { withReturnWarehouse } from "../../../../../.storybook/returnConfigurationStub";
+import { userEvent } from "../../../../lib/userEventStory";
 import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, loaded, withReturnRows } from "../kit";
 
 // A RETURN'S OWN PAGE — WHO IS OFFERED TERIMA RETUR (only-the-return-warehouse-accepts-a-return). Only the selling team's

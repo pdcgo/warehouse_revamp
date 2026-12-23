@@ -335,7 +335,8 @@ test.describe(`${GIVEN} (${C1})`, () => {
 
       await test.step("then: value worked out from warehouse A's batch prices", async () => {
         // 2 off the older batch at Rp 10.000 and 1 off the newer at Rp 12.000 — never a typed price, never an average.
-        await expect(page.getByTestId("transfer-detail-total")).toHaveText(`Value moved: ${rupiah(VALUE)}`);
+        // the-selling-transfer-page-reads-as-the-restock-page: the goods' value is the summary's Goods value card
+        await expect(page.getByTestId("transfer-detail-stat-value-value")).toHaveText(rupiah(VALUE));
         const detail = await send(await login(username(r), PASSWORD), "inventory.v1.WarehouseTransferService/WarehouseTransferDetail", {
           teamId: ground.seller,
           transferId: transfer,

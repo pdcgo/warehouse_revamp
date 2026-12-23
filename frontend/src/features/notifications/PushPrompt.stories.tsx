@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../i18n/config";
+import { userEvent } from "../../lib/userEventStory";
 import { NotificationFeedProvider, useNotificationFeed } from "./NotificationFeed";
 import { PushPrompt } from "./PushPrompt";
 import type { PushPermission } from "./pushState";

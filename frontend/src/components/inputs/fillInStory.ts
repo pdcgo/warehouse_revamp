@@ -1,4 +1,4 @@
-import { userEvent } from "storybook/test";
+import { userEvent } from "../../lib/userEventStory";
 
 // STORY-ONLY — giving a text field its value in one go. Imported by `*.stories.tsx` and story kits only.
 

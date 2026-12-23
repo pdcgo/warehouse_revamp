@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { daysAgo } from "../../../.storybook/fixtures";
 import { asTeam } from "../../../.storybook/pageStory";
@@ -12,6 +12,7 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { toaster } from "../../components/feedback/Toaster";
 import { toastSays } from "../../components/feedback/toastStory";
 import { formatUnixDateTimeLong, formatUnixDateTimeShort } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { RestockNoteTimeline, description } from "./RestockNoteTimeline";
 import { drawnNotes, notePart, noteTexts } from "./storyNotes";
 

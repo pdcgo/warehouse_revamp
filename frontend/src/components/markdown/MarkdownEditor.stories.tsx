@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../i18n/config";
+import { userEvent } from "../../lib/userEventStory";
 import { MarkdownEditor, description } from "./MarkdownEditor";
 
 // A field holding formatted text, as a form writes it: the editor over real state, its limit the field's.

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../.storybook/sessionScenario";
@@ -9,6 +9,7 @@ import { supplierGoodsCalls } from "../../../.storybook/supplierGoodsStub";
 import { channelFixture, supplierFixture } from "../../../.storybook/supplierFixtures";
 import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { ChannelBrowser } from "./ChannelBrowser";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 import { supplierChannelClient } from "../../api/clients";

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { fillIn } from "../../components/inputs/fillInStory";
@@ -14,6 +14,7 @@ import {
   WarehouseInfoDetailResponseSchema,
   WarehouseInfoUpdateResponseSchema,
 } from "../../gen/warehouse/warehouse/v1/warehouse_info_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { WarehouseEditPage } from "./index";
 
 // EDIT A WAREHOUSE (/teams/:teamId/edit) — its name and description (team_service) and its profile: the location, the

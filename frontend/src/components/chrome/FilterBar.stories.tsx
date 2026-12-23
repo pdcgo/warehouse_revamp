@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, Icon, Stack, Text } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { ALL_DATES, DateRangePicker, isAllDates } from "../datetime/DateRangePicker";
 import type { DateRange } from "../datetime/DateRangePicker";
 import { TeamSelect } from "../teams/TeamSelect";

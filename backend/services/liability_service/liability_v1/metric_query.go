@@ -133,7 +133,7 @@ func (q *liabilityQuery) read(fields []string) *gorm.DB {
 		return q.db.Raw(q.periodBase() + "\nSELECT b.k AS key, " + measures + " FROM base b")
 	}
 
-	return san_metric.Refuse(q.db, san_metric.Invalidf("%s is not a group this service reads", q.group))
+	return san_metric.Refuse(q.db, metricGroupUnread(q.group))
 }
 
 // payableQuery is `metrics/liabilities/payable`: its three fields, or the ones Select names.

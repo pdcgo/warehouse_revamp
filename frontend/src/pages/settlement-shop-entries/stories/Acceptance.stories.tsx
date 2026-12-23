@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SettlementType, SourceType } from "../../../gen/warehouse/settlement/v1/settlement_pb";
 import { formatDayShort } from "../../../lib/datetime";
 import { jakartaToday } from "../../../lib/jakartaDay";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementShopEntriesPage } from "../index";
 
 // THE SHOP ENTRIES' `frontend` ACCEPTANCE GIVENS — docs/acceptances/settlement/shop_entry.md 2, 5, 6 and 10, each story

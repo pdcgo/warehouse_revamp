@@ -3,6 +3,7 @@ import i18next from "i18next";
 
 import { SellingServiceErrorSchema } from "../../gen/warehouse/selling/v1/selling_error_pb";
 import { formatRupiahNumber } from "../../lib/money";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // selling_service's refusals — orders, drafts, order tags, shops, return maps and the order analytic
@@ -192,6 +193,8 @@ export function sellingRefusal(err: ConnectError): string | undefined {
     case "windowBackwards":
       return i18next.t("serviceError.selling.windowBackwards");
 
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

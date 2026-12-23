@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dayKey, expenseDays, revenueDays, liabilityDays, teams } from "../../../.storybook/fixtures";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { jakartaToday } from "../../lib/jakartaDay";
 import { formatRupiah, type Rupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { DailyStatementPage } from "./index";
 
 // THE MONEY, DAY BY DAY — and the one screen in the app that subtracts one service from another.

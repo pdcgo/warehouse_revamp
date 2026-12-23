@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { inventoryClient, productClient, supplierClient, teamClient, userClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
 
 // BATCH DETAIL — one page of sections under a nav, how it arrives, and its reads going out side by side.

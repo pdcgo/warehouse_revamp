@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { ROOT_TEAM_ID } from "../../../features/team/TeamContext";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   BySeller,
   ByTimUnsorted,

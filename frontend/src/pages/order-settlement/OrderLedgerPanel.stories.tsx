@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { OrderLedgerPanel } from "./components/OrderLedgerPanel";
 import { ahead, awaiting, correctedByHand, lateFee, noEstimate, worked } from "./fixtures";
 import { hiddenCost, loss, netReceived } from "./model";

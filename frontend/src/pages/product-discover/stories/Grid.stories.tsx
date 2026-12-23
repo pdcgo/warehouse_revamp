@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { DISCOVER_PRODUCTS_META, KOPI, cards, loaded } from "./kit";
 
 // DISCOVER PRODUCTS — the grid: paging through the catalogue, a new search back on page 1, a bigger page holding it all

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package warehouse.financial_account.v1;
 
+import "warehouse/analytic_base/v1/metric_refusal.proto";
+
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1";
 
 // HOW financial_account_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
@@ -15,8 +17,9 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/fin
 // its sentence uses — an account's name beside its id when the sentence names the account, never a bare id.
 //
 // The metric reads' own request checks are GENERATED (financial_accountv1metric, through san_metric) and keep
-// san_metric's errors; the cases below under the metric filters are the hand-written ones — the report's export, which
-// reads the metrics' filters itself, and the group a metric's query cannot answer.
+// san_metric's errors: each is the one case `metric_refused`, carrying warehouse.analytic_base.v1.MetricRefusal
+// (metric_refusal.proto). The cases below under the metric filters are the hand-written ones — the report's export,
+// which reads the metrics' filters itself, and the group a metric's query cannot answer.
 message FinancialAccountServiceError {
   oneof err {
     // ── any account ──
@@ -82,6 +85,9 @@ message FinancialAccountServiceError {
     ExportViewUnknownError export_view_unknown = 40;
     ExportPeriodGroupError export_period_group = 41;
     ExportGroupUnreadError export_group_unread = 42;
+
+    // ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 43;
   }
 }
 

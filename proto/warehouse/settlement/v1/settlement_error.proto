@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package warehouse.settlement.v1;
 
+import "warehouse/analytic_base/v1/metric_refusal.proto";
+
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1";
 
 // HOW SettlementService REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
@@ -52,6 +54,10 @@ message SettlementServiceError {
     EventLockUnreadableError event_lock_unreadable = 25;
     ReplayLockHeldError replay_lock_held = 26;
     BrokerCannotSeekError broker_cannot_seek = 27;
+
+    // ── the metric reads (SettlementAnalyticService): a group the query does not read, the generated checks ──
+    MetricGroupUnreadError metric_group_unread = 28;
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 29;
   }
 }
 
@@ -142,3 +148,7 @@ message ReplayLockHeldError {}
 
 // FailedPrecondition — the broker cannot seek, so the replay is refused before anything is deleted.
 message BrokerCannotSeekError {}
+
+// InvalidArgument — a metric's query asked for a group this service does not read (the generated check let it
+// through: the metric lists it, the tables hold no such key).
+message MetricGroupUnreadError {}

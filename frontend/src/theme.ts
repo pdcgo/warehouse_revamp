@@ -445,7 +445,17 @@ const customConfig = defineConfig({
       // down the DOM — and the calendar opens in a portal, outside the root, where the root's palette
       // never reaches.
       radioGroup: { base: { root: { colorPalette: "brand" } } },
-      radioCard: { base: { root: { colorPalette: "brand" } } },
+      radioCard: {
+        base: { root: { colorPalette: "brand" } },
+        // A PICKED CARD'S LINE IS DRAWN INSIDE IT (owner, 2026-12-22: the picked border's thickness looked uneven) — Chakra
+        // draws the second pixel as a ring OUTSIDE the card, which a scrolling list's edge cuts off on one side and not
+        // the other. Inset, it is 2px all round wherever the card sits.
+        variants: {
+          variant: {
+            outline: { item: { _checked: { boxShadow: "inset 0 0 0 1px var(--shadow-color)" } } },
+          },
+        },
+      },
       // A ticked box is a chosen option too (owner, `a-checked-box-is-in-the-main-tone`) — it was the default
       // near-black beside rose radios.
       checkbox: { base: { root: { colorPalette: "brand" } } },
@@ -572,6 +582,27 @@ const customConfig = defineConfig({
         // under a pointer, an enclosed one a ground; the picked tab keeps its own look. Here, so no tab strip says it.
         variants: {
           variant: {
+            // THE CHIP TAB (owner, 2026-12-22, on the supplier popup) — `variant="subtle"`, as a phone's section chips
+            // (SectionNav `compact wrap`): each tab a pill with its icon, white with a grey line round it, the picked one
+            // SOLID in the main tone with white words; the others answer the pointer with a faint ground. Bold on every
+            // tab, so picking one never changes its width.
+            subtle: {
+              list: { gap: "2" },
+              trigger: {
+                "--tabs-trigger-radius": "radii.full",
+                px: "3.5",
+                gap: "2",
+                fontWeight: "bold",
+                color: "fg",
+                bg: "bg",
+                borderWidth: "1px",
+                borderColor: "border",
+                transitionProperty: "color, background-color, border-color",
+                transitionDuration: "hover",
+                _hover: { "&:not([data-selected])": { bg: "bg.muted", borderColor: "border.emphasized" } },
+                _selected: { bg: "brand.solid", color: "brand.contrast", borderColor: "brand.solid" },
+              },
+            },
             enclosed: {
               trigger: {
                 transitionProperty: "color, background-color",

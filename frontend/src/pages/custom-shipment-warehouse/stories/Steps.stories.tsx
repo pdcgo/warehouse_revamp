@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded } from "./kit";
 
 // A ROW'S STEP — the one thing to do next, at the row's right end in the main tone, then its ⋯:

@@ -148,7 +148,7 @@ func (q *settlementQuery) read(fields []string) *gorm.DB {
 	default:
 		column, ok := idColumnOf(q.group)
 		if !ok {
-			return san_metric.Refuse(q.db, san_metric.Invalidf("%s is not a group this service reads", q.group))
+			return san_metric.Refuse(q.db, metricGroupUnread(q.group))
 		}
 
 		return q.db.Raw(idBase(grain, column, scope, q.filters) + "\nSELECT b.k AS key, " + measures + " FROM base b")

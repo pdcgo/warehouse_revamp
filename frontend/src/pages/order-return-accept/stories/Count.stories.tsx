@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { boxFiguresSayTheirTone } from "../../../features/inventory/boxStatStory";
 import { returnAcceptScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   A_01_1,
   A_01_2,

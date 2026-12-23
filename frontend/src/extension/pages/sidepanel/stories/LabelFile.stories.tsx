@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import { documentClient, orderDraftClient } from "../../../../api/clients";
 import i18n from "../../../../i18n/config";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { DraftPush } from "../../../shopee/draftPush";
 import { extensionSession, inPanelFrame, sampleOrder, withAuth } from "../../storyKit";
 import { SidePanel } from "../index";

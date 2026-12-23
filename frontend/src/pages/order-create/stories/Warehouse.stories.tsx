@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { products, shops } from "../../../../.storybook/fixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, pickProduct } from "./kit";
 
 // ORDER CREATE — the band that leads the form: the team's default, a warehouse with no rate.

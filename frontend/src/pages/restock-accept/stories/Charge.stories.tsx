@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { slipPhotoLink } from "../../../../.storybook/doorPhotoScenario";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
 import { restockRequestService } from "../../../../.storybook/restockStub";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   A_01_1,
   A_01_2,

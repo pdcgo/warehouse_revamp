@@ -300,3 +300,113 @@ flowchart TB
 | the acts on a phone | at the foot, on Produk only, with no tab bar ([a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)) |
 | not here | the selling team's transfer page: its note stays where it was |
 | pinned by | *Pages/Warehouse/Inventories/Transfers/Detail/Note*, `Mobile`, `Actions` |
+
+---
+
+# The selling team's transfer screens
+
+Its list `/inventories/transfers`, a transfer's page and the new transfer (`pages/warehouse-transfer-selling`,
+`-selling-detail`, `warehouse-transfer-form`) — rebuilt on 2026-12-22 in the shape of the selling team's restock screens
+([restock_decision.md](restock_decision.md)), each rule of those applied where a transfer has the same part.
+
+| decision | what it settles |
+| --- | --- |
+| [the-selling-transfer-list-reads-as-the-restock-list](#the-selling-transfer-list-reads-as-the-restock-list) | the list in the selling restock list's shape: the route one icon and two names, acts naming their transfer, a phone's card held for its acts |
+| [the-transfer-statistics-count-this-page](#the-transfer-statistics-count-this-page) | the Statistik button opens the restock's two strips, counted from the rows on the page until a read for them exists — marked |
+| [the-selling-transfer-page-reads-as-the-restock-page](#the-selling-transfer-page-reads-as-the-restock-page) | a transfer's page in the restock page's shape: *Ongkir* for *Biaya*, its account without a card, on a phone its own line joined to Ongkir |
+| [the-transfer-form-has-no-ongkir-in-its-summary](#the-transfer-form-has-no-ongkir-in-its-summary) | the new transfer in the restock form's shape; its summary has no shipping and says the value is filled when it is made, a grey alert |
+| [a-transfer-picks-from-the-sending-warehouse](#a-transfer-picks-from-the-sending-warehouse) | the product picker lists the team's stock at the sending warehouse — a table *Produk · Ongoing · Siap*, no team badge; nothing there says *Kamu belum punya stok di gudang ini* |
+
+## the-selling-transfer-list-reads-as-the-restock-list
+
+> Owner, 2026-12-22 — as understood: the transfer list takes the restock list's shape. Ubah Biaya, Batalkan and Tandai
+> Hilang carry the identity and the status move; the route is one icon on a ground, then the origin and the destination as
+> plain text, not badges. On a phone the route is a line of its own; the person on the left and the total on the right; the
+> shipping a badge with its icon and amount when there is one; the acts drawers.
+
+```
+ desktop row                                             phone card
+ #603  [Dikirim]   [⇄] Gudang Pusat → Gudang Cabang       #603 [Dikirim] [kurang 1]        2 Des 14:47
+       kurang 1    JNE · JNE7788990011  2 produk · 5 pcs  Gudang Pusat → Gudang Cabang
+       Ongkir Rp 18.000          2 Des 14:47 · Ani        Ani Rahayu              [🚚 Rp 18.000] 2 · 5 pcs
+```
+
+| | |
+| --- | --- |
+| the acts | [an-act-names-its-record-and-its-status-move](context_decision.md#an-act-names-its-record-and-its-status-move); a phone's in drawers ([a-phones-dialog-is-a-drawer](context_decision.md#a-phones-dialog-is-a-drawer)) |
+| a phone's card | the restock's ([a-phone-restock-card-opens-its-acts-when-held](restock_decision.md#a-phone-restock-card-opens-its-acts-when-held)): a tap opens it, a hold opens its acts as a sheet, no ⋯; a line over the list says so |
+| the problems | *kurang N*, *rusak N* by the status, once counted |
+| the form's fields | an example in each ([every-form-field-shows-an-example](context_decision.md#every-form-field-shows-an-example)) — the act dialogs had none |
+| pinned by | *Pages/Selling/Inventories/Transfers/List*: `Default`, `Mobile`, `/Rows`, `/Phone`; *Features/WarehouseTransfer/SellingTransferActions* |
+
+## the-transfer-statistics-count-this-page
+
+> Owner, 2026-12-22 — as understood: statistics as the restock list's, shut until asked; with no read for them yet, a
+> warning, and the figures counted from the list — then: not from everything, only from the page shown.
+
+| | |
+| --- | --- |
+| the strips | the restock list's two (`RestockSummary`): the open piles on *Semua*, one tab's figures on a status tab — transfers, SKUs, pieces, goods and shipping |
+| the count | the rows on the page alone (`sellingStat.ts`), and the caption says so — *Dihitung dari transfer di halaman ini* |
+| the mark | `interim` in the page's `pending.ts` ([an-interim-read-is-marked](context_decision.md#an-interim-read-is-marked)) — until a read gives the figures for the whole filter |
+| pinned by | *…/Transfers/List/Statistics* |
+
+## the-selling-transfer-page-reads-as-the-restock-page
+
+> Owner, 2026-12-22 — as understood: a transfer's page in the restock page's shape. *Biaya* is not needed — it becomes
+> *Ongkir*; the paying account an identity without a card; on a phone *Dibayar dari* a line of its own under Ongkir with
+> no rule between them; the broken and missing cards carry their icons.
+
+```
+ desktop, the info column            phone, the Pengiriman tab
+ ┌ Ongkir ────────────────┐          Ongkir            Rp 18.000
+ │ Rp 18.000              │          Dibayar dari  [🏦] BCA Operasional   ← no rule above it
+ │ [🏦] BCA Operasional   │                            [BCA] •••7890
+ │      [BCA] •••7890     │          ─────────────────────────────────
+ └────────────────────────┘          Kurir … Resi …
+```
+
+| | |
+| --- | --- |
+| the money | the lines' prices and totals, the goods' value a summary card, what broken and missing units lost under it once counted |
+| the problems | [a-problem-card-leads-with-its-icon](context_decision.md#a-problem-card-leads-with-its-icon) |
+| ⚠ open | the products' rack chips: the warehouse's page keeps the indigo *pick* racks until the transfer is shipped, the selling page shows its racks green throughout — asked of the owner whether the selling page should do the same |
+| pinned by | *Pages/Selling/Inventories/Transfers/Detail*: `Default`, `Mobile`, `/Products`, `/Delivery`, `/Actions`, `/States` |
+
+✅ *(2026-12-23, #543)* **Ongkir COD is back on this page.** The 12-22 rework drew the courier's charge at B's door for B alone, and no decision asked it gone: the team owes it to B ([the-on-site-charge-is-paid-by-b-at-accept](../../business/inventory/warehouse_transfer_decision.md#the-on-site-charge-is-paid-by-b-at-accept), [balance-posts-the-transfers-on-site-debt-from-the-event](../../business/inventory/warehouse_transfer_decision.md#balance-posts-the-transfers-on-site-debt-from-the-event)), and the restock page this one copies keeps its Ongkir COD for the selling team. Drawn as the restock's ([the-ongkir-cod-sits-over-the-delivery](restock_decision.md#the-ongkir-cod-sits-over-the-delivery)): on a desktop a section *Ongkir COD* between Ongkir and Pengiriman, in the nav too, once accepted — the figure, B's note, then *Dibayar oleh {B} saat paket diserahkan. Timmu berutang ke gudang — tidak termasuk total.* (the restock's words); none reads *Tidak ada*. ⚠ my spec: on a phone no tab — Pengiriman's fact after Ongkir and Dibayar dari, the charge and its note alone ([the-phones-payment-is-its-own-tab](restock_decision.md#the-phones-payment-is-its-own-tab) drops the who-owes-whom line there); before accept no section, since Tandai Tiba notes no charge on a transfer. Pinned by *…/Transfers/Detail/Delivery*: `Accepted · Ongkir COD`, `Accepted · no Ongkir COD`, `Phone — Ongkir COD after Ongkir`; B's words by *Pages/Warehouse/Inventories/Transfers/Detail/States* `Accepted, the receiver's`.
+
+## the-transfer-form-has-no-ongkir-in-its-summary
+
+> Owner, 2026-12-22 — as understood: the new transfer takes the restock form's shape; its fields show examples; the
+> summary needs no shipping — the value is counted when the transfer is made, said in a grey alert with an info icon.
+
+```
+┌ Ringkasan ─────────────────────────┐
+│ 2 produk · 5 pcs                   │
+│ ┌ ⓘ Nilainya dihitung dari batch ┐ │   grey ground, its icon muted
+│ │   gudang pengirim saat transfer │ │
+│ │   dibuat.                       │ │
+│ └─────────────────────────────────┘ │
+│ Catatan …                           │
+│ ✓ Siap            [ Buat Transfer ] │
+└─────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the shape | the route leads the products as the restock's supplier does; the lines on grey, edge to edge; the summary, the note and Buat sticky beside the cards, at a phone's foot |
+| the value | [the-system-fills-a-transfers-prices](../../business/inventory/warehouse_transfer_decision.md#the-system-fills-a-transfers-prices) — so the form shows no price |
+| pinned by | *Pages/Selling/Inventories/Transfers/New*: `Default`, `Mobile`, `/Cost`, `/Create`, `/Lines` |
+
+## a-transfer-picks-from-the-sending-warehouse
+
+> Owner, 2026-12-22 — as understood: the transfer's product picker needs no team badge and is a table headed *Produk* and
+> *Siap*, with *Ongoing* when there is some, as the restock's; the products and their stock are the warehouse's they leave
+> from; with none there it says *Kamu belum punya stok di gudang ini*.
+
+| | |
+| --- | --- |
+| the list | `OwnStockedProductPicker` — the team's own products on the sending warehouse's shelves, its *Siap* and *Ongoing* that warehouse's (`OwnerStockByIds` for it) |
+| the badge | none ([own-pickers-carry-no-team-badge](context_decision.md#own-pickers-carry-no-team-badge)) |
+| empty | *Kamu belum punya stok di gudang ini* — the team's stock is what is missing, not the warehouse's |
+| pinned by | *Components/Products/OwnStockedProductPicker*: `A table of this warehouse's figures`, `No stock of mine here` |

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { productDiscoverCalls } from "../../../../.storybook/productListScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtDiscover, DISCOVER_PRODUCTS_META, KOPI, cards, loaded } from "./kit";
 
 // DISCOVER PRODUCTS — a key in the search draws the box alone (#483): the box holds what is typed and hands the page the

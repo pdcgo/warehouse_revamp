@@ -1,8 +1,9 @@
 import { createRouterTransport } from "@connectrpc/connect";
 import type { Transport } from "@connectrpc/connect";
 import type { Decorator } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../../lib/userEventStory";
 import type { BackgroundTabs } from "../../../platform";
 import { servedRoutes } from "../../../services/routes";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";

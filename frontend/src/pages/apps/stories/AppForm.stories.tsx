@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { appScenario, appSeed } from "../../../../.storybook/appScenario";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { APP_LIMITS } from "../limits";
 import { APPS_META, LAPTOP, PHONE, isBottomSheet, popup, rowAction, tr, typeInto } from "./kit";
 

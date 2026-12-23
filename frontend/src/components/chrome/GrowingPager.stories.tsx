@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { GrowingPager, description } from "./GrowingPager";
 
 // A list of `total` rows the pager is NOT told about — it learns, page by page, only whether another page

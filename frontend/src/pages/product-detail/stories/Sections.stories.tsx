@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 
 // PRODUCT DETAIL — one page of sections (the-product-page-is-one-page-of-sections): every one on the page and in the

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { CourierCharge } from "./CourierCharge";
 
 // THE COURIER'S CHARGE AT THE DOOR — one amount and its note, drawn by the Tandai Tiba dialog and the Terima page alike

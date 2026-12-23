@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { Box, Text } from "@chakra-ui/react";
 import { useLocation, useParams } from "react-router-dom";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { routedPage } from "../../../.storybook/pageStory";
 import { BatchOrigin, StockBatchSchema } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { cameFrom } from "../../lib/cameFrom";
+import { userEvent } from "../../lib/userEventStory";
 import { BatchSource, description } from "./BatchSource";
 
 // WHERE A BATCH CAME FROM, AS A WAY THERE (a-batch-opens-where-it-came-from, a-returns-batch-opens-its-order) — inside a

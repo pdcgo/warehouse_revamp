@@ -1,8 +1,9 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductEditPage } from "../index";
 
 // WHAT EVERY PRODUCT-FORM STORY FILE SHARES — the page's stories are split by the part of the screen they are about

@@ -1,6 +1,7 @@
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { drawn } from "../../lib/drawnStory";
+import { userEvent } from "../../lib/userEventStory";
 
 // STORY-ONLY — a list's settled search (SettledSearch, #500), checked the same way on every list. Imported by
 // `*.stories.tsx` only.

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { productCodeScenario, scanCodesForStory } from "../../../../.storybook/productCodeScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { scan } from "../../warehouse-order-pick/stories/kit";
 import { PICK_META, loaded } from "./kit";
 

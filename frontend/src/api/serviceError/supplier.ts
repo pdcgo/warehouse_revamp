@@ -2,6 +2,7 @@ import type { ConnectError } from "@connectrpc/connect";
 import i18next from "i18next";
 
 import { SupplierServiceErrorSchema } from "../../gen/warehouse/supplier/v1/supplier_error_pb";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // SupplierService's refusals (proto/warehouse/supplier/v1/supplier_error.proto), said from `serviceError.supplier.*`.
@@ -67,6 +68,10 @@ export function supplierRefusal(err: ConnectError): string | undefined {
       return i18next.t("serviceError.supplier.nothingLiveYet");
     case "beforeLiveFold":
       return i18next.t("serviceError.supplier.beforeLiveFold", { day: e.value.firstReplayable });
+    case "metricGroupUnread":
+      return i18next.t("serviceError.supplier.metricGroupUnread");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

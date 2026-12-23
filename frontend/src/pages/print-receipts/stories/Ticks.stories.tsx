@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { PRINT_META, drawn, groupOf, page, printedHere, printOnly } from "./kit";
 
 // THE PRINT PAGE — the ticks: what prints is what is ticked (a-tick-chooses-what-prints); the AWB list's groups tick

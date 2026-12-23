@@ -116,6 +116,8 @@ func TestEveryRefusalKeepsItsCodeAndSentence(t *testing.T) {
 			"process_event_lock is already held — another replay or a developer's maintenance is in progress"},
 		{"broker_cannot_seek", connect.CodeFailedPrecondition,
 			"the replay is refused before deleting anything — the reports are as they were: the emulator cannot replay"},
+		{"metric_group_unread", connect.CodeInvalidArgument, "GROUP_TYPE_PRODUCT is not a group this service reads"},
+		{"metric_refused", connect.CodeInvalidArgument, "no metric asked"},
 	}
 
 	every := settlement_v1.EveryRefusal()

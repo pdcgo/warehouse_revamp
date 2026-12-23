@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Dialog, Portal } from "@chakra-ui/react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../.storybook/fixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { teamClient } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { keepsTheFocusOnceTheListLands } from "../pickers/pickerDialogStory";
 import { TeamSelect, description } from "./TeamSelect";
 

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { inventoryClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
 
 // BATCH DETAIL — Sesuaikan from a batch's page: the batch and its racks given, the product's places read once.

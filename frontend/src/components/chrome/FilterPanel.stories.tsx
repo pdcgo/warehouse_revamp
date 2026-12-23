@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Checkbox, Input } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { FilterGroup, FilterPanel, description } from "./FilterPanel";
 
 // A list's filters as a column beside it — titled, sticky, one labelled group per filter, Hapus Filter only while one

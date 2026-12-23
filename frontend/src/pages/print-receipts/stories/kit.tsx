@@ -1,11 +1,12 @@
 import type { Meta } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { orderDetailExtras, orders } from "../../../../.storybook/fixtures";
 import { LABEL_FILES } from "../../../../.storybook/labelFiles";
 import { LocationProbe, asTeam, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { toaster } from "../../../components/feedback/Toaster";
+import { userEvent } from "../../../lib/userEventStory";
 import { PrintReceiptsPage } from "../index";
 import { PRINTED_KEY } from "../printedStore";
 import { LEGACY_UNBOXING_KEY, RESI_SETTINGS_KEY } from "../settings";

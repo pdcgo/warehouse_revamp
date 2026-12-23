@@ -2,11 +2,12 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { shipmentChannels as couriers } from "../../../.storybook/fixtures";
 import { shipmentChannelClient } from "../../api/clients";
 import { useInvalidateShipmentChannels } from "../../features/shipment/queries";
+import { userEvent } from "../../lib/userEventStory";
 import { ShippingBadge, description } from "./ShippingBadge";
 
 const meta = {

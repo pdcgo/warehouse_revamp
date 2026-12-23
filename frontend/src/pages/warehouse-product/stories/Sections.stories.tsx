@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDateShort } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, settled, tr } from "./kit";
 
 // THE SECTIONS AND THEIR NAV (the-product-page-is-one-page-of-sections; #446 README ⚠10, ⚠12) — Rak · Batch · Harga

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { UsersPage } from "../index";
 
 // USERS — A ROW'S ACTS ARE ITS MENU (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).

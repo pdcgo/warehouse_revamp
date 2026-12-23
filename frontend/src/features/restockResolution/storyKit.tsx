@@ -1,4 +1,4 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import type { StoryContext } from "@storybook/react-vite";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -6,7 +6,9 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { SETTLED_IN_SEED, restockResolutionScenario, seedRestockResolutionsForStory } from "../../../.storybook/restockResolutionScenario";
 import { secondProblemRestock } from "../../../.storybook/restockTagKit";
 import { takeProblemTagsOff } from "../../../.storybook/restockTagScenario";
+import { pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { PHONE_VIEWPORTS } from "../warehouseTransfer/storyPhone";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
 import { RestockSellingPage } from "../../pages/restock-selling";
@@ -123,6 +125,14 @@ export async function recordMenu(canvas: ReturnType<typeof within>): Promise<str
   await waitFor(() => expect(menu).toBeVisible());
 
   return [...menu.querySelectorAll("[data-testid^='resolution-record-']")].map((el) => el.getAttribute("data-testid")!);
+}
+
+/**
+ * Picks one of the open Catat Resolusi menu's items once it is lit under the pointer (`pickRowMenuItem`): zag picks the
+ * item its last draw marked, and a click straight away dropped the pick on a slow CPU (#540, CPU 4×).
+ */
+export async function pickRecord(item: "refund" | "return" | "reshipping"): Promise<void> {
+  await pickRowMenuItem(screen.getByTestId("resolution-record-menu"), `resolution-record-${item}`);
 }
 
 /** The rows of the Resolusi section, as their types, in order. */

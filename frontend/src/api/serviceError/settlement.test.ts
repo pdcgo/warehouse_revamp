@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import i18next from "i18next";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { MetricRefusalReason } from "../../gen/warehouse/analytic_base/v1/metric_refusal_pb";
 import { SettlementServiceErrorSchema } from "../../gen/warehouse/settlement/v1/settlement_error_pb";
 import en from "../../i18n/locales/en.json";
 import id from "../../i18n/locales/id.json";
@@ -44,6 +45,8 @@ const CASES: SettlementCase[] = [
   { case: "eventLockUnreadable", value: {} },
   { case: "replayLockHeld", value: {} },
   { case: "brokerCannotSeek", value: {} },
+  { case: "metricGroupUnread", value: {} },
+  { case: "metricRefused", value: { reason: MetricRefusalReason.NO_METRIC } },
 ];
 
 const refused = (err: SettlementCase) =>
@@ -80,9 +83,11 @@ describe("settlementRefusal", () => {
       expect(said).not.toContain("serviceError.");
       expect(said).not.toContain("{{");
       expect(said).not.toBe("the server's English sentence");
-      // The words are this language's own entry, not another's fallback.
+      // The words are this language's own entry, not another's fallback — a metric read's refusal is said from the
+      // shared serviceError.metric.* (metricRefusal.test.ts says every reason).
       const facts = { ...(err!.value as Record<string, string>) };
-      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.settlement.${name}`, facts));
+      const key = name === "metricRefused" ? "serviceError.metric.noMetric" : `serviceError.settlement.${name}`;
+      expect(said).toBe(i18next.getFixedT(lang)(key, facts));
     });
   }
 

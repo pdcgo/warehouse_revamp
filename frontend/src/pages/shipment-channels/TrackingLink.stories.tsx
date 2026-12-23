@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/restockTagKit";
 import { channelTrackingUrls, trackingLinkScenario, trackingLinksForStory } from "../../../.storybook/trackingLinkStub";
 import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
+import { userEvent } from "../../lib/userEventStory";
 import { ShipmentChannelsPage } from "./index";
 
 // THE CHANNELS SCREEN — EACH COURIER'S TRACKING LINK (the-tracking-link-prototype-is-accepted,

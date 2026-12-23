@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Card,
@@ -55,12 +56,14 @@ import { FinancialAccountSelect } from "../../components/pickers/FinancialAccoun
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
 import type { SupplierChannelPick } from "../../components/pickers/SupplierChannelPicker";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
-import { ReceiptUpload, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
+import { ReceiptDropField, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { ReadyLine } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { useIsMobile } from "../../layouts/shell";
+import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import {
   type FormMode,
   type LineDraft,
@@ -75,7 +78,7 @@ import {
 import { AccountHelp } from "./components/AccountHelp";
 import { LineCard } from "./components/LineCard";
 import { SummaryCard } from "./components/SummaryCard";
-import { SupplierBox } from "./components/SupplierBox";
+import { SupplierBox } from "../../features/restock/SupplierBox";
 
 // The same defensive parse the detail page makes: a route param is a string from the URL bar, so a non-numeric one is
 // a legitimate thing to land on, not a crash. 0n means "not a usable id".
@@ -264,6 +267,7 @@ export function RestockFormPage() {
           placeholder={t("restock.form.rootTeam.pickPlaceholder")}
           showType={false}
           onChange={choose}
+          sheetTitle={t("restock.form.rootTeam.teamLabel")}
         />
       </Box>
       <Field.HelperText data-testid="restock-form-team-help">{t("restock.form.rootTeam.createHelp")}</Field.HelperText>
@@ -451,6 +455,8 @@ function RestockForm({
   // How many columns the width holds — read on the first render (`ssr: false`), so a wide screen never paints one
   // column first and then jumps.
   const columns = useBreakpointValue({ base: "one", lg: "two", "2xl": "three" }, { ssr: false }) ?? "one";
+  // A PHONE (owner, 2026-12-22): the supplier its own card, every picker a drawer, Buat Restok at the screen's foot.
+  const phone = useIsMobile();
 
   // Every line's supplier and store, in two by-id reads — the supplier for all products among them, which no line may
   // be following.
@@ -754,6 +760,16 @@ function RestockForm({
         channels={lineSuppliers.channels}
         onPick={setAll}
         noneText={t("restock.form.allSupplierNone")}
+        // Its popup is named for what it picks (owner, 2026-12-22).
+        pickerTitle={t("restock.form.defaultSupplierTitle")}
+        // THE DEFAULT FOR EVERY PRODUCT, said on it — *Default*, as each line following it is marked (owner, 2026-12-22).
+        after={
+          allSupplier && (
+            <Badge size="sm" variant="subtle" colorPalette="info" flexShrink={0} data-testid="restock-all-supplier-default">
+              {t("restock.form.followsAll")}
+            </Badge>
+          )
+        }
         testId="restock-all-supplier"
         shownTestId={allSupplier ? "restock-all-supplier-shown" : "restock-all-supplier-none"}
         pickerTestId="restock-all-supplier-picker"
@@ -779,12 +795,15 @@ function RestockForm({
   // ── THE CARDS, built once and laid out by the width below ───────────────────────────────────────
   // ONE CARD, SUPPLIER THEN PRODUK (the-card-is-supplier-then-produk): the supplier's part, a rule, then the products'
   // part with Pilih Produk in its own title — under the supplier, not in the card's corner.
+  // THE PRODUCTS ON GREY, EDGE TO EDGE (owner, 2026-12-22) — every rule runs the card's full width, the lines sit on a
+  // grey ground down to the card's foot, and the line under the pointer is a shade darker.
+  const bleed = "calc(var(--card-padding) * -1)";
   const productsCard = (
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          {supplierSection}
-          {supplierSection && <Separator my="1" data-testid="restock-supplier-products-rule" />}
+          {!phone && supplierSection}
+          {!phone && supplierSection && <Separator mx={bleed} data-testid="restock-supplier-products-rule" />}
 
           <CardTitle aside={lines.length > 0 && picker("restock-pick-products")}>{t("restock.form.products")}</CardTitle>
 
@@ -806,26 +825,55 @@ function RestockForm({
             />
           )}
 
-          {/* THE LINES ARE ROWS OF THIS CARD, a rule between them — never a card inside a card (CLAUDE.md). */}
-          <Stack gap="card" separator={<Separator />}>
-            {lines.map((line, i) => (
-              <LineCard
-                key={line.productId.toString()}
-                line={line}
-                index={i}
-                mode={formMode}
-                teamId={teamId}
-                suppliers={lineSuppliers.suppliers}
-                channels={lineSuppliers.channels}
-                hasAllSupplier={allSupplier !== null}
-                onPatch={(patch) => patchLine(line.productId, patch)}
-                onFollowAll={() => followAll(line.productId)}
-                onRemove={() => removeLine(line.productId)}
-              />
-            ))}
-          </Stack>
+          {/* THE LINES ARE ROWS OF THIS CARD, a rule between them — never a card inside a card (CLAUDE.md). Their
+              fields keep a white ground on the grey. */}
+          {lines.length > 0 && (
+            <Stack
+              gap="0"
+              mx={bleed}
+              mb={bleed}
+              bg="bg.subtle"
+              borderTopWidth="1px"
+              borderBottomRadius="l3"
+              separator={<Separator />}
+              css={{ "& :is(input, textarea)": { bg: "bg" } }}
+              data-testid="restock-lines"
+            >
+              {lines.map((line, i) => (
+                <Box
+                  key={line.productId.toString()}
+                  px="var(--card-padding)"
+                  py="card"
+                  transitionProperty="background-color"
+                  transitionDuration="hover"
+                  _hover={{ bg: "bg.muted" }}
+                  _last={{ borderBottomRadius: "l3" }}
+                >
+                  <LineCard
+                    line={line}
+                    index={i}
+                    mode={formMode}
+                    teamId={teamId}
+                    suppliers={lineSuppliers.suppliers}
+                    channels={lineSuppliers.channels}
+                    hasAllSupplier={allSupplier !== null}
+                    onPatch={(patch) => patchLine(line.productId, patch)}
+                    onFollowAll={() => followAll(line.productId)}
+                    onRemove={() => removeLine(line.productId)}
+                  />
+                </Box>
+              ))}
+            </Stack>
+          )}
         </Stack>
       </Card.Body>
+    </Card.Root>
+  );
+
+  // ON A PHONE THE SUPPLIER IS ITS OWN CARD (owner, 2026-12-22) — over the products, which keep theirs.
+  const supplierCard = supplierSection && (
+    <Card.Root data-testid="restock-supplier-card">
+      <Card.Body>{supplierSection}</Card.Body>
     </Card.Root>
   );
 
@@ -858,6 +906,7 @@ function RestockForm({
                 // on this tab, the accounts are read again (a-helper-link-opens-a-new-tab).
                 emptyText={t("restock.form.noAccount")}
                 rereadOnReturn
+                sheetTitle={t("restock.form.financeAccount")}
                 testId="restock-finance-account"
               />
             </Box>
@@ -898,7 +947,12 @@ function RestockForm({
               </HStack>
             </Field.Label>
             <Box w="full" data-testid="restock-courier">
-              <ShipmentChannelSelect value={shipmentId} onChange={setShipmentId} disabled={headerLocked} />
+              <ShipmentChannelSelect
+                value={shipmentId}
+                onChange={setShipmentId}
+                disabled={headerLocked}
+                sheetTitle={t("restock.form.courier")}
+              />
             </Box>
             <Field.HelperText>{t("restock.form.courierHelp")}</Field.HelperText>
           </Field.Root>
@@ -934,14 +988,18 @@ function RestockForm({
                 {t("restock.form.labelPhoto")}
               </HStack>
             </Field.Label>
+            {/* THE RESI AS A FIELD (owner, 2026-12-22) — dropped on or picked into a box across the form; attached, the
+                box shows its preview and name, opening it in a new tab, and an ×. */}
             <Box w="full" data-testid="restock-receipt-file">
-              <ReceiptUpload
+              <ReceiptDropField
                 teamId={teamId}
                 value={receiptFile}
                 onChange={setReceiptFile}
                 disabled={headerLocked}
+                testId="restock-receipt-drop"
               />
             </Box>
+            <Field.HelperText>{t("orders.receiptHelp")}</Field.HelperText>
           </Field.Root>
 
           <Field.Root disabled={headerLocked}>
@@ -979,6 +1037,8 @@ function RestockForm({
                 value={warehouseId}
                 onChange={setWarehouseId}
                 disabled={headerLocked}
+                placeholder={t("restock.form.warehousePlaceholder")}
+                sheetTitle={t("restock.form.warehouse")}
               />
             </Box>
             <Field.HelperText>{t("restock.form.warehouseHelp")}</Field.HelperText>
@@ -998,8 +1058,12 @@ function RestockForm({
           <CardTitle>{t("restock.form.restockNote")}</CardTitle>
 
           <Field.Root>
+            {/* ROOM TO WRITE (owner, 2026-12-22: too small) — six rows to start, and it GROWS with what is written, to a
+                cap after which it scrolls; in the sticky column the summary's lines give way, never Buat Restok. */}
             <Textarea
-              rows={4}
+              rows={6}
+              autoresize
+              maxH="24rem"
               maxLength={MAX_NOTE}
               value={note}
               placeholder={t("restock.form.notePlaceholder")}
@@ -1015,6 +1079,35 @@ function RestockForm({
         </Stack>
       </Card.Body>
     </Card.Root>
+  );
+
+  // READY, OR THE ONE THING IT WAITS FOR, over Buat Restok — in the money column, or at a phone's foot.
+  const saveBlock = (
+    <Stack gap="2">
+      {/* READY, OR THE ONE THING IT WAITS FOR — one line over the button (owner: *"catatan di bawah buat tidak butuh,
+          atau buat lebih bagus sebelum buat restok, tapi jangan makan tempat"*, then *"aku ingin info 1 aja ditampilkan
+          yang belum saja, kalau sudah semua berarti ada tanda siap, masih bisa didetailkan"*,
+          a-save-button-says-what-it-waits-for). */}
+      <ReadyLine
+        missing={missing.map((m) => ({ id: m, label: t(`restock.form.missing.${m}`) }))}
+        readyLabel={isEdit ? t("readyLine.readySave") : t("readyLine.readyCreate")}
+        testId="restock-form"
+      />
+
+      <Button
+        type="submit"
+        colorPalette="brand"
+        // The big button at a phone's foot (a-phone-pages-main-act-is-the-big-button-at-the-foot).
+        size={phone ? "md" : undefined}
+        loading={saveMutation.isPending}
+        disabled={!canSave}
+        data-testid="submit-restock"
+      >
+        {/* Buat with a plus, Simpan with a disk (an-action-button-carries-its-icon), as the product form's. */}
+        <Icon as={isEdit ? Save : Plus} boxSize="4" data-testid={isEdit ? "submit-restock-save-icon" : "submit-restock-create-icon"} />
+        {isEdit ? t("restock.form.saveChanges") : t("restock.form.submit")}
+      </Button>
+    </Stack>
   );
 
   // THE MONEY AND SAVE, STICKY (owner: *"perincian sticky berarti"*) — the column beside the lines stays in view while
@@ -1037,29 +1130,7 @@ function RestockForm({
           rewritten here (a-restocks-notes-are-a-timeline-added-to-never-edited). */}
       {!isEdit && noteCard}
 
-      <Stack gap="2">
-        {/* READY, OR THE ONE THING IT WAITS FOR — one line over the button (owner: *"catatan di bawah buat tidak butuh,
-            atau buat lebih bagus sebelum buat restok, tapi jangan makan tempat"*, then *"aku ingin info 1 aja ditampilkan
-            yang belum saja, kalau sudah semua berarti ada tanda siap, masih bisa didetailkan"*,
-            a-save-button-says-what-it-waits-for). */}
-        <ReadyLine
-          missing={missing.map((m) => ({ id: m, label: t(`restock.form.missing.${m}`) }))}
-          readyLabel={isEdit ? t("readyLine.readySave") : t("readyLine.readyCreate")}
-          testId="restock-form"
-        />
-
-        <Button
-          type="submit"
-          colorPalette="brand"
-          loading={saveMutation.isPending}
-          disabled={!canSave}
-          data-testid="submit-restock"
-        >
-          {/* Buat with a plus, Simpan with a disk (an-action-button-carries-its-icon), as the product form's. */}
-          <Icon as={isEdit ? Save : Plus} boxSize="4" data-testid={isEdit ? "submit-restock-save-icon" : "submit-restock-create-icon"} />
-          {isEdit ? t("restock.form.saveChanges") : t("restock.form.submit")}
-        </Button>
-      </Stack>
+      {!phone && saveBlock}
     </Stack>
   );
 
@@ -1091,6 +1162,7 @@ function RestockForm({
             2xl   [ Produk 2fr ] [ Gudang · Pembayaran 1fr ] [ Rincian · Catatan · Buat 22rem, sticky ]
             lg    [ Produk · Gudang · Pembayaran          ] [ Rincian · Catatan · Buat 22rem, sticky ]
             below Produk · Gudang · Pembayaran · Rincian · Catatan · Buat   — one column
+            phone Supplier · Produk · Gudang · Pembayaran · Rincian · Catatan, and Buat at the screen's foot
 
           A JS breakpoint, so no card exists twice. */}
       <form onSubmit={save} noValidate>
@@ -1114,10 +1186,14 @@ function RestockForm({
           </Grid>
         ) : (
           <Stack gap="section" data-testid="restock-form-columns" data-columns="1">
+            {phone && supplierCard}
             {productsCard}
             {warehouseCard}
             {paymentCard}
             {moneyColumn}
+            {/* BUAT RESTOK AND WHAT IT WAITS FOR, AT THE SCREEN'S FOOT on a phone (owner, 2026-12-22) — wherever the form
+                is scrolled to, the tab bar giving way (PhoneFoot). Inside the form, so it still submits it. */}
+            {phone && <PhoneFoot testId="restock-form-foot">{saveBlock}</PhoneFoot>}
           </Stack>
         )}
       </form>

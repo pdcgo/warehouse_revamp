@@ -31,8 +31,9 @@ const (
 // error's own message stays the English sentence, for logs and for a reader that does not know the case. A case carries
 // the facts its sentence uses — a name beside an id when the sentence names the thing, never a bare id.
 //
-// Not here: MetricSearch and MetricData's refusals (a filter, a group or a sort a metric does not take, a date range
-// past a year) — the GENERATED code (expensev1metric) sends san_metric's errors as they are.
+// MetricSearch and MetricData's request checks (a filter, a group or a sort a metric does not take, a date range past a
+// year) are GENERATED (expensev1metric, through san_metric) and keep san_metric's errors: each is the one case
+// `metric_refused`, carrying warehouse.analytic_base.v1.MetricRefusal (metric_refusal.proto).
 type ExpenseServiceError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Err:
@@ -60,6 +61,7 @@ type ExpenseServiceError struct {
 	//	*ExpenseServiceError_PeriodGrain
 	//	*ExpenseServiceError_PeriodTooLong
 	//	*ExpenseServiceError_MetricNotServed
+	//	*ExpenseServiceError_MetricRefused
 	Err           isExpenseServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -309,6 +311,15 @@ func (x *ExpenseServiceError) GetMetricNotServed() *MetricNotServedError {
 	return nil
 }
 
+func (x *ExpenseServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*ExpenseServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isExpenseServiceError_Err interface {
 	isExpenseServiceError_Err()
 }
@@ -409,6 +420,11 @@ type ExpenseServiceError_MetricNotServed struct {
 	MetricNotServed *MetricNotServedError `protobuf:"bytes,23,opt,name=metric_not_served,json=metricNotServed,proto3,oneof"`
 }
 
+type ExpenseServiceError_MetricRefused struct {
+	// ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,24,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*ExpenseServiceError_BadDate) isExpenseServiceError_Err() {}
 
 func (*ExpenseServiceError_NoType) isExpenseServiceError_Err() {}
@@ -454,6 +470,8 @@ func (*ExpenseServiceError_PeriodGrain) isExpenseServiceError_Err() {}
 func (*ExpenseServiceError_PeriodTooLong) isExpenseServiceError_Err() {}
 
 func (*ExpenseServiceError_MetricNotServed) isExpenseServiceError_Err() {}
+
+func (*ExpenseServiceError_MetricRefused) isExpenseServiceError_Err() {}
 
 // InvalidArgument — a day that is not a real YYYY-MM-DD date: an expense's day, or a list's or a series' from / to.
 type BadDateError struct {
@@ -1407,7 +1425,7 @@ var File_warehouse_expense_v1_expense_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_expense_v1_expense_error_proto_rawDesc = "" +
 	"\n" +
-	"(warehouse/expense/v1/expense_error.proto\x12\x14warehouse.expense.v1\x1a)warehouse/analytic_base/v1/analytic.proto\"\xc5\x10\n" +
+	"(warehouse/expense/v1/expense_error.proto\x12\x14warehouse.expense.v1\x1a)warehouse/analytic_base/v1/analytic.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\x99\x11\n" +
 	"\x13ExpenseServiceError\x12?\n" +
 	"\bbad_date\x18\x01 \x01(\v2\".warehouse.expense.v1.BadDateErrorH\x00R\abadDate\x12<\n" +
 	"\ano_type\x18\x02 \x01(\v2!.warehouse.expense.v1.NoTypeErrorH\x00R\x06noType\x12V\n" +
@@ -1434,7 +1452,8 @@ const file_warehouse_expense_v1_expense_error_proto_rawDesc = "" +
 	"\x0fperiod_inverted\x18\x14 \x01(\v2).warehouse.expense.v1.PeriodInvertedErrorH\x00R\x0eperiodInverted\x12K\n" +
 	"\fperiod_grain\x18\x15 \x01(\v2&.warehouse.expense.v1.PeriodGrainErrorH\x00R\vperiodGrain\x12R\n" +
 	"\x0fperiod_too_long\x18\x16 \x01(\v2(.warehouse.expense.v1.PeriodTooLongErrorH\x00R\rperiodTooLong\x12X\n" +
-	"\x11metric_not_served\x18\x17 \x01(\v2*.warehouse.expense.v1.MetricNotServedErrorH\x00R\x0fmetricNotServedB\x05\n" +
+	"\x11metric_not_served\x18\x17 \x01(\v2*.warehouse.expense.v1.MetricNotServedErrorH\x00R\x0fmetricNotServed\x12R\n" +
+	"\x0emetric_refused\x18\x18 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x0e\n" +
 	"\fBadDateError\"\r\n" +
 	"\vNoTypeError\"\x15\n" +
@@ -1514,7 +1533,8 @@ var file_warehouse_expense_v1_expense_error_proto_goTypes = []any{
 	(*PeriodGrainError)(nil),                   // 21: warehouse.expense.v1.PeriodGrainError
 	(*PeriodTooLongError)(nil),                 // 22: warehouse.expense.v1.PeriodTooLongError
 	(*MetricNotServedError)(nil),               // 23: warehouse.expense.v1.MetricNotServedError
-	(v1.GroupType)(0),                          // 24: warehouse.analytic_base.v1.GroupType
+	(*v1.MetricRefusal)(nil),                   // 24: warehouse.analytic_base.v1.MetricRefusal
+	(v1.GroupType)(0),                          // 25: warehouse.analytic_base.v1.GroupType
 }
 var file_warehouse_expense_v1_expense_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.expense.v1.ExpenseServiceError.bad_date:type_name -> warehouse.expense.v1.BadDateError
@@ -1540,13 +1560,14 @@ var file_warehouse_expense_v1_expense_error_proto_depIdxs = []int32{
 	21, // 20: warehouse.expense.v1.ExpenseServiceError.period_grain:type_name -> warehouse.expense.v1.PeriodGrainError
 	22, // 21: warehouse.expense.v1.ExpenseServiceError.period_too_long:type_name -> warehouse.expense.v1.PeriodTooLongError
 	23, // 22: warehouse.expense.v1.ExpenseServiceError.metric_not_served:type_name -> warehouse.expense.v1.MetricNotServedError
-	24, // 23: warehouse.expense.v1.PeriodGrainError.group:type_name -> warehouse.analytic_base.v1.GroupType
-	24, // 24: warehouse.expense.v1.PeriodTooLongError.group:type_name -> warehouse.analytic_base.v1.GroupType
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	24, // 23: warehouse.expense.v1.ExpenseServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	25, // 24: warehouse.expense.v1.PeriodGrainError.group:type_name -> warehouse.analytic_base.v1.GroupType
+	25, // 25: warehouse.expense.v1.PeriodTooLongError.group:type_name -> warehouse.analytic_base.v1.GroupType
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_expense_v1_expense_error_proto_init() }
@@ -1578,6 +1599,7 @@ func file_warehouse_expense_v1_expense_error_proto_init() {
 		(*ExpenseServiceError_PeriodGrain)(nil),
 		(*ExpenseServiceError_PeriodTooLong)(nil),
 		(*ExpenseServiceError_MetricNotServed)(nil),
+		(*ExpenseServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { liabilityTerms, products } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, pickProduct, typeQuantity } from "./kit";
 
 // ORDER CREATE — the warehouse fee, the debt limits and the warning at one, what the invoice charges.

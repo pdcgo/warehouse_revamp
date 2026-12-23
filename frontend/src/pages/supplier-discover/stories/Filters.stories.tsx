@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { supplierFixture, supplierFixtures } from "../../../../.storybook/supplierFixtures";
 import { supplierGoodsCalls, supplierListBandCalls } from "../../../../.storybook/supplierGoodsStub";
 import { SupplierGoodsGroup } from "../../../gen/warehouse/inventory/v1/inventory_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { DiscoverSuppliersPage } from "../index";
 import { SUPPLIER_DISCOVER_META, LIVE, NUSANTARA, SUMBER, loaded, rows } from "./kit";
 

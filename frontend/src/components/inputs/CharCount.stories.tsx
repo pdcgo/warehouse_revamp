@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { Field, Input } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { CharCount, description } from "./CharCount";
 
 // A field with a limit, as a form writes it: the box's `maxLength` and the count's `max` are one number.

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, routedAt } from "./kit";
 
 const At603 = routedAt(603n);

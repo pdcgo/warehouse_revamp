@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../.storybook/heldClock";
 import { besideTheOpenSidebar } from "../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { orderClient } from "../../api/clients";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import i18n from "../../i18n/config";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import {
   ACCEPTED_HERE,
   GOING_ELSEWHERE,

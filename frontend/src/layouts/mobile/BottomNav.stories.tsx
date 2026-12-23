@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { BottomNav } from "./BottomNav";
 
 // THE BOTTOM TAB BAR — the mobile shell's only one-tap navigation, and therefore the only place a

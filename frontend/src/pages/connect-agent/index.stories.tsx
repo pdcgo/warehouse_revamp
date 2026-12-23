@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { agentClients, agentScenario } from "../../../.storybook/agentStub";
 import { marker, routedPage } from "../../../.storybook/pageStory";
 import { sessionScenario } from "../../../.storybook/sessionScenario";
 import { appExit } from "../../features/agents/connect";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { ConnectAgentPage } from "./index";
 
 // THE CONNECT PAGE — where ChatGPT's or Claude's OAuth login lands (our-server-hosts-the-mcp): the person names the

@@ -1,10 +1,11 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../../.storybook/fixtures";
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { patchProduct } from "../../../../.storybook/productStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { DiscoverProductDetailPage } from "../index";
 
 // WHAT EVERY DISCOVER-PRODUCT-DETAIL STORY FILE SHARES — the page's stories are split by the part of the screen they are

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { LocationProbe, routedPage } from "../../../.storybook/pageStory";
 import { formatUnixDate } from "../../lib/datetime";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { userEvent } from "../../lib/userEventStory";
 import { ShipmentChannelsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/shipment/context_decision.md.

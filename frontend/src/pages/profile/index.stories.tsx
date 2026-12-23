@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { SELF_ID, userStub } from "../../../.storybook/userStub";
 import { userClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { TeamAgentsCard } from "../settings/components/TeamAgentsCard";
 import { PROFILE_FOLDED_KEY } from "./components/profileFolds";
 import { ProfilePage } from "./index";

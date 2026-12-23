@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { WAREHOUSE_META, loaded } from "./kit";
 
 // TRANSFER WAREHOUSE — SEVERAL PICKED AT ONCE (several-transfers-are-picked-in-one-walk): the boxes on Keluar and the card

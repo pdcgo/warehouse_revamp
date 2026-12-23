@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { layerHasTheFocus } from "../../../components/chrome/layerStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { clearToasts, moneySent, typeInto } from "../../../features/customShipment/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, opened, parcelAt, writes } from "./kit";
 
 // SERAHKAN — the warehouse hands a picked parcel to its courier (CustomShipmentHandover). The dialog names the parcel by

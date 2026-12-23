@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { orderPrintScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtFourAndAnother, ELSEWHERE, FOUR, PRINT_META, drawn, groupOf, page } from "./kit";
 
 // THE PRINT PAGE — the AWB list: every order on the print by its resi, numbered as its label is, with ONE print state —

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At102, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — Catatan and Timeline: what was written about the order, what has happened to it, who did

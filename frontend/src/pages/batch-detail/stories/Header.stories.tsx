@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { escapeFrom } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At404, BATCH_DETAIL_META, FromTheList, loaded } from "./kit";
 
 // BATCH DETAIL — the heading: the title that sticks, the product as one card, the way back, a batch that is not there.

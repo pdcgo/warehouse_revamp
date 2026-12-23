@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { expectedBalance } from "../../../.storybook/financialAccountFixtures";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, BCA_OPS, loaded } from "./stories/kit";
 
 // ACCOUNT DETAIL — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under

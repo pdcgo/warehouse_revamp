@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCEPTED_HERE, RETURNS_META, counts, rowOf, withReturns } from "./kit";
 
 // INVENTARIS › RETUR — WHAT THE LIST SAYS WHEN IT HAS LITTLE OR MUCH: an empty tab says what fills it, a filter that

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Text } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../i18n/config";
+import { userEvent } from "../../lib/userEventStory";
 import { NotificationFeedProvider, useNotificationFeed } from "./NotificationFeed";
 import type { NotificationItem } from "./notificationKinds";
 import { NotificationsMenuLine } from "./NotificationsMenuLine";

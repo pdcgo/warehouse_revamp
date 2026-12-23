@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { inventoryClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { BatchSelect, description } from "./BatchSelect";
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, spyOn, userEvent, waitFor } from "storybook/test";
+import { expect, spyOn, waitFor } from "storybook/test";
 
 import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { warehouseTransferClient } from "../../../api/clients";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, loaded } from "./kit";
 
 const meta = {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
@@ -8,6 +8,7 @@ import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { orderClient } from "../../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
 import { PickQueuePage } from "../index";
 

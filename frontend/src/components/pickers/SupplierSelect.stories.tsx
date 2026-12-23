@@ -2,12 +2,13 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { supplierFixtures } from "../../../.storybook/supplierFixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { supplierClient } from "../../api/clients";
 import { useSaveSupplier } from "../../features/suppliers/queries";
+import { userEvent } from "../../lib/userEventStory";
 import { SupplierSelect, description } from "./SupplierSelect";
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 

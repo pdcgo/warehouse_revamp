@@ -1,9 +1,10 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { orders, teams } from "../../../../.storybook/fixtures";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { RETURN_ACCEPT_PATH } from "../../../features/orders/returnAccept";
+import { userEvent } from "../../../lib/userEventStory";
 import { ReturnsPage } from "../../returns";
 import { OrderReturnAcceptPage, description } from "../index";
 

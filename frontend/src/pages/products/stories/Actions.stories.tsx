@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — what opens a page: a live row opens the product, Edit its form, New Product an empty one — and none of the

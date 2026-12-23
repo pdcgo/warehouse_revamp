@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import { clearSettings } from "../../../features/labels/settings";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockLabelsPage } from "../../restock-labels/index";
 import { printedLabels } from "../../restock-labels/stories/kit";
 import { RestockWarehouseDetailPage } from "../index";

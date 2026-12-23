@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { xlsxFile } from "../../../lib/xlsxFile";
 import { periodLabel } from "../period";
 import {

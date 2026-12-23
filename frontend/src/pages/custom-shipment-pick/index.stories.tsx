@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { toastSays } from "../../components/feedback/toastStory";
 import { PHONE, clearToasts } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../lib/userEventStory";
 import { PICK_META, loaded } from "./stories/kit";
 
 // THE PARCELS' PICK LIST — Default and Mobile sit first; the same title holds the folders below, one file each in

@@ -88,7 +88,9 @@ func run(t *testing.T, req *pluginpb.CodeGeneratorRequest, options Options) (map
 func generateShop(t *testing.T, options Options) string {
 	t.Helper()
 
-	out, err := run(t, request(t, []string{"shop/v1/shop_analytic.proto", "shop/v1/shop.proto"}), options)
+	// shop_error.proto is generated too, as buf generates a whole directory: the service's error wrapper is found there.
+	out, err := run(t, request(t, []string{"shop/v1/shop_analytic.proto", "shop/v1/shop.proto", "shop/v1/shop_error.proto"}),
+		options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +157,15 @@ func TestGeneratedRules(t *testing.T) {
 		{"a sample that is no field is ordered by, never selected",
 			`"bounce_rate": {order: san_metric.Sort{Column: "bounce_rate", Sample: "visits", MinSample: 50}, selects: []VisitMetricField{VisitMetric_BounceRate}}`},
 		{"the constructor keeps the reader rule", "NewSaleMetricQuery(ctx context.Context, teamID uint64) (SaleMetricQueryIface, error)"},
-		{"a required filter is checked", `san_metric.Invalidf("%s requires %s", SaleMetricID, required)`},
+		{"a required filter is checked", "san_metric.FilterRequired(SaleMetricID, required)"},
+		{"a refusal of the checks goes out as the service's own error, its MetricRefusal case",
+			"func shopAnalyticServiceRefused(refusal *v1.MetricRefusal) *v11.ShopServiceError {\n" +
+				"\treturn &v11.ShopServiceError{Err: &v11.ShopServiceError_MetricRefused{MetricRefused: refusal}}"},
+		{"MetricSearch passes every error through Wrap",
+			"res, err := h.metricSearch(ctx, req)\n\tif err != nil {\n\t\treturn nil, san_metric.Wrap(err, shopAnalyticServiceRefused)"},
+		{"MetricData passes every error through Wrap",
+			"res, err := h.metricData(ctx, req)\n\tif err != nil {\n\t\treturn nil, san_metric.Wrap(err, shopAnalyticServiceRefused)"},
+		{"a sort refusal names the metric's id and its message", `san_metric.NotSortable(SaleMetricID, "shop.v1.SaleMetric", sort.GetField())`},
 		{"RawSql is generated, never written", "func SaleMetricRawSql(query SaleMetricQueryIface) string"},
 		{"a metric with an optional field asks the query which it answers at 0 for a key with nothing",
 			"ZeroFilled() []SaleMetricField"},
@@ -183,6 +193,7 @@ func TestGeneratedRules(t *testing.T) {
 		{"a metric with no id group has no ByID answer", "VisitMetricByID"},
 		{"a metric with no optional field has nothing to zero-fill", "ZeroFilled() []VisitMetricField"},
 		{"a plain field is never asked about — it answers 0", "case SaleMetric_Sales:\n				r.Sales"},
+		{"no refusal goes out untyped", "Invalidf"},
 	}
 
 	for _, never := range nevers {
@@ -216,6 +227,10 @@ func TestRefuses(t *testing.T) {
 			"has no case answering CountMetric the summary"},
 		{"a minimum sample with no sample", "bad/nosample/v1/nosample.proto",
 			"carries rank_min_sample but no rank_sample_field"},
+		{"a metric service whose package has no error case for MetricRefusal", "bad/norefused/v1/norefused.proto",
+			"no oneof case in its package carries warehouse.analytic_base.v1.MetricRefusal"},
+		{"a metric service whose package carries MetricRefusal twice", "bad/tworefused/v1/tworefused.proto",
+			"2 oneof cases in its package carry warehouse.analytic_base.v1.MetricRefusal"},
 	}
 
 	for _, tc := range cases {

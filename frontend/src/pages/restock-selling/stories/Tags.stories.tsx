@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { restockExportScenario } from "../../../../.storybook/restockExportScenario";
 import { restockReadScenario } from "../../../../.storybook/restockReadScenario";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, secondProblemRestock } from "../../../../.storybook/restockTagKit";
 import { toaster } from "../../../components/feedback/Toaster";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, loaded, openStatistics } from "./kit";
 

@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Table } from "@chakra-ui/react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { SortableHeader, type SortState, description } from "./SortableHeader";
 
 type Column = "name" | "amount";

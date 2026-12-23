@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack } from "@chakra-ui/react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { products } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { ProductListItem, description } from "./ProductListItem";
 
 const product = products[0]!;

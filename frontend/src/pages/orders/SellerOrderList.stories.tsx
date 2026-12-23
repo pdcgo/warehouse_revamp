@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -11,6 +11,7 @@ import { toastSays } from "../../components/feedback/toastStory";
 import { fillIn } from "../../components/inputs/fillInStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { OrdersPage } from "./index";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 
@@ -423,8 +424,11 @@ export const ATabNarrowsTheTable: Story = {
 
     const handedOver = OWN.find((o) => o.status === OrderStatus.SHIPPING)!;
     const placed = OWN.find((o) => o.status === OrderStatus.PENDING)!;
-    await waitFor(() => expect(canvas.getByTestId(`order-row-${handedOver.id}`)).toBeInTheDocument());
-    await expect(canvas.queryByTestId(`order-row-${placed.id}`)).toBeNull();
+    // Read once the tab's own list has drawn: the handed-over order was in the table before the click too.
+    await waitFor(() => {
+      expect(canvas.queryByTestId(`order-row-${placed.id}`)).toBeNull();
+      expect(canvas.getByTestId(`order-row-${handedOver.id}`)).toBeInTheDocument();
+    });
   },
 };
 

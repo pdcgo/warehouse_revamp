@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { orderDetailFor } from "../../../.storybook/fixtures";
 import { receiptUpdateScenario } from "../../../.storybook/sessionScenario";
+import { userEvent } from "../../lib/userEventStory";
 import { EditReceiptDialog, description } from "./EditReceiptDialog";
 
 // EDIT RESI (the-seller-edits-the-resi-until-handover) — opened from the order list's kebab and the detail page's

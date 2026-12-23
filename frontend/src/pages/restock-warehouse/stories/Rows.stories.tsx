@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { routedPage } from "../../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { resetRestockStub, restockLogByForStory, restockRaisedByForStory, restockStepByForStory } from "../../../../.storybook/restockStub";
 import { userClient } from "../../../api/clients";
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 

@@ -1,5 +1,6 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../../lib/userEventStory";
 import type { TiktokStatementListAsk, TiktokStatementPageAnswer, TiktokStatementRecord } from "../../../tiktok/settlementReader";
 import { HOST, scene, statementRecord } from "./tiktokKit";
 

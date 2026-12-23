@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 import { scene, serviceWorker, withServiceWorker } from "./tiktokKit";

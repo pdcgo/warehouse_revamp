@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { appScenario, appSeed } from "../../../.storybook/appScenario";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { APPS_META, PHONE, isBottomSheet, openAppMenu, openedLink, pageLoaded, tr } from "./stories/kit";
 
 // APLIKASI — the live page (`/apps`, root-publishes-apps-and-the-teams-download-them as apps-prototype-is-accepted drew

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -9,6 +9,7 @@ import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTrans
 import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { cardValue, lastRead, listReads, loaded, onAPhone, openRincian } from "./kit";
 
 // BIAYA ON A PHONE (the page's part *Phone*) — the accept's phone (the-expenses-list-takes-the-list-shape, owner "A"

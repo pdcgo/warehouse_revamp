@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { FoundRequestsPage } from "../index";
 
 // FOUND STOCK — A WAITING ROW'S ACTIONS (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).

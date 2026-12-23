@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { returnAcceptScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { A_01_1, A_01_2, accept, ACCEPT_META, B_02_1, KAOS, lineOf, pickRack, PUTIH, TOPI, typeInto } from "./kit";
 
 // ACCEPT RETURN — a line's sound units onto this warehouse's racks: the first row follows, a split takes its share.

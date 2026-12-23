@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { LABELS_META, labelsAt } from "./kit";
 
 const At603 = labelsAt("603");

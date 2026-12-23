@@ -15,7 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export const description =
-  "A pager for lists that know only whether ANOTHER page exists — no total. Every page already opened gets a number, so going back to any of them is one click; › at the end opens the next new page and the numbers grow (owner: `the-accounts-pager-grows-with-the-pages-opened`). The trail lives in the component, so a refresh or leaving the screen forgets it, and a `resetKey` change (a filter, a tab, a sort) starts it over. The current page is filled in the main tone. One page reads ‹ [1] › with both arrows off — it is always on screen, unless given the list's `total`: then on page 1 a list no longer than the smallest page size draws no pager at all. On a phone the buttons are centred and the per-page selector is not drawn. `compact` draws the current page alone, ‹ [2] › — a dialog's pager (`a-dialog-pager-is-one-number`).";
+  "A pager for lists that know only whether ANOTHER page exists — no total. Every page already opened gets a number, so going back to any of them is one click; › at the end opens the next new page and the numbers grow (owner: `the-accounts-pager-grows-with-the-pages-opened`). The trail lives in the component, so a refresh or leaving the screen forgets it, and a `resetKey` change (a filter, a tab, a sort) starts it over. The current page is filled in the main tone. One page reads ‹ [1] › with both arrows off — it is always on screen, unless given the list's `total`: then on page 1 a list no longer than the smallest page size draws no pager at all. On a phone the buttons are centred and the per-page selector is not drawn. `compact` draws the current page alone, ‹ [2] › — a dialog's pager (`a-dialog-pager-is-one-number`); `arrows` only ‹ ›. Given the list's `total`, every page is numbered at once, 1 2 3 … n.";
 
 export interface GrowingPagerProps {
   /** The current page, 1-based. */
@@ -38,7 +38,14 @@ export interface GrowingPagerProps {
    */
   compact?: boolean;
   /**
-   * The list's TOTAL, when its read gives one. With it the pager STEPS ASIDE while it has nothing to do — on page 1, the
+   * THE ARROWS ALONE — ‹ ›, no number between them (owner, 2026-12-22, on the supplier popup): a short list in a dialog
+   * that is stepped through, never jumped into.
+   */
+  arrows?: boolean;
+  /**
+   * The list's TOTAL, when its read gives one. With it EVERY PAGE IS NUMBERED, 1 2 3 … n (owner, 2026-12-22, on the
+   * product popup — and on every list whose read gives a total from now on): the pages are known, so they are all
+   * offered, not only the ones opened. And the pager STEPS ASIDE while it has nothing to do — on page 1, the
    * whole list no longer than the SMALLEST page size offered (`pageSizeOptions`, else `pageSize`): one page whatever the
    * size, so neither the numbers nor the size picker can change what is shown (owner, on a batch's page: *"sembunyikan
    * kalau pagenya page 1 dan itemnya tidak lebih dari samadengan yang terkecil di perpage"*,
@@ -90,6 +97,7 @@ export function GrowingPager({
   pageSizeOptions,
   onPageSizeChange,
   compact = false,
+  arrows = false,
   total,
   testId = "growing-pager",
 }: GrowingPagerProps) {
@@ -114,7 +122,8 @@ export function GrowingPager({
   // promised past it yet, so no number appears and vanishes again.
   const frontierHasNext =
     page > current.furthest ? (hasNext ?? false) : page === current.furthest ? (hasNext ?? current.frontierHasNext) : current.frontierHasNext;
-  const known = furthest + (frontierHasNext ? 1 : 0);
+  // With a total every page is known at once — 1 … n — and the trail has nothing to add.
+  const known = total !== undefined ? Math.max(1, Math.ceil(total / pageSize)) : furthest + (frontierHasNext ? 1 : 0);
 
   const showSizePicker = !!(pageSizeOptions && pageSizeOptions.length > 0 && onPageSizeChange);
   const sizeCollection = useMemo(
@@ -196,7 +205,7 @@ export function GrowingPager({
             </IconButton>
           </ChakraPagination.PrevTrigger>
 
-          {compact ? (
+          {arrows ? null : compact ? (
             // Not a button to press — the page you are on, said in the box the trail would fill.
             <IconButton as="span" aria-current="page" pointerEvents="none" data-testid={`${testId}-page-${page}`} {...onPage}>
               {page}

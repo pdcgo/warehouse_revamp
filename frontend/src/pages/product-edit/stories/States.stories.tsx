@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor } from "storybook/test";
+import { expect, spyOn, waitFor } from "storybook/test";
 
 import { inTabTitleFrame, routedPage, tabTitleIs } from "../../../../.storybook/pageStory";
 import { productClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductEditPage } from "../index";
 import { AtEditMinyak, loadedMinyak, PRODUCT_FORM_META, retype, routes } from "./kit";
 

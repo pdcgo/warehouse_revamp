@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectError, Code } from "@connectrpc/connect";
-import { expect, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, mocked, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { holdRpc } from "../../../../.storybook/holdRpc";
@@ -14,6 +14,7 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, holdCard, loaded } from "./kit";
 

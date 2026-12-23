@@ -208,6 +208,15 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-settle-dialog-says-what-it-does](#the-settle-dialog-says-what-it-does) | Tandai Selesai: the restock's card, what was recorded, what settling does line by line, and grey warnings |
 | [the-list-notes-dialog-adds-under-its-notes](#the-list-notes-dialog-adds-under-its-notes) | the list's notes dialog reads as the pages' Catatan — oldest first, the box under them, no Tutup |
 | [the-warehouse-list-opens-the-notes-too](#the-warehouse-list-opens-the-notes-too) | the warehouse list's ⋯ has *Catatan* in every status, for a monitor too |
+| [the-product-popup-adds-a-count-and-shows-what-is-picked](#the-product-popup-adds-a-count-and-shows-what-is-picked) | the product popup: a search with its icon, every page numbered, *Ongoing* for *Masuk*, the SKU copies, *Tambahkan n*, an empty hint with its icon, and *Lihat n Dipilih* opening the ticked ones |
+| [the-supplier-popup-picks-a-supplier-then-its-store](#the-supplier-popup-picks-a-supplier-then-its-store) | the supplier popup, *Supplier Default*: chip tabs, ‹ › only, ticks, wider, a grey ground each side, the search in the suppliers' panel, the pick an identity over its stores, a store an identity, *Gunakan Supplier* |
+| [the-top-supplier-is-every-products-default](#the-top-supplier-is-every-products-default) | the Produk card's supplier is *Default* — every line following it says so; the products sit on grey, edge to edge, each lighting up |
+| [a-line-shows-its-total-and-a-note-on-request](#a-line-shows-its-total-and-a-note-on-request) | a line: its count as Terima's, the SKU copies, its total in rupiah with no price-per-piece under it, *Catatan produk* under *Dibeli dari*, opened and removed by a text button |
+| [the-resi-is-a-drop-field](#the-resi-is-a-drop-field) | the resi is a box across the form a file is dropped on or picked into; attached, the box shows it · 📝 other upload forms take it later, those the owner names |
+| [the-restock-note-grows-as-it-is-written](#the-restock-note-grows-as-it-is-written) | the restock's note starts six rows high and grows with what is written; the courier field's text a size up |
+| [the-restock-form-on-a-phone-keeps-buat-at-the-foot](#the-restock-form-on-a-phone-keeps-buat-at-the-foot) | on a phone the supplier is a card of its own, every picker a drawer, Buat Restok and its line at the screen's foot |
+| [kirim-ulang-is-the-restock-forms-shape](#kirim-ulang-is-the-restock-forms-shape) | Kirim Ulang: the title, the restock as a badge, three parts, a line's total, its problem badge only where it had one, the summary over the note |
+| [kirim-ulang-has-one-main-supplier](#kirim-ulang-has-one-main-supplier) | one *Supplier Utama*, held to the restock's suppliers and their stores, opening on the one the lines name · ⚠ the store is not saved — asked of the backend |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -1133,7 +1142,7 @@ Belum terhubung ke supplier                    ┌──────────
 
 | | |
 | --- | --- |
-| one box | [`SupplierBox`](../../../frontend/src/pages/restock-form/components/SupplierBox.tsx) — the card's supplier part and every product's *Dibeli dari* draw the same field: outlined, `h="14"`, never wrapping |
+| one box | [`SupplierBox`](../../../frontend/src/features/restock/SupplierBox.tsx) — the card's supplier part and every product's *Dibeli dari* draw the same field: outlined, `h="14"`, never wrapping |
 | empty | *Belum dipilih* and **Pilih Supplier** — the supplier part's words, not *Hubungkan Kanal Supplier* |
 | chosen | the supplier, its store under it, **Ganti**; then ✕ (no supplier for all) or **Ikut Semua** (a product with its own); *Ikut semua* beside the name of a product that follows |
 | the label | *Dibeli dari* is a field label with its red `*`, as *Catatan baris* beside it |
@@ -5308,3 +5317,181 @@ Yang terjadi
 | the item | *Catatan* in the row's ⋯, after Ubah Tag, in every status and for a monitor too — notes are there to read |
 | a consequence | a row with no other act now has a ⋯ holding *Catatan* alone |
 | pinned by | *Pages/Warehouse/Inventories/Restock/List/Actions*, `/TagEdit` |
+
+## the-product-popup-adds-a-count-and-shows-what-is-picked
+
+> Owner, 2026-12-22 — as understood, on the restock form's product popup: the search has its icon; a pager over a known
+> total numbers its pages; *Masuk* reads *Ongoing*; the SKU copies; the confirm reads *Tambahkan n*, the number in a circle;
+> nothing found is the empty hint with its icon; *Kosongkan* becomes *Lihat n Dipilih*, opening the ticked products without
+> search or pager, sized to them, with Reset and Ubah (something unticked) or OK (nothing changed).
+
+```
+┌ Pilih Produk ─────────────────────────────────────────────── × ┐
+│ [⌕ Cari produk                                              ]  │
+│     Produk                             Ongoing   Siap          │
+│ ☑ [img] Beras 5kg   SKU-01 ⧉                6      3           │
+│                                         ‹ 1 [2] 3 … 9 ›        │
+│ [ Lihat 2 Dipilih ]                     [Batal] [Tambahkan ②]  │
+└────────────────────────────────────────────────────────────────┘
+ Lihat 2 Dipilih →  ┌ Produk Dipilih ─ × ┐   the ticked rows, no search, no pager
+                    │ ☑ Beras 5kg …      │
+                    │ [Reset]    [Ubah]  │   Ubah once one is unticked, else OK
+```
+
+| | |
+| --- | --- |
+| the pager | [a-pager-with-a-total-numbers-every-page](context_decision.md#a-pager-with-a-total-numbers-every-page) |
+| Lihat n Dipilih | on the foot's left, away from the other two; off with nothing ticked. Its window's Reset sits left of OK on a desktop; on a phone both share the width, outlined |
+| a phone | a list, a tap picks, no Batal ([a-phones-pickers-are-drawers](context_decision.md#a-phones-pickers-are-drawers)); *Lihat n Dipilih* and *Tambahkan n* half the foot each |
+| where | `ProductPickerShell` — one shell, so every product popup has it |
+| pinned by | *Components/Products/ProductPickerShell*, *…/OwnProductPicker*; *…/Restock/Form/Products* |
+
+## the-supplier-popup-picks-a-supplier-then-its-store
+
+> Owner, 2026-12-22 — as understood, on the restock form's supplier popup: its tabs become chips; its pager only ‹ ›; a pick
+> is a tick; it is wider; the stores are a badge on a supplier; each side its own ground; the search belongs to the
+> suppliers; the picked supplier heads its stores as an identity; a store is an identity — its marketplace's logo (an icon
+> when there is none, another for bought directly), its name, its marketplace as a badge; *Hubungkan* reads *Gunakan
+> Supplier*. Then: the store side not blue — greys only; the popup titled *Supplier Default*; the picked border even.
+
+```
+┌ Supplier Default ─────────────────────────────────────────────────────── × ┐
+│ [Supplier Saya 4] [Supplier Lain 13]          ┌ [🏪] Toko Cahaya        ┐  │
+│ [⌕ Cari supplier                       ]      │      Tim Ani            │  │
+│ ┌ (✓) Toko Cahaya  Tim Ani     [2 toko] ┐    │ (✓) [S] Cahaya Official │  │  stores, a shade lighter
+│ └───────────────────────────────────────┘    │         [Shopee]        │  │
+│ ( ) Toko Banyak  Tim Budi      [1 toko]       │ ( ) [⌂] Dibeli langsung │  │
+│                                   ‹ ›         └─────────────────────────┘  │
+│                                           [Batal] [Gunakan Supplier]       │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the grounds | two greys, never a hue: the suppliers a shade darker, the stores lighter |
+| the pick's line | drawn inside the card, so a picked card's border has the same thickness on every side |
+| the pager | the arrows alone ([a-pager-with-a-total-numbers-every-page](context_decision.md#a-pager-with-a-total-numbers-every-page)); a new search or tab starts it over |
+| a phone | two steps in a drawer ([a-phones-pickers-are-drawers](context_decision.md#a-phones-pickers-are-drawers)) |
+| where | `SupplierChannelPicker` — every supplier popup |
+| pinned by | *Components/Pickers/SupplierChannelPicker*, *…/SupplierChannelPickerTabs* |
+
+## the-top-supplier-is-every-products-default
+
+> Owner, 2026-12-22 — as understood: the badge *Ikut semua supplier* and its button become *Default* — the supplier picked
+> at the top is the default for every product, said there; the supplier boxes' borders all one colour; the rules run the
+> card's full width, the products on a grey ground, each product lighting up under the pointer. Then: *Default ke semua
+> produk* is *Default* alone, and so is *Pakai default*.
+
+| | |
+| --- | --- |
+| the top | the Produk card's supplier box carries a *Default* badge; each line that follows it is marked *Default* |
+| the boxes | one border, the fields' own (`border`) — they had three greys |
+| the lines | on grey, edge to edge; a line lights up under the pointer — asked for here, though a line opens no record ([a-row-that-opens-its-record-lights-up](context_decision.md#a-row-that-opens-its-record-lights-up)) |
+| pinned by | *…/Restock/Form/Supplier*, `/Products` |
+
+## a-line-shows-its-total-and-a-note-on-request
+
+> Owner, 2026-12-22 — as understood: the *Rp* of a line's total was not visible; the SKU copies; the count is drawn as
+> Terima's; *Rp n / pcs* under the total goes; a line's note sits under *Dibeli dari*, labelled *Catatan produk*, its box
+> not there from the start but opened by a text button — and it can be added and removed.
+
+```
+ [img] Beras 5kg  SKU-01 ⧉                      [ −    10    + ]    Rp 650.000
+ Dibeli dari  [ Toko Cahaya · Shopee      ⌄ ]  Default
+ + Catatan produk                               ← a text button; opened:
+ Catatan produk                        Hapus
+ [ Contoh: stok lebih                        ]
+```
+
+| | |
+| --- | --- |
+| the count | one box, − and + inside it at its two ends ([a-count-at-the-door-is-a-box-across-the-form](#a-count-at-the-door-is-a-box-across-the-form)) |
+| the note | open from the start only when it holds something or must (a product added after the box arrived); *Hapus* at the label's end empties and shuts it |
+| pinned by | *…/Restock/Form/Products*, `/Payment`, `/Edit` |
+
+## the-resi-is-a-drop-field
+
+> Owner, 2026-12-22 — as understood: the resi can be dragged and dropped — a field across the form at a set height, a cloud
+> icon, *Upload resi* and *Unggah file resi* under it; once uploaded, the file's name inside the field in place of those
+> words, never a card of its own; its × inside too; a preview in the field, opening the file in another tab. Then: the box
+> answers the pointer and a file dragged over it. This will go to other upload forms, but not all of them.
+
+```
+┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐      ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+            ☁                            [img] resi-jne.jpg           ✕
+       Upload resi                             Buka di tab baru ↗
+     Unggah file resi
+└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘      └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+```
+
+| | |
+| --- | --- |
+| how | [`FileDropField`](../../../frontend/src/components/inputs/FileDropField.tsx), through `ReceiptDropField` (`ReceiptUpload`); one height in both states; a pointer over it darkens the ground a step, a file dragged over it turns the box the main tone |
+| refused | [a-file-is-refused-on-the-field](context_decision.md#a-file-is-refused-on-the-field) |
+| 📝 note | other upload forms take it later — the owner names which; not every upload becomes one |
+| pinned by | *Components/Inputs/FileDropField*; *…/Restock/Form/Helpers*, `/Edit` |
+
+## the-restock-note-grows-as-it-is-written
+
+> Owner, 2026-12-22 — as understood: the restock's note is too small, with no answer of the owner's; and the courier
+> field's text a little bigger.
+
+| | |
+| --- | --- |
+| the note | six rows to start, growing with what is written to a cap, then it scrolls — the agent's answer, accepted with the form |
+| the courier | its field's text a size up |
+| pinned by | *…/Restock/Form/Payment* |
+
+## the-restock-form-on-a-phone-keeps-buat-at-the-foot
+
+> Owner, 2026-12-22 — as understood, on the restock form's phone: the supplier popup, the product popup and every other
+> select become drawers; Buat Restok and what it waits for stay at the bottom; the supplier is a card apart from the
+> products.
+
+| | |
+| --- | --- |
+| the cards | the supplier its own card over the products, which keep theirs |
+| the foot | Buat Restok and its ready line at the screen's foot, wherever the page is scrolled ([a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot)) |
+| the pickers | [a-phones-pickers-are-drawers](context_decision.md#a-phones-pickers-are-drawers) |
+| pinned by | *…/Restock/Form*: `Mobile` |
+
+## kirim-ulang-is-the-restock-forms-shape
+
+> Owner, 2026-12-22 — as understood, on the reshipping form: three parts, as the restock form; the title *Kirim Ulang*;
+> under it the restock as a badge and *Barang bermasalah diselesaikan dengan kirim ulang dan akan dicatat sebagai resolusi
+> di detail restok*; the opening line becomes *Barang bermasalah di restok dicatat secara default dan bisa disesuaikan*; a
+> line's total under its price; a problem badge only on the line that had the problem; the warehouse select that could
+> not close is fixed; the note bigger, the summary over it as the restock's without the shipping. On a phone the title and
+> its line take the width, Pilih Produk under them.
+
+```
+ ← Kirim Ulang
+   [Restok #503]  Barang bermasalah diselesaikan dengan kirim ulang …
+┌ Produk ─────────────── [+ Pilih Produk] ┐ ┌ Kiriman ──────┐ ┌ Ringkasan ─────┐
+│ [img] Beras 5kg  [rusak 2]              │ │ Gudang        │ │ 2 produk · 5 pcs│
+│   [ − 2 + ]  Rp 65.000                  │ │ Kurir · Resi  │ │ Catatan         │
+│              Rp 130.000                 │ └───────────────┘ │ [ Catat ]       │
+└─────────────────────────────────────────┘                   └────────────────┘
+```
+
+| | |
+| --- | --- |
+| the lines | added from the product picker, several at once, as the restock form's — on grey, edge to edge |
+| a phone | Catat and its ready line at the screen's foot |
+| pinned by | *…/Restock/Reshipping Form*: `Default`, `Mobile`, `/Lines`, `/States`, `/Record` |
+
+## kirim-ulang-has-one-main-supplier
+
+> Owner, 2026-12-22 — as understood: a reshipping carries one supplier, so the form asks for one *Supplier Utama*, its
+> choices only the suppliers on the restock, and only their stores. The store the server does not save: the backend is to
+> be asked why — it should count in the statistics and show on the detail — and told that, though the server could decide
+> it, the screen takes the default, lets it be changed, and holds it to the restock's suppliers. If the store turns out
+> unused, it leaves the form.
+
+| | |
+| --- | --- |
+| the choices | `SupplierChannelPicker only` — the restock's suppliers, each with only the stores its lines name |
+| the opening | the supplier every line names, with its store; lines that differ open it empty |
+| the save | `supplierId` from the main supplier |
+| ⚠ open | the store is sent nowhere the server keeps; until the backend answers, the step stays |
+| pinned by | *…/Restock/Reshipping Form/Record*: `From the restock and back`; `/States` |

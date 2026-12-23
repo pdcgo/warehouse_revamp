@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
 import { productsForStory } from "../../../.storybook/productStub";
+import { userEvent } from "../../lib/userEventStory";
 import { AllProductPicker, description } from "./AllProductPicker";
 import type { PickedProduct } from "./ProductSelect";
 

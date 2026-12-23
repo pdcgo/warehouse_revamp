@@ -3,8 +3,9 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Badge, Box, Text } from "@chakra-ui/react";
 import { Shapes } from "lucide-react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { ChoiceFilter, description } from "./ChoiceFilter";
 
 // ONE OF A FEW FIXED CHOICES, AS A FILTER — the Team Balance list's team type, the products list's lock and stock age.

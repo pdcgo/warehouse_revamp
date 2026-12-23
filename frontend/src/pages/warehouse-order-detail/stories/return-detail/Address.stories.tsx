@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../../lib/userEventStory";
 import { AtReturn101, AtReturn103, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, loaded } from "../kit";
 
 // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — where Back leads from it, and what the address does with an

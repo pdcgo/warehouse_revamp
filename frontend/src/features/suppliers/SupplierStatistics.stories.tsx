@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
@@ -10,6 +10,7 @@ import { toastSays } from "../../components/feedback/toastStory";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { SupplierStatistics, description } from "./SupplierStatistics";
 
 // A SUPPLIER'S STATISTICS TAB (the-figures-are-a-statistics-tab-and-a-supplier-report, the-figures-screens-are-accepted)

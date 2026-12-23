@@ -2,13 +2,14 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Dialog, Portal, Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { products } from "../../../.storybook/fixtures";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { allProducts } from "../../../.storybook/productStub";
 import { heldHere, warehouseProductSearchScenario } from "../../../.storybook/warehouseProductSearchStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { ProductSelect, type PickedProduct, description } from "./ProductSelect";
 
 const meta = {

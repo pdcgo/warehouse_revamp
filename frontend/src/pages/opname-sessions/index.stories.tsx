@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../.storybook/heldClock";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { opnameNoActiveSession } from "../../../.storybook/opnameStub";
 import { opnameClient } from "../../api/clients";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { OpnameSessionsPage } from "./index";
 
 // The stock count (accepted 2026-11-02) — the stock count's decisions (docs/business/inventory/opname_decision.md).

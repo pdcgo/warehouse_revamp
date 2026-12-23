@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LiabilityPaymentSide, LiabilityPaymentStatus } from "../../../gen/warehouse/liability/v1/liability_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   GUDANG_PUSAT,
   KENANGA,

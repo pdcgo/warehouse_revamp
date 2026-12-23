@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../../.storybook/pageStory";
 import { productsNow } from "../../../../.storybook/productScenario";
 import { CURRENT_TEAM_KEY } from "../../../features/team/TeamContext";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   asAdministratorOnTheRootTeam,
   asRootOnTheRootTeam,

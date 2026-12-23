@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
@@ -12,6 +12,7 @@ import { bundleCreatedByForStory } from "../../../.storybook/bundleStub";
 import { bundleFixture } from "../../../.storybook/bundleFixtures";
 import { shopEntriesBook, withShopEntriesBook } from "../../../.storybook/shopEntriesStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { SHOP_ENTRIES_PATH } from "../settlement/shopEntries";
 import { OrderDetailPage } from "../../pages/order-detail";
 import { RackDetailPage } from "../../pages/rack-detail";

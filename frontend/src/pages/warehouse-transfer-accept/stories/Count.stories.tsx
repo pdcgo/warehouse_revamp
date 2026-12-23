@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ACCEPT_META,
   A_01_1,

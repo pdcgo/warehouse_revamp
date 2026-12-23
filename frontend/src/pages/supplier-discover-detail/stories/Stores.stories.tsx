@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DISCOVER_DETAIL_META, loaded } from "./kit";
 
 // DISCOVER SUPPLIER DETAIL — the Stores tab — read-only, its Sold and Ready (the-detail-tabs-show-sold-and-ready),

@@ -1,12 +1,13 @@
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import type { Transport } from "@connectrpc/connect";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import { orderDraftClient } from "../../../../api/clients";
 import i18n from "../../../../i18n/config";
 import type { OrderInfoRequest } from "../../../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { BackgroundTabs } from "../../../platform";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
 import { shopeeOrderRoutes } from "../../../services/shopeeOrder";

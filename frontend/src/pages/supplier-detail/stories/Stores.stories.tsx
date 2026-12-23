@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { drawn } from "../../../lib/drawnStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { channelFixture } from "../../../../.storybook/supplierFixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DETAIL_META, AtBanyak, AtCahaya, SHOPEE_STORE, TOKOPEDIA_STORE, loaded } from "./kit";
 
 // SUPPLIER DETAIL — the Stores tab — one list, a row's name then its type (a-store-reads-its-name-then-its-type), its

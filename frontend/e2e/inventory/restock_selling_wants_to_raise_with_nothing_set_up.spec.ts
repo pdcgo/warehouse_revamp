@@ -355,7 +355,8 @@ async function markIfOffered(tab: Page, a: HelpAccount) {
 // the box's helper is gone.
 async function accountOnReturn(page: Page, a: HelpAccount, notOffered: HelpAccount[]) {
   const select = page.getByTestId("restock-finance-account");
-  await expect(select).toContainText(a.name);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(select).toHaveValue(a.name);
   await expect(page.getByTestId("restock-finance-account-missing")).toHaveCount(0);
   await select.click();
   await expect(page.getByTestId(`restock-finance-account-option-${a.id}`)).toBeVisible();
@@ -407,7 +408,8 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
 
       await helpForm(page, t, ground.whCode);
       // Its one account (any active one pays — nothing marked), pre-picked.
-      await expect(page.getByTestId("restock-finance-account")).toContainText(t.accounts[0]!.name);
+      // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+      await expect(page.getByTestId("restock-finance-account")).toHaveValue(t.accounts[0]!.name);
 
       await test.step("then: supplier popup links to Create Supplier", async () => {
         // The product's popup, then the card's — the card's stays open for the next then. Nothing anywhere: each opens
@@ -658,7 +660,8 @@ test.describe(`selling owner · admin wants to restock (${C17})`, () => {
       let tab: Page | undefined;
 
       await test.step("regression: account box says create one — no mark asked (#247)", async () => {
-        await expect(page.getByTestId("restock-finance-account")).toContainText("No account yet");
+        // a-picker-option-leads-with-its-kind: the account picker is a search field now — nothing to pick is its placeholder
+        await expect(page.getByTestId("restock-finance-account")).toHaveAttribute("placeholder", "No account yet");
         await expect(page.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "none");
         await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText("No account yet — create one.");
       });
@@ -774,14 +777,17 @@ test.describe("regression: four accounts nobody marked — all offered, no accou
         // Nothing said missing, nothing to follow — and four is a choice, so none pre-picked.
         await expect(page.getByTestId("restock-finance-account-missing")).toHaveCount(0);
         await expect(page.getByTestId("restock-finance-account-open")).toHaveCount(0);
-        await expect(select).not.toContainText("No account yet");
-        for (const a of t.accounts) await expect(select).not.toContainText(a.name);
+        // a-picker-option-leads-with-its-kind: a search field now — not the nothing-to-pick placeholder, and no value
+        await expect(select).not.toHaveAttribute("placeholder", "No account yet");
+        for (const a of t.accounts) await expect(select).not.toHaveValue(a.name);
+        await expect(select).toHaveValue("");
       });
 
       await test.step("regression: a restock raised from one of them is accepted (#247)", async () => {
         await select.click();
         await page.getByTestId(`restock-finance-account-option-${paying.id}`).click();
-        await expect(select).toContainText(paying.name);
+        // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+        await expect(select).toHaveValue(paying.name);
         await page.getByTestId("restock-receipt").fill(`E2E-RS144-F${r.letter}-${SUFFIX}`);
         // The courier last, retried until the form reads ready: under a full run's load the option click can land and
         // leave the field empty (gate 20261222-230357, w5: the ready line said *Not filled in: courier*) — the
@@ -830,7 +836,8 @@ test.describe("regression: CS of a team with no account at all is told to ask th
       await helpForm(page, t, ground.whCode);
 
       await test.step("regression: account box says ask owner or admin (#247)", async () => {
-        await expect(page.getByTestId("restock-finance-account")).toContainText("No account yet");
+        // a-picker-option-leads-with-its-kind: the account picker is a search field now — nothing to pick is its placeholder
+        await expect(page.getByTestId("restock-finance-account")).toHaveAttribute("placeholder", "No account yet");
         await expect(page.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "ask");
         await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText(
           "Ask your owner or admin to set up an account.",

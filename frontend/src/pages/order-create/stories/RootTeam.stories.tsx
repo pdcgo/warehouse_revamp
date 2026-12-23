@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { users } from "../../../../.storybook/fixtures";
@@ -9,6 +9,7 @@ import { withRefDrafts } from "../../../../.storybook/duplicateRefStub";
 import { asTeam, pickTeam } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, orderCreateScenario } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ORDER_CREATE_META,
   routes,

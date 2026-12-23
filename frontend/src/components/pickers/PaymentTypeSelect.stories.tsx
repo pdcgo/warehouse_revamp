@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 
 import { RestockPaymentType } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { PaymentTypeSelect, description } from "./PaymentTypeSelect";
 
 const meta = {

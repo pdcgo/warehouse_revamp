@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Flex, Stack, Text } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../i18n/config";
+import { userEvent } from "../../lib/userEventStory";
 import { NotImplemented } from "./NotImplemented";
 import { NotImplementedSummary } from "./NotImplementedSummary";
 import type { PendingList } from "./registry";

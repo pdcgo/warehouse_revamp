@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { userClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { SHOPS_META, loaded, shopMenu } from "./kit";
 
 // SHOPS — the primary CS — its own column, and Change Primary CS from the row's ⋯.

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Table } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { FromCell, description } from "./FromCell";
 
 // A LIST ROW'S *DARI* — the team a record comes from and who made it; a click opens a card of both

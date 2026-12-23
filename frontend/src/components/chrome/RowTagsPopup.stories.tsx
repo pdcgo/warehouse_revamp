@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Table, Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { Tag } from "lucide-react";
 
+import { userEvent } from "../../lib/userEventStory";
 import { RowMenu, RowMenuDots } from "./RowMenu";
 import { RowTagsPopup, description } from "./RowTagsPopup";
 

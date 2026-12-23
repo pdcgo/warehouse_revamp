@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DISCOVER_META, NUSANTARA, SINAR, SUMBER, loaded } from "./kit";
 
 // DISCOVER SUPPLIERS — the table view — a row lighting up, the description column

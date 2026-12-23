@@ -382,13 +382,13 @@ func (w *writer) metricFilters(m *Metric) {
 	}
 
 	w.P("case ", w.q(enumValue(w.r.filterType, 0).GoIdent), ":")
-	w.P("return ", w.rt("Invalidf"), `("a filter item carries no filter")`)
+	w.P("return ", w.rt("FilterEmpty"), "()")
 	w.P("default:")
-	w.P("return ", w.rt("Invalidf"), `("%s does not support %s", `, name, "ID, kind)")
+	w.P("return ", w.rt("FilterUnsupported"), "(", name, "ID, kind)")
 	w.P("}")
 	w.P()
 	w.P("if seen[kind] {")
-	w.P("return ", w.rt("Invalidf"), `("%s is sent twice", kind)`)
+	w.P("return ", w.rt("FilterTwice"), "(kind)")
 	w.P("}")
 	w.P()
 	w.P("seen[kind] = true")
@@ -427,7 +427,7 @@ func (w *writer) metricFilters(m *Metric) {
 
 	w.P("} {")
 	w.P("if !seen[required] {")
-	w.P("return ", w.rt("Invalidf"), `("%s requires %s", `, name, "ID, required)")
+	w.P("return ", w.rt("FilterRequired"), "(", name, "ID, required)")
 	w.P("}")
 	w.P("}")
 	w.P()
@@ -453,7 +453,7 @@ func (w *writer) metricGroup(m *Metric) {
 	}
 
 	w.P("default:")
-	w.P("return ", w.rt("KeyNone"), ", ", w.rt("Invalidf"), `("%s cannot be grouped by %s", `, name, "ID, group)")
+	w.P("return ", w.rt("KeyNone"), ", ", w.rt("GroupUnsupported"), "(", name, "ID, group)")
 	w.P("}")
 	w.P("}")
 	w.P()
@@ -485,7 +485,7 @@ func (w *writer) metricSearch(m *Metric) {
 	w.P()
 	w.P("group := msg.", getter(service.SearchRequest, "group_by"), "()")
 	w.P("if group == ", summary, " {")
-	w.P("return nil, false, ", w.rt("Invalidf"), `("%s has no key — a summary is read, never searched", group)`)
+	w.P("return nil, false, ", w.rt("SummarySearched"), "(group)")
 	w.P("}")
 	w.P()
 	w.P("key, err := apply", name, "Group(query, group)")
@@ -497,7 +497,8 @@ func (w *writer) metricSearch(m *Metric) {
 	w.P()
 	w.P("sorted, ok := ", lower, "Sorts[sort.GetField()]")
 	w.P("if !ok {")
-	w.P("return nil, false, ", w.rt("NotSortable"), "(", strconv.Quote(string(m.Message.Desc.FullName())), ", sort.GetField())")
+	w.P("return nil, false, ", w.rt("NotSortable"), "(", name, "ID, ", strconv.Quote(string(m.Message.Desc.FullName())),
+		", sort.GetField())")
 	w.P("}")
 	w.P()
 	w.P("query.Select(sorted.selects)")
@@ -547,10 +548,10 @@ func (w *writer) metricData(m *Metric) {
 		w.P("switch {")
 		w.P("case rowsGroup == ", unspecified, ":")
 		w.P("case group != ", summary, ":")
-		w.P("return nil, ", w.rt("Invalidf"), `("rows_group is the headline's — a %s read is the rows themselves", group)`)
+		w.P("return nil, ", w.rt("RowsGroupNotSummary"), "(group)")
 		w.P("case rowsGroup == ", summary, ":")
 		w.P("case !", lower, "Groups[rowsGroup]:")
-		w.P("return nil, ", w.rt("Invalidf"), `("%s cannot be grouped by %s", `, name, "ID, rowsGroup)")
+		w.P("return nil, ", w.rt("GroupUnsupported"), "(", name, "ID, rowsGroup)")
 		w.P("default:")
 		w.P("query.RowsGroup(rowsGroup)")
 		w.P("}")
@@ -649,10 +650,14 @@ func (w *writer) service(s *Service) {
 	w.P("}")
 	w.P()
 
+	w.refused(s)
+
 	// MetricSearch
 	w.P("// MetricSearch ranks one page of keys by one field of the sorted metric — whether another page follows, never a")
 	w.P("// total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).")
-	w.P("func (h ", handler, ") MetricSearch(")
+	w.typedMethod(s, "MetricSearch", s.SearchRequest, s.SearchResponse)
+	w.P("// metricSearch is MetricSearch before its refusal is typed.")
+	w.P("func (h ", handler, ") metricSearch(")
 	w.P("ctx ", ctx, ",")
 	w.P("req *", request, "[", w.q(s.SearchRequest.GoIdent), "],")
 	w.P(") (*", response, "[", w.q(s.SearchResponse.GoIdent), "], error) {")
@@ -682,7 +687,7 @@ func (w *writer) service(s *Service) {
 	}
 
 	w.P("default:")
-	w.P("return nil, ", w.rt("Invalidf"), `("this service does not serve %q", id)`)
+	w.P("return nil, ", w.rt("MetricNotServed"), "(id)")
 	w.P("}")
 	w.P()
 	w.P("return ", w.q(connectPackage.Ident("NewResponse")), "(&", w.q(s.SearchResponse.GoIdent), "{",
@@ -695,7 +700,9 @@ func (w *writer) service(s *Service) {
 	w.P("// (one-call-answers-every-asked-metric), each through its own query (one-interface-per-metric). Every asked key comes")
 	w.P("// back, one with nothing as zero; the filters scope the numbers, never the keys. as_of_unix is the oldest of the")
 	w.P("// asked metrics' AsOf.")
-	w.P("func (h ", handler, ") MetricData(")
+	w.typedMethod(s, "MetricData", s.DataRequest, s.DataResponse)
+	w.P("// metricData is MetricData before its refusal is typed.")
+	w.P("func (h ", handler, ") metricData(")
 	w.P("ctx ", ctx, ",")
 	w.P("req *", request, "[", w.q(s.DataRequest.GoIdent), "],")
 	w.P(") (*", response, "[", w.q(s.DataResponse.GoIdent), "], error) {")
@@ -703,7 +710,7 @@ func (w *writer) service(s *Service) {
 	w.P("ids := msg.", getter(s.DataRequest, "metric_ids"), "()")
 	w.P()
 	w.P("if len(ids) == 0 {")
-	w.P("return nil, ", w.rt("Invalidf"), `("no metric asked")`)
+	w.P("return nil, ", w.rt("NoMetric"), "()")
 	w.P("}")
 	w.P()
 	w.P("reads := make([]func(", w.rt("Keys"), ") (*", data, ", error), 0, len(ids))")
@@ -731,7 +738,7 @@ func (w *writer) service(s *Service) {
 	}
 
 	w.P("default:")
-	w.P("return nil, ", w.rt("Invalidf"), `("this service does not serve %q", id)`)
+	w.P("return nil, ", w.rt("MetricNotServed"), "(id)")
 	w.P("}")
 	w.P("}")
 	w.P()
@@ -760,4 +767,41 @@ func (w *writer) service(s *Service) {
 		fieldNamed(s.DataResponse, "metric_datas").GoName, ": datas, ",
 		fieldNamed(s.DataResponse, "as_of_unix").GoName, ": asOf.Unix()}), nil")
 	w.P("}")
+}
+
+// refusedName is the generated function that wraps a MetricRefusal in the service's own error.
+func refusedName(s *Service) string {
+	return lowerFirst(s.Proto.GoName) + "Refused"
+}
+
+// refused writes the function that sends a refusal of the generated checks as the service's own <Service>Error, its
+// MetricRefusal case (each-service-declares-its-refusals-as-one-error-oneof, ⚠ (2)).
+func (w *writer) refused(s *Service) {
+	field := s.Refused
+	wrapper := w.q(field.Parent.GoIdent)
+
+	w.P("// ", refusedName(s), " is a refusal of the generated checks — san_metric's MetricRefusal — as ",
+		field.Parent.GoIdent.GoName, "'s")
+	w.P("// ", field.Desc.Name(), " case: what MetricSearch and MetricData send (each-service-declares-its-refusals-as-one-error-oneof).")
+	w.P("func ", refusedName(s), "(refusal *", w.q(field.Message.GoIdent), ") *", wrapper, " {")
+	w.P("return &", wrapper, "{", field.Oneof.GoName, ": &", w.q(field.GoIdent), "{", field.GoName, ": refusal}}")
+	w.P("}")
+	w.P()
+}
+
+// typedMethod writes the exported RPC `method`: its unexported body's answer, every error passed through san_metric.Wrap
+// — a refusal of the generated checks goes out as the service's own error, anything else as it is.
+func (w *writer) typedMethod(s *Service, method string, request, response *protogen.Message) {
+	w.P("func (h ", s.Proto.GoName, "Metrics) ", method, "(")
+	w.P("ctx ", w.q(contextPackage.Ident("Context")), ",")
+	w.P("req *", w.q(connectPackage.Ident("Request")), "[", w.q(request.GoIdent), "],")
+	w.P(") (*", w.q(connectPackage.Ident("Response")), "[", w.q(response.GoIdent), "], error) {")
+	w.P("res, err := h.", lowerFirst(method), "(ctx, req)")
+	w.P("if err != nil {")
+	w.P("return nil, ", w.rt("Wrap"), "(err, ", refusedName(s), ")")
+	w.P("}")
+	w.P()
+	w.P("return res, nil")
+	w.P("}")
+	w.P()
 }

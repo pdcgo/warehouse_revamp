@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { LABELS_META, labelsAt, sheet } from "./kit";
 
 const At605 = labelsAt("605");

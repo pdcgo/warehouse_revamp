@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, marker, routedPage } from "../../../../.storybook/pageStory";
 import { supplierExportScenario } from "../../../../.storybook/supplierExportScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { SupplierDetailPage } from "../index";
 import { SUPPLIER_DETAIL_META, SUMBER, AtSinar, loaded, openProducts } from "./kit";
 

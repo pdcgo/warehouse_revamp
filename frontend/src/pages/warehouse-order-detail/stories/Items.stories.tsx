@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { escapeFrom } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — Barang: what goes in the parcel, and every rack each line was taken from. The page's

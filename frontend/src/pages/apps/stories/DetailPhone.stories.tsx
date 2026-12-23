@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LONG_GUIDE, appScenario, appSeed, withApp } from "../../../../.storybook/appScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { APPS_META, PHONE, PageOfDraft, PageOfExtension, PageOfMissing, asSellingMember, detailLoaded, tr, versionOrder } from "./kit";
 
 // APLIKASI — AN APP'S PAGE ON A PHONE (390), live against the stub: ONE column in the order the eye takes it — the

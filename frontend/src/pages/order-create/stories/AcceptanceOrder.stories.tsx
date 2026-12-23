@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { liabilityTerms, products, shops } from "../../../../.storybook/fixtures";
@@ -10,6 +10,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, routes } from "./kit";
 
 // THE ORDER FORM'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/inventory/order.md 17 (the debt warning at 80%) and

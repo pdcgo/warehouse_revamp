@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { orderClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ACCEPTED_HERE,
   ASKED_LONG_AGO,

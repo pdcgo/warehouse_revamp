@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { inboundById, isSettled, settledForStory, settlementKindsOf } from "../../../../.storybook/restockResolutionScenario";
@@ -11,6 +11,7 @@ import { formatUnixDateTime } from "../../../lib/datetime";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { A_01_1, confirmAccept, count, place } from "../../../features/receiving/storyReceiving";
+import { userEvent } from "../../../lib/userEventStory";
 
 // RESTOK MASUK · INBOUND RESHIPPING PARCELS (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A
 // supplier's reshipping is an INBOUND custom shipment the warehouse sees in its incoming list like a restock on its way

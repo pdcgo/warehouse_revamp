@@ -1,9 +1,10 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { channelFixture, supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { SupplierDetailPage } from "../index";
 
 // WHAT EVERY SUPPLIER-DETAIL STORY FILE SHARES — the page's stories are split by the part of the screen they are about

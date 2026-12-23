@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { TAG, customShipmentTagScenario } from "../../../../.storybook/customShipmentTagScenario";
 import { DESKTOP, SELLING_META, WAREHOUSE_META, sellingAt, warehouseAt } from "../../../features/restockResolution/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 
 // AN INBOUND PARCEL'S PAGE — ITS TAGS (backlog #193). A supplier's reshipping is a custom shipment too, and both sides tag
 // it alike (custom-shipments-have-their-own-tag-list: *in every status, outbound and inbound alike*): the same Tags box

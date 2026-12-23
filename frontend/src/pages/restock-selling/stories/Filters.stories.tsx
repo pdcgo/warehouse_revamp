@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { holdRestockExport, restockExportScenario } from "../../../../.storybook/restockExportScenario";
@@ -8,6 +8,7 @@ import { restockClient, userClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { RestockActorRole, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, loaded } from "./kit";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";

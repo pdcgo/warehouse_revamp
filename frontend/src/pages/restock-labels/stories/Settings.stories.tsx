@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { LABELS_META, printedPaperMm, sheet, typeMeasure } from "./kit";
 
 // RESTOCK LABELS — the label set up in mm (the-label-is-set-up-in-mm): the paper, the labels on it, the padding, the

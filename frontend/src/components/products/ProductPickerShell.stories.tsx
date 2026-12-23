@@ -2,11 +2,12 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
 import { inventoryClient, productClient } from "../../api/clients";
 import { useSaveProduct } from "../../features/products/queries";
+import { userEvent } from "../../lib/userEventStory";
 import { AllProductPicker } from "./AllProductPicker";
 import { AllStockedProductPicker } from "./AllStockedProductPicker";
 import { OwnProductPicker } from "./OwnProductPicker";

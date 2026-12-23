@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { agentConnectionExists, withNoAgentConnections } from "../../../../../.storybook/agentStub";
 import { agentClient, rpcError } from "../../../../api/clients";
 import { mcpUrl } from "../../../../features/agents/connect";
+import { userEvent } from "../../../../lib/userEventStory";
 import { APPS_META, PHONE, asRootTeamRoot, detailLoaded, tr } from "../kit";
 import { appScenario } from "../../../../../.storybook/appScenario";
 import { TeamType } from "../../../../gen/warehouse/team/v1/team_pb";

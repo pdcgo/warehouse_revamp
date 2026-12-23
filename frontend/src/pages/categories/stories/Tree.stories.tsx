@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { clearCategoriesForStory } from "../../../../.storybook/categoryStub";
 import { fileProductsForStory } from "../../../../.storybook/productStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { CATEGORIES_META, TOP, loaded, openAll, openDialog, visibleNames } from "./kit";
 
 // CATEGORIES — the tree itself — empty, shut on arrival, one button for all, read as a table, the product count. The page's stories are grouped by the part of the screen they are about

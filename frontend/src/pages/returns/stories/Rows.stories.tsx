@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ACCEPTED_HERE,
   GOING_ELSEWHERE,

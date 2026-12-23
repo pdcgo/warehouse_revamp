@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, opened, parcelAt, writes } from "./kit";
 
 const At802 = parcelAt("802");

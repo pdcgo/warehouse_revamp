@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../../.storybook/heldClock";
 import i18n from "../../../../i18n/config";
 import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { userEvent } from "../../../../lib/userEventStory";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 import { id, scene, serviceWorker, statementRecord, withServiceWorker } from "./tiktokKit";

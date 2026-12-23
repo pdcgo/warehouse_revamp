@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { withTheAppsFocusRule } from "../../../../.storybook/appFocusRule";
 import { productLeftItsRacksForStory } from "../../../../.storybook/batchStub";
@@ -7,6 +7,7 @@ import { noRacksAt } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { rackClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { A_01_1, ACCEPT_META, COFFEE, RICE, count, expectAccept, lineOf, loaded, place } from "./kit";
 
 // RESTOCK ACCEPT — a warehouse with NO rack (the-accept-page-points-to-the-racks-page, owner "C"): the good units have

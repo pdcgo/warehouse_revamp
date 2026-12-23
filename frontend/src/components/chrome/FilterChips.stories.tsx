@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { Lock, LockOpen } from "lucide-react";
 
+import { userEvent } from "../../lib/userEventStory";
 import { FilterChipSet, FilterChips, description } from "./FilterChips";
 
 // A filter as a row of chips — All first, one chosen at a time, in the main tone.

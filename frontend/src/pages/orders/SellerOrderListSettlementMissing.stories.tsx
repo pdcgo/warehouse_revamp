@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { SETTLEMENT_NEVER_OPENED, orders, teams } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { OrdersPage } from "./index";
 import { SellerOrdersPage } from "./SellerOrders";
 

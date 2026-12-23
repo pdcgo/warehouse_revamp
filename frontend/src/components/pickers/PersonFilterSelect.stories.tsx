@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { Box, Flex } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { publicUsers } from "../../../.storybook/fixtures";
 import { PublicUserSchema, type PublicUser } from "../../gen/warehouse/user/v1/user_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { PersonFilterSelect, description, type PersonFilterSelectProps } from "./PersonFilterSelect";
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 

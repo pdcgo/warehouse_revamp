@@ -3,11 +3,12 @@ import { createRouterTransport } from "@connectrpc/connect";
 import type { Transport } from "@connectrpc/connect";
 import { Box } from "@chakra-ui/react";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import i18n from "../../../../i18n/config";
 import type { OrderInfoRequest } from "../../../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import { extensionPlatform } from "../../../platform";
 import type { BackgroundTabs } from "../../../platform";
 import { servedRoutes } from "../../../services/routes";

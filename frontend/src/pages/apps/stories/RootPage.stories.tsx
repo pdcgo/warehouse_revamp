@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { withApps } from "../../../../.storybook/appScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { APPS_META, PHONE, isBottomSheet, isCentred, openAppMenu, popup, rowAction, tr } from "./kit";
 
 // APLIKASI — Root's page (*what Root sees*): the row's ⋯ and the four edits it holds, each a centred dialog on a desktop

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { account, expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { moveTheClock } from "../../../../.storybook/heldClock";
@@ -8,6 +8,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, AtBcaGaji, AtShopeePay, BCA_GAJI, BCA_OPS, loaded, rp } from "./kit";
 
 // ACCOUNT DETAIL — ADD / WITHDRAW CAPITAL as the given's `selling:owner`: the day the money moved is never after today

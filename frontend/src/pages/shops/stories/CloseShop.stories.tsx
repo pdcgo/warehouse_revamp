@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import { MarketplaceInfoForm, emptyMarketplaceInfo } from "../../../components/o
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDate } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementImportsPage } from "../../settlement-imports";
 import { ShopDetailPage } from "../../shop-detail";
 import { ShopsPage } from "../index";

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fitsTheScreen, tabsDoNotOverlap } from "../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../lib/userEventStory";
 import { SELLING_META, loaded } from "./stories/kit";
 
 // THE TEAM'S TRANSFER LIST — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight
@@ -43,7 +44,9 @@ export const Mobile: Story = {
 
     const block = canvas.getByTestId("transfer-row-603");
     await waitFor(() => expect(within(block).getByTestId("transfer-route-603")).toHaveTextContent(/Gudang Pusat.*Gudang Cabang/));
-    await expect(within(block).getByTestId("transfer-actions-603")).toBeVisible();
+    // No ⋯ on a card: a hold opens its acts, and the line over the cards says so.
+    await expect(within(block).queryByTestId("transfer-actions-603")).toBeNull();
+    await expect(canvas.getByTestId("transfers-hold-hint")).toBeVisible();
     await fitsTheScreen(canvasElement);
 
     await expect(canvas.getByTestId("transfer-pager")).toBeVisible();

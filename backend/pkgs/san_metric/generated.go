@@ -28,17 +28,6 @@ const DateLayout = time.DateOnly
 // ErrRangeBackwards is a date range whose first day is after its last.
 var ErrRangeBackwards = errors.New("date_min must not be after date_max")
 
-// Invalidf is a request a metric cannot answer — InvalidArgument.
-func Invalidf(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
-}
-
-// NotSortable is a sort naming a field the metric does not offer to sort by — InvalidArgument, as SortField's.
-func NotSortable(metric string, field string) error {
-	return connect.NewError(connect.CodeInvalidArgument,
-		fmt.Errorf("%w: %s has no field %q that carries can_sort", ErrNotSortable, metric, field))
-}
-
 // readError is a read that failed — Internal; but a refusal the metric's query carries (Refuse) comes back as it is.
 func readError(err error) error {
 	var refused *connect.Error
@@ -52,7 +41,9 @@ func readError(err error) error {
 
 // Refuse is the query a metric returns for a request its tables cannot answer — a combination of filters and group no
 // table holds (settlement's shop with a person, one-settlement-metric-reads-both-tables). No SQL runs: the generated
-// search or fill returns err as it is, so `Refuse(db, Invalidf(…))` answers InvalidArgument, never Internal.
+// search or fill returns err as it is, so `Refuse(db, shopAndPerson())` answers the service's own typed refusal, never
+// Internal. err is the service's OWN refusal (its refusal helper, each-service-declares-its-refusals-as-one-error-oneof);
+// an error that is no Connect error reads as a fault.
 func Refuse(db *gorm.DB, err error) *gorm.DB {
 	tx := db.Session(&gorm.Session{NewDB: true})
 
@@ -102,25 +93,25 @@ func FilterTypeOf(item *analytic_basev1.FilterItem) analytic_basev1.FilterType {
 }
 
 // DateRange reads a date range filter: two days, the first never after the last, a year at most, both days counted
-// (a-metric-reads-at-most-a-year).
+// (a-metric-reads-at-most-a-year). Each refusal is a MetricRefusal (refusal.go).
 func DateRange(filter *analytic_basev1.DateRangeFilter) (time.Time, time.Time, error) {
 	start, err := time.Parse(DateLayout, filter.GetDateMin())
 	if err != nil {
-		return time.Time{}, time.Time{}, Invalidf("date_min is not a day: %q", filter.GetDateMin())
+		return time.Time{}, time.Time{}, dateMinNotADay(filter.GetDateMin())
 	}
 
 	end, err := time.Parse(DateLayout, filter.GetDateMax())
 	if err != nil {
-		return time.Time{}, time.Time{}, Invalidf("date_max is not a day: %q", filter.GetDateMax())
+		return time.Time{}, time.Time{}, dateMaxNotADay(filter.GetDateMax())
 	}
 
 	if start.After(end) {
-		return time.Time{}, time.Time{}, connect.NewError(connect.CodeInvalidArgument, ErrRangeBackwards)
+		return time.Time{}, time.Time{}, rangeBackwards(filter.GetDateMin(), filter.GetDateMax())
 	}
 
 	err = CheckRange(start, end)
 	if err != nil {
-		return time.Time{}, time.Time{}, connect.NewError(connect.CodeInvalidArgument, err)
+		return time.Time{}, time.Time{}, rangeTooLong(err, start, end)
 	}
 
 	return start, end, nil
@@ -156,13 +147,13 @@ func ReadKeys(group analytic_basev1.GroupType, keys *analytic_basev1.MetricKeys)
 	switch KeyOf(group) {
 	case KeyNone:
 		if keys.GetK() != nil {
-			return Keys{}, Invalidf("a summary takes no keys")
+			return Keys{}, summaryKeyed()
 		}
 
 		return Keys{}, nil
 	case KeyDay:
 		if keys.GetDays() == nil {
-			return Keys{}, Invalidf("%s is keyed by days", group)
+			return Keys{}, keyedByDays(group)
 		}
 
 		days := keys.GetDays().GetDays()
@@ -170,18 +161,18 @@ func ReadKeys(group analytic_basev1.GroupType, keys *analytic_basev1.MetricKeys)
 		for _, raw := range days {
 			day, err := time.Parse(DateLayout, raw)
 			if err != nil {
-				return Keys{}, Invalidf("%q is not a day", raw)
+				return Keys{}, keyNotADay(raw)
 			}
 
 			if !PeriodStart(group, day).Equal(day) {
-				return Keys{}, Invalidf("%s is not the first day of its %s period", raw, group)
+				return Keys{}, keyNotPeriodStart(raw, group)
 			}
 		}
 
 		return Keys{Days: days}, nil
 	default:
 		if keys.GetIds() == nil {
-			return Keys{}, Invalidf("%s is keyed by ids", group)
+			return Keys{}, keyedByIDs(group)
 		}
 
 		return Keys{IDs: keys.GetIds().GetIds()}, nil

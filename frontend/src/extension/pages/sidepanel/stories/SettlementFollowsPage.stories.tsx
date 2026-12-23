@@ -1,8 +1,9 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import i18n from "../../../../i18n/config";
 import { formatUnixDateShort } from "../../../../lib/datetime";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { PanelTab } from "../../../platform";
 import type { WalletTransaction } from "../../../shopee/settlement";
 import { WALLET_TRANSACTION_TYPES } from "../../../shopee/settlementReader";

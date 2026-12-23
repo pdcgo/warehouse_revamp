@@ -1679,12 +1679,19 @@ export const transport = createRouterTransport(({ service }) => {
     // shape: a flat `items` array of {product_id, available}, NOT the columnar envelope the governed
     // List RPCs use. Inventory answers with the figure the list was built from, so there is no second
     // read to disagree with it.
+    //
+    // ⚠ PER WAREHOUSE, as stockAvailability below: the fixture shelf is Gudang Pusat's (WAREHOUSE_ID), team 15's catalogue
+    // answers from its batches, and any other building holds nothing else — so a picker follows the warehouse it was
+    // given, and a line's "available" agrees with the row it was picked from.
     stockedProductList: (req) => {
       const wanted = req.filter?.productIds ?? [];
+      const warehouseId = req.filter?.warehouseId ?? 0n;
+      const shelfOf = (id: bigint) =>
+        shelfSample(id, warehouseId) ?? (warehouseId === WAREHOUSE_ID ? (warehouseStock[id.toString()] ?? 0n) : 0n);
       // An EMPTY id list is "no narrowing", not "nothing matches" — the picker says the latter by
       // never calling. Getting this backwards makes the dialog open empty on first paint.
       const rows = products
-        .filter((p) => (warehouseStock[p.id.toString()] ?? 0n) > 0n)
+        .filter((p) => shelfOf(p.id) > 0n)
         .filter((p) => wanted.length === 0 || wanted.some((id) => id === p.id));
 
       const limit = Number(req.page?.limit ?? 10n) || 10;
@@ -1692,7 +1699,7 @@ export const transport = createRouterTransport(({ service }) => {
       const window = rows.slice((page - 1) * limit, page * limit);
 
       return {
-        items: window.map((p) => ({ productId: p.id, available: warehouseStock[p.id.toString()]! })),
+        items: window.map((p) => ({ productId: p.id, available: shelfOf(p.id) })),
         ids: window.map((p) => p.id),
         pageInfo: {
           currentPage: page,

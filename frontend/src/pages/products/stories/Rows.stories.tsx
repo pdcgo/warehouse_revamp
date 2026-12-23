@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { patchProduct } from "../../../../.storybook/productStub";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META, loaded } from "./kit";
 
 // PRODUCTS — what a row shows: its dates under its stock, the cost range and the cross price under it, the SKU that

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { getToken, setToken } from "../../../features/auth/tokenStorage";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { extensionPlatform } from "../../platform";
 import { EXTENSION_API_KEY, EXTENSION_WEB_KEY, writeSaved } from "../../servers";
 import { SIGNED_OUT_KEY } from "../../sharedStore";

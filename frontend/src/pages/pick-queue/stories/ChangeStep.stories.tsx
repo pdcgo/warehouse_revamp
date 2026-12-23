@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, openMenuOf, PROCESSED_HERE, pickUntilShown, rowOf, tick } from "./kit";
 import { confirmMove } from "./moveConfirmStory";
 

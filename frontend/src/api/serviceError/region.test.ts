@@ -48,6 +48,8 @@ describe("regionRefusal", () => {
       expect(said).not.toContain("{{");
       expect(said).not.toBe("record not found");
       expect(i18next.exists(`serviceError.region.${name}`, { lng: lang, fallbackLng: false })).toBe(true);
+      // Its own words — this language's entry for THIS case, never another case's (a reader arm on another key).
+      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.region.${name}`));
     });
   }
 

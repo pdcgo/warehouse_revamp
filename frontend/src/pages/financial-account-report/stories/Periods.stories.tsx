@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { REPORT_META, loaded, rp } from "./kit";
 
 // ACCOUNT REPORT — the Periode table — every type, newest first, sorted from its heading, a type a line on a phone. The page's stories are grouped by the part of the screen they are about

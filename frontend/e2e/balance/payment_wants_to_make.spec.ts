@@ -230,7 +230,8 @@ async function makePayment(page: Page, payer: Payer, creditor: string, amount: n
 
   await page.getByTestId("liability-detail-make-payment").click();
   await page.getByTestId("record-amount").fill(String(amount));
-  await expect(page.getByTestId("record-from-account")).toContainText(payer.accountName);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("record-from-account")).toHaveValue(payer.accountName);
   await page.getByTestId("record-note").fill(note);
   await page.getByTestId("record-proof-input").setInputFiles({
     name: "transfer.png",

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { HelperLink, description } from "./HelperLink";
 
 // a-helper-link-opens-a-new-tab (docs/business/inventory/restock_decision.md) — the link each of the restock helpers

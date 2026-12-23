@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import {
   pickRowMenuItem,
   rowMenuOrder,
 } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCHES_META, loaded } from "./kit";
 
 // BATCH LIST — a row's ⋯: the four reasons of Sesuaikan Stok, each opening it on that batch and that reason

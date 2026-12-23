@@ -1,9 +1,10 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { dayKey, expenseDays, liabilityDays, teams } from "../../../.storybook/fixtures";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { formatRupiah } from "../../lib/money";
 import { bucketOf, bucketSpine, type PeriodGrain } from "../../lib/period";
+import { userEvent } from "../../lib/userEventStory";
 
 // THE STATEMENT'S YARDSTICK, shared by the page's grain stories (`GrainOnTheServer`, `PerGrainSpan`) — not a story file.
 //

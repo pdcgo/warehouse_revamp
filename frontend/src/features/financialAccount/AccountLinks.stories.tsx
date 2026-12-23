@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AccountLinks } from "./AccountLinks";
 
 // What an account is linked to — shared by the accounts list (Terhubung ke, three then +N) and the account page's

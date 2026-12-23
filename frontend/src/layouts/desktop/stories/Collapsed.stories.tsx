@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { escapeFrom, layerHears } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { Sidebar } from "../Sidebar";
 import { SELLING, SIDEBAR_META, sidebarWidth } from "./kit";
 

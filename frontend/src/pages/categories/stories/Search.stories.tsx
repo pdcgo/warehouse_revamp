@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At, CATEGORIES_META, TOP, loaded, visibleNames } from "./kit";
 
 // CATEGORIES — the search — the path kept, nothing matching, and the URL. The page's stories are grouped by the part of the screen they are about

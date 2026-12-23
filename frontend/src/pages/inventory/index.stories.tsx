@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
@@ -10,6 +10,7 @@ import { WarehouseStockListDataType } from "../../gen/warehouse/inventory/v1/inv
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
 import { formatRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { InventoryPage } from "./index";
 
 // ROOT AND THE ADMIN TEAM'S INVENTORY (/inventory): a warehouse picked, and what it holds — every product with a batch in

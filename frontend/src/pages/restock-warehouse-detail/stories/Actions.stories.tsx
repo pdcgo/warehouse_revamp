@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At502, At503, At504, At505, WAREHOUSE_DETAIL_META, actionsIn, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — the header's acts — what each status lets the warehouse do with the box.

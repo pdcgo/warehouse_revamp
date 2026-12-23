@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { layerHears } from "../../../components/chrome/layerStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At502, At503, At504, SELLING_DETAIL_META, loaded, openTab, trailRows } from "./kit";
 
 // RESTOCK SELLING DETAIL — the header's acts — what each status offers, and Edit Lines, Cancel and Mark Lost as they run.

@@ -1,10 +1,11 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
@@ -8,6 +8,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient } from "../../../api/clients";
 import { escapeFrom, escapeList } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RACK_DETAIL_META, loaded, stock, type } from "./kit";
 
 // RACK DETAIL — Adjust Stock on each product row (#364): a broken unit is recorded at a stock count or by a quick change on

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { userNamedForStory } from "../../../../.storybook/userStub";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { holdCard } from "../../../lib/holdStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from "./kit";
 
 // TRANSFER WAREHOUSE ON A PHONE (the-transfer-lists-read-as-blocks-on-a-phone, accepted 2026-11-14) — below `md` the

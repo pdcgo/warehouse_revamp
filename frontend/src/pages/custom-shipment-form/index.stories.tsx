@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { drawn } from "../../lib/drawnStory";
 import { fillIn } from "../../components/inputs/fillInStory";
@@ -24,6 +24,7 @@ import {
   typeInto,
 } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../lib/userEventStory";
 
 // PAKET BARU, the selling team's create form (the-selling-team-asks-the-warehouse-ships), live: CustomShipmentCreate and
 // CustomShipmentReshipOptions through the stub transport, the reship's supplier resolved by supplier_service's reads.

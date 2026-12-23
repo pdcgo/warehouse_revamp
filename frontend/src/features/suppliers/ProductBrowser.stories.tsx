@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../.storybook/supplierExportScenario";
 import { channelFixtures, supplierFixture } from "../../../.storybook/supplierFixtures";
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 import type { SupplierChannelRecord } from "./adapt";
 import { ProductBrowser } from "./ProductBrowser";
 import { formatUnixDate } from "../../lib/datetime";
@@ -205,6 +206,8 @@ export const Paginates: Story = {
 
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 10));
     await userEvent.click(canvas.getByTestId("products-pager-next"));
+    // The growing pager knows page 3 only once page 2 has drawn and said a next exists: its › takes no click before.
+    await waitFor(() => expect(canvas.getByTestId("products-pager-next")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("products-pager-next"));
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 4));
 

@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+// A trimmed copy of the real metric_refusal.proto: the generator finds MetricRefusal by its full name.
+package warehouse.analytic_base.v1;
+
+option go_package = "example.com/gen/warehouse/analytic_base/v1;analytic_basev1";
+
+message MetricRefusal {
+  int32 reason = 1;
+}

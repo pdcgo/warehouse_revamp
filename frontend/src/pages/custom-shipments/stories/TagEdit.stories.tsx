@@ -1,5 +1,5 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
@@ -12,6 +12,7 @@ import { SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } f
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { openRowSheet, pickRowMenuItem, rightClickRow } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S TAGS EDITED FROM THE ROW (backlog #202,
 // custom-shipment-tags-are-edited-in-the-row-too). For anyone who may tag the parcel (every role but a monitor, both

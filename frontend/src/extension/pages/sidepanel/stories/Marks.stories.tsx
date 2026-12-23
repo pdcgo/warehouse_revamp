@@ -1,11 +1,12 @@
 import { createRouterTransport } from "@connectrpc/connect";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { sessionScenario } from "../../../../../.storybook/sessionScenario";
 import i18n from "../../../../i18n/config";
 import { Role } from "../../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
 import type { PanelPage, ShopeeOrderSummaryRead } from "../../../shopee/types";
 import { extensionSession, inPanelFrame, sampleOrder, withAuth } from "../../storyKit";

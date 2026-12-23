@@ -1,4 +1,6 @@
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
+
+import { userEvent } from "../../lib/userEventStory";
 
 // STORY-ONLY — driving a list row's menu (RowMenu.tsx) from a page story. Imported by `*.stories.tsx` only.
 //

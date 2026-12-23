@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { raiseTwinRestockForStory, restockWire } from "../../../../.storybook/restockStub";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCEPTED, ARRIVED, EditArrived, EditOngoing, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit";
 
 // RESTOCK FORM — payment and parcel — its typed fields, and a resi or an Order ID already on another restock
@@ -300,7 +301,9 @@ export const EveryFieldShowsAnExampleAndItsCount: Story = {
     await expect(canvas.getByText("Order ID")).toBeVisible();
     await expect(orderId).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-receipt")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
-    await expect(canvas.getByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
+    // A line's note opens from its Tambah Catatan.
+    await userEvent.click(canvas.getByTestId("restock-line-0-note-open"));
+    await expect(await canvas.findByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
 
     await expect(canvas.getByTestId("restock-invoice-ref-count")).toHaveTextContent(`${ONGOING.invoiceRefId.length}/100`);
     await expect(canvas.getByTestId("restock-receipt-count")).toHaveTextContent(`${ONGOING.receipt.length}/100`);

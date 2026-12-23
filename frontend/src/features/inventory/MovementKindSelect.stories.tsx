@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { LEDGER_KINDS, MovementKindSelect, description } from "./MovementKindSelect";
 
 // THE LEDGER'S KEGIATAN FILTER (riwayat-filters-by-one-kind) — every kind, or one: StockHistory's filter takes one kind at

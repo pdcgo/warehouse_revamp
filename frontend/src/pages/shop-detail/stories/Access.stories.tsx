@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { shopClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtStore, SHOP_DETAIL_META, loaded } from "./kit";
 
 // SHOP DETAIL — who may work on it — the primary CS, Make Primary, the picker, removing a grant. The page's stories are grouped by the part of the screen they are about

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { Box } from "@chakra-ui/react";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, within } from "storybook/test";
 
 import { PublicUserSchema } from "../../gen/warehouse/user/v1/user_pb";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { layerHears } from "./layerStory";
 import { TimelineHead, type TimelineHeadProps, WIDE_TIMELINE_PX, description, useWideTimeline } from "./TimelineHead";
 

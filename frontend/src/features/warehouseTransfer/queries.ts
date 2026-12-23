@@ -59,8 +59,10 @@ export function useWarehouseTransfers(args: TransferListArgs) {
       });
 
       const transfers = transfersFromList(res.items, res.ids);
-      // Who opened, shipped and signed for each row, resolved once for the page rather than by each row.
-      const actors = await fetchActors(transfers.flatMap((r) => [r.createdByUserId, r.shippedByUserId, r.arrivedByUserId]));
+      // Who opened, shipped, signed for and counted in each row, resolved once for the page rather than by each row.
+      const actors = await fetchActors(
+        transfers.flatMap((r) => [r.createdByUserId, r.shippedByUserId, r.arrivedByUserId, r.acceptedByUserId]),
+      );
 
       return { transfers, actors, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
     },

@@ -59,6 +59,8 @@ type SupplierServiceError struct {
 	//	*SupplierServiceError_BrokerCannotSeek
 	//	*SupplierServiceError_NothingLiveYet
 	//	*SupplierServiceError_BeforeLiveFold
+	//	*SupplierServiceError_MetricGroupUnread
+	//	*SupplierServiceError_MetricRefused
 	Err           isSupplierServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -308,6 +310,24 @@ func (x *SupplierServiceError) GetBeforeLiveFold() *BeforeLiveFoldError {
 	return nil
 }
 
+func (x *SupplierServiceError) GetMetricGroupUnread() *MetricGroupUnreadError {
+	if x != nil {
+		if x, ok := x.Err.(*SupplierServiceError_MetricGroupUnread); ok {
+			return x.MetricGroupUnread
+		}
+	}
+	return nil
+}
+
+func (x *SupplierServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*SupplierServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isSupplierServiceError_Err interface {
 	isSupplierServiceError_Err()
 }
@@ -404,6 +424,15 @@ type SupplierServiceError_BeforeLiveFold struct {
 	BeforeLiveFold *BeforeLiveFoldError `protobuf:"bytes,23,opt,name=before_live_fold,json=beforeLiveFold,proto3,oneof"`
 }
 
+type SupplierServiceError_MetricGroupUnread struct {
+	// ── the metric reads (SupplierAnalyticService): a group the query does not read, the generated checks ──
+	MetricGroupUnread *MetricGroupUnreadError `protobuf:"bytes,24,opt,name=metric_group_unread,json=metricGroupUnread,proto3,oneof"`
+}
+
+type SupplierServiceError_MetricRefused struct {
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,25,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*SupplierServiceError_SupplierNotFound) isSupplierServiceError_Err() {}
 
 func (*SupplierServiceError_ChannelNotFound) isSupplierServiceError_Err() {}
@@ -449,6 +478,10 @@ func (*SupplierServiceError_BrokerCannotSeek) isSupplierServiceError_Err() {}
 func (*SupplierServiceError_NothingLiveYet) isSupplierServiceError_Err() {}
 
 func (*SupplierServiceError_BeforeLiveFold) isSupplierServiceError_Err() {}
+
+func (*SupplierServiceError_MetricGroupUnread) isSupplierServiceError_Err() {}
+
+func (*SupplierServiceError_MetricRefused) isSupplierServiceError_Err() {}
 
 // NotFound — the supplier asked for is not this team's live supplier (another team's, deleted, or never there).
 type SupplierNotFoundError struct {
@@ -1406,11 +1439,49 @@ func (x *BeforeLiveFoldError) GetFirstReplayable() string {
 	return ""
 }
 
+// InvalidArgument — a metric's query asked for a group the supplier metric does not read (the generated check let it
+// through: the metric lists it, the tables hold no such key).
+type MetricGroupUnreadError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricGroupUnreadError) Reset() {
+	*x = MetricGroupUnreadError{}
+	mi := &file_warehouse_supplier_v1_supplier_error_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricGroupUnreadError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricGroupUnreadError) ProtoMessage() {}
+
+func (x *MetricGroupUnreadError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_supplier_v1_supplier_error_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricGroupUnreadError.ProtoReflect.Descriptor instead.
+func (*MetricGroupUnreadError) Descriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_error_proto_rawDescGZIP(), []int{24}
+}
+
 var File_warehouse_supplier_v1_supplier_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_supplier_v1_supplier_error_proto_rawDesc = "" +
 	"\n" +
-	"*warehouse/supplier/v1/supplier_error.proto\x12\x15warehouse.supplier.v1\x1a)warehouse/analytic_base/v1/analytic.proto\"\xd0\x10\n" +
+	"*warehouse/supplier/v1/supplier_error.proto\x12\x15warehouse.supplier.v1\x1a)warehouse/analytic_base/v1/analytic.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\x85\x12\n" +
 	"\x14SupplierServiceError\x12\\\n" +
 	"\x12supplier_not_found\x18\x01 \x01(\v2,.warehouse.supplier.v1.SupplierNotFoundErrorH\x00R\x10supplierNotFound\x12a\n" +
 	"\x11channel_not_found\x18\x02 \x01(\v23.warehouse.supplier.v1.SupplierChannelNotFoundErrorH\x00R\x0fchannelNotFound\x12M\n" +
@@ -1436,7 +1507,9 @@ const file_warehouse_supplier_v1_supplier_error_proto_rawDesc = "" +
 	"\x11outside_retention\x18\x14 \x01(\v2,.warehouse.supplier.v1.OutsideRetentionErrorH\x00R\x10outsideRetention\x12\\\n" +
 	"\x12broker_cannot_seek\x18\x15 \x01(\v2,.warehouse.supplier.v1.BrokerCannotSeekErrorH\x00R\x10brokerCannotSeek\x12V\n" +
 	"\x10nothing_live_yet\x18\x16 \x01(\v2*.warehouse.supplier.v1.NothingLiveYetErrorH\x00R\x0enothingLiveYet\x12V\n" +
-	"\x10before_live_fold\x18\x17 \x01(\v2*.warehouse.supplier.v1.BeforeLiveFoldErrorH\x00R\x0ebeforeLiveFoldB\x05\n" +
+	"\x10before_live_fold\x18\x17 \x01(\v2*.warehouse.supplier.v1.BeforeLiveFoldErrorH\x00R\x0ebeforeLiveFold\x12_\n" +
+	"\x13metric_group_unread\x18\x18 \x01(\v2-.warehouse.supplier.v1.MetricGroupUnreadErrorH\x00R\x11metricGroupUnread\x12R\n" +
+	"\x0emetric_refused\x18\x19 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x17\n" +
 	"\x15SupplierNotFoundError\"\x1e\n" +
 	"\x1cSupplierChannelNotFoundError\"\x15\n" +
@@ -1472,7 +1545,8 @@ const file_warehouse_supplier_v1_supplier_error_proto_rawDesc = "" +
 	"\x15BrokerCannotSeekError\"\x15\n" +
 	"\x13NothingLiveYetError\"@\n" +
 	"\x13BeforeLiveFoldError\x12)\n" +
-	"\x10first_replayable\x18\x01 \x01(\tR\x0ffirstReplayableBPZNgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1;supplierv1b\x06proto3"
+	"\x10first_replayable\x18\x01 \x01(\tR\x0ffirstReplayable\"\x18\n" +
+	"\x16MetricGroupUnreadErrorBPZNgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1;supplierv1b\x06proto3"
 
 var (
 	file_warehouse_supplier_v1_supplier_error_proto_rawDescOnce sync.Once
@@ -1486,7 +1560,7 @@ func file_warehouse_supplier_v1_supplier_error_proto_rawDescGZIP() []byte {
 	return file_warehouse_supplier_v1_supplier_error_proto_rawDescData
 }
 
-var file_warehouse_supplier_v1_supplier_error_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_warehouse_supplier_v1_supplier_error_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_warehouse_supplier_v1_supplier_error_proto_goTypes = []any{
 	(*SupplierServiceError)(nil),           // 0: warehouse.supplier.v1.SupplierServiceError
 	(*SupplierNotFoundError)(nil),          // 1: warehouse.supplier.v1.SupplierNotFoundError
@@ -1512,8 +1586,10 @@ var file_warehouse_supplier_v1_supplier_error_proto_goTypes = []any{
 	(*BrokerCannotSeekError)(nil),          // 21: warehouse.supplier.v1.BrokerCannotSeekError
 	(*NothingLiveYetError)(nil),            // 22: warehouse.supplier.v1.NothingLiveYetError
 	(*BeforeLiveFoldError)(nil),            // 23: warehouse.supplier.v1.BeforeLiveFoldError
-	(v1.FilterType)(0),                     // 24: warehouse.analytic_base.v1.FilterType
-	(v1.GroupType)(0),                      // 25: warehouse.analytic_base.v1.GroupType
+	(*MetricGroupUnreadError)(nil),         // 24: warehouse.supplier.v1.MetricGroupUnreadError
+	(*v1.MetricRefusal)(nil),               // 25: warehouse.analytic_base.v1.MetricRefusal
+	(v1.FilterType)(0),                     // 26: warehouse.analytic_base.v1.FilterType
+	(v1.GroupType)(0),                      // 27: warehouse.analytic_base.v1.GroupType
 }
 var file_warehouse_supplier_v1_supplier_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.supplier.v1.SupplierServiceError.supplier_not_found:type_name -> warehouse.supplier.v1.SupplierNotFoundError
@@ -1539,15 +1615,17 @@ var file_warehouse_supplier_v1_supplier_error_proto_depIdxs = []int32{
 	21, // 20: warehouse.supplier.v1.SupplierServiceError.broker_cannot_seek:type_name -> warehouse.supplier.v1.BrokerCannotSeekError
 	22, // 21: warehouse.supplier.v1.SupplierServiceError.nothing_live_yet:type_name -> warehouse.supplier.v1.NothingLiveYetError
 	23, // 22: warehouse.supplier.v1.SupplierServiceError.before_live_fold:type_name -> warehouse.supplier.v1.BeforeLiveFoldError
-	24, // 23: warehouse.supplier.v1.FilterUnsupportedError.filter:type_name -> warehouse.analytic_base.v1.FilterType
-	24, // 24: warehouse.supplier.v1.FilterRepeatedError.filter:type_name -> warehouse.analytic_base.v1.FilterType
-	24, // 25: warehouse.supplier.v1.FilterRequiredError.filter:type_name -> warehouse.analytic_base.v1.FilterType
-	25, // 26: warehouse.supplier.v1.FigureExportGroupError.group:type_name -> warehouse.analytic_base.v1.GroupType
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	24, // 23: warehouse.supplier.v1.SupplierServiceError.metric_group_unread:type_name -> warehouse.supplier.v1.MetricGroupUnreadError
+	25, // 24: warehouse.supplier.v1.SupplierServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	26, // 25: warehouse.supplier.v1.FilterUnsupportedError.filter:type_name -> warehouse.analytic_base.v1.FilterType
+	26, // 26: warehouse.supplier.v1.FilterRepeatedError.filter:type_name -> warehouse.analytic_base.v1.FilterType
+	26, // 27: warehouse.supplier.v1.FilterRequiredError.filter:type_name -> warehouse.analytic_base.v1.FilterType
+	27, // 28: warehouse.supplier.v1.FigureExportGroupError.group:type_name -> warehouse.analytic_base.v1.GroupType
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_supplier_v1_supplier_error_proto_init() }
@@ -1579,6 +1657,8 @@ func file_warehouse_supplier_v1_supplier_error_proto_init() {
 		(*SupplierServiceError_BrokerCannotSeek)(nil),
 		(*SupplierServiceError_NothingLiveYet)(nil),
 		(*SupplierServiceError_BeforeLiveFold)(nil),
+		(*SupplierServiceError_MetricGroupUnread)(nil),
+		(*SupplierServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1586,7 +1666,7 @@ func file_warehouse_supplier_v1_supplier_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_supplier_v1_supplier_error_proto_rawDesc), len(file_warehouse_supplier_v1_supplier_error_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

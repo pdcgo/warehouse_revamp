@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { liveProducts } from "../../../../.storybook/productStub";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture } from "./kit";
 
 // PRODUCT FORM — the gallery, a cover and four (the-gallery-is-a-cover-and-four): files dropped in order, the cover and

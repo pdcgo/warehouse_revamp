@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
@@ -14,6 +14,7 @@ import { escapeFrom, layerHears } from "../../components/chrome/layerStory";
 import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
 import { toastSays } from "../../components/feedback/toastStory";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { FoundRequestsPage } from "./index";
 
 // FOUND STOCK — the approval list of an-adjust-found-waits-for-the-owner-or-admin. foundRequestStub.ts plays the

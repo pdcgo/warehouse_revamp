@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useParams } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
@@ -12,6 +12,7 @@ import { warehouseStockScenario } from "../../../.storybook/warehouseStockListSt
 import { WarehouseStockListDataType } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { WarehouseStockList, description } from "./WarehouseStockList";
 
 // WHAT A WAREHOUSE HOLDS, on its own (the-stock-screen-lists-what-the-warehouse-has-held) — the list a warehouse's Products

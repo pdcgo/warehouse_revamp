@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DETAIL_META, SHOPEE_STORE, TOKOPEDIA_STORE, loaded } from "./kit";
 
 // SUPPLIER DETAIL — Add Store, the examples in its form (the-add-store-form-shows-examples), and a store's Delete.

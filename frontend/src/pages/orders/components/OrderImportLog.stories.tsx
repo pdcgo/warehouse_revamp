@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderImportLog, type OrderImportLine, type OrderImportResult } from "./OrderImportLog";
 
 // THE ORDER IMPORT'S LOG — step 3 of the Import (the-import-is-platform-then-shop-and-file-then-log).

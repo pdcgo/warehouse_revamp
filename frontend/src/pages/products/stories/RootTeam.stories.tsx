@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { productsNow } from "../../../../.storybook/productScenario";
 import { asRole, sessionScenario } from "../../../../.storybook/sessionScenario";
 import { teamCodeScenario } from "../../../../.storybook/teamCodeStub";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   MELATI,
   asAdministratorOnTheRootTeam,

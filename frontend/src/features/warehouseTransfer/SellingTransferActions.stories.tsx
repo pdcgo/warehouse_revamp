@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { archiveAccountForStory } from "../../../.storybook/financialAccountStub";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { layerHasTheFocus } from "../../components/chrome/layerStory";
+import { userEvent } from "../../lib/userEventStory";
+import { PHONE_VIEWPORTS } from "./storyPhone";
 import { toastSays } from "../../components/feedback/toastStory";
 import { SellingTransferActions } from "./SellingTransferActions";
 import { storyTransfer } from "./storyTransfer";
@@ -15,7 +17,7 @@ import { storyTransfer } from "./storyTransfer";
 const meta = {
   title: "Features/WarehouseTransfer/SellingTransferActions",
   component: SellingTransferActions,
-  parameters: { signedIn: true },
+  parameters: { signedIn: true, viewport: { options: PHONE_VIEWPORTS } },
   args: { teamId: 12n, variant: "buttons", transfer: storyTransfer(601n) },
 } satisfies Meta<typeof SellingTransferActions>;
 
@@ -123,5 +125,33 @@ export const ARefusedPayingAccountIsSaid: Story = {
     await expect(screen.queryByText(/is archived — it is not one of the team.s active accounts/)).toBeNull();
     await expect(transferWire(601n).financeAccountId).toBe(0n);
     await expect(transferWire(601n).shipmentCost).toBe(0);
+  },
+};
+
+// EACH ACT NAMES ITS TRANSFER AND ITS MOVE — the restock's acts' shape: the transfer's card (its route, courier and resi,
+// its status) over the fields, and where the act moves it; the reason field shows an example.
+export const AnActNamesItsTransfer: Story = {
+  name: "An act names its transfer and its move",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("transfer-action-cancel-601"));
+
+    const identity = await screen.findByTestId("transfer-cancel-identity");
+    await waitFor(() => expect(within(identity).getByTestId("transfer-cancel-identity-route")).toHaveTextContent(/Gudang Pusat.*Gudang Cabang/));
+    await expect(screen.getByTestId("transfer-cancel-status-from")).toHaveTextContent(/created/i);
+    await expect(screen.getByTestId("transfer-cancel-status-to")).toHaveTextContent(/cancelled/i);
+    await expect(screen.getByTestId("transfer-cancel-reason")).toHaveAttribute("placeholder", expect.stringMatching(/.+/));
+  },
+};
+
+// ON A PHONE AN ACT IS A DRAWER FROM THE BOTTOM (a-phones-dialog-is-a-drawer), the same card and fields in it.
+export const OnAPhoneADrawer: Story = {
+  name: "Phone — an act is a drawer",
+  globals: { viewport: { value: "phone390" } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("transfer-action-cancel-601"));
+
+    const sheet = await screen.findByTestId("confirm-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(within(sheet).getByTestId("transfer-cancel-identity")).toBeInTheDocument();
   },
 };

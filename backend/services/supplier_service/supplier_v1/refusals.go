@@ -218,3 +218,11 @@ func beforeLiveFold(firstReplayable time.Time) error {
 		Err: &supplierv1.SupplierServiceError_BeforeLiveFold{BeforeLiveFold: &supplierv1.BeforeLiveFoldError{FirstReplayable: day}},
 	})
 }
+
+// metricGroupUnread is a group the metric's query does not read — the generated check let it through (the metric lists
+// it), and no table holds such a key. InvalidArgument, its sentence as before.
+func metricGroupUnread(group analytic_basev1.GroupType) error {
+	return refuse(connect.CodeInvalidArgument, fmt.Errorf("%s is not a group this metric reads", group), &supplierv1.SupplierServiceError{
+		Err: &supplierv1.SupplierServiceError_MetricGroupUnread{MetricGroupUnread: &supplierv1.MetricGroupUnreadError{}},
+	})
+}

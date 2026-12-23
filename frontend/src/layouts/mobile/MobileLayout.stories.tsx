@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Link, type RouteObject } from "react-router-dom";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
@@ -11,6 +11,7 @@ import { asAdminTeam, asPlatformOnly, asRole, withTeamName } from "../../../.sto
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
+import { userEvent } from "../../lib/userEventStory";
 import { FILLS_PHONE } from "../shell";
 import { MobileLayout } from "./MobileLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";

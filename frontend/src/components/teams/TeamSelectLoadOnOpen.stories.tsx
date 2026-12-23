@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../.storybook/holdRpc";
 import { teams } from "../../../.storybook/fixtures";
 import { teamClient } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { TeamSelect } from "./TeamSelect";
 
 // LOAD ON OPEN (#446, a-slice-fixes-the-speed-regression-it-caused): a filter most loads never touch — the warehouse's

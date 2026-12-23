@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, loaded, pickAt } from "./kit";
 
 const AtNone = pickAt("");

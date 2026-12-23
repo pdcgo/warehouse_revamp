@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 
 import { marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { restockRequestService } from "../../../../.storybook/restockStub";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, holdCard, loaded } from "./kit";
 

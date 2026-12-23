@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { closeShopForStory } from "../../../../.storybook/shopStub";
 import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { FinancialAccountsPage } from "../index";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, rowIds } from "./kit";
 

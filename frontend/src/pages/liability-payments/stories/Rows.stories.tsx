@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { openRowMenu, pickRowMenuItem } from "../../../components/chrome/rowMenu
 import { toastSays } from "../../../components/feedback/toastStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityPaymentsPage } from "../index";
 import { AtPayments, GUDANG_PUSAT, MELATI, ROWS_META, listedAt, openPopup, rowIds } from "./kit";
 

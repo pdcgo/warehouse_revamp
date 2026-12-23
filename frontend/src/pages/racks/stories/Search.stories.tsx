@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { RacksPage } from "../index";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { rackClient } from "../../../api/clients";

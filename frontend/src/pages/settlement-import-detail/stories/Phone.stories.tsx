@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { settlementImportScenario } from "../../../../.storybook/settlementImportScenario";
 import { shopForWrite } from "../../../../.storybook/shopStub";
 import { tabsDoNotOverlap } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtFailed, IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, shopeeDone } from "./kit";
 
 // IMPORT DETAIL ON A PHONE — THE PAGE (the-import-detail-phone-prototype-is-accepted, accepted 2026-11-19): below `md`

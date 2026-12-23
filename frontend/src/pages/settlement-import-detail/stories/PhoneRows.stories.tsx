@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { settlementImportScenario } from "../../../../.storybook/settlementImportScenario";
 import {
   UploadedFileLineOutcome,
   UploadedFileLineReason,
 } from "../../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   AtTiktokDone,
   IMPORT_DETAIL_META,

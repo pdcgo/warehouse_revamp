@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { productLeftItsRacksForStory } from "../../../../.storybook/batchStub";
 import { MovementKind } from "../../../gen/warehouse/inventory/v1/inventory_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
 
 // BATCH DETAIL — Riwayat: its filters (the date, one kind), the kinds as badges, every rack named.

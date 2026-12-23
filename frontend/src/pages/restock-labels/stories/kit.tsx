@@ -1,4 +1,4 @@
-import { userEvent, within } from "storybook/test";
+import { within } from "storybook/test";
 import { type LoaderFunctionArgs, redirect } from "react-router-dom";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { labelsPath } from "../../../features/restock/labelsPath";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockLabelsPage } from "../index";
 import { clearSettings } from "../../../features/labels/settings";
 

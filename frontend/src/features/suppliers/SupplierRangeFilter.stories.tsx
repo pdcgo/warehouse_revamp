@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { type FigureRangePicks, NO_FIGURE_RANGES, SupplierRangeFilters, description } from "./SupplierRangeFilter";
 
 // TERJUAL AND SIAP AS RANGE PILLS, A PANEL EACH — on the supplier list and on Discover alike

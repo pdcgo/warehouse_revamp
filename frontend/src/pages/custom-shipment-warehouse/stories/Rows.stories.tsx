@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { moneySent } from "../../../features/customShipment/storyKit";
 import { dialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded, rowIds } from "./kit";
 
 // THE ROWS OF THE WAREHOUSE'S QUEUE — its tabs, what a row opens, what it is sent, its menu.

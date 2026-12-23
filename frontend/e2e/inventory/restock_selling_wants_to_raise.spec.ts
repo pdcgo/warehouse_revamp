@@ -182,11 +182,12 @@ test.describe("selling:all wants to restock", () => {
     const paidFrom = page.getByTestId("restock-finance-account");
     const option = page.getByTestId(`restock-finance-account-option-${account}`);
     const accountName = `E2E Acc ${key} ${c.key} ${SUFFIX}`;
+    // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
     await expect(async () => {
-      if ((await paidFrom.textContent())?.includes(accountName)) return;
+      if ((await paidFrom.inputValue()) === accountName) return;
       if (!(await option.isVisible())) await paidFrom.click({ timeout: 2_000 });
       await option.click({ timeout: 2_000 });
-      await expect(paidFrom).toContainText(accountName, { timeout: 3_000 });
+      await expect(paidFrom).toHaveValue(accountName, { timeout: 3_000 });
     }).toPass({ timeout: 30_000 });
 
     await page.getByTestId("restock-all-supplier-picker-trigger").click();

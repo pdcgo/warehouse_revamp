@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { SIDEBAR_OPEN, besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { expectTheTableFits, kirimanPlacement } from "../../../features/restock/storyLayout";
+import { userEvent } from "../../../lib/userEventStory";
 import { At503, WAREHOUSE_DETAIL_META, loaded, placesOf } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — the page's arrangement: KIRIMAN BESIDE THE PRODUCTS ONLY WHERE BOTH FIT (owner,

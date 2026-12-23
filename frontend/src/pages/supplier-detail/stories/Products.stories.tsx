@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { supplierExportScenario } from "../../../../.storybook/supplierExportScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUMBER, SUPPLIER_DETAIL_META, AtBanyak, AtSinar, SHOPEE_STORE, loaded, openProducts } from "./kit";
 
 // SUPPLIER DETAIL — the Products tab on REAL rows (SupplierChannelService.SupplierProductList, played by the stub over
@@ -81,6 +82,8 @@ export const ProductsPaginate: Story = {
 
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 10));
     await userEvent.click(canvas.getByTestId("products-pager-next"));
+    // The growing pager knows page 3 only once page 2 has drawn and said a next exists: its › takes no click before.
+    await waitFor(() => expect(canvas.getByTestId("products-pager-next")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("products-pager-next"));
     await waitFor(() => expect(rows(canvas)).toHaveLength(1 + 4));
 

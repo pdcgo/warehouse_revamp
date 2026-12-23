@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded } from "./kit";
 
 // THE COLUMNS — the parcel's number with no heading, the team it comes from, who it goes to, what is in it, its courier,

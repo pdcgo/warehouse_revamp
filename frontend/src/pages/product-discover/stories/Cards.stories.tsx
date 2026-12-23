@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { discoverStockCalls } from "../../../../.storybook/productListScenario";
 import { readyStatus } from "../../../features/products/stockAge";
 import { withMarkup } from "../../../lib/markup";
 import { formatRupiahRange } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { DiscoverProductsPage } from "../index";
 import { discoverDivisionsOf } from "../../../../.storybook/productStub";
 import { ProductDivision } from "../../../gen/warehouse/product/v1/product_pb";

@@ -31,9 +31,10 @@ const (
 // (frontend/src/api/serviceError/liability.ts); the error's own message stays the English sentence, for logs and for a
 // reader that does not know the case. A case carries the facts its sentence uses.
 //
-// ⛔ Not typed here: the Hutang & Piutang METRICS' request-shape refusals (LiabilityAnalyticService) — they are written
-// by the generated metric code (san_metric.Invalidf), not by this service, and stay the server's text until the metric
-// generator types them.
+// The Hutang & Piutang METRICS' request checks (LiabilityAnalyticService's MetricSearch / MetricData) are GENERATED
+// (liabilityv1metric, through san_metric) and keep san_metric's errors: each is the one case `metric_refused`,
+// carrying warehouse.analytic_base.v1.MetricRefusal (metric_refusal.proto). A group the metrics' query does not read is
+// this service's own `metric_group_unread`.
 type LiabilityServiceError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Err:
@@ -55,6 +56,8 @@ type LiabilityServiceError struct {
 	//	*LiabilityServiceError_PeriodInverted
 	//	*LiabilityServiceError_PeriodGrain
 	//	*LiabilityServiceError_PeriodTooLong
+	//	*LiabilityServiceError_MetricGroupUnread
+	//	*LiabilityServiceError_MetricRefused
 	Err           isLiabilityServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -250,6 +253,24 @@ func (x *LiabilityServiceError) GetPeriodTooLong() *PeriodTooLongError {
 	return nil
 }
 
+func (x *LiabilityServiceError) GetMetricGroupUnread() *MetricGroupUnreadError {
+	if x != nil {
+		if x, ok := x.Err.(*LiabilityServiceError_MetricGroupUnread); ok {
+			return x.MetricGroupUnread
+		}
+	}
+	return nil
+}
+
+func (x *LiabilityServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*LiabilityServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isLiabilityServiceError_Err interface {
 	isLiabilityServiceError_Err()
 }
@@ -327,6 +348,15 @@ type LiabilityServiceError_PeriodTooLong struct {
 	PeriodTooLong *PeriodTooLongError `protobuf:"bytes,17,opt,name=period_too_long,json=periodTooLong,proto3,oneof"`
 }
 
+type LiabilityServiceError_MetricGroupUnread struct {
+	// ── the metric reads (LiabilityAnalyticService): a group the query does not read, the generated checks ──
+	MetricGroupUnread *MetricGroupUnreadError `protobuf:"bytes,18,opt,name=metric_group_unread,json=metricGroupUnread,proto3,oneof"`
+}
+
+type LiabilityServiceError_MetricRefused struct {
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,19,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*LiabilityServiceError_SameTeam) isLiabilityServiceError_Err() {}
 
 func (*LiabilityServiceError_AccountNotUsable) isLiabilityServiceError_Err() {}
@@ -360,6 +390,10 @@ func (*LiabilityServiceError_PeriodInverted) isLiabilityServiceError_Err() {}
 func (*LiabilityServiceError_PeriodGrain) isLiabilityServiceError_Err() {}
 
 func (*LiabilityServiceError_PeriodTooLong) isLiabilityServiceError_Err() {}
+
+func (*LiabilityServiceError_MetricGroupUnread) isLiabilityServiceError_Err() {}
+
+func (*LiabilityServiceError_MetricRefused) isLiabilityServiceError_Err() {}
 
 // InvalidArgument — a payment, a payment request or credit terms naming the caller's own team as the other side: a
 // team cannot owe itself.
@@ -1049,11 +1083,49 @@ func (x *PeriodTooLongError) GetMaxBuckets() uint32 {
 	return 0
 }
 
+// InvalidArgument — a metric's query asked for a group this service does not read (the generated check let it
+// through: the metric lists it, the tables hold no such key).
+type MetricGroupUnreadError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricGroupUnreadError) Reset() {
+	*x = MetricGroupUnreadError{}
+	mi := &file_warehouse_liability_v1_liability_error_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricGroupUnreadError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricGroupUnreadError) ProtoMessage() {}
+
+func (x *MetricGroupUnreadError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_liability_v1_liability_error_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricGroupUnreadError.ProtoReflect.Descriptor instead.
+func (*MetricGroupUnreadError) Descriptor() ([]byte, []int) {
+	return file_warehouse_liability_v1_liability_error_proto_rawDescGZIP(), []int{18}
+}
+
 var File_warehouse_liability_v1_liability_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_liability_v1_liability_error_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/liability/v1/liability_error.proto\x12\x16warehouse.liability.v1\x1a)warehouse/analytic_base/v1/analytic.proto\"\xa5\f\n" +
+	",warehouse/liability/v1/liability_error.proto\x12\x16warehouse.liability.v1\x1a)warehouse/analytic_base/v1/analytic.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\xdb\r\n" +
 	"\x15LiabilityServiceError\x12D\n" +
 	"\tsame_team\x18\x01 \x01(\v2%.warehouse.liability.v1.SameTeamErrorH\x00R\bsameTeam\x12]\n" +
 	"\x12account_not_usable\x18\x02 \x01(\v2-.warehouse.liability.v1.AccountNotUsableErrorH\x00R\x10accountNotUsable\x12c\n" +
@@ -1072,7 +1144,9 @@ const file_warehouse_liability_v1_liability_error_proto_rawDesc = "" +
 	"\x0fperiod_required\x18\x0e \x01(\v2+.warehouse.liability.v1.PeriodRequiredErrorH\x00R\x0eperiodRequired\x12V\n" +
 	"\x0fperiod_inverted\x18\x0f \x01(\v2+.warehouse.liability.v1.PeriodInvertedErrorH\x00R\x0eperiodInverted\x12M\n" +
 	"\fperiod_grain\x18\x10 \x01(\v2(.warehouse.liability.v1.PeriodGrainErrorH\x00R\vperiodGrain\x12T\n" +
-	"\x0fperiod_too_long\x18\x11 \x01(\v2*.warehouse.liability.v1.PeriodTooLongErrorH\x00R\rperiodTooLongB\x05\n" +
+	"\x0fperiod_too_long\x18\x11 \x01(\v2*.warehouse.liability.v1.PeriodTooLongErrorH\x00R\rperiodTooLong\x12`\n" +
+	"\x13metric_group_unread\x18\x12 \x01(\v2..warehouse.liability.v1.MetricGroupUnreadErrorH\x00R\x11metricGroupUnread\x12R\n" +
+	"\x0emetric_refused\x18\x13 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x0f\n" +
 	"\rSameTeamError\"6\n" +
 	"\x15AccountNotUsableError\x12\x1d\n" +
@@ -1098,7 +1172,8 @@ const file_warehouse_liability_v1_liability_error_proto_rawDesc = "" +
 	"\x12PeriodTooLongError\x12;\n" +
 	"\x05group\x18\x01 \x01(\x0e2%.warehouse.analytic_base.v1.GroupTypeR\x05group\x12\x1f\n" +
 	"\vmax_buckets\x18\x02 \x01(\rR\n" +
-	"maxBucketsBRZPgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1;liabilityv1b\x06proto3"
+	"maxBuckets\"\x18\n" +
+	"\x16MetricGroupUnreadErrorBRZPgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/liability/v1;liabilityv1b\x06proto3"
 
 var (
 	file_warehouse_liability_v1_liability_error_proto_rawDescOnce sync.Once
@@ -1112,7 +1187,7 @@ func file_warehouse_liability_v1_liability_error_proto_rawDescGZIP() []byte {
 	return file_warehouse_liability_v1_liability_error_proto_rawDescData
 }
 
-var file_warehouse_liability_v1_liability_error_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_warehouse_liability_v1_liability_error_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_warehouse_liability_v1_liability_error_proto_goTypes = []any{
 	(*LiabilityServiceError)(nil),      // 0: warehouse.liability.v1.LiabilityServiceError
 	(*SameTeamError)(nil),              // 1: warehouse.liability.v1.SameTeamError
@@ -1132,7 +1207,9 @@ var file_warehouse_liability_v1_liability_error_proto_goTypes = []any{
 	(*PeriodInvertedError)(nil),        // 15: warehouse.liability.v1.PeriodInvertedError
 	(*PeriodGrainError)(nil),           // 16: warehouse.liability.v1.PeriodGrainError
 	(*PeriodTooLongError)(nil),         // 17: warehouse.liability.v1.PeriodTooLongError
-	(v1.GroupType)(0),                  // 18: warehouse.analytic_base.v1.GroupType
+	(*MetricGroupUnreadError)(nil),     // 18: warehouse.liability.v1.MetricGroupUnreadError
+	(*v1.MetricRefusal)(nil),           // 19: warehouse.analytic_base.v1.MetricRefusal
+	(v1.GroupType)(0),                  // 20: warehouse.analytic_base.v1.GroupType
 }
 var file_warehouse_liability_v1_liability_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.liability.v1.LiabilityServiceError.same_team:type_name -> warehouse.liability.v1.SameTeamError
@@ -1152,13 +1229,15 @@ var file_warehouse_liability_v1_liability_error_proto_depIdxs = []int32{
 	15, // 14: warehouse.liability.v1.LiabilityServiceError.period_inverted:type_name -> warehouse.liability.v1.PeriodInvertedError
 	16, // 15: warehouse.liability.v1.LiabilityServiceError.period_grain:type_name -> warehouse.liability.v1.PeriodGrainError
 	17, // 16: warehouse.liability.v1.LiabilityServiceError.period_too_long:type_name -> warehouse.liability.v1.PeriodTooLongError
-	18, // 17: warehouse.liability.v1.PeriodGrainError.group:type_name -> warehouse.analytic_base.v1.GroupType
-	18, // 18: warehouse.liability.v1.PeriodTooLongError.group:type_name -> warehouse.analytic_base.v1.GroupType
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	18, // 17: warehouse.liability.v1.LiabilityServiceError.metric_group_unread:type_name -> warehouse.liability.v1.MetricGroupUnreadError
+	19, // 18: warehouse.liability.v1.LiabilityServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	20, // 19: warehouse.liability.v1.PeriodGrainError.group:type_name -> warehouse.analytic_base.v1.GroupType
+	20, // 20: warehouse.liability.v1.PeriodTooLongError.group:type_name -> warehouse.analytic_base.v1.GroupType
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_liability_v1_liability_error_proto_init() }
@@ -1184,6 +1263,8 @@ func file_warehouse_liability_v1_liability_error_proto_init() {
 		(*LiabilityServiceError_PeriodInverted)(nil),
 		(*LiabilityServiceError_PeriodGrain)(nil),
 		(*LiabilityServiceError_PeriodTooLong)(nil),
+		(*LiabilityServiceError_MetricGroupUnread)(nil),
+		(*LiabilityServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1191,7 +1272,7 @@ func file_warehouse_liability_v1_liability_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_liability_v1_liability_error_proto_rawDesc), len(file_warehouse_liability_v1_liability_error_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

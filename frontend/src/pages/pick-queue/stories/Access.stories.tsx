@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, PROCESSED_HERE, SELLER, WAREHOUSE, openMenuOf, rowOf, tick } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — who may do what: a selling team is turned away, a monitoring team reads and never moves.

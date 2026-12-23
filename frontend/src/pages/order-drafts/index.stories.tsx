@@ -1,11 +1,12 @@
 import { Text } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage, LocationProbe } from "../../../.storybook/pageStory";
 import { orderDrafts, shops, teams, users } from "../../../.storybook/fixtures";
 import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 import { OrderDraftsPage } from "./index";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 import { orderDraftClient } from "../../api/clients";

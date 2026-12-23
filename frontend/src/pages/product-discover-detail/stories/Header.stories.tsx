@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, DISCOVER_PRODUCT_DETAIL_META, GULA, loaded, routedAt, sectionOf } from "./kit";
 
 // DISCOVER PRODUCT DETAIL — the title row and the page's shape (the-discover-detail-is-the-product-page): its sections

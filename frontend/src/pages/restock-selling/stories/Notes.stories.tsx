@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { daysAgo } from "../../../../.storybook/fixtures";
 import { restockWarehouseNoteForStory, restockWire } from "../../../../.storybook/restockStub";
@@ -11,6 +11,7 @@ import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, loaded, menuOf } from "./kit";
 
 // RESTOCK SELLING — Catatan from the row (the-list-opens-the-notes-in-a-dialog): the restock's notes as ONE timeline read

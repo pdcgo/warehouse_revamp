@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SHOP_DETAIL_META, loaded } from "./kit";
 
 // SHOP DETAIL — the title's row — Back, Edit, Close Shop. The page's stories are grouped by the part of the screen they are about

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { transferRaisedByForStory } from "../../../../.storybook/warehouseTransferStub";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER SELLING — what a DESKTOP row shows, what it opens, and its menu (#208: its ⋯ only; no button). The page's stories are grouped by the part of
@@ -60,14 +61,31 @@ export const OnlyTheTeamsOwn: Story = {
   },
 };
 
-// Broken and missing units are the team's loss, so the row says so without opening it.
+// Broken and missing units are the team's loss, so the row says so without opening it — a badge each under the status,
+// as the restock list's.
 export const ProblemsAreOnTheRow: Story = {
   name: "Problems are on the row",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("transfer-problems-605")).toHaveTextContent(/2/);
-    await expect(canvas.queryByTestId("transfer-problems-601")).toBeNull();
+    await expect(canvas.getByTestId("transfer-missing-605")).toHaveTextContent("1 missing");
+    await expect(canvas.getByTestId("transfer-broken-605")).toHaveTextContent("1 broken");
+    await expect(canvas.queryByTestId("transfer-missing-601")).toBeNull();
+    await expect(canvas.queryByTestId("transfer-broken-601")).toBeNull();
+  },
+};
+
+// ASAL → TUJUAN — one warehouse icon on its tile, then the two names as text; the shipping its own column, a dash
+// while none is typed.
+export const TheRouteAndTheShipping: Story = {
+  name: "The route and the shipping",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("transfer-from-603")).toHaveTextContent("Gudang Pusat"));
+    await expect(canvas.getByTestId("transfer-to-603")).toHaveTextContent("Gudang Cabang");
+    await expect(canvas.getByTestId("transfer-cost-603")).toHaveTextContent(/^Rp\s?18\.000$/);
+    await expect(canvas.getByTestId("transfer-cost-601")).toHaveTextContent("—");
   },
 };
 

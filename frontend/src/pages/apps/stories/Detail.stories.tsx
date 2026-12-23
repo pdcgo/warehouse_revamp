@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LONG_GUIDE, appScenario, appSeed, withApp } from "../../../../.storybook/appScenario";
 import { ADMIN_TEAM, asPlatformOnly } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/page
 import { rpcError } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { appTileLetter, appTileTone } from "../components/appTile";
 import { formatFileSize } from "../components/fileSize";
 import { downloadName } from "../limits";

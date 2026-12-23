@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { emptyBatchForStory, seedCorrectionForStory } from "../../../.storybook/
 import { batchPriceScenario } from "../../../.storybook/batchPriceScenario";
 import { toastSays } from "../../components/feedback/toastStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { BatchDetailPage } from "../../pages/batch-detail";
 import { AtMinyak, loaded as productLoaded, openTab, sectionOf } from "../../pages/product-detail/stories/kit";
 

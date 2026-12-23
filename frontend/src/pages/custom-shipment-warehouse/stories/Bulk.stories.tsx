@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { PHONE } from "../../../features/customShipment/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded } from "./kit";
 
 // SEVERAL AT ONCE — the parcels just asked for are ticked, then Ambil opens one pick list for all of them; a row's own

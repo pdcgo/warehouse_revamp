@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import { addShopForStory } from "../../../../../.storybook/shopStub";
@@ -7,6 +7,7 @@ import { orderDraftClient } from "../../../../api/clients";
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import { fakeLocalStore } from "../../../localStoreFake";
 import type { FakeLocalStore } from "../../../localStoreFake";
 import { EXTENSION_SOURCE, extensionLocalStore } from "../../../platform";

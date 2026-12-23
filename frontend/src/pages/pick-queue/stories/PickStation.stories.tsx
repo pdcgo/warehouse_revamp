@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { orders } from "../../../../.storybook/fixtures";
@@ -7,6 +7,7 @@ import { asAdminTeam, labelScanScenario, statusChangeScenario, withSharedLabel }
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import {
   AtList,

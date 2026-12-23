@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the orders: id, AWB, and fulfilled or not; a box once fulfilled; the list's button marks the ticked

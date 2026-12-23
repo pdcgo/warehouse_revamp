@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../.storybook/inventoryAnalyticStub";
 import { RESTOCK_ID, RETURN_ID, TRANSFER_ID } from "../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { READY_STOCK, readyReport } from "../../../.storybook/readyStockFixtures";
 import { INVENTORY_METRICS, metricById } from "../../features/analytic/catalogue";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // INVENTORY › RESTOCK, TRANSFER AND RETURNED STOCK on the Analytic composer — LIVE: served by

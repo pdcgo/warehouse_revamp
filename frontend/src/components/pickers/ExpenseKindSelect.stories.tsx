@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HStack } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { ExpenseKindSelect, description } from "./ExpenseKindSelect";
 
 const meta = {

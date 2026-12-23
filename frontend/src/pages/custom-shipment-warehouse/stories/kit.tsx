@@ -1,4 +1,4 @@
-import { userEvent, within } from "storybook/test";
+import { within } from "storybook/test";
 
 import { WAREHOUSE_META, warehouseAt } from "../../../features/customShipment/storyKit";
 import { drawn } from "../../../lib/drawnStory";
@@ -17,15 +17,6 @@ export async function loaded(canvasElement: HTMLElement) {
   await drawn(canvasElement, "custom-shipment-row-801");
   return within(canvasElement);
 }
-
-/**
- * A CLICK WITH NO PAUSE BETWEEN ITS STEPS (#537). `userEvent.click` waits a timer between its pointer steps (move,
- * press, release) and one after them — four timers, and on a full run each one waits behind the other story files'
- * work on the test browser's thread. Measured with every timer 2 s late (the late-timer probe): Summary's *A filter
- * leaves the cards* ran past vitest's 15 s with them, as in its full-run red (12-22), and took 10.2 s without; at
- * 300 ms late a click took 1.23 s, and 0.31 s without. The page gets the same events, one after the other.
- */
-export const clickAtOnce = (element: HTMLElement) => userEvent.click(element, { delay: null });
 
 export const rowIds = (canvasElement: HTMLElement) =>
   Array.from(within(canvasElement).getByTestId("custom-shipments-table").querySelectorAll("[data-testid^='custom-shipment-row-']")).map(

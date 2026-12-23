@@ -24,9 +24,11 @@ export interface ShipmentChannelBadgeProps {
   channelId: bigint;
   /** The resolved channel, or undefined when the id resolved to nothing (or is still loading). */
   channel?: ShipmentChannel;
+  /** `sm` (12px, the default) on a record; `md` (14px, its logo a step up) as a picker's option, at the field's size. */
+  size?: "sm" | "md";
 }
 
-export function ShipmentChannelBadge({ channelId, channel }: ShipmentChannelBadgeProps) {
+export function ShipmentChannelBadge({ channelId, channel, size = "sm" }: ShipmentChannelBadgeProps) {
   const { t } = useTranslation();
 
   if (channelId === 0n) {
@@ -48,7 +50,7 @@ export function ShipmentChannelBadge({ channelId, channel }: ShipmentChannelBadg
   if (channel.isDeleted) {
     return (
       <HStack gap="1" display="inline-flex" data-testid={`shipment-channel-badge-${channel.code}`}>
-        <Badge colorPalette="gray" variant="subtle" textDecoration="line-through">
+        <Badge colorPalette="gray" variant="subtle" size={size} textDecoration="line-through">
           {channel.name}
         </Badge>
         <Text as="span" fontSize="xs" color="fg.muted" data-testid={`shipment-channel-badge-deleted-${channel.code}`}>
@@ -59,8 +61,8 @@ export function ShipmentChannelBadge({ channelId, channel }: ShipmentChannelBadg
   }
 
   return (
-    <Badge colorPalette="gray" data-testid={`shipment-channel-badge-${channel.code}`}>
-      <BrandLogo courier={channel.code} />
+    <Badge colorPalette="gray" size={size} gap={size === "md" ? "1.5" : undefined} data-testid={`shipment-channel-badge-${channel.code}`}>
+      <BrandLogo courier={channel.code} size={size} />
       {channel.name}
     </Badge>
   );

@@ -1,11 +1,12 @@
 import { create } from "@bufbuild/protobuf";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../.storybook/heldClock";
 import { toastSays } from "../../components/feedback/toastStory";
 import { AgentConnectionSchema } from "../../gen/warehouse/user/v1/agent_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { AgentConnectionRow, description } from "./AgentConnectionRow";
 
 // One AI agent's connection — the row /profile's AI Agents and Settings' AI Agents both draw.

@@ -1,11 +1,12 @@
 import { useLocation } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { userEvent, within } from "storybook/test";
+import { within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { cameFrom } from "../../../lib/cameFrom";
+import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderPickPage } from "../index";
 
 // WHAT EVERY STORY FILE OF THE PICK PAGE SHARES — the page's stories are split by the part of the screen they are about

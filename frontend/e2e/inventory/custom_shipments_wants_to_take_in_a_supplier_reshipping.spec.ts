@@ -326,7 +326,10 @@ test.describe("the reshipping parcel, from Kirim Ulang to stock", () => {
 
     // Opened on the problem units: one line, the product, its 2 broken units at the line's Rp 10.000; the warehouse
     // opens on the restock's — only the courier is missing.
-    await expect(page.locator('[data-testid^="reshipping-line-"]')).toHaveCount(1);
+    // kirim-ulang-is-the-restock-forms-shape: each line now carries `reshipping-line-total-<pid>` too — count the lines alone
+    await expect(
+      page.getByTestId("reshipping-lines").locator('[data-testid^="reshipping-line-"]:not([data-testid^="reshipping-line-total-"])'),
+    ).toHaveCount(1);
     await expect(page.getByTestId(`reshipping-product-${pid}`)).toContainText(ground.productCode);
     await expect(page.getByTestId(`reshipping-count-${pid}`)).toHaveValue("2");
     await expect(page.getByTestId(`reshipping-price-${pid}`)).toHaveValue("10.000");

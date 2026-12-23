@@ -16,7 +16,7 @@ import { useProductsByIds } from "../../../features/products/queries";
 import { useIsMobile } from "../../../layouts/shell";
 
 // THE PARCEL'S GOODS, AS THE WAREHOUSE HANDLES THEM — the Barang section's content, the transfer page's lines
-// (warehouse-transfer-warehouse-detail/components/LinesCard) on a parcel:
+// (features/warehouseTransfer/TransferLinesPanel) on a parcel:
 //
 //   [Produk 2] [Jumlah 5 pcs] [Rak diambil 3]
 //   Produk (its picture, name, SKU) · Jumlah · Ambil dari — a pill per rack, the units to take in its circle

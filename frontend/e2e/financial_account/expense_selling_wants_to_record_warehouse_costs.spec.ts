@@ -256,7 +256,8 @@ test.describe("selling:owner wants to record a warehouse's costs (rent, packing 
     await page.getByTestId("expense-amount").fill(String(WAGES.amount));
     await page.getByTestId("expense-note").fill(`E2E TY5 daily wages ${SUFFIX}`);
     // The team's one operational account, picked by itself.
-    await expect(page.getByTestId("expense-paid-from")).toContainText(ACCOUNT_NAME);
+    // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+    await expect(page.getByTestId("expense-paid-from")).toHaveValue(ACCOUNT_NAME);
     await expect(page.getByTestId("submit-cost")).toBeEnabled();
     const [answer] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith(`/warehouse.${CREATE}`)),

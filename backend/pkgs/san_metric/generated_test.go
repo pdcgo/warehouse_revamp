@@ -310,7 +310,8 @@ func TestSearch(t *testing.T) {
 func TestRefuseComesBackAsItIs(t *testing.T) {
 	db := san_testdb.DB(t)
 
-	refused := Refuse(db, Invalidf("a shop and a person cannot be read together"))
+	// A service's own refusal (in a service, its typed refusal helper) — the test needs only its code and sentence.
+	refused := Refuse(db, connect.NewError(connect.CodeInvalidArgument, errors.New("a shop and a person cannot be read together")))
 
 	_, _, err := Search(refused, KeyID, Sort{Column: "amount"}.Order(analytic_basev1.SortType_SORT_TYPE_DESC),
 		&analytic_basev1.PaginationFilter{Limit: 5})

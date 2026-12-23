@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import { orderDraftClient } from "../../../../api/clients";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { TiktokMainOrder } from "../../../tiktok/orderReader";
 import { tiktokMainOrder, tiktokShippedOrder } from "../../../tiktok/sampleOrders";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import {
   agentConnectionByForStory,
@@ -9,6 +9,7 @@ import {
 } from "../../../../.storybook/agentStub";
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { TeamAgentsCard } from "./TeamAgentsCard";
 

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { FinancialAccountChangeType as T } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { MELATI_TIKTOK, REPORT_META, loaded, pickAccount, rp, signed } from "./kit";
 
 // ACCOUNT REPORT — the five cards — what each says, the net change's breakdown, and what moved it. The page's stories are grouped by the part of the screen they are about

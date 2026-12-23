@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { Button, Stack, Text } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { documentClient } from "../../api/clients";
 import { GetDownloadUrlResponseSchema } from "../../gen/warehouse/document/v1/document_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { useDocumentLink } from "./queries";
 
 // A DOCUMENT'S DOWNLOAD LINK, READ WHEN IT IS SHOWN (#122) — the order form's attached receipt reads it on mount

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { buttonDialogGivesTheFocusBack, escapeFromItsField, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the header's actions on a desktop: three at most (a-desktop-header-shows-three-actions).

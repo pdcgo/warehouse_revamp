@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package warehouse.analytic_base.v1;
+
+import "warehouse/analytic_base/v1/analytic.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1;analytic_basev1";
+
+// WHAT A METRIC READ REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
+// docs/technical/architecture/context_decision.md, its ⚠ (2)): the request checks every service's GENERATED
+// MetricSearch / MetricData shares — written once, in backend/pkgs/san_metric and in the code metric_generate writes: a
+// filter the metric lacks, a group it does not read, a sort it does not offer, a range over a year, keys that do not
+// fit the group. san_metric keeps its errors: each refusal is ONE MetricRefusal — its reason and the facts its sentence
+// uses — and a service passes it on as its OWN `<Service>Error`'s `metric_refused` case (the generated handler wraps it
+// through san_metric.Wrap; metric_generate refuses a metric service whose package declares no such case). The Connect
+// code is InvalidArgument and the message the English sentence, as before. The frontend says it in id / en from
+// `serviceError.metric.<reason>` (frontend/src/api/serviceError/metricRefusal.ts), whichever service sent it.
+//
+// A refusal a service's OWN query makes (a group its tables do not read, a figure a warehouse is not shown) is that
+// service's own case, not this.
+message MetricRefusal {
+  MetricRefusalReason reason = 1;
+  // The metric the request named (`metrics/suppliers`) — FILTER_UNSUPPORTED, FILTER_REQUIRED, GROUP_UNSUPPORTED,
+  // NOT_SORTABLE, METRIC_NOT_SERVED.
+  string metric_id = 2;
+  // The filter — FILTER_UNSUPPORTED, FILTER_TWICE, FILTER_REQUIRED.
+  FilterType filter = 3;
+  // The group — GROUP_UNSUPPORTED (the request's group or its rows_group), SUMMARY_SEARCHED, ROWS_GROUP_NOT_SUMMARY,
+  // KEYED_BY_DAYS, KEYED_BY_IDS, KEY_NOT_PERIOD_START.
+  GroupType group = 4;
+  // The sort's field — NOT_SORTABLE.
+  string field = 5;
+  // The date range's days as sent — DATE_MIN_NOT_A_DAY, DATE_MAX_NOT_A_DAY, RANGE_BACKWARDS, RANGE_TOO_LONG.
+  string date_min = 6;
+  string date_max = 7;
+  // The asked key as sent — KEY_NOT_A_DAY, KEY_NOT_PERIOD_START.
+  string day = 8;
+  // RANGE_TOO_LONG: the days the range covers, both ends counted, and the most a metric reads (san_metric.MaxRangeDays).
+  uint32 days = 9;
+  uint32 max_days = 10;
+}
+
+// MetricRefusalReason — which check refused; each is one English sentence of san_metric's.
+enum MetricRefusalReason {
+  METRIC_REFUSAL_REASON_UNSPECIFIED = 0;
+  // A filter item carrying no filter.
+  METRIC_REFUSAL_REASON_FILTER_EMPTY = 1;
+  // A filter the metric does not support.
+  METRIC_REFUSAL_REASON_FILTER_UNSUPPORTED = 2;
+  // A filter sent twice.
+  METRIC_REFUSAL_REASON_FILTER_TWICE = 3;
+  // A filter the metric requires (the date range) missing.
+  METRIC_REFUSAL_REASON_FILTER_REQUIRED = 4;
+  // A group the metric does not support — the request's group, or its rows_group.
+  METRIC_REFUSAL_REASON_GROUP_UNSUPPORTED = 5;
+  // A search grouped by the summary: the headline has no key to rank.
+  METRIC_REFUSAL_REASON_SUMMARY_SEARCHED = 6;
+  // A sort by a field the metric does not offer to sort by (san_metric.ErrNotSortable).
+  METRIC_REFUSAL_REASON_NOT_SORTABLE = 7;
+  // A metric this service does not serve.
+  METRIC_REFUSAL_REASON_METRIC_NOT_SERVED = 8;
+  // A MetricData asking for no metric.
+  METRIC_REFUSAL_REASON_NO_METRIC = 9;
+  // A rows_group beside a group that is not the summary.
+  METRIC_REFUSAL_REASON_ROWS_GROUP_NOT_SUMMARY = 10;
+  // The date range's first day is not YYYY-MM-DD.
+  METRIC_REFUSAL_REASON_DATE_MIN_NOT_A_DAY = 11;
+  // The date range's last day is not YYYY-MM-DD.
+  METRIC_REFUSAL_REASON_DATE_MAX_NOT_A_DAY = 12;
+  // The date range starts after it ends (san_metric.ErrRangeBackwards).
+  METRIC_REFUSAL_REASON_RANGE_BACKWARDS = 13;
+  // The date range is longer than a metric reads (a-metric-reads-at-most-a-year, san_metric.ErrRangeTooLong).
+  METRIC_REFUSAL_REASON_RANGE_TOO_LONG = 14;
+  // A summary read sent keys.
+  METRIC_REFUSAL_REASON_SUMMARY_KEYED = 15;
+  // A time group's read sent no days.
+  METRIC_REFUSAL_REASON_KEYED_BY_DAYS = 16;
+  // An id group's read sent no ids.
+  METRIC_REFUSAL_REASON_KEYED_BY_IDS = 17;
+  // An asked day that is not YYYY-MM-DD.
+  METRIC_REFUSAL_REASON_KEY_NOT_A_DAY = 18;
+  // An asked day that is not the first day of its period.
+  METRIC_REFUSAL_REASON_KEY_NOT_PERIOD_START = 19;
+}

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { products, teams, warehouseStock } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { AllStockedProductPicker, description } from "./AllStockedProductPicker";
 
 // The ORDER FORM's picker. Only its load semantics are pinned here — the shared dialog behaviour

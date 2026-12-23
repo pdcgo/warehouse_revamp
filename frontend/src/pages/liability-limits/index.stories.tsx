@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { callsOf } from "../../../.storybook/holdRpc";
 import { liabilityTermsClient } from "../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { LiabilityLimitsPage } from "./index";
 
 // KEWAJIBAN ▸ BATAS & KETENTUAN (/liability/limits) — every limit Gudang Pusat (11) set, the default row first, and the

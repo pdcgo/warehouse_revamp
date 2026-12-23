@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { users } from "../../../../.storybook/fixtures";
 import { asPlatformOnly, teamCreateScenario } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { CreateTeamDialog } from "./CreateTeamDialog";
 
 // THE CREATE TEAM FORM names the new team's first Owner (the-create-team-form-names-the-first-owner): found

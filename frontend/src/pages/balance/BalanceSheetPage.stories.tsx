@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { marker, routedPage } from "../../../.storybook/pageStory";
 import { resolveRange, type DateRange } from "../../components/datetime/DateRangePicker";
 import { unixToDateInput } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { BalanceSheetPage } from "./index";
 import {
   HELD_DATES,

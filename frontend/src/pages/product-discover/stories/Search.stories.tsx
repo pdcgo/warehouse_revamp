@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { productDiscoverCalls } from "../../../../.storybook/productListScenario";
 import { liveProducts } from "../../../../.storybook/productStub";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { DiscoverProductsPage } from "../index";
 import { DISCOVER_PRODUCTS_META, GULA, KOPI, TEH, cards, loaded } from "./kit";
 

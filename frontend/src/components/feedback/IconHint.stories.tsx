@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Icon } from "@chakra-ui/react";
 import { Printer } from "lucide-react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { IconHint, description } from "./IconHint";
 
 // AN ICON'S WORDS ON HOVER, IN CHAKRA'S TOOLTIP — never the browser's `title` (owner: *"tooltip icon pakai chakra"*).

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { expenseMetricCalls, expensePersonCalls } from "../../../.storybook/expenseAnalyticStub";
 import { asTeam, besideTheOpenSidebar, routedPage } from "../../../.storybook/pageStory";
@@ -18,6 +18,7 @@ import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { AdsExpenseMetricSchema, ExpensesMetricSchema } from "../../gen/warehouse/expense/v1/expense_analytic_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // EXPENSE on the Analytic composer — SERVED by expense_service (expense_analytic.proto, the-expense-prototype-is-accepted)

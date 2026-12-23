@@ -1,6 +1,7 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { layerHears } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 
 // A MOVE ASKS BEFORE IT RUNS (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — what every story that moves an
 // order from the list shares: wait for the move's confirm, read it, say yes or no.

@@ -32,7 +32,7 @@ export interface OwnProductPickerProps {
 }
 
 export const description =
-  "Multi-select picker over ONE TEAM'S CATALOGUE (ProductList) — searchable, paginated, laid out as a TABLE: product | ongoing | ready, one tickable row each. `teamId` is required: this picker is \"my products\", so there is no unset case that widens to every team (use AllProductPicker for that). The two figures are columns rather than badges because this is the BUYING picker and buying is a comparison down a column — READY is what is on a shelf at `stockWarehouseId` (every warehouse together while none is given), ONGOING is what is already ordered and not yet accepted, totalled across EVERY warehouse. A cell shows 0 for a real zero and \"—\" when the figure was never read. `readyLens` picks which READY: \"owned\" (default, what this team owns there) or \"available\" (what a pick would find). Ticks are a draft — Confirm applies them (an empty list clears), Cancel discards.";
+  "Multi-select picker over ONE TEAM'S CATALOGUE (ProductList) — searchable, paginated, laid out as a TABLE: product | ongoing | ready, one tickable row each, with no team badge — every row is the team's own. `teamId` is required: this picker is \"my products\", so there is no unset case that widens to every team (use AllProductPicker for that). The two figures are columns rather than badges because this is the BUYING picker and buying is a comparison down a column — READY is what is on a shelf at `stockWarehouseId` (every warehouse together while none is given), ONGOING is what is already ordered and not yet accepted, totalled across EVERY warehouse. A cell shows 0 for a real zero and \"—\" when the figure was never read. `readyLens` picks which READY: \"owned\" (default, what this team owns there) or \"available\" (what a pick would find). Ticks are a draft — Confirm applies them (an empty list clears), Cancel discards.";
 
 // OwnProductPicker is the BUYING-side picker: the products this team sells, whether or not any
 // warehouse currently holds them. That is the difference from OwnStockedProductPicker — a restock is
@@ -71,6 +71,8 @@ export function OwnProductPicker({
       // you scan down "what is already ongoing" and "what is already here" across rows to decide
       // what to order. Badges make each row readable on its own and make the column unreadable.
       layout="table"
+      // No team badge: every row is this team's own, so a badge naming it on each row says nothing.
+      showTeam={false}
       value={value}
       onChange={onChange}
       disabled={disabled}

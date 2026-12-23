@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNTS_META, SHOPEEPAY, UNKNOWN, loaded, openMenu, rp } from "./kit";
 
 // ACCOUNTS — MATCH BALANCE on the list, as the given's `selling:owner`: a below-zero account matched to what the bank

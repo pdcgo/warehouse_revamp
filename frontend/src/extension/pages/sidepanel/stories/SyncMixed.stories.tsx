@@ -1,9 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { rpcError } from "../../../../api/clients";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import { sampleOrder } from "../../storyKit";
 import { SidePanel } from "../index";
 import { listPageOf, listRow, shipDecorators, signedIn, tr } from "./shipMoveKit";

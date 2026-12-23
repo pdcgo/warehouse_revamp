@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DISCOVER_DETAIL_META, AtSinar, NUSANTARA, loaded, routedAt } from "./kit";
 
 // DISCOVER SUPPLIER DETAIL — the name and whose it is, who it is beside the team

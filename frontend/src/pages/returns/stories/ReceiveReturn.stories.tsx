@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { orders } from "../../../../.storybook/fixtures";
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RETURNS_META, WAREHOUSE } from "./kit";
 
 // RETUR — Receive a Return, the header's dialog for a parcel that came back. It is Retur's: the returns are handled here,

@@ -3,8 +3,9 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@chakra-ui/react";
 import { FileText, History, Package, Tag } from "lucide-react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { SectionNav, description } from "./SectionNav";
 import type { NavSection } from "./SectionNav";
 

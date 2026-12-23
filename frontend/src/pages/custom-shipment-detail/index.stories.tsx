@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 import { layerHears } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 
 // ONE PARCEL AS ITS OWNER READS IT, Toko Melati (12), live through the stub transport (CustomShipmentDetail as the
 // owning team): the parcel, the goods with the sample's value, the team's acts in the header (CustomShipmentCostSet,

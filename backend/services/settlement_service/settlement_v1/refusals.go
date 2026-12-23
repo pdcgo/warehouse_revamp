@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_refusal"
 )
@@ -233,5 +234,13 @@ func brokerCannotSeek(err error) error {
 
 	return refuse(connect.CodeFailedPrecondition, sentence, &settlementv1.SettlementServiceError{
 		Err: &settlementv1.SettlementServiceError_BrokerCannotSeek{BrokerCannotSeek: &settlementv1.BrokerCannotSeekError{}},
+	})
+}
+
+// metricGroupUnread is a group the metric's query does not read — the generated check let it through (the metric lists
+// it), and no table holds such a key. InvalidArgument, its sentence as before.
+func metricGroupUnread(group analytic_basev1.GroupType) error {
+	return refuse(connect.CodeInvalidArgument, fmt.Errorf("%s is not a group this service reads", group), &settlementv1.SettlementServiceError{
+		Err: &settlementv1.SettlementServiceError_MetricGroupUnread{MetricGroupUnread: &settlementv1.MetricGroupUnreadError{}},
 	})
 }

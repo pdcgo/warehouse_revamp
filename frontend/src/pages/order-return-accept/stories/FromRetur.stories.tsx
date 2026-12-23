@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCEPT_META, AtReturns, CABANG, loaded, MELATI, ORDER } from "./kit";
 
 // ACCEPT RETURN — where it opens from: Retur's Receive a Return finds the parcel and opens the page; Back is Retur

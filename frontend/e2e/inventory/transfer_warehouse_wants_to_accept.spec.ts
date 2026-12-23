@@ -793,10 +793,11 @@ test.describe(`${GIVEN} (${C19})`, () => {
         // The team's: 1 broken + 1 missing, each at the layer's Rp 10.000.
         const seller = await sellerPage(browser);
         await openTransfer(seller, g.t19.transfer, "Accepted");
-        await expect(seller.getByTestId("transfer-detail-loss")).toHaveText(
-          `Broken or missing: ${rupiah(2 * OLD.price)} — your team's loss`,
-        );
-        await expect(seller.getByTestId("transfer-detail-problems")).toHaveText("2 units broken or missing");
+        // the-selling-transfer-page-reads-as-the-restock-page: the goods' value is a summary card, what broken and missing
+        // units lost under it once counted; what the count found sits as badges in the title row.
+        await expect(seller.getByTestId("transfer-detail-stat-value")).toContainText(`${rupiah(2 * OLD.price)} lost`);
+        await expect(seller.getByTestId("transfer-detail-broken")).toHaveText("1 broken");
+        await expect(seller.getByTestId("transfer-detail-missing")).toHaveText("1 missing");
         const t = await detail(ground.sellerToken, ground.seller, g.t19.transfer);
         const total = ((t.items[0].problems ?? []) as Record<string, any>[]).reduce((s, x) => s + Number(x.total ?? 0), 0);
         expect(total).toBe(2 * OLD.price);
@@ -805,7 +806,9 @@ test.describe(`${GIVEN} (${C19})`, () => {
         // B, a warehouse, sees no seller money: no loss on its page.
         await openTransfer(page, g.t19.transfer, "Accepted");
         await expect(page.getByTestId("transfer-lines-table")).toBeVisible();
-        await expect(page.getByTestId("transfer-detail-loss")).toHaveCount(0);
+        // the money is the selling team's: no Goods value card (and so no loss under it) on a warehouse's page
+        await expect(page.getByTestId("transfer-detail-stats")).toBeVisible();
+        await expect(page.getByTestId("transfer-detail-stat-value")).toHaveCount(0);
       });
 
       await test.step("then: ready stock at warehouse B increases by the good units only", async () => {
@@ -843,12 +846,7 @@ test.describe(`${GIVEN} (${C20})`, () => {
         const t = await detail(token, ground.whB, g.t20.transfer);
         expect(Number(t.warehouseAdditionalCost ?? 0)).toBe(CHARGE);
         expect(t.warehouseAdditionalCostNote).toBe(chargeNote);
-
-        const seller = await sellerPage(browser);
-        await openTransfer(seller, g.t20.transfer, "Accepted");
-        await expect(seller.getByTestId("transfer-detail-on-site")).toContainText(rupiah(CHARGE));
-        await expect(seller.getByTestId("transfer-detail-on-site")).toContainText(chargeNote);
-        await seller.close();
+        // The selling team's side of this check is its own test below (parked app bug, #541).
       });
 
       await test.step("then: selling team's debt to warehouse B increases", async () => {
@@ -870,6 +868,25 @@ test.describe(`${GIVEN} (${C20})`, () => {
       });
     });
   }
+
+  // ── the selling team's side — its own test, so a failure here hides none of the thens above ────────────────────────
+  // The charge at B's door is money the selling team OWES B (the-on-site-charge-is-paid-by-b-at-accept,
+  // balance-posts-the-transfers-on-site-debt-from-the-event), so its transfer page shows it once accepted. The #541 merge
+  // (hfrada's d2b5f644) had dropped it from the reworked page; #543 brought it back as the restock page's Ongkir COD
+  // section — the figure, B's note, and the line that B paid it and the team owes it (not part of the total).
+  // Ran after the role test above, on its accepted t20.
+  test(`regression: the selling team's transfer page shows the courier's charge at B's door (${C20})`, async ({ browser }) => {
+    for (const r of WAREHOUSE) {
+      const g = ground.r[r.key]!;
+      const seller = await sellerPage(browser);
+      await openTransfer(seller, g.t20.transfer, "Accepted");
+      const onSite = seller.getByTestId("transfer-detail-on-site");
+      await expect(onSite).toContainText(rupiah(CHARGE));
+      await expect(onSite).toContainText(`${CHARGE_NOTE} ${r.key}`);
+      await expect(onSite).toContainText(`Paid by ${WH.b.name} when the box was handed over. Your team owes it to the warehouse`);
+      await seller.close();
+    }
+  });
 });
 
 // ── 21 · arrived, 1 product from 2 batches at A with different prices ──────────────────────────────────────────────

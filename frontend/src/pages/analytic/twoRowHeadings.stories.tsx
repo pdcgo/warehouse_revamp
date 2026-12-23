@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { dayKey } from "../../../.storybook/fixtures";
 import { asTeam, besideTheOpenSidebar, routedPage } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // THE TABLE HEADS EACH METRIC ONCE, ITS FIELDS UNDER IT (the-analytic-table-heads-each-metric-over-its-fields — owner:

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package warehouse.selling.v1;
 
+import "warehouse/analytic_base/v1/metric_refusal.proto";
+
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1";
 
 // HOW selling_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
@@ -97,6 +99,9 @@ message SellingServiceError {
     WindowFromNotADayError window_from_not_a_day = 63;
     WindowToNotADayError window_to_not_a_day = 64;
     WindowBackwardsError window_backwards = 65;
+
+    // ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 66;
   }
 }
 

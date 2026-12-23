@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { callsOf } from "../../../.storybook/holdRpc";
@@ -9,6 +9,7 @@ import { GroupType as PbGroupType } from "../../gen/warehouse/analytic_base/v1/a
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { rememberedKey } from "../../features/analytic/remembered";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // A BARE ANALYTIC OPENS ON THE TEAM'S DEFAULT, AND THE LAST REPORT IS REMEMBERED (owner, 2026-12-01 —

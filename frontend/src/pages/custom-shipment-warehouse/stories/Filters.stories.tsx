@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { customShipmentClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded, rowIds } from "./kit";
 
 // THE FILTER STRIP, as the warehouse's restock list has it: the search across the room the strip leaves, then the team,

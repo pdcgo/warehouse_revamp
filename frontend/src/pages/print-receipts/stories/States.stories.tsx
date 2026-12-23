@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtNone, FromTheList, PRINT_META, page } from "./kit";
 
 // THE PRINT PAGE — what the page is around its labels: the way back, nothing chosen, a team with no shelves. What the

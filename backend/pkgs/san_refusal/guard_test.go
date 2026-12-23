@@ -20,7 +20,9 @@ import (
 
 // typed is the code the guard covers, as a path under backend/. The refusal sweep switches it on service by service:
 // a card adds its services here in the same change that converts their last refusal. Once the sweep is done, every
-// service is listed (and `cmd/app_development`).
+// service is listed (and `cmd/app_development`) — and the metric reads' shared checks: `pkgs/san_metric`, which
+// refuses with its typed MetricRefusal, and every generated `<name>v1metric` package (generatedMetricDirs, read off
+// the disk so a new metric service is covered the day it is generated).
 var typed = []string{
 	"services/app_service",
 	"services/category_service",
@@ -42,6 +44,37 @@ var typed = []string{
 	"services/user_service",
 	"services/warehouse_service",
 	"cmd/app_development",
+	"pkgs/san_metric",
+}
+
+// generatedMetricGlob finds every package metric_generate writes, as a path under backend/.
+const generatedMetricGlob = "gen/warehouse/*/v1/*v1metric"
+
+// generatedMetricDirs are the generated metric packages, as paths under backend/ — at least one, or the glob is wrong.
+func generatedMetricDirs(t *testing.T) []string {
+	t.Helper()
+
+	matches, err := filepath.Glob(filepath.Join("..", "..", filepath.FromSlash(generatedMetricGlob)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(matches) == 0 {
+		t.Fatalf("%s matches no generated metric package — is the path right?", generatedMetricGlob)
+	}
+
+	dirs := make([]string, 0, len(matches))
+
+	for _, match := range matches {
+		under, err := filepath.Rel(filepath.Join("..", ".."), match)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		dirs = append(dirs, filepath.ToSlash(under))
+	}
+
+	return dirs
 }
 
 // exempt are bare refusals in a typed service that ANOTHER sweep card converts, each keyed by its file (as a path under
@@ -65,7 +98,7 @@ const connectPath = "connectrpc.com/connect"
 func TestNoBareRefusalInTypedServices(t *testing.T) {
 	used := map[string]bool{}
 
-	for _, dir := range typed {
+	for _, dir := range append(append([]string{}, typed...), generatedMetricDirs(t)...) {
 		root := filepath.Join("..", "..", dir)
 
 		files, sites, err := bareRefusals(root)
@@ -302,4 +335,126 @@ func isSelector(expr ast.Expr, pkg, sel string) bool {
 	id, ok := s.X.(*ast.Ident)
 
 	return ok && id.Name == pkg
+}
+
+// metricRuntimePath is the package the generated metric code calls (san_metric).
+const metricRuntimePath = "github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
+
+// THE METRIC READS PASS NO REFUSAL ON UNTYPED (each-service-declares-its-refusals-as-one-error-oneof, ⚠ (2)): every
+// generated MetricSearch / MetricData returns its errors through san_metric.Wrap, which sends a refusal of the shared
+// checks as the service's own <Service>Error. metric_generate writes it so (and refuses a metric service with no
+// `metric_refused` case); this catches a generated file from an older generator, or one edited by hand.
+func TestGeneratedMetricReadsWrapTheirRefusals(t *testing.T) {
+	for _, dir := range generatedMetricDirs(t) {
+		root := filepath.Join("..", "..", filepath.FromSlash(dir))
+		fset := token.NewFileSet()
+		methods := 0
+
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".metric.go") {
+				return err
+			}
+
+			file, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				return err
+			}
+
+			found, unwrapped := metricReadsIn(fset, file)
+			methods += found
+
+			for _, s := range unwrapped {
+				t.Errorf("%s: %s returns without san_metric.Wrap — regenerate (cd proto && buf generate)", s.pos, s.fn)
+			}
+
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", dir, err)
+		}
+
+		if methods < 2 {
+			t.Errorf("%s: found %d of MetricSearch / MetricData — is it still a generated metric package?", dir, methods)
+		}
+	}
+}
+
+// The checker itself: a method that wraps passes, one that returns its error bare is found.
+func TestTheMetricCheckSeesAnUnwrappedRead(t *testing.T) {
+	const head = "package p\n\nimport rt \"" + metricRuntimePath + "\"\n\n"
+
+	cases := []struct {
+		name             string
+		src              string
+		found, unwrapped int
+	}{
+		{"both wrapped", head + `func (h M) MetricSearch() error { err := h.metricSearch(); if err != nil { return rt.Wrap(err, f) }; return nil }
+func (h M) MetricData() error { err := h.metricData(); if err != nil { return rt.Wrap(err, f) }; return nil }`, 2, 0},
+		{"one bare", head + `func (h M) MetricSearch() error { return h.metricSearch() }
+func (h M) MetricData() error { return rt.Wrap(h.metricData(), f) }`, 2, 1},
+		{"an unexported body is not the RPC", head + `func (h M) metricSearch() error { return nil }`, 0, 0},
+		{"a Wrap of another package", "package p\n\nimport rt \"example.com/other\"\n\n" +
+			`func (h M) MetricData() error { return rt.Wrap(h.metricData(), f) }`, 1, 1},
+	}
+
+	for _, c := range cases {
+		fset := token.NewFileSet()
+
+		file, err := parser.ParseFile(fset, "fixture.go", c.src, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+
+		found, unwrapped := metricReadsIn(fset, file)
+		if found != c.found || len(unwrapped) != c.unwrapped {
+			t.Errorf("%s: found %d reads, %d unwrapped — want %d, %d", c.name, found, len(unwrapped), c.found, c.unwrapped)
+		}
+	}
+}
+
+// metricReadsIn finds a file's MetricSearch / MetricData methods, and those whose body never calls san_metric.Wrap.
+func metricReadsIn(fset *token.FileSet, file *ast.File) (int, []site) {
+	runtime := ""
+
+	for _, imp := range file.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || path != metricRuntimePath {
+			continue
+		}
+
+		runtime = "san_metric"
+		if imp.Name != nil {
+			runtime = imp.Name.Name
+		}
+	}
+
+	found := 0
+
+	var unwrapped []site
+
+	for _, decl := range file.Decls {
+		fd, ok := decl.(*ast.FuncDecl)
+		if !ok || fd.Recv == nil || (fd.Name.Name != "MetricSearch" && fd.Name.Name != "MetricData") {
+			continue
+		}
+
+		found++
+
+		wraps := false
+
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if ok && runtime != "" && isSelector(call.Fun, runtime, "Wrap") {
+				wraps = true
+			}
+
+			return !wraps
+		})
+
+		if !wraps {
+			unwrapped = append(unwrapped, site{pos: fset.Position(fd.Pos()).String(), fn: fd.Name.Name})
+		}
+	}
+
+	return found, unwrapped
 }

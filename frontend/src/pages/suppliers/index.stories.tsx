@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { SUPPLIERS_META, SINAR, SUMBER, loaded } from "./stories/kit";
 
 // SUPPLIERS — the screen as it is, on a desktop and on a phone: Default and Mobile sit FIRST, straight under

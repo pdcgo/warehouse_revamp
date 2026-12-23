@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../../pick-queue/index";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick/index";
 import { WarehouseOrderDetailPage } from "../index";

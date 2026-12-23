@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
@@ -9,6 +9,7 @@ import { manySuppliers } from "../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../.storybook/supplierStub";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { DesktopLayout } from "./DesktopLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";
 

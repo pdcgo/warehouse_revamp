@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { stockAtWarehouses } from "../../../features/products/ownerStockStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { BERAS, EditOngoing, FORM_META, KECAP, ONGOING, TEPUNG, loaded, pickProducts } from "./kit";
 
 // RESTOCK FORM — the Produk card's lines — the picker, a product once, the piece price, a line as a row.
@@ -72,7 +73,8 @@ export const AProductIsListedOnce: Story = {
   },
 };
 
-// a-line-is-typed-as-its-total: the piece price is derived from the total, never typed.
+// a-line-is-typed-as-its-total: the piece price is derived from the total, never typed — read in the summary, under the
+// product's name.
 export const ThePiecePriceIsDerived: Story = {
   name: "Piece price derived",
   render: () => <EditOngoing />,
@@ -80,7 +82,7 @@ export const ThePiecePriceIsDerived: Story = {
     const canvas = await loaded(canvasElement, "restock-edit-page");
 
     // Kopi: 24 for Rp 960.000 → Rp 40.000 a piece.
-    await waitFor(() => expect(canvas.getByTestId("restock-per-piece-1")).toHaveTextContent("Rp 40.000"));
+    await waitFor(() => expect(canvas.getByTestId("restock-summary-lines")).toHaveTextContent(/24 × Rp\s?40\.000/));
   },
 };
 
@@ -126,21 +128,21 @@ export const TheLinesAreRowsNotCards: Story = {
     const line = await canvas.findByTestId("restock-line-0");
 
     await expect(getComputedStyle(line).borderTopWidth).toBe("0px");
-    await expect(line.parentElement!.querySelector(".chakra-separator, [role='separator'], hr")).not.toBeNull();
+    await expect(canvas.getByTestId("restock-lines").querySelector(".chakra-separator, [role='separator'], hr")).not.toBeNull();
 
     // A line's note is a textarea, two rows to start (owner: *"catatan produk jadi textarea tingginya default 2"*,
-    // a-line-note-is-two-rows).
-    const note = canvas.getByTestId("restock-line-0-note");
+    // a-line-note-is-two-rows) — opened from its Tambah Catatan.
+    await userEvent.click(canvas.getByTestId("restock-line-0-note-open"));
+    const note = await canvas.findByTestId("restock-line-0-note");
     await expect(note.tagName).toBe("TEXTAREA");
     await expect(note).toHaveAttribute("rows", "2");
   },
 };
 
-// THE PICKER'S PAGER IS ONE NUMBER (owner: *"paginasi di modal simpel saja"*, then *"aku ga mau yang num of num, nomor
-// saja, ui mirip yang sudah pernah dibuat"*, a-dialog-pager-is-one-number) — ‹ [1] › in the app's pager boxes, the page
-// in the main tone; never "1 of 1"; always on screen, the next arrow off on the last page.
+// THE PICKER'S PAGER NUMBERS EVERY PAGE, and a catalogue that fits one page has none — nothing to turn to. The
+// numbered pages themselves are pinned on the picker's own stories.
 export const ThePickerPagerIsOneNumber: Story = {
-  name: "Picker pager",
+  name: "Picker pager · one page, none",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");
 
@@ -148,10 +150,6 @@ export const ThePickerPagerIsOneNumber: Story = {
     const dialog = within(await screen.findByTestId("product-picker-dialog", {}, { timeout: 4000 }));
     await waitFor(() => expect(dialog.getAllByTestId(/^product-picker-option-/)).toHaveLength(3));
 
-    const pager = dialog.getByTestId("product-picker-pager");
-    await expect(pager).toBeVisible();
-    await expect(pager).toHaveTextContent(/^1$/);
-    await expect(dialog.getByTestId("product-picker-pager-page-1")).toHaveAttribute("aria-current", "page");
-    await expect(dialog.getByTestId("product-picker-pager-next")).toBeDisabled();
+    await expect(dialog.queryByTestId("product-picker-pager")).toBeNull();
   },
 };

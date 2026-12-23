@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -17,6 +17,7 @@ import {
   rowMenuOrder,
 } from "../../../components/chrome/rowMenuStory";
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs: ONE button, this side's next step, then a ⋯ opening

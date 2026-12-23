@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { periodEndLabel } from "../period";
 import { REPORT_META, TeamType, asWarehouseOwner, bookAddsUp, figureOf, inTheFrame, statementShown } from "./kit";
 

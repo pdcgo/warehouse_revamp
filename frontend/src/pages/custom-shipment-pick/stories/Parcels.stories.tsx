@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, loaded, pickAt } from "./kit";
 
 const Several = pickAt("801,807,803");

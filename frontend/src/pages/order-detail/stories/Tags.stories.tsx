@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { DESKTOP, NEXT_TAG_ID, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtCancelled, CANCELLED, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
 // ONE ORDER — ITS TAGS (backlog #100, live since the-order-tags-prototype-is-accepted). Orders have a tag list of their own

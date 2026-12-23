@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { drawn } from "../../../lib/drawnStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { inboundById } from "../../../../.storybook/restockResolutionScenario";
 import { RestockResolutionType } from "../../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import { pickCourier } from "../../../features/customShipment/storyKit";
-import { recordMenu, resolutionCalls, resolutionTypes, typeInto } from "../../../features/restockResolution/storyKit";
+import { pickRecord, recordMenu, resolutionCalls, resolutionTypes, typeInto } from "../../../features/restockResolution/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 import { FORM_META, FromThe503, opened } from "./kit";
 
 // RESHIPPING FORM — recording it: the one write, and where the person lands.
@@ -33,7 +34,7 @@ export const RecordFromTheRestock: Story = {
     const canvas = within(canvasElement);
     await drawn(canvasElement, "restock-detail-resolutions-section");
     await recordMenu(canvas);
-    await userEvent.click(screen.getByTestId("resolution-record-reshipping"));
+    await pickRecord("reshipping");
 
     const { form } = await opened(canvasElement);
     await typeInto(form.getByTestId("reshipping-count-74"), "2");
@@ -56,7 +57,8 @@ export const RecordFromTheRestock: Story = {
         warehouseId: 11n,
         shipmentChannelId: 91n,
         resi: "JNE7788990011",
-        supplierId: 0n,
+        // The main supplier — the restock's own, the field opening on it.
+        supplierId: 31n,
         lines: [{ productId: 74n, count: 2n, priceUnit: 65000 }],
       },
     });

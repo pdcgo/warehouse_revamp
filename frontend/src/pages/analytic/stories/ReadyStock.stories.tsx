@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { dayKey } from "../../../../.storybook/fixtures";
 import { inventoryMetricCalls } from "../../../../.storybook/inventoryAnalyticStub";
@@ -12,6 +12,7 @@ import { timeSpine } from "../../../features/analytic/provider";
 import { GroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { AnalyticPage } from "../index";
 import { openMenu } from "./liabilityKit";
 

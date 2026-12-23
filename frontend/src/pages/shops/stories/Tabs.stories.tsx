@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { closeShopForStory, shopService } from "../../../../.storybook/shopStub";
 import { shopClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { ShopsPage } from "../index";
 import { MELATI, SHOPS_META, loaded } from "./kit";
 

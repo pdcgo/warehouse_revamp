@@ -1,5 +1,6 @@
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { layerTakesTheFocus, menuHearsOutside, nextFrame } from "./rowMenuStory";
 
 // STORY-ONLY — a dialog, popover, sheet, menu or select list a story opens ITSELF (not through rowMenuStory.ts's

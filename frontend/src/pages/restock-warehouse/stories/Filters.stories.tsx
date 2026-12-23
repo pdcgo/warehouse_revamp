@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { TAG } from "../../../../.storybook/restockTagKit";
 import { customShipmentClient, restockClient, userClient } from "../../../api/clients";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 

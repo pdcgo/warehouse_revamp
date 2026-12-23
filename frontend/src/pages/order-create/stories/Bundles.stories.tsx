@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type MockInstance, expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { type MockInstance, expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { bundleFixture } from "../../../../.storybook/bundleFixtures";
@@ -11,6 +11,7 @@ import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { orderClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, submitPastTheChecks } from "./kit";
 
 // ORDER CREATE — the bundle card: its dialog, items OR bundles, a bundle's products as real lines.

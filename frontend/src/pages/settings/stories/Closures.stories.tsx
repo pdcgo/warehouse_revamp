@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { warehouseInfoClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettingsPage } from "../index";
 import { WAREHOUSE, callsOf, hoursLoaded, lastCall, noHours, setProfile, settingsMeta, todayIso } from "./kit";
 

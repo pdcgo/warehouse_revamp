@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { labelPhoto } from "../../../../.storybook/labelFiles";
 import { orderLabelScenario, orderPrintScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, openMenuOf, rowOf, tick, WAREHOUSE } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the two ways into the print page — the bar's Cetak Resi and a row's Print Label.

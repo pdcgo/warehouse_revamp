@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useNavigate } from "react-router-dom";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { EXPENSE_TEAM, FIRST_NEW_EXPENSE_ID, expenseFixtures } from "../../../../.storybook/expenseFixtures";
 import { expenseCountForStory } from "../../../../.storybook/expenseStub";
@@ -11,6 +11,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { financialAccountClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../../expenses/index";
 import { FinancialAccountDetailPage } from "../index";
 import { ACCOUNT_DETAIL_META, AtBcaGaji, AtKasGudang, BCA_GAJI, BCA_OPS, KAS, firstRow, loaded, rp } from "./kit";

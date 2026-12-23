@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { signedForWithAChargeForStory } from "../../../features/restock/storyRestock";
+import { userEvent } from "../../../lib/userEventStory";
 import { At501, At503, SELLING_DETAIL_META, loaded } from "./kit";
 
 // RESTOCK SELLING DETAIL — the money — the receipt, the parcel and the paying account, and the courier's charge on its own.

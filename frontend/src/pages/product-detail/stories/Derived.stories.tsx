@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../../.storybook/fixtures";
 import { callsOf, holdRpc, type HeldRpc } from "../../../../.storybook/holdRpc";
@@ -9,6 +9,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, productClient, teamClient, teamReturnConfigurationClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 
 // PRODUCT DETAIL — Produk Turunan, REAL since 2026-11-27 (#140): the return maps read both ways and ACROSS TEAMS

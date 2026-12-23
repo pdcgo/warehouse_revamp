@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { OwnStockedProductPicker, description } from "./OwnStockedProductPicker";
 
 // The INTERSECTION picker: my catalogue ∩ what this building holds. Only its load semantics are
@@ -71,5 +72,40 @@ export const NoTeamSelected: Story = {
 
     await expect(await screen.findByTestId("product-picker-no-team")).toBeInTheDocument();
     await expect(screen.queryByTestId("product-picker-list")).toBeNull();
+  },
+};
+
+// A TABLE, AS THE RESTOCK FORM'S PICKER — Product | Ongoing | Ready, and no team badge on a row: every product listed is
+// the caller's own, so its team says nothing (own-pickers-carry-no-team-badge). Both figures are THIS warehouse's — the
+// one the goods leave from (a-transfer-picks-from-the-sending-warehouse).
+export const ATableOfThisWarehousesFigures: Story = {
+  name: "A table of this warehouse's figures",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-picker-trigger"));
+    const table = await screen.findByTestId("product-picker-list");
+    await expect(table.tagName).toBe("TABLE");
+    await expect(within(table).getByText("Product")).toBeInTheDocument();
+    await expect(within(table).getByText("Ongoing")).toBeInTheDocument();
+    await expect(within(table).getByText("Ready")).toBeInTheDocument();
+
+    // Fixture product 72 at Gudang Pusat: three on the shelf, six already ongoing.
+    await waitFor(async () => {
+      await expect(screen.getByTestId(`product-picker-ready-${products[1]!.id}`)).toHaveTextContent(/^3$/);
+      await expect(screen.getByTestId(`product-picker-ongoing-${products[1]!.id}`)).toHaveTextContent(/^6$/);
+    });
+    await expect(screen.getByTestId(`product-picker-option-${products[0]!.id}`)).not.toHaveTextContent(/Gudang Pusat|Team #?11/);
+  },
+};
+
+// NOTHING OF MINE IN THIS WAREHOUSE — the picker says so in the caller's words: it is THEIR stock that is missing, not the
+// warehouse's (other teams may well keep goods there).
+export const NoStockOfMineHere: Story = {
+  name: "No stock of mine here",
+  args: { warehouseId: 14n },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-picker-trigger"));
+    const empty = await screen.findByTestId("product-picker-empty", {}, { timeout: 4000 });
+    await expect(empty).toHaveTextContent("You have no stock in this warehouse yet");
+    await expect(empty).toHaveTextContent("Only products on this warehouse's shelves can be picked.");
   },
 };

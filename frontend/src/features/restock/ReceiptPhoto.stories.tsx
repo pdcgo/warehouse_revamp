@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 import { ReceiptPhoto } from "./ReceiptPhoto";
 
 // A RESTOCK'S LABEL PHOTO — the selling team's upload, opened two ways (the-restocks-warehouse-opens-its-label-photo):

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At501, At503, At504, SELLING_DETAIL_META, loaded } from "./kit";
 
 // RESTOCK SELLING DETAIL — THE TAGS BOX (backlog #87, live since the-restock-tags-prototype-is-accepted). The restock's tags,

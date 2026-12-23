@@ -3,6 +3,7 @@ syntax = "proto3";
 package warehouse.inventory.v1;
 
 import "google/protobuf/timestamp.proto";
+import "warehouse/analytic_base/v1/metric_refusal.proto";
 import "warehouse/inventory/v1/custom_shipment.proto";
 import "warehouse/inventory/v1/inventory.proto";
 import "warehouse/inventory/v1/opname.proto";
@@ -224,6 +225,11 @@ message InventoryServiceError {
     // ── reads ──
     StockSearchTooShortError stock_search_too_short = 167;
     SupplierGoodsGroupUnknownError supplier_goods_group_unknown = 168;
+
+    // ── the metric reads (InventoryAnalyticService): what the stock query refuses, the generated checks ──
+    MetricFieldUnknownError metric_field_unknown = 169;
+    MetricValueHiddenError metric_value_hidden = 170;
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 171;
   }
 }
 
@@ -1068,4 +1074,19 @@ enum TransferCountInvalidReason {
   TRANSFER_COUNT_INVALID_REASON_BROKEN_OVER_RECEIVED = 2;
   // The good units are not all put away (placed).
   TRANSFER_COUNT_INVALID_REASON_NOT_ALL_PUT_AWAY = 3;
+}
+
+// InvalidArgument — a stock metric's search selected a field the metric does not have.
+message MetricFieldUnknownError {
+  // The metric field asked for.
+  string field = 1;
+}
+
+// InvalidArgument — a warehouse sorting a stock metric by the goods' value, which it does not read
+// (a-warehouse-sees-no-seller-money).
+message MetricValueHiddenError {
+  // The metric (`metrics/inventory/…`).
+  string metric_id = 1;
+  // The metric field asked for.
+  string field = 2;
 }

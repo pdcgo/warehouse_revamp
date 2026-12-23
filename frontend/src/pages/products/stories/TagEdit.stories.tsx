@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Link } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { NEXT_PRODUCT_TAG_ID, PRODUCT_TAG, productTagScenario } from "../../../../.storybook/productTagScenario";
@@ -13,6 +13,7 @@ import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../
 import { WarehouseStockList } from "../../../features/inventory/WarehouseStockList";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductDetailPage } from "../../product-detail";
 import { ProductsPage } from "../index";
 

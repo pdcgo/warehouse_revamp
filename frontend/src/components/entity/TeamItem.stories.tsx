@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack } from "@chakra-ui/react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { TeamItem, description } from "./TeamItem";
 
 const meta = {

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { account, expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { FinancialAccountDetailPage } from "../index";
 import { ACCOUNT_DETAIL_META, AtBcaGaji, BCA_GAJI, loaded, rp } from "./kit";
 

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
 import { useLocation, useParams } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { emptyBatchForStory } from "../../../.storybook/batchPriceStub";
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
@@ -9,6 +9,7 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { fillIn } from "../../components/inputs/fillInStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { cameFrom } from "../../lib/cameFrom";
+import { userEvent } from "../../lib/userEventStory";
 import { SellingBatchesPage } from "./index";
 
 // A SELLING TEAM'S BATCH LIST (the-selling-team-has-a-batch-list) — Toko Anggrek's (team 15) batches, read by its Owner

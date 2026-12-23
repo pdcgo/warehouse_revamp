@@ -4,10 +4,11 @@ import type { RouteObject } from "react-router-dom";
 import { RouterProvider, createMemoryRouter, useLocation } from "react-router-dom";
 import type { Decorator } from "@storybook/react-vite";
 import { Box, Flex, Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { CURRENT_TEAM_KEY } from "../src/features/team/TeamContext";
 import { PageTitleFrame } from "../src/layouts/PageTitleProvider";
+import { userEvent } from "../src/lib/userEventStory";
 
 // The two things every PAGE story needs and no component story does.
 //

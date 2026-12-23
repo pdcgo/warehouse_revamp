@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Stack, Table, Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { ActorName, RootTeamBadge, description } from "./ActorName";
 
 // THE "BY ROOT TEAM" BADGE (an-override-shows-a-root-team-badge, the-override-badge-is-accepted-as-by-root-team) — the

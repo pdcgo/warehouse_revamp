@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import i18n from "../../../../i18n/config";
 import { formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { ShopeeWalletPageAnswer } from "../../../shopee/settlementReader";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { teams, warehouseStock } from "../../../../.storybook/fixtures";
 import { productImagesCalls } from "../../../../.storybook/productListScenario";
@@ -8,6 +8,7 @@ import { withReturnMaps } from "../../../../.storybook/returnConfigurationStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiahRange } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   AtKopi,
   AtTeh,

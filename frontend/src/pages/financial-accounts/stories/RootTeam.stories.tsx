@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../../.storybook/pageStory";
 import { accountLogByForStory } from "../../../../.storybook/financialAccountStub";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   BCA_KANTOR_PUSAT,
   actingAs,

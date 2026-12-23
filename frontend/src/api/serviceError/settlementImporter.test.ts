@@ -32,6 +32,14 @@ const NAMED: Partial<Record<string, string[]>> = {
   rowWithoutCommission: ["7600000000000000011"],
 };
 
+/** The values each sentence is said with — the shop by its name, the marketplace by its own. */
+const VARS: Partial<Record<string, Record<string, string>>> = {
+  shopWrongMarketplace: { shop: "Melati Store", marketplace: "Shopee" },
+  shopNoPrimaryCs: { shop: "Melati Tanpa CS" },
+  rowNotSettled: { row: "7600000000000000061" },
+  rowWithoutCommission: { row: "7600000000000000011" },
+};
+
 const refused = (err: ImporterCase) =>
   new ConnectError("the server's English sentence", Code.FailedPrecondition, undefined, [
     { desc: SettlementImporterServiceErrorSchema, value: { err } },
@@ -67,6 +75,8 @@ describe("settlementImporterRefusal", () => {
       expect(said).not.toContain("{{");
       expect(said).not.toBe("the server's English sentence");
       expect(i18next.exists(`serviceError.settlementImporter.${name}`, { lng: lang, fallbackLng: false })).toBe(true);
+      // Its own words — this language's entry for THIS case, never another case's (a reader arm on another key).
+      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.settlementImporter.${name}`, VARS[name] ?? {}));
       for (const fact of NAMED[name] ?? []) {
         expect(said).toContain(fact);
       }

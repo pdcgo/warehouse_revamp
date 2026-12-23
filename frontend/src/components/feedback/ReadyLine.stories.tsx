@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { ReadyLine, description } from "./ReadyLine";
 
 // WHETHER A FORM'S BUTTON IS READY, IN ONE LINE (a-save-button-says-what-it-waits-for).

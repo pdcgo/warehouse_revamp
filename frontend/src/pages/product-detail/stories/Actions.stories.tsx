@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtTepung, PRODUCT_DETAIL_META, loaded } from "./kit";
 
 // PRODUCT DETAIL — the title row's actions: Edit, and the order and restock forms the page opens with this product on

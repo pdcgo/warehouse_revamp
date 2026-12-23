@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Dialog, Portal } from "@chakra-ui/react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 import { shops } from "../../../.storybook/fixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { closeShopForStory, setShopWriter } from "../../../.storybook/shopStub";
 import { shopClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { ShopSelect, description } from "./ShopSelect";
 import { keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";

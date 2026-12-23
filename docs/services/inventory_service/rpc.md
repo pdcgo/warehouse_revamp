@@ -927,7 +927,7 @@ sequenceDiagram
 The seam is the restock's: inventory's `ReceiptPhotoLinker` (`cmd/app_development/restock_photo_linker.go`), told the
 owner by inventory — here A — never by the browser; it signs only an active `order_receipt` of that owner. No
 `document_shares` row: GetDownloadUrl as B or the seller stays NotFound. All three screens call this RPC
-(`features/warehouseTransfer/TransferDetailCards.tsx` `LabelPhoto`), A included. Code
+(`features/warehouseTransfer/TransferLabelPhoto.tsx` `TransferLabelPhoto`), A included. Code
 `inventory_v1/warehouse_transfer_label_photo.go`; audit
 [WarehouseTransferLabelPhoto.md](../../../audits/services/inventory_service/performances/WarehouseTransferLabelPhoto.md)
 (1 PK lookup); e2e `transfers.spec.ts` *every side opens the label photo, a fourth team is refused*.

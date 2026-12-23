@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../.storybook/inventoryAnalyticStub";
 import { RESTOCK_ID, workedRestocks } from "../../../.storybook/inventoryMetricsFixtures";
@@ -8,6 +8,7 @@ import { asPlatformOnly } from "../../../.storybook/sessionScenario";
 import { INVENTORY_METRICS, PROTOTYPE_METRICS, metricById } from "../../features/analytic/catalogue";
 import { ROOT_TEAM_ID } from "../../features/team/TeamContext";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // RESTOCK, FROM THE RAISE TO THE COUNT, on the Analytic composer — LIVE (backlog #85, the owner's accept of 2026-11-19:

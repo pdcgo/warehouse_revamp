@@ -1,6 +1,7 @@
 package inventory_v1
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -10,7 +11,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1/inventoryv1metric"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_mutations"
 	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
@@ -74,6 +77,8 @@ type refusalRow struct {
 
 func refusalRows() []refusalRow {
 	started := time.Date(2026, 12, 22, 3, 15, 0, 0, time.UTC)
+	_, noMetric := inventoryv1metric.InventoryAnalyticServiceMetrics{}.MetricData(context.Background(),
+		connect.NewRequest(&inventoryv1.MetricDataRequest{}))
 	lock := func(name string) inventory_ledgers.CountLock {
 		l := inventory_ledgers.CountLock{
 			SessionID: 31, StartedByID: 5, StartedAt: started, PlacementCode: "A-01", ProductName: "Kopi", StartedByName: name,
@@ -1382,6 +1387,34 @@ func refusalRows() []refusalRow {
 			msg:  "unknown group 99",
 			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_SupplierGoodsGroupUnknown{
 				SupplierGoodsGroupUnknown: &inventoryv1.SupplierGoodsGroupUnknownError{Group: 99},
+			}},
+		},
+		{
+			name: "metric_field_unknown",
+			err:  metricFieldUnknown("warehouse.inventory.v1.ReadyStockMetric", "shelf_value"),
+			code: connect.CodeInvalidArgument,
+			msg:  "warehouse.inventory.v1.ReadyStockMetric has no field shelf_value",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_MetricFieldUnknown{
+				MetricFieldUnknown: &inventoryv1.MetricFieldUnknownError{Field: "shelf_value"},
+			}},
+		},
+		{
+			name: "metric_value_hidden",
+			err:  metricValueHidden("metrics/inventory/ready", "ready_value"),
+			code: connect.CodeInvalidArgument,
+			msg:  "a warehouse reads metrics/inventory/ready without the goods' value — ready_value cannot be sorted by",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_MetricValueHidden{
+				MetricValueHidden: &inventoryv1.MetricValueHiddenError{MetricId: "metrics/inventory/ready", Field: "ready_value"},
+			}},
+		},
+		{
+			// The generated checks' refusal: the generated MetricData asked for no metric.
+			name: "metric_refused",
+			err:  noMetric,
+			code: connect.CodeInvalidArgument,
+			msg:  "no metric asked",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_MetricRefused{
+				MetricRefused: &analytic_basev1.MetricRefusal{Reason: analytic_basev1.MetricRefusalReason_METRIC_REFUSAL_REASON_NO_METRIC},
 			}},
 		},
 	}

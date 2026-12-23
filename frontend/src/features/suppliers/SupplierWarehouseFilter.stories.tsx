@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { SupplierWarehouseFilter, description } from "./SupplierWarehouseFilter";
 
 // THE WAREHOUSE FILTER — on the supplier list and on Discover alike (the-warehouse-filters-before-the-team).

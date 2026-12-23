@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "../../components/pickers/pickerDialogStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../lib/userEventStory";
 import type { SupplierChannelRecord } from "./adapt";
 import { SupplierStoreSelect, description } from "./SupplierStoreSelect";
 

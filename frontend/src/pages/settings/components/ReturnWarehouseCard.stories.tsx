@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { returnWarehouseOf } from "../../../../.storybook/returnConfigurationStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { ReturnWarehouseCard } from "./ReturnWarehouseCard";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 

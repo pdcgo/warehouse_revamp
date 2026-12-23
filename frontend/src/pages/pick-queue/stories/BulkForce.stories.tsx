@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
 import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";

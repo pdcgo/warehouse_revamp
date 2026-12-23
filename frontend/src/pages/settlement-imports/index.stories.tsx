@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { settlementImports, shops, teams } from "../../../.storybook/fixtures";
 import { settlementImportScenario } from "../../../.storybook/settlementImportScenario";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { userEvent } from "../../lib/userEventStory";
 import { SettlementImportsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/settlement/settlement_importer_decision.md.

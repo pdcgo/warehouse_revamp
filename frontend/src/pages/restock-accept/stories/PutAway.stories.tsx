@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { escapeList } from "../../../components/chrome/layerStory";
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { A_01_1, A_01_2, ACCEPT_META, B_02_1, COFFEE, RICE, count, countWhole, expectAccept, lineOf, place, rackListOpen, steppersAtTheEnds, typeCount } from "./kit";
 
 // RESTOCK ACCEPT — a line's third column: the good units onto placements, adding up to exactly what is good.

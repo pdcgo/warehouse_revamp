@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { StatsToggle, description } from "./StatsToggle";
 
 // A real open/shut state, so a click is seen to do something.

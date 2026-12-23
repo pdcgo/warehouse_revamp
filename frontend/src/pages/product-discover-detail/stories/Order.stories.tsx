@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { warehouseStock } from "../../../../.storybook/fixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtTeh, DISCOVER_PRODUCT_DETAIL_META, EMPTY, GULA, STOCKED, loaded, routedAt, stockLoaded, tehIs } from "./kit";
 
 // DISCOVER PRODUCT DETAIL — Buat Pesanan (the-order-and-restock-start-on-the-page): the warehouse and the quantity

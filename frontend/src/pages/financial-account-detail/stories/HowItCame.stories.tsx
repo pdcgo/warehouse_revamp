@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import {
   FinancialAccountChangeType as T,
@@ -11,6 +11,7 @@ import {
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { SourceType } from "../../../gen/warehouse/settlement/v1/settlement_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { AccountLogTable } from "../components/AccountLogTable";
 
 // HOW A STATEMENT ROW CAME, WHERE FROM AND WHO (owner, a-statement-row-says-how-it-came-where-from-and-who; mock

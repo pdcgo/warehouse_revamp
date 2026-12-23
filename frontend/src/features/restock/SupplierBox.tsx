@@ -3,10 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Box, Button, Flex, HStack, Icon, Text } from "@chakra-ui/react";
 import { ArrowLeftRight, Link2 } from "lucide-react";
 
-import type { SupplierChannel } from "../../../gen/warehouse/supplier/v1/supplier_channel_pb";
-import type { SupplierRecord } from "../../../features/suppliers/adapt";
-import { LineSupplier } from "../../../features/restock/LineSupplier";
-import { SupplierChannelPicker, type SupplierChannelPick } from "../../../components/pickers/SupplierChannelPicker";
+import type { SupplierChannel } from "../../gen/warehouse/supplier/v1/supplier_channel_pb";
+import type { SupplierRecord } from "../suppliers/adapt";
+import { LineSupplier } from "./LineSupplier";
+import {
+  SupplierChannelPicker,
+  type SupplierChannelPick,
+  type SupplierChannelPickerProps,
+} from "../../components/pickers/SupplierChannelPicker";
 
 export interface SupplierBoxProps {
   teamId: bigint;
@@ -29,10 +33,14 @@ export interface SupplierBoxProps {
   /** The popup's prefix while nothing is chosen, and once something is — they may differ. */
   pickerTestId: string;
   changeTestId: string;
+  /** The popup's title — the picker's own when omitted. */
+  pickerTitle?: string;
+  /** The popup held to these suppliers — Kirim Ulang's default (SupplierChannelPicker's `only`). */
+  only?: SupplierChannelPickerProps["only"];
 }
 
-// SupplierBox — WHERE SOMETHING WAS BOUGHT, AS A FIELD: the same box for the card's supplier part and for each product's
-// *Dibeli dari* (owner: *"hubungkan supplier per produk desainnya kurang"*, a-product-picks-its-supplier-from-the-same-box).
+// SupplierBox — WHERE SOMETHING WAS BOUGHT, AS A FIELD: the same box for a form's default supplier and for each
+// product's *Dibeli dari* — on the restock form and on Kirim Ulang (owner: *"hubungkan supplier per produk desainnya kurang"*, a-product-picks-its-supplier-from-the-same-box).
 //
 //   ┌──────────────────────────────────────────────┐
 //   │ Belum dipilih                [⛓ Pilih Supplier] │    nothing yet
@@ -62,18 +70,22 @@ export function SupplierBox({
   shownTestId,
   pickerTestId,
   changeTestId,
+  pickerTitle,
+  only,
 }: SupplierBoxProps) {
   const { t } = useTranslation();
   const chosen = value.supplierId > 0n;
 
   return (
+    // THE FIELDS' OWN LINE (owner, 2026-12-22: the supplier boxes' borders did not match) — `border`, as every input's
+    // resting line, and a white ground, so it reads as one more field on a grey line.
     <Flex
       gap="2"
       align="center"
       borderWidth="1px"
-      borderColor="border.emphasized"
+      borderColor="border"
       borderRadius="md"
-      bg={locked ? "bg.muted" : undefined}
+      bg={locked ? "bg.muted" : "bg"}
       px="3"
       h="14"
       minW="0"
@@ -103,6 +115,8 @@ export function SupplierBox({
             value={chosen ? value : undefined}
             onChange={onPick}
             createSupplierHref={SUPPLIERS_PAGE}
+            title={pickerTitle}
+            only={only}
             testId={chosen ? changeTestId : pickerTestId}
             trigger={
               <Button type="button" size="xs" variant="outline">

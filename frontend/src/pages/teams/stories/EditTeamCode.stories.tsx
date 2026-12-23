@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { teamCodeScenario } from "../../../../.storybook/teamCodeStub";
 import { teamClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { TeamsPage } from "../index";
 import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 

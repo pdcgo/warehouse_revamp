@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { callsOf } from "../../../../.storybook/holdRpc";
@@ -8,6 +8,7 @@ import { orderAnalyticClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { GroupType as PbGroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { type XlsxSheet, XLSX_MIME, xlsxFile } from "../../../lib/xlsxFile";
 import { AnalyticPage } from "../index";
 

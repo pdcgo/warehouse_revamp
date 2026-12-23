@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { nextFrame } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderDate, pickProduct, typeQuantity } from "./kit";
 
 // ORDER CREATE — WHY CREATE IS OFF, OR THAT IT IS ON, IN ONE LINE OVER IT (a-save-button-says-what-it-waits-for; its 🔄

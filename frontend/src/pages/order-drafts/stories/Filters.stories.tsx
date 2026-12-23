@@ -1,11 +1,12 @@
 import { Text } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import type { StoryEntry } from "../../../../.storybook/pageStory";
 import { orderDrafts, teams } from "../../../../.storybook/fixtures";
 import { orderDraftListScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderDraftsPage } from "../index";
 
 // THE DRAFTS LIST'S SEARCH AND SHOP FILTER (the-drafts-list-searches-and-filters-by-shop, owner B 2026-12-11) — the order

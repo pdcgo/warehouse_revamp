@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { ADMIN_TEAM as ADMIN_TEAM_FIXTURE, asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_TEAM, SheetOnApps, SidebarOnApps, SidebarOnHome, WAREHOUSE_TEAM, asRootTeamRoot, tr } from "./kit";
 
 // THE APLIKASI MENU LINE, LIVE (root-publishes-apps-and-the-teams-download-them, *the menu*; apps-prototype-is-accepted

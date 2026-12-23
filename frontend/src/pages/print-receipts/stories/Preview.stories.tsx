@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { orderLabelScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtTwoPages, PRINT_META, drawn, groupOf, page, shown, withResi } from "./kit";
 
 // THE PRINT PAGE — the preview: each order's label drawn as it will print, two pages as two papers, an invalid label said

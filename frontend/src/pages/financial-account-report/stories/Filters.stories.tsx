@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { dayKey } from "../../../../.storybook/fixtures";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { FinancialAccountChangeType as T } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { FinancialAccountReportPage } from "../index";
 import { BCA_OPS, MELATI_TIKTOK, REPORT_META, loaded, pickAccount, rp, signed } from "./kit";
 

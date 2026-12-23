@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
+import { expect, screen, spyOn, waitFor } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { account } from "../../../../.storybook/financialAccountFixtures";
@@ -7,6 +7,7 @@ import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storyboo
 import { financialAccountClient } from "../../../api/clients";
 import { escapeList, layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { FinancialAccountProvider, FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNTS_META, loaded, rp } from "./kit";
 
 // ACCOUNTS — the New Account form — the opening balance, the type deciding the provider, a number refused. The page's stories are grouped by the part of the screen they are about

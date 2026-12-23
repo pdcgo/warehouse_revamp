@@ -1,6 +1,7 @@
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { layerTakesTheFocus } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { loaded } from "./kit";
 
 // WHAT PINDAI PAKET'S STORIES SHARE — ./Scan.stories.tsx (a desktop) and ./ScanPhone.stories.tsx. Gudang Pusat (11) sends

@@ -28,6 +28,9 @@ const (
 	filterTypeEnum    = OptionsPackage + ".FilterType"
 	groupTypeEnum     = OptionsPackage + ".GroupType"
 	filterItemMessage = OptionsPackage + ".FilterItem"
+	// MetricRefusal is what the generated checks refuse with — each metric service passes it on as its own
+	// `<Service>Error`'s case carrying it (each-service-declares-its-refusals-as-one-error-oneof, ⚠ (2)).
+	metricRefusalMessage = OptionsPackage + ".MetricRefusal"
 )
 
 // KeyKind is what a group's rows are keyed by — the san_metric runtime's Key.
@@ -143,6 +146,9 @@ type Service struct {
 	Data *protogen.Message
 	// RowsGroup is MetricDataRequest's `rows_group`, nil when the request has none.
 	RowsGroup *protogen.Field
+	// Refused is the service's `<Service>Error` oneof case carrying a MetricRefusal (its package's one error wrapper):
+	// every refusal of the generated checks goes out as it.
+	Refused *protogen.Field
 }
 
 // reader reads the analytic options off the descriptors buf hands the plugin.
@@ -153,12 +159,14 @@ type reader struct {
 	filterType *protogen.Enum
 	groupType  *protogen.Enum
 	filterItem *protogen.Message
+	// files are every file the plugin was handed — a metric service's error wrapper is found among them.
+	files []*protogen.File
 }
 
 // newReader finds the options package among the plugin's files. ok is false when none of them imports it — buf runs
 // the plugin once per directory, and a directory with no metric never sees analytic.proto.
 func newReader(plugin *protogen.Plugin) (*reader, bool, error) {
-	r := &reader{types: new(protoregistry.Types)}
+	r := &reader{types: new(protoregistry.Types), files: plugin.Files}
 
 	for _, file := range plugin.Files {
 		if file.Desc.Package() != OptionsPackage {
@@ -306,9 +314,54 @@ func (r *reader) readFile(file *protogen.File) (*File, error) {
 				return nil, err
 			}
 		}
+
+		refused, err := r.refusedCase(file, out.Service)
+		if err != nil {
+			return nil, err
+		}
+
+		out.Service.Refused = refused
 	}
 
 	return out, nil
+}
+
+// refusedCase finds the one `<Service>Error` oneof case in the metric service's Go package that carries a
+// MetricRefusal — the case its generated checks refuse as (each-service-declares-its-refusals-as-one-error-oneof, ⚠ (2):
+// a service that passes san_metric's refusal on wraps it in its own <Service>Error). None, or two, is an error: a
+// metric read never passes a refusal on untyped. buf hands the plugin every file of the directory (and what they
+// import), so the package's error file is among r.files.
+func (r *reader) refusedCase(file *protogen.File, service *Service) (*protogen.Field, error) {
+	var found []*protogen.Field
+
+	for _, other := range r.files {
+		if other.GoImportPath != file.GoImportPath {
+			continue
+		}
+
+		for _, message := range allMessages(other.Messages) {
+			for _, oneof := range message.Oneofs {
+				for _, field := range oneof.Fields {
+					if field.Message != nil && field.Message.Desc.FullName() == metricRefusalMessage {
+						found = append(found, field)
+					}
+				}
+			}
+		}
+	}
+
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return nil, fmt.Errorf("metric_generate: %s serves metrics, but no oneof case in its package carries %s — add "+
+			"`%s metric_refused = <n>;` to its <Service>Error (each-service-declares-its-refusals-as-one-error-oneof)",
+			service.Proto.Desc.FullName(), metricRefusalMessage, metricRefusalMessage)
+	default:
+		return nil, fmt.Errorf("metric_generate: %s serves metrics, and %d oneof cases in its package carry %s (%s, %s …) — "+
+			"keep one, in its <Service>Error", service.Proto.Desc.FullName(), len(found), metricRefusalMessage,
+			found[0].Desc.FullName(), found[1].Desc.FullName())
+	}
 }
 
 func allMessages(messages []*protogen.Message) []*protogen.Message {

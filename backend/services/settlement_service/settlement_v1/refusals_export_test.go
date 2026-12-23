@@ -1,15 +1,26 @@
 package settlement_v1
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
+
+	"connectrpc.com/connect"
+
+	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
+	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1/settlementv1metric"
 )
 
 // EveryRefusal is each refusal helper (refusals.go) called with sample facts, keyed by the SettlementServiceError case it
 // must set — for refusals_test.go's table (each-service-declares-its-refusals-as-one-error-oneof). Exported to the
 // external test package only.
 func EveryRefusal() map[string]error {
+	// The generated checks' refusal (metric_refused): the generated MetricData asked for no metric.
+	_, noMetric := settlementv1metric.SettlementAnalyticServiceMetrics{}.MetricData(context.Background(),
+		connect.NewRequest(&settlementv1.MetricDataRequest{}))
+
 	return map[string]error{
 		"bad_date":                badDate(),
 		"unknown_settlement_type": unknownSettlementType(),
@@ -41,5 +52,7 @@ func EveryRefusal() map[string]error {
 		"event_lock_unreadable": eventLockUnreadable(fmt.Errorf("%w: %q", errEventLockUnreadable, "{}")),
 		"replay_lock_held":      replayLockHeld(),
 		"broker_cannot_seek":    brokerCannotSeek(errors.New("the emulator cannot replay")),
+		"metric_group_unread":   metricGroupUnread(analytic_basev1.GroupType_GROUP_TYPE_PRODUCT),
+		"metric_refused":        noMetric,
 	}
 }

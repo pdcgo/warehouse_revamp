@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, orderClient, productClient, shopClient } from "../../../api/clients";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At106, PICK_META, loaded } from "./kit";
 
 // THE PICK PAGE — the product cards: one per product, or each order's under its AWB. The page's stories are grouped by the

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, statusChangeScenario } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { FULL, ORDER_DETAIL_META, Routed, SELLER } from "./kit";
 
 // THE ORDER PAGE, FROM THE ROOT TEAM (root-manages-every-teams-orders-from-the-root-team). Root and the Administrator

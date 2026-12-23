@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { warehouseFeeOf } from "../../../../.storybook/warehouseFeeStub";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { WarehouseFeeCard } from "./WarehouseFeeCard";
 

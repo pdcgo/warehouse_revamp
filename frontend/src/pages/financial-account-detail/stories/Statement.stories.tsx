@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, firstRow, loaded, rp } from "./kit";
 
 // ACCOUNT DETAIL — the statement's rows — the balance explained, a row lighting up, which way in, a phone's row. The page's stories are grouped by the part of the screen they are about

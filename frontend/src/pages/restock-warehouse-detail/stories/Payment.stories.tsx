@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { signedForWithAChargeForStory } from "../../../features/restock/storyRestock";
 import { restockCodPaidForStory } from "../../../../.storybook/restockStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { At501, At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — the ongkir this warehouse paid at the door, a fact in Kiriman, and its slip; the label photo

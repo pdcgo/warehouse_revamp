@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -11,6 +11,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { formatRupiah } from "../../../lib/money";
 import { monthRange } from "../../../lib/period";
+import { userEvent } from "../../../lib/userEventStory";
 import { cardValue, lastRead, loaded, pickJenis, routedAt, rowIds, withTheBook } from "./kit";
 
 // BIAYA'S FILTER BAR (the page's part *Filters*; the-expenses-list-takes-the-list-shape, the accept's rows 6–15): the

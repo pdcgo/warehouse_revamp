@@ -272,7 +272,8 @@ async function record(
 ): Promise<{ id: string; occurredAt: string }> {
   const dialog = await fillForm(page, s, o);
   // The team's one operational account, picked by itself.
-  await expect(page.getByTestId("expense-paid-from")).toContainText(s.accountName);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("expense-paid-from")).toHaveValue(s.accountName);
   await expect(page.getByTestId("submit-cost")).toBeEnabled();
 
   const [answer] = await Promise.all([
@@ -391,7 +392,8 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
 
       // Iklan › Iklan marketplace, Rp 425.000, no shop picked — the team's one shop is left out on purpose.
       const dialog = await fillForm(page, s, { type: "adsMarketplace", amount, note });
-      await expect(page.getByTestId("expense-paid-from")).toContainText(s.accountName);
+      // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+      await expect(page.getByTestId("expense-paid-from")).toHaveValue(s.accountName);
 
       await test.step("regression: the record dialog offers the shop as optional", async () => {
         const field = dialog.getByTestId("expense-shop-optional");
@@ -649,7 +651,8 @@ test.describe("regression: any active account pays a Biaya (#247)", () => {
     await test.step("regression: Save pays it from an account nobody marked — 200, the row listed (#247)", async () => {
       await page.getByTestId(`expense-paid-from-option-${s.account}`).click();
       await expect(page.getByTestId(`expense-paid-from-option-${s.account}`)).toBeHidden();
-      await expect(page.getByTestId("expense-paid-from")).toContainText(s.accountName);
+      // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+      await expect(page.getByTestId("expense-paid-from")).toHaveValue(s.accountName);
       await expect(page.getByTestId("submit-cost")).toBeEnabled();
       const [answer] = await Promise.all([
         page.waitForResponse((res) => res.url().endsWith(`/warehouse.${CREATE}`)),

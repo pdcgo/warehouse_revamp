@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 
 // RACK DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under RackDetail. The same title also holds

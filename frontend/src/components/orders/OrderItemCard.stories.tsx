@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { drawFrom, products, warehouseStock } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { OrderItemCard, description } from "./OrderItemCard";
 import type { Availability, Costs, LineDraft } from "../../features/orders/lines";
 import { lineFor } from "../../features/orders/lines";

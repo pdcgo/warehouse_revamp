@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { notificationScenario } from "../../../../.storybook/notificationStub";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { NotificationsPage } from "../index";
 import { PAGE_META, PageUnread, everythingRead, rowsOf, seeded } from "./kit";
 

@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Field, Stack, Text } from "@chakra-ui/react";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { QuantityInput, description } from "./QuantityInput";
 
 const meta = {

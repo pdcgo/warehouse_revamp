@@ -1,10 +1,11 @@
-import { screen, userEvent, waitFor, within, expect } from "storybook/test";
+import { screen, waitFor, within, expect } from "storybook/test";
 
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
 import { keepStatusMoves } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../../features/orders/deadline";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderReturnAcceptPage } from "../../order-return-accept";
 import { PrintReceiptsPage } from "../../print-receipts/index";
 import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";

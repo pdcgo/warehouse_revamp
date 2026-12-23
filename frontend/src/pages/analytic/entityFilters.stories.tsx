@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { inventoryLostCalls } from "../../../.storybook/inventoryAnalyticStub";
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { withAnalyticSampleProducts } from "../../../.storybook/productScenario"
 import { asRole } from "../../../.storybook/sessionScenario";
 import type { FilterItem } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // THE PRODUCT AND SUPPLIER FILTERS (backlog #19) — the team's REAL entities, searched as that team may search them

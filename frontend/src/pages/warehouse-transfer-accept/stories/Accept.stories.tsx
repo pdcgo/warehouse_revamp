@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { escapeFrom } from "../../../components/chrome/layerStory";
@@ -8,6 +8,7 @@ import {
   WarehouseTransferProblemType,
   WarehouseTransferStatus,
 } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ACCEPT_META,
   A_01_1,

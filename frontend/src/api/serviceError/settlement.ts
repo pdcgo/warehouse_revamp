@@ -2,6 +2,7 @@ import type { ConnectError } from "@connectrpc/connect";
 import i18next from "i18next";
 
 import { SettlementServiceErrorSchema } from "../../gen/warehouse/settlement/v1/settlement_error_pb";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // SettlementService's refusals (proto/warehouse/settlement/v1/settlement_error.proto), said from `serviceError.settlement.*`.
@@ -70,6 +71,10 @@ export function settlementRefusal(err: ConnectError): string | undefined {
       return i18next.t("serviceError.settlement.replayLockHeld");
     case "brokerCannotSeek":
       return i18next.t("serviceError.settlement.brokerCannotSeek");
+    case "metricGroupUnread":
+      return i18next.t("serviceError.settlement.metricGroupUnread");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

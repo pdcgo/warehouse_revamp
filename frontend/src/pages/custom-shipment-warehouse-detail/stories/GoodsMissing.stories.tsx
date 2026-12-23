@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { layerHears } from "../../../components/chrome/layerStory";
@@ -8,6 +8,7 @@ import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE, WAREHOUSE_META, clearToasts, typeInto, warehouseAt } from "../../../features/customShipment/storyKit";
 import { aSampleOverTwoRacks, goodsMissingSent, noteRowIds, seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 
 // *BARANG TIDAK KETEMU* — backlog #88 P6, `missing-goods-leave-a-note-on-the-custom-shipment`, LIVE: the WAREHOUSE's side.
 // Gudang Pusat (11), its Admin, on the parcel's page; the stub plays CustomShipmentMissingReport and the parcel's

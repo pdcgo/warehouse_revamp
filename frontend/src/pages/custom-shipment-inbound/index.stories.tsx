@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { layerHears } from "../../components/chrome/layerStory";
 import { A_01_1, confirmAccept, countWhole } from "../../features/receiving/storyReceiving";
 import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingAt, typeInto, warehouseAt } from "../../features/restockResolution/storyKit";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 
 // ONE INBOUND RESHIPPING PARCEL (backlog #101, live since the-restock-resolutions-prototype-is-accepted), read by either
 // side through CustomShipmentDetail (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the selling team sees its

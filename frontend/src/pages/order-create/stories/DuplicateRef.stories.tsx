@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { orderDrafts, orders, products, shops, users } from "../../../../.storybook/fixtures";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../../../.storybook/duplicateRefStub";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { formatUnixDate } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ORDER_CREATE_META,
   RoutedFromDraft202,

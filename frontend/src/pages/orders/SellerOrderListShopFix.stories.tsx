@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
 import { orderShopFixScenario } from "../../../.storybook/orderShopStub";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -21,6 +21,7 @@ import { toastSays } from "../../components/feedback/toastStory";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { OrdersPage } from "./index";
 
 // THE SELLER'S ORDER LIST — UBAH TOKO FROM THE ROW (backlog #204, an-orders-shop-is-fixed-from-the-list-row; since #208 from

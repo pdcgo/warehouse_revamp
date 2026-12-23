@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { appScenario } from "../../../../.storybook/appScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { APPS_META, PHONE, rowAction, tr } from "./kit";
 
 // APLIKASI — Hapus Aplikasi (*deleting an app*, ⚠ Root only, after a confirm; every version and file goes with it): the

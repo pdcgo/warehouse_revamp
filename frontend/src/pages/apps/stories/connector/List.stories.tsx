@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { appClient } from "../../../../api/clients";
 
+import { userEvent } from "../../../../lib/userEventStory";
 import { APPS_META, PHONE, asRootTeamRoot, openAppMenu, tr } from "../kit";
 import { ConnectorList, MCP_ID, MCP_NAME, asSellingOwner, asWarehouseOwner, withMcpInStub } from "./kit";
 

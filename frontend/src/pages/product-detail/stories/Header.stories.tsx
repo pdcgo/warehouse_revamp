@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 
 // PRODUCT DETAIL — the title row: the name with its SKU, the sticky bar that repeats it, Back, and another team's

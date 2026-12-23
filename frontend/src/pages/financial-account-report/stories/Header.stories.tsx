@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { accountReportExportScenario } from "../../../../.storybook/financialAccountExportScenario";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
@@ -9,6 +9,7 @@ import { GroupType, SortType } from "../../../gen/warehouse/analytic_base/v1/ana
 import { FinancialAccountReportView } from "../../../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import { jakartaWindowOf } from "../../../lib/jakartaDay";
 import { bucketSpine } from "../../../lib/period";
+import { userEvent } from "../../../lib/userEventStory";
 import { BCA_OPS, REPORT_META, loaded, pickAccount } from "./kit";
 
 // ACCOUNT REPORT — the title's row — the screen rules, Export (the view as a file, none while monitoring), and the Periode / Rincian switch. The page's stories are grouped by the part of the screen they are about

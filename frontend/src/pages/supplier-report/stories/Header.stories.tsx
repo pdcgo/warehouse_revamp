@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { supplierExportScenario } from "../../../../.storybook/supplierExportScenario";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { MELATI, SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
 
 // SUPPLIER REPORT — the title's row and its Export (a-report-export-is-the-whole-view-as-a-file), and the headline under

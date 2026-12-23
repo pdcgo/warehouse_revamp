@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { CATEGORIES_META, loaded, openAll, openDialog, pickParent, visibleNames } from "./kit";
 import { deleteCategoryForStory } from "../../../../.storybook/categoryStub";
 

@@ -252,7 +252,8 @@ async function editCost(page: Page, transfer: string, change: { cost?: number; a
   if (change.account !== undefined) {
     await dialog.getByTestId("transfer-cost-account").click();
     await page.getByTestId(`transfer-cost-account-option-${change.account}`).click();
-    await expect(dialog.getByTestId("transfer-cost-account")).toContainText("transfer cost");
+    // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+    await expect(dialog.getByTestId("transfer-cost-account")).toHaveValue(/transfer cost/);
   }
   const save = dialog.getByTestId("confirm-action");
   await expect(save).toBeEnabled();
@@ -311,7 +312,9 @@ test.describe(`${GIVEN} (${C5})`, () => {
       // The given: the BCA at its opening; the transfer in process with no cost and no account.
       await balance(page, g.bca5, BCA_OPENING);
       await openTransfer(page, g.t5, "Processed");
-      await expect(page.getByTestId("transfer-detail-shipping-cost")).toContainText("Not yet entered");
+      // the-selling-transfer-page-reads-as-the-restock-page: no cost yet is said quietly in Ongkir's place, no figure drawn
+      await expect(page.getByTestId("transfer-detail-shipping-none")).toHaveText("Not yet entered");
+      await expect(page.getByTestId("transfer-detail-shipping-cost")).toHaveCount(0);
       await expect(page.getByTestId("transfer-detail-account")).toHaveCount(0);
 
       // THE WHEN — Rp 20.000, paid from the BCA.

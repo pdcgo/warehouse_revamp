@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { FinancialAccountProvider as P } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { BCA_OPS, BNI, REPORT_META, loaded, rp, signed } from "./kit";
 
 // ACCOUNT REPORT — a ranking card's Details › — by account, by provider, and an account's row opening it. The page's stories are grouped by the part of the screen they are about

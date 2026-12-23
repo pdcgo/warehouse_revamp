@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { ALL_DATES } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
@@ -13,6 +13,7 @@ import { PHONE_VIEWPORTS, tabsDoNotOverlap } from "../../features/warehouseTrans
 import i18n from "../../i18n/config";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
+import { userEvent } from "../../lib/userEventStory";
 import { OrderSettlementPage, settlementTotalsOf, type OrderSettlementPageProps } from "./index";
 import { SETTLEMENT_PAGE_SIZE_OPTIONS } from "./SettlementListRoute";
 import { allOrders, awaiting, noEstimate, shortNoBreakdown, withDeductions, worked } from "./fixtures";

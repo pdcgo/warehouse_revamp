@@ -180,7 +180,8 @@ test.describe("resolve lost restock", () => {
     await openResolutions(page, id);
     await pick(page, "refund");
     await expect(page.getByTestId("resolution-refund-dialog")).toBeVisible();
-    await expect(page.getByTestId("resolution-refund-account")).toContainText(account.name);
+    // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+    await expect(page.getByTestId("resolution-refund-account")).toHaveValue(account.name);
     await page.getByTestId("resolution-refund-amount").fill(String(amount));
     await page.getByTestId("resolution-refund-note").fill(note);
     const [res] = await Promise.all([created(page), page.getByTestId("confirm-action").click()]);

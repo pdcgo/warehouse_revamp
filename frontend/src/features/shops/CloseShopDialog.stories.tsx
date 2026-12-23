@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { shops } from "../../../.storybook/fixtures";
 import { shopService } from "../../../.storybook/shopStub";
 import { ShopSchema, ShopStatus } from "../../gen/warehouse/selling/v1/selling_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { CloseShopDialog, description } from "./CloseShopDialog";
 
 // Close Shop's confirmation (the-close-shop-prototype-is-accepted). What it says is the owner's decisions, one line each:

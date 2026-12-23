@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { CABANG_REOPENS } from "../../../../.storybook/warehouseInfoStub";
 import { warehouseInfoClient } from "../../../api/clients";
 import { WarehouseReceivingStatusResponseSchema } from "../../../gen/warehouse/warehouse/v1/warehouse_info_pb";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseBand } from "./WarehouseBand";
 
 // THE CLOSED-DAY WARNING (a-closed-day-warns-and-never-refuses, a-warehouse-records-its-holidays) — the band names when

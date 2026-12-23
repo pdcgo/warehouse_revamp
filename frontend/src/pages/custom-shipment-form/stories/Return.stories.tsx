@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { resolutionsOn } from "../../../../.storybook/restockResolutionScenario";
@@ -8,7 +8,8 @@ import { RestockResolutionType } from "../../../gen/warehouse/inventory/v1/resto
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { drawn } from "../../../lib/drawnStory";
 import { pickCourier } from "../../../features/customShipment/storyKit";
-import { DESKTOP, SELLING_META, recordMenu, resolutionTypes, sellingAt } from "../../../features/restockResolution/storyKit";
+import { DESKTOP, SELLING_META, pickRecord, recordMenu, resolutionTypes, sellingAt } from "../../../features/restockResolution/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 
 // A `return` RIDES THE PAKET BARU (backlog #101, live since the-restock-resolutions-prototype-is-accepted). *Catat
 // Resolusi → Retur ke Supplier* on a problem restock opens this form on *Kirim balik ke supplier* with the restock picked
@@ -45,7 +46,7 @@ export const AReturnRecordsItsParcel: Story = {
     const canvas = within(canvasElement);
     await drawn(canvasElement, "restock-detail-resolutions-section");
     await recordMenu(canvas);
-    await userEvent.click(screen.getByTestId("resolution-record-return"));
+    await pickRecord("return");
 
     const form = within(await drawn(canvasElement, "custom-shipment-form"));
     await waitFor(() => expect(form.getByTestId("custom-shipment-form-name")).toHaveValue("PT Sumber Makmur"), { timeout: 4000 });

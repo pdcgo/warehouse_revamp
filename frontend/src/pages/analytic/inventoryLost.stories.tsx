@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryAnalyticLatency } from "../../../.storybook/inventoryAnalyticStub";
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // INVENTORY › LOST STOCK on the Analytic composer (inventory-lost-groups-and-sits-under-inventory,

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { supplierGoodsCalls, supplierListBandCalls } from "../../../../.storybook/supplierGoodsStub";
 import { SupplierGoodsGroup } from "../../../gen/warehouse/inventory/v1/inventory_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIERS_META, SINAR, SUMBER, loaded, rowIds, rowNames } from "./kit";
 
 // SUPPLIERS — Sold and Ready (the-supplier-list-shows-sales-and-ready-stock) — the columns, real, and their

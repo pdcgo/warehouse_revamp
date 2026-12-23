@@ -4,12 +4,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { closeShopForStory } from "../../../../.storybook/shopStub";
 import { orderDraftClient, productClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderCreatePage } from "../index";
 import {
   ORDER_CREATE_META,

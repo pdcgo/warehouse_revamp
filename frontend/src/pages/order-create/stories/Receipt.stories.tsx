@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create as createMessage } from "@bufbuild/protobuf";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { receiptLabel, receiptLabelFile } from "../../../../.storybook/fixtures";
 import { receiptCheckScenario } from "../../../../.storybook/sessionScenario";
 import { orderClient, orderDraftClient } from "../../../api/clients";
 import { OrderReceiptSchema } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ORDER_CREATE_META,
   RoutedFromDraft202,

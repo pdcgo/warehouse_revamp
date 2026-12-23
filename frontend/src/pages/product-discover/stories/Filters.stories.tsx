@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { discoverStockSample, liveProducts, patchProduct } from "../../../../.storybook/productStub";
 import { discoverStockCalls, productDiscoverCalls } from "../../../../.storybook/productListScenario";
 import { ProductLockFilter } from "../../../gen/warehouse/product/v1/product_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   AT,
   AtDiscover,

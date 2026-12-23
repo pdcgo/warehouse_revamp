@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
+import { userEvent } from "../../lib/userEventStory";
 import { DETAIL_META } from "./stories/kit";
 
 // ONE TRANSFER AS A WAREHOUSE READS IT — Default and Mobile sit first; the same title holds the folders below, one file

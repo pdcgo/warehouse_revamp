@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { atThePhonesFoot, isABottomDrawer } from "../../components/chrome/phoneFootStory";
 import { A_01_1, acceptControl, confirmAccept, count, countWhole, expectAccept, place } from "../../features/receiving/storyReceiving";
 import { PHONE, WAREHOUSE_META, resolutionCalls, warehouseAt } from "../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../lib/userEventStory";
 
 // TERIMA — the warehouse counts an inbound custom shipment in, on a page of its own (the restock's and the transfer's
 // accept page, on the shared ReceiveBoxView), Gudang Pusat (11) through the stub transport.

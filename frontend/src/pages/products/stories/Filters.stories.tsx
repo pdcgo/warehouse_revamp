@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { withProductState } from "../../../../.storybook/productScenario";
@@ -7,6 +7,7 @@ import { productListCalls } from "../../../../.storybook/productListScenario";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { ProductLockFilter } from "../../../gen/warehouse/product/v1/product_pb";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META, loaded } from "./kit";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { productClient } from "../../../api/clients";

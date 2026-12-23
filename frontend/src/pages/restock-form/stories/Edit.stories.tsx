@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@chakra-ui/react";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
@@ -11,6 +11,7 @@ import { restockWriteScenario } from "../../../../.storybook/restockWriteScenari
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { restockClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockFormPage } from "../index";
 import {
   ARRIVED,
@@ -103,7 +104,8 @@ export const ArrivedClosesTheHeaderAndKeepsTheLines: Story = {
     // The restock's note is not in an edit at all (a-restocks-notes-are-a-timeline-added-to-never-edited).
     await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(within(canvas.getByTestId("restock-courier")).getByRole("combobox")).toBeDisabled();
-    await expect(canvas.getByTestId("order-receipt-pick")).toBeDisabled();
+    // The resi's photo is a drop box now — shut too (FileDropField).
+    await expect(canvas.getByTestId("restock-receipt-drop")).toHaveAttribute("data-disabled");
 
     // The lines stay open …
     await expect(canvas.getByTestId("restock-qty-0")).toBeEnabled();
@@ -266,7 +268,8 @@ export const AnEditSendsNoNote: Story = {
 
     await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(canvas.queryByTestId("restock-note-count")).toBeNull();
-    await expect(canvas.getByTestId("restock-line-0-note")).toBeVisible();
+    // A line with no note keeps it behind Tambah Catatan.
+    await expect(canvas.getByTestId("restock-line-0-note-open")).toBeVisible();
 
     const invoice = canvas.getByTestId("restock-invoice-ref");
     await userEvent.clear(invoice);

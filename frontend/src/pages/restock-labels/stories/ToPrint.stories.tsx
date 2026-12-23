@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { restockRequestService } from "../../../../.storybook/restockStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { At503And502, LABELS_META, printedLabels, sheet, typeMeasure } from "./kit";
 
 // RESTOCK LABELS — Yang Dicetak: each label once with its count, typed over, and what was left out

@@ -1,12 +1,13 @@
 import { Suspense, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { LocationProbe, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
 import { returnAcceptScenario, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
 import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, openMenuOf, rowOf } from "./kit";

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
@@ -16,6 +16,7 @@ import {
 } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../index";
 import { openRincian } from "./kit";
 
@@ -164,7 +165,7 @@ export const RecordOffersNoIklan: Story = {
     await expect(screen.queryByTestId("expense-shop-field")).toBeNull();
 
     await userEvent.type(screen.getByTestId("expense-amount"), "1500000", { delay: 20 });
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Kantor Pusat"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Kantor Pusat"));
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));
 

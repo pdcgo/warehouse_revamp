@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 
 import { warehouseInfoClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettingsPage } from "../index";
 import { WAREHOUSE, callsOf, hoursLoaded, lastCall, monToSat, settingsMeta } from "./kit";
 import type { DayInit } from "./kit";

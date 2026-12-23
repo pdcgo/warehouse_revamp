@@ -1,4 +1,6 @@
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
+
+import { userEvent } from "../../lib/userEventStory";
 
 // STORY-ONLY — typing a number into a zag NumberInput box: QuantityInput, MeasureInput (and the bare `NumberInput.Input`
 // any page draws). Imported by `*.stories.tsx` and story kits only.

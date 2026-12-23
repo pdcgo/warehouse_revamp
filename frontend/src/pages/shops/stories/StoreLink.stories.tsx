@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { setShopUrlForStory, shopWrites } from "../../../../.storybook/shopStub";
 import { pickOption } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SHOPS_META, loaded, shopMenu } from "./kit";
 
 // SHOPS — the storefront's link (a-shop-has-an-optional-url): the URL Toko field of New Shop and Edit, and the ↗ beside

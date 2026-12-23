@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { ownerStockSample, patchProduct } from "../../../../.storybook/productStub";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { noOwnerStockRowFor } from "../../../features/products/ownerStockStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — the lock in the row (one-lock-three-ways): read there and edited from its popover, a minimum above the

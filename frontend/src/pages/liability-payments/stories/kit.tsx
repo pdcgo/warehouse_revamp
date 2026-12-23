@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Box, Flex } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { create } from "@bufbuild/protobuf";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
@@ -21,6 +21,7 @@ import { GetDownloadUrlResponseSchema } from "../../../gen/warehouse/document/v1
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { Sidebar } from "../../../layouts/desktop/Sidebar";
 import { layerHears } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityPaymentsPage } from "../index";
 
 // KEWAJIBAN ▸ PEMBAYARAN'S STORIES — what the page's story files share (stories-are-grouped-by-the-part-of-the-screen):

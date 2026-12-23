@@ -1,12 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import type { HeldRpc } from "../../../../.storybook/holdRpc";
 import { orderDraftClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import type { DraftPush } from "../../shopee/draftPush";
 import type { PanelPage, ShopeeOrderRead } from "../../shopee/types";
 import { EXTENSION_TEAM_KEY } from "../../team";

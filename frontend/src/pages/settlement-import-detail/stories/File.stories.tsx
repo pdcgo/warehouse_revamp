@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtFailed, AtInterrupted, AtUnknown, IMPORT_DETAIL_META, loaded, shopeeDone, shopOf } from "./kit";
 
 // IMPORT DETAIL — the file itself: its shop, its range, its tally, the original to download, what an interrupted or a

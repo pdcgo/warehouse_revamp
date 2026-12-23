@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { AtArchivedPack, PRODUCT_DETAIL_META, loaded } from "./kit";
 
 // PRODUCT DETAIL — an archived product: reached by URL it says so, Archive confirms first, Unarchive brings it back

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCEPT_META, CABANG, KAOS, loaded, MELATI } from "./kit";
 
 // ACCEPT RETURN — not this warehouse's to accept (only-the-return-warehouse-accepts-a-return): where the parcel goes,

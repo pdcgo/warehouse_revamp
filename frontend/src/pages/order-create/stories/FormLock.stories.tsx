@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter, useParams } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
@@ -17,6 +17,7 @@ import {
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { todayWibDateInput } from "../../../lib/datetime";
 import { drawn } from "../../../lib/drawnStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderCreatePage } from "../index";
 import { calendarOpened, closeCalendar } from "./kit";
 

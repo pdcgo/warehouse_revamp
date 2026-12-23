@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { dayKey, teams } from "../../../../.storybook/fixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { SupplierReportPage } from "../index";
 import { SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";

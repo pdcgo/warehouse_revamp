@@ -1,9 +1,10 @@
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import type { RestockSectionKey } from "../../../features/restock/sections";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockSellingDetailPage } from "../index";
 
 // WHAT EVERY RESTOCK-SELLING-DETAIL STORY FILE SHARES — the page's stories are split by the part of the screen they

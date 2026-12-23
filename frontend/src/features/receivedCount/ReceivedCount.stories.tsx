@@ -1,5 +1,5 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { Box } from "@chakra-ui/react";
 
 import { fillIn } from "../../components/inputs/fillInStory";
@@ -9,6 +9,7 @@ import { restockCorrectedForStory } from "../../../.storybook/restockStub";
 import { transferCorrectedForStory } from "../../../.storybook/warehouseTransferStub";
 import { layerHears, pickOption } from "../../components/chrome/layerStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { RestockWarehouseDetailPage } from "../../pages/restock-warehouse-detail";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
 import { WarehouseTransferWarehouseDetailPage } from "../../pages/warehouse-transfer-warehouse-detail";
@@ -782,8 +783,10 @@ export const TheTransfersOwnerSeesTheMoney: Story = {
     const canvas = await page(canvasElement, "transfer-detail-page");
     await expect(await canvas.findByTestId("transfer-line-6052-missing")).toHaveTextContent("2 (correction)");
     // 1 broken + 1 missing Beras (Rp 130.000) and the 2 tea (Rp 30.000).
-    await expect(canvas.getByTestId("transfer-detail-loss")).toHaveTextContent("Rp 160.000");
-    await expect(canvas.getByTestId("transfer-detail-problems")).toHaveTextContent("4");
+    // The loss under the goods' value, the problems as the title's badges (the-selling-transfer-page-reads-as-the-restock-page).
+    await expect(canvas.getByTestId("transfer-detail-stat-value")).toHaveTextContent(/Rp\s?160\.000 lost/);
+    await expect(canvas.getByTestId("transfer-detail-missing")).toHaveTextContent("3 missing");
+    await expect(canvas.getByTestId("transfer-detail-broken")).toHaveTextContent("1 broken");
     const row = within(await correctionRow(canvasElement, "transfer"));
     await expect(row.getByText(/worth Rp 30\.000 · borne by the selling team/)).toBeVisible();
     await waitFor(() => expect(row.getByText("Eko Prasetyo")).toBeVisible(), { timeout: 5000 });

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { channelFixture, supplierFixture } from "../../../.storybook/supplierFixtures";
 import { noSuppliersForStory } from "../../../.storybook/supplierStub";
+import { userEvent } from "../../lib/userEventStory";
 import { SupplierChannelPicker, type SupplierChannelPick, description } from "./SupplierChannelPicker";
 
 // a-line-connects-to-any-teams-supplier-from-a-popup · a-line-may-name-a-supplier-without-a-channel
@@ -211,8 +212,9 @@ export const TheDialogKeepsItsHeight: Story = {
     await dialog.findByTestId(`${ID}-supplier-${BANYAK.id}`, {}, { timeout: 4000 });
     const opened = content.getBoundingClientRect().height;
 
-    await expect(dialog.getByTestId(`${ID}-pager-page-1`)).toHaveAttribute("aria-current", "page");
-    await expect(dialog.getByTestId(`${ID}-pager`)).not.toHaveTextContent(/ of /);
+    // The pager is the arrows alone, on screen from the first page (the-pager-is-always-on-screen) — no number.
+    await expect(dialog.getByTestId(`${ID}-pager-prev`)).toBeDisabled();
+    await expect(dialog.queryByTestId(`${ID}-pager-page-1`)).toBeNull();
 
     // The other tab, with its eight rows, keeps the height too.
     await userEvent.click(dialog.getByTestId(`${ID}-tab-others`));

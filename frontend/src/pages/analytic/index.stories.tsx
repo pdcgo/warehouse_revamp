@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { dayKey } from "../../../.storybook/fixtures";
@@ -11,6 +11,7 @@ import { orderAnalyticClient, shopClient } from "../../api/clients";
 import { toastSays } from "../../components/feedback/toastStory";
 import { GroupType as PbGroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { METRICS, catalogueMetrics, metricById, tableGroups, TABLE_GROUPS } from "../../features/analytic/catalogue";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // The Analytic composer (docs/business/analytic/rpc_provide.md). The five ORDER metrics and the two SETTLEMENT metrics

@@ -27,6 +27,13 @@ const CASES: ShipmentCase[] = [
   { case: "checksBusy", value: { running: 2 } },
 ];
 
+/** The values each sentence is said with — a count through its plural forms. */
+const VARS: Partial<Record<string, Record<string, string | number>>> = {
+  codeExists: { code: "jne" },
+  codeOfDeletedChannel: { code: "jnt" },
+  checksBusy: { count: 2 },
+};
+
 const SENTENCE = "the server's sentence";
 
 const refused = (err: ShipmentCase) =>
@@ -64,6 +71,8 @@ describe("shipmentRefusal", () => {
       // A count is said through its plural forms; every other case has its own key.
       const key = name === "checksBusy" ? "serviceError.shipment.checksBusy_other" : `serviceError.shipment.${name}`;
       expect(i18next.exists(key, { lng: lang, fallbackLng: false })).toBe(true);
+      // Its own words — this language's entry for THIS case, never another case's (a reader arm on another key).
+      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.shipment.${name}`, VARS[name] ?? {}));
     });
   }
 

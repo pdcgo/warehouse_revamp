@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../.storybook/orderTagScenario";
 import { orderExportScenario, withOrderStatus } from "../../../.storybook/sessionScenario";
 import { toastSays } from "../../components/feedback/toastStory";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { OrdersPage } from "./index";
 
 // THE SELLER'S ORDER LIST — ITS TAGS (backlog #100, live since the-order-tags-prototype-is-accepted). Orders have a tag

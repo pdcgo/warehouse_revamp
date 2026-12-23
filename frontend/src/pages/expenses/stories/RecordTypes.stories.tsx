@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -12,6 +12,7 @@ import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone"
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../index";
 
 // THE RECORD DIALOG WITH THE TYPES — backlog #99 P1, live against the real stubs (the-expense-types-prototype-is-accepted,
@@ -200,7 +201,7 @@ export const PriveIsCapital: Story = {
     const gaji = await screen.findByTestId("expense-paid-from-option-1302");
     await waitFor(() => expect(gaji).toBeVisible());
     await userEvent.click(gaji);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji"));
   },
 };
 
@@ -271,10 +272,10 @@ export const AnOrdinaryCostIsPaidFrom: Story = {
     await waitFor(() => expect(gaji).toBeVisible());
     await expect(screen.getByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`)).toBeVisible();
     await userEvent.click(gaji);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji"));
 
     await pickType("prive");
     await expect(accountLabel()).toHaveTextContent("Taken from");
-    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveValue("BCA Gaji");
   },
 };

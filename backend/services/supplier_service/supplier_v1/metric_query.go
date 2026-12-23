@@ -213,7 +213,7 @@ func (q *supplierQuery) read(fields []supplierv1metric.SupplierMetricField) *gor
 
 	key, ok := groupKeys[q.group]
 	if !ok {
-		return san_metric.Refuse(q.db, san_metric.Invalidf("%s is not a group this metric reads", q.group))
+		return san_metric.Refuse(q.db, metricGroupUnread(q.group))
 	}
 
 	restockRead := q.scope.rows(q.db).

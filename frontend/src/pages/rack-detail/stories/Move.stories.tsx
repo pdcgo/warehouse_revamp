@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { lastRackWrite, rackShelf, rackStubScenario } from "../../../../.storybook/rackStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { At42, RACK_DETAIL_META, openMove, pickRack, stock, type } from "./kit";
 
 // RACK DETAIL — Move Goods (placement_decision.md): to one rack or two, everything, the refusals, a counted product. The

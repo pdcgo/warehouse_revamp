@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
-import { LIST_META, clickAtOnce, loaded, rowIds } from "./kit";
+import { userEvent } from "../../../lib/userEventStory";
+import { LIST_META, loaded, rowIds } from "./kit";
 
 // WHAT IS STILL TO PROCESS — a card per status that is not final, and their sum first
 // (a-list-counts-the-statuses-still-open). The figures are each status's row count, a call per card, and say so
@@ -35,9 +36,9 @@ export const AFilterLeavesTheCards: Story = {
     const canvas = await loaded(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-stat-to-process-value")).toHaveTextContent("5"));
 
-    // The tab in one click with no pause between its steps (`clickAtOnce`, #537): its four timers took this story past
-    // the 15 s on a full run (12-22), each waiting behind the other story files.
-    await clickAtOnce(canvas.getByTestId("custom-shipment-tab-picked"));
+    // The tab in one click with no pause between its steps (the kit's userEvent, lib/userEventStory.ts): user-event's
+    // own four timers took this story past the 15 s on a full run (12-22, #537), each waiting behind the other files.
+    await userEvent.click(canvas.getByTestId("custom-shipment-tab-picked"));
     await waitFor(() => expect(rowIds(canvasElement)).toEqual(["808", "802"]));
     await expect(canvas.getByTestId("custom-shipment-stat-to-pick-value")).toHaveTextContent("3");
     await expect(canvas.getByTestId("custom-shipment-stat-to-process-value")).toHaveTextContent("5");
@@ -56,7 +57,7 @@ export const TheCardsAreMarked: Story = {
     const toggle = canvas.getByTestId("not-implemented-toggle");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(canvas.getByTestId("pending-row-stats")).not.toBeVisible();
-    await clickAtOnce(toggle);
+    await userEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"));
     await waitFor(() => expect(canvas.getByTestId("pending-row-stats")).toBeVisible());
     await expect(canvas.getByTestId("pending-row-stats")).toHaveTextContent("Statistics");

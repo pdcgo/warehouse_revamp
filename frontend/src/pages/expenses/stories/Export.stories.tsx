@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -11,6 +11,7 @@ import { onTheKitsToday } from "../../../features/expense/expenseTypesStoryKit";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { type XlsxSheet, xlsxFile } from "../../../lib/xlsxFile";
 import { EXPORT_PAGE_SIZE } from "../queries";
 import { cardValue, lastRead, listReads, loaded, routedAt, withTheBook } from "./kit";

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { GUDANG_CABANG, GUDANG_PUSAT, productReprintScenario, reprintNothingWaitsForStory } from "../../../../.storybook/productReprintStub";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductReprintLabelsPage, REPRINT_LABELS_PATH } from "../../product-reprint-labels";
 import { ProductsPage } from "../index";
 

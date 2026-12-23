@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code } from "@connectrpc/connect";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { PAYABLE, RECEIVABLE } from "../../../../.storybook/liabilityAnalyticStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -23,6 +23,7 @@ import {
 import { GroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   LIABILITY_META,
   LIVE_CATEGORIES,

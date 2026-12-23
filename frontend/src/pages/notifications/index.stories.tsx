@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectError, Code } from "@connectrpc/connect";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { notificationScenario } from "../../../.storybook/notificationStub";
 import { SELLING, WAREHOUSE, callsOf, rowId, seedMany } from "../../features/notifications/stories/kit";
 import i18n from "../../i18n/config";
+import { userEvent } from "../../lib/userEventStory";
 import { NotificationsPage } from "./index";
 import { PAGE_META, PHONE, PageUnread, listed, rowsOf, seeded } from "./stories/kit";
 

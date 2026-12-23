@@ -3,6 +3,7 @@ import i18next from "i18next";
 
 import { FinancialAccountServiceErrorSchema } from "../../gen/warehouse/financial_account/v1/financial_account_error_pb";
 import { formatRupiahNumber } from "../../lib/money";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // financial_account_service's refusals — FinancialAccountService and FinancialAccountAnalyticService
@@ -105,6 +106,8 @@ export function financialAccountRefusal(err: ConnectError): string | undefined {
       return i18next.t("serviceError.financialAccount.exportPeriodGroup");
     case "exportGroupUnread":
       return i18next.t("serviceError.financialAccount.exportGroupUnread");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

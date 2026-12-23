@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { orderDetailFor, users } from "../../../../.storybook/fixtures";
 import { withForcedPack } from "../../../../.storybook/sessionScenario";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
 // ONE ORDER — the status rows and the people on them.

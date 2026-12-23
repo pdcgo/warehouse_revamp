@@ -272,7 +272,8 @@ test("Expense: an ad naming another team's shop, or an unknown one, is NotFound 
   // The team's own shops only — B1 is never offered.
   await expect(dialog.getByTestId(`shop-select-option-${state.shopB1}`)).toHaveCount(0);
   await dialog.getByTestId(`shop-select-option-${state.shopA1}`).click();
-  await expect(page.getByTestId("expense-paid-from")).toContainText(`E2E Ask BCA ${SUFFIX}`);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("expense-paid-from")).toHaveValue(`E2E Ask BCA ${SUFFIX}`);
   await page.getByTestId("expense-note").fill(`e2e ask refused ${SUFFIX}`);
   await expect(page.getByTestId("submit-cost")).toBeEnabled();
   await page.getByTestId("submit-cost").click();
@@ -307,7 +308,8 @@ test("Expense: an ad on the team's CLOSED shop is taken — recorded through the
   // The form offers the closed shop, badged (withClosed) — an ad is money still running on it.
   await expect(dialog.getByTestId(`shop-select-closed-${state.shopA2}`)).toBeAttached();
   await dialog.getByTestId(`shop-select-option-${state.shopA2}`).click();
-  await expect(page.getByTestId("expense-paid-from")).toContainText(`E2E Ask BCA ${SUFFIX}`);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("expense-paid-from")).toHaveValue(`E2E Ask BCA ${SUFFIX}`);
   await page.getByTestId("expense-note").fill(note);
   await page.getByTestId("submit-cost").click();
 

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Stack } from "@chakra-ui/react";
 import { ReceiptText } from "lucide-react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { CopyPill, ReferencePills, description } from "./CopyPill";
 
 // A REFERENCE AS A PILL (a-detail-shows-its-references-as-pills) — its icon, then the value to copy, OUTLINED in a tone of

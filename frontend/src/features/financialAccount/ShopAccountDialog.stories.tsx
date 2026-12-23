@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { noAccountForStory, unlinkShopForStory } from "../../../.storybook/financialAccountStub";
 import { callsOf } from "../../../.storybook/holdRpc";
 import { financialAccountClient } from "../../api/clients";
 import { toaster } from "../../components/feedback/Toaster";
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 import { ShopAccountDialog } from "./ShopAccountDialog";
 
 // THE AKUN TOKO DIALOG (the-withdrawal-account-is-set-from-the-shop-side) — the shop side's door to

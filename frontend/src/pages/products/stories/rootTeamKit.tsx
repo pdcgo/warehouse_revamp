@@ -1,7 +1,7 @@
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
 import { useLocation } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam } from "../../../../.storybook/pageStory";
 import { patchProduct, productsForStory } from "../../../../.storybook/productStub";
@@ -10,6 +10,7 @@ import { asAdminTeam, asPlatformOnly, ADMIN_TEAM } from "../../../../.storybook/
 import { ROOT_PRODUCTS_SCOPE } from "../../../features/products/rootTeamProducts";
 import { RootTeamScope } from "../../../features/team/RootTeamScope";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductDetailPage } from "../../product-detail";
 import { ProductEditPage } from "../../product-edit";
 import { ProductsPage } from "../index";

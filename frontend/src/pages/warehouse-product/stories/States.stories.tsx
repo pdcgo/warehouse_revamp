@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, productClient, rpcError } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, routedAt, tr } from "./kit";
 
 const FAILED = new ConnectError("the shelves could not be read", Code.Internal);

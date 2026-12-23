@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { PRODUCT_TAG, productTagCallsOf, productTagScenario } from "../../../../.storybook/productTagScenario";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, AtTepung, PRODUCT_DETAIL_META, loaded } from "./kit";
 
 // PRODUCT DETAIL — THE TAG CARD (backlog #148, live: the-team-code-and-product-tags-prototype-is-accepted). The product's

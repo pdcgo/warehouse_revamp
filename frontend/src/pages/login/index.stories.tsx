@@ -1,10 +1,11 @@
 import { Text } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, marker, routedPage } from "../../../.storybook/pageStory";
 import { AuthProvider } from "../../features/auth/AuthContext";
 import { ProtectedRoute } from "../../features/auth/AuthGate";
+import { userEvent } from "../../lib/userEventStory";
 import { LoginPage } from "./index";
 
 // THE LOGIN PAGE — and where signing in GOES. A signed-out visitor is sent here by ProtectedRoute carrying `state.from`,

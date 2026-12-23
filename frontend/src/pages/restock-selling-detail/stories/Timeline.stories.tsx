@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { patchRestock } from "../../../../.storybook/restockStub";
 import { RestockLogChangeField as F, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { editLinesOf502ForStory } from "../../../features/restock/storyTrail";
+import { userEvent } from "../../../lib/userEventStory";
 import { At502, SELLING_DETAIL_META, loaded, openTab, trailRows } from "./kit";
 
 // RESTOCK SELLING DETAIL — Riwayat — the trail, its edit rows, and how its line runs.

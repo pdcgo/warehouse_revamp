@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import { sessionScenario } from "../../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { rpcError } from "../../../../api/clients";
 import { Role } from "../../../../gen/warehouse/role_base/v1/role_pb";
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import { fakeLocalStore } from "../../../localStoreFake";
 import type { FakeLocalStore } from "../../../localStoreFake";
 import { extensionLocalStore } from "../../../platform";

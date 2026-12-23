@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
 import { buttonDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, routedAt } from "./kit";
 
 const At602 = routedAt(602n);

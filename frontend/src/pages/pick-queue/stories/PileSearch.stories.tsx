@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { WAREHOUSE, LIST_META, headerAction } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi), a line of the header's ⋯: a tall text

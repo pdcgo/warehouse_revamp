@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, loaded, sellingAt } from "./kit";
 
 // TRANSFER SELLING — the status tabs, the filters in the URL, the empty hint and the growing pager, on a DESKTOP. The

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { withTheAppsFocusRule } from "../../../.storybook/appFocusRule";
 import { account } from "../../../.storybook/financialAccountFixtures";
 import { financialAccountClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { FinancialAccountSelect, description, type FinancialAccountSelectProps } from "./FinancialAccountSelect";
 
 // docs/business/financial_account — accepted at design_accept (the-prototype-and-its-contract-are-accepted). The picker a restock's and an
@@ -151,7 +152,8 @@ export const PrePicksTheOnlyOption: Story = {
     const canvas = within(canvasElement);
 
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(JAGO.id.toString()));
-    await expect(canvas.getByTestId("financial-account-select")).toHaveTextContent(JAGO.name);
+    // A combobox: the pick is the text in its field.
+    await expect(canvas.getByTestId("financial-account-select")).toHaveValue(JAGO.name);
   },
 };
 
@@ -161,8 +163,9 @@ export const NoAccountSaysSo: Story = {
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByTestId("financial-account-select");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("No account to choose"));
-    await expect(trigger).not.toHaveTextContent("operational");
+    // The field's own placeholder says it.
+    await waitFor(() => expect(trigger).toHaveAttribute("placeholder", "No account to choose"));
+    await expect(trigger).toHaveValue("");
   },
 };
 
@@ -173,8 +176,7 @@ export const EmptyTextIsTheCallers: Story = {
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByTestId("financial-account-select");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("No account yet"));
-    await expect(trigger).not.toHaveTextContent("No account to choose");
+    await waitFor(() => expect(trigger).toHaveAttribute("placeholder", "No account yet"));
   },
 };
 

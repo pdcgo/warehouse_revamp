@@ -174,7 +174,8 @@ async function figure(page: Page, testId: string): Promise<number> {
 
 /** Save the filled dialog: ExpenseCreate's answer, the dialog gone. */
 async function save(page: Page): Promise<{ id: string; shopId?: string }> {
-  await expect(page.getByTestId("expense-paid-from")).toContainText(ACCOUNT_NAME);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("expense-paid-from")).toHaveValue(ACCOUNT_NAME);
   await expect(page.getByTestId("submit-cost")).toBeEnabled();
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`/warehouse.${CREATE}`)),

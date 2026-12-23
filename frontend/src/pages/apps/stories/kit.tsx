@@ -1,5 +1,5 @@
 import type { RouteObject } from "react-router-dom";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, asRole, sessionScenario } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { Sidebar } from "../../../layouts/desktop/Sidebar";
 import { MenuSheet } from "../../../layouts/mobile/MenuSheet";
 import { AppsPage } from "..";
+import { userEvent } from "../../../lib/userEventStory";
 import { AppPage } from "../detail";
 
 // STORY-ONLY — the Apps pages' kit: the REAL list on `/apps` and the REAL app page on `/apps/<id>` against the stub

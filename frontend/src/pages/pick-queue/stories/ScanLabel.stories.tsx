@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { orders } from "../../../../.storybook/fixtures";
 import { asAdminTeam, labelScanScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { buttonDialogGivesTheFocusBack, escapeFromItsField } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, PROCESSED_HERE, REF, WAREHOUSE, headerAction, resiOf, rowOf, scan } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — Scan Label, the header's dialog that opens a parcel's pick page.

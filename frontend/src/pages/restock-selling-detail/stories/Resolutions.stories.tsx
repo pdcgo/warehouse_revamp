@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { SEED_LOG, settledThenReopenedForStory } from "../../../../.storybook/restockResolutionScenario";
@@ -11,6 +11,7 @@ import {
   DESKTOP,
   PHONE,
   SELLING_META,
+  pickRecord,
   recordMenu,
   resolutionCalls,
   resolutionTypes,
@@ -18,6 +19,7 @@ import {
 } from "../../../features/restockResolution/storyKit";
 import { layerTakesTheFocus, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
+import { userEvent } from "../../../lib/userEventStory";
 
 // RESTOCK SELLING DETAIL · RESOLUSI (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A problem
 // restock — Diterima with *Barang kurang* / *Barang rusak* — and a Hilang one carry a Resolusi section under the products:
@@ -118,11 +120,11 @@ export const RecordARefund: Story = {
     const { canvas, box } = await section(canvasElement);
     await expect(box.getByTestId("resolution-empty")).toHaveTextContent("No resolution yet");
     await expect(await recordMenu(canvas)).toEqual(["resolution-record-refund", "resolution-record-return", "resolution-record-reshipping"]);
-    await userEvent.click(screen.getByTestId("resolution-record-refund"));
+    await pickRecord("refund");
 
     const dialogEl = await screen.findByTestId("resolution-refund-dialog", {}, { timeout: 3000 });
     const dialog = within(dialogEl);
-    await waitFor(() => expect(dialog.getByTestId("resolution-refund-account")).toHaveTextContent("BCA Operasional"));
+    await waitFor(() => expect(dialog.getByTestId("resolution-refund-account")).toHaveValue("BCA Operasional"));
     const confirm = screen.getByTestId("confirm-action");
     await expect(confirm).toBeDisabled();
     // Typed once the dialog's trap has put its first focus — in a frame after it opens; keys typed before land where it
@@ -157,7 +159,7 @@ export const ReturnOpensPaketBaru: Story = {
   play: async ({ canvasElement }) => {
     const { canvas } = await section(canvasElement);
     await recordMenu(canvas);
-    await userEvent.click(screen.getByTestId("resolution-record-return"));
+    await pickRecord("return");
 
     const form = await canvas.findByTestId("custom-shipment-form", {}, { timeout: 4000 });
     await expect(within(form).getByTestId("custom-shipment-form-return")).toHaveTextContent("Return for restock #503");
@@ -172,7 +174,7 @@ export const ReshippingOpensItsForm: Story = {
   play: async ({ canvasElement }) => {
     const { canvas } = await section(canvasElement);
     await recordMenu(canvas);
-    await userEvent.click(screen.getByTestId("resolution-record-reshipping"));
+    await pickRecord("reshipping");
     const form = within(await canvas.findByTestId("reshipping-form", {}, { timeout: 4000 }));
     await expect(form.getByTestId("reshipping-back")).toHaveAccessibleName("Back to Restock #503");
   },

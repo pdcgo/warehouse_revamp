@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { restockReadScenario } from "../../../../.storybook/restockReadScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { At503And502, At503Probed, AtFiftyTwo, LABELS_META, printedLabels, sheet, typeMeasure } from "./kit";
 
 // RESTOCK LABELS — the Restok card: several restocks in one print, Tambah Restok, a restock's jump to its labels, and

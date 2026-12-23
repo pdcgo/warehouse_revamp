@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { Button, Field, Input, Stack, Text } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Bot, KeyRound } from "lucide-react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { FoldSection, READABLE_FIELD_MAX_W, SAVE_AT_THE_RIGHT, description, foldTestId } from "./FoldSection";
 
 // THE FOLD SECTION — one card of a page laid out as Settings (Settings, Profile). Two pages' keys stand in here: a page

@@ -3,6 +3,7 @@ syntax = "proto3";
 package warehouse.expense.v1;
 
 import "warehouse/analytic_base/v1/analytic.proto";
+import "warehouse/analytic_base/v1/metric_refusal.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/expense/v1;expensev1";
 
@@ -15,8 +16,9 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/exp
 // error's own message stays the English sentence, for logs and for a reader that does not know the case. A case carries
 // the facts its sentence uses — a name beside an id when the sentence names the thing, never a bare id.
 //
-// Not here: MetricSearch and MetricData's refusals (a filter, a group or a sort a metric does not take, a date range
-// past a year) — the GENERATED code (expensev1metric) sends san_metric's errors as they are.
+// MetricSearch and MetricData's request checks (a filter, a group or a sort a metric does not take, a date range past a
+// year) are GENERATED (expensev1metric, through san_metric) and keep san_metric's errors: each is the one case
+// `metric_refused`, carrying warehouse.analytic_base.v1.MetricRefusal (metric_refusal.proto).
 message ExpenseServiceError {
   oneof err {
     // ── recording an expense (ExpenseCreate) ──
@@ -49,6 +51,9 @@ message ExpenseServiceError {
 
     // ── Analytic (ExpensePersonList) ──
     MetricNotServedError metric_not_served = 23;
+
+    // ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 24;
   }
 }
 

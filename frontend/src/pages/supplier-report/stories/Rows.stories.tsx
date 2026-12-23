@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_REPORT_META, loaded } from "./kit";
 
 // SUPPLIER REPORT — a ranked row — where it opens (manage-and-discover-are-two-pages), its hover

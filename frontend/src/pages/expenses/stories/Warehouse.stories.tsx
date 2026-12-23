@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -10,6 +10,7 @@ import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTrans
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../index";
 import { closeRincian, openRincian } from "./kit";
 
@@ -184,7 +185,7 @@ export const RecordOffersNoIklan: Story = {
     await waitFor(() => expect(kas).toBeVisible());
     await expect(screen.getByTestId("expense-paid-from-option-1307")).toBeVisible();
     await userEvent.click(kas);
-    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("Kas"));
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveValue("Kas Gudang"));
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));
 

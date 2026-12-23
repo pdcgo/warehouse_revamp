@@ -624,7 +624,8 @@ test.describe("regression: a team with no active account — the dialog says so 
     await test.step("regression: the dialog says the team has no active account, and nothing is offered", async () => {
       await expect(dialog.getByTestId("shop-account-none")).toBeVisible();
       await expect(dialog.getByTestId("shop-account-none-text")).toHaveText(EN.noActive);
-      await expect(dialog.getByTestId("shop-account-select")).toHaveText(EN.noAccountToChoose);
+      // a-picker-option-leads-with-its-kind: the account picker is a search field now — nothing to pick is its placeholder
+      await expect(dialog.getByTestId("shop-account-select")).toHaveAttribute("placeholder", EN.noAccountToChoose);
       await expect(dialog.getByTestId("shop-account-current")).toHaveCount(0);
     });
 

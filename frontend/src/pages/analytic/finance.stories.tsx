@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { dayKey } from "../../../.storybook/fixtures";
 import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { CHANGE_TYPE_FIELDS } from "../../features/analytic/catalogue";
+import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
 // FINANCE on the Analytic composer (analytic-gains-a-finance-category, the-finance-prototype-is-accepted) — LIVE: the two

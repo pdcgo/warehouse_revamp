@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { FinancialAccountChangeType as T } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, AtBcaGaji, AtShopeePay, BCA_GAJI, BCA_OPS, loaded } from "./kit";
 
 // ACCOUNT DETAIL — the balance, last checked and the linked shops — the screen rules, a date's language, pointing a shop here. The page's stories are grouped by the part of the screen they are about

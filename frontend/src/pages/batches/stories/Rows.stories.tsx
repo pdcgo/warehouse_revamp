@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
+import { expect, screen, spyOn, waitFor } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { inventoryClient } from "../../../api/clients";
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCHES_META, loaded } from "./kit";
 
 // BATCH LIST — a row: the SKU copies, the expiry an icon under Tiba, the row lighting up, Habis red and Tersedia

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam, inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { opnameClient, rackClient } from "../../api/clients";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { OpnameSessionDetailPage } from "./index";
 import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 

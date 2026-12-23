@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DETAIL_META, SHOPEE_STORE, loaded, openProducts } from "./kit";
 
 // SUPPLIER DETAIL — the three tabs and their one underline, what is not real yet, and each tab's Export

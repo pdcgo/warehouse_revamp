@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { holdRpc } from "../../../../.storybook/holdRpc";
 import { orderShopFixScenario } from "../../../../.storybook/orderShopStub";
@@ -12,6 +12,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
 // UBAH TOKO — an order filed under the wrong shop is fixed (an-orders-shop-is-fixed-and-counted-on-the-day): on the

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { settlementImports, teams } from "../../../../.storybook/fixtures";
 import { EXTENSION_SYNC_IMPORT, settlementImportScenario } from "../../../../.storybook/settlementImportScenario";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementImportsPage } from "../index";
 
 // AN EXTENSION SYNC IN THE IMPORT LIST (the-extension-syncs-shopee-wallet-transactions, its *the record*): each sync

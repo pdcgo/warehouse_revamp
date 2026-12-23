@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { atThePhonesFoot, isABottomDrawer } from "../../../components/chrome/phoneFootStory";
 import { PHONE } from "../../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, opened, parcelAt } from "./kit";
 
 // THE PAGE'S SECTIONS (the-warehouses-parcel-page-is-in-sections) — six cards under a nav on a desktop, four tabs on a

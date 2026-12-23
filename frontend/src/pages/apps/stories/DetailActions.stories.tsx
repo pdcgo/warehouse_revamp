@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { EXTENSION_GUIDE, appScenario } from "../../../../.storybook/appScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { APPS_META, PageOfExtension, PageOfRootTool, detailLoaded, fakeFile, popup, tr, typeInto, versionOrder } from "./kit";
 
 // APLIKASI — ROOT'S WRITES FROM AN APP'S PAGE (apps-detail-prototype-is-accepted, *Root on the page*): **Unggah Versi**

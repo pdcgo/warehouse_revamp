@@ -21,10 +21,11 @@ import {
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // inventory_service's refusals — stock, racks, restocks, transfers, stock counts, custom shipments, the order's take
-// (proto/warehouse/inventory/v1/inventory_error.proto, 168 cases) — said from `serviceError.inventory.*`. A sentence
+// (proto/warehouse/inventory/v1/inventory_error.proto, 171 cases) — said from `serviceError.inventory.*`. A sentence
 // that names a product, a rack or an account reads its NAME from the case — the server fills a product's name and a
 // rack's code after the refusal (inventory_v1/refusal_names.go), and when it could not read them the sentence says
 // *the product* / *the rack*. A status is said with the label its badge shows, a time in WIB, a count's starter by
@@ -581,6 +582,12 @@ export function inventoryRefusal(err: ConnectError): string | undefined {
       return i18next.t("serviceError.inventory.stockSearchTooShort");
     case "supplierGoodsGroupUnknown":
       return i18next.t("serviceError.inventory.supplierGoodsGroupUnknown");
+    case "metricFieldUnknown":
+      return i18next.t("serviceError.inventory.metricFieldUnknown");
+    case "metricValueHidden":
+      return i18next.t("serviceError.inventory.metricValueHidden");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

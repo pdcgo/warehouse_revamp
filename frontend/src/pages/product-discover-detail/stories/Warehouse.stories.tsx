@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { warehouseStock } from "../../../../.storybook/fixtures";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { discoverHistoryCalls, productDailyCalls, productSupplierCalls } from "../../../../.storybook/productListScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   AtBeras,
   BERAS,

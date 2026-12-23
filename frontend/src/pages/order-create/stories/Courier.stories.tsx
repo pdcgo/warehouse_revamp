@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { orderDrafts } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderCreatePage } from "../index";
 
 // NO ORDER WITHOUT A COURIER (no-order-without-a-courier) — LIVE since the owner accepted its look

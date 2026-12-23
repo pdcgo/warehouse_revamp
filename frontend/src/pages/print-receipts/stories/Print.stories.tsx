@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { orders } from "../../../../.storybook/fixtures";
 import { asAdminTeam, orderLabelScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { nextFrame } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { PRINTED_KEY } from "../printedStore";
 import { AtNothingPrintable, AtReprint, PRINT_META, confirmDialog, drawn, page, printOnly } from "./kit";
 

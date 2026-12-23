@@ -191,13 +191,13 @@ func applySettlementMetricFilters(query SettlementMetricQueryIface, items []*v1.
 			v1.FilterType_FILTER_TYPE_SHOP,
 			v1.FilterType_FILTER_TYPE_USER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", SettlementMetricID, kind)
+			return san_metric.FilterUnsupported(SettlementMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -223,7 +223,7 @@ func applySettlementMetricFilters(query SettlementMetricQueryIface, items []*v1.
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", SettlementMetricID, required)
+			return san_metric.FilterRequired(SettlementMetricID, required)
 		}
 	}
 
@@ -267,7 +267,7 @@ func applySettlementMetricGroup(query SettlementMetricQueryIface, group v1.Group
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", SettlementMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(SettlementMetricID, group)
 	}
 }
 
@@ -293,7 +293,7 @@ func searchSettlementMetric(query SettlementMetricQueryIface, msg *v11.MetricSea
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applySettlementMetricGroup(query, group)
@@ -305,7 +305,7 @@ func searchSettlementMetric(query SettlementMetricQueryIface, msg *v11.MetricSea
 
 	sorted, ok := settlementMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.settlement.v1.SettlementMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(SettlementMetricID, "warehouse.settlement.v1.SettlementMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -555,13 +555,13 @@ func applySettlementTypeMetricFilters(query SettlementTypeMetricQueryIface, item
 			v1.FilterType_FILTER_TYPE_SHOP,
 			v1.FilterType_FILTER_TYPE_USER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", SettlementTypeMetricID, kind)
+			return san_metric.FilterUnsupported(SettlementTypeMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -587,7 +587,7 @@ func applySettlementTypeMetricFilters(query SettlementTypeMetricQueryIface, item
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", SettlementTypeMetricID, required)
+			return san_metric.FilterRequired(SettlementTypeMetricID, required)
 		}
 	}
 
@@ -631,7 +631,7 @@ func applySettlementTypeMetricGroup(query SettlementTypeMetricQueryIface, group 
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", SettlementTypeMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(SettlementTypeMetricID, group)
 	}
 }
 
@@ -657,7 +657,7 @@ func searchSettlementTypeMetric(query SettlementTypeMetricQueryIface, msg *v11.M
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applySettlementTypeMetricGroup(query, group)
@@ -669,7 +669,7 @@ func searchSettlementTypeMetric(query SettlementTypeMetricQueryIface, msg *v11.M
 
 	sorted, ok := settlementTypeMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.settlement.v1.SettlementTypeMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(SettlementTypeMetricID, "warehouse.settlement.v1.SettlementTypeMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -746,9 +746,28 @@ type SettlementAnalyticServiceMetrics struct {
 	Queries SettlementAnalyticServiceQueries
 }
 
+// settlementAnalyticServiceRefused is a refusal of the generated checks — san_metric's MetricRefusal — as SettlementServiceError's
+// metric_refused case: what MetricSearch and MetricData send (each-service-declares-its-refusals-as-one-error-oneof).
+func settlementAnalyticServiceRefused(refusal *v1.MetricRefusal) *v11.SettlementServiceError {
+	return &v11.SettlementServiceError{Err: &v11.SettlementServiceError_MetricRefused{MetricRefused: refusal}}
+}
+
 // MetricSearch ranks one page of keys by one field of the sorted metric — whether another page follows, never a
 // total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).
 func (h SettlementAnalyticServiceMetrics) MetricSearch(
+	ctx context.Context,
+	req *connect.Request[v11.MetricSearchRequest],
+) (*connect.Response[v11.MetricSearchResponse], error) {
+	res, err := h.metricSearch(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, settlementAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricSearch is MetricSearch before its refusal is typed.
+func (h SettlementAnalyticServiceMetrics) metricSearch(
 	ctx context.Context,
 	req *connect.Request[v11.MetricSearchRequest],
 ) (*connect.Response[v11.MetricSearchResponse], error) {
@@ -782,7 +801,7 @@ func (h SettlementAnalyticServiceMetrics) MetricSearch(
 			return nil, err
 		}
 	default:
-		return nil, san_metric.Invalidf("this service does not serve %q", id)
+		return nil, san_metric.MetricNotServed(id)
 	}
 
 	return connect.NewResponse(&v11.MetricSearchResponse{Keys: keys, HasNext: hasNext}), nil
@@ -796,11 +815,24 @@ func (h SettlementAnalyticServiceMetrics) MetricData(
 	ctx context.Context,
 	req *connect.Request[v11.MetricDataRequest],
 ) (*connect.Response[v11.MetricDataResponse], error) {
+	res, err := h.metricData(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, settlementAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricData is MetricData before its refusal is typed.
+func (h SettlementAnalyticServiceMetrics) metricData(
+	ctx context.Context,
+	req *connect.Request[v11.MetricDataRequest],
+) (*connect.Response[v11.MetricDataResponse], error) {
 	msg := req.Msg
 	ids := msg.GetMetricIds()
 
 	if len(ids) == 0 {
-		return nil, san_metric.Invalidf("no metric asked")
+		return nil, san_metric.NoMetric()
 	}
 
 	reads := make([]func(san_metric.Keys) (*v11.MetricData, error), 0, len(ids))
@@ -835,7 +867,7 @@ func (h SettlementAnalyticServiceMetrics) MetricData(
 			reads = append(reads, read)
 			asOfs = append(asOfs, query.AsOf)
 		default:
-			return nil, san_metric.Invalidf("this service does not serve %q", id)
+			return nil, san_metric.MetricNotServed(id)
 		}
 	}
 

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Download, PackageOpen, Plus, ScanBarcode, ScanLine, Upload } from "lucide-react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { HeaderActions, description } from "./HeaderActions";
 
 // A DESKTOP HEADER SHOWS AT MOST THREE ACTIONS (a-desktop-header-shows-three-actions); on a phone the same list is

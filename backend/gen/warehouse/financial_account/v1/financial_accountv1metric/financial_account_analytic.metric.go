@@ -218,13 +218,13 @@ func applyAccountChangeMetricFilters(query AccountChangeMetricQueryIface, items 
 		case v1.FilterType_FILTER_TYPE_DATE_RANGE,
 			v1.FilterType_FILTER_TYPE_ACCOUNT:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", AccountChangeMetricID, kind)
+			return san_metric.FilterUnsupported(AccountChangeMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -246,7 +246,7 @@ func applyAccountChangeMetricFilters(query AccountChangeMetricQueryIface, items 
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", AccountChangeMetricID, required)
+			return san_metric.FilterRequired(AccountChangeMetricID, required)
 		}
 	}
 
@@ -286,7 +286,7 @@ func applyAccountChangeMetricGroup(query AccountChangeMetricQueryIface, group v1
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", AccountChangeMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(AccountChangeMetricID, group)
 	}
 }
 
@@ -311,7 +311,7 @@ func searchAccountChangeMetric(query AccountChangeMetricQueryIface, msg *v11.Met
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyAccountChangeMetricGroup(query, group)
@@ -323,7 +323,7 @@ func searchAccountChangeMetric(query AccountChangeMetricQueryIface, msg *v11.Met
 
 	sorted, ok := accountChangeMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.financial_account.v1.AccountChangeMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(AccountChangeMetricID, "warehouse.financial_account.v1.AccountChangeMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -493,13 +493,13 @@ func applyAccountChangeTypeMetricFilters(query AccountChangeTypeMetricQueryIface
 		case v1.FilterType_FILTER_TYPE_DATE_RANGE,
 			v1.FilterType_FILTER_TYPE_ACCOUNT:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", AccountChangeTypeMetricID, kind)
+			return san_metric.FilterUnsupported(AccountChangeTypeMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -521,7 +521,7 @@ func applyAccountChangeTypeMetricFilters(query AccountChangeTypeMetricQueryIface
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", AccountChangeTypeMetricID, required)
+			return san_metric.FilterRequired(AccountChangeTypeMetricID, required)
 		}
 	}
 
@@ -565,7 +565,7 @@ func applyAccountChangeTypeMetricGroup(query AccountChangeTypeMetricQueryIface, 
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", AccountChangeTypeMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(AccountChangeTypeMetricID, group)
 	}
 }
 
@@ -591,7 +591,7 @@ func searchAccountChangeTypeMetric(query AccountChangeTypeMetricQueryIface, msg 
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyAccountChangeTypeMetricGroup(query, group)
@@ -603,7 +603,7 @@ func searchAccountChangeTypeMetric(query AccountChangeTypeMetricQueryIface, msg 
 
 	sorted, ok := accountChangeTypeMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.financial_account.v1.AccountChangeTypeMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(AccountChangeTypeMetricID, "warehouse.financial_account.v1.AccountChangeTypeMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -680,9 +680,28 @@ type FinancialAccountAnalyticServiceMetrics struct {
 	Queries FinancialAccountAnalyticServiceQueries
 }
 
+// financialAccountAnalyticServiceRefused is a refusal of the generated checks — san_metric's MetricRefusal — as FinancialAccountServiceError's
+// metric_refused case: what MetricSearch and MetricData send (each-service-declares-its-refusals-as-one-error-oneof).
+func financialAccountAnalyticServiceRefused(refusal *v1.MetricRefusal) *v11.FinancialAccountServiceError {
+	return &v11.FinancialAccountServiceError{Err: &v11.FinancialAccountServiceError_MetricRefused{MetricRefused: refusal}}
+}
+
 // MetricSearch ranks one page of keys by one field of the sorted metric — whether another page follows, never a
 // total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).
 func (h FinancialAccountAnalyticServiceMetrics) MetricSearch(
+	ctx context.Context,
+	req *connect.Request[v11.MetricSearchRequest],
+) (*connect.Response[v11.MetricSearchResponse], error) {
+	res, err := h.metricSearch(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, financialAccountAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricSearch is MetricSearch before its refusal is typed.
+func (h FinancialAccountAnalyticServiceMetrics) metricSearch(
 	ctx context.Context,
 	req *connect.Request[v11.MetricSearchRequest],
 ) (*connect.Response[v11.MetricSearchResponse], error) {
@@ -716,7 +735,7 @@ func (h FinancialAccountAnalyticServiceMetrics) MetricSearch(
 			return nil, err
 		}
 	default:
-		return nil, san_metric.Invalidf("this service does not serve %q", id)
+		return nil, san_metric.MetricNotServed(id)
 	}
 
 	return connect.NewResponse(&v11.MetricSearchResponse{Keys: keys, HasNext: hasNext}), nil
@@ -730,11 +749,24 @@ func (h FinancialAccountAnalyticServiceMetrics) MetricData(
 	ctx context.Context,
 	req *connect.Request[v11.MetricDataRequest],
 ) (*connect.Response[v11.MetricDataResponse], error) {
+	res, err := h.metricData(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, financialAccountAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricData is MetricData before its refusal is typed.
+func (h FinancialAccountAnalyticServiceMetrics) metricData(
+	ctx context.Context,
+	req *connect.Request[v11.MetricDataRequest],
+) (*connect.Response[v11.MetricDataResponse], error) {
 	msg := req.Msg
 	ids := msg.GetMetricIds()
 
 	if len(ids) == 0 {
-		return nil, san_metric.Invalidf("no metric asked")
+		return nil, san_metric.NoMetric()
 	}
 
 	reads := make([]func(san_metric.Keys) (*v11.MetricData, error), 0, len(ids))
@@ -769,7 +801,7 @@ func (h FinancialAccountAnalyticServiceMetrics) MetricData(
 			reads = append(reads, read)
 			asOfs = append(asOfs, query.AsOf)
 		default:
-			return nil, san_metric.Invalidf("this service does not serve %q", id)
+			return nil, san_metric.MetricNotServed(id)
 		}
 	}
 

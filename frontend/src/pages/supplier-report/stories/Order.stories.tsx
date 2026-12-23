@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_REPORT_META, loaded, order } from "./kit";
 
 // SUPPLIER REPORT — the order — by restocked value, or by broken rate above its minimum (rate-ranking-needs-50-units)

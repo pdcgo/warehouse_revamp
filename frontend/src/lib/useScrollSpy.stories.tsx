@@ -3,13 +3,14 @@ import { useRef } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Grid, Stack } from "@chakra-ui/react";
 import { FileText, History, Package, Users } from "lucide-react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { Section } from "../components/chrome/DetailSection";
 import { SectionNav } from "../components/chrome/SectionNav";
 import type { NavSection } from "../components/chrome/SectionNav";
 import { drawn } from "./drawnStory";
 import { useScrollSpy } from "./useScrollSpy";
+import { userEvent } from "./userEventStory";
 
 // A CLICK IN THE SIDE NAV KEEPS ITS LIGHT ON A SLOW COMPUTER (lib/useScrollSpy.ts, #491) — the scroll spy every detail
 // page's SectionNav reads, on a page of its own: three cards down the main column, which scrolling lights, and a side

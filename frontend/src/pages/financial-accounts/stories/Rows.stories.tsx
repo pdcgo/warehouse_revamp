@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { linkShopForStory } from "../../../../.storybook/financialAccountStub";
 import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, openMenu, rowIds } from "./kit";
 
 // ACCOUNTS — what a row shows — below zero, the unknown account, provider, linked shops, last checked, the sort, the pager. The page's stories are grouped by the part of the screen they are about

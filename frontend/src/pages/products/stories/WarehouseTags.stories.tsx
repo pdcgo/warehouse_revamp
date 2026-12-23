@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { PRODUCT_TAG, productTagScenario } from "../../../../.storybook/productTagScenario";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ProductsPage } from "../index";
 
 // PRODUCTS — A WAREHOUSE'S HELD LIST AND ITS TAGS (backlog #148, live: the-team-code-and-product-tags-prototype-is-

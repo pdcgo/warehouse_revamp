@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At502, At503, SELLING_DETAIL_META, loaded, openTab, routedAt } from "./kit";
 import { withoutDoorPhotosForStory } from "../../../../.storybook/restockStub";
 import { doorPhotoScenario } from "../../../../.storybook/doorPhotoScenario";

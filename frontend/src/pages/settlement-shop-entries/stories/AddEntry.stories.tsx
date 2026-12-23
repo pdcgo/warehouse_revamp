@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { Code } from "@connectrpc/connect";
 
@@ -18,6 +18,7 @@ import { comboboxListTakesAClick, comboboxPickSettled, layerHasTheFocus } from "
 import { layerTakesTheFocus } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementShopEntriesPage } from "../index";
 
 // TAMBAH ENTRI (a-shop-entry-is-added-by-hand, backlog #297) — Entri Toko's header button opens the order page's own form

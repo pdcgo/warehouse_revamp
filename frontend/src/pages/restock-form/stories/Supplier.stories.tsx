@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { resetRestockStub } from "../../../../.storybook/restockStub";
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { BERAS, CAHAYA, CAHAYA_STORE, EditOngoing, FORM_META, KECAP, ONGOING, TEPUNG, connectSupplier, loaded, ongoingFromOneSupplier, pickProducts } from "./kit";
 
 // RESTOCK FORM — the supplier part of the Produk card — one for all in two steps (one-supplier-for-all-in-two-steps),
@@ -105,7 +106,7 @@ export const OneSupplierForAllInTwoSteps: Story = {
     await expect(canvas.getByTestId("restock-all-supplier-help")).toBeVisible();
     await expect(after(rule, canvas.getByTestId("restock-pick-products"))).toBe(true);
     await expect(canvas.getByTestId("restock-line-0-supplier-shown")).toHaveTextContent(CAHAYA.name);
-    await expect(canvas.getByTestId("restock-line-0-supplier-follows")).toHaveTextContent("Same as all");
+    await expect(canvas.getByTestId("restock-line-0-supplier-follows")).toHaveTextContent("Default");
 
     // … and so does every product picked after.
     await pickProducts(canvas, [TEPUNG, KECAP]);

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { EVERY_KIND, WAREHOUSE_META, addByHand, groupsShown, hrefOf, openScan, scan } from "./scanKit";
 
 // PINDAI PAKET ON A PHONE (the-phones-scan-tab-shows-one-status-at-a-time) — no All: one status, the first to begin with; its

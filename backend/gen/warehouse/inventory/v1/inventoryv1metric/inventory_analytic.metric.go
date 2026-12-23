@@ -143,13 +143,13 @@ func applyInventoryLostMetricFilters(query InventoryLostMetricQueryIface, items 
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryLostMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryLostMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -177,7 +177,7 @@ func applyInventoryLostMetricFilters(query InventoryLostMetricQueryIface, items 
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryLostMetricID, required)
+			return san_metric.FilterRequired(InventoryLostMetricID, required)
 		}
 	}
 
@@ -225,7 +225,7 @@ func applyInventoryLostMetricGroup(query InventoryLostMetricQueryIface, group v1
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryLostMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryLostMetricID, group)
 	}
 }
 
@@ -252,7 +252,7 @@ func searchInventoryLostMetric(query InventoryLostMetricQueryIface, msg *v11.Met
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryLostMetricGroup(query, group)
@@ -264,7 +264,7 @@ func searchInventoryLostMetric(query InventoryLostMetricQueryIface, msg *v11.Met
 
 	sorted, ok := inventoryLostMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryLostMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryLostMetricID, "warehouse.inventory.v1.InventoryLostMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -534,13 +534,13 @@ func applyInventoryRestockMetricFilters(query InventoryRestockMetricQueryIface, 
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryRestockMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryRestockMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -568,7 +568,7 @@ func applyInventoryRestockMetricFilters(query InventoryRestockMetricQueryIface, 
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryRestockMetricID, required)
+			return san_metric.FilterRequired(InventoryRestockMetricID, required)
 		}
 	}
 
@@ -616,7 +616,7 @@ func applyInventoryRestockMetricGroup(query InventoryRestockMetricQueryIface, gr
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryRestockMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryRestockMetricID, group)
 	}
 }
 
@@ -643,7 +643,7 @@ func searchInventoryRestockMetric(query InventoryRestockMetricQueryIface, msg *v
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryRestockMetricGroup(query, group)
@@ -655,7 +655,7 @@ func searchInventoryRestockMetric(query InventoryRestockMetricQueryIface, msg *v
 
 	sorted, ok := inventoryRestockMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryRestockMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryRestockMetricID, "warehouse.inventory.v1.InventoryRestockMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -903,13 +903,13 @@ func applyInventoryTransferMetricFilters(query InventoryTransferMetricQueryIface
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryTransferMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryTransferMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -937,7 +937,7 @@ func applyInventoryTransferMetricFilters(query InventoryTransferMetricQueryIface
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryTransferMetricID, required)
+			return san_metric.FilterRequired(InventoryTransferMetricID, required)
 		}
 	}
 
@@ -985,7 +985,7 @@ func applyInventoryTransferMetricGroup(query InventoryTransferMetricQueryIface, 
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryTransferMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryTransferMetricID, group)
 	}
 }
 
@@ -1012,7 +1012,7 @@ func searchInventoryTransferMetric(query InventoryTransferMetricQueryIface, msg 
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryTransferMetricGroup(query, group)
@@ -1024,7 +1024,7 @@ func searchInventoryTransferMetric(query InventoryTransferMetricQueryIface, msg 
 
 	sorted, ok := inventoryTransferMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryTransferMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryTransferMetricID, "warehouse.inventory.v1.InventoryTransferMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -1252,13 +1252,13 @@ func applyInventoryReturnMetricFilters(query InventoryReturnMetricQueryIface, it
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryReturnMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryReturnMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -1286,7 +1286,7 @@ func applyInventoryReturnMetricFilters(query InventoryReturnMetricQueryIface, it
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryReturnMetricID, required)
+			return san_metric.FilterRequired(InventoryReturnMetricID, required)
 		}
 	}
 
@@ -1334,7 +1334,7 @@ func applyInventoryReturnMetricGroup(query InventoryReturnMetricQueryIface, grou
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryReturnMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryReturnMetricID, group)
 	}
 }
 
@@ -1361,7 +1361,7 @@ func searchInventoryReturnMetric(query InventoryReturnMetricQueryIface, msg *v11
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryReturnMetricGroup(query, group)
@@ -1373,7 +1373,7 @@ func searchInventoryReturnMetric(query InventoryReturnMetricQueryIface, msg *v11
 
 	sorted, ok := inventoryReturnMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryReturnMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryReturnMetricID, "warehouse.inventory.v1.InventoryReturnMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -1580,13 +1580,13 @@ func applyInventoryReadyMetricFilters(query InventoryReadyMetricQueryIface, item
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryReadyMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryReadyMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -1614,7 +1614,7 @@ func applyInventoryReadyMetricFilters(query InventoryReadyMetricQueryIface, item
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryReadyMetricID, required)
+			return san_metric.FilterRequired(InventoryReadyMetricID, required)
 		}
 	}
 
@@ -1662,7 +1662,7 @@ func applyInventoryReadyMetricGroup(query InventoryReadyMetricQueryIface, group 
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryReadyMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryReadyMetricID, group)
 	}
 }
 
@@ -1689,7 +1689,7 @@ func searchInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.M
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryReadyMetricGroup(query, group)
@@ -1701,7 +1701,7 @@ func searchInventoryReadyMetric(query InventoryReadyMetricQueryIface, msg *v11.M
 
 	sorted, ok := inventoryReadyMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryReadyMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryReadyMetricID, "warehouse.inventory.v1.InventoryReadyMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -1919,13 +1919,13 @@ func applyInventoryOngoingMetricFilters(query InventoryOngoingMetricQueryIface, 
 			v1.FilterType_FILTER_TYPE_PRODUCT,
 			v1.FilterType_FILTER_TYPE_SUPPLIER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
-			return san_metric.Invalidf("a filter item carries no filter")
+			return san_metric.FilterEmpty()
 		default:
-			return san_metric.Invalidf("%s does not support %s", InventoryOngoingMetricID, kind)
+			return san_metric.FilterUnsupported(InventoryOngoingMetricID, kind)
 		}
 
 		if seen[kind] {
-			return san_metric.Invalidf("%s is sent twice", kind)
+			return san_metric.FilterTwice(kind)
 		}
 
 		seen[kind] = true
@@ -1953,7 +1953,7 @@ func applyInventoryOngoingMetricFilters(query InventoryOngoingMetricQueryIface, 
 		v1.FilterType_FILTER_TYPE_DATE_RANGE,
 	} {
 		if !seen[required] {
-			return san_metric.Invalidf("%s requires %s", InventoryOngoingMetricID, required)
+			return san_metric.FilterRequired(InventoryOngoingMetricID, required)
 		}
 	}
 
@@ -2001,7 +2001,7 @@ func applyInventoryOngoingMetricGroup(query InventoryOngoingMetricQueryIface, gr
 
 		return san_metric.KeyID, nil
 	default:
-		return san_metric.KeyNone, san_metric.Invalidf("%s cannot be grouped by %s", InventoryOngoingMetricID, group)
+		return san_metric.KeyNone, san_metric.GroupUnsupported(InventoryOngoingMetricID, group)
 	}
 }
 
@@ -2028,7 +2028,7 @@ func searchInventoryOngoingMetric(query InventoryOngoingMetricQueryIface, msg *v
 
 	group := msg.GetGroupBy()
 	if group == v1.GroupType_GROUP_TYPE_SUMMARY {
-		return nil, false, san_metric.Invalidf("%s has no key — a summary is read, never searched", group)
+		return nil, false, san_metric.SummarySearched(group)
 	}
 
 	key, err := applyInventoryOngoingMetricGroup(query, group)
@@ -2040,7 +2040,7 @@ func searchInventoryOngoingMetric(query InventoryOngoingMetricQueryIface, msg *v
 
 	sorted, ok := inventoryOngoingMetricSorts[sort.GetField()]
 	if !ok {
-		return nil, false, san_metric.NotSortable("warehouse.inventory.v1.InventoryOngoingMetric", sort.GetField())
+		return nil, false, san_metric.NotSortable(InventoryOngoingMetricID, "warehouse.inventory.v1.InventoryOngoingMetric", sort.GetField())
 	}
 
 	query.Select(sorted.selects)
@@ -2123,9 +2123,28 @@ type InventoryAnalyticServiceMetrics struct {
 	Queries InventoryAnalyticServiceQueries
 }
 
+// inventoryAnalyticServiceRefused is a refusal of the generated checks — san_metric's MetricRefusal — as InventoryServiceError's
+// metric_refused case: what MetricSearch and MetricData send (each-service-declares-its-refusals-as-one-error-oneof).
+func inventoryAnalyticServiceRefused(refusal *v1.MetricRefusal) *v11.InventoryServiceError {
+	return &v11.InventoryServiceError{Err: &v11.InventoryServiceError_MetricRefused{MetricRefused: refusal}}
+}
+
 // MetricSearch ranks one page of keys by one field of the sorted metric — whether another page follows, never a
 // total (a-page-says-whether-another-follows); the key breaks every tie (the-key-breaks-every-tie).
 func (h InventoryAnalyticServiceMetrics) MetricSearch(
+	ctx context.Context,
+	req *connect.Request[v11.MetricSearchRequest],
+) (*connect.Response[v11.MetricSearchResponse], error) {
+	res, err := h.metricSearch(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, inventoryAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricSearch is MetricSearch before its refusal is typed.
+func (h InventoryAnalyticServiceMetrics) metricSearch(
 	ctx context.Context,
 	req *connect.Request[v11.MetricSearchRequest],
 ) (*connect.Response[v11.MetricSearchResponse], error) {
@@ -2199,7 +2218,7 @@ func (h InventoryAnalyticServiceMetrics) MetricSearch(
 			return nil, err
 		}
 	default:
-		return nil, san_metric.Invalidf("this service does not serve %q", id)
+		return nil, san_metric.MetricNotServed(id)
 	}
 
 	return connect.NewResponse(&v11.MetricSearchResponse{Keys: keys, HasNext: hasNext}), nil
@@ -2213,11 +2232,24 @@ func (h InventoryAnalyticServiceMetrics) MetricData(
 	ctx context.Context,
 	req *connect.Request[v11.MetricDataRequest],
 ) (*connect.Response[v11.MetricDataResponse], error) {
+	res, err := h.metricData(ctx, req)
+	if err != nil {
+		return nil, san_metric.Wrap(err, inventoryAnalyticServiceRefused)
+	}
+
+	return res, nil
+}
+
+// metricData is MetricData before its refusal is typed.
+func (h InventoryAnalyticServiceMetrics) metricData(
+	ctx context.Context,
+	req *connect.Request[v11.MetricDataRequest],
+) (*connect.Response[v11.MetricDataResponse], error) {
 	msg := req.Msg
 	ids := msg.GetMetricIds()
 
 	if len(ids) == 0 {
-		return nil, san_metric.Invalidf("no metric asked")
+		return nil, san_metric.NoMetric()
 	}
 
 	reads := make([]func(san_metric.Keys) (*v11.MetricData, error), 0, len(ids))
@@ -2304,7 +2336,7 @@ func (h InventoryAnalyticServiceMetrics) MetricData(
 			reads = append(reads, read)
 			asOfs = append(asOfs, query.AsOf)
 		default:
-			return nil, san_metric.Invalidf("this service does not serve %q", id)
+			return nil, san_metric.MetricNotServed(id)
 		}
 	}
 

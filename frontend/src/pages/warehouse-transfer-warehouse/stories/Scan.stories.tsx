@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
@@ -9,6 +9,7 @@ import { warehouseTransferClient } from "../../../api/clients";
 import { layerHasTheFocus } from "../../../components/chrome/layerStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { EVERY_KIND, WAREHOUSE_META, addByHand, groupsShown, hrefOf, openScan, scan } from "./scanKit";
 
 // PINDAI PAKET ON A DESKTOP (scanned-boxes-sort-themselves-by-status) — the third tab: scan the boxes in front of you, the

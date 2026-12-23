@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { BatchExplainer, description } from "./BatchExplainer";
 
 // WHAT A BATCH IS (a-batch-says-what-it-is) — the answer the Batch list and a batch's page carry, in a tooltip.

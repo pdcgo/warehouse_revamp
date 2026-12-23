@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIERS_META, BANYAK, SINAR, SUMBER, loaded, rowNames } from "./kit";
 
 // SUPPLIERS — the columns and what a row shows (the-suppliers-list-follows-the-screen-rules) — whose suppliers, the

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { EXTENSION_SYNC_IMPORT, settlementImportScenario } from "../../../../.storybook/settlementImportScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementImportDetailPage } from "../index";
 import { AtShopeeDone, IMPORT_DETAIL_META, TEAM, fitsTheScreen, loaded } from "./kit";
 

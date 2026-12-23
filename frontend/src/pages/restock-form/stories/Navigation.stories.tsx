@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { marker, routedPage } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockFormPage } from "../index";
 import { BERAS, FORM_META, ONGOING, loaded, ongoingFromOneSupplier } from "./kit";
 

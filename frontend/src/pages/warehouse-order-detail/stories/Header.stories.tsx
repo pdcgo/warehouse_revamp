@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { REPRINT, withReprintedOrders } from "../../../../.storybook/reprintLabelScenario";
 import { escapeFrom } from "../../../components/chrome/layerStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { At103, AtElsewhere, FromTheList, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — the heading: the title that sticks, the shop and the seller (in Info now), the way back, an

@@ -2,10 +2,11 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
-import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, spyOn, waitFor, within } from "storybook/test";
 
 import { categories } from "../../../.storybook/fixtures";
 import { categoryClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { useSaveCategory } from "../../pages/categories/queries";
 import { CategorySelect, description } from "./CategorySelect";
 

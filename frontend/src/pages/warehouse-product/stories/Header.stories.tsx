@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { productsForStory } from "../../../../.storybook/productStub";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, loaded, routedAt, settled, tr } from "./kit";
 
 // THE HEADER — the title row (the selling product page's ProductTitleRow: back · the NAME · its code to copy under it ·

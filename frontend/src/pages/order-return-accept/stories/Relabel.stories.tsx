@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { returnAcceptScenario } from "../../../../.storybook/sessionScenario";
 import { clearSettings } from "../../../features/labels/settings";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   A_01_1,
   A_01_2,

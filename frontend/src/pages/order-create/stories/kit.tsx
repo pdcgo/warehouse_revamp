@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { Text } from "@chakra-ui/react";
 import { RouterProvider, createMemoryRouter, useParams } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
@@ -11,6 +11,7 @@ import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
 import { orderKeyScenario } from "../../../../.storybook/sessionScenario";
 import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { todayWibDateInput } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderCreatePage } from "../index";
 
 // WHAT EVERY ORDER-CREATE STORY FILE SHARES — the page's stories are split by the part of the screen they are about

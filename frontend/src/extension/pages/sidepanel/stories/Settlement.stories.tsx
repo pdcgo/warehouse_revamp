@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../../.storybook/heldClock";
 import i18n from "../../../../i18n/config";
 import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../../lib/datetime";
+import { userEvent } from "../../../../lib/userEventStory";
 import type { WalletTransaction } from "../../../shopee/settlement";
 import type { ShopeeWalletPageAnswer, ShopeeWalletPageRun } from "../../../shopee/settlementReader";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";

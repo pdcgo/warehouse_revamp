@@ -179,6 +179,8 @@ test.describe("an edit's trail row says what changed", () => {
 
     await page.getByTestId("restock-qty-0").fill("12");
     await page.getByTestId("restock-total-price-0").fill("120000");
+    // a-line-shows-its-total-and-a-note-on-request: a line's note box is not there from the start — its text button opens it
+    await page.getByTestId("restock-line-0-note-open").click();
     await page.getByTestId("restock-line-0-note").fill(LINE_NOTE);
     await page.getByTestId("restock-total-price-1").fill("25000");
 

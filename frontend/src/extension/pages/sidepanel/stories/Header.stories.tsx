@@ -3,10 +3,11 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import type { Transport } from "@connectrpc/connect";
 import { Box } from "@chakra-ui/react";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../../.storybook/holdRpc";
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import { extensionPlatform } from "../../../platform";
 import type { BackgroundTabs } from "../../../platform";
 import { servedRoutes } from "../../../services/routes";

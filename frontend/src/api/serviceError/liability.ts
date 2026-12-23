@@ -3,6 +3,7 @@ import i18next from "i18next";
 
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { LiabilityServiceErrorSchema } from "../../gen/warehouse/liability/v1/liability_error_pb";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // liability_service's refusals (proto/warehouse/liability/v1/liability_error.proto) — LiabilityService,
@@ -56,6 +57,10 @@ export function liabilityRefusal(err: ConnectError): string | undefined {
         count: e.value.maxBuckets,
         context: grainUnit(e.value.group),
       });
+    case "metricGroupUnread":
+      return i18next.t("serviceError.liability.metricGroupUnread");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

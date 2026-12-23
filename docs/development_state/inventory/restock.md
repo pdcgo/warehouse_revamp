@@ -1,5 +1,17 @@
 # Development state — inventory / restock
 
+✅ **2026-12-22: the restock form and Kirim Ulang reworked** — screens only, no backend. The product popup (shared
+`ProductPickerShell`): a search icon, every page numbered when the read gives a total, *Ongoing*, *Tambahkan n*, *Lihat n
+Dipilih* opening the ticked ones; the own pickers draw no team badge. The supplier popup (`SupplierChannelPicker`): chip
+tabs, ‹ › only, store identities, *Gunakan Supplier*, two steps on a phone. The Produk card: its supplier the *Default*, a
+line's note behind a text button. The resi is `FileDropField` (size and kind refused on the field); the account picker a
+search select. On a phone every picker is a drawer (`SelectSheet`, `DialogSheet`) and Buat Restok sits at the foot.
+Kirim Ulang takes the form's shape with one *Supplier Utama* held to the restock's suppliers — its store is not saved
+(the `store` mark, `dropped`), a question for the backend. Records:
+[restock_decision.md](../../technical/frontend/restock_decision.md#the-product-popup-adds-a-count-and-shows-what-is-picked) and
+[context_decision.md](../../technical/frontend/context_decision.md#a-phones-pickers-are-drawers). A FinancialAccountSelect is
+picked in a story through `components/pickers/financialAccountStory.ts`.
+
 ✅ **2026-12-21: the selling team's restock list, page and reshipping form reworked** — screens only, no backend. The
 list: the number first, the warehouse a `TeamPill`, Tag and the two people behind Filter, the statistics' count then
 badges; on a phone the warehouse's card (`SellingRestockPhoneBlock`), a tap opening and a hold opening the acts as a

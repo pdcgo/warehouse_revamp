@@ -2,10 +2,11 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, Stack } from "@chakra-ui/react";
-import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { regionTree, regions } from "../../../.storybook/fixtures";
 import { regionClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { AddressPicker, type AddressValue, description, emptyAddress } from "./AddressPicker";
 
 const filled: AddressValue = {

@@ -1,6 +1,8 @@
 package liability_v1
 
 import (
+	"fmt"
+
 	"connectrpc.com/connect"
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
@@ -163,4 +165,12 @@ func groupOf(grain san_period.Grain) analytic_basev1.GroupType {
 	}
 
 	return analytic_basev1.GroupType_GROUP_TYPE_DAILY
+}
+
+// metricGroupUnread is a group the metric's query does not read — the generated check let it through (the metric lists
+// it), and no table holds such a key. InvalidArgument, its sentence as before.
+func metricGroupUnread(group analytic_basev1.GroupType) error {
+	return refuse(connect.CodeInvalidArgument, fmt.Errorf("%s is not a group this service reads", group), &liabilityv1.LiabilityServiceError{
+		Err: &liabilityv1.LiabilityServiceError_MetricGroupUnread{MetricGroupUnread: &liabilityv1.MetricGroupUnreadError{}},
+	})
 }

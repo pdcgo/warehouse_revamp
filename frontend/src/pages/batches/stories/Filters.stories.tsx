@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { batchListScenario } from "../../../../.storybook/batchStub";
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { inventoryClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { BATCHES_META, loaded } from "./kit";
 
 // BATCH LIST — the filter strip: the search filling it and Reset at its end, the search, expiring soon, whose goods, and

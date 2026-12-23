@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { archiveAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { BERAS, CAHAYA, CAHAYA_STORE, type Canvas, EditOngoing, FORM_META, connectSupplier, loaded, pickProducts } from "./kit";
 
 // RESTOCK FORM — the money column — the checks in the form's order, the one line over Buat Restok, the totals, the

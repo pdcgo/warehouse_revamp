@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { SHOP_DETAIL_META, loaded } from "./kit";
 
 // SHOP DETAIL — the section nav (the-shop-page-has-the-order-pages-section-nav): the order page's left column beside the

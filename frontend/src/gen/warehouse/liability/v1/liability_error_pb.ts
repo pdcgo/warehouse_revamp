@@ -6,13 +6,15 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { GroupType } from "../../analytic_base/v1/analytic_pb";
 import { file_warehouse_analytic_base_v1_analytic } from "../../analytic_base/v1/analytic_pb";
+import type { MetricRefusal } from "../../analytic_base/v1/metric_refusal_pb";
+import { file_warehouse_analytic_base_v1_metric_refusal } from "../../analytic_base/v1/metric_refusal_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file warehouse/liability/v1/liability_error.proto.
  */
 export const file_warehouse_liability_v1_liability_error: GenFile = /*@__PURE__*/
-  fileDesc("Cix3YXJlaG91c2UvbGlhYmlsaXR5L3YxL2xpYWJpbGl0eV9lcnJvci5wcm90bxIWd2FyZWhvdXNlLmxpYWJpbGl0eS52MSKJCgoVTGlhYmlsaXR5U2VydmljZUVycm9yEjoKCXNhbWVfdGVhbRgBIAEoCzIlLndhcmVob3VzZS5saWFiaWxpdHkudjEuU2FtZVRlYW1FcnJvckgAEksKEmFjY291bnRfbm90X3VzYWJsZRgCIAEoCzItLndhcmVob3VzZS5saWFiaWxpdHkudjEuQWNjb3VudE5vdFVzYWJsZUVycm9ySAASTwoUcGF5bWVudF9ub3RfcG9zaXRpdmUYAyABKAsyLy53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RQb3NpdGl2ZUVycm9ySAASQwoObm90aGluZ190b19wYXkYBCABKAsyKS53YXJlaG91c2UubGlhYmlsaXR5LnYxLk5vdGhpbmdUb1BheUVycm9ySAASQAoMbm90aGluZ19vd2VkGAUgASgLMigud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5Ob3RoaW5nT3dlZEVycm9ySAASSQoRcGF5bWVudF9ub3RfZm91bmQYBiABKAsyLC53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RGb3VuZEVycm9ySAASVQoXcGF5bWVudF9ub3RfY29uZmlybWFibGUYByABKAsyMi53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RDb25maXJtYWJsZUVycm9ySAASUwoWcGF5bWVudF9ub3RfcmVqZWN0YWJsZRgIIAEoCzIxLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGF5bWVudE5vdFJlamVjdGFibGVFcnJvckgAElUKF3BheW1lbnRfbm90X2NhbmNlbGxhYmxlGAkgASgLMjIud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5QYXltZW50Tm90Q2FuY2VsbGFibGVFcnJvckgAElMKFnBheW1lbnRfYWxyZWFkeV9wb3N0ZWQYCiABKAsyMS53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnRBbHJlYWR5UG9zdGVkRXJyb3JIABJBCg1saXN0X2JhZF9kYXRlGAsgASgLMigud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5MaXN0QmFkRGF0ZUVycm9ySAASTwoUbGlzdF9wZXJpb2RfaW52ZXJ0ZWQYDCABKAsyLy53YXJlaG91c2UubGlhYmlsaXR5LnYxLkxpc3RQZXJpb2RJbnZlcnRlZEVycm9ySAASOAoIYmFkX2RhdGUYDSABKAsyJC53YXJlaG91c2UubGlhYmlsaXR5LnYxLkJhZERhdGVFcnJvckgAEkYKD3BlcmlvZF9yZXF1aXJlZBgOIAEoCzIrLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kUmVxdWlyZWRFcnJvckgAEkYKD3BlcmlvZF9pbnZlcnRlZBgPIAEoCzIrLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kSW52ZXJ0ZWRFcnJvckgAEkAKDHBlcmlvZF9ncmFpbhgQIAEoCzIoLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kR3JhaW5FcnJvckgAEkUKD3BlcmlvZF90b29fbG9uZxgRIAEoCzIqLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kVG9vTG9uZ0Vycm9ySABCBQoDZXJyIg8KDVNhbWVUZWFtRXJyb3IiKwoVQWNjb3VudE5vdFVzYWJsZUVycm9yEhIKCmFjY291bnRfaWQYASABKAQiGQoXUGF5bWVudE5vdFBvc2l0aXZlRXJyb3IiLQoRTm90aGluZ1RvUGF5RXJyb3ISGAoQY3JlZGl0b3JfdGVhbV9pZBgBIAEoBCIqChBOb3RoaW5nT3dlZEVycm9yEhYKDmRlYnRvcl90ZWFtX2lkGAEgASgEIhYKFFBheW1lbnROb3RGb3VuZEVycm9yIhwKGlBheW1lbnROb3RDb25maXJtYWJsZUVycm9yIhsKGVBheW1lbnROb3RSZWplY3RhYmxlRXJyb3IiHAoaUGF5bWVudE5vdENhbmNlbGxhYmxlRXJyb3IiGwoZUGF5bWVudEFscmVhZHlQb3N0ZWRFcnJvciISChBMaXN0QmFkRGF0ZUVycm9yIhkKF0xpc3RQZXJpb2RJbnZlcnRlZEVycm9yIg4KDEJhZERhdGVFcnJvciIVChNQZXJpb2RSZXF1aXJlZEVycm9yIhUKE1BlcmlvZEludmVydGVkRXJyb3IiSAoQUGVyaW9kR3JhaW5FcnJvchI0CgVncm91cBgBIAEoDjIlLndhcmVob3VzZS5hbmFseXRpY19iYXNlLnYxLkdyb3VwVHlwZSJfChJQZXJpb2RUb29Mb25nRXJyb3ISNAoFZ3JvdXAYASABKA4yJS53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5Hcm91cFR5cGUSEwoLbWF4X2J1Y2tldHMYAiABKA1CUlpQZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9saWFiaWxpdHkvdjE7bGlhYmlsaXR5djFiBnByb3RvMw", [file_warehouse_analytic_base_v1_analytic]);
+  fileDesc("Cix3YXJlaG91c2UvbGlhYmlsaXR5L3YxL2xpYWJpbGl0eV9lcnJvci5wcm90bxIWd2FyZWhvdXNlLmxpYWJpbGl0eS52MSKdCwoVTGlhYmlsaXR5U2VydmljZUVycm9yEjoKCXNhbWVfdGVhbRgBIAEoCzIlLndhcmVob3VzZS5saWFiaWxpdHkudjEuU2FtZVRlYW1FcnJvckgAEksKEmFjY291bnRfbm90X3VzYWJsZRgCIAEoCzItLndhcmVob3VzZS5saWFiaWxpdHkudjEuQWNjb3VudE5vdFVzYWJsZUVycm9ySAASTwoUcGF5bWVudF9ub3RfcG9zaXRpdmUYAyABKAsyLy53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RQb3NpdGl2ZUVycm9ySAASQwoObm90aGluZ190b19wYXkYBCABKAsyKS53YXJlaG91c2UubGlhYmlsaXR5LnYxLk5vdGhpbmdUb1BheUVycm9ySAASQAoMbm90aGluZ19vd2VkGAUgASgLMigud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5Ob3RoaW5nT3dlZEVycm9ySAASSQoRcGF5bWVudF9ub3RfZm91bmQYBiABKAsyLC53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RGb3VuZEVycm9ySAASVQoXcGF5bWVudF9ub3RfY29uZmlybWFibGUYByABKAsyMi53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnROb3RDb25maXJtYWJsZUVycm9ySAASUwoWcGF5bWVudF9ub3RfcmVqZWN0YWJsZRgIIAEoCzIxLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGF5bWVudE5vdFJlamVjdGFibGVFcnJvckgAElUKF3BheW1lbnRfbm90X2NhbmNlbGxhYmxlGAkgASgLMjIud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5QYXltZW50Tm90Q2FuY2VsbGFibGVFcnJvckgAElMKFnBheW1lbnRfYWxyZWFkeV9wb3N0ZWQYCiABKAsyMS53YXJlaG91c2UubGlhYmlsaXR5LnYxLlBheW1lbnRBbHJlYWR5UG9zdGVkRXJyb3JIABJBCg1saXN0X2JhZF9kYXRlGAsgASgLMigud2FyZWhvdXNlLmxpYWJpbGl0eS52MS5MaXN0QmFkRGF0ZUVycm9ySAASTwoUbGlzdF9wZXJpb2RfaW52ZXJ0ZWQYDCABKAsyLy53YXJlaG91c2UubGlhYmlsaXR5LnYxLkxpc3RQZXJpb2RJbnZlcnRlZEVycm9ySAASOAoIYmFkX2RhdGUYDSABKAsyJC53YXJlaG91c2UubGlhYmlsaXR5LnYxLkJhZERhdGVFcnJvckgAEkYKD3BlcmlvZF9yZXF1aXJlZBgOIAEoCzIrLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kUmVxdWlyZWRFcnJvckgAEkYKD3BlcmlvZF9pbnZlcnRlZBgPIAEoCzIrLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kSW52ZXJ0ZWRFcnJvckgAEkAKDHBlcmlvZF9ncmFpbhgQIAEoCzIoLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kR3JhaW5FcnJvckgAEkUKD3BlcmlvZF90b29fbG9uZxgRIAEoCzIqLndhcmVob3VzZS5saWFiaWxpdHkudjEuUGVyaW9kVG9vTG9uZ0Vycm9ySAASTQoTbWV0cmljX2dyb3VwX3VucmVhZBgSIAEoCzIuLndhcmVob3VzZS5saWFiaWxpdHkudjEuTWV0cmljR3JvdXBVbnJlYWRFcnJvckgAEkMKDm1ldHJpY19yZWZ1c2VkGBMgASgLMikud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuTWV0cmljUmVmdXNhbEgAQgUKA2VyciIPCg1TYW1lVGVhbUVycm9yIisKFUFjY291bnROb3RVc2FibGVFcnJvchISCgphY2NvdW50X2lkGAEgASgEIhkKF1BheW1lbnROb3RQb3NpdGl2ZUVycm9yIi0KEU5vdGhpbmdUb1BheUVycm9yEhgKEGNyZWRpdG9yX3RlYW1faWQYASABKAQiKgoQTm90aGluZ093ZWRFcnJvchIWCg5kZWJ0b3JfdGVhbV9pZBgBIAEoBCIWChRQYXltZW50Tm90Rm91bmRFcnJvciIcChpQYXltZW50Tm90Q29uZmlybWFibGVFcnJvciIbChlQYXltZW50Tm90UmVqZWN0YWJsZUVycm9yIhwKGlBheW1lbnROb3RDYW5jZWxsYWJsZUVycm9yIhsKGVBheW1lbnRBbHJlYWR5UG9zdGVkRXJyb3IiEgoQTGlzdEJhZERhdGVFcnJvciIZChdMaXN0UGVyaW9kSW52ZXJ0ZWRFcnJvciIOCgxCYWREYXRlRXJyb3IiFQoTUGVyaW9kUmVxdWlyZWRFcnJvciIVChNQZXJpb2RJbnZlcnRlZEVycm9yIkgKEFBlcmlvZEdyYWluRXJyb3ISNAoFZ3JvdXAYASABKA4yJS53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5Hcm91cFR5cGUiXwoSUGVyaW9kVG9vTG9uZ0Vycm9yEjQKBWdyb3VwGAEgASgOMiUud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuR3JvdXBUeXBlEhMKC21heF9idWNrZXRzGAIgASgNIhgKFk1ldHJpY0dyb3VwVW5yZWFkRXJyb3JCUlpQZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9saWFiaWxpdHkvdjE7bGlhYmlsaXR5djFiBnByb3RvMw", [file_warehouse_analytic_base_v1_analytic, file_warehouse_analytic_base_v1_metric_refusal]);
 
 /**
  * HOW liability_service REFUSES (each-service-declares-its-refusals-as-one-error-oneof,
@@ -24,9 +26,10 @@ export const file_warehouse_liability_v1_liability_error: GenFile = /*@__PURE__*
  * (frontend/src/api/serviceError/liability.ts); the error's own message stays the English sentence, for logs and for a
  * reader that does not know the case. A case carries the facts its sentence uses.
  *
- * ⛔ Not typed here: the Hutang & Piutang METRICS' request-shape refusals (LiabilityAnalyticService) — they are written
- * by the generated metric code (san_metric.Invalidf), not by this service, and stay the server's text until the metric
- * generator types them.
+ * The Hutang & Piutang METRICS' request checks (LiabilityAnalyticService's MetricSearch / MetricData) are GENERATED
+ * (liabilityv1metric, through san_metric) and keep san_metric's errors: each is the one case `metric_refused`,
+ * carrying warehouse.analytic_base.v1.MetricRefusal (metric_refusal.proto). A group the metrics' query does not read is
+ * this service's own `metric_group_unread`.
  *
  * @generated from message warehouse.liability.v1.LiabilityServiceError
  */
@@ -145,6 +148,20 @@ export type LiabilityServiceError = Message<"warehouse.liability.v1.LiabilitySer
      */
     value: PeriodTooLongError;
     case: "periodTooLong";
+  } | {
+    /**
+     * ── the metric reads (LiabilityAnalyticService): a group the query does not read, the generated checks ──
+     *
+     * @generated from field: warehouse.liability.v1.MetricGroupUnreadError metric_group_unread = 18;
+     */
+    value: MetricGroupUnreadError;
+    case: "metricGroupUnread";
+  } | {
+    /**
+     * @generated from field: warehouse.analytic_base.v1.MetricRefusal metric_refused = 19;
+     */
+    value: MetricRefusal;
+    case: "metricRefused";
   } | { case: undefined; value?: undefined };
 };
 
@@ -450,4 +467,20 @@ export type PeriodTooLongError = Message<"warehouse.liability.v1.PeriodTooLongEr
  */
 export const PeriodTooLongErrorSchema: GenMessage<PeriodTooLongError> = /*@__PURE__*/
   messageDesc(file_warehouse_liability_v1_liability_error, 17);
+
+/**
+ * InvalidArgument — a metric's query asked for a group this service does not read (the generated check let it
+ * through: the metric lists it, the tables hold no such key).
+ *
+ * @generated from message warehouse.liability.v1.MetricGroupUnreadError
+ */
+export type MetricGroupUnreadError = Message<"warehouse.liability.v1.MetricGroupUnreadError"> & {
+};
+
+/**
+ * Describes the message warehouse.liability.v1.MetricGroupUnreadError.
+ * Use `create(MetricGroupUnreadErrorSchema)` to create a new message.
+ */
+export const MetricGroupUnreadErrorSchema: GenMessage<MetricGroupUnreadError> = /*@__PURE__*/
+  messageDesc(file_warehouse_liability_v1_liability_error, 18);
 

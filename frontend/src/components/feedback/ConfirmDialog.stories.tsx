@@ -3,8 +3,9 @@ import type { ComponentProps } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Input, RadioGroup, Stack, Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { layerHasTheFocus } from "../chrome/layerStory";
 import { ConfirmDialog } from "./ConfirmDialog";
 

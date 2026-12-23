@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
+import { userEvent } from "../../lib/userEventStory";
 import { LIST_META, LIVE, NEW_HERE, rowOf } from "./stories/kit";
 
 // THE WAREHOUSE'S ORDER LIST — /warehouse-orders, the old system's columns

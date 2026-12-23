@@ -74,6 +74,14 @@ export function transferLogByForStory(id: bigint, logId: bigint, userId: bigint,
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
+/** For a story: the courier's charge B entered at transfer `id`'s accept, and its note — 0 and "" for none. */
+export function transferCourierChargeForStory(id: bigint, charge: number, note: string) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no transfer ${id} in the stub`);
+  row.warehouseAdditionalCost = charge;
+  row.warehouseAdditionalCostNote = note;
+}
+
 /** For a story: transfer `id` already Selesai Diproses — waiting to ship. */
 export function transferProcessedForStory(id: bigint) {
   const row = rows.find((r) => r.id === id);

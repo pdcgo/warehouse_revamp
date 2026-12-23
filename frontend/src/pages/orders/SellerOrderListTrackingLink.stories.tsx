@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { orders } from "../../../.storybook/fixtures";
 import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/restockTagKit";
 import { channelTrackingUrls, trackingLinksForStory } from "../../../.storybook/trackingLinkStub";
 import { loadShippingCatalogue } from "../../features/shipping/catalogue";
+import { userEvent } from "../../lib/userEventStory";
 import { OrdersPage } from "./index";
 
 // THE SELLER'S ORDER LIST — THE RESI CELL LINKS TO THE COURIER'S PAGE (the-tracking-link-prototype-is-accepted, the

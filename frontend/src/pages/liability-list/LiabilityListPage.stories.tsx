@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { liabilityListCalls } from "../../../.storybook/liabilityScenario";
 import { liabilityPositions, teams } from "../../../.storybook/fixtures";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { LiabilityListPage } from "./index";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 import { liabilityClient } from "../../api/clients";

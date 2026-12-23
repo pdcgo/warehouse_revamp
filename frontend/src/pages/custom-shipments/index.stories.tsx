@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../.storybook/heldClock";
 import { customShipmentListTerms, customShipmentScenario } from "../../../.storybook/customShipmentScenario";
@@ -9,6 +9,7 @@ import { PHONE, SELLING_META, sellingAt } from "../../features/customShipment/st
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
+import { userEvent } from "../../lib/userEventStory";
 
 // KIRIM PAKET — the selling team's list of its custom shipments (docs/business/custom_shipments/context_decision.md,
 // the-custom-shipments-prototype-is-accepted), live: CustomShipmentList through the stub transport

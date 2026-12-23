@@ -1,4 +1,4 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -6,6 +6,7 @@ import { restockFixture } from "../../../../.storybook/restockFixtures";
 import { resetRestockStub } from "../../../../.storybook/restockStub";
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockFormPage } from "../index";
 
 // WHAT EVERY RESTOCK-FORM STORY FILE SHARES — the page's stories are split by the part of the screen they

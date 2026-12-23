@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Flex } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import {
@@ -17,6 +17,7 @@ import { typedExpenses } from "../../../features/expense/expenseTypesStoryKit";
 import { typeByKey } from "../../../features/expense/expenseTypes";
 import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Sidebar } from "../../../layouts/desktop/Sidebar";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../index";
 
 // BIAYA'S STORY KIT (the-expenses-list-takes-the-list-shape, live) — the routes, the book and the checks the page's

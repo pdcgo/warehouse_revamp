@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { rackHistoryByForStory, rackSampleForStory } from "../../../../.storybook/rackStub";
 import { rackClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { RACK_DETAIL_META, loaded, openMove, openSample, pickRack, type } from "./kit";
 
 // RACK DETAIL — Riwayat, one ledger with two lenses: every movement, or Penempatan — what decided goods live here. Who

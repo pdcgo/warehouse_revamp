@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { shipmentChannelClient } from "../../api/clients";
+import { userEvent } from "../../lib/userEventStory";
 import { ShipmentChannelSelect, description } from "./ShipmentChannelSelect";
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "./pickerDialogStory";
 

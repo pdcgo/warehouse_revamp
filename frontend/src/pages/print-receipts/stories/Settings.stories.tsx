@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { bulkPickScenario } from "../../../../.storybook/bulkPickScenario";
 import { typeNumber } from "../../../components/inputs/numberInputStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { LEGACY_UNBOXING_KEY, RESI_SETTINGS_KEY } from "../settings";
 import { AtTwoPages, FOUR, PRINT_META, drawn, page, shown } from "./kit";
 

@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { CREATABLE_TEAM_TYPES, TeamTypeSelect, description, teamTypeLabel } from "./TeamTypeSelect";
 
 const meta = {

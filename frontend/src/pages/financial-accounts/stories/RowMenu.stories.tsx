@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, UNKNOWN, loaded } from "./kit";
 
 // ACCOUNTS — the row's actions on the shared row menu (#216): the every-screen rule

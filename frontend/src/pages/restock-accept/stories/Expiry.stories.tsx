@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
 import { menuHearsOutside } from "../../../components/chrome/rowMenuStory";
 import { dateInputToUnix, formatUnixDate } from "../../../lib/datetime";
 import { addDays, jakartaToday } from "../../../lib/jakartaDay";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   A_01_1,
   A_01_2,

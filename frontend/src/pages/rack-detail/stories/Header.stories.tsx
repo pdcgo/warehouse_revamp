@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { FromTheList, RACK_DETAIL_META, loaded } from "./kit";
 
 // RACK DETAIL — the title row: back to where the page was opened, and the same row in small once it scrolls away.

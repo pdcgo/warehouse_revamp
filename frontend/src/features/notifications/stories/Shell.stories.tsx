@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { notificationScenario } from "../../../../.storybook/notificationStub";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -11,6 +11,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING, pickBrowser, seedMany, seedSelling, shellAt } from "./kit";
 
 // NOTIFIKASI IN THE SHELL (backlog #353, notifications-open-from-a-menu-item-and-their-page): a menu item and a page — no

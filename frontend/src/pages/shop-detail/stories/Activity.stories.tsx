@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { addShopForStory, closeShopForStory } from "../../../../.storybook/shopS
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 
 // SHOP DETAIL — Aktivitas Toko (the-shop-page-has-the-order-pages-section-nav): under Akun Toko, a row per page that

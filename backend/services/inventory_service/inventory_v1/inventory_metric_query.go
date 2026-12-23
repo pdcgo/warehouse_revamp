@@ -349,12 +349,11 @@ func (q *stockQuery) answered() ([]protoreflect.FieldDescriptor, error) {
 	for _, name := range q.selected {
 		fd := q.metric.desc.Fields().ByName(name)
 		if fd == nil {
-			return nil, san_metric.Invalidf("%s has no field %s", q.metric.desc.FullName(), name)
+			return nil, metricFieldUnknown(q.metric.desc.FullName(), name)
 		}
 
 		if !q.metric.shows(q.reader, name) {
-			return nil, san_metric.Invalidf("a warehouse reads %s without the goods' value — %s cannot be sorted by",
-				san_metric.OptionOf(q.metric.desc).GetMetricId(), name)
+			return nil, metricValueHidden(san_metric.OptionOf(q.metric.desc).GetMetricId(), name)
 		}
 
 		fields = append(fields, fd)

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { warehouseTransferClient } from "../../../api/clients";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { WAREHOUSE_META, loaded, warehouseAt } from "./kit";
 
 // TRANSFER WAREHOUSE — the direction tabs, the status tabs, the filters in the URL, the empty hint and the growing pager, on a

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { escapeFrom } from "../chrome/layerStory";
 import { ImagePreview, type PreviewTarget, description } from "./ImagePreview";
 

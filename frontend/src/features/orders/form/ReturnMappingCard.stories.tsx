@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { returnMapOf, seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ReturnMappingCard } from "./ReturnMappingCard";
 import type { CrossLine, MappedProduct } from "./ReturnMappingCard";
 

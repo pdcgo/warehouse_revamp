@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import i18n from "../../../i18n/config";
 import { LiabilityPaymentSide, LiabilityPaymentStatus } from "../../../gen/warehouse/liability/v1/liability_pb";
 import { statusOfTab, type PaymentStatusTab } from "../../../features/liability/paymentStatusTabs";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   PAGE_META,
   asGudangPusatOwner,

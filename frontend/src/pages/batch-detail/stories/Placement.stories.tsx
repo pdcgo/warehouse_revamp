@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At5032, BATCH_DETAIL_META, loaded } from "./kit";
 
 // BATCH DETAIL — Penempatan: the racks the batch was put on, named, each with its last count as a badge.

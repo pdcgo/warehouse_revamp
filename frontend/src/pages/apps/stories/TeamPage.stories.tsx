@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { appScenario, appSeed, withApps } from "../../../../.storybook/appScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   APPS_META,
   PHONE,

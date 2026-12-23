@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import type { ElementType } from "react";
-import { Combobox, Icon, Portal, Spinner, useListCollection } from "@chakra-ui/react";
+import { Combobox, HStack, Icon, Portal, Span, Spinner, useListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { useShipmentChannelOptions } from "../../features/shipment/queries";
+import { BrandLogo } from "../badges/BrandLogo";
 import { ShipmentChannelBadge } from "../badges/ShipmentChannelBadge";
+import { useIsMobile } from "../../layouts/shell";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
+import { SelectSheet } from "./SelectSheet";
 
 export interface ShipmentChannelSelectProps {
   /** Selected channel ID — what orders.shipment_channel_id stores. 0n / undefined = none. */
@@ -16,7 +19,16 @@ export interface ShipmentChannelSelectProps {
   disabled?: boolean;
   /** A small icon at the field's start, for a FILTER on a strip (a-strip-filter-carries-its-icon). Nothing by default. */
   icon?: ElementType;
+  /**
+   * Given, a PHONE gets a drawer from the bottom under this title instead of the dropdown (SelectSheet — owner,
+   * 2026-12-22, on the restock form). Omitted, a phone keeps the dropdown.
+   */
+  sheetTitle?: string;
 }
+
+// A courier matches its name or its code — the dropdown and the drawer alike.
+const channelMatches = (channel: ShipmentChannel, needle: string) =>
+  channel.name.toLowerCase().includes(needle) || channel.code.toLowerCase().includes(needle);
 
 // ShipmentChannelSelect picks a courier for an order or a draft.
 //
@@ -30,8 +42,9 @@ export interface ShipmentChannelSelectProps {
 export const description =
   "Searchable courier picker over live shipment channels — matches name or code, renders each option as its ShipmentChannelBadge (the courier's logo and name), emits the channel id, and can be cleared back to none.";
 
-export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, icon }: ShipmentChannelSelectProps) {
+export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, icon, sheetTitle }: ShipmentChannelSelectProps) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const query = useShipmentChannelOptions();
   const channels = query.data ?? [];
   const loading = query.isPending;
@@ -43,8 +56,7 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, 
     itemToValue: (channel) => channel.id.toString(),
     filter: (_itemText, filterText, channel) => {
       const q = filterText.trim().toLowerCase();
-      if (!q) return true;
-      return channel.name.toLowerCase().includes(q) || channel.code.toLowerCase().includes(q);
+      return !q || channelMatches(channel, q);
     },
   });
 
@@ -58,6 +70,37 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, 
     // `channels` is a fresh [] while pending; key on the data identity instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [set, query.data]);
+
+  if (phone && sheetTitle !== undefined) {
+    return (
+      <SelectSheet<ShipmentChannel>
+        title={sheetTitle}
+        items={query.data}
+        valueOf={(channel) => channel.id.toString()}
+        matches={channelMatches}
+        renderOption={(channel) => <ShipmentChannelBadge channelId={channel.id} channel={channel} size="md" />}
+        // The field's face: the logo and the name, plain — a field stays a field.
+        renderValue={(channel) => (
+          <HStack gap="2" minW="0">
+            <BrandLogo courier={channel.code} />
+            <Span lineClamp={1}>{channel.name}</Span>
+          </HStack>
+        )}
+        value={value && value > 0n ? value.toString() : null}
+        onPick={(channel) => onChange?.(channel.id)}
+        onClear={() => onChange?.(0n)}
+        placeholder={error ? t("shipmentChannels.select.unavailable") : (placeholder ?? t("shipmentChannels.select.placeholder"))}
+        searchPlaceholder={t("shipmentChannels.select.search")}
+        emptyText={t("shipmentChannels.select.empty")}
+        noMatchText={t("shipmentChannels.select.empty")}
+        errorText={error ? t("shipmentChannels.select.unavailable") : undefined}
+        disabled={disabled}
+        icon={icon}
+        testId="shipment-channel-select"
+        optionTestId={(channel) => `shipment-channel-option-${channel.code}`}
+      />
+    );
+  }
 
   return (
     <Combobox.Root
@@ -127,7 +170,7 @@ export function ShipmentChannelSelect({ value, onChange, placeholder, disabled, 
                     {/* The BADGE, not the bare name — the courier looks the same here as on the order
                         it ends up on. The row is passed along, so the badge needs no second lookup and
                         keeps its treatment for a channel that has since been deleted. */}
-                    <ShipmentChannelBadge channelId={channel.id} channel={channel} />
+                    <ShipmentChannelBadge channelId={channel.id} channel={channel} size="md" />
                     <Combobox.ItemIndicator />
                   </Combobox.Item>
                 ))}

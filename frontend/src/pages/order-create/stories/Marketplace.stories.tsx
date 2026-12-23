@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { orderDraftClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps } from "./kit";
 
 // ORDER CREATE — the Marketplace a draft opens the form with (an-extension-draft-carries-its-marketplace, owner,

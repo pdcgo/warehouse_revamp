@@ -34,6 +34,12 @@ const CASES: DocumentCase[] = [
   { case: "notAnAppIcon", value: {} },
 ];
 
+/** The values each sentence is said with — a size in MB, as the reader writes it in both languages. */
+const VARS: Partial<Record<string, Record<string, string>>> = {
+  fileTooLarge: { size: "20 MB", limit: "15 MB" },
+  uploadedFileTooLarge: { limit: "1 MB" },
+};
+
 const SENTENCE = "the server's sentence";
 
 const refused = (err: DocumentCase) =>
@@ -69,6 +75,8 @@ describe("documentRefusal", () => {
       expect(said).not.toContain("{{");
       expect(said).not.toBe(SENTENCE);
       expect(i18next.exists(`serviceError.document.${name}`, { lng: lang, fallbackLng: false })).toBe(true);
+      // Its own words — this language's entry for THIS case, never another case's (a reader arm on another key).
+      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.document.${name}`, VARS[name] ?? {}));
     });
   }
 

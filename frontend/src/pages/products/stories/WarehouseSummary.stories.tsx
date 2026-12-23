@@ -1,6 +1,6 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -9,6 +9,7 @@ import { PRODUCT_TAG } from "../../../../.storybook/productTagScenario";
 import { WarehouseStockListDataType } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META } from "./kit";
 
 // PRODUCTS — a WAREHOUSE's Products in the SELLING SHAPE (#446, the-warehouse-product-pages-take-the-selling-shape —

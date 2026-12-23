@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Box, Flex } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
@@ -10,6 +10,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { Sidebar } from "../../../layouts/desktop/Sidebar";
+import { userEvent } from "../../../lib/userEventStory";
 import { FinancialReportPage } from "../index";
 import { type StatementRow, statementRows } from "../statement";
 

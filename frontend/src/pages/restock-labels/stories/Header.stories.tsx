@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { FromTheList, LABELS_META, sheet, typeMeasure } from "./kit";
 
 // RESTOCK LABELS — the title's row: back to where the page was opened, and Cetak, which Ctrl+P is too. The page's stories

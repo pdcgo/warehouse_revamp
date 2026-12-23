@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 
 import { racks } from "../../../.storybook/fixtures";
+import { userEvent } from "../../lib/userEventStory";
 import { RackSelect, UNPLACED, description } from "./RackSelect";
 
 const meta = {

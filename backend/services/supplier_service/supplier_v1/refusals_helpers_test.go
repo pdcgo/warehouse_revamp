@@ -1,6 +1,7 @@
 package supplier_v1
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1/supplierv1metric"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 )
 
@@ -23,6 +25,10 @@ func TestRefusalHelpers(t *testing.T) {
 
 	tooLong := san_metric.CheckRange(day(2025, 1, 1), day(2026, 1, 5))
 	_, _, notSortable := san_metric.SortField(supplierMetricDesc, "contact")
+
+	// The generated checks' refusal (metric_refused): the generated MetricData asked for no metric.
+	_, noMetric := supplierv1metric.SupplierAnalyticServiceMetrics{}.MetricData(context.Background(),
+		connect.NewRequest(&supplierv1.MetricDataRequest{}))
 
 	if tooLong == nil || notSortable == nil {
 		t.Fatalf("san_metric no longer refuses the fixtures: range %v, sort %v", tooLong, notSortable)
@@ -126,6 +132,11 @@ func TestRefusalHelpers(t *testing.T) {
 			"the figures before 2026-12-11 came from the backfill, which the broker never carried — start the replay on 2026-12-11 or later",
 			nil,
 			wrap(&supplierv1.BeforeLiveFoldError{FirstReplayable: "2026-12-11"})},
+		{"metric_group_unread", metricGroupUnread(analytic_basev1.GroupType_GROUP_TYPE_SHOP), connect.CodeInvalidArgument,
+			"GROUP_TYPE_SHOP is not a group this metric reads", nil,
+			wrap(&supplierv1.MetricGroupUnreadError{})},
+		{"metric_refused", noMetric, connect.CodeInvalidArgument, "no metric asked", nil,
+			wrap(&analytic_basev1.MetricRefusal{Reason: analytic_basev1.MetricRefusalReason_METRIC_REFUSAL_REASON_NO_METRIC})},
 	}
 
 	seen := map[string]bool{}

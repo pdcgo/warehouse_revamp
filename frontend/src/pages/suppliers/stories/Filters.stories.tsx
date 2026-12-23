@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, pickTeam, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
@@ -7,6 +7,7 @@ import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_p
 import { SupplierGoodsGroup } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
 import { supplierGoodsCalls, supplierListBandCalls } from "../../../../.storybook/supplierGoodsStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { SuppliersPage } from "../index";
 import { SUPPLIERS_META, BANYAK, SUMBER, loaded, rowIds } from "./kit";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";

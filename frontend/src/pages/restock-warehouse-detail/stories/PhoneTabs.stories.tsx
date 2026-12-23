@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { restockNotesForStory } from "../../../../.storybook/restockStub";
@@ -7,6 +7,7 @@ import { PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.stor
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
 import { atThePhonesFoot } from "../../../components/chrome/phoneFootStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At501, At502, At503, WAREHOUSE_DETAIL_META, actionsIn, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — A PHONE'S TABS (the-phones-warehouse-restock-is-in-tabs): what each tab but Produk draws

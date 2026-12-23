@@ -7,6 +7,7 @@
 package inventoryv1
 
 import (
+	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -393,6 +394,9 @@ type InventoryServiceError struct {
 	//	*InventoryServiceError_ReshippingSupplierInvalid
 	//	*InventoryServiceError_StockSearchTooShort
 	//	*InventoryServiceError_SupplierGoodsGroupUnknown
+	//	*InventoryServiceError_MetricFieldUnknown
+	//	*InventoryServiceError_MetricValueHidden
+	//	*InventoryServiceError_MetricRefused
 	Err           isInventoryServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1947,6 +1951,33 @@ func (x *InventoryServiceError) GetSupplierGoodsGroupUnknown() *SupplierGoodsGro
 	return nil
 }
 
+func (x *InventoryServiceError) GetMetricFieldUnknown() *MetricFieldUnknownError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_MetricFieldUnknown); ok {
+			return x.MetricFieldUnknown
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetMetricValueHidden() *MetricValueHiddenError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_MetricValueHidden); ok {
+			return x.MetricValueHidden
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isInventoryServiceError_Err interface {
 	isInventoryServiceError_Err()
 }
@@ -2639,6 +2670,19 @@ type InventoryServiceError_SupplierGoodsGroupUnknown struct {
 	SupplierGoodsGroupUnknown *SupplierGoodsGroupUnknownError `protobuf:"bytes,168,opt,name=supplier_goods_group_unknown,json=supplierGoodsGroupUnknown,proto3,oneof"`
 }
 
+type InventoryServiceError_MetricFieldUnknown struct {
+	// ── the metric reads (InventoryAnalyticService): what the stock query refuses, the generated checks ──
+	MetricFieldUnknown *MetricFieldUnknownError `protobuf:"bytes,169,opt,name=metric_field_unknown,json=metricFieldUnknown,proto3,oneof"`
+}
+
+type InventoryServiceError_MetricValueHidden struct {
+	MetricValueHidden *MetricValueHiddenError `protobuf:"bytes,170,opt,name=metric_value_hidden,json=metricValueHidden,proto3,oneof"`
+}
+
+type InventoryServiceError_MetricRefused struct {
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,171,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*InventoryServiceError_StockOnOpname) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_RackOnOpname) isInventoryServiceError_Err() {}
@@ -2974,6 +3018,12 @@ func (*InventoryServiceError_ReshippingSupplierInvalid) isInventoryServiceError_
 func (*InventoryServiceError_StockSearchTooShort) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_SupplierGoodsGroupUnknown) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_MetricFieldUnknown) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_MetricValueHidden) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_MetricRefused) isInventoryServiceError_Err() {}
 
 // FailedPrecondition — a write that would move units of a product on a rack a stock count holds
 // (inventory_ledgers.CountedError).
@@ -10622,11 +10672,113 @@ func (x *ReshipShortLine) GetProductName() string {
 	return ""
 }
 
+// InvalidArgument — a stock metric's search selected a field the metric does not have.
+type MetricFieldUnknownError struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The metric field asked for.
+	Field         string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricFieldUnknownError) Reset() {
+	*x = MetricFieldUnknownError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricFieldUnknownError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricFieldUnknownError) ProtoMessage() {}
+
+func (x *MetricFieldUnknownError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricFieldUnknownError.ProtoReflect.Descriptor instead.
+func (*MetricFieldUnknownError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *MetricFieldUnknownError) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+// InvalidArgument — a warehouse sorting a stock metric by the goods' value, which it does not read
+// (a-warehouse-sees-no-seller-money).
+type MetricValueHiddenError struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The metric (`metrics/inventory/…`).
+	MetricId string `protobuf:"bytes,1,opt,name=metric_id,json=metricId,proto3" json:"metric_id,omitempty"`
+	// The metric field asked for.
+	Field         string `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricValueHiddenError) Reset() {
+	*x = MetricValueHiddenError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricValueHiddenError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricValueHiddenError) ProtoMessage() {}
+
+func (x *MetricValueHiddenError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricValueHiddenError.ProtoReflect.Descriptor instead.
+func (*MetricValueHiddenError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{173}
+}
+
+func (x *MetricValueHiddenError) GetMetricId() string {
+	if x != nil {
+		return x.MetricId
+	}
+	return ""
+}
+
+func (x *MetricValueHiddenError) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
 var File_warehouse_inventory_v1_inventory_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"\x90\x87\x01\n" +
+	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"\xae\x89\x01\n" +
 	"\x15InventoryServiceError\x12T\n" +
 	"\x0fstock_on_opname\x18\x01 \x01(\v2*.warehouse.inventory.v1.StockOnOpnameErrorH\x00R\rstockOnOpname\x12Q\n" +
 	"\x0erack_on_opname\x18\x02 \x01(\v2).warehouse.inventory.v1.RackOnOpnameErrorH\x00R\frackOnOpname\x12T\n" +
@@ -10799,7 +10951,10 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x15reshipping_line_twice\x18\xa5\x01 \x01(\v20.warehouse.inventory.v1.ReshippingLineTwiceErrorH\x00R\x13reshippingLineTwice\x12y\n" +
 	"\x1breshipping_supplier_invalid\x18\xa6\x01 \x01(\v26.warehouse.inventory.v1.ReshippingSupplierInvalidErrorH\x00R\x19reshippingSupplierInvalid\x12h\n" +
 	"\x16stock_search_too_short\x18\xa7\x01 \x01(\v20.warehouse.inventory.v1.StockSearchTooShortErrorH\x00R\x13stockSearchTooShort\x12z\n" +
-	"\x1csupplier_goods_group_unknown\x18\xa8\x01 \x01(\v26.warehouse.inventory.v1.SupplierGoodsGroupUnknownErrorH\x00R\x19supplierGoodsGroupUnknownB\x05\n" +
+	"\x1csupplier_goods_group_unknown\x18\xa8\x01 \x01(\v26.warehouse.inventory.v1.SupplierGoodsGroupUnknownErrorH\x00R\x19supplierGoodsGroupUnknown\x12d\n" +
+	"\x14metric_field_unknown\x18\xa9\x01 \x01(\v2/.warehouse.inventory.v1.MetricFieldUnknownErrorH\x00R\x12metricFieldUnknown\x12a\n" +
+	"\x13metric_value_hidden\x18\xaa\x01 \x01(\v2..warehouse.inventory.v1.MetricValueHiddenErrorH\x00R\x11metricValueHidden\x12S\n" +
+	"\x0emetric_refused\x18\xab\x01 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\xa1\x02\n" +
 	"\x12StockOnOpnameError\x12\x1d\n" +
 	"\n" +
@@ -11162,7 +11317,12 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x06broken\x18\x04 \x01(\x03R\x06broken\x12!\n" +
 	"\falready_sent\x18\x05 \x01(\x03R\valreadySent\x12\x1b\n" +
 	"\tnot_found\x18\x06 \x01(\x03R\bnotFound\x12!\n" +
-	"\fproduct_name\x18\a \x01(\tR\vproductName*\xeb\x03\n" +
+	"\fproduct_name\x18\a \x01(\tR\vproductName\"/\n" +
+	"\x17MetricFieldUnknownError\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\"K\n" +
+	"\x16MetricValueHiddenError\x12\x1b\n" +
+	"\tmetric_id\x18\x01 \x01(\tR\bmetricId\x12\x14\n" +
+	"\x05field\x18\x02 \x01(\tR\x05field*\xeb\x03\n" +
 	"\x19ReturnCountMismatchReason\x12,\n" +
 	"(RETURN_COUNT_MISMATCH_REASON_UNSPECIFIED\x10\x00\x12.\n" +
 	"*RETURN_COUNT_MISMATCH_REASON_NOTHING_DRAWN\x10\x01\x12*\n" +
@@ -11197,7 +11357,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_inventory_v1_inventory_error_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 172)
+var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 174)
 var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(ReturnCountMismatchReason)(0),             // 0: warehouse.inventory.v1.ReturnCountMismatchReason
 	(AccountNotActiveReason)(0),                // 1: warehouse.inventory.v1.AccountNotActiveReason
@@ -11374,16 +11534,19 @@ var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(*LineOnOpname)(nil),                       // 172: warehouse.inventory.v1.LineOnOpname
 	(*ShortLine)(nil),                          // 173: warehouse.inventory.v1.ShortLine
 	(*ReshipShortLine)(nil),                    // 174: warehouse.inventory.v1.ReshipShortLine
-	(*timestamppb.Timestamp)(nil),              // 175: google.protobuf.Timestamp
-	(OrderTransactionRefusalReason)(0),         // 176: warehouse.inventory.v1.OrderTransactionRefusalReason
-	(*OrderTransactionRefusedLine)(nil),        // 177: warehouse.inventory.v1.OrderTransactionRefusedLine
-	(OpnameDraftType)(0),                       // 178: warehouse.inventory.v1.OpnameDraftType
-	(*RestockReferenceHeld)(nil),               // 179: warehouse.inventory.v1.RestockReferenceHeld
-	(RestockRequestStatus)(0),                  // 180: warehouse.inventory.v1.RestockRequestStatus
-	(WarehouseTransferStatus)(0),               // 181: warehouse.inventory.v1.WarehouseTransferStatus
-	(CustomShipmentStatus)(0),                  // 182: warehouse.inventory.v1.CustomShipmentStatus
-	(CustomShipmentKind)(0),                    // 183: warehouse.inventory.v1.CustomShipmentKind
-	(SupplierGoodsGroup)(0),                    // 184: warehouse.inventory.v1.SupplierGoodsGroup
+	(*MetricFieldUnknownError)(nil),            // 175: warehouse.inventory.v1.MetricFieldUnknownError
+	(*MetricValueHiddenError)(nil),             // 176: warehouse.inventory.v1.MetricValueHiddenError
+	(*v1.MetricRefusal)(nil),                   // 177: warehouse.analytic_base.v1.MetricRefusal
+	(*timestamppb.Timestamp)(nil),              // 178: google.protobuf.Timestamp
+	(OrderTransactionRefusalReason)(0),         // 179: warehouse.inventory.v1.OrderTransactionRefusalReason
+	(*OrderTransactionRefusedLine)(nil),        // 180: warehouse.inventory.v1.OrderTransactionRefusedLine
+	(OpnameDraftType)(0),                       // 181: warehouse.inventory.v1.OpnameDraftType
+	(*RestockReferenceHeld)(nil),               // 182: warehouse.inventory.v1.RestockReferenceHeld
+	(RestockRequestStatus)(0),                  // 183: warehouse.inventory.v1.RestockRequestStatus
+	(WarehouseTransferStatus)(0),               // 184: warehouse.inventory.v1.WarehouseTransferStatus
+	(CustomShipmentStatus)(0),                  // 185: warehouse.inventory.v1.CustomShipmentStatus
+	(CustomShipmentKind)(0),                    // 186: warehouse.inventory.v1.CustomShipmentKind
+	(SupplierGoodsGroup)(0),                    // 187: warehouse.inventory.v1.SupplierGoodsGroup
 }
 var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	4,   // 0: warehouse.inventory.v1.InventoryServiceError.stock_on_opname:type_name -> warehouse.inventory.v1.StockOnOpnameError
@@ -11554,37 +11717,40 @@ var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	169, // 165: warehouse.inventory.v1.InventoryServiceError.reshipping_supplier_invalid:type_name -> warehouse.inventory.v1.ReshippingSupplierInvalidError
 	170, // 166: warehouse.inventory.v1.InventoryServiceError.stock_search_too_short:type_name -> warehouse.inventory.v1.StockSearchTooShortError
 	171, // 167: warehouse.inventory.v1.InventoryServiceError.supplier_goods_group_unknown:type_name -> warehouse.inventory.v1.SupplierGoodsGroupUnknownError
-	175, // 168: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	175, // 169: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	172, // 170: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
-	175, // 171: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
-	176, // 172: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
-	177, // 173: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
-	0,   // 174: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
-	178, // 175: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
-	179, // 176: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
-	1,   // 177: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
-	180, // 178: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	181, // 179: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	173, // 180: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	181, // 181: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	181, // 182: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	2,   // 183: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
-	173, // 184: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	174, // 185: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
-	180, // 186: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	182, // 187: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	182, // 188: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	183, // 189: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
-	182, // 190: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	180, // 191: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	184, // 192: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
-	175, // 193: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
-	194, // [194:194] is the sub-list for method output_type
-	194, // [194:194] is the sub-list for method input_type
-	194, // [194:194] is the sub-list for extension type_name
-	194, // [194:194] is the sub-list for extension extendee
-	0,   // [0:194] is the sub-list for field type_name
+	175, // 168: warehouse.inventory.v1.InventoryServiceError.metric_field_unknown:type_name -> warehouse.inventory.v1.MetricFieldUnknownError
+	176, // 169: warehouse.inventory.v1.InventoryServiceError.metric_value_hidden:type_name -> warehouse.inventory.v1.MetricValueHiddenError
+	177, // 170: warehouse.inventory.v1.InventoryServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	178, // 171: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	178, // 172: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	172, // 173: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
+	178, // 174: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
+	179, // 175: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
+	180, // 176: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
+	0,   // 177: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
+	181, // 178: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
+	182, // 179: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
+	1,   // 180: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
+	183, // 181: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	184, // 182: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	173, // 183: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	184, // 184: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	184, // 185: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	2,   // 186: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
+	173, // 187: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	174, // 188: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
+	183, // 189: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	185, // 190: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	185, // 191: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	186, // 192: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	185, // 193: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	183, // 194: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	187, // 195: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
+	178, // 196: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
+	197, // [197:197] is the sub-list for method output_type
+	197, // [197:197] is the sub-list for method input_type
+	197, // [197:197] is the sub-list for extension type_name
+	197, // [197:197] is the sub-list for extension extendee
+	0,   // [0:197] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_error_proto_init() }
@@ -11767,6 +11933,9 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 		(*InventoryServiceError_ReshippingSupplierInvalid)(nil),
 		(*InventoryServiceError_StockSearchTooShort)(nil),
 		(*InventoryServiceError_SupplierGoodsGroupUnknown)(nil),
+		(*InventoryServiceError_MetricFieldUnknown)(nil),
+		(*InventoryServiceError_MetricValueHidden)(nil),
+		(*InventoryServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -11774,7 +11943,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_inventory_error_proto_rawDesc), len(file_warehouse_inventory_v1_inventory_error_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   172,
+			NumMessages:   174,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

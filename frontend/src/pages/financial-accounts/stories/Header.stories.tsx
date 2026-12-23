@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNTS_META, BCA_OPS, loaded, rp } from "./kit";
 
 // ACCOUNTS — the title and subtitle, the totals under them, and the Archive view the header's button opens. The page's stories are grouped by the part of the screen they are about

@@ -1,5 +1,5 @@
 import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, 
 import { PHONE, SELLING_META, WAREHOUSE_META, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { DESKTOP, SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } from "../../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S ACTS ARE ITS MENU (backlog #207,
 // a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). None of a parcel's acts on these lists is the

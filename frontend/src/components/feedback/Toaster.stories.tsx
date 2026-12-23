@@ -2,12 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, HStack } from "@chakra-ui/react";
 import { Code, ConnectError, createClient, createRouterTransport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { rpcError } from "../../api/rpcError";
 import { traceInterceptor } from "../../api/trace";
 import { OrderService } from "../../gen/warehouse/selling/v1/order_pb";
 
+import { userEvent } from "../../lib/userEventStory";
 import { toaster } from "./Toaster";
 import { toastSays } from "./toastStory";
 

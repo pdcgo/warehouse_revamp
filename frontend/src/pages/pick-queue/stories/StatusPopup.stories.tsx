@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { asAdminTeam, statusChangeScenario } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tr } from "./pickStationKit";
 import { confirmMove } from "./moveConfirmStory";

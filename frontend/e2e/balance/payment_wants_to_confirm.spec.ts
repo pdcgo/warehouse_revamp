@@ -308,7 +308,8 @@ async function openAccept(page: Page, payerTeam: string, paymentId: string, acco
   await theirs.getByTestId(`liability-payments-actions-${paymentId}`).click();
   await page.getByTestId(`liability-payments-accept-${paymentId}`).click();
 
-  await expect(page.getByTestId("liability-detail-confirm-account")).toContainText(accountName);
+  // a-picker-option-leads-with-its-kind: the account picker is a search field now — the pick is its value
+  await expect(page.getByTestId("liability-detail-confirm-account")).toHaveValue(accountName);
   const submit = page.getByTestId("liability-detail-confirm-submit");
   await expect(submit).toBeEnabled();
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { reportScenario } from "../../../../.storybook/foundRequestStub";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { receiptUpdateScenario, withOrderStatus } from "../../../../.storybook/s
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtCancelled, FULL, ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
 // ONE ORDER — the header's actions — no Cancel on a cancelled order, Edit Resi, and the warehouse's Force Return.

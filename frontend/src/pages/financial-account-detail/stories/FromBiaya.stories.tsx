@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { BCA_OPS_WITH_CAPITAL, CAPITAL_LOGS, TYPED, withCapitalRows } from "../../../features/expense/expenseTypesStoryKit";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, firstRow, loaded, rp } from "./kit";
 
 // THE ACCOUNT'S SIDE OF BIAYA'S TYPES — backlog #99 P1, live (prive-and-deposit-on-pengeluaran-are-the-accounts-capital,

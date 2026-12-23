@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { restockResolutionScenario } from "../../../../.storybook/restockResolutionScenario";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockSettledFilter } from "../../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import { DESKTOP, PHONE, SELLING_LIST_META, sellingAt } from "../../../features/restockResolution/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 
 // THE SELLER'S PROBLEM LIST, WITH RESOLUTIONS (backlog #101, live since the-restock-resolutions-prototype-is-accepted).
 // The problem list is the restock list filtered by *Barang kurang* + *Barang rusak* (a-restock-problem-is-a-system-tag,

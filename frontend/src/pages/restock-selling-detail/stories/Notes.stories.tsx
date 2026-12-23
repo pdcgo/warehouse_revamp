@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { daysAgo } from "../../../../.storybook/fixtures";
 import { restockNoteByForStory, restockNotesForStory, restockWire } from "../../../../.storybook/restockStub";
@@ -10,6 +10,7 @@ import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restoc
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { drawnNotes, notePart, noteTexts } from "../../../features/restock/storyNotes";
+import { userEvent } from "../../../lib/userEventStory";
 import { At503, SELLING_DETAIL_META, loaded, trailRows } from "./kit";
 
 // RESTOCK SELLING DETAIL — Catatan: the restock's notes as ONE timeline, the NEWEST FIRST until the section's date toggle

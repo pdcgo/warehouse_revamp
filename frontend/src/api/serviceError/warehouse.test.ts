@@ -31,6 +31,17 @@ const CASES: WarehouseCase[] = [
   { case: "closureNotFound", value: {} },
 ];
 
+/** The values each sentence is said with — the weekday in the person's own language, as the hours editor says it. */
+const WEDNESDAY = { en: "Wednesday", id: "Rabu" } as const;
+
+const VARS: Partial<Record<string, (lang: "en" | "id") => Record<string, string>>> = {
+  feeNotSet: () => ({ warehouse: "Gudang A" }),
+  weekdayRepeated: (lang) => ({ day: WEDNESDAY[lang] }),
+  openTimeMalformed: (lang) => ({ day: WEDNESDAY[lang] }),
+  closeTimeMalformed: (lang) => ({ day: WEDNESDAY[lang] }),
+  opensAfterClose: (lang) => ({ day: WEDNESDAY[lang] }),
+};
+
 const SENTENCE = "the server's sentence";
 
 const refused = (err: WarehouseCase) =>
@@ -66,6 +77,8 @@ describe("warehouseRefusal", () => {
       expect(said).not.toContain("{{");
       expect(said).not.toBe(SENTENCE);
       expect(i18next.exists(`serviceError.warehouse.${name}`, { lng: lang, fallbackLng: false })).toBe(true);
+      // Its own words — this language's entry for THIS case, never another case's (a reader arm on another key).
+      expect(said).toBe(i18next.getFixedT(lang)(`serviceError.warehouse.${name}`, VARS[name]?.(lang) ?? {}));
     });
 
     it(`names the warehouse, or says it without its id, in ${lang}`, async () => {

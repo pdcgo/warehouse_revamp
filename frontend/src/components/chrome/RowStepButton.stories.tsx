@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Table } from "@chakra-ui/react";
 import { CircleCheck } from "lucide-react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { RowStepButton, description } from "./RowStepButton";
 
 // A ROW'S ONE CRUCIAL ACTION — the team's next step, at the row's right end, a short label with the full name in its

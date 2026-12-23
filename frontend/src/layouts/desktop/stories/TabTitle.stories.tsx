@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
 import { Button, Stack, Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { AuthProvider } from "../../../features/auth/AuthContext";
+import { userEvent } from "../../../lib/userEventStory";
 import { LoginPage } from "../../../pages/login";
 import { ProfilePage } from "../../../pages/profile";
 import { DesktopLayout } from "../DesktopLayout";

@@ -1,17 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { expenseScenario, someoneElseAdjusts } from "../../../../.storybook/expenseStub";
 import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM, FIRST_NEW_EXPENSE_ID } from "../../../../.storybook/expenseFixtures";
 import { escapeFrom, pickOption } from "../../../components/chrome/layerStory";
+import { pickAccountFrom } from "../../../components/pickers/financialAccountStory";
 import { openRowSheet } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { ExpenseKind } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { loaded, routedAt } from "./kit";
 
 // BIAYA — ITS WRITES (the page's part *Actions*): Record, Adjust and Batalkan, and what the list and the strip read after
@@ -129,9 +131,7 @@ export const RecordAnExpense: Story = {
     // The amount and the note in one input event each (`fillIn`, #482): typed key by key in the dialog, they held this
     // story near its 15 s on a busy run.
     await fillIn(screen.getByTestId("expense-amount"), "300000");
-    const paidFrom = screen.getByTestId("expense-paid-from");
-    await userEvent.click(paidFrom);
-    await pickOption(paidFrom, await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`));
+    await pickAccountFrom("expense-paid-from", BCA_OPERASIONAL);
     await fillIn(screen.getByTestId("expense-note"), "Water bill");
     await userEvent.click(screen.getByTestId("submit-cost"));
 

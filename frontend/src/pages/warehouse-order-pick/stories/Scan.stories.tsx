@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { productCodeScenario, scanCodesForStory } from "../../../../.storybook/productCodeScenario";
 import { asAdminTeam, statusChangeScenario } from "../../../../.storybook/sessionScenario";
+import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the count: by a scanner heard without a field, or by hand; the progress over it

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { dialogGivesTheFocusBack, openRowSheet, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, closeMenu, loaded, menuOf } from "./kit";
 
 // RESTOCK SELLING — the row's menu (its ⋯: a dropdown on a desktop, a sheet on a phone — backlog #208) — what each status

@@ -7,6 +7,7 @@
 package financial_accountv1
 
 import (
+	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -32,8 +33,9 @@ const (
 // its sentence uses — an account's name beside its id when the sentence names the account, never a bare id.
 //
 // The metric reads' own request checks are GENERATED (financial_accountv1metric, through san_metric) and keep
-// san_metric's errors; the cases below under the metric filters are the hand-written ones — the report's export, which
-// reads the metrics' filters itself, and the group a metric's query cannot answer.
+// san_metric's errors: each is the one case `metric_refused`, carrying warehouse.analytic_base.v1.MetricRefusal
+// (metric_refusal.proto). The cases below under the metric filters are the hand-written ones — the report's export,
+// which reads the metrics' filters itself, and the group a metric's query cannot answer.
 type FinancialAccountServiceError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Err:
@@ -80,6 +82,7 @@ type FinancialAccountServiceError struct {
 	//	*FinancialAccountServiceError_ExportViewUnknown
 	//	*FinancialAccountServiceError_ExportPeriodGroup
 	//	*FinancialAccountServiceError_ExportGroupUnread
+	//	*FinancialAccountServiceError_MetricRefused
 	Err           isFinancialAccountServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -500,6 +503,15 @@ func (x *FinancialAccountServiceError) GetExportGroupUnread() *ExportGroupUnread
 	return nil
 }
 
+func (x *FinancialAccountServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*FinancialAccountServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isFinancialAccountServiceError_Err interface {
 	isFinancialAccountServiceError_Err()
 }
@@ -683,6 +695,11 @@ type FinancialAccountServiceError_ExportGroupUnread struct {
 	ExportGroupUnread *ExportGroupUnreadError `protobuf:"bytes,42,opt,name=export_group_unread,json=exportGroupUnread,proto3,oneof"`
 }
 
+type FinancialAccountServiceError_MetricRefused struct {
+	// ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,43,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*FinancialAccountServiceError_AccountNotFound) isFinancialAccountServiceError_Err() {}
 
 func (*FinancialAccountServiceError_AccountArchived) isFinancialAccountServiceError_Err() {}
@@ -767,6 +784,8 @@ func (*FinancialAccountServiceError_ExportViewUnknown) isFinancialAccountService
 func (*FinancialAccountServiceError_ExportPeriodGroup) isFinancialAccountServiceError_Err() {}
 
 func (*FinancialAccountServiceError_ExportGroupUnread) isFinancialAccountServiceError_Err() {}
+
+func (*FinancialAccountServiceError_MetricRefused) isFinancialAccountServiceError_Err() {}
 
 // NotFound — the account asked for is not this team's, or not there (another team's account reads as one that does not
 // exist).
@@ -2398,7 +2417,7 @@ var File_warehouse_financial_account_v1_financial_account_error_proto protorefle
 
 const file_warehouse_financial_account_v1_financial_account_error_proto_rawDesc = "" +
 	"\n" +
-	"<warehouse/financial_account/v1/financial_account_error.proto\x12\x1ewarehouse.financial_account.v1\"\x8e$\n" +
+	"<warehouse/financial_account/v1/financial_account_error.proto\x12\x1ewarehouse.financial_account.v1\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\xe2$\n" +
 	"\x1cFinancialAccountServiceError\x12b\n" +
 	"\x11account_not_found\x18\x01 \x01(\v24.warehouse.financial_account.v1.AccountNotFoundErrorH\x00R\x0faccountNotFound\x12a\n" +
 	"\x10account_archived\x18\x02 \x01(\v24.warehouse.financial_account.v1.AccountArchivedErrorH\x00R\x0faccountArchived\x12F\n" +
@@ -2443,7 +2462,8 @@ const file_warehouse_financial_account_v1_financial_account_error_proto_rawDesc 
 	"\x13metric_group_unread\x18' \x01(\v26.warehouse.financial_account.v1.MetricGroupUnreadErrorH\x00R\x11metricGroupUnread\x12h\n" +
 	"\x13export_view_unknown\x18( \x01(\v26.warehouse.financial_account.v1.ExportViewUnknownErrorH\x00R\x11exportViewUnknown\x12h\n" +
 	"\x13export_period_group\x18) \x01(\v26.warehouse.financial_account.v1.ExportPeriodGroupErrorH\x00R\x11exportPeriodGroup\x12h\n" +
-	"\x13export_group_unread\x18* \x01(\v26.warehouse.financial_account.v1.ExportGroupUnreadErrorH\x00R\x11exportGroupUnreadB\x05\n" +
+	"\x13export_group_unread\x18* \x01(\v26.warehouse.financial_account.v1.ExportGroupUnreadErrorH\x00R\x11exportGroupUnread\x12R\n" +
+	"\x0emetric_refused\x18+ \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x16\n" +
 	"\x14AccountNotFoundError\"X\n" +
 	"\x14AccountArchivedError\x12\x1d\n" +
@@ -2555,6 +2575,7 @@ var file_warehouse_financial_account_v1_financial_account_error_proto_goTypes = 
 	(*ExportViewUnknownError)(nil),          // 40: warehouse.financial_account.v1.ExportViewUnknownError
 	(*ExportPeriodGroupError)(nil),          // 41: warehouse.financial_account.v1.ExportPeriodGroupError
 	(*ExportGroupUnreadError)(nil),          // 42: warehouse.financial_account.v1.ExportGroupUnreadError
+	(*v1.MetricRefusal)(nil),                // 43: warehouse.analytic_base.v1.MetricRefusal
 }
 var file_warehouse_financial_account_v1_financial_account_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.financial_account.v1.FinancialAccountServiceError.account_not_found:type_name -> warehouse.financial_account.v1.AccountNotFoundError
@@ -2599,11 +2620,12 @@ var file_warehouse_financial_account_v1_financial_account_error_proto_depIdxs = 
 	40, // 39: warehouse.financial_account.v1.FinancialAccountServiceError.export_view_unknown:type_name -> warehouse.financial_account.v1.ExportViewUnknownError
 	41, // 40: warehouse.financial_account.v1.FinancialAccountServiceError.export_period_group:type_name -> warehouse.financial_account.v1.ExportPeriodGroupError
 	42, // 41: warehouse.financial_account.v1.FinancialAccountServiceError.export_group_unread:type_name -> warehouse.financial_account.v1.ExportGroupUnreadError
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	43, // 42: warehouse.financial_account.v1.FinancialAccountServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_financial_account_v1_financial_account_error_proto_init() }
@@ -2654,6 +2676,7 @@ func file_warehouse_financial_account_v1_financial_account_error_proto_init() {
 		(*FinancialAccountServiceError_ExportViewUnknown)(nil),
 		(*FinancialAccountServiceError_ExportPeriodGroup)(nil),
 		(*FinancialAccountServiceError_ExportGroupUnread)(nil),
+		(*FinancialAccountServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

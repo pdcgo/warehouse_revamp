@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -9,6 +9,7 @@ import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { MELATI, SHOPS_META, loaded, shopMenu, shutShopMenu } from "./kit";
 
 // SHOPS — the withdrawal account, set from the shop's side (the-withdrawal-account-is-set-from-the-shop-side): the row's

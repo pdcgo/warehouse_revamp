@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { shops } from "../../../../.storybook/fixtures";
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { orderImportScenario } from "../../../../.storybook/sessionScenario";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ImportOrdersDialog } from "./ImportOrdersDialog";
 
 // THE ORDER IMPORT, IN THE OWNER'S THREE STEPS (the-import-is-platform-then-shop-and-file-then-log): the marketplace,

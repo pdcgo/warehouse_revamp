@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { shopClient, userClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ShopsPage } from "../index";
 import { SHOPS_META, loaded } from "./kit";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { unlinkShopForStory } from "../../../../.storybook/financialAccountStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { closeShopForStory, setShopUrlForStory } from "../../../../.storybook/sh
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtStore, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 
 // SHOP DETAIL — the Shop Details panel — its fields, the two panels, the withdrawal account. The page's stories are grouped by the part of the screen they are about

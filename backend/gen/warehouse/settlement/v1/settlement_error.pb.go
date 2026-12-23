@@ -7,6 +7,7 @@
 package settlementv1
 
 import (
+	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -64,6 +65,8 @@ type SettlementServiceError struct {
 	//	*SettlementServiceError_EventLockUnreadable
 	//	*SettlementServiceError_ReplayLockHeld
 	//	*SettlementServiceError_BrokerCannotSeek
+	//	*SettlementServiceError_MetricGroupUnread
+	//	*SettlementServiceError_MetricRefused
 	Err           isSettlementServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -349,6 +352,24 @@ func (x *SettlementServiceError) GetBrokerCannotSeek() *BrokerCannotSeekError {
 	return nil
 }
 
+func (x *SettlementServiceError) GetMetricGroupUnread() *MetricGroupUnreadError {
+	if x != nil {
+		if x, ok := x.Err.(*SettlementServiceError_MetricGroupUnread); ok {
+			return x.MetricGroupUnread
+		}
+	}
+	return nil
+}
+
+func (x *SettlementServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*SettlementServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isSettlementServiceError_Err interface {
 	isSettlementServiceError_Err()
 }
@@ -465,6 +486,15 @@ type SettlementServiceError_BrokerCannotSeek struct {
 	BrokerCannotSeek *BrokerCannotSeekError `protobuf:"bytes,27,opt,name=broker_cannot_seek,json=brokerCannotSeek,proto3,oneof"`
 }
 
+type SettlementServiceError_MetricGroupUnread struct {
+	// ── the metric reads (SettlementAnalyticService): a group the query does not read, the generated checks ──
+	MetricGroupUnread *MetricGroupUnreadError `protobuf:"bytes,28,opt,name=metric_group_unread,json=metricGroupUnread,proto3,oneof"`
+}
+
+type SettlementServiceError_MetricRefused struct {
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,29,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*SettlementServiceError_BadDate) isSettlementServiceError_Err() {}
 
 func (*SettlementServiceError_UnknownSettlementType) isSettlementServiceError_Err() {}
@@ -518,6 +548,10 @@ func (*SettlementServiceError_EventLockUnreadable) isSettlementServiceError_Err(
 func (*SettlementServiceError_ReplayLockHeld) isSettlementServiceError_Err() {}
 
 func (*SettlementServiceError_BrokerCannotSeek) isSettlementServiceError_Err() {}
+
+func (*SettlementServiceError_MetricGroupUnread) isSettlementServiceError_Err() {}
+
+func (*SettlementServiceError_MetricRefused) isSettlementServiceError_Err() {}
 
 // InvalidArgument — a day that is not a real YYYY-MM-DD date (a handler called in-process has no validation in front).
 type BadDateError struct {
@@ -1538,11 +1572,49 @@ func (*BrokerCannotSeekError) Descriptor() ([]byte, []int) {
 	return file_warehouse_settlement_v1_settlement_error_proto_rawDescGZIP(), []int{27}
 }
 
+// InvalidArgument — a metric's query asked for a group this service does not read (the generated check let it
+// through: the metric lists it, the tables hold no such key).
+type MetricGroupUnreadError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricGroupUnreadError) Reset() {
+	*x = MetricGroupUnreadError{}
+	mi := &file_warehouse_settlement_v1_settlement_error_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricGroupUnreadError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricGroupUnreadError) ProtoMessage() {}
+
+func (x *MetricGroupUnreadError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_v1_settlement_error_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricGroupUnreadError.ProtoReflect.Descriptor instead.
+func (*MetricGroupUnreadError) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_error_proto_rawDescGZIP(), []int{28}
+}
+
 var File_warehouse_settlement_v1_settlement_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_settlement_v1_settlement_error_proto_rawDesc = "" +
 	"\n" +
-	".warehouse/settlement/v1/settlement_error.proto\x12\x17warehouse.settlement.v1\"\x86\x14\n" +
+	".warehouse/settlement/v1/settlement_error.proto\x12\x17warehouse.settlement.v1\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\xbd\x15\n" +
 	"\x16SettlementServiceError\x12B\n" +
 	"\bbad_date\x18\x01 \x01(\v2%.warehouse.settlement.v1.BadDateErrorH\x00R\abadDate\x12m\n" +
 	"\x17unknown_settlement_type\x18\x02 \x01(\v23.warehouse.settlement.v1.UnknownSettlementTypeErrorH\x00R\x15unknownSettlementType\x12a\n" +
@@ -1573,7 +1645,9 @@ const file_warehouse_settlement_v1_settlement_error_proto_rawDesc = "" +
 	"\x11outside_retention\x18\x18 \x01(\v2..warehouse.settlement.v1.OutsideRetentionErrorH\x00R\x10outsideRetention\x12g\n" +
 	"\x15event_lock_unreadable\x18\x19 \x01(\v21.warehouse.settlement.v1.EventLockUnreadableErrorH\x00R\x13eventLockUnreadable\x12X\n" +
 	"\x10replay_lock_held\x18\x1a \x01(\v2,.warehouse.settlement.v1.ReplayLockHeldErrorH\x00R\x0ereplayLockHeld\x12^\n" +
-	"\x12broker_cannot_seek\x18\x1b \x01(\v2..warehouse.settlement.v1.BrokerCannotSeekErrorH\x00R\x10brokerCannotSeekB\x05\n" +
+	"\x12broker_cannot_seek\x18\x1b \x01(\v2..warehouse.settlement.v1.BrokerCannotSeekErrorH\x00R\x10brokerCannotSeek\x12a\n" +
+	"\x13metric_group_unread\x18\x1c \x01(\v2/.warehouse.settlement.v1.MetricGroupUnreadErrorH\x00R\x11metricGroupUnread\x12R\n" +
+	"\x0emetric_refused\x18\x1d \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x0e\n" +
 	"\fBadDateError\"\x1c\n" +
 	"\x1aUnknownSettlementTypeError\"\x18\n" +
@@ -1603,7 +1677,8 @@ const file_warehouse_settlement_v1_settlement_error_proto_rawDesc = "" +
 	"\x05start\x18\x02 \x01(\tR\x05start\"\x1a\n" +
 	"\x18EventLockUnreadableError\"\x15\n" +
 	"\x13ReplayLockHeldError\"\x17\n" +
-	"\x15BrokerCannotSeekErrorBTZRgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1b\x06proto3"
+	"\x15BrokerCannotSeekError\"\x18\n" +
+	"\x16MetricGroupUnreadErrorBTZRgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1;settlementv1b\x06proto3"
 
 var (
 	file_warehouse_settlement_v1_settlement_error_proto_rawDescOnce sync.Once
@@ -1617,7 +1692,7 @@ func file_warehouse_settlement_v1_settlement_error_proto_rawDescGZIP() []byte {
 	return file_warehouse_settlement_v1_settlement_error_proto_rawDescData
 }
 
-var file_warehouse_settlement_v1_settlement_error_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_warehouse_settlement_v1_settlement_error_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_warehouse_settlement_v1_settlement_error_proto_goTypes = []any{
 	(*SettlementServiceError)(nil),     // 0: warehouse.settlement.v1.SettlementServiceError
 	(*BadDateError)(nil),               // 1: warehouse.settlement.v1.BadDateError
@@ -1647,6 +1722,8 @@ var file_warehouse_settlement_v1_settlement_error_proto_goTypes = []any{
 	(*EventLockUnreadableError)(nil),   // 25: warehouse.settlement.v1.EventLockUnreadableError
 	(*ReplayLockHeldError)(nil),        // 26: warehouse.settlement.v1.ReplayLockHeldError
 	(*BrokerCannotSeekError)(nil),      // 27: warehouse.settlement.v1.BrokerCannotSeekError
+	(*MetricGroupUnreadError)(nil),     // 28: warehouse.settlement.v1.MetricGroupUnreadError
+	(*v1.MetricRefusal)(nil),           // 29: warehouse.analytic_base.v1.MetricRefusal
 }
 var file_warehouse_settlement_v1_settlement_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.settlement.v1.SettlementServiceError.bad_date:type_name -> warehouse.settlement.v1.BadDateError
@@ -1676,11 +1753,13 @@ var file_warehouse_settlement_v1_settlement_error_proto_depIdxs = []int32{
 	25, // 24: warehouse.settlement.v1.SettlementServiceError.event_lock_unreadable:type_name -> warehouse.settlement.v1.EventLockUnreadableError
 	26, // 25: warehouse.settlement.v1.SettlementServiceError.replay_lock_held:type_name -> warehouse.settlement.v1.ReplayLockHeldError
 	27, // 26: warehouse.settlement.v1.SettlementServiceError.broker_cannot_seek:type_name -> warehouse.settlement.v1.BrokerCannotSeekError
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	28, // 27: warehouse.settlement.v1.SettlementServiceError.metric_group_unread:type_name -> warehouse.settlement.v1.MetricGroupUnreadError
+	29, // 28: warehouse.settlement.v1.SettlementServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_settlement_v1_settlement_error_proto_init() }
@@ -1716,6 +1795,8 @@ func file_warehouse_settlement_v1_settlement_error_proto_init() {
 		(*SettlementServiceError_EventLockUnreadable)(nil),
 		(*SettlementServiceError_ReplayLockHeld)(nil),
 		(*SettlementServiceError_BrokerCannotSeek)(nil),
+		(*SettlementServiceError_MetricGroupUnread)(nil),
+		(*SettlementServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1723,7 +1804,7 @@ func file_warehouse_settlement_v1_settlement_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_v1_settlement_error_proto_rawDesc), len(file_warehouse_settlement_v1_settlement_error_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

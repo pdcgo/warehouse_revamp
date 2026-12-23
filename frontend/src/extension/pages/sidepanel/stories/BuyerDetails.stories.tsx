@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../../components/inputs/fillInStory";
 import { regionMatchFor } from "../../../../../.storybook/fixtures";
@@ -8,6 +8,7 @@ import { orderDraftClient } from "../../../../api/clients";
 import type { OrderDraftDetailRequest, OrderDraftUpdateRequest } from "../../../../gen/warehouse/selling/v1/order_draft_pb";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../../i18n/config";
+import { userEvent } from "../../../../lib/userEventStory";
 import { fakeLocalStore } from "../../../localStoreFake";
 import type { FakeLocalStore } from "../../../localStoreFake";
 import { extensionSessionStore } from "../../../platform";

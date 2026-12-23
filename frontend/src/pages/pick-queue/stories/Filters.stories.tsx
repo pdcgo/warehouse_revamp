@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { orderClient } from "../../../api/clients";
@@ -7,6 +7,7 @@ import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
 

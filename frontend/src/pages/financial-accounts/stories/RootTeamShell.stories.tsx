@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../../.storybook/pageStory";
 import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expenseFixtures";
@@ -11,6 +11,7 @@ import { layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { DesktopLayout } from "../../../layouts/desktop/DesktopLayout";
 import { MobileLayout } from "../../../layouts/mobile/MobileLayout";
+import { userEvent } from "../../../lib/userEventStory";
 import { BCA_KANTOR_PUSAT, GUDANG_PUSAT, ROOT_TEAM, asRootOnTheRootTeam, rootMoneyRoutes } from "./rootTeamKit";
 
 // THE ROOT TEAM'S MONEY IN THE APP'S FRAME (backlog #177, the-root-team-manages-its-own-and-every-teams-money): the

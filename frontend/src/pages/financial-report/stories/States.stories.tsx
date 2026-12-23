@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, holdRpc } from "../../../../.storybook/holdRpc";
 import { financialReportClient } from "../../../api/clients";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { periodEndLabel, periodLabel } from "../period";
 import { REPORT_META, TeamType, asNewTeamOwner, bookAddsUp, inTheFrame, openTab, statementShown } from "./kit";
 

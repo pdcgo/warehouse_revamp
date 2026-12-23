@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Box, Flex, Stack, Table, Text } from "@chakra-ui/react";
 import { Ban, Copy, Tag, Wallet } from "lucide-react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import type { RowMenuItem } from "./RowMenu";
 import { RowMenu, RowMenuButton, RowMenuDots, description } from "./RowMenu";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";

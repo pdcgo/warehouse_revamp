@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../.storybook/fixtures";
 import { asTeam } from "../../.storybook/pageStory";
 import { ADMIN_TEAM, asAdminTeam, asPlatformOnly } from "../../.storybook/sessionScenario";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../lib/userEventStory";
 import { TeamSwitcher } from "./TeamSwitcher";
 
 // THE TEAM SWITCHER — the current team is the scope of the whole app, and this is where it is chosen.
@@ -172,6 +173,6 @@ export const TheAdministratorSeesEveryTeam: Story = {
     await openSwitcher(canvasElement);
 
     await waitFor(() => expect(screen.getByTestId("team-section-all")).toBeVisible(), { timeout: 4000 });
-    await expect(screen.getByTestId(`team-option-${WAREHOUSE.id}`)).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId(`team-option-${WAREHOUSE.id}`)).toBeVisible(), { timeout: 4000 });
   },
 };

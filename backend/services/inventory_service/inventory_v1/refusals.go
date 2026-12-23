@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
@@ -1704,5 +1705,26 @@ func supplierGoodsGroupUnknown(sentence error) error {
 
 	return refuse(connect.CodeInvalidArgument, sentence, &inventoryv1.InventoryServiceError{
 		Err: &inventoryv1.InventoryServiceError_SupplierGoodsGroupUnknown{SupplierGoodsGroupUnknown: out},
+	})
+}
+
+// metricFieldUnknown is a stock metric's search selecting a field the metric (`metric`, its message) does not have.
+func metricFieldUnknown(metric protoreflect.FullName, field protoreflect.Name) error {
+	return refuse(connect.CodeInvalidArgument, fmt.Errorf("%s has no field %s", metric, field), &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_MetricFieldUnknown{
+			MetricFieldUnknown: &inventoryv1.MetricFieldUnknownError{Field: string(field)},
+		},
+	})
+}
+
+// metricValueHidden is a warehouse sorting the stock metric `metricID` by the goods' value, which it does not read
+// (a-warehouse-sees-no-seller-money).
+func metricValueHidden(metricID string, field protoreflect.Name) error {
+	sentence := fmt.Errorf("a warehouse reads %s without the goods' value — %s cannot be sorted by", metricID, field)
+
+	return refuse(connect.CodeInvalidArgument, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_MetricValueHidden{
+			MetricValueHidden: &inventoryv1.MetricValueHiddenError{MetricId: metricID, Field: string(field)},
+		},
 	})
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { type HeldRpc, holdRpc } from "../../../../.storybook/holdRpc";
@@ -7,6 +7,7 @@ import { liveProducts } from "../../../../.storybook/productStub";
 import { productDiscoverCalls } from "../../../../.storybook/productListScenario";
 import { teamClient } from "../../../api/clients";
 import { ProductDivision } from "../../../gen/warehouse/product/v1/product_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtDiscover, AtDiscoverWith, DISCOVER_PRODUCTS_META, GULA, KOPI, cards, withAPriorityTeam } from "./kit";
 
 // DISCOVER PRODUCTS — the DIVISION CHIPS over the grid (a-research-team-marks-its-research-products): (Semua) (Prioritas)

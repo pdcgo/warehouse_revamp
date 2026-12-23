@@ -1,7 +1,8 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { layerHears, pickOption } from "../../components/chrome/layerStory";
 import { typeNumber } from "../../components/inputs/numberInputStory";
+import { userEvent } from "../../lib/userEventStory";
 
 // COUNTING A BOX IN, FOR THE STORIES OF BOTH ACCEPT PAGES — a restock's and a stock transfer's draw the same body
 // (ReceiveBoxView), so what a person does on it is written once: type a line's counts, pick its racks, write a problem's

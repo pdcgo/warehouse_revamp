@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+// The shop service's error wrapper: its metric reads refuse as its metric_refused case.
+package shop.v1;
+
+import "warehouse/analytic_base/v1/metric_refusal.proto";
+
+option go_package = "example.com/gen/shop/v1;shopv1";
+
+message ShopServiceError {
+  oneof err {
+    ShopNotFoundError shop_not_found = 1;
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 2;
+  }
+}
+
+message ShopNotFoundError {}

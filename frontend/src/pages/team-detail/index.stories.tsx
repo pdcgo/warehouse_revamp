@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, HStack } from "@chakra-ui/react";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, marker, routedPage, tabTitleIs } from "../../../.storybook/pageStory";
 import { warehouseInfoClient } from "../../api/clients";
@@ -10,6 +10,7 @@ import { key } from "../../api/queryClient";
 import { useSaveShop } from "../../features/shops/queries";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { WarehouseInfoDetailResponseSchema } from "../../gen/warehouse/warehouse/v1/warehouse_info_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { TeamDetailPage } from "./index";
 
 // A TEAM'S PAGE (/teams/:teamId) — its record and members for every team, plus the part its type adds: a warehouse's

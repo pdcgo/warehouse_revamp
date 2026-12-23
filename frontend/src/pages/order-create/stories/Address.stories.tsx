@@ -2,10 +2,11 @@ import { useMemo } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { draftAddresses, regionMatchFor } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, RoutedFromDraft, RoutedFromDraft202, asMelatiWithMaps, routes } from "./kit";
 
 // ORDER CREATE — the draft's address: pre-filled when it matches one place, still editable, empty when it matches none,

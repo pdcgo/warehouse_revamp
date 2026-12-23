@@ -191,8 +191,20 @@ that matches no bare refusal fails, so the card that types the site drops its li
 **Passing one on.** An error a service relays from another service it called in-process keeps the ORIGIN's code and
 its `<Service>Error`, so the screen says the origin's case. With nothing of its own to add (financial_report reading
 its sources), send it through [`san_refusal.PassOn`](../../backend/pkgs/san_refusal/refusal.go) — no case of its own; a
-`connect.NewError(connect.CodeOf(err), …)` fails the guard. The request checks inside a GENERATED metric read
-(`<service>v1metric`, through `san_metric`) keep the package's own sentences (the decision's ⚠ line, (2)).
+`connect.NewError(connect.CodeOf(err), …)` fails the guard.
+
+**A metric read.** The request checks every GENERATED `MetricSearch` / `MetricData` shares (`<service>v1metric`, through
+[`san_metric`](../../backend/pkgs/san_metric/refusal.go) — a filter the metric lacks, a group it does not read, a range
+over a year) refuse with ONE shared message,
+[`warehouse.analytic_base.v1.MetricRefusal`](../../proto/warehouse/analytic_base/v1/metric_refusal.proto) (its
+`reason` and facts), and the generated handler sends it on as the service's OWN wrapper through `san_metric.Wrap` (the
+decision's ⚠ line, (2)). So a service that serves metrics declares one case for it in its `<Service>Error` —
+`warehouse.analytic_base.v1.MetricRefusal metric_refused = <n>;` — and `buf generate` fails without it; the reader says
+it with `metricRefused: return metricRefusal(e.value)` from the shared `serviceError.metric.*`
+([metricRefusal.ts](../../frontend/src/api/serviceError/metricRefusal.ts)). A refusal the service's OWN metric query
+makes (`san_metric.Refuse(db, …)` — a group its tables do not read) goes through its own helper, like any other. The
+guard reads `pkgs/san_metric` and every generated metric package, and fails a `MetricSearch` / `MetricData` that returns
+without `san_metric.Wrap`.
 
 **4. The frontend** — [`rpcError`](../../frontend/src/api/rpcError.ts) asks the readers in
 [`api/serviceError/`](../../frontend/src/api/serviceError/index.ts): each finds its service's wrapper

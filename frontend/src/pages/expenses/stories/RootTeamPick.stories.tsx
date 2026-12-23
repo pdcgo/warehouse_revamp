@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { routedPage } from "../../../../.storybook/pageStory";
@@ -10,6 +10,7 @@ import { comboboxListTakesAClick, comboboxPickSettled, pickOption } from "../../
 import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   BCA_KANTOR_PUSAT,
   GUDANG_PUSAT,

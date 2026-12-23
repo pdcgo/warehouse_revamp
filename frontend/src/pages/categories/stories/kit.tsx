@@ -1,6 +1,7 @@
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { CategoriesPage } from "../index";
 
 // WHAT EVERY CATEGORIES STORY FILE SHARES — the page's stories are split by the part of the screen they are about

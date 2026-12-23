@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { SupplierTabExport, description } from "./SupplierTabExport";
 
 // A SUPPLIER PAGE TAB'S EXPORT — the table under it, as filtered (each-supplier-tab-exports-its-own-table), the file

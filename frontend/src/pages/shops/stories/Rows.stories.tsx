@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { shops } from "../../../../.storybook/fixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { MELATI, SHOPS_META, loaded } from "./kit";
 
 // SHOPS — what a row shows, its sort, and how it opens the shop.

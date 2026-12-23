@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { goodsMissingForStory } from "../../../../.storybook/customShipmentStub";
 import { PHONE, SELLING_META, clearToasts, sellingAt } from "../../../features/customShipment/storyKit";
 import { noteRowIds, seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 
 // *BARANG TIDAK KETEMU* — backlog #88 P6, `missing-goods-leave-a-note-on-the-custom-shipment`, LIVE: the TEAM's side.
 // Toko Melati (12), its Owner, on the detail page; the warehouse's notes the server holds are seeded into the stub

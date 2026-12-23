@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, PACKED_HERE, pickUntilShown, resiOf, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — Find This Parcel, a row's dialog for one parcel in a sack.

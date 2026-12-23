@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { AtEditMinyak, PRODUCT_FORM_META, loaded, loadedMinyak, retype } from "./kit";
 
 // PRODUCT FORM — the fields: an edit arriving filled, every field's example and its limit, the team's code standing in

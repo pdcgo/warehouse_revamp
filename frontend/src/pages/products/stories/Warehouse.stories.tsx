@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -7,6 +7,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { teamClient, userClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { PRODUCTS_META } from "./kit";
 import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { fillIn } from "../../../components/inputs/fillInStory";

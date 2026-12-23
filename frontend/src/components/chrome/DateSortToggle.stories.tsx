@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Flex, Stack, Text } from "@chakra-ui/react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { type DateOrder, DateSortToggle, description, inDateOrder } from "./DateSortToggle";
 
 // A TIMELINE'S DATE ORDER (a-timeline-reads-newest-first) — the newest first until it is changed. A desktop shows one

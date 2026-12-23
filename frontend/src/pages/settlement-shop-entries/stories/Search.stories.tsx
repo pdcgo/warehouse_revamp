@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { longShopEntriesBook, shopEntriesCalls, withShopEntriesBook } from "../.
 import { SHOP_ENTRIES_PATH } from "../../../features/settlement/shopEntries";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { SettlementShopEntriesPage } from "../index";
 
 // THE SEARCH OVER THE REFERENCE COLUMN (shop-entries-search-the-reference, backlog #286) — what that column shows is what

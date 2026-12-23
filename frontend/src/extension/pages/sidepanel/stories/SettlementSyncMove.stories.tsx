@@ -1,10 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { rpcError } from "../../../../api/clients";
 import i18n from "../../../../i18n/config";
 import { ShopeeWalletFlow, ShopeeWalletSyncOutcome } from "../../../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
+import { userEvent } from "../../../../lib/userEventStory";
 import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 import { walletSyncLimits } from "../walletSync";

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { LocationProbe, marker, routedPage } from "../../../../.storybook/pageStory";
 import { liveProducts } from "../../../../.storybook/productStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtEditMinyak, PRODUCT_FORM_META, loaded, loadedMinyak, routes } from "./kit";
 
 // PRODUCT FORM — where the form returns (the-form-returns-where-it-was-opened): Back at the top and at the foot, and a

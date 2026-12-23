@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { AtElsewhere, AtNone, AtPendingOnly, AtWithPending, PICK_META, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the summary, the details beside it, and the pages with nothing to pick. The page's stories are grouped

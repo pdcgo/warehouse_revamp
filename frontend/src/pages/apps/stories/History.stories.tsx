@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { appScenario, appSeed, withApp, withVersions } from "../../../../.storybook/appScenario";
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { formatFileSize } from "../components/fileSize";
 import { downloadName } from "../limits";
 import {

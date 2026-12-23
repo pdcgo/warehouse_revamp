@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { orderDrafts } from "../../../../.storybook/fixtures";
 import { JAKARTA_AHEAD_OF_UTC, JAKARTA_BEHIND_MAKASSAR, moveTheClock } from "../../../../.storybook/heldClock";
@@ -7,6 +7,7 @@ import type { SplitDay } from "../../../../.storybook/heldClock";
 import { orderClient } from "../../../api/clients";
 import { formatUnixDateTime } from "../../../lib/datetime";
 import { addDays } from "../../../lib/jakartaDay";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ORDER_CREATE_META,
   RoutedFromDraft202,

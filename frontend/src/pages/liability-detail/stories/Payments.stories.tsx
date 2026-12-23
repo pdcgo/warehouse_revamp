@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, marker, routedPage, asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { liabilityPairScenario } from "../../../../.storybook/liabilityScenario"
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { daysAgo } from "../../../../.storybook/fixtures";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityDetailPage } from "../index";
 
 // THE PAIR PAGE'S PAYMENTS, as docs/acceptances/balance/payment.md's `frontend` givens draw them — each story names its

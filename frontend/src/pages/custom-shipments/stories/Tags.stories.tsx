@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
@@ -7,6 +7,7 @@ import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, customShipmentTagScenario } from ".
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — THEIR TAGS (backlog #193, on #192's backend). Custom shipments have a tag list of their own
 // (custom-shipments-have-their-own-tag-list) on the order tags' accepted design (the-order-tags-prototype-is-accepted):

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { ACCEPT_META, KAOS, PUTIH, lineOf, loaded, typeInto } from "./kit";
 
 // TERIMA RETUR — a key renders only the line card it is typed in (#431, as Terima's — #421 — and Order Create's cards —

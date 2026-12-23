@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { restockReadScenario } from "../../../../.storybook/restockReadScenario";
 import { restockPaidFromForStory } from "../../../../.storybook/restockStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, digits, loaded, openStatistics } from "./kit";
 

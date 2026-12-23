@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
@@ -18,6 +18,7 @@ import { CustomShipmentTagType } from "../../../gen/warehouse/inventory/v1/custo
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { clearToasts, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { userEvent } from "../../../lib/userEventStory";
 
 // A PARCEL'S PAGE — ITS TAGS BOX (backlog #193, on #192's backend). Both sides of a custom shipment tag it
 // (custom-shipments-have-their-own-tag-list): the selling team on its parcel page (the box in the parcel card, right

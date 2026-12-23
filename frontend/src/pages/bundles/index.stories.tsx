@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { TEH, TEPUNG, bundleFixture } from "../../../.storybook/bundleFixtures";
 import { FORMER_USER_ID, users } from "../../../.storybook/fixtures";
@@ -9,6 +9,7 @@ import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { userEvent } from "../../lib/userEventStory";
 import { BundlesPage } from "./index";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 import { bundleClient } from "../../api/clients";

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../../.storybook/inventoryAnalyticStub";
 import { RESTOCK_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AnalyticPage } from "../index";
 
 // docs/acceptances/analytic/report.md — its `frontend` givens on the composer itself, as `selling:owner` (Toko Melati,

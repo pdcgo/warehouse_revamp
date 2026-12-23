@@ -1,7 +1,7 @@
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
 import { useLocation } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
@@ -16,6 +16,7 @@ import {
 } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { ExpensesPage } from "../../expenses";
 import { FinancialAccountDetailPage } from "../../financial-account-detail";
 import { FinancialAccountReportPage } from "../../financial-account-report";

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect } from "storybook/test";
 
+import { userEvent } from "../../../lib/userEventStory";
 import { At9101, BATCH_DETAIL_META, loaded } from "./kit";
 
 // BATCH DETAIL — Info Batch's *Dari*: a return and its order, a restock — each a way there.

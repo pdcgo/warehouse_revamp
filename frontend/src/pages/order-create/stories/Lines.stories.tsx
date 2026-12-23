@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { products } from "../../../../.storybook/fixtures";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { ORDER_CREATE_META, pickProduct, typeQuantity } from "./kit";
 
 // ORDER CREATE — the product lines: none to start, stock and HPP, a short line, two batches.

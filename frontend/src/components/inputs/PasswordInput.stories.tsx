@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Field, Stack } from "@chakra-ui/react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { PasswordInput, description } from "./PasswordInput";
 
 const meta = {

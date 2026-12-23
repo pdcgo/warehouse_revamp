@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { SHOP_ENTRIES_PATH, shopEntriesLink } from "../../features/settlement/shopEntries";
+import { userEvent } from "../../lib/userEventStory";
 import { SettlementShopEntriesPage } from "../settlement-shop-entries";
 import { SettlementReportPage } from "./index";
 

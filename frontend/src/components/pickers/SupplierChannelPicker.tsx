@@ -5,14 +5,13 @@ import {
   Badge,
   Box,
   Button,
+  Circle,
   CloseButton,
-  Dialog,
   Flex,
   HStack,
   Icon,
   Input,
   InputGroup,
-  Portal,
   RadioCard,
   SimpleGrid,
   Spinner,
@@ -20,15 +19,23 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { Link2, Search, Store } from "lucide-react";
+import { Check, Factory, Globe, Handshake, Link2, Search, Store } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { SupplierListScope } from "../../gen/warehouse/supplier/v1/supplier_pb";
-import { type DiscoverSupplier, useDiscoverSupplier, useDiscoverSuppliers } from "../../features/suppliers/discover";
-import { useSupplierChannels } from "../../features/suppliers/queries";
+import {
+  type OwnedSupplier,
+  useDiscoverSupplier,
+  useDiscoverSuppliers,
+  useOwnedSuppliersByIds,
+} from "../../features/suppliers/discover";
+import { useSupplierChannels, useSupplierChannelsByIds } from "../../features/suppliers/queries";
 import { useDebounced } from "../../lib/useDebounced";
+import { BrandLogo, marketplaceLogo } from "../badges/BrandLogo";
+import { DeletedBadge } from "../badges/DeletedBadge";
 import { MarketplaceBadge } from "../badges/MarketplaceBadge";
+import { DialogSheet } from "../chrome/DialogSheet";
 import { GrowingPager } from "../chrome/GrowingPager";
 import { HelperLink } from "../feedback/HelperLink";
 import { RefreshOverlay } from "../feedback/RefreshOverlay";
@@ -61,6 +68,14 @@ export interface SupplierChannelPickerProps {
   createSupplierHref?: string;
   /** Prefix for every test id inside — two pickers on one screen must not share ids. */
   testId?: string;
+  /** The dialog's title — *Supplier Default* for the restock form's supplier for all products. Default: the picker's own. */
+  title?: string;
+  /**
+   * HELD TO THESE PICKS — Kirim Ulang's main supplier, which the server takes only from the suppliers its restock names:
+   * the suppliers in them, and for each only the stores they name (`0n` = bought with no store). One list in place of
+   * the tabs, the search and the pager (a known few); `hint` says why above it, `emptyText` when there is none.
+   */
+  only?: { picks: SupplierChannelPick[]; hint: string; emptyText: string };
 }
 
 const PAGE_SIZE = 8;
@@ -70,7 +85,7 @@ const NO_STORE = "none";
 type SupplierTab = "mine" | "others";
 
 export const description =
-  "Dialog that connects something to ANY team's supplier and, optionally, one of its stores (a-line-connects-to-any-teams-supplier-from-a-popup). Two tabs above one search — My Supplier (the team's own) and Other Supplier (every other team's), each with the number the current search finds in it (the-supplier-popup-has-my-supplier-and-other-supplier-tabs); it opens on the tab holding the current pick, else My Supplier, else — the team keeping none while other teams keep some — Other Supplier; with no supplier anywhere it stays on My Supplier. My Supplier with nothing in it links to Create Supplier (a new tab) and reads again on return, whether or not other teams keep some. Searched on the server, debounced; each row shows the supplier, the team that keeps it and how many live stores it has. Picking a supplier lists its live stores (marketplace badge + name) plus an explicit \"No store — bought offline\" choice, pre-chosen when the supplier has no store at all; the pick stays across a tab change. Connect emits { supplierId, supplierChannelId } — 0n for no store; Cancel emits nothing. The dialog keeps one height and only its lists scroll (a-picker-dialog-keeps-its-height); the suppliers page with one number, ‹ [2] › (a-dialog-pager-is-one-number).";
+  "Dialog that connects something to ANY team's supplier and, optionally, one of its stores (a-line-connects-to-any-teams-supplier-from-a-popup). Two tabs above one search — My Supplier (the team's own) and Other Supplier (every other team's), each with the number the current search finds in it (the-supplier-popup-has-my-supplier-and-other-supplier-tabs); it opens on the tab holding the current pick, else My Supplier, else — the team keeping none while other teams keep some — Other Supplier; with no supplier anywhere it stays on My Supplier. My Supplier with nothing in it links to Create Supplier (a new tab) and reads again on return, whether or not other teams keep some. Searched on the server, debounced; each row shows the supplier, the team that keeps it and how many live stores it has. Picking a supplier lists its live stores (marketplace badge + name) plus an explicit \"No store — bought offline\" choice, pre-chosen when the supplier has no store at all; the pick stays across a tab change. Connect emits { supplierId, supplierChannelId } — 0n for no store; Cancel emits nothing. The dialog keeps one height and only its lists scroll (a-picker-dialog-keeps-its-height); the suppliers page by ‹ › alone. On a phone it is a drawer from the bottom in two steps: the suppliers (tabs, search, ‹ ›, Batal), then a tap on one shows it as an identity with an × back to the suppliers, its stores under it and Gunakan Supplier. Held to a few picks (`only` — Kirim Ulang's main supplier, which the server takes only from its restock's suppliers), it lists just their suppliers, each with its team, the number of stores the picks name and a mark when deleted since, under a line saying why — no tabs, no search, no pager; a supplier's stores are only the ones the picks name (No store only when one names none), and the one possible answer is chosen for the person.";
 
 // SupplierChannelPicker — WHERE SOMETHING WAS BOUGHT, picked from every team's suppliers.
 //
@@ -106,13 +121,12 @@ export function SupplierChannelPicker({
   disabled,
   createSupplierHref,
   testId = "supplier-channel-picker",
+  title,
+  only,
 }: SupplierChannelPickerProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  // On a phone the stores sit UNDER a page of suppliers — a pick brings them into view, or the next step is off-screen.
-  const storesRef = useRef<HTMLDivElement>(null);
-  const [scrollToStores, setScrollToStores] = useState(false);
 
   // The draft.
   const [q, setQ] = useState("");
@@ -123,7 +137,7 @@ export function SupplierChannelPicker({
   const [supplierId, setSupplierId] = useState<bigint>(0n);
   // The row the supplier was picked from — its name and team, without a second read. Absent when the draft
   // was SEEDED from `value`, which is when `useDiscoverSupplier` below fills in.
-  const [pickedRow, setPickedRow] = useState<DiscoverSupplier | null>(null);
+  const [pickedRow, setPickedRow] = useState<OwnedSupplier | null>(null);
   // A store id as a string, `NO_STORE`, or null = not chosen yet.
   const [storeChoice, setStoreChoice] = useState<string | null>(null);
 
@@ -140,8 +154,9 @@ export function SupplierChannelPicker({
 
   // BOTH TABS' first page, read together: each tab carries the count of the current search, and the inactive tab is
   // already read when the person switches. Only the tab on screen turns its pages.
+  // Held to a few (`only`), neither tab is read.
   const mine = useDiscoverSuppliers({
-    teamId: scope,
+    teamId: only ? undefined : scope,
     scope: SupplierListScope.OWN,
     q: term,
     channelType: Marketplace.UNSPECIFIED,
@@ -151,7 +166,7 @@ export function SupplierChannelPicker({
     rereadOnReturn,
   });
   const others = useDiscoverSuppliers({
-    teamId: scope,
+    teamId: only ? undefined : scope,
     scope: SupplierListScope.OTHER_TEAMS,
     q: term,
     channelType: Marketplace.UNSPECIFIED,
@@ -160,14 +175,39 @@ export function SupplierChannelPicker({
     pageSize: PAGE_SIZE,
   });
 
-  // The picked supplier's LIVE stores — its whole list (a supplier has a handful), read for whichever supplier
-  // is picked, so a seeded pick shows its stores even when it is not on the current page of results.
-  const stores = useSupplierChannels({ teamId: scope, supplierId });
-  const storeRows = stores.data ?? [];
+  // HELD TO A FEW (`only`): the suppliers its picks name, and the stores they name for the picked one — read by id, so
+  // one deleted since is still offered, marked; whether it may be bought with no store.
+  const onlyPicks = only?.picks ?? [];
+  const onlyIds = [...new Set(onlyPicks.map((p) => p.supplierId.toString()))].map(BigInt).filter((id) => id > 0n);
+  const onlyStoreIds = onlyPicks.filter((p) => p.supplierId === supplierId && p.supplierChannelId > 0n).map((p) => p.supplierChannelId);
+  const onlyNoStore = onlyPicks.some((p) => p.supplierId === supplierId && p.supplierChannelId === 0n);
+  const onlyStores = useSupplierChannelsByIds({
+    teamId: only ? scope : undefined,
+    channelIds: onlyPicks.map((p) => p.supplierChannelId),
+  });
 
-  // Name and team for a supplier seeded from `value` — it may be nowhere on the search's first page.
-  const seeded = useDiscoverSupplier({ teamId: scope && !pickedRow ? scope : undefined, supplierId });
-  const picked = pickedRow ?? seeded.data ?? null;
+  // The picked supplier's LIVE stores — its whole list (a supplier has a handful), read for whichever supplier
+  // is picked, so a seeded pick shows its stores even when it is not on the current page of results. Held to a few,
+  // only the stores its picks name.
+  const stores = useSupplierChannels({ teamId: only ? undefined : scope, supplierId });
+  const storeRows: { id: bigint; name: string; channelType: Marketplace; deleted: boolean }[] = only
+    ? onlyStoreIds.flatMap((id) => {
+        const c = onlyStores.data?.[id.toString()];
+        return c ? [c] : [];
+      })
+    : (stores.data ?? []).map((c) => ({ id: c.id, name: c.name, channelType: c.channelType, deleted: false }));
+  const storesPending = only ? onlyStoreIds.length > 0 && onlyStores.isPending : stores.isPending;
+  const storesError = only ? onlyStores.error : stores.error;
+  const storesRead = only ? onlyStoreIds.length === 0 || onlyStores.isSuccess : stores.isSuccess;
+  // *No store* is offered always — held to a few, only when a pick names the supplier with none.
+  const showNoStore = !only || onlyNoStore;
+
+  // Name and team for a supplier seeded from `value` — it may be nowhere on the search's first page. Held to a few,
+  // the few's own read names it.
+  const onlyRead = useOwnedSuppliersByIds({ teamId: only ? scope : undefined, supplierIds: onlyIds });
+  const onlyRows = onlyRead.data ?? [];
+  const seeded = useDiscoverSupplier({ teamId: scope && !pickedRow && !only ? scope : undefined, supplierId });
+  const picked = pickedRow ?? (only ? onlyRows.find((s) => s.id === supplierId) : undefined) ?? seeded.data ?? null;
 
   // WHICH TAB IT OPENS ON: the tab holding the line's current supplier (its team, read by `seeded`); none picked → My
   // Supplier, unless the team keeps no supplier of its own while other teams do → Other Supplier (restock given 30:
@@ -205,8 +245,10 @@ export function SupplierChannelPicker({
     mineEmptyRef.current = mineEmpty;
   }, [mineEmpty]);
 
-  // A supplier with NO store has one possible answer, so it is chosen for the person.
-  const choice = storeChoice ?? (stores.isSuccess && storeRows.length === 0 ? NO_STORE : null);
+  // ONE POSSIBLE ANSWER IS CHOSEN FOR THE PERSON — a supplier with NO store; held to a few, the one store (or none) its
+  // picks name.
+  const onlyAnswer = storeRows.length === 1 && !showNoStore ? storeRows[0].id.toString() : storeRows.length === 0 && showNoStore ? NO_STORE : null;
+  const choice = storeChoice ?? (!storesRead ? null : only ? onlyAnswer : storeRows.length === 0 ? NO_STORE : null);
   const canConnect = supplierId > 0n && choice !== null;
 
   function seed() {
@@ -232,7 +274,7 @@ export function SupplierChannelPicker({
   }
 
   function pickSupplier(id: string) {
-    const row = rows.find((s) => s.id.toString() === id) ?? null;
+    const row = (only ? onlyRows : rows).find((s) => s.id.toString() === id) ?? null;
     if (!row) return;
 
     keepTheTab();
@@ -240,14 +282,7 @@ export function SupplierChannelPicker({
     setPickedRow(row);
     // A different supplier's stores are a different question.
     setStoreChoice(null);
-    if (isMobile) setScrollToStores(true);
   }
-
-  useEffect(() => {
-    if (!scrollToStores) return;
-    storesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setScrollToStores(false);
-  }, [scrollToStores]);
 
   function connect() {
     if (!canConnect) return;
@@ -302,45 +337,130 @@ export function SupplierChannelPicker({
 
     return (
       <RefreshOverlay busy={active.isFetching && !active.isPending}>
-        <RadioCard.Root
-          size="sm"
-          value={supplierId > 0n ? supplierId.toString() : null}
-          onValueChange={(e) => e.value && pickSupplier(e.value)}
-          aria-label={t("restock.supplierPicker.supplier")}
-        >
-          <Stack gap="2" data-testid={`${testId}-suppliers`}>
-            {rows.map((s) => (
-              <RadioCard.Item key={s.id.toString()} value={s.id.toString()} data-testid={`${testId}-supplier-${s.id}`}>
-                <RadioCard.ItemHiddenInput />
-                <RadioCard.ItemControl>
-                  <RadioCard.ItemContent minW="0">
-                    <RadioCard.ItemText lineClamp={1}>{s.name}</RadioCard.ItemText>
-                    <RadioCard.ItemDescription>
-                      {/* No "your team" badge — the tab says whose it is. */}
-                      <HStack gap="2" wrap="wrap">
-                        <Text as="span" lineClamp={1}>
-                          {teamLabel(s)}
-                        </Text>
-                        <HStack as="span" gap="1" data-testid={`${testId}-supplier-${s.id}-stores`}>
-                          <Icon as={Store} boxSize="3" />
-                          {s.channels.length === 0
-                            ? t("restock.supplierPicker.noStores")
-                            : t("restock.supplierPicker.storeCount", { count: s.channels.length })}
-                        </HStack>
-                      </HStack>
-                    </RadioCard.ItemDescription>
-                  </RadioCard.ItemContent>
-                  <RadioCard.ItemIndicator />
-                </RadioCard.ItemControl>
-              </RadioCard.Item>
-            ))}
-          </Stack>
-        </RadioCard.Root>
+        {/* No "your team" badge — the tab says whose it is. The stores, a BADGE (owner, 2026-12-22). */}
+        {supplierCards(rows, (s) => (
+          <Badge size="sm" variant="subtle" colorPalette="gray" data-testid={`${testId}-supplier-${s.id}-stores`}>
+            <Icon as={Store} boxSize="3" />
+            {s.channels.length === 0
+              ? t("restock.supplierPicker.noStores")
+              : t("restock.supplierPicker.storeCount", { count: s.channels.length })}
+          </Badge>
+        ))}
       </RefreshOverlay>
     );
   }
 
-  function storeList() {
+  // HELD TO A FEW (`only`) — the suppliers it may offer, each with the team keeping it; one deleted since is still
+  // offered, marked.
+  function onlyList() {
+    if (onlyIds.length === 0) {
+      return (
+        <Text fontSize="sm" color="fg.muted" data-testid={`${testId}-empty`}>
+          {only?.emptyText}
+        </Text>
+      );
+    }
+    if (onlyRead.isPending) return <Spinner size="sm" colorPalette="brand" />;
+    if (onlyRead.isError) {
+      return (
+        <Text fontSize="sm" color="error.fg" data-testid={`${testId}-error`}>
+          {rpcError(onlyRead.error)}
+        </Text>
+      );
+    }
+
+    // Each with the stores its picks name — how many, as the searched list's badge says it.
+    return supplierCards(onlyRows, (s) => {
+      const named = onlyPicks.filter((p) => p.supplierId === s.id && p.supplierChannelId > 0n).length;
+
+      return (
+        <>
+          <Badge size="sm" variant="subtle" colorPalette="gray" data-testid={`${testId}-supplier-${s.id}-stores`}>
+            <Icon as={Store} boxSize="3" />
+            {named === 0 ? t("restock.supplierPicker.noStores") : t("restock.supplierPicker.storeCount", { count: named })}
+          </Badge>
+          {s.deleted && <DeletedBadge />}
+        </>
+      );
+    });
+  }
+
+  // A list of suppliers to pick one from — its name, the team keeping it, and what the list adds after it.
+  function supplierCards<S extends OwnedSupplier>(list: S[], badge: (s: S) => ReactNode) {
+    return (
+      <RadioCard.Root
+        size="sm"
+        value={supplierId > 0n ? supplierId.toString() : null}
+        onValueChange={(e) => e.value && pickSupplier(e.value)}
+        aria-label={t("restock.supplierPicker.supplier")}
+      >
+        <Stack gap="2" data-testid={`${testId}-suppliers`}>
+          {list.map((s) => (
+            <RadioCard.Item key={s.id.toString()} value={s.id.toString()} bg="bg" data-testid={`${testId}-supplier-${s.id}`}>
+              <RadioCard.ItemHiddenInput />
+              <RadioCard.ItemControl alignItems="center">
+                <RadioCard.ItemContent minW="0">
+                  <RadioCard.ItemText lineClamp={1}>{s.name}</RadioCard.ItemText>
+                  <RadioCard.ItemDescription>
+                    <HStack gap="2" wrap="wrap">
+                      <Text as="span" lineClamp={1}>
+                        {teamLabel(s)}
+                      </Text>
+                      {badge(s)}
+                    </HStack>
+                  </RadioCard.ItemDescription>
+                </RadioCard.ItemContent>
+                <TickMark checked={s.id === supplierId} />
+              </RadioCard.ItemControl>
+            </RadioCard.Item>
+          ))}
+        </Stack>
+      </RadioCard.Root>
+    );
+  }
+
+  // THE PICKED SUPPLIER AS AN IDENTITY (owner, 2026-12-22) — its tile, its name, the team keeping it. On a phone it heads
+  // the stores' step with an × that goes back to the suppliers (`onClear`).
+  function identity(onClear?: () => void) {
+    if (!picked) return <Spinner size="sm" colorPalette="brand" />;
+
+    return (
+      <Flex
+        align="center"
+        gap="3"
+        bg="bg"
+        borderWidth="1px"
+        borderColor="border"
+        borderRadius="l2"
+        px="3"
+        py="2.5"
+        minW="0"
+        data-testid={`${testId}-picked`}
+      >
+        <IdentityTile>
+          <Icon as={Factory} boxSize="4.5" />
+        </IdentityTile>
+        <Stack gap="0" minW="0" flex="1">
+          <Text fontSize="sm" fontWeight="bold" lineClamp={1}>
+            {picked.name}
+          </Text>
+          <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+            {teamLabel(picked)}
+          </Text>
+        </Stack>
+        {onClear && (
+          <CloseButton
+            size="sm"
+            aria-label={t("restock.supplierPicker.otherSupplier")}
+            data-testid={`${testId}-picked-clear`}
+            onClick={onClear}
+          />
+        )}
+      </Flex>
+    );
+  }
+
+  function storeList(withIdentity: boolean) {
     if (supplierId === 0n) {
       return (
         <Text fontSize="sm" color="fg.muted" data-testid={`${testId}-pick-supplier-first`}>
@@ -349,26 +469,17 @@ export function SupplierChannelPicker({
       );
     }
 
-    if (stores.isPending) {
+    if (storesPending) {
       return <Spinner size="sm" colorPalette="brand" />;
     }
 
     return (
       <Stack gap="card">
-        {picked && (
-          <Stack gap="0" data-testid={`${testId}-picked`}>
-            <Text fontWeight="bold" lineClamp={1}>
-              {picked.name}
-            </Text>
-            <Text fontSize="xs" color="fg.muted">
-              {teamLabel(picked)}
-            </Text>
-          </Stack>
-        )}
+        {withIdentity && picked && identity()}
 
-        {stores.isError && (
+        {storesError && (
           <Text fontSize="sm" color="error.fg">
-            {rpcError(stores.error)}
+            {rpcError(storesError)}
           </Text>
         )}
 
@@ -379,31 +490,49 @@ export function SupplierChannelPicker({
           aria-label={t("restock.supplierPicker.store")}
         >
           <Stack gap="2" data-testid={`${testId}-stores`}>
+            {/* A STORE IS AN IDENTITY (owner, 2026-12-22) — its marketplace's logo in the tile (a store icon for one with
+                none), its name as the title, its marketplace as a badge under it, without the logo the tile already shows. */}
             {storeRows.map((c) => (
-              <RadioCard.Item key={c.id.toString()} value={c.id.toString()} data-testid={`${testId}-store-${c.id}`}>
+              <RadioCard.Item key={c.id.toString()} value={c.id.toString()} bg="bg" data-testid={`${testId}-store-${c.id}`}>
                 <RadioCard.ItemHiddenInput />
                 <RadioCard.ItemControl alignItems="center">
-                  <RadioCard.ItemContent minW="0">
-                    <HStack gap="2" minW="0">
-                      <MarketplaceBadge marketplace={c.channelType} />
-                      <RadioCard.ItemText lineClamp={1}>{c.name}</RadioCard.ItemText>
+                  <IdentityTile>
+                    {marketplaceLogo(c.channelType) ? (
+                      <BrandLogo marketplace={c.channelType} />
+                    ) : (
+                      <Icon as={Store} boxSize="4.5" />
+                    )}
+                  </IdentityTile>
+                  <RadioCard.ItemContent minW="0" gap="1">
+                    <RadioCard.ItemText lineClamp={1}>{c.name}</RadioCard.ItemText>
+                    <HStack gap="1.5" wrap="wrap">
+                      <MarketplaceBadge marketplace={c.channelType} size="sm" logo={false} />
+                      {c.deleted && <DeletedBadge />}
                     </HStack>
                   </RadioCard.ItemContent>
-                  <RadioCard.ItemIndicator />
+                  <TickMark checked={choice === c.id.toString()} />
                 </RadioCard.ItemControl>
               </RadioCard.Item>
             ))}
 
-            <RadioCard.Item value={NO_STORE} data-testid={`${testId}-no-store`}>
-              <RadioCard.ItemHiddenInput />
-              <RadioCard.ItemControl>
-                <RadioCard.ItemContent>
-                  <RadioCard.ItemText>{t("restock.supplierPicker.noStore")}</RadioCard.ItemText>
-                  <RadioCard.ItemDescription>{t("restock.supplierPicker.noStoreHelp")}</RadioCard.ItemDescription>
-                </RadioCard.ItemContent>
-                <RadioCard.ItemIndicator />
-              </RadioCard.ItemControl>
-            </RadioCard.Item>
+            {/* Bought in person — the same identity, its own icon. */}
+            {showNoStore && (
+              <RadioCard.Item value={NO_STORE} bg="bg" data-testid={`${testId}-no-store`}>
+                <RadioCard.ItemHiddenInput />
+                <RadioCard.ItemControl alignItems="center">
+                  <IdentityTile>
+                    <Icon as={Handshake} boxSize="4.5" />
+                  </IdentityTile>
+                  <RadioCard.ItemContent minW="0" gap="1">
+                    <RadioCard.ItemText lineClamp={1}>{t("restock.supplierPicker.noStore")}</RadioCard.ItemText>
+                    <Badge size="sm" variant="subtle" colorPalette="gray">
+                      {t("restock.supplierPicker.noStoreHelp")}
+                    </Badge>
+                  </RadioCard.ItemContent>
+                  <TickMark checked={choice === NO_STORE} />
+                </RadioCard.ItemControl>
+              </RadioCard.Item>
+            )}
           </Stack>
         </RadioCard.Root>
       </Stack>
@@ -416,11 +545,11 @@ export function SupplierChannelPicker({
     </Text>
   );
 
-  // ONE NUMBER, ALWAYS ON SCREEN (a-dialog-pager-is-one-number, the-pager-is-always-on-screen) — ‹ [2] ›; a new search
-  // or another tab starts it over.
+  // THE ARROWS ALONE, ALWAYS ON SCREEN (owner, 2026-12-22; the-pager-is-always-on-screen) — ‹ ›; a new search or another
+  // tab starts it over.
   const pager = (
     <GrowingPager
-      compact
+      arrows
       page={page}
       onPageChange={(next) => {
         keepTheTab();
@@ -437,9 +566,17 @@ export function SupplierChannelPicker({
   const tabCount = (tab: SupplierTab) => {
     const read = tab === "mine" ? mine : others;
     if (!read.data) return null;
+    // On the picked chip the light pill — a grey one on the solid main tone reads as a smudge.
+    const lit = shownTab === tab;
 
     return (
-      <Badge size="xs" variant="subtle" data-testid={`${testId}-tab-${tab}-count`}>
+      <Badge
+        size="xs"
+        variant={lit ? "surface" : "subtle"}
+        colorPalette={lit ? "brand" : "gray"}
+        rounded="full"
+        data-testid={`${testId}-tab-${tab}-count`}
+      >
         {read.data.totalItems}
       </Badge>
     );
@@ -448,136 +585,201 @@ export function SupplierChannelPicker({
   const searchLabel =
     shownTab === "others" ? t("restock.supplierPicker.searchOthers") : t("restock.supplierPicker.searchMine");
 
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(e) => {
-        if (e.open) seed();
-        setOpen(e.open);
-      }}
-      size="lg"
-      scrollBehavior="inside"
+  // THE SEARCH IS THE SUPPLIERS' (owner, 2026-12-22) — it narrows the supplier list, so it sits in that panel.
+  const searchBox = (
+    <InputGroup startElement={<Icon as={Search} boxSize="4" />}>
+      <Input
+        value={q}
+        bg="bg"
+        placeholder={searchLabel}
+        aria-label={searchLabel}
+        data-testid={`${testId}-search`}
+        onChange={(e) => {
+          setQ(e.target.value);
+          // A new search is a new question — it starts at page one, on the tab on screen.
+          keepTheTab();
+          setPage(1);
+        }}
+      />
+    </InputGroup>
+  );
+
+  // THE TABS, as chips (owner, 2026-12-22; the-supplier-popup-has-my-supplier-and-other-supplier-tabs) — each with its
+  // icon, the picked one solid in the main tone; full width on a phone. No tab is lit while the popup is still working
+  // out which it opens on.
+  const tabs = (
+    <Tabs.Root
+      value={shownTab}
+      onValueChange={(e) => changeTab(e.value as SupplierTab)}
+      variant="subtle"
+      fitted={isMobile}
+      data-testid={`${testId}-tabs`}
     >
-      <Dialog.Trigger asChild data-testid={`${testId}-trigger`}>
-        {trigger ?? (
+      <Tabs.List>
+        <Tabs.Trigger value="mine" whiteSpace="nowrap" data-testid={`${testId}-tab-mine`}>
+          <Icon as={Factory} boxSize="4" />
+          {t("restock.supplierPicker.tabMine")}
+          {tabCount("mine")}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="others" whiteSpace="nowrap" data-testid={`${testId}-tab-others`}>
+          <Icon as={Globe} boxSize="4" />
+          {t("restock.supplierPicker.tabOthers")}
+          {tabCount("others")}
+        </Tabs.Trigger>
+      </Tabs.List>
+    </Tabs.Root>
+  );
+
+  // Held to a few: why, where the tabs would be.
+  const onlyHint = only && (
+    <Text fontSize="sm" color="fg.muted" data-testid={`${testId}-only-hint`}>
+      {only.hint}
+    </Text>
+  );
+
+  // EACH SIDE ITS OWN GROUND (owner, 2026-12-22) — two greys, never a hue: the suppliers a shade darker, the stores a
+  // shade lighter, so the two steps read as two places; the cards on them stay white.
+  const panel = { p: "3", borderRadius: "l3", minW: "0" } as const;
+
+  // SIDE BY SIDE on a desktop — the supplier and its stores read as one decision, each panel its own scroller under a
+  // heading that stays, the search over the suppliers and the pager under them.
+  const desktopBody = (
+    <Stack gap="card" flex="1" minH="0">
+      {only ? onlyHint : tabs}
+      <SimpleGrid columns={2} gap="card" flex="1" minH="0" gridTemplateRows="minmax(0, 1fr)">
+        <Stack gap="2" {...panel} minH="0" bg="bg.muted" data-testid={`${testId}-supplier-panel`}>
+          {columnHeading(t("restock.supplierPicker.supplier"))}
+          {!only && searchBox}
+          <Box flex="1" minH="0" layerStyle="scrollList" me="-3" pe="3" data-testid={`${testId}-scroll`}>
+            {only ? onlyList() : supplierList()}
+          </Box>
+          {!only && pager}
+        </Stack>
+
+        <Stack gap="2" {...panel} minH="0" bg="bg.subtle" data-testid={`${testId}-store-panel`}>
+          {columnHeading(t("restock.supplierPicker.store"))}
+          <Box flex="1" minH="0" layerStyle="scrollList" me="-3" pe="3">
+            {storeList(true)}
+          </Box>
+        </Stack>
+      </SimpleGrid>
+    </Stack>
+  );
+
+  // TWO STEPS ON A PHONE (owner, 2026-12-22) — a drawer that shows one question at a time:
+  //
+  //   suppliers                              stores
+  //   [ Supplier Saya 3 ][ Supplier Lain 9 ]  ┌ 🏭 Toko Sinar · Tim A      × ┐  ← × back to the suppliers
+  //   [⌕ Cari supplier             ]          └─────────────────────────────┘
+  //   ┌ Toko Sinar · Tim A · 🏪 2 ┐ ←tap      Toko
+  //   └───────────────────────────┘            ┌ 🟧 Sinar Official  Shopee  ○ ┐
+  //   ‹ ›                                      ┌ 🤝 Tanpa toko               ○ ┐
+  //   [          Batal          ]             [       Gunakan Supplier       ]
+  //
+  // A tap on a supplier IS the step — no Lanjut; the step is whether a supplier is picked, so an opening with one already
+  // named starts on its stores.
+  const phoneStores = supplierId > 0n;
+  const phoneBody = phoneStores ? (
+    <Stack gap="card" flex="1" minH="0">
+      {identity(() => {
+        setSupplierId(0n);
+        setPickedRow(null);
+        setStoreChoice(null);
+      })}
+      {columnHeading(t("restock.supplierPicker.store"))}
+      <Box flex="1" minH="0" layerStyle="scrollList" me="-6" pe="6" data-testid={`${testId}-store-panel`}>
+        {storeList(false)}
+      </Box>
+    </Stack>
+  ) : (
+    <Stack gap="card" flex="1" minH="0">
+      {only ? onlyHint : tabs}
+      {!only && searchBox}
+      <Box flex="1" minH="0" layerStyle="scrollList" me="-6" pe="6" data-testid={`${testId}-scroll`}>
+        {only ? onlyList() : supplierList()}
+      </Box>
+      {!only && pager}
+    </Stack>
+  );
+
+  const footer = isMobile ? (
+    phoneStores ? (
+      <Button colorPalette="brand" w="full" disabled={!canConnect} data-testid={`${testId}-confirm`} onClick={connect}>
+        {t("restock.supplierPicker.connect")}
+      </Button>
+    ) : (
+      // The suppliers' step has Batal alone (owner, 2026-12-22).
+      <Button variant="outline" w="full" data-testid={`${testId}-cancel`} onClick={() => setOpen(false)}>
+        {t("common.cancel")}
+      </Button>
+    )
+  ) : (
+    <Flex gap="2" justify="end" w="full">
+      <Button variant="outline" data-testid={`${testId}-cancel`} onClick={() => setOpen(false)}>
+        {t("common.cancel")}
+      </Button>
+      <Button colorPalette="brand" disabled={!canConnect} data-testid={`${testId}-confirm`} onClick={connect}>
+        {t("restock.supplierPicker.connect")}
+      </Button>
+    </Flex>
+  );
+
+  return (
+    <DialogSheet
+      sheet={isMobile}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) seed();
+        setOpen(next);
+      }}
+      trigger={
+        trigger ?? (
           <Button type="button" size="xs" variant="outline" disabled={disabled}>
             <Icon as={Link2} boxSize="4" />
             {t("restock.supplierPicker.trigger")}
           </Button>
-        )}
-      </Dialog.Trigger>
+        )
+      }
+      triggerTestId={`${testId}-trigger`}
+      title={title ?? t("restock.supplierPicker.title")}
+      // Wider (owner, 2026-12-22) — two panels of cards side by side.
+      size="xl"
+      // A FIXED HEIGHT, AND ONLY THE LISTS SCROLL (a-picker-dialog-keeps-its-height — owner, on the restock form: a select's
+      // popup keeps its height). It grew and shrank with each search and each supplier's stores, moving Connect from under
+      // the pointer. A phone's drawer the same, at 88% of the screen.
+      height="min(88dvh, 48rem)"
+      sheetHeight="88dvh"
+      contentTestId={`${testId}-dialog`}
+      body={isMobile ? phoneBody : desktopBody}
+      bodyProps={{ display: "flex", flexDirection: "column", minH: "0", overflow: "hidden" }}
+      footer={footer}
+    />
+  );
+}
 
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          {/* A FIXED HEIGHT, AND ONLY THE LISTS SCROLL (a-picker-dialog-keeps-its-height — owner, on the restock form:
-              *"ingat, buat modal heightnya fix kalau bentuknya select, ini supplier tidak fix, tidak konsisten"*). It
-              grew and shrank with each search and each supplier's stores, moving Connect from under the pointer. */}
-          <Dialog.Content data-testid={`${testId}-dialog`} h="min(88dvh, 48rem)">
-            <Dialog.Header>
-              <Dialog.Title>{t("restock.supplierPicker.title")}</Dialog.Title>
-            </Dialog.Header>
+/** An identity's tile — the picture, or the icon standing for it. */
+function IdentityTile({ children }: { children: ReactNode }) {
+  return (
+    <Flex boxSize="9" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
+      {children}
+    </Flex>
+  );
+}
 
-            <Dialog.Body display="flex" flexDirection="column" minH="0" overflow="hidden">
-              <Stack gap="card" flex="1" minH="0">
-                {/* THE TABS, above the one search (the-supplier-popup-has-my-supplier-and-other-supplier-tabs) — full
-                    width on a phone. No tab is lit while the popup is still working out which it opens on. */}
-                <Tabs.Root
-                  value={shownTab}
-                  onValueChange={(e) => changeTab(e.value as SupplierTab)}
-                  fitted={isMobile}
-                  data-testid={`${testId}-tabs`}
-                >
-                  <Tabs.List>
-                    <Tabs.Trigger value="mine" whiteSpace="nowrap" data-testid={`${testId}-tab-mine`}>
-                      {t("restock.supplierPicker.tabMine")}
-                      {tabCount("mine")}
-                    </Tabs.Trigger>
-                    <Tabs.Trigger value="others" whiteSpace="nowrap" data-testid={`${testId}-tab-others`}>
-                      {t("restock.supplierPicker.tabOthers")}
-                      {tabCount("others")}
-                    </Tabs.Trigger>
-                  </Tabs.List>
-                </Tabs.Root>
-
-                <InputGroup startElement={<Icon as={Search} boxSize="4" />}>
-                  <Input
-                    value={q}
-                    placeholder={searchLabel}
-                    aria-label={searchLabel}
-                    data-testid={`${testId}-search`}
-                    onChange={(e) => {
-                      setQ(e.target.value);
-                      // A new search is a new question — it starts at page one, on the tab on screen.
-                      keepTheTab();
-                      setPage(1);
-                    }}
-                  />
-                </InputGroup>
-
-                {/* Side by side from `md` — the supplier and its stores read as one decision, each column its own
-                    scroller under a heading that stays, the pager pinned under the suppliers. Stacked on a phone, where
-                    the stores follow the supplier they belong to in ONE scroller. Either way the scroller is pulled out
-                    through the body's padding, so its bar rides the dialog's edge (layerStyle scrollList). */}
-                {isMobile ? (
-                  <Box flex="1" minH="0" layerStyle="scrollList" me="-6" pe="6" data-testid={`${testId}-scroll`}>
-                    <Stack gap="section">
-                      <Stack gap="2" minW="0">
-                        {columnHeading(t("restock.supplierPicker.supplier"))}
-                        {supplierList()}
-                        {pager}
-                      </Stack>
-                      <Stack gap="2" minW="0" ref={storesRef}>
-                        {columnHeading(t("restock.supplierPicker.store"))}
-                        {storeList()}
-                      </Stack>
-                    </Stack>
-                  </Box>
-                ) : (
-                  <SimpleGrid columns={2} gap="section" flex="1" minH="0" gridTemplateRows="minmax(0, 1fr)">
-                    <Stack gap="2" minW="0" minH="0">
-                      {columnHeading(t("restock.supplierPicker.supplier"))}
-                      <Box flex="1" minH="0" layerStyle="scrollList" data-testid={`${testId}-scroll`}>
-                        {supplierList()}
-                      </Box>
-                      {pager}
-                    </Stack>
-
-                    <Stack gap="2" minW="0" minH="0" ref={storesRef}>
-                      {columnHeading(t("restock.supplierPicker.store"))}
-                      <Box flex="1" minH="0" layerStyle="scrollList" me="-6" pe="6">
-                        {storeList()}
-                      </Box>
-                    </Stack>
-                  </SimpleGrid>
-                )}
-              </Stack>
-            </Dialog.Body>
-
-            <Dialog.Footer>
-              <Flex gap="2" justify="end" w="full">
-                <Dialog.ActionTrigger asChild>
-                  <Button variant="outline" data-testid={`${testId}-cancel`}>
-                    {t("common.cancel")}
-                  </Button>
-                </Dialog.ActionTrigger>
-                <Button
-                  colorPalette="brand"
-                  disabled={!canConnect}
-                  data-testid={`${testId}-confirm`}
-                  onClick={connect}
-                >
-                  {t("restock.supplierPicker.connect")}
-                </Button>
-              </Flex>
-            </Dialog.Footer>
-
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
-            </Dialog.CloseTrigger>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+/** A pick's mark — a round box, ticked when picked (owner, 2026-12-22): one choice of several, said with a tick. */
+function TickMark({ checked }: { checked: boolean }) {
+  return (
+    <Circle
+      size="5"
+      flexShrink={0}
+      borderWidth="1px"
+      borderColor={checked ? "brand.solid" : "border.emphasized"}
+      bg={checked ? "brand.solid" : "bg"}
+      color="brand.contrast"
+      data-checked={checked ? "" : undefined}
+      aria-hidden
+    >
+      {checked && <Icon as={Check} boxSize="3.5" strokeWidth={3} />}
+    </Circle>
   );
 }

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { categoryService } from "../../../../.storybook/categoryStub";
 import { liveProducts } from "../../../../.storybook/productStub";
 import { layerHears, pickOption } from "../../../components/chrome/layerStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture, retype } from "./kit";
 
 // PRODUCT FORM — Save: what it waits for, what it holds back, what it sends and where a create lands, the code the

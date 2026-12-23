@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { create } from "@bufbuild/protobuf";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../.storybook/fixtures";
 import { TeamSchema, TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { TeamSelect } from "./TeamSelect";
 
 // SEVERAL TYPES AND A LEADING ENTRY (#177, the-root-team-manages-its-own-and-every-teams-money): the root team's Akun and

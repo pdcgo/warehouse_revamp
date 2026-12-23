@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Checkbox, Icon, Stack } from "@chakra-ui/react";
 import { Printer } from "lucide-react";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { BulkBar, description } from "./BulkBar";
 
 // WHAT CAN BE DONE TO SEVERAL ROWS AT ONCE — the order list's bulk card (the-bulk-bar-instructs-until-a-tick), shared

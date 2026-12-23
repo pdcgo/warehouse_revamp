@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { orderDetailFor } from "../../../../.storybook/fixtures";
 import {
@@ -10,6 +10,7 @@ import {
   withLabelEvents,
 } from "../../../../.storybook/reprintLabelScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { EditReceiptDialog } from "../EditReceiptDialog";
 
 // CETAK ULANG LABEL — the SELLER'S side (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in

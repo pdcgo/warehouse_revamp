@@ -2,20 +2,18 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Checkbox, Flex, HStack, Heading, Icon, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Checkbox, Flex, Heading, Icon, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
-  Ban,
   ClipboardCheck,
   ClipboardList,
   Info,
   List,
   PackageCheck,
   PackageOpen,
-  PackageX,
   Printer,
   ScanLine,
   SearchX,
@@ -37,10 +35,11 @@ import { BULK_PICK_MAX } from "../../features/picking/bulkPick";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useWarehouseTransferCount, useWarehouseTransfers } from "../../features/warehouseTransfer/queries";
-import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTransfer/statusTabs";
+import { TRANSFER_STATUS_TABS, TRANSFER_TAB_ICON, transferTab } from "../../features/warehouseTransfer/statusTabs";
+import { TransferProblemBadges } from "../../features/warehouseTransfer/TransferProblemBadges";
 import { TransferProductsCell } from "../../features/warehouseTransfer/TransferProducts";
 import { useWarehouseTransferRow } from "../../features/warehouseTransfer/WarehouseTransferActions";
-import { TRANSFER_PATH, brokenOf, missingOf } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH } from "../../features/warehouseTransfer/summary";
 import { toPick, toPrint, transferLabelsPath, transferPickPath } from "../../features/warehouseTransfer/transferPick";
 import { BulkBar } from "../../components/chrome/BulkBar";
 import { toaster } from "../../components/feedback/Toaster";
@@ -94,16 +93,7 @@ const VIEW_TABS: { value: View; icon: LucideIcon }[] = [
   { value: "scan", icon: ScanLine },
 ];
 
-const TAB_ICON: Record<string, LucideIcon> = {
-  all: List,
-  created: ClipboardList,
-  process: ClipboardCheck,
-  shipped: Truck,
-  arrived: PackageOpen,
-  accepted: PackageCheck,
-  lost: PackageX,
-  cancelled: Ban,
-};
+const TAB_ICON = TRANSFER_TAB_ICON;
 
 /** A card's figure in a tone of its own, while there is one to count — the lead card keeps its own colour. */
 type Tone = "success" | "warning" | "info";
@@ -380,29 +370,6 @@ export function WarehouseTransferWarehousePage() {
     );
   }
 
-  // What the count found wrong — only ever on a counted transfer.
-  function problemBadges(transfer: WarehouseTransfer) {
-    if (transfer.status !== WarehouseTransferStatus.ACCEPTED) return null;
-    const missing = transfer.items.reduce((sum, item) => sum + missingOf(item), 0n);
-    const broken = transfer.items.reduce((sum, item) => sum + brokenOf(item), 0n);
-    if (missing <= 0n && broken <= 0n) return null;
-
-    return (
-      <HStack gap="1">
-        {missing > 0n && (
-          <Badge colorPalette="warning" data-testid={`transfer-missing-${transfer.id}`}>
-            {t("restock.table.missingBadge", { count: Number(missing) })}
-          </Badge>
-        )}
-        {broken > 0n && (
-          <Badge colorPalette="warning" data-testid={`transfer-broken-${transfer.id}`}>
-            {t("restock.tags.brokenBadge", { count: Number(broken) })}
-          </Badge>
-        )}
-      </HStack>
-    );
-  }
-
   if (!current || teamId === undefined) {
     return (
       <Text color="fg.muted" data-testid="transfer-no-team">
@@ -649,7 +616,7 @@ export function WarehouseTransferWarehousePage() {
                       key={transfer.id.toString()}
                       transfer={transfer}
                       direction={direction}
-                      badges={problemBadges(transfer)}
+                      badges={<TransferProblemBadges transfer={transfer} />}
                       holds={ticksHere}
                       picked={picked.includes(transfer.id.toString())}
                       onPick={
@@ -777,7 +744,7 @@ export function WarehouseTransferWarehousePage() {
                             <Table.Cell>
                               <Stack gap="1" align="start">
                                 <WarehouseTransferStatusBadge status={transfer.status} />
-                                {problemBadges(transfer)}
+                                <TransferProblemBadges transfer={transfer} />
                               </Stack>
                             </Table.Cell>
                             <Table.Cell>{whenCell(transfer.createdAtUnix, 0n, `transfer-when-${transfer.id}`)}</Table.Cell>

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { boxCardsCarryIconsAndBoldFigures, boxFiguresSayTheirTone } from "../../../features/inventory/boxStatStory";
 import { kirimanPlacement } from "../../../features/restock/storyLayout";
+import { userEvent } from "../../../lib/userEventStory";
 import { At502, At503, WAREHOUSE_DETAIL_META, loaded, placesOf } from "./kit";
 import { restockProblemNoteForStory, withoutDoorPhotosForStory } from "../../../../.storybook/restockStub";
 import { RestockProblemType } from "../../../gen/warehouse/inventory/v1/restock_request_pb";

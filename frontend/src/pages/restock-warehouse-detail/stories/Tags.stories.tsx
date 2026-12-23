@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, restockTagScenario } from "../../../../.storybook/restockTagKit";
+import { userEvent } from "../../../lib/userEventStory";
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 
 // RESTOCK WAREHOUSE DETAIL — THE TAGS BOX (backlog #87, live since the-restock-tags-prototype-is-accepted). The same box as

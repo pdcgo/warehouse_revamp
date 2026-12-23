@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { typeNumber } from "../../components/inputs/numberInputStory";
 
+import { userEvent } from "../../lib/userEventStory";
 import { LockModeField, ProductLockControl, description } from "./ProductLock";
 import type { LockMode } from "./ProductLock";
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { patchProduct } from "../../../../.storybook/productStub";
 import { asPlatformOnly } from "../../../../.storybook/sessionScenario";
@@ -11,6 +11,7 @@ import {
 } from "../../../../.storybook/teamCodeStub";
 import { ProductLogField } from "../../../gen/warehouse/product/v1/product_log_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCT_DETAIL_META, loaded } from "./kit";
 
 // PRODUCT DETAIL — THE RIWAYAT PRODUK CARD (backlog #150, LIVE; the-team-code-and-product-tags-prototype-is-accepted,

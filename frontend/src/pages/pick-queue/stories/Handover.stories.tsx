@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { orders } from "../../../../.storybook/fixtures";
 import { labelScanScenario, statusChangeScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { on110AsJnt } from "../../print-receipts/stories/kit";
 import { headerAction, LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, resiOf, rowOf, WAREHOUSE } from "./kit";
 

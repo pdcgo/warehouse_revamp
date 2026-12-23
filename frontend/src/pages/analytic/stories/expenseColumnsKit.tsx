@@ -1,10 +1,11 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { addSampleFactsForStory } from "../../../features/analytic/sample";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { jakartaToday } from "../../../lib/jakartaDay";
+import { userEvent } from "../../../lib/userEventStory";
 import { formatFigure } from "../format";
 import { AnalyticPage } from "../index";
 

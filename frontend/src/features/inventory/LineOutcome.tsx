@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, HStack, Icon, Span, Stack, Text } from "@chakra-ui/react";
-import { ImageOff } from "lucide-react";
+import { ImageOff, PackageMinus, PackageX } from "lucide-react";
 
 // HOW A COUNTED LINE SAYS ITS FIGURES AND WHAT WENT WRONG — shared by the warehouse's restock page and its transfer page, so
 // the same box reads the same whichever document it came on.
@@ -60,9 +60,10 @@ export function CountPill({
   );
 }
 
-// ONE PROBLEM OF A LINE, AS A NOTE (a-lines-problems-are-a-note-row-under-it) — the photo on its left, the warehouse's note
-// whole (*Tidak ada catatan*, muted, when there is none), and under it what it is and how many — *Rusak (2)* red,
-// *Kurang (1)* amber (a-problems-count-is-a-pill) — and what it cost, where the reader may know.
+// ONE PROBLEM OF A LINE, AS A NOTE (a-lines-problems-are-a-note-row-under-it) — the photo on its left, or where the
+// document keeps no photos (a transfer) its kind's icon in its tone (a broken box red, a short one amber, as the summary's
+// Rusak and Kurang cards draw them) — never both; then the warehouse's note whole (*Tidak ada catatan*, muted, when there is none), and under it what it is and how many —
+// *Rusak (2)* red, *Kurang (1)* amber (a-problems-count-is-a-pill) — and what it cost, where the reader may know.
 export function ProblemNoteCard({
   kind,
   figure,
@@ -99,6 +100,18 @@ export function ProblemNoteCard({
       minW="0"
       data-testid={`${testId}-detail`}
     >
+      {/* The kind at a glance, before anything is read — on the note's first line; a photo's slot leads instead. */}
+      {photo === undefined && (
+        <Icon
+          as={broken ? PackageX : PackageMinus}
+          boxSize="4.5"
+          flexShrink={0}
+          mt="0.5"
+          color={broken ? "error.fg" : "warning.fg"}
+          aria-hidden
+          data-testid={`${testId}-icon`}
+        />
+      )}
       {photo !== undefined && (
         <Box flexShrink={0} minW="max-content">
           {photo || (

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { orderKeyScenario, takeRefusalScenario, withTakeRefusal } from "../../../../.storybook/sessionScenario";
 import { OrderTransactionRefusalReason } from "../../../gen/warehouse/inventory/v1/order_transaction_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import {
   ORDER_CREATE_META,
   RoutedFromDraft202,

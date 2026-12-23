@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { categoriesForStory } from "../../../../.storybook/categoryStub";
 import { fileProductsForStory } from "../../../../.storybook/productStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { BranchCountMock } from "../branchCountMock";
 import type { BranchCountOption } from "../productCounts";
 import { CATEGORIES_META } from "./kit";

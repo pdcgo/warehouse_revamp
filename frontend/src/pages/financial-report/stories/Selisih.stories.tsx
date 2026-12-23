@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { xlsxFile } from "../../../lib/xlsxFile";
 import { statementRows } from "../statement";
 import { REPORT_META, TeamType, asUnbalancedOwner, figureOf, inTheFrame, statementShown, totalsAddUp } from "./kit";

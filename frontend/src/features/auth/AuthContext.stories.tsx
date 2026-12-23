@@ -3,11 +3,12 @@ import { Stack, Text } from "@chakra-ui/react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../.storybook/pageStory";
 import { authClient } from "../../api/clients";
 import { CheckAccessResponseSchema } from "../../gen/warehouse/user/v1/user_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AuthProvider, useAuth } from "./AuthContext";
 import { AuthGate, ProtectedRoute } from "./AuthGate";
 import { getToken, setToken } from "./tokenStorage";

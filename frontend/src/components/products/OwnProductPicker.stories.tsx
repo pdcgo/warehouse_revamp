@@ -2,10 +2,11 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Text } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { products, teams } from "../../../.storybook/fixtures";
 import { stockAtWarehouses } from "../../features/products/ownerStockStory";
+import { userEvent } from "../../lib/userEventStory";
 import { OwnProductPicker, description } from "./OwnProductPicker";
 import type { PickedProduct } from "./ProductSelect";
 
@@ -286,5 +287,17 @@ export const Interactive: Story = {
     await userEvent.click(await screen.findByTestId("product-picker-confirm"));
 
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(products[0]!.productCode));
+  },
+};
+
+// NO TEAM BADGE ON A ROW — every product listed is the team's own, so the team would only repeat itself down the list
+// (own-pickers-carry-no-team-badge).
+export const RowsCarryNoTeamBadge: Story = {
+  name: "Rows carry no team badge",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("product-picker-trigger"));
+    const row = await screen.findByTestId(`product-picker-option-${products[0]!.id}`, {}, { timeout: 4000 });
+    await expect(row).toHaveTextContent(products[0]!.name);
+    await expect(row).not.toHaveTextContent(/Gudang Pusat|Team #?11/);
   },
 };

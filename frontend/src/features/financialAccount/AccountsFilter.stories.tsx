@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { financialAccountClient } from "../../api/clients";
 import { InAnOpenDialog, keepsTheFocusOnceTheListLands } from "../../components/pickers/pickerDialogStory";
+import { userEvent } from "../../lib/userEventStory";
 import { AccountsFilter } from "./AccountsFilter";
 
 // The Finance metrics' Account filter (finance-filters-by-account): one account or several of the team's own, archived

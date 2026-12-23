@@ -4,6 +4,7 @@ import i18next from "i18next";
 import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { ExpenseServiceErrorSchema } from "../../gen/warehouse/expense/v1/expense_error_pb";
 import { formatRupiahNumber } from "../../lib/money";
+import { metricRefusal } from "./metricRefusal";
 import { unhandledCase } from "./unhandledCase";
 
 // expense_service's refusals (proto/warehouse/expense/v1/expense_error.proto) — ExpenseService and
@@ -70,6 +71,8 @@ export function expenseRefusal(err: ConnectError): string | undefined {
       });
     case "metricNotServed":
       return i18next.t("serviceError.expense.metricNotServed");
+    case "metricRefused":
+      return metricRefusal(e.value);
     case undefined:
       return undefined;
     default:

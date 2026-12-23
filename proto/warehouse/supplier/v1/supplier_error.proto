@@ -3,6 +3,7 @@ syntax = "proto3";
 package warehouse.supplier.v1;
 
 import "warehouse/analytic_base/v1/analytic.proto";
+import "warehouse/analytic_base/v1/metric_refusal.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1;supplierv1";
 
@@ -41,6 +42,10 @@ message SupplierServiceError {
     BrokerCannotSeekError broker_cannot_seek = 21;
     NothingLiveYetError nothing_live_yet = 22;
     BeforeLiveFoldError before_live_fold = 23;
+
+    // ── the metric reads (SupplierAnalyticService): a group the query does not read, the generated checks ──
+    MetricGroupUnreadError metric_group_unread = 24;
+    warehouse.analytic_base.v1.MetricRefusal metric_refused = 25;
   }
 }
 
@@ -142,3 +147,7 @@ message BeforeLiveFoldError {
   // The first day a replay can start on, YYYY-MM-DD.
   string first_replayable = 1;
 }
+
+// InvalidArgument — a metric's query asked for a group the supplier metric does not read (the generated check let it
+// through: the metric lists it, the tables hold no such key).
+message MetricGroupUnreadError {}

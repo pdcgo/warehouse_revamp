@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Field } from "@chakra-ui/react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { JAKARTA_AHEAD_OF_UTC, JAKARTA_BEHIND_MAKASSAR, moveTheClock } from "../../../.storybook/heldClock";
+import { userEvent } from "../../lib/userEventStory";
 import { DatePicker, dateInputToUnix, description, unixToDateInput } from "./DatePicker";
 
 const meta = {

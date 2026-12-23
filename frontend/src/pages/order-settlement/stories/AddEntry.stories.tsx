@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { AddEntryDialog, type EntryDraft } from "../../../features/settlement/AddEntryDialog";
+import { userEvent } from "../../../lib/userEventStory";
 import type { OrderSettlement, PostingRole, SettlementType } from "../model";
 
 // ADD ENTRY'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/settlement/order_settlement.md 7, 10, 11 and 13, each

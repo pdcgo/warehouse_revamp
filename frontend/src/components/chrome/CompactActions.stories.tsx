@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Download, Plus, Trash2, Upload } from "lucide-react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
+import { userEvent } from "../../lib/userEventStory";
 import { CompactActions, description } from "./CompactActions";
 
 // A PHONE'S HEADER ACTIONS ARE ICONS, AND PAST TWO THEY FOLD (a-phone-header-action-is-an-icon).

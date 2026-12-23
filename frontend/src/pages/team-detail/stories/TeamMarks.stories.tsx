@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
@@ -8,6 +8,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
+import { userEvent } from "../../../lib/userEventStory";
 import { TeamDetailPage } from "../index";
 
 // A TEAM'S PAGE → PRIORITAS AND RISET (backlog #343 part A; an-administrator-marks-a-team-prioritas,

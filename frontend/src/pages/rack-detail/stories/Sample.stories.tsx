@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { lastRackWrite, rackShelf } from "../../../../.storybook/rackStub";
+import { userEvent } from "../../../lib/userEventStory";
 import { At42, RACK_DETAIL_META, openSample, stock, type } from "./kit";
 
 // RACK DETAIL — Record Sample: what it takes, who received it, and a counted product it cannot take. The page's stories

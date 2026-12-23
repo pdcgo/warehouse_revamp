@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { routedPage } from "../../../../.storybook/pageStory";
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { rackStubScenario } from "../../../../.storybook/rackStub";
 import { rackClient } from "../../../api/clients";
+import { userEvent } from "../../../lib/userEventStory";
 import { RackDetailPage } from "../index";
 import { RACK_DETAIL_META, loaded, openMove, openSample, pickRack, stock, type } from "./kit";
 

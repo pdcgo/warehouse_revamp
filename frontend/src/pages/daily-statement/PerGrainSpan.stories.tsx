@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { expenseDays, liabilityDays } from "../../../.storybook/fixtures";
@@ -9,6 +9,7 @@ import { GroupType } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { firstOfMonthBack, jakartaToday, jakartaWindowOf } from "../../lib/jakartaDay";
 import { bucketSpine, spanDays } from "../../lib/period";
+import { userEvent } from "../../lib/userEventStory";
 import { DailyStatementPage } from "./index";
 import {
   WAREHOUSE,

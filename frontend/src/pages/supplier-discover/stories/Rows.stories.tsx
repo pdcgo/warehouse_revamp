@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { supplierFixture } from "../../../../.storybook/supplierFixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { SUPPLIER_DISCOVER_META, LIVE, NUSANTARA, loaded, rows } from "./kit";
 
 // DISCOVER SUPPLIERS — the list itself — every team's suppliers, cards first or a table

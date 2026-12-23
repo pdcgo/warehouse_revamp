@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import {
   FinancialAccountChangeType as T,
   FinancialAccountProvider as P,
 } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { formatRupiahBare } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { BCA_OPS, BNI, REPORT_META, loaded, pickAccount, rp, signed } from "./kit";
 
 // ACCOUNT REPORT — the Rincian view — where the money is, what changed the balance, one account, on a phone. The page's stories are grouped by the part of the screen they are about

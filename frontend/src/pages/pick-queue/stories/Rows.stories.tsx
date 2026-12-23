@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { teams } from "../../../../.storybook/fixtures";
+import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, OVERDUE, REF, WITH_REF, headerAction, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the rows: every column's fact, a late order loud, copying stays, a row opens its pick

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import { CustomShipmentKind } from "../../../gen/warehouse/inventory/v1/custom_shipment_pb";
 import { DESKTOP, PHONE, SELLING_META, sellingAt } from "../../../features/restockResolution/storyKit";
+import { userEvent } from "../../../lib/userEventStory";
 
 // KIRIM PAKET · THE INBOUND ONES (backlog #101, live since the-restock-resolutions-prototype-is-accepted). Custom shipments
 // go both ways now (a-suppliers-reshipping-comes-in-as-a-custom-shipment): the seller's list carries its inbound

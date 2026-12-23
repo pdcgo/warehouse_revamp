@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
+import { userEvent } from "../../lib/userEventStory";
 import { WarehouseTransferActions } from "./WarehouseTransferActions";
 import { storyTransfer } from "./storyTransfer";
 

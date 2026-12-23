@@ -2,7 +2,7 @@ import { useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { Text } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { reportScenario } from "../../../.storybook/foundRequestStub";
 import { inventoryClient } from "../../api/clients";
@@ -13,6 +13,7 @@ import {
   pickOption,
 } from "../../components/chrome/layerStory";
 import { type Product, ProductSchema } from "../../gen/warehouse/product/v1/product_pb";
+import { userEvent } from "../../lib/userEventStory";
 import { AdjustStockDialog, description } from "./AdjustStockDialog";
 
 // THE ADJUST DIALOG — and its FOUND, which waits for approval (an-adjust-found-waits-for-the-owner-or-admin).

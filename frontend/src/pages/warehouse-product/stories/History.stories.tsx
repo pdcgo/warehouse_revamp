@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { productHistoryForStory, productPlacesForStory } from "../../../../.storybook/batchStub";
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -8,6 +8,7 @@ import { inventoryClient } from "../../../api/clients";
 import { MovementKind } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, BERAS, besideTheSidebarOnADesktop, loaded, tr } from "./kit";
 
 // THE TWO LEDGERS — Riwayat Stok and Riwayat Penempatan, sections of the page since #446 (they were tabs): every movement

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import i18n from "../../../i18n/config";
 import { formatRupiah, formatSignedRupiah } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { OrderLedgerPanel } from "../components/OrderLedgerPanel";
 import {
   cancelledWithDeductions,

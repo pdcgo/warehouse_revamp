@@ -318,6 +318,8 @@ test.describe("selling:all wants to edit a restock", () => {
       case "ap":
         await page.getByTestId("restock-qty-0").fill("12");
         await page.getByTestId("restock-total-price-0").fill("120000");
+        // a-line-shows-its-total-and-a-note-on-request: a line's note box is not there from the start — its text button opens it
+        await page.getByTestId("restock-line-0-note-open").click();
         await page.getByTestId("restock-line-0-note").fill(LINE_NOTE);
         break;
       case "ad":
@@ -383,7 +385,8 @@ test.describe("selling:all wants to edit a restock", () => {
           .getByTestId("restock-receipt-file")
           .locator("input[type=file]")
           .setInputFiles({ name: "resi.png", mimeType: "image/png", buffer: PNG });
-        await expect(page.getByTestId("restock-receipt-file").getByTestId("order-receipt-attached")).toContainText("resi.png");
+        // the-resi-is-a-drop-field: attached, the box shows the file's name
+        await expect(page.getByTestId("restock-receipt-file").getByTestId("restock-receipt-drop-name")).toContainText("resi.png");
         await page.getByTestId("restock-receipt").fill(RECEIPT2(role));
         break;
       case "co":

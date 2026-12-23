@@ -1,8 +1,9 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { formatRupiahNumber } from "../../../lib/money";
+import { userEvent } from "../../../lib/userEventStory";
 import { FinancialAccountReportPage } from "../index";
 
 // WHAT EVERY ACCOUNT REPORT STORY FILE SHARES — the page's stories are split by the part of the screen they are about

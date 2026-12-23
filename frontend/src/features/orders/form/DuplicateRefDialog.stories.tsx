@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { formatUnixDate } from "../../../lib/datetime";
+import { userEvent } from "../../../lib/userEventStory";
 import { DuplicateRefDialog, description } from "./DuplicateRefDialog";
 import type { DuplicateFinding } from "./duplicateRef";
 

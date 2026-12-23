@@ -7,6 +7,7 @@
 package sellingv1
 
 import (
+	v1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -103,6 +104,7 @@ type SellingServiceError struct {
 	//	*SellingServiceError_WindowFromNotADay
 	//	*SellingServiceError_WindowToNotADay
 	//	*SellingServiceError_WindowBackwards
+	//	*SellingServiceError_MetricRefused
 	Err           isSellingServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -730,6 +732,15 @@ func (x *SellingServiceError) GetWindowBackwards() *WindowBackwardsError {
 	return nil
 }
 
+func (x *SellingServiceError) GetMetricRefused() *v1.MetricRefusal {
+	if x != nil {
+		if x, ok := x.Err.(*SellingServiceError_MetricRefused); ok {
+			return x.MetricRefused
+		}
+	}
+	return nil
+}
+
 type isSellingServiceError_Err interface {
 	isSellingServiceError_Err()
 }
@@ -1001,6 +1012,11 @@ type SellingServiceError_WindowBackwards struct {
 	WindowBackwards *WindowBackwardsError `protobuf:"bytes,65,opt,name=window_backwards,json=windowBackwards,proto3,oneof"`
 }
 
+type SellingServiceError_MetricRefused struct {
+	// ── the metric reads' generated request checks (MetricSearch, MetricData) ──
+	MetricRefused *v1.MetricRefusal `protobuf:"bytes,66,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
+}
+
 func (*SellingServiceError_OrderNotFound) isSellingServiceError_Err() {}
 
 func (*SellingServiceError_OrderAlreadyCancelled) isSellingServiceError_Err() {}
@@ -1130,6 +1146,8 @@ func (*SellingServiceError_WindowFromNotADay) isSellingServiceError_Err() {}
 func (*SellingServiceError_WindowToNotADay) isSellingServiceError_Err() {}
 
 func (*SellingServiceError_WindowBackwards) isSellingServiceError_Err() {}
+
+func (*SellingServiceError_MetricRefused) isSellingServiceError_Err() {}
 
 // NotFound — the order asked for is not there, or is not this team's to read or move.
 type OrderNotFoundError struct {
@@ -3988,7 +4006,7 @@ var File_warehouse_selling_v1_selling_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_selling_error_proto_rawDesc = "" +
 	"\n" +
-	"(warehouse/selling/v1/selling_error.proto\x12\x14warehouse.selling.v1\"\xeb0\n" +
+	"(warehouse/selling/v1/selling_error.proto\x12\x14warehouse.selling.v1\x1a/warehouse/analytic_base/v1/metric_refusal.proto\"\xbf1\n" +
 	"\x13SellingServiceError\x12R\n" +
 	"\x0forder_not_found\x18\x01 \x01(\v2(.warehouse.selling.v1.OrderNotFoundErrorH\x00R\rorderNotFound\x12j\n" +
 	"\x17order_already_cancelled\x18\x02 \x01(\v20.warehouse.selling.v1.OrderAlreadyCancelledErrorH\x00R\x15orderAlreadyCancelled\x12q\n" +
@@ -4057,7 +4075,8 @@ const file_warehouse_selling_v1_selling_error_proto_rawDesc = "" +
 	"\x14metric_field_unknown\x18> \x01(\v2-.warehouse.selling.v1.MetricFieldUnknownErrorH\x00R\x12metricFieldUnknown\x12`\n" +
 	"\x15window_from_not_a_day\x18? \x01(\v2,.warehouse.selling.v1.WindowFromNotADayErrorH\x00R\x11windowFromNotADay\x12Z\n" +
 	"\x13window_to_not_a_day\x18@ \x01(\v2*.warehouse.selling.v1.WindowToNotADayErrorH\x00R\x0fwindowToNotADay\x12W\n" +
-	"\x10window_backwards\x18A \x01(\v2*.warehouse.selling.v1.WindowBackwardsErrorH\x00R\x0fwindowBackwardsB\x05\n" +
+	"\x10window_backwards\x18A \x01(\v2*.warehouse.selling.v1.WindowBackwardsErrorH\x00R\x0fwindowBackwards\x12R\n" +
+	"\x0emetric_refused\x18B \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
 	"\x03err\"\x14\n" +
 	"\x12OrderNotFoundError\"\x1c\n" +
 	"\x1aOrderAlreadyCancelledError\"\x1e\n" +
@@ -4267,6 +4286,7 @@ var file_warehouse_selling_v1_selling_error_proto_goTypes = []any{
 	(*WindowFromNotADayError)(nil),         // 63: warehouse.selling.v1.WindowFromNotADayError
 	(*WindowToNotADayError)(nil),           // 64: warehouse.selling.v1.WindowToNotADayError
 	(*WindowBackwardsError)(nil),           // 65: warehouse.selling.v1.WindowBackwardsError
+	(*v1.MetricRefusal)(nil),               // 66: warehouse.analytic_base.v1.MetricRefusal
 }
 var file_warehouse_selling_v1_selling_error_proto_depIdxs = []int32{
 	1,  // 0: warehouse.selling.v1.SellingServiceError.order_not_found:type_name -> warehouse.selling.v1.OrderNotFoundError
@@ -4334,11 +4354,12 @@ var file_warehouse_selling_v1_selling_error_proto_depIdxs = []int32{
 	63, // 62: warehouse.selling.v1.SellingServiceError.window_from_not_a_day:type_name -> warehouse.selling.v1.WindowFromNotADayError
 	64, // 63: warehouse.selling.v1.SellingServiceError.window_to_not_a_day:type_name -> warehouse.selling.v1.WindowToNotADayError
 	65, // 64: warehouse.selling.v1.SellingServiceError.window_backwards:type_name -> warehouse.selling.v1.WindowBackwardsError
-	65, // [65:65] is the sub-list for method output_type
-	65, // [65:65] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	66, // 65: warehouse.selling.v1.SellingServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	66, // [66:66] is the sub-list for method output_type
+	66, // [66:66] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_selling_error_proto_init() }
@@ -4412,6 +4433,7 @@ func file_warehouse_selling_v1_selling_error_proto_init() {
 		(*SellingServiceError_WindowFromNotADay)(nil),
 		(*SellingServiceError_WindowToNotADay)(nil),
 		(*SellingServiceError_WindowBackwards)(nil),
+		(*SellingServiceError_MetricRefused)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

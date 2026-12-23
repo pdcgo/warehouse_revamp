@@ -387,13 +387,10 @@ test.describe(`${GIVEN} (${C14})`, () => {
         for (const side of [page, seller]) {
           await openTransfer(side, g.t14, "Shipped");
           await expect(side.getByTestId("transfer-detail-courier").getByTestId("shipment-channel-badge-none")).toBeVisible();
-          if (side === page) {
-            // The warehouse's page in its restock page's shape (TransferTitleRow): the tracking number sits under the
-            // transfer's number only once there is one — none is drawn, where the old parcel card wrote "—".
-            await expect(side.getByTestId("transfer-detail-tracking")).toHaveCount(0);
-          } else {
-            await expect(side.getByTestId("transfer-detail-tracking")).toContainText("—");
-          }
+          // Both pages in their restock page's shape (TransferTitleRow — the selling team's too since
+          // the-selling-transfer-page-reads-as-the-restock-page): the tracking number sits under the transfer's number only
+          // once there is one — none is drawn, where the old parcel card wrote "—".
+          await expect(side.getByTestId("transfer-detail-tracking")).toHaveCount(0);
           await expect(side.getByTestId("transfer-detail-label-photo")).toContainText("No photo of the label");
           await expect(side.getByTestId("transfer-detail-label-photo-open")).toHaveCount(0);
         }
