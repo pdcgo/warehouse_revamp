@@ -3349,6 +3349,12 @@ erDiagram
     autovacuum has set the visibility map). The pair index stays. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
     the root team's headline 2.9 s → 0.18 s at 1 096 000 legs, every writer within noise
     ([audit](../audits/services/liability_service/performances/MetricData.md)).
+  - **`liability_logs_team_source_idx (team_id, source_id)`** (`00020`) — one order's fees on the selling team's side,
+    the read of every cancel (`ReverseOrder`) and of a placement that finds its cancel kept (#549). The read knows the
+    order and the team, not who was billed, and every index above puts the counterparty or the time second: it walked
+    every leg the team was ever charged. A pure index ([a-pure-index-is-added-without-asking](technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)):
+    the read 1.1 → 0.03 ms at a seller's 10 000 orders and 11.5 → 0.03 ms at 100 000, every writer within noise
+    ([audit](../audits/services/liability_service/performances/OrderFees.md)).
 - **The override stamps** (`00013`, beside `liability_terms_logs.override` from `00008`) — each actor column says
   whether that actor was Root or the Administrator inside a team they hold no role in
   ([an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service)).

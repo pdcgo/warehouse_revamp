@@ -322,6 +322,11 @@ Only the **debtor's legs** are read. Both sides of every movement are stored, so
 for the order would find each fee twice and reverse it twice — refused as a duplicate, but by luck
 rather than by intent.
 
+The read is one probe of `liability_logs_team_source_idx (team_id, source_id)` (liability `00020`, #550). It knows the
+order and the selling team, not who was billed, and every other index starting with `team_id` puts the counterparty (or
+the time) second — without it the read walked every leg the team was ever charged: 1.1 ms at 10 000 orders, 11.5 ms at
+100 000; with it 0.03 ms at either ([audit](../../../audits/services/liability_service/performances/OrderFees.md)).
+
 ### A cancel that arrives first is kept (#549)
 
 The placement and the cancel ride two topics with no ordering key

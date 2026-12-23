@@ -15,6 +15,13 @@
 // ⚠ BATCHED. Go's monotonic clock on Windows ticks in ~0.5 ms steps, below one call's cost, so every sample times
 // ocPerfBatch calls and divides.
 //
+// ⚠ ITS ABSOLUTE FIGURES ARE THE HARNESS'S, NOT PRODUCTION'S. Everything here — the seed and every call — runs inside the
+// test's ONE rolled-back transaction, each posting a savepoint in it; the calls slow round after round (a placement
+// 3.5 → 12.7 → 36 ms over three rounds, a cancel 28 → 102 → 299 ms). Compare its sides with each other on one run, never
+// with a production figure: the cancel's ~26 ms read of what was charged measured here is 1.1 ms on committed rows and
+// 0.03 ms with liability 00020 (#550, TestPerf_OrderFeesReverseRead — a committed, vacuumed copy, each call its own
+// transaction).
+//
 //	go test -tags perfaudit -run TestPerf_OrderFeesCancelFirst -v ./backend/services/liability_service/liability_v1/
 package liability_v1_test
 
