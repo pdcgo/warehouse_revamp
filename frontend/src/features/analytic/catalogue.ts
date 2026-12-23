@@ -364,10 +364,17 @@ export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetric
  *     refusal.
  *   Transfer — sent under the sender on the create day, received under the receiver on the accept day, in transit a
  *     units and value POSITION under the receiver (a-transfer-counts-each-side-on-its-own-day).
- *   Returned stock — back on the shelf, its value, broken (thrown away) and missing, on the return accept day.
- * A warehouse reads counts and transactions only (every amount comes back unset) — and Restock's COD, which it paid
- * (the-warehouse-sees-the-cod-it-paid). Ready stock, the fourth served with them, moved to Assets (ASSET_METRICS —
- * ready-stock-moves-to-assets-with-its-change).
+ *   Return Stock — the owner's fourteen fields, in his order, read off the descriptor (return-stock-is-the-owners-
+ *     fourteen-fields; live since backlog #523): CREATED count · amount · transaction on the day the order is marked
+ *     return, never lowered later; ACCEPTED count · amount · COD amount · transaction, MISSING and BROKEN count · amount
+ *     on the accept day, under the accepting warehouse (`back_count` / `back_value` keep their proto names and read
+ *     *accepted*, so a saved sort keeps working); CANCEL count · amount · transaction — a return that never arrives,
+ *     return → lost — on the day it is marked. Grouped by team, shop, user, product, warehouse and time; the supplier
+ *     group left it: a saved link grouping it by supplier opens on the first group it follows (url.ts
+ *     groupTheMetricsFollow), never the server's refusal.
+ * A warehouse reads counts and transactions only (every amount comes back unset) — and Restock's and Return Stock's COD,
+ * which it paid (the-warehouse-sees-the-cod-it-paid). Ready stock, the fourth served with them, moved to Assets
+ * (ASSET_METRICS — ready-stock-moves-to-assets-with-its-change).
  */
 export const INVENTORY_METRICS: MetricDef[] = [
   servedMetric(InventoryRestockMetricSchema, "inventoryRestock", "inventory", "inventory"),

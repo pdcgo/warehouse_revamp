@@ -9,7 +9,7 @@ import { INVENTORY_METRICS, metricById } from "../../features/analytic/catalogue
 import { userEvent } from "../../lib/userEventStory";
 import { AnalyticPage } from "./index";
 
-// INVENTORY › RESTOCK, TRANSFER AND RETURNED STOCK on the Analytic composer — LIVE: served by
+// INVENTORY › RESTOCK, TRANSFER AND RETURN STOCK on the Analytic composer — LIVE: served by
 // inventory_service (the-inventory-metrics-prototype-is-accepted) and drawn as the accepted prototype was. The Storybook
 // stub (inventoryAnalyticStub.ts) answers over the real wire path from inventoryMetricsFixtures.ts, read as the server
 // reads: Lost stock's filters and groups (the-four-inventory-metrics-filter-like-lost-stock); a transfer's sides each on
@@ -36,6 +36,7 @@ const TransferAtCabang = at(`?g=product&m=${TRANSFER_ID}&warehouse=14&${QUARTER}
 const TransferDaily = at(`?g=daily&m=${TRANSFER_ID}&r=2026-10-01..2026-10-31`);
 const ReturnByProduct = at(`?g=product&m=${RETURN_ID}&${QUARTER}`);
 const ReturnByWarehouse = at(`?g=warehouse&m=${RETURN_ID}&${QUARTER}`);
+const ReturnByShop = at(`?g=shop&m=${RETURN_ID}&${QUARTER}`);
 const ThreeInOneLink = at(`?g=product&m=${RESTOCK_ID},metrics/inventory/lost,${READY_STOCK}&${QUARTER}`);
 
 const meta = {
@@ -126,6 +127,30 @@ const slug = (id: string) => id.replaceAll("/", "-");
 /** Restock's amounts — what a warehouse is not given (every one but the COD it paid). */
 const RESTOCK_AMOUNTS = ["ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value"];
 
+/** Return Stock's fourteen, in the owner's order (return-stock-is-the-owners-fourteen-fields). */
+const RETURN_FIELDS = [
+  "created_count",
+  "created_value",
+  "created_transaction_count",
+  "back_count",
+  "back_value",
+  "accepted_cod_amount",
+  "accepted_transaction_count",
+  "missing_count",
+  "missing_value",
+  "broken_count",
+  "broken_value",
+  "cancel_count",
+  "cancel_value",
+  "cancel_transaction_count",
+];
+
+/** Return Stock's amounts — what a warehouse is not given (every one but the COD it paid). */
+const RETURN_AMOUNTS = ["created_value", "back_value", "missing_value", "broken_value", "cancel_value"];
+
+/** Return Stock's counts and amounts — movements that add up over the rows (a transaction counts once in each row). */
+const RETURN_ADDS = RETURN_FIELDS.filter((f) => !f.endsWith("_transaction_count"));
+
 // ── the catalogue ────────────────────────────────────────────────────────────────────────────────
 
 // THE PICKER — Inventory holds Lost stock and the three, in the tree's order, each SERVED (read off its descriptor) —
@@ -142,7 +167,7 @@ export const TheThreeAreUnderInventory: Story = {
       ["metrics/inventory/lost", "Lost stock"],
       [RESTOCK_ID, "Restock"],
       [TRANSFER_ID, "Transfer"],
-      [RETURN_ID, "Returned stock"],
+      [RETURN_ID, "Return stock"],
     ] as const;
     for (const [id, label] of labels) {
       await expect(column.getByTestId(`analytic-metric-${slug(id)}`)).toHaveTextContent(new RegExp(`^${label}$`));
@@ -466,26 +491,33 @@ export const TransferAWarehouseOnAPhone: Story = {
   },
 };
 
-// ── Returned stock ───────────────────────────────────────────────────────────────────────────────
+// ── Return Stock ─────────────────────────────────────────────────────────────────────────────────
 
-// BY PRODUCT — what came back onto the shelf, its value at the batches the order took, and what the door threw away or
-// never got; the headline the sum of the rows.
+// BY PRODUCT — the owner's fourteen, in his order (return-stock-is-the-owners-fourteen-fields): created on the day the
+// order is marked return, accepted (back on the shelf), its COD, missing and broken on the accept day, a cancel the day a
+// marked return goes lost; the counts and amounts add up to the headline.
 export const ReturnByProductStory: Story = {
-  name: "Returned stock by product",
+  name: "Return Stock by product",
   render: () => <ReturnByProduct />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(3));
-    for (const f of ["back_count", "back_value", "broken_count", "missing_count"]) {
-      await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
+    await expect(
+      canvas
+        .getAllByTestId(/^analytic-sort-/)
+        .map((h: HTMLElement) => h.dataset.testid!.replace("analytic-sort-", ""))
+        .filter((f: string) => f !== "key"),
+    ).toEqual(RETURN_FIELDS);
+    for (const f of ["created_count", "back_count", "broken_count", "cancel_count"]) {
+      await expect(sum(column(canvas, f))).toBeGreaterThan(0);
     }
-    await expect(sum(column(canvas, "broken_count"))).toBeGreaterThan(0);
-    await sumsToHeadline(canvas, ["back_count", "back_value", "broken_count", "missing_count"]);
+    await sumsToHeadline(canvas, RETURN_ADDS);
   },
 };
 
-// ONE RETURN WAREHOUSE — every return lands where the seller's returns go (only-the-return-warehouse-accepts-a-return).
+// ONE RETURN WAREHOUSE — every return lands where the seller's returns go (only-the-return-warehouse-accepts-a-return):
+// created and cancel under the return warehouse, the accept's figures under the accepting one — here the same.
 export const ReturnLandsAtTheReturnWarehouse: Story = {
   render: () => <ReturnByWarehouse />,
   play: async ({ canvasElement }) => {
@@ -493,11 +525,12 @@ export const ReturnLandsAtTheReturnWarehouse: Story = {
 
     await expect(canvas.getAllByTestId(/^analytic-row-/)).toHaveLength(1);
     await waitFor(() => expect(canvas.getByTestId("analytic-row-11")).toHaveTextContent("Gudang Pusat"));
-    await sumsToHeadline(canvas, ["back_count", "back_value"]);
+    await sumsToHeadline(canvas, RETURN_ADDS);
   },
 };
 
-// THE RETURN WAREHOUSE READS UNITS — back on the shelf, broken and missing; never the value the order took them at.
+// THE RETURN WAREHOUSE READS COUNTS — created, accepted, missing, broken and cancel counts, the transactions and the COD
+// it paid (the-warehouse-sees-the-cod-it-paid); never an amount the order took the units at.
 export const ReturnAWarehouseReadsUnits: Story = {
   render: () => <ReturnByWarehouse />,
   beforeEach: [asTeam(11n)],
@@ -506,11 +539,32 @@ export const ReturnAWarehouseReadsUnits: Story = {
 
     await expect(cell(canvas, "11", "back_count")).toBeGreaterThan(0);
     await expect(headline(canvas, "back_count")).toBe(cell(canvas, "11", "back_count"));
-    await showsNoValue(canvas, ["back_value"]);
+    for (const f of ["created_count", "accepted_cod_amount", "accepted_transaction_count", "cancel_count"]) {
+      await expect(canvas.getByTestId(`analytic-sort-${f}`)).toBeVisible();
+    }
+    await showsNoValue(canvas, RETURN_AMOUNTS);
   },
 };
 
-// ON A PHONE — each product a block.
+// BY SHOP, THEN BY USER — Return Stock's own groups (return-stock-is-the-owners-fourteen-fields): each return under its
+// order's shop and creator (a-metrics-user-is-the-orders-creator); the metric stays on the table through the switch.
+export const ReturnByShopThenUser: Story = {
+  name: "Return Stock by shop, then by user",
+  render: () => <ReturnByShop />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-/).length).toBeGreaterThan(1));
+    await sumsToHeadline(canvas, ["created_count", "back_count", "cancel_count"]);
+
+    await pickGroup(canvas, "user");
+    await waitFor(() => expect(canvas.getAllByTestId(/^analytic-row-(61|62|65)$/).length).toBeGreaterThan(1), { timeout: 6000 });
+    await expect(canvas.getByTestId(`analytic-chip-${slug(RETURN_ID)}`)).toBeVisible();
+    await sumsToHeadline(canvas, ["created_count", "back_count", "cancel_count"]);
+  },
+};
+
+// ON A PHONE — each product a block of its figures, in the owner's words.
 export const ReturnOnAPhone: Story = {
   render: () => <ReturnByProduct />,
   globals: { viewport: { value: "mobile2" } },
@@ -518,6 +572,7 @@ export const ReturnOnAPhone: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
-    await expect(canvas.getAllByTestId(/^analytic-row-/)[0]).toHaveTextContent("Units back on the shelf");
+    await expect(canvas.getAllByTestId(/^analytic-row-/)[0]).toHaveTextContent("Created count");
+    await expect(canvas.getAllByTestId(/^analytic-row-/)[0]).toHaveTextContent("Accepted COD amount");
   },
 };

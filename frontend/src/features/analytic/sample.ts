@@ -135,6 +135,19 @@ export const SAMPLE_SELLER = "12";
 export const SAMPLE_WAREHOUSE = "11";
 const SAMPLE_CREATORS = ["61", "62", "65"];
 
+/**
+ * THE SHOP AN ORDER OF `productId` CAME FROM, AND WHO PLACED IT — one of the shops selling the product (SHOP_PROFILE),
+ * picked by `seed`, and the person who places that shop's orders, as the order facts book them. Return Stock's simulated
+ * returns are booked to them (.storybook/inventoryMetricsFixtures.ts — return-stock-is-the-owners-fourteen-fields groups
+ * a return by its order's shop and creator, a-metrics-user-is-the-orders-creator).
+ */
+export function sampleOrderOrigin(productId: string, seed: string): { shop: string; user: string } {
+  const shops = Object.keys(SHOP_PROFILE).filter((id) => SHOP_PROFILE[id]!.products.includes(productId));
+  const shop = shops[Math.floor(seeded(seed) * shops.length)] ?? SAMPLE_SHOPS[0]!.id;
+
+  return { shop, user: SAMPLE_CREATORS[Number(shop) % SAMPLE_CREATORS.length]! };
+}
+
 /** What the platform says the buyer paid, for a figure we priced at `total` — a little above our cost. */
 const mpOf = (total: number) => Math.round(total * 1.12);
 

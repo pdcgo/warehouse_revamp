@@ -15,6 +15,7 @@ import { fieldLabel, metricHeadings, shortFieldLabel } from "./format";
 const CREATED = "metrics/orders/created";
 const ADS = "metrics/ads";
 const RESTOCK = "metrics/inventory/restock";
+const RETURN = "metrics/inventory/return";
 const EXPENSES = "metrics/expenses";
 
 const def = (metricId: string): MetricDef => metricById(metricId)!;
@@ -131,6 +132,55 @@ describe("metricHeadings", () => {
       ],
     ]);
     expect(def(RESTOCK).fields.some((f) => f.name.startsWith("lost"))).toBe(false);
+  });
+
+  // inventory_metric 33 — Return Stock's columns are the owner's fourteen, in his order
+  // (return-stock-is-the-owners-fourteen-fields): en his words, id ⚠ my spec as Restock's, the metric still *Stok retur*.
+  it("heads Return Stock with the owner's fourteen fields, in his order", () => {
+    expect(rows(tOf.en, [def(RETURN)])).toEqual([
+      [
+        "Return stock",
+        14,
+        [
+          "Created count",
+          "Created amount",
+          "Created transaction",
+          "Accepted count",
+          "Accepted amount",
+          "Accepted COD amount",
+          "Accepted transaction",
+          "Missing count",
+          "Missing amount",
+          "Broken count",
+          "Broken amount",
+          "Cancel count",
+          "Cancel amount",
+          "Cancel transaction",
+        ],
+      ],
+    ]);
+    expect(rows(tOf.id, [def(RETURN)])).toEqual([
+      [
+        "Stok retur",
+        14,
+        [
+          "Unit dibuat",
+          "Nilai dibuat",
+          "Transaksi dibuat",
+          "Unit diterima",
+          "Nilai diterima",
+          "COD diterima",
+          "Transaksi diterima",
+          "Unit kurang",
+          "Nilai kurang",
+          "Unit rusak",
+          "Nilai rusak",
+          "Unit batal",
+          "Nilai batal",
+          "Transaksi batal",
+        ],
+      ],
+    ]);
   });
 
   it("keeps Expenses' types in Biaya's words; only its total drops the metric's word", () => {

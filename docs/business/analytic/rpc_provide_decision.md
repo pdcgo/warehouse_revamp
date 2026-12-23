@@ -2879,6 +2879,22 @@ return of two products counts in both rows** (by day, team, shop, user or wareho
 **an accept whose mark has not arrived counts at once, under no shop and no creator, until the mark names it**. #523
 (the live columns) still ⛔.
 
+✅ Built 2026-12-23 — backlog #523, the live columns: Analitik › Inventory › **Return stock** heads the fourteen from the
+descriptor in his order — en his words (*Created count · Created amount · Created transaction · Accepted count · Accepted
+amount · Accepted COD amount · Accepted transaction · Missing count · Missing amount · Broken count · Broken amount ·
+Cancel count · Cancel amount · Cancel transaction*), id *Unit dibuat · Nilai dibuat · Transaksi dibuat · Unit diterima ·
+Nilai diterima · COD diterima · Transaksi diterima · Unit kurang · Nilai kurang · Unit rusak · Nilai rusak · Unit batal
+· Nilai batal · Transaksi batal* (`analytic.fieldOf.inventoryReturn`), the metric still *Stok retur*; the table, the
+headline cards, the graphs, a phone's blocks and the Excel file follow the descriptor. Groups by shop and user live, *By
+supplier* greys it. Stories `stories/InventoryMetric.stories.tsx` (givens 33, 34), `inventoryMetrics.stories.tsx`
+(Return Stock's five), unit `metricHeadings.test.ts`, `url.test.ts`. Two ⚠ my-spec details the build settled: **the en
+name is *Return stock*** — sentence case, as every metric name (*Ready stock*, *Lost stock*; CLAUDE.md *Sentence case
+everywhere else*); **a saved link moves its group only when NO metric on it follows the group** — it opens on the first
+group offered that they follow (By shop for Return Stock, `url.ts` `groupTheMetricsFollow`), its metrics and a sort by
+one of their fields kept; a link whose group another of its metrics still follows (Return Stock beside Lost stock, by
+supplier) keeps the group and drops Return Stock, as before, and a group the person picks still takes the metrics away
+([a-group-change-drops-the-columns-that-cannot-follow](#a-group-change-drops-the-columns-that-cannot-follow)).
+
 ---
 
 ## warehouse-transfer-is-the-owners-sixteen-fields

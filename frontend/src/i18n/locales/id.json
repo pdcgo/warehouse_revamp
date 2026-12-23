@@ -6483,10 +6483,20 @@
         "in_transit_value": "Nilai di perjalanan"
       },
       "inventoryReturn": {
-        "back_count": "Unit kembali ke rak",
-        "back_value": "Nilai kembali",
-        "broken_count": "Rusak, dibuang",
-        "missing_count": "Kurang"
+        "created_count": "Unit dibuat",
+        "created_value": "Nilai dibuat",
+        "created_transaction_count": "Transaksi dibuat",
+        "back_count": "Unit diterima",
+        "back_value": "Nilai diterima",
+        "accepted_cod_amount": "COD diterima",
+        "accepted_transaction_count": "Transaksi diterima",
+        "missing_count": "Unit kurang",
+        "missing_value": "Nilai kurang",
+        "broken_count": "Unit rusak",
+        "broken_value": "Nilai rusak",
+        "cancel_count": "Unit batal",
+        "cancel_value": "Nilai batal",
+        "cancel_transaction_count": "Transaksi batal"
       },
       "payable": {
         "payable_opening": "Hutang Awal",

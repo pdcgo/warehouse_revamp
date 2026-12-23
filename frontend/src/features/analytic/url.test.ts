@@ -106,3 +106,46 @@ describe("a link sorted by a field its metric no longer has", () => {
     }
   });
 });
+
+// A SAVED LINK WHOSE GROUP ITS METRICS NO LONGER FOLLOW (inventory_metric 34 — return-stock-is-the-owners-fourteen-fields:
+// Return Stock lost its supplier group, owner B): the group gives way, not the metric — the link opens on the first group
+// offered that Return Stock follows (By shop), Return Stock kept, never the service's refusal. A link whose group one of
+// its metrics still follows keeps it, as before.
+describe("a link grouped by a group its metric no longer has", () => {
+  const RETURN = "metrics/inventory/return";
+  const LOST = "metrics/inventory/lost";
+
+  it("opens Return Stock by supplier on the first group it follows, By shop, the metric kept", () => {
+    for (const offered of [undefined, (def: MetricDef) => offeredTo(def, Role.SELLING_OWNER)]) {
+      const state = parseReportState(new URLSearchParams({ g: "supplier", m: RETURN, r: "7d" }), offered);
+
+      expect(state.groupBy).toBe("shop");
+      expect(state.metricIds).toEqual([RETURN]);
+      expect(defaultSort(state.groupBy, state.metricIds)).toEqual({ by: "field", metricId: RETURN, field: "created_count", dir: "desc" });
+    }
+  });
+
+  it("keeps a saved sort by one of Return Stock's fields on the group it opens on", () => {
+    const state = parseReportState(new URLSearchParams({ g: "supplier", m: RETURN, r: "7d", s: `${RETURN}:back_count:asc` }));
+
+    expect(state.groupBy).toBe("shop");
+    expect(state.sort).toEqual({ by: "field", metricId: RETURN, field: "back_count", dir: "asc" });
+  });
+
+  it("keeps the supplier group when another metric of the link still follows it — Return Stock goes, as before", () => {
+    const state = parseReportState(new URLSearchParams({ g: "supplier", m: `${RETURN},${LOST}`, r: "7d" }));
+
+    expect(state.groupBy).toBe("supplier");
+    expect(state.metricIds).toEqual([LOST]);
+  });
+
+  it("keeps a group a link names with no metric, and Return Stock's own groups as saved", () => {
+    expect(parseReportState(new URLSearchParams({ g: "supplier", r: "7d" })).groupBy).toBe("supplier");
+    for (const g of ["team", "shop", "user", "product", "warehouse", "daily", "weekly", "monthly", "yearly"]) {
+      const state = parseReportState(new URLSearchParams({ g, m: RETURN, r: "7d" }));
+
+      expect(state.groupBy, g).toBe(g);
+      expect(state.metricIds, g).toEqual([RETURN]);
+    }
+  });
+});

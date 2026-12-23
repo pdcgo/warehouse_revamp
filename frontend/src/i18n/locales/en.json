@@ -6406,7 +6406,7 @@
       "inventoryLost": "Lost stock",
       "inventoryRestock": "Restock",
       "inventoryTransfer": "Transfer",
-      "inventoryReturn": "Returned stock",
+      "inventoryReturn": "Return stock",
       "payable": "Payable",
       "receivable": "Receivable",
       "ongoingStock": "Ongoing stock",
@@ -6525,10 +6525,20 @@
         "in_transit_value": "Value in transit"
       },
       "inventoryReturn": {
-        "back_count": "Units back on the shelf",
-        "back_value": "Value back",
-        "broken_count": "Broken, thrown away",
-        "missing_count": "Missing"
+        "created_count": "Created count",
+        "created_value": "Created amount",
+        "created_transaction_count": "Created transaction",
+        "back_count": "Accepted count",
+        "back_value": "Accepted amount",
+        "accepted_cod_amount": "Accepted COD amount",
+        "accepted_transaction_count": "Accepted transaction",
+        "missing_count": "Missing count",
+        "missing_value": "Missing amount",
+        "broken_count": "Broken count",
+        "broken_value": "Broken amount",
+        "cancel_count": "Cancel count",
+        "cancel_value": "Cancel amount",
+        "cancel_transaction_count": "Cancel transaction"
       },
       "payable": {
         "payable_opening": "Opening payable",

@@ -11,7 +11,7 @@ moves one is checked in its own feature too (*recorded in analytic metric*). Bus
 | [report](report.md) | 18 | | | |
 | [order_metric](order_metric.md) | 18 | | | |
 | [settlement_metric](settlement_metric.md) | 4 | | | |
-| [inventory_metric](inventory_metric.md) | 34 | | | 39 |
+| [inventory_metric](inventory_metric.md) | 37 | | | 36 |
 | [expense_metric](expense_metric.md) | 40 | | | |
 | [finance_metric](finance_metric.md) | 17 | | | |
 | [liability_metric](liability_metric.md) | 20 | | | |

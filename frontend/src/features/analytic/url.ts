@@ -8,7 +8,8 @@
 //
 // Read forgivingly: a malformed value is ignored and the report opens without it — never an error page. A metric the
 // link names that no longer exists, cannot be read by the link's group, or is not offered to the reader's role
-// (catalogue.ts offeredTo — Hutang & Piutang for a CS or a warehouse's staff) is dropped.
+// (catalogue.ts offeredTo — Hutang & Piutang for a CS or a warehouse's staff) is dropped. A link whose group NONE of its
+// metrics can follow any more (Return Stock by supplier) opens on the first group they can, its metrics kept.
 
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { type MetricDef, type TableGroup, groupOffered, isTimeGroup, metricById, tableGroups } from "./catalogue";
@@ -86,6 +87,27 @@ function formatSort(sort: ReportSort): string {
 }
 
 /**
+ * A SAVED LINK WHOSE GROUP ITS METRICS NO LONGER FOLLOW (inventory_metric 34 — return-stock-is-the-owners-fourteen-fields:
+ * Return Stock lost its supplier group). When not one metric the link names (known, offered to this reader) can be
+ * grouped by the link's group, the GROUP gives way, not the metrics: the report opens on the first group offered that
+ * they follow — all of them, else the most — never on an empty table or the service's refusal. A link whose group one of
+ * its metrics still follows keeps it and the others go, as before; a link naming no metric keeps its group. ⚠ My spec
+ * (backlog #523): a group change the PERSON makes still takes the metrics away (a-group-change-drops-the-columns-that-
+ * cannot-follow) — a link is what someone saved, not a choice made now.
+ */
+function groupTheMetricsFollow(group: TableGroup, named: string[], offered: (def: MetricDef) => boolean): TableGroup {
+  const defs = named.map((id) => metricById(id)).filter((def): def is MetricDef => def !== undefined && offered(def));
+  if (defs.length === 0 || defs.some((def) => def.supportedGroupBy.includes(group))) return group;
+
+  const following = (g: TableGroup) => defs.filter((def) => def.supportedGroupBy.includes(g)).length;
+  const groups = tableGroups().filter((g) => groupOffered(g, offered));
+  const most = Math.max(0, ...groups.map(following));
+  if (most === 0) return group;
+
+  return groups.find((g) => following(g) === most) ?? group;
+}
+
+/**
  * The report a link (or a remembered report, or a team's default) names. `offered` says which metrics the reader may
  * read — the page passes catalogue.ts `offeredTo` for the person's role: a metric it refuses is DROPPED like one the
  * group cannot read, and a sort by it falls back to the default sort with it, as a warehouse's hidden sort does — the
@@ -94,13 +116,16 @@ function formatSort(sort: ReportSort): string {
  */
 export function parseReportState(params: URLSearchParams, offered: (def: MetricDef) => boolean = () => true): ReportState {
   const g = params.get("g");
+  const named = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))];
   // A group none of the reader's metrics can fill (Hutang & Piutang's Tim for a CS — groupOffered) opens as an
   // unknown one does.
   const groupBy: TableGroup =
-    tableGroups().includes(g as TableGroup) && groupOffered(g as TableGroup, offered) ? (g as TableGroup) : "shop";
+    tableGroups().includes(g as TableGroup) && groupOffered(g as TableGroup, offered)
+      ? groupTheMetricsFollow(g as TableGroup, named, offered)
+      : "shop";
 
   // Unknown, repeated, not readable by this group or not offered to this reader → dropped.
-  const metricIds = [...new Set((params.get("m") ?? "").split(",").filter(Boolean))].filter((id) => {
+  const metricIds = named.filter((id) => {
     const def = metricById(id);
 
     return def !== undefined && def.supportedGroupBy.includes(groupBy) && offered(def);

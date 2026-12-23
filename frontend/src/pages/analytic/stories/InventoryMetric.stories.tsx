@@ -2,8 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../../.storybook/inventoryAnalyticStub";
-import { RESTOCK_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
+import { RESTOCK_ID, RETURN_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
+import { metricById } from "../../../features/analytic/catalogue";
+import { GroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { AnalyticPage } from "../index";
 
 // docs/acceptances/analytic/inventory_metric.md — its `frontend` givens. 2 and 15 as `warehouse:owner`: the screen a
@@ -12,7 +15,10 @@ import { AnalyticPage } from "../index";
 // first field. Each reads Restock over the worked October restocks (inventoryMetricsFixtures.ts `workedRestocks`, the
 // accepted prototype's book): R5's 10 units raised on 7 October, R1 accepted on 10 October with 1 broken and 2 missing.
 // The server leaves every amount unset for a warehouse (TestRestockMetric_TheWarehouseReadsUnitsOnlyAndAStrangerNothing,
-// TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid); the stub answers as it does.
+// TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid); the stub answers as it does. 33 and 34 as
+// `selling:owner`: Return Stock's columns are the owner's fourteen in his order and its groups his nine, no supplier
+// (return-stock-is-the-owners-fourteen-fields), and a saved link grouping it by supplier opens on the first group it
+// follows — over the stub's simulated returns (inventoryMetricsFixtures.ts).
 
 const RestockByDay = routedPage(
   [{ path: "/analytic", element: <AnalyticPage /> }],
@@ -23,6 +29,17 @@ const RestockByDay = routedPage(
 const SavedLostSortedLink = routedPage(
   [{ path: "/analytic", element: <AnalyticPage /> }],
   `/analytic?g=product&m=${RESTOCK_ID}&r=2026-10-01..2026-10-20&s=${RESTOCK_ID}:lost_count:desc`,
+);
+
+const ReturnByDay = routedPage(
+  [{ path: "/analytic", element: <AnalyticPage /> }],
+  `/analytic?g=daily&m=${RETURN_ID}&r=2026-10-01..2026-10-31`,
+);
+
+/** A link saved while Return Stock still grouped by supplier — Return Stock by supplier. */
+const SavedSupplierGroupedReturnLink = routedPage(
+  [{ path: "/analytic", element: <AnalyticPage /> }],
+  `/analytic?g=supplier&m=${RETURN_ID}&r=2026-08-01..2026-10-31`,
 );
 
 const meta = {
@@ -177,5 +194,82 @@ export const ASavedLostSortedLinkOpensOnTheFirstField: Story = {
     const searches = inventoryMetricCalls.filter((c) => c.rpc === "metricSearch");
     await expect(searches.length).toBeGreaterThan(0);
     await expect(searches.every((c) => c.sortField === "ordered_count")).toBe(true);
+  },
+};
+
+/** Return Stock's fourteen, in the owner's order, as the table heads them (en his words). */
+const RETURN_HEADINGS = [
+  { field: "created_count", label: "Created count" },
+  { field: "created_value", label: "Created amount" },
+  { field: "created_transaction_count", label: "Created transaction" },
+  { field: "back_count", label: "Accepted count" },
+  { field: "back_value", label: "Accepted amount" },
+  { field: "accepted_cod_amount", label: "Accepted COD amount" },
+  { field: "accepted_transaction_count", label: "Accepted transaction" },
+  { field: "missing_count", label: "Missing count" },
+  { field: "missing_value", label: "Missing amount" },
+  { field: "broken_count", label: "Broken count" },
+  { field: "broken_value", label: "Broken amount" },
+  { field: "cancel_count", label: "Cancel count" },
+  { field: "cancel_value", label: "Cancel amount" },
+  { field: "cancel_transaction_count", label: "Cancel transaction" },
+];
+
+const RETURN_SLUG = RETURN_ID.replaceAll("/", "-");
+
+/**
+ * inventory_metric 33 — `selling:owner` wants to see statistics (group: daily · add type: return stock), add analytic
+ * metric → columns in this order: created count, created amount, created transaction, accepted count, accepted amount,
+ * accepted COD amount, accepted transaction, missing count, missing amount, broken count, broken amount, cancel count,
+ * cancel amount, cancel transaction; groups offered: team, shop, user, product, warehouse, daily, weekly, monthly,
+ * yearly — no supplier. The headings read off the screen; the groups off the served descriptor, then on the screen: By
+ * supplier takes Return Stock off the table and the picker greys it, with why.
+ */
+export const ReturnStocksColumnsAndGroups: Story = {
+  name: "33 · Return Stock's columns in the owner's order, its groups without supplier",
+  render: () => <ReturnByDay />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(headings(canvas)).toEqual(RETURN_HEADINGS);
+    await expect(metricById(RETURN_ID)?.supportedGroupBy.filter((g) => g !== "summary").sort()).toEqual(
+      ["team", "shop", "user", "product", "warehouse", "daily", "weekly", "monthly", "yearly"].sort(),
+    );
+
+    await userEvent.click(canvas.getByTestId("analytic-group"));
+    await waitFor(() => expect(canvas.getByTestId("analytic-group-option-supplier")).toBeVisible());
+    await userEvent.click(canvas.getByTestId("analytic-group-option-supplier"));
+    await waitFor(() => expect(canvas.queryByTestId(`analytic-chip-${RETURN_SLUG}`)).toBeNull());
+
+    await userEvent.click(canvas.getByTestId("analytic-add-metric"));
+    const menu = within(await canvas.findByTestId("analytic-metric-menu"));
+    await userEvent.click(menu.getByTestId("analytic-category-inventory"));
+    await expect(menu.getByTestId(`analytic-metric-${RETURN_SLUG}`)).toHaveAttribute("data-disabled");
+    await expect(menu.getByTestId(`analytic-metric-${RETURN_SLUG}-reason`)).toHaveTextContent("suppliers");
+  },
+};
+
+/**
+ * inventory_metric 34 — `selling:owner` wants to see statistics with a saved Analitik link grouping Return Stock by
+ * supplier, open the link → opens on the first group offered, never an error. Return Stock no longer groups by supplier
+ * (owner B): the link opens By shop — the first group it follows — with Return Stock on the table, and the service is
+ * only ever asked for shops, never for suppliers (it would refuse).
+ */
+export const ASavedSupplierGroupedReturnLinkOpensOnTheFirstGroup: Story = {
+  name: "34 · A saved link grouping Return Stock by supplier opens on the first group",
+  render: () => <SavedSupplierGroupedReturnLink />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.queryByTestId("analytic-error")).toBeNull();
+    await expect(canvas.getByTestId("analytic-group")).toHaveTextContent("Shop");
+    await expect(canvas.getByTestId(`analytic-chip-${RETURN_SLUG}`)).toBeVisible();
+    await expect(canvas.getByTestId("analytic-sort-created_count")).toHaveTextContent("Created count");
+    await expect(column(canvas, "created_count").reduce((s, n) => s + n, 0)).toBeGreaterThan(0);
+    const calls = inventoryMetricCalls.filter((c) => c.metricIds.includes(RETURN_ID));
+    await expect(calls.length).toBeGreaterThan(0);
+    await expect(calls.every((c) => c.groupBy === GroupType.SHOP || c.groupBy === GroupType.SUMMARY)).toBe(true);
   },
 };

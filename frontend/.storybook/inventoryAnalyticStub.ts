@@ -46,6 +46,9 @@ const GROUP: Partial<Record<GroupType, TableGroup>> = {
   [GroupType.SUPPLIER]: "supplier",
   [GroupType.TEAM]: "team",
   [GroupType.WAREHOUSE]: "warehouse",
+  // Return Stock's own (return-stock-is-the-owners-fourteen-fields): its order's shop and creator.
+  [GroupType.SHOP]: "shop",
+  [GroupType.USER]: "user",
 };
 
 const LOST = INVENTORY_LOST_METRIC.metricId;
@@ -80,6 +83,8 @@ function filtersOf(items: FilterItem[]): ReportFilters {
     if (f.case === "supplierFilter") out.supplier = String(f.value.supplierId);
     if (f.case === "teamFilter") out.team = String(f.value.teamId);
     if (f.case === "warehouseFilter") out.warehouse = String(f.value.warehouseId);
+    if (f.case === "shopFilter") out.shop = String(f.value.shopId);
+    if (f.case === "userFilter") out.user = String(f.value.userId);
   }
 
   return out;
@@ -118,7 +123,7 @@ function scopedFilters(teamId: bigint, items: FilterItem[]): ReportFilters | und
 export const inventoryLostCalls: { rpc: "metricSearch" | "metricData"; teamId: bigint; filters: FilterItem[] }[] = [];
 
 /**
- * EVERY request for the five (Restock, Transfer, Returned stock, and Assets' Ready stock and Ongoing stock) — the rpc,
+ * EVERY request for the five (Restock, Transfer, Return Stock, and Assets' Ready stock and Ongoing stock) — the rpc,
  * the reading team, the group, the metrics asked and the ranking field — so a story can assert what reached the wire (a
  * warehouse never asks to rank by a value). A story empties it from its `beforeEach`.
  */

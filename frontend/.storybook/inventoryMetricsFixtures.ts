@@ -1,4 +1,4 @@
-// THE THREE INVENTORY METRICS' FIGURES for Storybook — Restock, Transfer and Returned stock as inventory_service serves
+// THE THREE INVENTORY METRICS' FIGURES for Storybook — Restock, Transfer and Return Stock as inventory_service serves
 // them (the-inventory-metrics-prototype-is-accepted), answered over the stub transport by inventoryAnalyticStub.ts. The
 // accepted prototype's own sample, kept so the live stories draw the accepted pictures. Ready stock, simulated here
 // with them until it moved to Assets (backlog #518), is answered from its Assets book now (readyStockFixtures.ts).
@@ -11,14 +11,17 @@
 // READ AS THE SERVER READS (inventory_v1/inventory_metric_*.go):
 //   · who reads — the warehouse the fact happened in and the seller owning the goods, the root team every one; any
 //     other team nothing (`warehouse_id = T OR team_id = T`);
-//   · a WAREHOUSE is given units only on Restock, Transfer and Returned stock — their value fields are LEFT OUT (unset),
-//     and ranking by one is refused;
+//   · a WAREHOUSE is given counts and transactions only on Restock, Transfer and Return Stock — their amount fields are
+//     LEFT OUT (unset), and ranking by one is refused; Restock's and Return Stock's COD it is given (it paid it);
 //   · movements add over the window; POSITIONS (in transit) are read at an edge — a time row at its period's
 //     last day, an id row and the headline at the window's last day, never a day still to come — and add across keys;
 //   · Transfer's sides each on their own day (a-transfer-counts-each-side-on-its-own-day): sent under the sender on the
 //     create day, received under the receiver on the accept day, in transit under the receiver in between.
 //   · Restock from the raise to the count (the-restock-before-the-accept-prototype-is-accepted): a simulated restock is
 //     raised and counted in on one day, so its ordered is its lot on that day; a warehouse is given the courier's COD.
+//   · Return Stock (return-stock-is-the-owners-fourteen-fields): created on the day the order is marked return, the
+//     accept's figures on the accept day, a cancel on the day a marked return goes lost — each under the return
+//     warehouse and its order's shop and creator; a transaction counts once in each row its return touches.
 //
 // THE WORKED RESTOCKS: a story about Restock before the accept asks for the accepted prototype's seven October restocks
 // (sample.ts SAMPLE_RESTOCKS_OCTOBER and its background) with `workedRestocks.on = true` in its beforeEach (and back to
@@ -26,7 +29,7 @@
 
 import { type TableGroup, type TimeGroup, isTimeGroup } from "../src/features/analytic/catalogue";
 import { type MetricBody, type ReportFilters, type ReportKey, type SortDirection, bucketOfDay } from "../src/features/analytic/provider";
-import { SAMPLE_LOST_WAREHOUSE, SAMPLE_PRODUCTS, SAMPLE_SELLER, sampleFacts } from "../src/features/analytic/sample";
+import { SAMPLE_LOST_WAREHOUSE, SAMPLE_PRODUCTS, SAMPLE_SELLER, sampleFacts, sampleOrderOrigin } from "../src/features/analytic/sample";
 import { jakartaToday } from "../src/lib/jakartaDay";
 import { daySpine } from "../src/lib/period";
 
@@ -75,12 +78,28 @@ const METRIC: Record<
     sellerMoney: new Set(["sent_value", "received_value", "in_transit_value"]),
     transactions: new Set(),
   },
+  // The owner's fourteen, in his order (return-stock-is-the-owners-fourteen-fields) — `back_*` read *accepted*.
   [RETURN_ID]: {
     key: "return",
-    fields: ["back_count", "back_value", "broken_count", "missing_count"],
+    fields: [
+      "created_count",
+      "created_value",
+      "created_transaction_count",
+      "back_count",
+      "back_value",
+      "accepted_cod_amount",
+      "accepted_transaction_count",
+      "missing_count",
+      "missing_value",
+      "broken_count",
+      "broken_value",
+      "cancel_count",
+      "cancel_value",
+      "cancel_transaction_count",
+    ],
     positions: new Set(),
-    sellerMoney: new Set(["back_value"]),
-    transactions: new Set(),
+    sellerMoney: new Set(["created_value", "back_value", "missing_value", "broken_value", "cancel_value"]),
+    transactions: new Set(["created_transaction_count", "accepted_transaction_count", "cancel_transaction_count"]),
   },
 };
 
@@ -93,13 +112,18 @@ const PUSAT = "11";
 const CABANG = "14";
 const WAREHOUSES = [PUSAT, CABANG];
 
-/** One day's figures of one product in one warehouse, owned by one seller — `ref` the restock its transactions mark. */
+/**
+ * One day's figures of one product in one warehouse, owned by one seller — `ref` the restock or return its transactions
+ * mark; a return also names its order's shop and creator (Return Stock groups and filters by them).
+ */
 interface Fact {
   day: string;
   product: string;
   supplier: string;
   team: string;
   warehouse: string;
+  shop?: string;
+  user?: string;
   ref?: string;
   values: Record<string, number>;
 }
@@ -183,6 +207,14 @@ function simulate(): Facts {
   const product = (id: string) => SAMPLE_PRODUCTS.find((p) => p.id === id)!;
   const fact = (bucket: Fact[], day: string, p: string, warehouse: string, values: Record<string, number>, ref?: string) =>
     bucket.push({ day, product: p, supplier: product(p).supplier, team: SAMPLE_SELLER, warehouse, ref, values });
+  const returned = (
+    origin: { shop: string; user: string },
+    day: string,
+    p: string,
+    warehouse: string,
+    ref: string,
+    values: Record<string, number>,
+  ) => out.return.push({ day, product: p, supplier: product(p).supplier, team: SAMPLE_SELLER, warehouse, ...origin, ref, values });
   const take = (w: string, p: string, n: number) => {
     const held = stock[w]![p] ?? 0;
     const taken = Math.min(held, n);
@@ -238,13 +270,45 @@ function simulate(): Facts {
           );
         }
 
-        // 3. Returns land at the team's return warehouse only (only-the-return-warehouse-accepts-a-return).
+        // 3. Returns land at the team's return warehouse only (only-the-return-warehouse-accepts-a-return). Return Stock
+        //    (return-stock-is-the-owners-fourteen-fields): the order is marked return a few days before, which CREATES
+        //    the units the order took and a transaction; the accept counts the sound units back, the broken and the
+        //    missing, the courier's COD now and then, and a transaction. Now and then a marked return never arrives —
+        //    return → lost — and its units are a CANCEL on the lost day. Each names its order's shop and creator.
         if (w === PUSAT && seeded(`ret|${day}|${p}`) < 0.07) {
           const back = between(`retb|${day}|${p}`, 1, 2);
           const broken = seeded(`retx|${day}|${p}`) < 0.2 ? 1 : 0;
           const missing = seeded(`retm|${day}|${p}`) < 0.1 ? 1 : 0;
+          const units = back + broken + missing;
+          const origin = sampleOrderOrigin(p, `reto|${day}|${p}`);
+          const ref = `ret|${day}|${p}`;
           put(w, p, back);
-          fact(out.return, day, p, w, { back_count: back, back_value: back * price, broken_count: broken, missing_count: missing });
+          returned(origin, addDay(day, -between(`retd|${day}|${p}`, 2, 5)), p, w, ref, {
+            created_count: units,
+            created_value: units * price,
+            created_transaction_count: 1,
+          });
+          returned(origin, day, p, w, ref, {
+            back_count: back,
+            back_value: back * price,
+            accepted_cod_amount: seeded(`retc|${day}|${p}`) < 0.3 ? between(`retca|${day}|${p}`, 8, 25) * 1_000 : 0,
+            accepted_transaction_count: 1,
+            missing_count: missing,
+            missing_value: missing * price,
+            broken_count: broken,
+            broken_value: broken * price,
+          });
+        }
+        if (w === PUSAT && seeded(`retl|${day}|${p}`) < 0.02) {
+          const units = between(`retlu|${day}|${p}`, 1, 2);
+          const origin = sampleOrderOrigin(p, `retlo|${day}|${p}`);
+          const ref = `retl|${day}|${p}`;
+          returned(origin, addDay(day, -between(`retld|${day}|${p}`, 3, 7)), p, w, ref, {
+            created_count: units,
+            created_value: units * price,
+            created_transaction_count: 1,
+          });
+          returned(origin, day, p, w, ref, { cancel_count: units, cancel_value: units * price, cancel_transaction_count: 1 });
         }
 
         // 4. What leaves: the day's orders (Gudang Pusat ships them all — taken at the order) and the day's lost stock.
@@ -336,6 +400,8 @@ function inScope(fact: Fact, filters: ReportFilters): boolean {
   if (filters.warehouse && fact.warehouse !== filters.warehouse) return false;
   if (filters.product && fact.product !== filters.product) return false;
   if (filters.supplier && fact.supplier !== filters.supplier) return false;
+  if (filters.shop && fact.shop !== filters.shop) return false;
+  if (filters.user && fact.user !== filters.user) return false;
 
   return true;
 }
@@ -346,6 +412,8 @@ function keyOf(fact: Fact, group: TableGroup): ReportKey | undefined {
   if (group === "supplier") return fact.supplier;
   if (group === "team") return fact.team;
   if (group === "warehouse") return fact.warehouse;
+  if (group === "shop") return fact.shop;
+  if (group === "user") return fact.user;
 
   return undefined;
 }
