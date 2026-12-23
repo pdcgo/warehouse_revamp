@@ -360,8 +360,12 @@ test.describe("resolve restock problem", () => {
           await signIn(page, STAFF, ground.warehouse);
           await page.goto("/inventories/restock");
           await expect.soft(page.getByTestId(`inbound-row-${sent.parcel}`).getByTestId("inbound-status-on_the_way")).toBeVisible();
-          await expect.soft(page.getByTestId(`inbound-for-${sent.parcel}`)).toContainText(`restock #${id}`);
-          await expect.soft(page.getByTestId(`inbound-items-${sent.parcel}`)).toContainText(`${RESENT} pcs`);
+          // a-reshipping-is-treated-as-a-restock: the line under its supplier reads *Restock #N · <team>*, without *for*;
+          // its goods are the restock list's cell (`custom-shipment-items-<id>`: how many and the pieces, then the SKU).
+          await expect.soft(page.getByTestId(`inbound-for-${sent.parcel}`)).toHaveText(`Restock #${id} · E2E RvM Seller ${SUFFIX}`);
+          await expect
+            .soft(page.getByTestId(`inbound-row-${sent.parcel}`).getByTestId(`custom-shipment-items-${sent.parcel}`))
+            .toContainText(`${RESENT} pcs`);
         });
       });
     }

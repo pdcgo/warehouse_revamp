@@ -412,9 +412,11 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await expect(row.getByTestId("inbound-status-on_the_way")).toBeVisible();
       await row.getByTestId(`inbound-action-sign-${parcel}`).click();
       await expect(page.getByRole("alertdialog", { name: `Set Arrived — Reshipping #${parcel}`, exact: true })).toBeVisible();
-      await page.getByTestId("inbound-sign-courier-asked-yes").click();
-      await page.getByTestId("inbound-sign-courier-charge").fill(String(ARRIVE_CHARGE));
-      await noteLeftEmpty(page, "inbound-sign-courier");
+      // a-reshipping-is-treated-as-a-restock: its Set Arrived is the restock's own dialog (ArriveBoxDialog) — the restock's
+      // `sign-courier-*` ids (was `inbound-sign-courier-*`).
+      await page.getByTestId("sign-courier-asked-yes").click();
+      await page.getByTestId("sign-courier-charge").fill(String(ARRIVE_CHARGE));
+      await noteLeftEmpty(page, "sign-courier");
       await expect(page.getByTestId("confirm-action")).toBeEnabled();
     });
 
@@ -439,12 +441,17 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "warehouse");
       await expect(page.getByTestId("inbound-status-arrived")).toBeVisible();
       await expect(page.getByTestId("inbound-door-charge")).toContainText(rp(ARRIVE_CHARGE));
-      await expect(page.getByTestId("inbound-door-charge-line")).toHaveText("noted at Tiba — final at count-in");
+      // a-reshippings-page-is-its-readers-own: the warehouse reads its restock page's Ongkir COD — the figure, then ONE short
+      // line that the selling team is billed, noted at Tiba or final at Terima alike (the-warehouse-detail-says-its-cod-short;
+      // was *noted at Tiba — final at count-in*). No note, so no note line and no dash: the amount, then that line.
+      await expect(page.getByTestId("inbound-door-charge-line")).toHaveText("To be billed to the selling team");
+      await expect(page.getByTestId("inbound-door-charge")).toHaveText(new RegExp(`^${rpText(ARRIVE_CHARGE)}To be billed to the selling team$`));
     });
   });
 
   test("reshipping count-in: Rp 6.000 with no note — Count In enabled, received and kept; the charge line and the trail name the amount alone", async ({
     page,
+    browser,
   }) => {
     const parcel = ground.receiveParcel;
     const pid = ground.product;
@@ -516,7 +523,24 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "warehouse");
       await expect(page.getByTestId("inbound-status-received")).toBeVisible();
       await expect(page.getByTestId("inbound-door-charge")).toContainText(rp(RECEIVE_CHARGE));
-      await expect(page.getByTestId("inbound-door-charge-line")).toHaveText(/^paid by this warehouse at the door; .+ owes it back$/);
+      // a-reshippings-page-is-its-readers-own: the warehouse reads its restock page's Ongkir COD, whose one short line says
+      // the selling team is billed (the-warehouse-detail-says-its-cod-short — was *paid by this warehouse at the door; <team>
+      // owes it back*). No note, so no note line and no dash: the amount, then that line.
+      await expect(page.getByTestId("inbound-door-charge-line")).toHaveText("To be billed to the selling team");
+      await expect(page.getByTestId("inbound-door-charge")).toHaveText(new RegExp(`^${rpText(RECEIVE_CHARGE)}To be billed to the selling team$`));
+
+      // The rest of what that line said is the selling team's to read: its page's Ongkir section says the warehouse paid
+      // the charge and the team owes it back (the-parcels-page-puts-the-freight-in-a-section, who-pays-the-courier-reads-dibayar)
+      // — read as root, the team's owner, the amount alone again.
+      const seller = await browser.newPage();
+      await as(seller, ROOT_USERNAME, ROOT_PASSWORD, ground.seller);
+      await seller.goto(`/inventories/custom-shipments/in/${parcel}`);
+      await expect(seller.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "selling");
+      await expect(seller.getByTestId("inbound-door-charge-line")).toHaveText("Paid by the warehouse — repaid through Team Balance");
+      await expect(seller.getByTestId("inbound-door-charge")).toHaveText(
+        new RegExp(`^${rpText(RECEIVE_CHARGE)}Paid by the warehouse — repaid through Team Balance$`),
+      );
+      await seller.close();
     });
   });
 

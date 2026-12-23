@@ -22,7 +22,9 @@ import { API_URL } from "../env";
 //     units are free as before;
 //   the-reship-line-counts-the-units-not-found — "{left} left · {broken} broken, {sent} on a parcel, {gone} not found"
 //     (the *not found* part only when {gone} > 0; with none on a parcel "{left} left · {broken} broken, {gone} not found"
-//     — the build's default, each part only when it holds a unit);
+//     — the build's default, each part only when it holds a unit); #551's the-reship-supplier-is-picked-beside-its-restock
+//     (docs/technical/frontend/custom_shipment_selling_decision.md, which records the conflict) draws it as badges — left,
+//     broken, not found where there are some — and no longer says what is on another parcel: the counts stay, the words go;
 //   a-custom-shipment-is-cancelled-only-while-requested — only the owning team, only while Diminta; a cancelled sample's
 //     units go back on the racks they left;
 //   the-custom-shipments-prototype-is-accepted — the warehouse sees no seller money on any screen nor in the data it
@@ -177,9 +179,29 @@ async function pickedRacks(wh: Page, id: string): Promise<Record<string, { qty: 
 // none to show (freight-is-the-amount-over-who-pays, #489): a dash, no amount — so "no seller money" is no *Rp <digit>*.
 const AN_AMOUNT = /Rp\s*[−-]?\s*\d/;
 
-// The warehouse's goods-missing notice, #489 (goods-missing-is-a-dated-line-and-a-count-on-the-row): its title and the
-// date it was recorded, one line — the lines are a badge on the product's row, the note and its writer in Riwayat.
+// The goods-missing notice, #489 (goods-missing-is-a-dated-line-and-a-count-on-the-row): its title and the date it was
+// recorded, one line — the lines are a badge on the product's row, the note and its writer in Riwayat. The team's page
+// reads the same one line since the-goods-not-found-are-identity-cards-in-the-trail (🔄 the team's longer notice is gone).
 const WAREHOUSE_NOTICE_TITLE = /^Goods not found, recorded on \d{1,2} [A-Za-z]+ \d{4} \d{2}:\d{2}$/;
+
+// A goods-missing trail row's product (the-goods-not-found-are-identity-cards-in-the-trail): a card per product — its
+// name, its code, how many were not found — and a rack pill for each rack they were looked for on (the pill's own count
+// only when there are several), or a badge where a reship's broken units were never on a rack.
+async function missingCard(row: Locator, rowTestId: string, product: { id: string; code: string; name: string }, units: number) {
+  const card = row.getByTestId(`${rowTestId}-product-${product.id}`);
+  await expect(card).toContainText(product.name);
+  await expect(card.getByTestId(`${rowTestId}-code-${product.id}`)).toHaveText(product.code);
+  await expect(card.getByTestId(`${rowTestId}-count-${product.id}`)).toHaveText(`${units} pcs`);
+
+  return card;
+}
+
+// One rack line of a missing card: the rack's pill, read by its code alone (one rack a card: the card's count says how many).
+async function missingOnRack(card: Locator, lineTestId: string, rackCode: string) {
+  const pill = card.getByTestId(lineTestId);
+  await expect(pill).toHaveAttribute("data-rack-code", rackCode);
+  await expect(pill).toHaveText(rackCode);
+}
 
 // The warehouse list's own read, out of the three it makes (its status cards ask for one row each, #489's
 // the-open-parcels-are-counted-and-marked): the answer carrying parcel `id`.
@@ -279,6 +301,20 @@ async function openReshipForm(page: Page): Promise<Locator> {
   await expect(option).toBeVisible();
 
   return option;
+}
+
+// the-reship-supplier-is-picked-beside-its-restock: a restock's option reads its number and, as a badge beside it, how many
+// broken units it still offers — *n broken*. The one element in the option whose whole text is that.
+function brokenBadge(option: Locator): Locator {
+  return option.getByText(/^\d+ broken$/);
+}
+
+// Q's broken line on the form, as badges in order: *n left* (sisa), *n broken* (rusak), *n not found* only where there are
+// some — how many sit on another parcel is no longer said (the-reship-supplier-is-picked-beside-its-restock, which records
+// the conflict with the-reship-line-counts-the-units-not-found: the line no longer adds up on screen, the count it allows
+// is unchanged).
+function leftBadges(page: Page): Locator {
+  return page.getByTestId(`custom-shipment-form-broken-left-${g.q}`).locator(":scope > *");
 }
 
 // The parcel page's *Barang Tidak Ketemu*: opens the dialog, records `counts` (row id → units) with `note`, and returns the
@@ -492,11 +528,17 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveCount(0);
     await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
     const trail = page.getByTestId("custom-shipment-timeline");
-    const row1 = page.getByTestId(`custom-shipment-timeline-missing-${report1}`);
+    const row1Id = `custom-shipment-timeline-missing-${report1}`;
+    const row1 = page.getByTestId(row1Id);
     await expect(row1).toHaveAttribute("data-kind", "goods-missing");
-    await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-by`)).toContainText(WAWAN_NAME);
-    await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-line-${g.p}-${r1}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r1]!.code)}`, "i"));
-    await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-note`)).toContainText(NOTE1);
+    await expect(row1.getByTestId(`${row1Id}-by`)).toContainText(WAWAN_NAME);
+    // the-goods-not-found-are-identity-cards-in-the-trail: what was not found is P's card — 1, on the first rack (the
+    // ×1 · rack line it was).
+    const p = { id: g.p, code: g.pCode, name: `Gelas Hilang ${SUFFIX}` };
+    const card1 = await missingCard(row1, row1Id, p, 1);
+    await missingOnRack(card1, `${row1Id}-line-${g.p}-${r1}`, taken[r1]!.code);
+    await expect(row1.locator(`[data-testid^="${row1Id}-product-"]`)).toHaveCount(1);
+    await expect(row1.getByTestId(`${row1Id}-note`)).toContainText(NOTE1);
     // No line telling the team what to do next — it went stale once the parcel moved on (#489, the history's row).
     await expect(row1.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toHaveCount(0);
     await expect(row1.getByTestId("custom-shipment-status-requested")).toBeVisible();
@@ -528,15 +570,22 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(ani.getByTestId("custom-shipment-detail-page")).toBeVisible();
     const notice = ani.getByTestId("custom-shipment-goods-missing-notice");
     await expect(notice).toHaveAttribute("data-side", "selling");
-    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(`${g.whName} cannot find the goods`);
-    await expect(notice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r1}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r1]!.code)}`, "i"));
-    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE1);
-    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-next")).toContainText("Cancel it if it cannot wait");
+    // the-goods-not-found-are-identity-cards-in-the-trail: the team's page says it in the warehouse's one dated line —
+    // 🔄 the team's longer notice is gone (its title naming the warehouse, its lines, its note and its next step): what is
+    // missing, from which rack, and the note are read in the trail row below.
+    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(notice.locator('[data-testid^="custom-shipment-goods-missing-notice-line-"]')).toHaveCount(0);
+    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-note")).toHaveCount(0);
+    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-next")).toHaveCount(0);
+    await expect(ani.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
     await expect(ani.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
-    // The trail row the team reads is the warehouse's: the note, and no line on what comes next — the shared history row
-    // dropped it (#489, goods-missing-is-a-dated-line-and-a-count-on-the-row: it went stale once the parcel moved on).
-    const teamTrailRow1 = ani.getByTestId(`custom-shipment-timeline-missing-${report1}`);
+    // The trail row the team reads is the warehouse's: P's card on the first rack, the note, and no line on what comes
+    // next — the shared history row dropped it (#489, goods-missing-is-a-dated-line-and-a-count-on-the-row: it went stale
+    // once the parcel moved on).
+    const teamTrailRow1 = ani.getByTestId(row1Id);
     await expect(teamTrailRow1).toHaveAttribute("data-kind", "goods-missing");
+    const teamCard1 = await missingCard(teamTrailRow1, row1Id, p, 1);
+    await missingOnRack(teamCard1, `${row1Id}-line-${g.p}-${r1}`, taken[r1]!.code);
     await expect(teamTrailRow1.getByTestId(`custom-shipment-timeline-missing-${report1}-note`)).toContainText(NOTE1);
     await expect(teamTrailRow1.getByTestId(`custom-shipment-timeline-missing-${report1}-stays`)).toHaveCount(0);
     await expect(ani.getByTestId(`custom-shipment-action-cancel-${id}`)).toBeVisible();
@@ -551,16 +600,26 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     await expect(trail.locator('[data-kind="goods-missing"]')).toHaveCount(2);
     await expect(whNotice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
     await expect(page.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
-    const row2 = page.getByTestId(`custom-shipment-timeline-missing-${report2}`);
-    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-line-${g.p}-${r2}`)).toContainText(new RegExp(`×1 · rack ${reEscape(taken[r2]!.code)}`, "i"));
-    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-line-${g.p}-${r1}`)).toHaveCount(0);
-    await expect(row2.getByTestId(`custom-shipment-timeline-missing-${report2}-note`)).toContainText(NOTE2);
+    const row2Id = `custom-shipment-timeline-missing-${report2}`;
+    const row2 = page.getByTestId(row2Id);
+    // the-goods-not-found-are-identity-cards-in-the-trail: its card names the second rack alone.
+    const card2 = await missingCard(row2, row2Id, p, 1);
+    await missingOnRack(card2, `${row2Id}-line-${g.p}-${r2}`, taken[r2]!.code);
+    await expect(row2.getByTestId(`${row2Id}-line-${g.p}-${r1}`)).toHaveCount(0);
+    await expect(row2.getByTestId(`${row2Id}-note`)).toContainText(NOTE2);
     expect(await racks(page)).toEqual(afterCreate);
 
+    // The team reads the latest — 🔄 its notice no longer lists the lines and the note
+    // (the-goods-not-found-are-identity-cards-in-the-trail): the one dated line, the product's 1 (never the 2 of both
+    // notes), and the second note's card on the second rack in the trail.
     await ani.goto(`/inventories/custom-shipments/${id}`);
-    await expect(notice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r2}`)).toBeVisible();
-    await expect(notice.getByTestId(`custom-shipment-goods-missing-notice-line-${g.p}-${r1}`)).toHaveCount(0);
-    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-note")).toContainText(NOTE2);
+    await expect(notice.getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(ani.getByTestId(`custom-shipment-missing-${g.p}`)).toHaveText("1 not found");
+    const teamRow2 = ani.getByTestId(row2Id);
+    const teamCard2 = await missingCard(teamRow2, row2Id, p, 1);
+    await missingOnRack(teamCard2, `${row2Id}-line-${g.p}-${r2}`, taken[r2]!.code);
+    await expect(teamRow2.getByTestId(`${row2Id}-line-${g.p}-${r1}`)).toHaveCount(0);
+    await expect(teamRow2.getByTestId(`${row2Id}-note`)).toContainText(NOTE2);
 
     // THE TEAM CANCELS (Batalkan): the notice and both badges go, the trail keeps both rows, the take is put back.
     await ani.getByTestId(`custom-shipment-action-cancel-${id}`).click();
@@ -681,8 +740,12 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(moneyKeys(noted.body), JSON.stringify(noted.body)).toEqual([]);
     const report = String(noted.body.customShipment.goodsMissing.logId);
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(page.getByTestId(`custom-shipment-timeline-missing-${report}-line-${g.q}-0`)).toContainText("×2 · broken, never on a rack");
-    await expect(page.getByTestId(`custom-shipment-timeline-missing-${report}-note`)).toContainText(NOTE_RESHIP);
+    // the-goods-not-found-are-identity-cards-in-the-trail: Q's card — 2 not found, and where a rack would be the badge that
+    // they were broken, never on a rack (the ×2 · broken line it was).
+    const reportId = `custom-shipment-timeline-missing-${report}`;
+    const qCard = await missingCard(page.getByTestId(reportId), reportId, { id: g.q, code: g.qCode, name: `Vas Hilang ${SUFFIX}` }, 2);
+    await expect(qCard.getByTestId(`${reportId}-line-${g.q}-0`)).toHaveText("Broken, never on a rack");
+    await expect(page.getByTestId(`${reportId}-note`)).toContainText(NOTE_RESHIP);
     await expect(page.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
     await expect(page.getByTestId(`custom-shipment-missing-${g.q}`)).toHaveText("2 not found");
     await expect(parcel).not.toContainText(AN_AMOUNT);
@@ -696,15 +759,22 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(String(row?.goodsMissing?.logId)).toBe(report);
     expect(moneyKeys(row), JSON.stringify(row)).toEqual([]);
 
-    // While the reship is live its 3 are on a parcel and nothing is gone yet — the sentence exactly as before.
+    // While the reship is live its 3 are on a parcel and nothing is gone yet. The line's badges: what is left and what
+    // broke — the 3 on a parcel are no longer said (the-reship-supplier-is-picked-beside-its-restock, a conflict it records
+    // with the-reship-line-counts-the-units-not-found; the count it allows is unchanged).
     expect(await reshipLine(ani)).toEqual({ broken: BROKEN, alreadySent: 3, notFound: 0 });
     let option = await openReshipForm(ani);
     await option.click();
-    await expect(ani.getByTestId(`custom-shipment-form-broken-left-${g.q}`)).toHaveText(`1 left · ${BROKEN} broken, 3 already on a parcel`);
+    const sentence = leftBadges(ani);
+    await expect(sentence).toHaveText(["1 left", `${BROKEN} broken`]);
 
-    // The team reads the reship's notice and cancels it.
+    // The team reads the reship's notice and cancels it. 🔄 the team's longer notice is gone
+    // (the-goods-not-found-are-identity-cards-in-the-trail): the one dated line, and that no rack stock moves is the Barang
+    // section's own word on a reship's units — never on a rack.
     await ani.goto(`/inventories/custom-shipments/${id}`);
-    await expect(ani.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-next")).toContainText("no rack stock moves");
+    await expect(ani.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-title")).toHaveText(WAREHOUSE_NOTICE_TITLE);
+    await expect(ani.getByTestId("custom-shipment-goods-missing-notice").getByTestId("custom-shipment-goods-missing-notice-next")).toHaveCount(0);
+    await expect(ani.getByTestId("custom-shipment-lines-broken-hint")).toHaveText(`Broken units of restock #${g.restock} — never on a rack.`);
     await ani.getByTestId(`custom-shipment-action-cancel-${id}`).click();
     await ani.getByTestId("confirm-action").click();
     await expect(ani.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-cancelled")).toBeVisible();
@@ -713,10 +783,9 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     // THE NAMED 2 ARE GONE: 4 broken − 2 not found = 2 offered — the third unit of the cancelled reship is free again.
     expect(await reshipLine(ani)).toEqual({ broken: BROKEN, alreadySent: 0, notFound: 2 });
     option = await openReshipForm(ani);
-    await expect(option).toContainText("2 broken units");
+    await expect(brokenBadge(option)).toHaveText("2 broken");
     await option.click();
-    const sentence = ani.getByTestId(`custom-shipment-form-broken-left-${g.q}`);
-    await expect(sentence).toHaveText(`2 left · ${BROKEN} broken, 2 not found`);
+    await expect(sentence).toHaveText(["2 left", `${BROKEN} broken`, "2 not found"]);
     const count = ani.getByTestId(`custom-shipment-form-broken-count-${g.q}`);
     await expect(count).toHaveValue("2");
     await expect(count).toHaveAttribute("aria-valuemax", "2");
@@ -733,13 +802,13 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
     expect(over3.status, JSON.stringify(over3.body)).not.toBe(200);
     expect(over3.body.code).toBe("failed_precondition");
 
-    // With another live reship holding 1: "1 left · 4 broken, 1 on a parcel, 2 not found"; 2 more refused.
+    // With another live reship holding 1: 1 left · 4 broken · 2 not found (the 1 on a parcel not said); 2 more refused.
     const live = await reshipCall(ani, "r2", 1, "warehouse");
     expect(live.status, JSON.stringify(live.body)).toBe(200);
     option = await openReshipForm(ani);
-    await expect(option).toContainText("1 broken unit");
+    await expect(brokenBadge(option)).toHaveText("1 broken");
     await option.click();
-    await expect(sentence).toHaveText(`1 left · ${BROKEN} broken, 1 on a parcel, 2 not found`);
+    await expect(sentence).toHaveText(["1 left", `${BROKEN} broken`, "2 not found"]);
     await expect(count).toHaveAttribute("aria-valuemax", "1");
     const over2 = await reshipCall(ani, "over2", 2, "warehouse");
     expect(over2.body.code, JSON.stringify(over2.body)).toBe("failed_precondition");

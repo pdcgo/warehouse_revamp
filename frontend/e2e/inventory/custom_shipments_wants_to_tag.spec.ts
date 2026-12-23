@@ -154,11 +154,13 @@ async function pickPage(page: Page, id: string) {
   return box;
 }
 
-// An inbound reshipping's page, on `side` — its Tag card.
+// An inbound reshipping's page, on `side` — its Tag section. a-reshippings-page-is-its-readers-own: the page
+// (pages/reshipping-detail, the address kept) is the restock's for the warehouse and the parcel's for the selling team,
+// the tags a section of each (`inbound-section-tags`) where the old inbound page drew a Tag card.
 async function inboundPage(page: Page, id: string, side: "selling" | "warehouse") {
   await page.goto(`/inventories/custom-shipments/in/${id}`);
   await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", side);
-  const box = page.getByTestId("custom-shipment-tags-card").getByTestId("custom-shipment-tags-box");
+  const box = page.getByTestId("inbound-section-tags").getByTestId("custom-shipment-tags-box");
   await expect(box).toBeVisible();
 
   return box;
@@ -180,7 +182,10 @@ async function listRow(page: Page, id: string, query = "") {
   return row;
 }
 
-// Pick one tag in a list's Tag filter: the list opened, the name typed to narrow it, the option clicked.
+// Pick one tag in a list's Tag filter: the list opened, the name typed to narrow it, the option clicked — ticked in the
+// list. the-tag-filter-stays-on-one-line: in a list's strip the field hides its picks while the list is open and, shut,
+// draws the first pick as a chip and the rest as one `+N` chip whose title names them — so the list is shut (Escape) and
+// the pick read on the shut field.
 async function pickTag(page: Page, tagId: string, tagName: string) {
   const input = page.getByTestId("custom-shipment-tag-filter-input");
   const option = page.getByTestId(`custom-shipment-tag-filter-option-${tagId}`);
@@ -188,7 +193,20 @@ async function pickTag(page: Page, tagId: string, tagName: string) {
   await expect(option).toBeVisible();
   await input.fill(tagName);
   await option.click();
-  await expect(page.getByTestId(`custom-shipment-tag-filter-pick-${tagId}`)).toBeVisible();
+  await expect(option).toHaveAttribute("data-state", "checked");
+  await input.press("Escape");
+  await expect(option).toBeHidden();
+  await expect.poll(() => filterPicks(page)).toContain(tagName);
+}
+
+// The tags a shut Tag filter in a strip names, in order: its chip (the first pick), then those its `+N` chip's title
+// names (the-tag-filter-stays-on-one-line).
+async function filterPicks(page: Page) {
+  const chips = await page.getByTestId("custom-shipment-tag-filter-picks").locator("[data-tag-type]").allTextContents();
+  const more = page.getByTestId("custom-shipment-tag-filter-more");
+  const rest = (await more.count()) > 0 ? ((await more.getAttribute("title")) ?? "").split(", ") : [];
+
+  return [...chips.map((chip) => chip.trim()), ...rest];
 }
 
 const tagParam = (page: Page) => new URL(page.url()).searchParams.get("tag");
@@ -401,8 +419,13 @@ test.describe("custom shipment tags", () => {
     await expect(more).toHaveAttribute("title", byWarehouse);
 
     // The selling side reads the warehouse's tag — on the list and on its parcel page — and × takes it off, whoever put it on.
+    // the-selling-list-keeps-twelve-columns: the selling list's Tag cell is narrow as the queue's — the seller's chip drawn,
+    // the warehouse's tag the +1, named by its title.
     const rowAgain = await listRow(page, id);
-    await expect(rowAgain.getByTestId(`custom-shipment-list-tags-${id}-${second.id}`)).toHaveText(byWarehouse);
+    await expect(rowAgain.getByTestId(`custom-shipment-list-tags-${id}-${first.id}`)).toHaveText(bySeller);
+    const sellerMore = rowAgain.getByTestId(`custom-shipment-list-tags-${id}-more`);
+    await expect(sellerMore).toHaveText("+1");
+    await expect(sellerMore).toHaveAttribute("title", byWarehouse);
     await sellerParcel(page, id);
     await expect(box.getByTestId(`custom-shipment-tag-${second.id}`)).toHaveText(byWarehouse);
     await box.getByTestId(`custom-shipment-tag-${second.id}-remove`).click();
@@ -440,10 +463,13 @@ test.describe("custom shipment tags", () => {
     await expect(page.getByTestId(`custom-shipment-list-tags-${f1}-${fa}`)).toHaveText(FA_NAME);
     await expect(page.getByTestId(`custom-shipment-list-tags-${f2}-${fb}`)).toHaveText(FB_NAME);
 
-    // The address alone brings the filter back.
+    // The address alone brings the filter back — the-tag-filter-stays-on-one-line: FA the shut field's chip, FB its +1,
+    // named by its title.
     await page.reload();
     await expect(page.getByTestId(`custom-shipment-tag-filter-pick-${fa}`)).toBeVisible();
-    await expect(page.getByTestId(`custom-shipment-tag-filter-pick-${fb}`)).toBeVisible();
+    const more = page.getByTestId("custom-shipment-tag-filter-more");
+    await expect(more).toHaveText("+1");
+    await expect(more).toHaveAttribute("title", FB_NAME);
     await expect(rows(page)).toHaveCount(2, { timeout: 15_000 });
 
     // Hapus Filter takes it off: the address loses ?tag=, the untagged parcel is back with its Tag cell drawn empty.
@@ -460,8 +486,11 @@ test.describe("custom shipment tags", () => {
     await expect.poll(() => rows(staff).count()).toBeGreaterThan(2);
     await staff.goto(`/inventories/custom-shipments?tag=${fa},${fb}`);
     await expect(staff.getByTestId("custom-shipments-warehouse")).toBeVisible();
+    // the-tag-filter-stays-on-one-line: FA the shut field's chip, FB its +1, named by its title.
     await expect(staff.getByTestId(`custom-shipment-tag-filter-pick-${fa}`)).toBeVisible();
-    await expect(staff.getByTestId(`custom-shipment-tag-filter-pick-${fb}`)).toBeVisible();
+    const staffMore = staff.getByTestId("custom-shipment-tag-filter-more");
+    await expect(staffMore).toHaveText("+1");
+    await expect(staffMore).toHaveAttribute("title", FB_NAME);
     await expect(rows(staff)).toHaveCount(2, { timeout: 15_000 });
     await expect(staff.getByTestId(`custom-shipment-row-${f1}`)).toBeVisible();
     await expect(staff.getByTestId(`custom-shipment-row-${f2}`)).toBeVisible();
@@ -504,7 +533,12 @@ test.describe("custom shipment tags", () => {
     expect((await tagsOn(page, ground.seller, id)).map((t) => t.id)).toEqual([tag.id, customId]);
     const row = await listRow(page, id);
     const cell = row.getByTestId(`custom-shipment-list-tags-${id}`);
-    expect(await chipOrder(cell)).toEqual([`custom-shipment-list-tags-${id}-${tag.id}`, `custom-shipment-list-tags-${id}-${customId}`]);
+    // the-selling-list-keeps-twelve-columns: the row's Tag cell draws its first chip and a +N naming the rest — the
+    // system's chip is that first one, the custom tag the +1.
+    expect(await chipOrder(cell)).toEqual([`custom-shipment-list-tags-${id}-${tag.id}`]);
+    const more = cell.getByTestId(`custom-shipment-list-tags-${id}-more`);
+    await expect(more).toHaveText("+1");
+    await expect(more).toHaveAttribute("title", custom);
     await expect(cell.getByTestId(`custom-shipment-list-tags-${id}-${tag.id}-lock`)).toBeVisible();
 
     // The owner: the system chip locked with no × (its custom one keeps its ×), the hint says why, no Kelola tag.
@@ -777,16 +811,20 @@ test.describe("custom shipment tags", () => {
       await expect(page.getByTestId(`custom-shipment-row-menu-${id}`)).toHaveCount(0);
       await expect(page).toHaveURL(LIST);
 
-      // The ⋯ (the Aksi column's, its old id back): Ubah Tag first, then the team's Batalkan (Diminta, Gudang bayar).
+      // The ⋯ (the Aksi column's, its old id back): Ubah Tag first, then Ubah Ongkir, then the team's Batalkan (Diminta).
+      // ubah-ongkir-asks-who-pays: Ubah Ongkir is on every open parcel now, this Gudang-bayar one too (who pays is in it).
       await page.getByTestId(`custom-shipment-actions-${id}`).click();
       const menu = page.getByTestId(`custom-shipment-row-menu-${id}`);
       await expect(menu).toBeVisible();
       await expect(page).toHaveURL(LIST);
-      expect(await itemIds(menu)).toEqual([`custom-shipment-action-edit-tags-${id}`, `custom-shipment-action-cancel-${id}`]);
+      expect(await itemIds(menu)).toEqual([
+        `custom-shipment-action-edit-tags-${id}`,
+        `custom-shipment-action-edit-cost-${id}`,
+        `custom-shipment-action-cancel-${id}`,
+      ]);
 
-      // The look to match (#230: "as the menu's Ubah Ongkir opens its own"): this Gudang-bayar parcel's menu has no Ubah
-      // Ongkir, so its Batalkan — the same menu's confirm popup (Ubah Ongkir's ConfirmDialog) — gives the box; dismissed,
-      // nothing written.
+      // The look to match (#230: "as the menu's Ubah Ongkir opens its own"): its Batalkan — the same menu's confirm popup
+      // (Ubah Ongkir's ConfirmDialog) — gives the box; dismissed, nothing written.
       await menu.getByTestId(`custom-shipment-action-cancel-${id}`).click();
       const confirm = page.getByRole("alertdialog");
       await expect(confirm).toBeVisible();

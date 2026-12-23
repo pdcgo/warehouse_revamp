@@ -34,7 +34,8 @@ test("Edit Resi: the seller replaces the tracking number while the parcel is in 
 
   const dialog = page.getByTestId("edit-receipt-dialog");
   await expect(dialog.getByTestId("edit-receipt-code")).toHaveValue(tracking);
-  await expect(dialog.getByTestId("order-receipt-attached")).toContainText("resi-jne.pdf");
+  // an-upload-the-owner-names-is-a-drop-box: the dialog's label file is a drop box — the attached file's name is its `-name`.
+  await expect(dialog.getByTestId("edit-receipt-file-name")).toContainText("resi-jne.pdf");
   await dialog.getByTestId("edit-receipt-code").fill(replaced);
   await dialog.getByTestId("edit-receipt-save").click();
   await expect(dialog).toBeHidden();

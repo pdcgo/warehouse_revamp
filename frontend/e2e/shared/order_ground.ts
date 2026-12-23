@@ -345,11 +345,12 @@ export async function placeOrderWithLabel(
 ): Promise<string> {
   await fillOrderForm(page, g, customer, ref);
   await page.getByTestId("order-receipt-code").fill(tracking);
+  // The form's resi is a drop field since hfrada's #551 merge (ShippingReceiptCard: ReceiptDropField `order-create-receipt`,
+  // its hidden input `-input`, the attached file's name `-name`).
   await page
-    .getByTestId("order-receipt-upload")
-    .locator("input[type=file]")
+    .getByTestId("order-create-receipt-input")
     .setInputFiles({ name: "resi-jne.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 e2e receipt") });
-  await expect(page.getByTestId("order-receipt-attached")).toContainText("resi-jne.pdf");
+  await expect(page.getByTestId("order-create-receipt-name")).toContainText("resi-jne.pdf");
   await expect(page.getByTestId("order-create-scan-notice")).toHaveAttribute("data-result", "unreadable");
   await expect(page.getByTestId("order-receipt-code")).toHaveValue(tracking);
 

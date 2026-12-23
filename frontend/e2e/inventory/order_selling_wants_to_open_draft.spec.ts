@@ -271,7 +271,8 @@ test.describe("selling:owner wants to finish a draft", () => {
 
       // The resi and its label file — the Resi field and the File resi (#300, #336).
       await expect.soft(page.getByTestId("order-receipt-code")).toHaveValue(RESI);
-      await expect.soft(page.getByTestId("order-receipt-attached")).toContainText(LABEL_FILE);
+      // an-upload-the-owner-names-is-a-drop-box: the File resi is a drop field — the attached file's name stands in the box.
+      await expect.soft(page.getByTestId("order-create-receipt-name")).toContainText(LABEL_FILE);
 
       // Product 1 — the scraped line, as the marketplace wrote it, above the products: a table of Product · Qty · Price
       // (#375, the-draft-hint-is-a-table), one row; and which app sent it.

@@ -270,11 +270,12 @@ async function editResi(page: Page, orderId: string, was: string, change: { code
     await dialog.getByTestId("edit-receipt-code").fill(change.code);
   }
   if (change.file !== undefined) {
+    // an-upload-the-owner-names-is-a-drop-box: the dialog's label file is a drop box (ReceiptDropField `edit-receipt-file`)
+    // — the file goes into its hidden input `-input`; the attached file's name is its `-name`.
     await dialog
-      .getByTestId("order-receipt-upload")
-      .locator("input[type=file]")
+      .getByTestId("edit-receipt-file-input")
       .setInputFiles({ name: change.file, mimeType: "application/pdf", buffer: readFileSync(new URL(NEW_LABEL, SAMPLES)) });
-    await expect(dialog.getByTestId("order-receipt-attached")).toContainText(change.file, { timeout: 20_000 });
+    await expect(dialog.getByTestId("edit-receipt-file-name")).toContainText(change.file, { timeout: 20_000 });
   }
 
   const save = dialog.getByTestId("edit-receipt-save");

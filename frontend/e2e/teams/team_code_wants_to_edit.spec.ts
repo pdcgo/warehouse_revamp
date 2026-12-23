@@ -97,7 +97,10 @@ async function pageAs(browser: Browser, user: string, password: string, team?: s
   return page;
 }
 
-// Pick one tag in a list's Tag filter (inside `scope`): the list opened, the name typed to narrow it, the option clicked.
+// Pick one tag in a list's Tag filter (inside `scope`): the list opened, the name typed to narrow it, the option clicked —
+// ticked in the list. the-tag-filter-stays-on-one-line: in a list's strip the field hides its picks while the list is
+// open and, shut, draws the first pick as a chip and the rest as one `+N` chip whose title names them — so the list is
+// shut (Escape) and the pick read on the shut field.
 async function pickTag(scope: Page | Locator, tagId: string, name: string) {
   const input = scope.getByTestId("product-tag-filter-input");
   const option = scope.getByTestId(`product-tag-filter-option-${tagId}`);
@@ -108,7 +111,20 @@ async function pickTag(scope: Page | Locator, tagId: string, name: string) {
   }).toPass();
   await input.fill(name);
   await option.click();
-  await expect(scope.getByTestId(`product-tag-filter-pick-${tagId}`)).toBeVisible();
+  await expect(option).toHaveAttribute("data-state", "checked");
+  await input.press("Escape");
+  await expect(option).toBeHidden();
+  await expect.poll(() => filterPicks(scope)).toContain(name);
+}
+
+// The tags a shut Tag filter in a strip names, in order: its chip (the first pick), then those its `+N` chip's title
+// names (the-tag-filter-stays-on-one-line).
+async function filterPicks(scope: Page | Locator) {
+  const chips = await scope.getByTestId("product-tag-filter-picks").locator("[data-tag-type]").allTextContents();
+  const more = scope.getByTestId("product-tag-filter-more");
+  const rest = (await more.count()) > 0 ? ((await more.getAttribute("title")) ?? "").split(", ") : [];
+
+  return [...chips.map((chip) => chip.trim()), ...rest];
 }
 
 const tagParam = (page: Page) => (new URL(page.url()).searchParams.get("tag") ?? "").split(",").filter(Boolean).sort();

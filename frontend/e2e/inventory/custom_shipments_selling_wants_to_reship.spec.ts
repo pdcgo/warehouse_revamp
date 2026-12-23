@@ -150,6 +150,19 @@ async function pickCourier(page: Page) {
   await page.getByTestId("shipment-channel-option-jne").click();
 }
 
+// the-reship-supplier-is-picked-beside-its-restock: a restock's option reads its number and, as a badge beside it, how many
+// broken units it still offers — *n broken*. The one element in the option whose whole text is that.
+function brokenBadge(option: Locator): Locator {
+  return option.getByText(/^\d+ broken$/);
+}
+
+// The broken line's badges, in order: *n left* (sisa), *n broken* (rusak), and *n not found* only where there are some —
+// how many sit on another parcel is no longer said (the-reship-supplier-is-picked-beside-its-restock; the count it allows
+// is the-reship-line-counts-the-units-not-found's, unchanged).
+function leftBadges(page: Page): Locator {
+  return page.getByTestId(`custom-shipment-form-broken-left-${ground.product}`).locator(":scope > *");
+}
+
 // Submits the form and returns the new parcel's id, read off the detail page it lands on.
 async function submit(page: Page): Promise<string> {
   await expect(page.getByTestId("custom-shipment-form-ready")).toBeVisible();
@@ -344,10 +357,11 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
   }) => {
     await as(page, SARI, PASSWORD, ground.seller);
 
-    // The restock is offered, with its broken units.
+    // The restock is offered, with its broken units — the-reship-supplier-is-picked-beside-its-restock: its option reads
+    // its number and a *n broken* badge now (the-reship-line-counts-the-units-not-found: the count is unchanged).
     const option = await openReshipForm(page);
     await expect(option).toContainText(`#${ground.restock}`);
-    await expect(option).toContainText(`${BROKEN} broken units`);
+    await expect(brokenBadge(option)).toHaveText(`${BROKEN} broken`);
     await option.click();
     await expect(page.getByTestId("custom-shipment-form-restock-facts")).toBeVisible();
 
@@ -357,11 +371,12 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     await expect(page.getByTestId("custom-shipment-form-phone")).toHaveValue(SUPPLIER.contact);
     await expect(page.getByTestId("custom-shipment-form-address")).toHaveValue(SUPPLIER.address);
 
-    // Only the broken units: one line, the product's, 4 left — never the 6 good ones on the rack.
+    // Only the broken units: one line, the product's, 4 left — never the 6 good ones on the rack. *sisa n* and *n rusak*
+    // are badges now (the-reship-supplier-is-picked-beside-its-restock).
     const lines = page.getByTestId("custom-shipment-form-broken-lines");
     await expect(lines.locator(":scope > *")).toHaveCount(1);
     await expect(page.getByTestId(`custom-shipment-form-broken-${ground.product}`)).toContainText(ground.productCode);
-    await expect(page.getByTestId(`custom-shipment-form-broken-left-${ground.product}`)).toHaveText(`${BROKEN} broken left`);
+    await expect(leftBadges(page)).toHaveText([`${BROKEN} left`, `${BROKEN} broken`]);
 
     // Every recipient field stays editable: the name and the address are changed before the create.
     const name = `${SUPPLIER.name} (bagian retur)`;
@@ -369,14 +384,20 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     await page.getByTestId("custom-shipment-form-name").fill(name);
     await page.getByTestId("custom-shipment-form-address").fill(address);
 
-    // A reship of 3, Gudang bayar (the default).
-    await page.getByTestId(`custom-shipment-form-broken-count-${ground.product}`).fill("3");
+    // A reship of 3, Gudang bayar — picked by hand: a-parcel-is-sent-without-freight-by-default opens the form on
+    // *Tanpa ongkir* now, and Gudang bayar reads *Dibayar gudang* (who-pays-the-courier-reads-dibayar).
+    const count = page.getByTestId(`custom-shipment-form-broken-count-${ground.product}`);
+    await count.fill("3");
+    await expect(count).toHaveValue("3");
     await pickCourier(page);
+    await page.getByTestId("custom-shipment-form-payer-warehouse").click();
+    await expect(page.getByTestId("custom-shipment-form-payer-warehouse").locator("input")).toBeChecked();
     ground.firstReship = await submit(page);
 
     // Diminta, a reship, to the edited recipient, its 3 broken units with the note written at Terima.
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(page.getByTestId("custom-shipment-detail-kind").getByTestId("custom-shipment-kind-reship")).toBeVisible();
+    // the-parcels-page-puts-the-freight-in-a-section: the kind is a badge beside the page's title (no Jenis fact now).
+    await expect(page.getByTestId("custom-shipment-title").locator("..").getByTestId("custom-shipment-kind-reship")).toBeVisible();
     await expect(page.getByTestId("custom-shipment-restock")).toContainText(`#${ground.restock}`);
     await expect(page.getByTestId("custom-shipment-detail-recipient")).toContainText(name);
     await expect(page.getByTestId("custom-shipment-detail-recipient")).toContainText(SUPPLIER.contact);
@@ -408,13 +429,12 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
   test("a reship is capped at the broken units minus the live reships, and a cancelled one frees its units", async ({ page }) => {
     await as(page, SARI, PASSWORD, ground.seller);
 
-    // The second form: 4 broken, 3 already on the live reship — 1 left.
+    // The second form: 4 broken, 3 already on the live reship — 1 left. The badges say what is left and what broke; the 3
+    // on the live parcel are no longer named (the-reship-supplier-is-picked-beside-its-restock) — the cap is unchanged.
     const option = await openReshipForm(page);
-    await expect(option).toContainText("1 broken unit");
+    await expect(brokenBadge(option)).toHaveText("1 broken");
     await option.click();
-    await expect(page.getByTestId(`custom-shipment-form-broken-left-${ground.product}`)).toHaveText(
-      `1 left · ${BROKEN} broken, 3 already on a parcel`,
-    );
+    await expect(leftBadges(page)).toHaveText(["1 left", `${BROKEN} broken`]);
 
     // More than that is not ready on the form…
     await page.getByTestId(`custom-shipment-form-broken-count-${ground.product}`).fill("2");
@@ -443,9 +463,9 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-cancelled")).toBeVisible();
 
     const again = await openReshipForm(page);
-    await expect(again).toContainText(`${BROKEN} broken units`);
+    await expect(brokenBadge(again)).toHaveText(`${BROKEN} broken`);
     await again.click();
-    await expect(page.getByTestId(`custom-shipment-form-broken-left-${ground.product}`)).toHaveText(`${BROKEN} broken left`);
+    await expect(leftBadges(page)).toHaveText([`${BROKEN} left`, `${BROKEN} broken`]);
   });
 
   test("Kami bayar: the cost is an expense on the team's account at create, Ubah Ongkir posts the difference, a cancel gives it back", async ({
@@ -457,7 +477,9 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     // A reship of 1, Kami bayar from the team's account, Rp 20.000.
     const option = await openReshipForm(page);
     await option.click();
-    await page.getByTestId(`custom-shipment-form-broken-count-${ground.product}`).fill("1");
+    const count = page.getByTestId(`custom-shipment-form-broken-count-${ground.product}`);
+    await count.fill("1");
+    await expect(count).toHaveValue("1");
     await pickCourier(page);
     await page.getByTestId("custom-shipment-form-payer-team").click();
     await expect(page.getByTestId("custom-shipment-form-team-pays")).toBeVisible();
@@ -466,7 +488,8 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     await page.getByTestId("custom-shipment-form-cost").fill("20000");
     const id = await submit(page);
     await expect(page.getByTestId("custom-shipment-detail-ongkir")).toHaveText(rp(20_000));
-    await expect(page.getByTestId("custom-shipment-detail-account")).toHaveText(ground.accountName);
+    // the-parcels-page-puts-the-freight-in-a-section: the paying account is its identity card under the figure — its name.
+    await expect(page.getByTestId("custom-shipment-detail-account").getByText(ground.accountName, { exact: true })).toBeVisible();
 
     const shipping = `Custom shipment #${id} shipping`;
     await accountReads(page, OPENING - 20_000, [{ description: shipping, change: `${MINUS}${rp(20_000)}` }]);
@@ -514,13 +537,14 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     });
 
     // Wawan's queue: the parcel, no amount on its row. Its freight cell reads the amount over who pays
-    // (freight-is-the-amount-over-who-pays, #489) — *Rp -* over *Team pays*: a dash, never the team's cost.
+    // (freight-is-the-amount-over-who-pays, #489) — *Rp -* over who pays: a dash, never the team's cost. The payer reads
+    // *Paid by the team* now (who-pays-the-courier-reads-dibayar: one word for one payer, the warehouse's too).
     await as(page, WAWAN, PASSWORD, ground.warehouse);
     await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId("custom-shipments-warehouse")).toBeVisible();
     const row = page.getByTestId(`custom-shipment-row-${id}`);
     await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
-    await expect(row.getByTestId(`custom-shipment-pay-${id}`)).toHaveText(/^Rp -\s*Team pays$/);
+    await expect(row.getByTestId(`custom-shipment-pay-${id}`)).toHaveText(/^Rp -\s*Paid by the team$/);
     await expect(row).not.toContainText(AN_AMOUNT);
 
     // Its parcel page (the-warehouses-parcel-page-is-in-sections, #489 — the pick page it was is gone): the broken units

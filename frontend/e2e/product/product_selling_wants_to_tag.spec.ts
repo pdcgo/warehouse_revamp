@@ -201,8 +201,11 @@ async function chipOrder(card: Locator) {
   return testIds.map((t) => t.replace(/^product-tag-/, ""));
 }
 
-// Pick one tag in a list's Tag filter (inside `scope`): the list opened, the name typed to narrow it, the option clicked.
-async function pickTag(scope: Page | Locator, tagId: string, name: string) {
+// Pick one tag in a list's Tag filter (inside `scope`): the list opened, the name typed to narrow it, the option clicked —
+// ticked in the list. the-tag-filter-stays-on-one-line: in a list's STRIP the field hides its picks while the list is
+// open and, shut, draws the first pick as a chip and the rest as one `+N` chip whose title names them — so there the list
+// is shut (Escape) and the pick read on the shut field; in the phone's Filter sheet every pick is a chip, open or shut.
+async function pickTag(scope: Page | Locator, tagId: string, name: string, where: "strip" | "sheet" = "strip") {
   const input = scope.getByTestId("product-tag-filter-input");
   const option = scope.getByTestId(`product-tag-filter-option-${tagId}`);
   // The filter's list lands once (ProductTagList) and the field remounts with it — opened before, it closes again.
@@ -212,7 +215,24 @@ async function pickTag(scope: Page | Locator, tagId: string, name: string) {
   }).toPass();
   await input.fill(name);
   await option.click();
-  await expect(scope.getByTestId(`product-tag-filter-pick-${tagId}`)).toBeVisible();
+  await expect(option).toHaveAttribute("data-state", "checked");
+  if (where === "sheet") {
+    await expect(scope.getByTestId(`product-tag-filter-pick-${tagId}`)).toBeVisible();
+    return;
+  }
+  await input.press("Escape");
+  await expect(option).toBeHidden();
+  await expect.poll(() => filterPicks(scope)).toContain(name);
+}
+
+// The tags a shut Tag filter in a strip names, in order: its chip (the first pick), then those its `+N` chip's title
+// names (the-tag-filter-stays-on-one-line).
+async function filterPicks(scope: Page | Locator) {
+  const chips = await scope.getByTestId("product-tag-filter-picks").locator("[data-tag-type]").allTextContents();
+  const more = scope.getByTestId("product-tag-filter-more");
+  const rest = (await more.count()) > 0 ? ((await more.getAttribute("title")) ?? "").split(", ") : [];
+
+  return [...chips.map((chip) => chip.trim()), ...rest];
 }
 
 const tagParam = (page: Page) => (new URL(page.url()).searchParams.get("tag") ?? "").split(",").filter(Boolean).sort();
@@ -634,8 +654,11 @@ test.describe("product tags", () => {
 
     await test.step("regression: the address alone brings the filter back", async () => {
       await page.reload();
+      // the-tag-filter-stays-on-one-line: the first pick is the shut field's chip, the second its +1, named by its title.
       await expect(page.getByTestId(`product-tag-filter-pick-${a}`)).toBeVisible();
-      await expect(page.getByTestId(`product-tag-filter-pick-${b}`)).toBeVisible();
+      const more = page.getByTestId("product-tag-filter-more");
+      await expect(more).toHaveText("+1");
+      await expect(more).toHaveAttribute("title", NAMES.b);
       await expect(rows).toHaveCount(3);
     });
 
@@ -671,7 +694,7 @@ test.describe("product tags", () => {
       await page.getByTestId("products-filter-open").click();
       const sheet = page.getByTestId("products-filter-sheet");
       await expect(sheet.getByTestId("product-tag-filter")).toBeVisible();
-      await pickTag(sheet, b, NAMES.b);
+      await pickTag(sheet, b, NAMES.b, "sheet");
       await page.getByTestId("products-filter-done").click();
       await expect.poll(() => tagParam(page)).toEqual([b]);
       await expect(blocks).toHaveCount(1);

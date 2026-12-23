@@ -311,11 +311,12 @@ test.describe(`${GIVEN} (${C13})`, () => {
         await dialog.getByTestId("transfer-ship-courier").getByRole("combobox").click();
         await page.getByTestId(`shipment-channel-option-${COURIER}`).click();
         await dialog.getByTestId("transfer-ship-tracking").fill(tracking(r));
+        // an-upload-the-owner-names-is-a-drop-box: the label photo is a drop box (ReceiptDropField `transfer-ship-label`)
+        // — the file goes into its hidden input `-input`; the attached file's name is its `-name`.
         await dialog
-          .getByTestId("transfer-ship-label")
-          .locator('input[type="file"]')
+          .getByTestId("transfer-ship-label-input")
           .setInputFiles({ name: labelName(r), mimeType: "image/png", buffer: PNG });
-        await expect(dialog.getByTestId("order-receipt-attached")).toContainText(labelName(r));
+        await expect(dialog.getByTestId("transfer-ship-label-name")).toContainText(labelName(r));
       });
       expect(Number(sent.shipmentId ?? 0), JSON.stringify(sent)).toBeGreaterThan(0);
       expect(sent.receipt).toBe(tracking(r));

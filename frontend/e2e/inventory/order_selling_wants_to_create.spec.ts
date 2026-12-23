@@ -392,11 +392,12 @@ test.describe("selling:owner wants to create an order", () => {
     await page.getByTestId("shipment-channel-option-jne").click();
 
     await page.getByTestId("order-create-note").fill(note(c));
+    // an-upload-the-owner-names-is-a-drop-box: the form's resi is a drop field (`order-create-receipt`) — its hidden input takes the file, and the
+    // attached file's name stands in the box (was the `order-receipt-attached` row under a button).
     await page
-      .getByTestId("order-receipt-upload")
-      .locator("input[type=file]")
+      .getByTestId("order-create-receipt-input")
       .setInputFiles({ name: LABEL, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 e2e acceptance label") });
-    await expect(page.getByTestId("order-receipt-attached")).toContainText(LABEL);
+    await expect(page.getByTestId("order-create-receipt-name")).toContainText(LABEL);
 
     await expect(page.getByTestId("order-create-save")).toBeEnabled();
     await page.getByTestId("order-create-save").click();

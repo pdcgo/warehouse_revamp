@@ -147,7 +147,10 @@ async function typeTag(page: Page, text: string) {
   await input.fill(text);
 }
 
-// Pick one tag in a list's Tag filter: the list opened, the name typed to narrow it, the option clicked.
+// Pick one tag in a list's Tag filter: the list opened, the name typed to narrow it, the option clicked — ticked in the
+// list. the-tag-filter-stays-on-one-line: in a list's strip the field hides its picks while the list is open and, shut,
+// draws the first pick as a chip and the rest as one `+N` chip whose title names them — so the list is shut (Escape) and
+// the pick read on the shut field.
 async function pickTag(page: Page, tagId: string, name: string) {
   const input = page.getByTestId("order-tag-filter-input");
   const option = page.getByTestId(`order-tag-filter-option-${tagId}`);
@@ -155,7 +158,20 @@ async function pickTag(page: Page, tagId: string, name: string) {
   await expect(option).toBeVisible();
   await input.fill(name);
   await option.click();
-  await expect(page.getByTestId(`order-tag-filter-pick-${tagId}`)).toBeVisible();
+  await expect(option).toHaveAttribute("data-state", "checked");
+  await input.press("Escape");
+  await expect(option).toBeHidden();
+  await expect.poll(() => filterPicks(page)).toContain(name);
+}
+
+// The tags a shut Tag filter in a strip names, in order: its chip (the first pick), then those its `+N` chip's title
+// names (the-tag-filter-stays-on-one-line).
+async function filterPicks(page: Page) {
+  const chips = await page.getByTestId("order-tag-filter-picks").locator("[data-tag-type]").allTextContents();
+  const more = page.getByTestId("order-tag-filter-more");
+  const rest = (await more.count()) > 0 ? ((await more.getAttribute("title")) ?? "").split(", ") : [];
+
+  return [...chips.map((chip) => chip.trim()), ...rest];
 }
 
 const tagParam = (page: Page) => new URL(page.url()).searchParams.get("tag");
@@ -534,10 +550,13 @@ test.describe("order tags", () => {
     const tagsOf = Object.fromEntries(file.body.map((r) => [r[file.col("Order ID")] ?? "", r[tagCol] ?? ""]));
     expect(tagsOf).toEqual({ [f1]: FA_NAME, [f2]: FB_NAME });
 
-    // The address alone brings the filter back.
+    // The address alone brings the filter back — the-tag-filter-stays-on-one-line: FA the shut field's chip, FB its +1,
+    // named by its title.
     await page.reload();
     await expect(page.getByTestId(`order-tag-filter-pick-${fa}`)).toBeVisible();
-    await expect(page.getByTestId(`order-tag-filter-pick-${fb}`)).toBeVisible();
+    const more = page.getByTestId("order-tag-filter-more");
+    await expect(more).toHaveText("+1");
+    await expect(more).toHaveAttribute("title", FB_NAME);
     await expect(rows).toHaveCount(2);
 
     // × takes every pick back: the untagged order is there again, its Tag cell drawn empty.

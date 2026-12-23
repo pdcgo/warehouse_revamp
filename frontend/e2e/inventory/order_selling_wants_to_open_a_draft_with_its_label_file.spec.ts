@@ -235,7 +235,8 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
     await expect(page.getByTestId("order-external-ref-id")).toHaveValue(ground.refs.e, { timeout: 15_000 });
 
     await test.step("regression: the File resi starts with the draft's file, beside the draft's resi (#336)", async () => {
-      await expect(page.getByTestId("order-receipt-attached")).toContainText(file.filename);
+      // an-upload-the-owner-names-is-a-drop-box: the File resi is a drop field — the attached file's name stands in the box.
+      await expect(page.getByTestId("order-create-receipt-name")).toContainText(file.filename);
       await expect(page.getByTestId("order-receipt-code")).toHaveValue(ground.resiE);
     });
 
@@ -302,8 +303,9 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
 
     await test.step("regression: the order form opened from it holds the person's file (#336)", async () => {
       await openForm(page, r);
-      await expect(page.getByTestId("order-receipt-attached")).toContainText(files.r3.filename);
-      await expect(page.getByTestId("order-receipt-attached")).not.toContainText(files.r4.filename);
+      // an-upload-the-owner-names-is-a-drop-box: the attached file's name stands in the File resi's drop box.
+      await expect(page.getByTestId("order-create-receipt-name")).toContainText(files.r3.filename);
+      await expect(page.getByTestId("order-create-receipt-name")).not.toContainText(files.r4.filename);
     });
   });
 
@@ -323,8 +325,10 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
 
     await test.step("regression: the order form opened from it has no file attached (#336)", async () => {
       await openForm(page, c);
-      await expect(page.getByTestId("order-receipt-pick")).toBeVisible();
-      await expect(page.getByTestId("order-receipt-attached")).toHaveCount(0);
+      // an-upload-the-owner-names-is-a-drop-box: the picker is the empty drop box itself (no `data-attached`), and no file's name stands in it.
+      await expect(page.getByTestId("order-create-receipt")).toBeVisible();
+      await expect(page.getByTestId("order-create-receipt")).not.toHaveAttribute("data-attached");
+      await expect(page.getByTestId("order-create-receipt-name")).toHaveCount(0);
     });
 
     await test.step("regression: a re-send with a file puts one back — the clear was the app's, not a person's (#336)", async () => {
@@ -351,7 +355,8 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
 
     await test.step("regression: opened and left untouched, Back leaves without asking (#336)", async () => {
       await openForm(page, x);
-      await expect(page.getByTestId("order-receipt-attached")).toContainText(files.x1.filename);
+      // an-upload-the-owner-names-is-a-drop-box: the attached file's name stands in the File resi's drop box.
+      await expect(page.getByTestId("order-create-receipt-name")).toContainText(files.x1.filename);
       await page.getByTestId("order-create-back").click();
       await expect(page).toHaveURL(/\/orders(\?|$)/);
       await expect(discard).toHaveCount(0);
@@ -359,15 +364,17 @@ test.describe("regression: an order draft carries its label file (#336)", () => 
 
     await test.step("regression: the seeded file is removable, and its removal is work — Back asks first (#336)", async () => {
       await openForm(page, x);
-      await expect(page.getByTestId("order-receipt-attached")).toContainText(files.x1.filename);
-      await page.getByTestId("order-receipt-remove").click();
-      await expect(page.getByTestId("order-receipt-attached")).toHaveCount(0);
+      // an-upload-the-owner-names-is-a-drop-box: the drop box's own × takes the file off; its name and the box's `data-attached` go with it.
+      await expect(page.getByTestId("order-create-receipt-name")).toContainText(files.x1.filename);
+      await page.getByTestId("order-create-receipt-remove").click();
+      await expect(page.getByTestId("order-create-receipt-name")).toHaveCount(0);
+      await expect(page.getByTestId("order-create-receipt")).not.toHaveAttribute("data-attached");
       await page.getByTestId("order-create-back").click();
       await expect(discard).toBeVisible();
       await discard.getByRole("button", { name: "Cancel" }).click();
       await expect(discard).toHaveCount(0);
       await expect(page).toHaveURL(new RegExp(`/orders/new\\?draft=${x}$`));
-      await expect(page.getByTestId("order-receipt-attached")).toHaveCount(0);
+      await expect(page.getByTestId("order-create-receipt-name")).toHaveCount(0);
     });
 
     await test.step("regression: removing it in the form leaves the draft's own file as it was (#336)", async () => {

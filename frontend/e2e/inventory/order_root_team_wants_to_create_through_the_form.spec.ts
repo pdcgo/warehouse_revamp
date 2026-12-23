@@ -198,18 +198,18 @@ test("Create: place an order through the form; money computes; the detail opens"
   // THE SHIPPING RECEIPT (owner): the courier's slip or the marketplace's PDF, attached to the order.
   // The bytes go to document_service the moment the file is picked — two phases, straight to storage
   // — and what the order stores is the document's id. Driving the hidden input directly is how a
-  // FileUpload is exercised; the visible trigger only opens the OS dialog Playwright cannot enter.
+  // FileUpload is exercised; the visible box only opens the OS dialog Playwright cannot enter.
+  // an-upload-the-owner-names-is-a-drop-box: the form's resi is a drop field (`order-create-receipt`), its hidden input `-input`.
   await page
-    .getByTestId("order-receipt-upload")
-    .locator("input[type=file]")
+    .getByTestId("order-create-receipt-input")
     .setInputFiles({
       name: "resi-jne.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4 e2e receipt"),
     });
 
-  // Attached, and named — the upload has finished by the time the row appears.
-  await expect(page.getByTestId("order-receipt-attached")).toContainText("resi-jne.pdf");
+  // Attached, and named — the upload has finished by the time the file's name stands in the box (an-upload-the-owner-names-is-a-drop-box).
+  await expect(page.getByTestId("order-create-receipt-name")).toContainText("resi-jne.pdf");
 
   // …and shipment's REAL ReceiptCheck read it, beside the upload (the-receipt-check-prototype-is-accepted). This file
   // is a PDF header and nothing else, so the answer is UNREADABLE — a notice, never a refusal — and the numbers typed

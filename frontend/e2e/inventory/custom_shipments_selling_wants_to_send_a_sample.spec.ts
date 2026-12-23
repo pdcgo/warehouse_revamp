@@ -273,11 +273,19 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(page).toHaveURL(/\/inventories\/custom-shipments\/new$/);
     await expect(page.getByTestId("custom-shipment-form")).toBeVisible();
 
-    // A sample is the kind the form starts on; Gudang bayar is the first way to pay, and picked — no account asked.
+    // A sample is the kind the form starts on.
     await expect(page.getByTestId("custom-shipment-form-kind-sample").locator("input")).toBeChecked();
+    // a-parcel-is-sent-without-freight-by-default: *Tanpa ongkir* is the first way to pay and the one a new parcel opens
+    // on now (Gudang bayar was) — no account asked.
     const payers = page.getByTestId("custom-shipment-form-payer").locator('[data-testid^="custom-shipment-form-payer-"]');
-    await expect(payers.first()).toHaveAttribute("data-testid", "custom-shipment-form-payer-warehouse");
+    await expect(payers.first()).toHaveAttribute("data-testid", "custom-shipment-form-payer-none");
+    await expect(page.getByTestId("custom-shipment-form-payer-none").locator("input")).toBeChecked();
+    await expect(page.getByTestId("custom-shipment-form-team-pays")).toHaveCount(0);
+    // The owner picks *Dibayar gudang* (who-pays-the-courier-reads-dibayar — Gudang bayar's new name) itself: picked, and
+    // still no account asked.
+    await page.getByTestId("custom-shipment-form-payer-warehouse").click();
     await expect(page.getByTestId("custom-shipment-form-payer-warehouse").locator("input")).toBeChecked();
+    await expect(page.getByTestId("custom-shipment-form-payer-none").locator("input")).not.toBeChecked();
     await expect(page.getByTestId("custom-shipment-form-team-pays")).toHaveCount(0);
 
     await pickTeam(page, page.getByTestId("custom-shipment-form-warehouse"), g.whCode);
@@ -345,7 +353,8 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
     await expect(page.getByTestId(`custom-shipment-qty-${g.product}`)).toHaveText(String(SENT));
     await expect(page.getByTestId(`custom-shipment-value-${g.product}`)).toHaveText(rp(SENT * 10_000));
-    await expect(page.getByTestId("custom-shipment-total")).toHaveText(rp(SENT * 10_000));
+    // the-selling-parcels-follow-the-transfer-screens: the total is the Barang summary's *Samples' value* card now — its figure.
+    await expect(page.getByTestId("custom-shipment-total-value")).toHaveText(rp(SENT * 10_000));
     await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId(`custom-shipment-value-${g.first}`)).toHaveText(rp(SENT * 10_000));
 
@@ -487,9 +496,9 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(wh.getByTestId("custom-shipment-handover-open")).toBeVisible();
     await wh.close();
 
-    // Picked: no cancel on the list — the ⋯ offers Ubah Tag alone (tags are edited from the row in every status since
-    // #202/#208: docs/business/custom_shipments/context_decision.md#custom-shipment-tags-are-edited-in-the-row-too) — nor on
-    // the detail.
+    // Picked: no cancel on the list — the ⋯ offers Ubah Tag (tags are edited from the row in every status since
+    // #202/#208: docs/business/custom_shipments/context_decision.md#custom-shipment-tags-are-edited-in-the-row-too), and
+    // Ubah Ongkir whoever pays until the handover since ubah-ongkir-asks-who-pays — nor on the detail.
     await page.goto("/inventories/custom-shipments");
     await expect(page.getByTestId(`custom-shipment-row-${g.first}`).getByTestId("custom-shipment-status-picked")).toBeVisible();
     await page.getByTestId(`custom-shipment-actions-${g.first}`).click();
