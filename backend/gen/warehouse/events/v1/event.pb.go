@@ -1588,14 +1588,16 @@ func (x *InventoryTxCancel) GetReason() string {
 // The envelope's event_id is derived from the move's timeline row, so a redelivery and a replay collide, and its
 // occurred_at is that row's time — the day the move is counted on (a-fact-counts-on-the-day-it-happened).
 //
-// ⚠ ONE EXCEPTION, A MOVE INTO `return`: it ALSO names the order's take and the selling team's return warehouse
-// (fields 7–8), because a second consumer cannot read them off the row. inventory_service keeps its own row of each
+// ⚠ ONE EXCEPTION, A MOVE INTO `return`: it ALSO names the order's take, the selling team's return warehouse, the
+// order's shop and its creator (fields 7–10), because a second consumer cannot read them off the row.
+// inventory_service keeps its own row of each
 // return on the way — from this mark until the return warehouse accepts it (OrderReturnAccepted) or the parcel is marked
 // lost (a move `return → lost`, this event again) — for Analytic's Assets ▸ Ongoing Stock
 // (analytic-gains-an-assets-category), and it reads no other service's tables
 // (a-composite-metric-reads-another-services-metric-through-rpc). The take is how inventory finds the units and the batch
-// price the order took; the return warehouse is where the parcel heads. Both are 0 on every other move, so every other
-// move's event is unchanged — selling's own fold ignores them.
+// price the order took; the return warehouse is where the parcel heads. Its Analytic's Return Stock
+// (return-stock-is-the-owners-fourteen-fields) also reads the order's shop and creator from it. All four are 0 on every
+// other move, so every other move's event is unchanged — selling's own fold ignores them.
 type OrderStatusChanged struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The SELLING team that owns the order, and the order.
@@ -1616,8 +1618,14 @@ type OrderStatusChanged struct {
 	// (the-return-warehouse-lives-in-team-return-configurations) — where the parcel heads; 0 = none configured, or it could
 	// not be read (the move is never refused for it: a report never fails a move).
 	ReturnWarehouseId uint64 `protobuf:"varint,8,opt,name=return_warehouse_id,json=returnWarehouseId,proto3" json:"return_warehouse_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// ONLY ON A MOVE INTO `return` — 0 on every other move. The order's shop (orders.shop_id) at the move — Return Stock's
+	// shop row (return-stock-is-the-owners-fourteen-fields).
+	ShopId uint64 `protobuf:"varint,9,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// ONLY ON A MOVE INTO `return` — 0 on every other move. The person who CREATED the order (orders.created_by_user_id) —
+	// Return Stock's user row, whoever marked the return (a-metrics-user-is-the-orders-creator).
+	CreatedByUserId uint64 `protobuf:"varint,10,opt,name=created_by_user_id,json=createdByUserId,proto3" json:"created_by_user_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *OrderStatusChanged) Reset() {
@@ -1702,6 +1710,20 @@ func (x *OrderStatusChanged) GetTakeTransactionId() uint64 {
 func (x *OrderStatusChanged) GetReturnWarehouseId() uint64 {
 	if x != nil {
 		return x.ReturnWarehouseId
+	}
+	return 0
+}
+
+func (x *OrderStatusChanged) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *OrderStatusChanged) GetCreatedByUserId() uint64 {
+	if x != nil {
+		return x.CreatedByUserId
 	}
 	return 0
 }
@@ -4474,7 +4496,7 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\fwarehouse_id\x18\x03 \x01(\x04R\vwarehouseId\x12\x19\n" +
 	"\bactor_id\x18\x04 \x01(\x04R\aactorId\x12\x16\n" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason:\x19\x8a\xb5\x18\x15\n" +
-	"\x13inventory-tx-cancel\"\xc5\x02\n" +
+	"\x13inventory-tx-cancel\"\x8b\x03\n" +
 	"\x12OrderStatusChanged\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x1f\n" +
@@ -4484,7 +4506,10 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\bactor_id\x18\x05 \x01(\x04R\aactorId\x12&\n" +
 	"\x0ftimeline_log_id\x18\x06 \x01(\x04R\rtimelineLogId\x12.\n" +
 	"\x13take_transaction_id\x18\a \x01(\x04R\x11takeTransactionId\x12.\n" +
-	"\x13return_warehouse_id\x18\b \x01(\x04R\x11returnWarehouseId:\x1a\x8a\xb5\x18\x16\n" +
+	"\x13return_warehouse_id\x18\b \x01(\x04R\x11returnWarehouseId\x12\x17\n" +
+	"\ashop_id\x18\t \x01(\x04R\x06shopId\x12+\n" +
+	"\x12created_by_user_id\x18\n" +
+	" \x01(\x04R\x0fcreatedByUserId:\x1a\x8a\xb5\x18\x16\n" +
 	"\x14order-status-changed\"\xcf\x02\n" +
 	"\x13OrderReturnAccepted\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +

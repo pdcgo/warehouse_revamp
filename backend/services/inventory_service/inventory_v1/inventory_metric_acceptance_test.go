@@ -255,8 +255,9 @@ func imReturnStocked(t *testing.T) (*inventory_v1.Service, uint64, uint64) {
 	return svc, res.GetTransactionId(), rakR1
 }
 
-// 4 — selling:all (returned stock; return of 3 units · 2 back on the shelf · 1 broken), call MetricData → back 2 ·
-// broken 1. Today the return warehouse takes back the 3 Kaos Hitam Selling 1's order took.
+// 4 — selling:all (return stock; return of 3 units · 2 back on the shelf · 1 broken), call MetricData → accepted count 2
+// (back_count, its proto name kept) · broken 1. Today the return warehouse takes back the 3 Kaos Hitam Selling 1's order
+// took.
 func TestInventoryMetricAcceptance_4_ReturnBackAndBroken(t *testing.T) {
 	imEachRole(t, imSellingAll, func(t *testing.T, role role_basev1.Role) {
 		svc, taken, rack := imReturnStocked(t)

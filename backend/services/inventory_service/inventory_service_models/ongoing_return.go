@@ -16,10 +16,18 @@ type OngoingReturn struct {
 	WarehouseID uint64
 	// The order's take. 0 = not known yet (the end arrived before the mark).
 	TakeTransactionID uint64
+	// The order's shop and its creator, as the mark names them (00073, Return Stock's shop and user rows). 0 = the mark
+	// has not arrived yet.
+	ShopID uint64
+	UserID uint64
 	// The move into `return`. nil = the mark has not arrived yet: the row counts nowhere.
 	MarkedAt *time.Time
 	// The accept, or the move `return → lost`. nil = still on the way.
-	EndedAt   *time.Time
+	EndedAt *time.Time
+	// The move `return → lost` (00073) — the return that never arrives, Return Stock's cancel. nil = not lost.
+	LostAt *time.Time
+	// The courier's ask at the return door (00073), Return Stock's accepted COD. 0 = none, or not accepted yet.
+	CodAmount float64
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

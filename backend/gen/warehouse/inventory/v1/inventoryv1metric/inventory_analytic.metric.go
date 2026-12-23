@@ -1143,18 +1143,38 @@ const InventoryReturnMetricID = "metrics/inventory/return"
 type InventoryReturnMetricField string
 
 const (
-	InventoryReturnMetric_BackCount    InventoryReturnMetricField = "back_count"
-	InventoryReturnMetric_BackValue    InventoryReturnMetricField = "back_value"
-	InventoryReturnMetric_BrokenCount  InventoryReturnMetricField = "broken_count"
-	InventoryReturnMetric_MissingCount InventoryReturnMetricField = "missing_count"
+	InventoryReturnMetric_CreatedCount             InventoryReturnMetricField = "created_count"
+	InventoryReturnMetric_CreatedValue             InventoryReturnMetricField = "created_value"
+	InventoryReturnMetric_CreatedTransactionCount  InventoryReturnMetricField = "created_transaction_count"
+	InventoryReturnMetric_BackCount                InventoryReturnMetricField = "back_count"
+	InventoryReturnMetric_BackValue                InventoryReturnMetricField = "back_value"
+	InventoryReturnMetric_AcceptedCodAmount        InventoryReturnMetricField = "accepted_cod_amount"
+	InventoryReturnMetric_AcceptedTransactionCount InventoryReturnMetricField = "accepted_transaction_count"
+	InventoryReturnMetric_MissingCount             InventoryReturnMetricField = "missing_count"
+	InventoryReturnMetric_MissingValue             InventoryReturnMetricField = "missing_value"
+	InventoryReturnMetric_BrokenCount              InventoryReturnMetricField = "broken_count"
+	InventoryReturnMetric_BrokenValue              InventoryReturnMetricField = "broken_value"
+	InventoryReturnMetric_CancelCount              InventoryReturnMetricField = "cancel_count"
+	InventoryReturnMetric_CancelValue              InventoryReturnMetricField = "cancel_value"
+	InventoryReturnMetric_CancelTransactionCount   InventoryReturnMetricField = "cancel_transaction_count"
 )
 
 // InventoryReturnMetricFields is every number field, in the proto's order — what the query loads when Select is never called.
 var InventoryReturnMetricFields = []InventoryReturnMetricField{
+	InventoryReturnMetric_CreatedCount,
+	InventoryReturnMetric_CreatedValue,
+	InventoryReturnMetric_CreatedTransactionCount,
 	InventoryReturnMetric_BackCount,
 	InventoryReturnMetric_BackValue,
-	InventoryReturnMetric_BrokenCount,
+	InventoryReturnMetric_AcceptedCodAmount,
+	InventoryReturnMetric_AcceptedTransactionCount,
 	InventoryReturnMetric_MissingCount,
+	InventoryReturnMetric_MissingValue,
+	InventoryReturnMetric_BrokenCount,
+	InventoryReturnMetric_BrokenValue,
+	InventoryReturnMetric_CancelCount,
+	InventoryReturnMetric_CancelValue,
+	InventoryReturnMetric_CancelTransactionCount,
 }
 
 // InventoryReturnMetricQueryIface is the service's part of metrics/inventory/return: a fresh one per request, from
@@ -1170,8 +1190,10 @@ type InventoryReturnMetricQueryIface interface {
 	FilterWarehouse(filter *v1.WarehouseFilter)
 	// FilterProduct narrows the figures by FILTER_TYPE_PRODUCT — a dimension, never the reader's scope.
 	FilterProduct(filter *v1.ProductFilter)
-	// FilterSupplier narrows the figures by FILTER_TYPE_SUPPLIER — a dimension, never the reader's scope.
-	FilterSupplier(filter *v1.SupplierFilter)
+	// FilterShop narrows the figures by FILTER_TYPE_SHOP — a dimension, never the reader's scope.
+	FilterShop(filter *v1.ShopFilter)
+	// FilterUser narrows the figures by FILTER_TYPE_USER — a dimension, never the reader's scope.
+	FilterUser(filter *v1.UserFilter)
 	// GroupBySummary reads the headline: one row, no `key` column.
 	GroupBySummary()
 	// GroupByDaily keys the rows by each period's first day: a `key` date column.
@@ -1184,10 +1206,12 @@ type InventoryReturnMetricQueryIface interface {
 	GroupByYearly()
 	// GroupByProduct keys the rows by GROUP_TYPE_PRODUCT's id: a `key` column.
 	GroupByProduct()
-	// GroupBySupplier keys the rows by GROUP_TYPE_SUPPLIER's id: a `key` column.
-	GroupBySupplier()
 	// GroupByTeam keys the rows by GROUP_TYPE_TEAM's id: a `key` column.
 	GroupByTeam()
+	// GroupByShop keys the rows by GROUP_TYPE_SHOP's id: a `key` column.
+	GroupByShop()
+	// GroupByUser keys the rows by GROUP_TYPE_USER's id: a `key` column.
+	GroupByUser()
 	// GroupByWarehouse keys the rows by GROUP_TYPE_WAREHOUSE's id: a `key` column.
 	GroupByWarehouse()
 	// Select narrows the query to these fields; never called, it loads every field. A search selects the sorted
@@ -1206,33 +1230,73 @@ type InventoryReturnMetricQueryIface interface {
 
 // InventoryReturnMetricRow is one row of the query: each field read from the column named after it.
 type InventoryReturnMetricRow struct {
-	BackCount    int64
-	BackValue    *float64
-	BrokenCount  int64
-	MissingCount int64
+	CreatedCount             int64
+	CreatedValue             *float64
+	CreatedTransactionCount  int64
+	BackCount                int64
+	BackValue                *float64
+	AcceptedCodAmount        float64
+	AcceptedTransactionCount int64
+	MissingCount             int64
+	MissingValue             *float64
+	BrokenCount              int64
+	BrokenValue              *float64
+	CancelCount              int64
+	CancelValue              *float64
+	CancelTransactionCount   int64
 }
 
 // Message copies the row into its message.
 func (r *InventoryReturnMetricRow) Message() *v11.InventoryReturnMetric {
 	return &v11.InventoryReturnMetric{
-		BackCount:    r.BackCount,
-		BackValue:    r.BackValue,
-		BrokenCount:  r.BrokenCount,
-		MissingCount: r.MissingCount,
+		CreatedCount:             r.CreatedCount,
+		CreatedValue:             r.CreatedValue,
+		CreatedTransactionCount:  r.CreatedTransactionCount,
+		BackCount:                r.BackCount,
+		BackValue:                r.BackValue,
+		AcceptedCodAmount:        r.AcceptedCodAmount,
+		AcceptedTransactionCount: r.AcceptedTransactionCount,
+		MissingCount:             r.MissingCount,
+		MissingValue:             r.MissingValue,
+		BrokenCount:              r.BrokenCount,
+		BrokenValue:              r.BrokenValue,
+		CancelCount:              r.CancelCount,
+		CancelValue:              r.CancelValue,
+		CancelTransactionCount:   r.CancelTransactionCount,
 	}
 }
 
 // column is where a column scans into — nil for none.
 func (r *InventoryReturnMetricRow) column(name string) any {
 	switch InventoryReturnMetricField(name) {
+	case InventoryReturnMetric_CreatedCount:
+		return &r.CreatedCount
+	case InventoryReturnMetric_CreatedValue:
+		return &r.CreatedValue
+	case InventoryReturnMetric_CreatedTransactionCount:
+		return &r.CreatedTransactionCount
 	case InventoryReturnMetric_BackCount:
 		return &r.BackCount
 	case InventoryReturnMetric_BackValue:
 		return &r.BackValue
-	case InventoryReturnMetric_BrokenCount:
-		return &r.BrokenCount
+	case InventoryReturnMetric_AcceptedCodAmount:
+		return &r.AcceptedCodAmount
+	case InventoryReturnMetric_AcceptedTransactionCount:
+		return &r.AcceptedTransactionCount
 	case InventoryReturnMetric_MissingCount:
 		return &r.MissingCount
+	case InventoryReturnMetric_MissingValue:
+		return &r.MissingValue
+	case InventoryReturnMetric_BrokenCount:
+		return &r.BrokenCount
+	case InventoryReturnMetric_BrokenValue:
+		return &r.BrokenValue
+	case InventoryReturnMetric_CancelCount:
+		return &r.CancelCount
+	case InventoryReturnMetric_CancelValue:
+		return &r.CancelValue
+	case InventoryReturnMetric_CancelTransactionCount:
+		return &r.CancelTransactionCount
 	default:
 		return nil
 	}
@@ -1246,8 +1310,16 @@ func zeroInventoryReturnMetricRow(fields []InventoryReturnMetricField) func() *I
 
 		for _, field := range fields {
 			switch field {
+			case InventoryReturnMetric_CreatedValue:
+				r.CreatedValue = new(float64)
 			case InventoryReturnMetric_BackValue:
 				r.BackValue = new(float64)
+			case InventoryReturnMetric_MissingValue:
+				r.MissingValue = new(float64)
+			case InventoryReturnMetric_BrokenValue:
+				r.BrokenValue = new(float64)
+			case InventoryReturnMetric_CancelValue:
+				r.CancelValue = new(float64)
 			}
 		}
 
@@ -1257,10 +1329,20 @@ func zeroInventoryReturnMetricRow(fields []InventoryReturnMetricField) func() *I
 
 // inventoryReturnMetricColumns are every field's column — what a read that never calls Select must return.
 var inventoryReturnMetricColumns = []string{
+	"created_count",
+	"created_value",
+	"created_transaction_count",
 	"back_count",
 	"back_value",
-	"broken_count",
+	"accepted_cod_amount",
+	"accepted_transaction_count",
 	"missing_count",
+	"missing_value",
+	"broken_count",
+	"broken_value",
+	"cancel_count",
+	"cancel_value",
+	"cancel_transaction_count",
 }
 
 // InventoryReturnMetricRawSql is the SQL the query runs, its values inlined — for logs and tests.
@@ -1275,10 +1357,20 @@ type inventoryReturnMetricSort struct {
 
 // inventoryReturnMetricSorts are the fields a table may be sorted by (can_sort) — each its order and what a search selects.
 var inventoryReturnMetricSorts = map[string]inventoryReturnMetricSort{
-	"back_count":    {order: san_metric.Sort{Column: "back_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BackCount}},
-	"back_value":    {order: san_metric.Sort{Column: "back_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BackValue}},
-	"broken_count":  {order: san_metric.Sort{Column: "broken_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BrokenCount}},
-	"missing_count": {order: san_metric.Sort{Column: "missing_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_MissingCount}},
+	"created_count":              {order: san_metric.Sort{Column: "created_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CreatedCount}},
+	"created_value":              {order: san_metric.Sort{Column: "created_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CreatedValue}},
+	"created_transaction_count":  {order: san_metric.Sort{Column: "created_transaction_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CreatedTransactionCount}},
+	"back_count":                 {order: san_metric.Sort{Column: "back_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BackCount}},
+	"back_value":                 {order: san_metric.Sort{Column: "back_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BackValue}},
+	"accepted_cod_amount":        {order: san_metric.Sort{Column: "accepted_cod_amount"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_AcceptedCodAmount}},
+	"accepted_transaction_count": {order: san_metric.Sort{Column: "accepted_transaction_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_AcceptedTransactionCount}},
+	"missing_count":              {order: san_metric.Sort{Column: "missing_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_MissingCount}},
+	"missing_value":              {order: san_metric.Sort{Column: "missing_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_MissingValue}},
+	"broken_count":               {order: san_metric.Sort{Column: "broken_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BrokenCount}},
+	"broken_value":               {order: san_metric.Sort{Column: "broken_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_BrokenValue}},
+	"cancel_count":               {order: san_metric.Sort{Column: "cancel_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CancelCount}},
+	"cancel_value":               {order: san_metric.Sort{Column: "cancel_value"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CancelValue}},
+	"cancel_transaction_count":   {order: san_metric.Sort{Column: "cancel_transaction_count"}, selects: []InventoryReturnMetricField{InventoryReturnMetric_CancelTransactionCount}},
 }
 
 // applyInventoryReturnMetricFilters checks a request's filters and hands each to the query. A filter metrics/inventory/return does not
@@ -1294,7 +1386,8 @@ func applyInventoryReturnMetricFilters(query InventoryReturnMetricQueryIface, it
 			v1.FilterType_FILTER_TYPE_TEAM,
 			v1.FilterType_FILTER_TYPE_WAREHOUSE,
 			v1.FilterType_FILTER_TYPE_PRODUCT,
-			v1.FilterType_FILTER_TYPE_SUPPLIER:
+			v1.FilterType_FILTER_TYPE_SHOP,
+			v1.FilterType_FILTER_TYPE_USER:
 		case v1.FilterType_FILTER_TYPE_UNSPECIFIED:
 			return san_metric.FilterEmpty()
 		default:
@@ -1321,8 +1414,10 @@ func applyInventoryReturnMetricFilters(query InventoryReturnMetricQueryIface, it
 			query.FilterWarehouse(item.GetWarehouseFilter())
 		case v1.FilterType_FILTER_TYPE_PRODUCT:
 			query.FilterProduct(item.GetProductFilter())
-		case v1.FilterType_FILTER_TYPE_SUPPLIER:
-			query.FilterSupplier(item.GetSupplierFilter())
+		case v1.FilterType_FILTER_TYPE_SHOP:
+			query.FilterShop(item.GetShopFilter())
+		case v1.FilterType_FILTER_TYPE_USER:
+			query.FilterUser(item.GetUserFilter())
 		}
 	}
 
@@ -1365,12 +1460,16 @@ func applyInventoryReturnMetricGroup(query InventoryReturnMetricQueryIface, grou
 		query.GroupByProduct()
 
 		return san_metric.KeyID, nil
-	case v1.GroupType_GROUP_TYPE_SUPPLIER:
-		query.GroupBySupplier()
-
-		return san_metric.KeyID, nil
 	case v1.GroupType_GROUP_TYPE_TEAM:
 		query.GroupByTeam()
+
+		return san_metric.KeyID, nil
+	case v1.GroupType_GROUP_TYPE_SHOP:
+		query.GroupByShop()
+
+		return san_metric.KeyID, nil
+	case v1.GroupType_GROUP_TYPE_USER:
+		query.GroupByUser()
 
 		return san_metric.KeyID, nil
 	case v1.GroupType_GROUP_TYPE_WAREHOUSE:
@@ -1390,8 +1489,9 @@ var inventoryReturnMetricGroups = map[v1.GroupType]bool{
 	v1.GroupType_GROUP_TYPE_MONTHLY:   true,
 	v1.GroupType_GROUP_TYPE_YEARLY:    true,
 	v1.GroupType_GROUP_TYPE_PRODUCT:   true,
-	v1.GroupType_GROUP_TYPE_SUPPLIER:  true,
 	v1.GroupType_GROUP_TYPE_TEAM:      true,
+	v1.GroupType_GROUP_TYPE_SHOP:      true,
+	v1.GroupType_GROUP_TYPE_USER:      true,
 	v1.GroupType_GROUP_TYPE_WAREHOUSE: true,
 }
 

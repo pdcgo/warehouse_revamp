@@ -23,11 +23,12 @@ import (
 //
 // Read from the reports every stock change writes in its own transaction (inventory_ledgers.StockTransaction):
 // `inventory_stock_daily_changes` (each day's net change per key and change type) and `inventory_door_daily_reports`
-// (a restock's or a return's broken / missing; a restock's created, cancel and COD) — and Restock's transactions from
-// `inventory_metric_transactions`. Lost stock's filters and groups; the reader is Lost stock's
-// (`warehouse_id = T OR team_id = T`, root every team's) — plus, for a WAREHOUSE, Restock's, Transfer's and Returned
-// stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
-// (a-warehouse-sees-ready-value-but-a-shelf-only-units) nor Restock's courier COD (the-warehouse-sees-the-cod-it-paid).
+// (a restock's broken / missing, created, cancel and COD) — and Restock's transactions from
+// `inventory_metric_transactions`; Return Stock its own report, `inventory_return_reports` (inventory_metric_return.go).
+// Lost stock's filters and groups (Return Stock: shop and user for supplier); the reader is Lost stock's
+// (`warehouse_id = T OR team_id = T`, root every team's) — plus, for a WAREHOUSE, Restock's, Transfer's and Return
+// Stock's value fields left unset (a-warehouse-sees-no-seller-money), never Ready stock's
+// (a-warehouse-sees-ready-value-but-a-shelf-only-units) nor the courier COD (the-warehouse-sees-the-cod-it-paid).
 //
 // Movements (Restock, Returned stock, Transfer's sent and received, Ready stock's change) are the window's sum.
 // Positions (Ready stock's on hand, Transfer's in transit) are read at an EDGE: a period's last day cut by the window
@@ -66,9 +67,10 @@ var (
 	restockMetric = newStockMetric(&inventoryv1.InventoryRestockMetric{},
 		"ordered_value", "accepted_value", "missing_value", "broken_value", "cancel_value")
 	transferMetric = newStockMetric(&inventoryv1.InventoryTransferMetric{}, "sent_value", "received_value", "in_transit_value")
-	returnMetric   = newStockMetric(&inventoryv1.InventoryReturnMetric{}, "back_value")
-	readyMetric    = newStockMetric(&inventoryv1.InventoryReadyMetric{})
-	ongoingMetric  = newStockMetric(&inventoryv1.InventoryOngoingMetric{}, "ongoing_amount")
+	returnMetric   = newStockMetric(&inventoryv1.InventoryReturnMetric{},
+		"created_value", "back_value", "missing_value", "broken_value", "cancel_value")
+	readyMetric   = newStockMetric(&inventoryv1.InventoryReadyMetric{})
+	ongoingMetric = newStockMetric(&inventoryv1.InventoryOngoingMetric{}, "ongoing_amount")
 )
 
 // fields are the metric's number fields, in the proto's order — every column its read returns.
@@ -105,9 +107,11 @@ func (m *stockMetric) shows(reader stockReader, field protoreflect.Name) bool {
 	return !(reader.warehouse && m.hidden[field])
 }
 
-// keyColumns names a row's four dimensions in one source table.
+// keyColumns names a row's dimensions in one source table — shop and user only where the source has them (Return
+// Stock's report); the generated request check never hands another metric a shop or user filter.
 type keyColumns struct {
 	warehouse, team, product, supplier string
+	shop, user                         string
 }
 
 // reportColumns is the two report tables' (and batches') own columns under an alias.
@@ -139,11 +143,22 @@ func scopeSQL(c keyColumns, reader stockReader, filters lostFilters) (string, []
 		{c.warehouse, filters.warehouseID},
 		{c.product, filters.productID},
 		{c.supplier, filters.supplierID},
+		{c.shop, filters.shopID},
+		{c.user, filters.userID},
 	} {
-		if f.id != 0 {
-			conds = append(conds, f.col+" = ?")
-			args = append(args, f.id)
+		if f.id == 0 {
+			continue
 		}
+
+		if f.col == "" {
+			// A filter the source has no column for: the metric does not offer it, so the generated check refused it
+			// before the read — never ignored if it ever arrives.
+			conds = append(conds, "FALSE")
+			continue
+		}
+
+		conds = append(conds, f.col+" = ?")
+		args = append(args, f.id)
 	}
 
 	return strings.Join(conds, " AND "), args

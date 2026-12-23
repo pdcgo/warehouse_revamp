@@ -36,6 +36,8 @@ var ledgerTables = []string{
 	"inventory_stock_daily_changes",
 	"inventory_door_daily_reports",
 	"inventory_metric_transactions",
+	// Return Stock's report (00073): a raced return accept writes it, and root reads every row.
+	"inventory_return_reports",
 	"inventory_lost_daily_reports",
 	"found_requests",
 	"problem_claimed_transactions",

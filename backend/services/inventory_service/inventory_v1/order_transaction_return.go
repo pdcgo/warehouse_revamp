@@ -138,16 +138,24 @@ func (s *Service) OrderTransactionReturn(
 		}
 
 		if len(problems) > 0 {
+			// The product each line comes back as — a borrowed line's own mapped product: the door's rows sit under it
+			// on Return Stock, as the sound units do.
+			backAs := map[uint64]uint64{}
+			for _, line := range r.Lines {
+				backAs[line.ProductID] = line.ReturnProductID
+			}
+
 			rows := make([]models.OrderReturnProblemItem, 0, len(problems))
 			for _, p := range problems {
 				rows = append(rows, models.OrderReturnProblemItem{
-					TransactionID: t.ID,
-					ProductID:     p.ProductID,
-					ProblemType:   p.Type,
-					Note:          notes[p.ProductID],
-					Count:         p.Count,
-					PriceUnit:     p.Total / float64(p.Count),
-					Total:         p.Total,
+					TransactionID:   t.ID,
+					ProductID:       p.ProductID,
+					ReturnProductID: backAs[p.ProductID],
+					ProblemType:     p.Type,
+					Note:            notes[p.ProductID],
+					Count:           p.Count,
+					PriceUnit:       p.Total / float64(p.Count),
+					Total:           p.Total,
 				})
 			}
 
@@ -162,6 +170,13 @@ func (s *Service) OrderTransactionReturn(
 		linkErr := linkWarehouseProductIDs(tx, warehouseID, r.TeamID, linked)
 		if linkErr != nil {
 			return linkErr
+		}
+
+		// Return Stock's accept (return-stock-is-the-owners-fourteen-fields): the sound units, the door and the
+		// accepted mark, on the stock transaction's day, under this warehouse — under the take's lock, held above.
+		foldErr := foldReturnAccept(tx, takeID, t.ID, warehouseID, r.TeamID, inventory_ledgers.TxNow(tx))
+		if foldErr != nil {
+			return foldErr
 		}
 
 		returned = t.ID

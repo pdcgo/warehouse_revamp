@@ -695,3 +695,35 @@ are the ones every earlier write of the restock committed.
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_RestockMetric|TestRace_StockReport' -v ./backend/services/inventory_service/inventory_v1/
 ```
+
+## Return Stock — the take's lock (2026-12-23)
+
+[return-stock-is-the-owners-fourteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#return-stock-is-the-owners-fourteen-fields)
+(backlog #522): a return's rows of `inventory_return_reports` (`00073`) are written by FOUR writers — the accept's stock
+transaction and three listeners of selling's events, which arrive in any order, at the same instant, and twice. **Every
+one of them holds the TAKE's row lock (`inventory_transactions` by the order's take) while it writes a return's rows**:
+
+| Writer | Locks, in order |
+| --- | --- |
+| `OrderTransactionReturn` (the accept) | as before (**the take `FOR UPDATE`** first) → the return's ledgers → its door rows → **the accept's report rows** (a read of the order's row for its shop and creator, then one upsert) → the claim |
+| `OrderStatusChanged` into `return` (the mark) | **the order's row** (`inventory_ongoing_returns`, one `INSERT … ON CONFLICT … WHERE marked_at IS NULL … RETURNING`) → *(when it changed the row)* **the take `FOR UPDATE`** → the created rows (one upsert) → a lost end's cancel / a COD that came first → the take's earlier rows named (one `UPDATE … WHERE take_transaction_id`) |
+| `OrderStatusChanged` `return → lost` | the order's row → *(when it changed the row and the mark is known)* the take `FOR UPDATE` → the cancel rows |
+| `OrderReturnAccepted` | the order's row → *(when it changed the row, the mark is known and there is an ask)* the take `FOR UPDATE` → the COD over the accept's rows |
+
+**No cycle.** The accept locks the take and never the order's row (it only READS it, for the shop and creator); a listener
+locks the order's row, then the take. A listener and the accept therefore meet only on the take, which each takes
+before any report row — so whichever commits second sees the first's rows: the mark names the accept's rows, the accept
+reads the mark's shop and creator, and no fact is written twice or lost. Two listeners of one order meet on the order's
+row first (as #517's), and the second folds only what its own statement changed — a redelivery changes nothing and
+folds nothing.
+
+| Claim | Proof |
+| --- | --- |
+| The accept and the mark, each order forced: the second WAITS on the take, then names / reads the first's | `TestInterleave_ReturnStock_TheMarkAndTheAcceptMeetOnTheTake` — accept first and mark first, `⏸ blocked, released on the other commit → ok` |
+| The accept, the mark twice, then its event twice — and the accept alone, then its event and the mark twice at once: every fact once, every row named | `TestRace_ReturnStock_EveryWriterAtOnce` — ×20 rounds, 0 failures |
+| #517's guarantees hold with the folds added | `TestRace_OngoingReturn_*`, `TestInterleave_OngoingReturn_*` (green) |
+| The accept's once-only claim is unchanged | `TestRace_OrderTransactionReturn_OnceForEightCallers`, `TestInterleave_OrderTransactionReturn_SecondWaitsOnTheTake` (green) |
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_ReturnStock|TestInterleave_ReturnStock|TestRace_OngoingReturn|TestInterleave_OngoingReturn|TestRace_OrderTransactionReturn|TestInterleave_OrderTransactionReturn' -v ./backend/services/inventory_service/inventory_v1/
+```

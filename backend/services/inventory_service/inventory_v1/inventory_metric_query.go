@@ -18,9 +18,10 @@ import (
 // its reader rule, its filters, its group, its key-0 rule and its SQL. Everything else — the request checks, the sort,
 // the page, the zero-fill and the answer — is generated (the-answer-side-is-generated-too, the-sort-is-generated-whole).
 //
-// Lost stock reads `inventory_lost_daily_reports` (lost_metric_shared.go); Restock, Transfer, Returned stock and Ready
-// stock read the stock reports, each its own SQL (inventory_metric_restock.go, _transfer.go, _return.go, _ready.go);
-// Ongoing stock reads the restocks, transfers and returns on the way (inventory_metric_ongoing.go).
+// Lost stock reads `inventory_lost_daily_reports` (lost_metric_shared.go); Restock, Transfer and Ready stock read the
+// stock reports, each its own SQL (inventory_metric_restock.go, _transfer.go, _ready.go); Return Stock its own report,
+// one row per return and key (inventory_metric_return.go); Ongoing stock reads the restocks, transfers and returns on
+// the way (inventory_metric_ongoing.go).
 
 // inventoryMetricQueries makes the queries of one request. Nothing is looked up before the read: the reader is the
 // team and the caller's role, both in the request.
@@ -116,6 +117,16 @@ func (q *inventoryQuery) FilterSupplier(filter *analytic_basev1.SupplierFilter) 
 	q.filters.supplierID = filter.GetSupplierId()
 }
 
+// FilterShop — Return Stock's only (return-stock-is-the-owners-fourteen-fields): the order's shop.
+func (q *inventoryQuery) FilterShop(filter *analytic_basev1.ShopFilter) {
+	q.filters.shopID = filter.GetShopId()
+}
+
+// FilterUser — Return Stock's only: the order's creator (a-metrics-user-is-the-orders-creator).
+func (q *inventoryQuery) FilterUser(filter *analytic_basev1.UserFilter) {
+	q.filters.userID = filter.GetUserId()
+}
+
 func (q *inventoryQuery) GroupBySummary() {
 	q.group = analytic_basev1.GroupType_GROUP_TYPE_SUMMARY
 }
@@ -146,6 +157,14 @@ func (q *inventoryQuery) GroupBySupplier() {
 
 func (q *inventoryQuery) GroupByTeam() {
 	q.group = analytic_basev1.GroupType_GROUP_TYPE_TEAM
+}
+
+func (q *inventoryQuery) GroupByShop() {
+	q.group = analytic_basev1.GroupType_GROUP_TYPE_SHOP
+}
+
+func (q *inventoryQuery) GroupByUser() {
+	q.group = analytic_basev1.GroupType_GROUP_TYPE_USER
 }
 
 func (q *inventoryQuery) GroupByWarehouse() {

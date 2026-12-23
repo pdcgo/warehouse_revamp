@@ -2803,6 +2803,80 @@ erDiagram
   way. `restock_metric_refold_migration_test.go` proves a book with no edit re-folds to exactly what its writes folded.
 - **Down** drops the table and the new columns and brings lost back empty; the re-folded rows stay.
 
+### Return Stock's fourteen fields — the return's own report (`00073`)
+
+Built 2026-12-23, backlog #522 —
+[return-stock-is-the-owners-fourteen-fields](business/analytic/rpc_provide_decision.md#return-stock-is-the-owners-fourteen-fields).
+Analytic's Return Stock becomes the owner's fourteen fields: created · accepted (with the COD) · missing · broken ·
+cancel, each count with its amount, and the created / accepted / cancel transactions — by team, shop, user (the order's
+creator), product, warehouse and time; no supplier (his B). The shop, the creator, the lost move and the courier's ask
+are selling's: inventory learns them from selling's events into its OWN return-on-the-way row (`00071`), never from
+selling's tables. Return Stock no longer reads the `return` rows of `inventory_stock_daily_changes` or
+`inventory_door_daily_reports` — it reads one report of its own.
+
+```mermaid
+erDiagram
+    inventory_ongoing_returns {
+        bigint      order_id            PK
+        bigint      shop_id             "NEW - the order's shop, named by the move into return (OrderStatusChanged 9)"
+        bigint      user_id             "NEW - the order's creator, named by the move into return (OrderStatusChanged 10)"
+        timestamptz lost_at             "NEW - the move return to lost, Return Stock's cancel - ended_at keeps either end"
+        double      cod_amount          "NEW - the courier's ask at the return door (OrderReturnAccepted 7)"
+    }
+    order_return_problem_items {
+        bigint      return_product_id   "NEW - the product the units come back as, a borrowed line's own mapped one - CHECK above 0"
+    }
+    inventory_return_reports {
+        date        day                 PK "the fact's Jakarta day"
+        bigint      take_transaction_id PK "the return - the order's take, one per order"
+        bigint      warehouse_id        PK "the return warehouse - created and cancel - or the accepting one - the door"
+        bigint      product_id          PK "the product taken - created and cancel - or come back as - the door"
+        bigint      team_id             "the ordering team"
+        bigint      shop_id             "the order's shop - 0 until the mark arrives"
+        bigint      user_id             "the order's creator - 0 until the mark arrives"
+        bigint      created_count       "the mark day - the take's units netted per batch"
+        double      created_value       "at the batch price the order took"
+        bigint      accepted_count      "the accept day - the sound units minted back"
+        double      accepted_value      "at their batches' price - a borrowed line's markup paid"
+        double      cod_amount          "the courier's ask, spread over the accept's products by their units"
+        bigint      missing_count       "the accept day - the door's rows"
+        double      missing_value
+        bigint      broken_count        "the accept day - the door's rows"
+        double      broken_value
+        bigint      cancel_count        "the day it is marked lost - the take's units again"
+        double      cancel_value
+        bigint      created             "1 on the rows the return was created on - CHECK 0 or more"
+        bigint      accepted            "1 on the rows it was accepted on"
+        bigint      cancelled           "1 on the rows it was cancelled on"
+        timestamptz last_updated
+    }
+    inventory_ongoing_returns ||--o{ inventory_return_reports : "the mark, the lost end and the COD fold into"
+    inventory_transactions ||--o{ inventory_return_reports : "the take - every writer holds its row lock"
+    order_return_problem_items }o--o{ inventory_return_reports : "the accept's missing and broken"
+```
+
+- **Who writes the report** (`inventory_v1/return_metric_fold.go`), each in ONE transaction and under the TAKE's row
+  lock, so the four never lose or double a fact whatever order they meet in: the accept (`OrderTransactionReturn`, in its
+  stock transaction — accepted, missing, broken and the accepted mark, the shop and creator off the order's row when the
+  mark has arrived); the mark (`OrderStatusChanged` into `return` — created and its mark; a lost end or a COD that
+  arrived first; and it names the accept's earlier rows with the shop and creator); the lost end (`return → lost` —
+  cancel and its mark); the accept end (`OrderReturnAccepted` — the COD over the accept's rows). A redelivery changes no
+  order row, so it folds nothing (`return_metric_race_test.go`, Race and Interleave).
+- **Ongoing Stock is unchanged**: `ended_at` still ends a return on the way at either end; `lost_at` only tells which.
+- **How the metric counts a transaction**: the DISTINCT takes with the mark in the row asked — a return counts once in
+  each row it touches (by day, team, shop, user or warehouse the rows add up to the headline; by product a return of two
+  products counts in both).
+- **Indexes**: the primary key leads with the day; `(team_id, day)` and `(warehouse_id, day)` for a reader's window, as
+  the door report's; `(take_transaction_id)` for a return's own rows (the COD, the late mark's naming). The order's row
+  gains `(take_transaction_id) WHERE take_transaction_id > 0` — the accept knows only the take.
+- **The re-fold** (revamp is undeployed): the Up reads every end recorded before it as LOST when its take was never
+  accepted, deletes the report and rebuilds it from the returns on the way, the takes' `batch_logs`, the accepts
+  (`order_return_checks` → the return transaction's own day, rows and door rows) and the COD.
+  `return_metric_refold_migration_test.go` proves a book of four returns (events in every order) re-folds to exactly what
+  its writes folded. Returns marked before `00071` have no row, so no created or cancel (no backfill). Door rows written
+  before `00073` carry their own product as `return_product_id`.
+- **Down** drops the report, the new columns and the index; the re-filled `lost_at` goes with its column.
+
 ---
 
 ## region_service

@@ -6,17 +6,20 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
+	"gorm.io/gorm"
 
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_perf"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
-// A MOVE INTO `return` NAMES THE TAKE AND THE RETURN WAREHOUSE (analytic-gains-an-assets-category — inventory keeps its
-// own row of each return on the way, and reads no selling table): OrderStatusChanged's fields 7–8 carry the order's take
-// (orders.transaction_id) and the selling team's configured return warehouse at the move — set ONLY on a move into
-// `return`, 0 on every other.
+// A MOVE INTO `return` NAMES THE TAKE, THE RETURN WAREHOUSE, THE SHOP AND THE CREATOR (analytic-gains-an-assets-category,
+// return-stock-is-the-owners-fourteen-fields — inventory keeps its own row of each return on the way, and reads no
+// selling table): OrderStatusChanged's fields 7–10 carry the order's take (orders.transaction_id), the selling team's
+// configured return warehouse at the move, the order's shop and its creator — set ONLY on a move into `return`, 0 on
+// every other.
 
 // returnMoves is the OrderStatusChanged events recorded since `from`, by order.
 func returnMoves(t *testing.T, rec *moveRecorder, from int) map[uint64]*eventsv1.OrderStatusChanged {
@@ -103,10 +106,26 @@ func TestOrderStatusChange_AMoveIntoReturnNamesTheTakeAndTheReturnWarehouse(t *t
 	// Each its own take, so a take named from the wrong order shows.
 	takes := map[uint64]uint64{}
 
+	// The second order on a shop of team 2 whose id is no team's, so a shop named from anything but the order's own
+	// row shows (a serial shop id can equal its team's).
+	otherShop := selling_service_models.Shop{ID: 9_522_202, TeamID: 2, Name: "Shop", ShopCode: "S9", Marketplace: "shopee"}
+
+	err = db.Create(&otherShop).Error
+	if err != nil {
+		t.Fatalf("team 2's second shop: %v", err)
+	}
+
+	err = db.Exec(`UPDATE orders SET shop_id = ? WHERE id = ?`, otherShop.ID, orders[1]).Error
+	if err != nil {
+		t.Fatalf("move order %d to the second shop: %v", orders[1], err)
+	}
+
 	for i, id := range orders {
 		takes[id] = 70_100 + uint64(i)
 
-		err = db.Exec(`UPDATE orders SET transaction_id = ? WHERE id = ?`, takes[id], id).Error
+		// And each its own creator, so a creator named from the wrong order shows too.
+		err = db.Exec(`UPDATE orders SET transaction_id = ?, created_by_user_id = ? WHERE id = ?`, takes[id],
+			80_100+uint64(i), id).Error
 		if err != nil {
 			t.Fatalf("order %d's take: %v", id, err)
 		}
@@ -172,7 +191,31 @@ func TestOrderStatusChange_AMoveIntoReturnNamesTheTakeAndTheReturnWarehouse(t *t
 			t.Fatalf("order %d's event names return warehouse %d, want team %d's %d", id, change.GetReturnWarehouseId(),
 				teams[id], returnWarehouse[teams[id]])
 		}
+
+		// Return Stock's shop and user rows (return-stock-is-the-owners-fourteen-fields): the order's own shop and creator.
+		shop, creator := shopAndCreatorOf(t, db, id)
+		if creator == 0 || change.GetShopId() != shop || change.GetCreatedByUserId() != creator {
+			t.Fatalf("order %d's event names shop %d, creator %d — want its own shop %d and creator %d", id,
+				change.GetShopId(), change.GetCreatedByUserId(), shop, creator)
+		}
 	}
+}
+
+// shopAndCreatorOf is the order's shop and the person who created it, off its row.
+func shopAndCreatorOf(t *testing.T, db *gorm.DB, orderID uint64) (uint64, uint64) {
+	t.Helper()
+
+	var row struct {
+		ShopID          uint64
+		CreatedByUserID uint64
+	}
+
+	err := db.Raw(`SELECT shop_id, created_by_user_id FROM orders WHERE id = ?`, orderID).Scan(&row).Error
+	if err != nil {
+		t.Fatalf("order %d's shop and creator: %v", orderID, err)
+	}
+
+	return row.ShopID, row.CreatedByUserID
 }
 
 // A MOVE OUT OF `return` NAMES NEITHER: `return → lost` (the parcel never came back) is the end of the return on the way,
@@ -246,6 +289,16 @@ func TestOrderStatusChange_AMoveIntoReturnNamesZeroForWhatIsMissing(t *testing.T
 	if marked == nil || marked.GetToStatus() != "return" {
 		t.Fatalf("the mark = %+v, want a move into return published", marked)
 	}
+
+	// Nothing to name of the take or the return warehouse; the order's shop and creator are always known.
+	shop, creator := shopAndCreatorOf(t, db, id)
+	if marked.GetShopId() != shop || marked.GetCreatedByUserId() != creator {
+		t.Fatalf("the mark names shop %d, creator %d — want the order's %d, %d", marked.GetShopId(),
+			marked.GetCreatedByUserId(), shop, creator)
+	}
+
+	marked = proto.Clone(marked).(*eventsv1.OrderStatusChanged)
+	marked.ShopId, marked.CreatedByUserId = 0, 0
 
 	sameBytes(t, "a mark with nothing to name", marked)
 }

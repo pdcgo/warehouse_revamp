@@ -634,21 +634,48 @@ func (x *InventoryTransferMetricByDay) GetItems() map[string]*InventoryTransferM
 	return nil
 }
 
-// RETURNED STOCK — an order's return accepted at the return warehouse, on the accept's Jakarta day: the sound units back
-// on the shelf and the door's broken (thrown away) and missing. The seller is the ordering team — a borrowed line comes
-// back as its own mapped product (a-returned-borrowed-unit-is-relabelled-at-the-accept).
+// RETURN STOCK — `metrics/inventory/return`, Analitik's Return Stock (Stok retur), the owner's fourteen fields in his
+// order (return-stock-is-the-owners-fourteen-fields): CREATED the day the order is marked `return` (never lowered later),
+// ACCEPTED / MISSING / BROKEN the day the return warehouse accepts the parcel, the courier's COD at that door, CANCEL a
+// return that never arrives (`return → lost`, a-return-that-never-arrives-goes-lost) on the day it is marked. The
+// amounts are the units at the batch price the order took (the markup paid on a borrowed line at the door). Under the
+// ordering team, the order's shop and its creator (a-metrics-user-is-the-orders-creator); created and cancel under the
+// return warehouse, the door's figures under the accepting one. A warehouse reads the counts, the transactions and the
+// COD it paid, never an amount.
 type InventoryReturnMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Units back on the shelf.
+	// CREATED count — the units the order took, on the day it is marked `return`. Never lowered later.
+	CreatedCount int64 `protobuf:"varint,5,opt,name=created_count,json=createdCount,proto3" json:"created_count,omitempty"`
+	// CREATED amount — those units at the batch price the order took, rupiah. Unset for a warehouse.
+	CreatedValue *float64 `protobuf:"fixed64,6,opt,name=created_value,json=createdValue,proto3,oneof" json:"created_value,omitempty"`
+	// CREATED transaction — returns marked: +1 on the mark day.
+	CreatedTransactionCount int64 `protobuf:"varint,7,opt,name=created_transaction_count,json=createdTransactionCount,proto3" json:"created_transaction_count,omitempty"`
+	// ACCEPTED count — the sound units back on the shelf, on the accept day.
 	BackCount int64 `protobuf:"varint,1,opt,name=back_count,json=backCount,proto3" json:"back_count,omitempty"`
-	// Those units at the price the order took them at (the markup paid on a borrowed line), rupiah. Unset for a warehouse.
+	// ACCEPTED amount — those units at the price the order took them at (the markup paid on a borrowed line), rupiah.
+	// Unset for a warehouse.
 	BackValue *float64 `protobuf:"fixed64,2,opt,name=back_value,json=backValue,proto3,oneof" json:"back_value,omitempty"`
-	// Units broken at the door, thrown away.
+	// ACCEPTED COD amount — the courier's ask at the return door (a-return-may-carry-the-couriers-ask), rupiah, on the
+	// accept day. A warehouse reads it (the-warehouse-sees-the-cod-it-paid).
+	AcceptedCodAmount float64 `protobuf:"fixed64,8,opt,name=accepted_cod_amount,json=acceptedCodAmount,proto3" json:"accepted_cod_amount,omitempty"`
+	// ACCEPTED transaction — returns accepted: +1 on the accept day.
+	AcceptedTransactionCount int64 `protobuf:"varint,9,opt,name=accepted_transaction_count,json=acceptedTransactionCount,proto3" json:"accepted_transaction_count,omitempty"`
+	// MISSING count — units that never came back, found at the door on the accept day.
+	MissingCount int64 `protobuf:"varint,4,opt,name=missing_count,json=missingCount,proto3" json:"missing_count,omitempty"`
+	// MISSING amount — those units at the price the order took, rupiah. Unset for a warehouse.
+	MissingValue *float64 `protobuf:"fixed64,10,opt,name=missing_value,json=missingValue,proto3,oneof" json:"missing_value,omitempty"`
+	// BROKEN count — units broken at the door, thrown away, on the accept day.
 	BrokenCount int64 `protobuf:"varint,3,opt,name=broken_count,json=brokenCount,proto3" json:"broken_count,omitempty"`
-	// Units that never came back.
-	MissingCount  int64 `protobuf:"varint,4,opt,name=missing_count,json=missingCount,proto3" json:"missing_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// BROKEN amount — those units at the price the order took, rupiah. Unset for a warehouse.
+	BrokenValue *float64 `protobuf:"fixed64,11,opt,name=broken_value,json=brokenValue,proto3,oneof" json:"broken_value,omitempty"`
+	// CANCEL count — the units of returns that never arrived (`return → lost`), on the day it is marked.
+	CancelCount int64 `protobuf:"varint,12,opt,name=cancel_count,json=cancelCount,proto3" json:"cancel_count,omitempty"`
+	// CANCEL amount — those units at the batch price the order took, rupiah. Unset for a warehouse.
+	CancelValue *float64 `protobuf:"fixed64,13,opt,name=cancel_value,json=cancelValue,proto3,oneof" json:"cancel_value,omitempty"`
+	// CANCEL transaction — returns marked lost: +1 on that day.
+	CancelTransactionCount int64 `protobuf:"varint,14,opt,name=cancel_transaction_count,json=cancelTransactionCount,proto3" json:"cancel_transaction_count,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *InventoryReturnMetric) Reset() {
@@ -681,6 +708,27 @@ func (*InventoryReturnMetric) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_inventory_analytic_proto_rawDescGZIP(), []int{9}
 }
 
+func (x *InventoryReturnMetric) GetCreatedCount() int64 {
+	if x != nil {
+		return x.CreatedCount
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetCreatedValue() float64 {
+	if x != nil && x.CreatedValue != nil {
+		return *x.CreatedValue
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetCreatedTransactionCount() int64 {
+	if x != nil {
+		return x.CreatedTransactionCount
+	}
+	return 0
+}
+
 func (x *InventoryReturnMetric) GetBackCount() int64 {
 	if x != nil {
 		return x.BackCount
@@ -695,9 +743,16 @@ func (x *InventoryReturnMetric) GetBackValue() float64 {
 	return 0
 }
 
-func (x *InventoryReturnMetric) GetBrokenCount() int64 {
+func (x *InventoryReturnMetric) GetAcceptedCodAmount() float64 {
 	if x != nil {
-		return x.BrokenCount
+		return x.AcceptedCodAmount
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetAcceptedTransactionCount() int64 {
+	if x != nil {
+		return x.AcceptedTransactionCount
 	}
 	return 0
 }
@@ -709,7 +764,49 @@ func (x *InventoryReturnMetric) GetMissingCount() int64 {
 	return 0
 }
 
-// Keyed by product, supplier (0 = a batch naming none), seller team or warehouse id.
+func (x *InventoryReturnMetric) GetMissingValue() float64 {
+	if x != nil && x.MissingValue != nil {
+		return *x.MissingValue
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetBrokenCount() int64 {
+	if x != nil {
+		return x.BrokenCount
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetBrokenValue() float64 {
+	if x != nil && x.BrokenValue != nil {
+		return *x.BrokenValue
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetCancelCount() int64 {
+	if x != nil {
+		return x.CancelCount
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetCancelValue() float64 {
+	if x != nil && x.CancelValue != nil {
+		return *x.CancelValue
+	}
+	return 0
+}
+
+func (x *InventoryReturnMetric) GetCancelTransactionCount() int64 {
+	if x != nil {
+		return x.CancelTransactionCount
+	}
+	return 0
+}
+
+// Keyed by product, shop, user (the order's creator), seller team or warehouse id.
 type InventoryReturnMetricByID struct {
 	state         protoimpl.MessageState            `protogen:"open.v1"`
 	Items         map[uint64]*InventoryReturnMetric `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -1848,20 +1945,47 @@ const file_warehouse_inventory_v1_inventory_analytic_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12E\n" +
-	"\x05value\x18\x02 \x01(\v2/.warehouse.inventory.v1.InventoryTransferMetricR\x05value:\x028\x01\"\x96\x02\n" +
-	"\x15InventoryReturnMetric\x12)\n" +
+	"\x05value\x18\x02 \x01(\v2/.warehouse.inventory.v1.InventoryTransferMetricR\x05value:\x028\x01\"\xa6\a\n" +
+	"\x15InventoryReturnMetric\x12/\n" +
+	"\rcreated_count\x18\x05 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\fcreatedCount\x124\n" +
+	"\rcreated_value\x18\x06 \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x00R\fcreatedValue\x88\x01\x01\x12F\n" +
+	"\x19created_transaction_count\x18\a \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x17createdTransactionCount\x12)\n" +
 	"\n" +
 	"back_count\x18\x01 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\tbackCount\x12.\n" +
 	"\n" +
 	"back_value\x18\x02 \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x00R\tbackValue\x88\x01\x01\x12-\n" +
-	"\fbroken_count\x18\x03 \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vbrokenCount\x12/\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x01R\tbackValue\x88\x01\x01\x12:\n" +
+	"\x13accepted_cod_amount\x18\b \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x11acceptedCodAmount\x12H\n" +
+	"\x1aaccepted_transaction_count\x18\t \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x18acceptedTransactionCount\x12/\n" +
 	"\rmissing_count\x18\x04 \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\fmissingCount:3\x9a\xb5\x18/\n" +
-	"\x05\x01\x04\a\x03\x06\x12\x01\x01\x1a\t\x01\x02\x03\x04\x05\x06\b\t\v\"\x18metrics/inventory/returnB\r\n" +
-	"\v_back_value\"\xd8\x01\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\fmissingCount\x124\n" +
+	"\rmissing_value\x18\n" +
+	" \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x02R\fmissingValue\x88\x01\x01\x12-\n" +
+	"\fbroken_count\x18\x03 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vbrokenCount\x122\n" +
+	"\fbroken_value\x18\v \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x03R\vbrokenValue\x88\x01\x01\x12-\n" +
+	"\fcancel_count\x18\f \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vcancelCount\x122\n" +
+	"\fcancel_value\x18\r \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03H\x04R\vcancelValue\x88\x01\x01\x12D\n" +
+	"\x18cancel_transaction_count\x18\x0e \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x16cancelTransactionCount:5\x9a\xb5\x181\n" +
+	"\x06\x01\x04\a\x03\x05\b\x12\x01\x01\x1a\n" +
+	"\x01\x02\x03\x04\x05\x06\t\a\n" +
+	"\v\"\x18metrics/inventory/returnB\x10\n" +
+	"\x0e_created_valueB\r\n" +
+	"\v_back_valueB\x10\n" +
+	"\x0e_missing_valueB\x0f\n" +
+	"\r_broken_valueB\x0f\n" +
+	"\r_cancel_value\"\xd8\x01\n" +
 	"\x19InventoryReturnMetricByID\x12R\n" +
 	"\x05items\x18\x01 \x03(\v2<.warehouse.inventory.v1.InventoryReturnMetricByID.ItemsEntryR\x05items\x1ag\n" +
 	"\n" +

@@ -14,38 +14,58 @@ import (
 // returned parcel counts as Ongoing Stock from the order's `return` mark until the return warehouse accepts it, or the
 // parcel is marked lost. Inventory does not own orders and reads no selling table
 // (a-composite-metric-reads-another-services-metric-through-rpc): it keeps its own row per order,
-// `inventory_ongoing_returns` (00071), from two of selling's events, each through its own push subscription —
+// `inventory_ongoing_returns` (00071, widened by 00073), from two of selling's events, each through its own push
+// subscription —
 //
-//   - OrderStatusChanged into `return` → the MARK: team, the return warehouse, the order's take, marked_at;
-//   - OrderStatusChanged `return → lost` → the END (the parcel never came back);
-//   - OrderReturnAccepted → the END (the return warehouse accepted it).
+//   - OrderStatusChanged into `return` → the MARK: team, the return warehouse, the order's take, its shop and creator,
+//     marked_at;
+//   - OrderStatusChanged `return → lost` → the END (the parcel never came back) — also lost_at, Return Stock's cancel;
+//   - OrderReturnAccepted → the END (the return warehouse accepted it) — also the courier's ask, Return Stock's COD.
+//
+// The same row feeds Return Stock (return-stock-is-the-owners-fourteen-fields): after its write, each listener folds
+// what the row now makes known into `inventory_return_reports`, in the same transaction (return_metric_fold.go).
 //
 // Events arrive in ANY order and may be redelivered (ordering-is-each-services-job), so each writer is ONE statement
 // that fills only its own columns and keeps what is already there: a redelivery writes nothing at all (no new row
-// version — the conflict's WHERE refuses the update), and an end that arrives before its mark leaves a row that counts
-// nowhere until the mark lands, then counts from the mark to the end. Two at the same instant meet on the primary key:
-// the second waits on the first's row and updates what it committed. No event_id claim: the order's row is the claim.
+// version — the conflict's WHERE refuses the update, and RETURNING gives no row, so nothing is folded twice), and an end
+// that arrives before its mark leaves a row that counts nowhere until the mark lands, then counts from the mark to the
+// end. Two at the same instant meet on the primary key: the second waits on the first's row and updates what it
+// committed. No event_id claim: the order's row is the claim.
 
 // markOngoingReturn is the MARK — the move into `return`. A row the end made first gets the mark's columns; a row that
 // already has its mark is left alone (a redelivery). The team is the row's from whichever event made it — both name the
 // order's selling team.
 const markOngoingReturn = `
-INSERT INTO inventory_ongoing_returns (order_id, team_id, warehouse_id, take_transaction_id, marked_at, created_at, updated_at)
-VALUES (@order, @team, @warehouse, @take, @at, now(), now())
+INSERT INTO inventory_ongoing_returns
+    (order_id, team_id, warehouse_id, take_transaction_id, shop_id, user_id, marked_at, created_at, updated_at)
+VALUES (@order, @team, @warehouse, @take, @shop, @user, @at, now(), now())
 ON CONFLICT (order_id) DO UPDATE SET
     warehouse_id        = EXCLUDED.warehouse_id,
     take_transaction_id = EXCLUDED.take_transaction_id,
+    shop_id             = EXCLUDED.shop_id,
+    user_id             = EXCLUDED.user_id,
     marked_at           = EXCLUDED.marked_at,
     updated_at          = now()
 WHERE inventory_ongoing_returns.marked_at IS NULL`
 
-// endOngoingReturn is the END — the accept, or the move `return → lost`. A new row (the end before its mark) carries the
-// team and waits for its mark; a row that already has its end keeps it (a redelivery, or the other end after the first).
-const endOngoingReturn = `
-INSERT INTO inventory_ongoing_returns (order_id, team_id, ended_at, created_at, updated_at)
-VALUES (@order, @team, @at, now(), now())
+// lostOngoingReturn is the END by `return → lost`. A new row (the end before its mark) carries the team and waits for its
+// mark; a row that already has its end keeps it (a redelivery, or the other end after the first).
+const lostOngoingReturn = `
+INSERT INTO inventory_ongoing_returns (order_id, team_id, ended_at, lost_at, created_at, updated_at)
+VALUES (@order, @team, @at, @at, now(), now())
 ON CONFLICT (order_id) DO UPDATE SET
     ended_at   = EXCLUDED.ended_at,
+    lost_at    = EXCLUDED.lost_at,
+    updated_at = now()
+WHERE inventory_ongoing_returns.ended_at IS NULL`
+
+// acceptedOngoingReturn is the END by the return warehouse's accept, with the courier's ask — lostOngoingReturn's rules.
+const acceptedOngoingReturn = `
+INSERT INTO inventory_ongoing_returns (order_id, team_id, ended_at, cod_amount, created_at, updated_at)
+VALUES (@order, @team, @at, @cod, now(), now())
+ON CONFLICT (order_id) DO UPDATE SET
+    ended_at   = EXCLUDED.ended_at,
+    cod_amount = EXCLUDED.cod_amount,
     updated_at = now()
 WHERE inventory_ongoing_returns.ended_at IS NULL`
 
@@ -82,16 +102,15 @@ func (s *Service) OrderStatusChanged(
 			)
 		}
 
-		err := s.db.
-			WithContext(ctx).
-			Exec(markOngoingReturn, map[string]any{
-				"order":     moved.GetOrderId(),
-				"team":      moved.GetTeamId(),
-				"warehouse": moved.GetReturnWarehouseId(),
-				"take":      moved.GetTakeTransactionId(),
-				"at":        occurredAt.AsTime(),
-			}).
-			Error
+		err := s.foldAfter(ctx, markOngoingReturn, map[string]any{
+			"order":     moved.GetOrderId(),
+			"team":      moved.GetTeamId(),
+			"warehouse": moved.GetReturnWarehouseId(),
+			"take":      moved.GetTakeTransactionId(),
+			"shop":      moved.GetShopId(),
+			"user":      moved.GetCreatedByUserId(),
+			"at":        occurredAt.AsTime(),
+		}, foldReturnMark)
 		if err != nil {
 			return fmt.Errorf("OrderStatusChanged %d into return: %w", moved.GetOrderId(), err)
 		}
@@ -99,8 +118,20 @@ func (s *Service) OrderStatusChanged(
 		return nil
 
 	case moved.GetFromStatus() == sellingStatusReturn && moved.GetToStatus() == sellingStatusLost:
-		return s.endOngoingReturn(ctx, "OrderStatusChanged return → lost", moved.GetOrderId(), moved.GetTeamId(),
-			occurredAt)
+		if !knownInstant(ctx, "OrderStatusChanged return → lost", moved.GetOrderId(), occurredAt) {
+			return nil
+		}
+
+		err := s.foldAfter(ctx, lostOngoingReturn, map[string]any{
+			"order": moved.GetOrderId(),
+			"team":  moved.GetTeamId(),
+			"at":    occurredAt.AsTime(),
+		}, foldReturnLost)
+		if err != nil {
+			return fmt.Errorf("OrderStatusChanged %d return → lost: %w", moved.GetOrderId(), err)
+		}
+
+		return nil
 
 	default:
 		// Not a return's mark or end — this subscription carries every plain move, and nothing else here reads them.
@@ -109,36 +140,25 @@ func (s *Service) OrderStatusChanged(
 }
 
 // OrderReturnAccepted is inventory's listener of a return's accept (subscription `inventory-order-return-accepted`): the
-// return warehouse took the parcel in, so it is no longer on the way — the END, at the accept's instant.
+// return warehouse took the parcel in, so it is no longer on the way — the END, at the accept's instant — and the
+// courier's ask at its door is Return Stock's accepted COD.
 func (s *Service) OrderReturnAccepted(
 	ctx context.Context,
 	occurredAt *timestamppb.Timestamp,
 	accepted *eventsv1.OrderReturnAccepted,
 ) error {
-	return s.endOngoingReturn(ctx, "OrderReturnAccepted", accepted.GetOrderId(), accepted.GetTeamId(), occurredAt)
-}
-
-// endOngoingReturn writes the END of an order's return on the way — once, whichever end and whatever came first.
-func (s *Service) endOngoingReturn(
-	ctx context.Context,
-	what string,
-	orderID, teamID uint64,
-	occurredAt *timestamppb.Timestamp,
-) error {
-	if !knownInstant(ctx, what, orderID, occurredAt) {
+	if !knownInstant(ctx, "OrderReturnAccepted", accepted.GetOrderId(), occurredAt) {
 		return nil
 	}
 
-	err := s.db.
-		WithContext(ctx).
-		Exec(endOngoingReturn, map[string]any{
-			"order": orderID,
-			"team":  teamID,
-			"at":    occurredAt.AsTime(),
-		}).
-		Error
+	err := s.foldAfter(ctx, acceptedOngoingReturn, map[string]any{
+		"order": accepted.GetOrderId(),
+		"team":  accepted.GetTeamId(),
+		"at":    occurredAt.AsTime(),
+		"cod":   accepted.GetCourierCharge(),
+	}, foldReturnAcceptEnd)
 	if err != nil {
-		return fmt.Errorf("%s %d: %w", what, orderID, err)
+		return fmt.Errorf("OrderReturnAccepted %d: %w", accepted.GetOrderId(), err)
 	}
 
 	return nil

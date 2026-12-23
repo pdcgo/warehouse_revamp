@@ -2866,6 +2866,19 @@ Applied without asking (each already decided):
 ⛔ Not built — backlog #522 (the server), #523 (live). Acceptance: [inventory_metric.md](../../acceptances/analytic/inventory_metric.md)
 givens 24–34 new, 4 reworded.
 
+✅ Server built 2026-12-23 — backlog #522: `InventoryReturnMetric` is the fourteen fields in his order (`back_count` /
+`back_value` kept for *accepted*; supplier's filter and group gone — refused; shop and user added), migration `00073`
+(the order's own row learns the shop, the creator, the lost move and the courier's ask; Return Stock's own report,
+`inventory_return_reports`, re-folded from what inventory holds), the writes in `inventory_v1/return_metric_fold.go`,
+selling's `OrderStatusChanged` into `return` naming the shop and the creator (fields 9–10) —
+[rpc.md](../../services/inventory_service/rpc.md#return-stocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-522).
+Three ⚠ my-spec details the build settled: **a borrowed line's created and cancel are read at the lender's batch price
+without the markup, under the product the order took** — inventory records no markup at the take (as Ongoing Stock reads
+it); its accepted, missing and broken carry the markup paid, under the own product it comes back as; **by product a
+return of two products counts in both rows** (by day, team, shop, user or warehouse the rows add up to the headline);
+**an accept whose mark has not arrived counts at once, under no shop and no creator, until the mark names it**. #523
+(the live columns) still ⛔.
+
 ---
 
 ## warehouse-transfer-is-the-owners-sixteen-fields

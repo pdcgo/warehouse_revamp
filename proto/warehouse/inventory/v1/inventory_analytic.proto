@@ -90,15 +90,19 @@ message InventoryLostMetricByDay {
 // owning the goods (the batch's owner), Warehouse where the stock changed, Supplier the batch's own (0 = none). No count
 // of returns: a return of two products lands in two product rows (product-is-its-own-line-metric). Restock counts its
 // transactions (the-restock-metric-is-the-owners-fourteen-fields) ONCE in each row a restock touches, so by product or
-// supplier the rows' transaction counts need not add up to the headline (as Ongoing stock's).
+// supplier the rows' transaction counts need not add up to the headline (as Ongoing stock's). Return Stock is grouped
+// by team, shop, user, product or warehouse — no supplier (return-stock-is-the-owners-fourteen-fields) — and counts its
+// transactions the same way.
 //
 // Read from inventory's own reports, written in each stock change's own transaction (never behind): the day's net change
 // of every stock writer per key and change type (`inventory_stock_daily_changes`) and the door's broken / missing of a
 // restock or a return accept — plus a restock's created, cancelled, the door's amounts and the COD, written by its
 // create, edit, cancel and accept (`inventory_door_daily_reports`), and its transactions, one mark per restock and key
-// (`inventory_metric_transactions`). Who reads: the warehouse its own side, the seller owning the goods, the
-// root team every team's, any other team nothing. A WAREHOUSE reads units only on Restock (and the COD it paid),
-// Transfer and Returned stock — their value fields come back UNSET (a-warehouse-sees-no-seller-money) — and Ready
+// (`inventory_metric_transactions`). Return Stock reads its own report, one row per return and key
+// (`inventory_return_reports`), written by the accept and by selling's events. Who reads: the warehouse its own side,
+// the seller owning the goods, the root team every team's, any other team nothing. A WAREHOUSE reads units only on
+// Restock and Return Stock (and the COD it paid) and Transfer — their value fields come back UNSET
+// (a-warehouse-sees-no-seller-money) — and Ready
 // stock's every field: units AND value, and the change of both (a-warehouse-sees-ready-value-but-a-shelf-only-units).
 
 // RESTOCK — the owner's fourteen fields, in his order (the-restock-metric-is-the-owners-fourteen-fields; how each reads
@@ -303,9 +307,14 @@ message InventoryTransferMetricByDay {
   map<string, InventoryTransferMetric> items = 1;
 }
 
-// RETURNED STOCK — an order's return accepted at the return warehouse, on the accept's Jakarta day: the sound units back
-// on the shelf and the door's broken (thrown away) and missing. The seller is the ordering team — a borrowed line comes
-// back as its own mapped product (a-returned-borrowed-unit-is-relabelled-at-the-accept).
+// RETURN STOCK — `metrics/inventory/return`, Analitik's Return Stock (Stok retur), the owner's fourteen fields in his
+// order (return-stock-is-the-owners-fourteen-fields): CREATED the day the order is marked `return` (never lowered later),
+// ACCEPTED / MISSING / BROKEN the day the return warehouse accepts the parcel, the courier's COD at that door, CANCEL a
+// return that never arrives (`return → lost`, a-return-that-never-arrives-goes-lost) on the day it is marked. The
+// amounts are the units at the batch price the order took (the markup paid on a borrowed line at the door). Under the
+// ordering team, the order's shop and its creator (a-metrics-user-is-the-orders-creator); created and cancel under the
+// return warehouse, the door's figures under the accepting one. A warehouse reads the counts, the transactions and the
+// COD it paid, never an amount.
 message InventoryReturnMetric {
   option (warehouse.analytic_base.v1.metric) = {
     metric_id: "metrics/inventory/return"
@@ -314,7 +323,8 @@ message InventoryReturnMetric {
       FILTER_TYPE_TEAM,
       FILTER_TYPE_WAREHOUSE,
       FILTER_TYPE_PRODUCT,
-      FILTER_TYPE_SUPPLIER
+      FILTER_TYPE_SHOP,
+      FILTER_TYPE_USER
     ]
     required_filters: [FILTER_TYPE_DATE_RANGE]
     supported_group_by: [
@@ -324,35 +334,88 @@ message InventoryReturnMetric {
       GROUP_TYPE_MONTHLY,
       GROUP_TYPE_YEARLY,
       GROUP_TYPE_PRODUCT,
-      GROUP_TYPE_SUPPLIER,
       GROUP_TYPE_TEAM,
+      GROUP_TYPE_SHOP,
+      GROUP_TYPE_USER,
       GROUP_TYPE_WAREHOUSE
     ]
   };
 
-  // Units back on the shelf.
+  // CREATED count — the units the order took, on the day it is marked `return`. Never lowered later.
+  int64 created_count = 5 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // CREATED amount — those units at the batch price the order took, rupiah. Unset for a warehouse.
+  optional double created_value = 6 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // CREATED transaction — returns marked: +1 on the mark day.
+  int64 created_transaction_count = 7 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // ACCEPTED count — the sound units back on the shelf, on the accept day.
   int64 back_count = 1 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Those units at the price the order took them at (the markup paid on a borrowed line), rupiah. Unset for a warehouse.
+  // ACCEPTED amount — those units at the price the order took them at (the markup paid on a borrowed line), rupiah.
+  // Unset for a warehouse.
   optional double back_value = 2 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // Units broken at the door, thrown away.
+  // ACCEPTED COD amount — the courier's ask at the return door (a-return-may-carry-the-couriers-ask), rupiah, on the
+  // accept day. A warehouse reads it (the-warehouse-sees-the-cod-it-paid).
+  double accepted_cod_amount = 8 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // ACCEPTED transaction — returns accepted: +1 on the accept day.
+  int64 accepted_transaction_count = 9 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // MISSING count — units that never came back, found at the door on the accept day.
+  int64 missing_count = 4 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // MISSING amount — those units at the price the order took, rupiah. Unset for a warehouse.
+  optional double missing_value = 10 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // BROKEN count — units broken at the door, thrown away, on the accept day.
   int64 broken_count = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Units that never came back.
-  int64 missing_count = 4 [
+  // BROKEN amount — those units at the price the order took, rupiah. Unset for a warehouse.
+  optional double broken_value = 11 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // CANCEL count — the units of returns that never arrived (`return → lost`), on the day it is marked.
+  int64 cancel_count = 12 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
+  ];
+  // CANCEL amount — those units at the batch price the order took, rupiah. Unset for a warehouse.
+  optional double cancel_value = 13 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // CANCEL transaction — returns marked lost: +1 on that day.
+  int64 cancel_transaction_count = 14 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
 }
 
-// Keyed by product, supplier (0 = a batch naming none), seller team or warehouse id.
+// Keyed by product, shop, user (the order's creator), seller team or warehouse id.
 message InventoryReturnMetricByID {
   map<uint64, InventoryReturnMetric> items = 1;
 }

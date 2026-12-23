@@ -12,8 +12,12 @@ type OrderReturnProblemItem struct {
 	// The return transaction the row belongs to — one per order's take (order_return_checks).
 	TransactionID uint64
 	// The product the take drew — the order line's, as the parcel's label names it.
-	ProductID   uint64
-	ProblemType TransferProblemType
+	ProductID uint64
+	// The product the units come back as — a borrowed line's own mapped product
+	// (a-returned-borrowed-unit-is-relabelled-at-the-accept), the line's own product otherwise; Return Stock's missing
+	// and broken sit under it (00073).
+	ReturnProductID uint64
+	ProblemType     TransferProblemType
 	// The crew's optional note (a-return-door-row-carries-an-optional-note).
 	Note      string
 	Count     int64

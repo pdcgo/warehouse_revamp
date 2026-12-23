@@ -97,7 +97,7 @@ handler, [push_handler.go](../../../backend/services/inventory_service/push_hand
 | --- | --- | --- |
 | `inventory-tx-cancel` (`InventoryTxCancelSubscription`) | `inventory-tx-cancel` | [`InventoryTxCancel`](#inventorytxcancel--the-compensations-listener) — release the take under the event's key |
 | `inventory-order-cancelled` (`InventoryOrderCancelledSubscription`) | `order-cancelled` | [`OrderCancelled`](#ordercancelled--a-cancelled-orders-stock-back) — release a cancelled order's take by its key |
-| `inventory-order-moved` (`InventoryOrderMovedSubscription`) | `order-status-changed` | `OrderStatusChanged` ([ongoing_return_listener.go](../../../backend/services/inventory_service/inventory_v1/ongoing_return_listener.go)) — a move into `return` marks a return on the way in `inventory_ongoing_returns`, a move `return → lost` ends it; every other move is ACKed ([Ongoing stock](#ongoing-stock--assets-built-2026-12-22-backlog-517)) |
+| `inventory-order-moved` (`InventoryOrderMovedSubscription`) | `order-status-changed` | `OrderStatusChanged` ([ongoing_return_listener.go](../../../backend/services/inventory_service/inventory_v1/ongoing_return_listener.go)) — a move into `return` marks a return on the way in `inventory_ongoing_returns`, a move `return → lost` ends it; every other move is ACKed ([Ongoing stock](#ongoing-stock--assets-built-2026-12-22-backlog-517)) — and each folds Return Stock ([its fourteen fields](#return-stocks-fourteen-fields--created-accepted-missing-broken-cancel-built-2026-12-23-backlog-522)) |
 | `inventory-order-return-accepted` (`InventoryOrderReturnAcceptedSubscription`) | `order-return-accepted` | `OrderReturnAccepted` (the same file) — the return warehouse's accept ends the return on the way |
 
 Created by `go run ./tools/san pubsub ensure` ([docs/tools/san.md](../../tools/san.md)) with an `event_type` filter and a
@@ -3395,6 +3395,71 @@ the writes fold by `restock_metric_refold_migration_test.go`. Pinned by `invento
 `restock_received_count_correct_test.go` (the correction's missing amount). Lock order:
 [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#restocks-fourteen-fields--the-transaction-marks-2026-12-23).
 Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#restocks-fourteen-fields--520-2026-12-23).
+
+### Return Stock's fourteen fields — created, accepted, missing, broken, cancel (built 2026-12-23, backlog #522)
+
+[return-stock-is-the-owners-fourteen-fields](../../business/analytic/rpc_provide_decision.md#return-stock-is-the-owners-fourteen-fields) —
+migration `00073`, `inventory_v1/return_metric_fold.go`, `inventory_v1/ongoing_return_listener.go`,
+`inventory_v1/inventory_metric_return.go`. Return Stock (`metrics/inventory/return`) is the owner's fourteen fields in
+his order, grouped by team · shop · user (the order's creator) · product · warehouse and time — no supplier (his B; a
+supplier group or filter is refused InvalidArgument). The proto keeps `back_count` / `back_value` for *accepted*, so a
+saved sort by them still opens. It reads ONE report, `inventory_return_reports`, a row per return (its take), Jakarta
+day, warehouse and product:
+
+| fact | its day | its warehouse | its product | written by |
+| --- | --- | --- | --- | --- |
+| created + its transaction | the mark into `return` | the return warehouse the mark named | the product taken | the mark's listener |
+| accepted, missing, broken + the accepted transaction | the accept's stock transaction | the accepting warehouse | the product it comes back as (a borrowed line's own) | `OrderTransactionReturn`, in its stock transaction |
+| accepted COD | the accept's rows' day | the accepting warehouse | spread over the accept's products by their units | `OrderReturnAccepted`'s listener |
+| cancel + its transaction | `return → lost` | the return warehouse | the product taken | the lost move's listener |
+
+**An amount is the units at the batch price the order took**: created and cancel are the take's own `batch_logs` netted
+per batch (as Ongoing Stock reads them — ⚠ a borrowed line at the lender's price, no markup: inventory records none at
+the take); accepted is what the accept minted back (a borrowed line's markup paid), missing and broken the door's rows.
+**A transaction** is the DISTINCT returns with the mark in the row asked — once in each row it touches.
+
+The shop, the creator, the lost move and the courier's ask are selling's, so they come from selling's events into the
+order's own row, `inventory_ongoing_returns` (the same two subscriptions Ongoing Stock reads,
+[Ongoing stock](#ongoing-stock--assets-built-2026-12-22-backlog-517)): `OrderStatusChanged` into `return` now names
+the shop and the creator (fields 9–10), `return → lost` stamps `lost_at`, `OrderReturnAccepted` stores `courier_charge`.
+Each listener writes the row in ONE statement that refuses a redelivery, and — in the same transaction, when the
+statement changed the row and the mark is known — folds what the row now makes known:
+
+```mermaid
+sequenceDiagram
+  participant sel as selling_service
+  participant bus as Pub/Sub
+  participant inv as inventory_service
+  participant db as inventory DB
+  sel->>inv: OrderReturnAccept - StockPicker.ReturnStock, OrderTransactionReturn
+  inv->>db: stock tx - the take FOR UPDATE, mint, door rows
+  inv->>db: same tx - the accept's rows, accepted, missing, broken, named by the order's row if marked
+  sel->>bus: OrderStatusChanged into return, OrderReturnAccepted, return to lost
+  bus->>inv: push, any order, any number of times
+  inv->>db: tx - the order's row, ONE statement, RETURNING the row it changed
+  alt the statement changed the row and the mark is known
+    inv->>db: same tx - the take FOR UPDATE
+    inv->>db: same tx - the mark's created rows, or the cancel, or the COD over the accept's rows
+    inv->>db: same tx - the mark names the take's earlier rows with the shop and creator
+  else a redelivery, or the mark has not arrived
+    inv-->>bus: ACK - nothing folded, the mark folds it later
+  end
+  sel->>inv: MetricData or MetricSearch, Return Stock
+  inv->>db: ONE statement over inventory_return_reports
+```
+
+Every writer of a return's rows holds the TAKE's row lock (the accept already did), so the accept and the mark meeting
+at once serialise: whichever commits second sees the first's rows — the mark names the accept's, the accept reads the
+mark's shop and creator. A warehouse reads the counts, the three transactions and the COD it paid — never an amount
+(`created_value`, `back_value`, `missing_value`, `broken_value`, `cancel_value` unset, a sort by one refused). The
+re-fold: `00073`'s Up rebuilds the report from what inventory holds, proven equal to what the writes fold by
+`return_metric_refold_migration_test.go`. Pinned by `return_stock_acceptance_test.go` (givens 26, 28–31 of
+[inventory_metric.md](../../acceptances/analytic/inventory_metric.md), each fact on its day, events in any order and
+redelivered, a transaction once per row, the two warehouses, the shop and user filters),
+`inventory_metric_acceptance_test.go` (given 4), `cmd/app_development/return_stock_acceptance_test.go` (givens 24, 25,
+27 through selling's RPCs and the pushed events) and `return_metric_race_test.go`. Lock order:
+[lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#return-stock--the-takes-lock-2026-12-23).
+Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#return-stocks-fourteen-fields--522-2026-12-23).
 
 ## The warehouse's product picker — `WarehouseProductSearch`
 

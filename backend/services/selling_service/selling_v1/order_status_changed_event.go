@@ -34,8 +34,9 @@ const publishParallel = 16
 // EventId is DERIVED from the move's timeline row, so a redelivery and a replay collide on the fold's dedup; OccurredAt
 // is that row's time, the day the move counts on (a-fact-counts-on-the-day-it-happened).
 //
-// A MOVE INTO `return` also names the order's take and the selling team's return warehouse, for inventory's returns on
-// the way (analytic-gains-an-assets-category); every other move leaves both 0 (returnFacts).
+// A MOVE INTO `return` also names the order's take, the selling team's return warehouse, the order's shop and its
+// creator, for inventory's returns on the way (analytic-gains-an-assets-category) and its Return Stock
+// (return-stock-is-the-owners-fourteen-fields); every other move leaves all four 0 (returnFacts).
 func (s *Service) publishMoves(ctx context.Context, moves []statusMove) {
 	if len(moves) == 0 {
 		return
@@ -125,8 +126,9 @@ func (s *Service) returnWarehousesOf(ctx context.Context, moves []statusMove) ma
 	return warehouses
 }
 
-// returnFacts fills what a move INTO `return` names beyond the move — the order's take and the selling team's return
-// warehouse (OrderStatusChanged fields 7–8) — and leaves every other move's event as it was: both 0.
+// returnFacts fills what a move INTO `return` names beyond the move — the order's take, the selling team's return
+// warehouse, the order's shop and its creator (OrderStatusChanged fields 7–10) — and leaves every other move's event as
+// it was: all 0.
 func returnFacts(changed *eventsv1.OrderStatusChanged, order selling_service_models.Order, warehouses map[uint64]uint64) {
 	if order.Status != orderStatusReturn {
 		return
@@ -137,4 +139,6 @@ func returnFacts(changed *eventsv1.OrderStatusChanged, order selling_service_mod
 	}
 
 	changed.ReturnWarehouseId = warehouses[order.TeamID]
+	changed.ShopId = order.ShopID
+	changed.CreatedByUserId = order.CreatedByUserID
 }

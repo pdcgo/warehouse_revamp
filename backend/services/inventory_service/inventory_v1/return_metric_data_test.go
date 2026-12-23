@@ -79,10 +79,23 @@ func TestReturnMetric_SumsTheDoorAndTheShelfOnTheAcceptDay(t *testing.T) {
 	wantReturn(t, "Kaos Polos back as Melati's 711", byProduct[rtOwnPolos], 1, 12_000, 1, 1)
 	wantReturn(t, "Sinar's Kaos Polos itself", byProduct[otKaosPolos], 0, 0, 0, 0)
 
-	bySupplier := mustRead(t, f.svc, returnSeller, otMelati, returnMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER,
-		ids(41, 42)).GetReturnById().GetItems()
-	wantReturn(t, "supplier 41", bySupplier[41], 3, 32_000, 0, 1)
-	wantReturn(t, "supplier 42", bySupplier[42], 0, 0, 2, 0)
+	// No supplier any more (return-stock-is-the-owners-fourteen-fields, the owner's B): grouped by one is refused.
+	_, err := readMetric(f.svc, returnSeller, otMelati, returnMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUPPLIER,
+		ids(41, 42))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("grouped by supplier: %v — want InvalidArgument", err)
+	}
+
+	// The door's amounts at the price the order took: Kaos Hitam's broken unit off the 12.000 layer, Kaos Polos's
+	// broken off the 12.000 layer and its missing off the 10.000 layer, both with the 20 % markup.
+	head := mustRead(t, f.svc, returnSeller, otMelati, returnMetricID, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY, nil).
+		GetReturnSummary()
+	if head.BrokenValue == nil || !san_money.Equal(head.GetBrokenValue(), 12_000+12_000*1.2) ||
+		head.MissingValue == nil || !san_money.Equal(head.GetMissingValue(), 10_000*1.2) ||
+		head.GetAcceptedTransactionCount() != 1 {
+		t.Fatalf("the door's amounts = broken %v, missing %v, %d accepted — want Rp 26.400, Rp 12.000, 1",
+			head.BrokenValue, head.MissingValue, head.GetAcceptedTransactionCount())
+	}
 
 	byWarehouse := mustRead(t, f.svc, returnSeller, otMelati, returnMetricID, analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE,
 		ids(rtReturnWarehouse, rtShipWarehouse)).GetReturnById().GetItems()

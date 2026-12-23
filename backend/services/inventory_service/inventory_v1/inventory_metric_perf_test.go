@@ -108,6 +108,8 @@ func perfStockReportBackground(t *testing.T, db *gorm.DB) {
 func TestPerf_InventoryMetrics(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	perfStockReportBackground(t, db)
+	// Return Stock reads its own report (00073, return_metric_perf_test.go's busy year of returns).
+	perfReturnStockYear(t, db)
 
 	svc := inventory_v1.NewService(db, nil, nil, nil, (&sentEvents{}).send, perfFacts(20), nil, nil, nil, nil)
 

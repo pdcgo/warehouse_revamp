@@ -89,6 +89,15 @@ async function hasLostStocksFilters(canvas: Canvas) {
   for (const f of ["shop", "user", "account"]) await expect(canvas.queryByTestId(`analytic-filter-${f}`)).toBeNull();
 }
 
+/** Return Stock's filter bar: the range, seller, warehouse, product, shop and user — no supplier. */
+async function hasReturnStocksFilters(canvas: Canvas) {
+  await expect(canvas.getByTestId("analytic-range")).toBeVisible();
+  for (const f of ["team", "warehouse", "product", "shop", "user"]) {
+    await waitFor(() => expect(canvas.getByTestId(`analytic-filter-${f}`)).toBeVisible());
+  }
+  for (const f of ["supplier", "account"]) await expect(canvas.queryByTestId(`analytic-filter-${f}`)).toBeNull();
+}
+
 /** A warehouse's screen: none of `fields` as a tile, a column (sort heading) or a cell. */
 async function showsNoValue(canvas: Canvas, fields: string[]) {
   for (const f of fields) {
@@ -143,7 +152,8 @@ export const TheThreeAreUnderInventory: Story = {
     await expect(column.getAllByTestId(/^analytic-metric-metrics-[a-z_-]+$/)).toHaveLength(labels.length);
     await expect(column.queryByTestId(`analytic-metric-${slug(READY_STOCK)}`)).toBeNull();
     // The values a warehouse is not given are marked by the contract — Restock's five amounts (the COD it paid is not
-    // among them — the-restock-metric-is-the-owners-fourteen-fields), then Transfer's and Returned stock's.
+    // among them — the-restock-metric-is-the-owners-fourteen-fields), then Transfer's, then Return Stock's five (its COD
+    // neither — return-stock-is-the-owners-fourteen-fields).
     await expect(INVENTORY_METRICS.flatMap((d) => d.fields.filter((f) => f.warehouseHidden).map((f) => f.name))).toEqual([
       "ordered_value",
       "accepted_value",
@@ -153,7 +163,11 @@ export const TheThreeAreUnderInventory: Story = {
       "sent_value",
       "received_value",
       "in_transit_value",
+      "created_value",
       "back_value",
+      "missing_value",
+      "broken_value",
+      "cancel_value",
     ]);
 
     await userEvent.click(column.getByTestId(`analytic-metric-${slug(RESTOCK_ID)}`));
@@ -162,15 +176,16 @@ export const TheThreeAreUnderInventory: Story = {
   },
 };
 
-// NO SHOP AND NO USER GROUP — Lost stock's groups: under By shop each of the three is greyed, with why.
-export const NoneCanGroupByShop: Story = {
+// BY SHOP ONLY RETURN STOCK — Restock and Transfer keep Lost stock's groups: under By shop each is greyed, with why.
+// Return Stock groups by shop and by user, and no longer by supplier (return-stock-is-the-owners-fourteen-fields).
+export const OnlyReturnStockGroupsByShop: Story = {
   render: () => <ShopGroup />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("analytic-empty")).toBeVisible(), { timeout: 6000 });
 
     const menu = await openInventory(canvas);
-    for (const id of [RESTOCK_ID, TRANSFER_ID, RETURN_ID]) {
+    for (const id of [RESTOCK_ID, TRANSFER_ID]) {
       await expect(menu.getByTestId(`analytic-metric-${slug(id)}`)).toHaveAttribute("data-disabled");
       await expect(menu.getByTestId(`analytic-metric-${slug(id)}-reason`)).toHaveTextContent("shops");
       await expect(metricById(id)?.supportedGroupBy).toEqual([
@@ -185,12 +200,26 @@ export const NoneCanGroupByShop: Story = {
         "warehouse",
       ]);
     }
+    await expect(menu.getByTestId(`analytic-metric-${slug(RETURN_ID)}`)).not.toHaveAttribute("data-disabled");
+    await expect(metricById(RETURN_ID)?.supportedGroupBy).toEqual([
+      "summary",
+      "daily",
+      "weekly",
+      "monthly",
+      "yearly",
+      "product",
+      "team",
+      "shop",
+      "user",
+      "warehouse",
+    ]);
   },
 };
 
-// EACH OF THE THREE TAKES LOST STOCK'S FILTERS — swapped one for the next on the same table, the bar stays the range,
-// seller, warehouse, product and supplier.
-export const EachTakesLostStocksFilters: Story = {
+// EACH OF THE THREE TAKES ITS FILTERS — swapped one for the next on the same table: Restock and Transfer keep Lost
+// stock's bar (the range, seller, warehouse, product and supplier), Return Stock's is the range, seller, warehouse,
+// product, shop and user (return-stock-is-the-owners-fourteen-fields).
+export const EachTakesItsFilters: Story = {
   render: () => <RestockByProduct />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -205,7 +234,7 @@ export const EachTakesLostStocksFilters: Story = {
 
       await waitFor(() => expect(canvas.queryByTestId(`analytic-chip-${slug(order[i - 1]!)}`)).toBeNull());
       await expect(canvas.getByTestId(`analytic-chip-${slug(order[i]!)}`)).toBeVisible();
-      await hasLostStocksFilters(canvas);
+      await (order[i] === RETURN_ID ? hasReturnStocksFilters(canvas) : hasLostStocksFilters(canvas));
     }
   },
 };

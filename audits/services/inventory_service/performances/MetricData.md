@@ -328,6 +328,75 @@ does not cover it — it needs the rewrite). (C) a per-day position fold (findin
 
 Re-run on #518's base (`ffb6715c` + the change fields, 2026-12-22; one `TestPerf_InventoryMetrics` run, 5 runs a read, medians, NOT vacuumed, beside other cards' builds) — the same shape, 1 query per read: warehouse search by product a year **2.49 s**, seller monthly a year **2.09 s**, seller by product (window 180 days ago) **2.03 s**, root headline a year **574 ms**, root search daily a year 417 ms, warehouse daily-30d 7.3 ms, seller last 20 days 5.9 ms, last 20 weeks 18.9 ms; all five seller product a year 1.89 s, root headline 1.21 s. A little above the vacuumed numbers above (harness inflation, *Not measured*), nothing new.
 
+## Return Stock's fourteen fields — #522, 2026-12-23
+
+[return-stock-is-the-owners-fourteen-fields](../../../../docs/business/analytic/rpc_provide_decision.md#return-stock-is-the-owners-fourteen-fields):
+Return Stock no longer reads the `return` rows of the year's change report (1.46 M rows in this file's busy year) and the
+door report — it reads ONE report of its own, `inventory_return_reports` (`00073`), a row per return, day, warehouse and
+product. Measured by `return_metric_perf_test.go` `TestPerf_ReturnStock` on a busy year of returns — 146 000 rows: 200
+returns a day of two products, each a created row on its mark day and a door row three days later (a tenth cancelled),
+over 20 warehouses × 30 sellers × 4 shops × 6 creators × 10 000 products — warm, 5 runs, medians:
+
+| Return Stock read | queries | before (Returned stock, this file's year) | now | |
+| --- | --- | --- | --- | --- |
+| search — warehouse, by product, 365 days | 1 | 14.1 → 8.0 ms | 13.2 ms | a bitmap scan of the warehouse's year, 7 240 rows |
+| search — seller, by day, 30 days | 1 | 1.1 ms | 1.3 ms | |
+| data — seller, 20 products, 365 days | 1 | 3.1 ms | 3.1 ms | |
+| data — **root, headline, 365 days** | 1 | **312–333 ms** | **48.7 ms** | the root scan of finding 2, now over 146 000 report rows instead of the year's change rows |
+| search — seller, by **shop**, 365 days, by created count | 1 | — | 6.1 ms | new group |
+| search — seller, by **user**, 365 days, by cancel transaction | 1 | — | 5.8 ms | new group |
+| search — **root**, by product, 365 days, **by created transaction** | 1 | — | **524 ms** | HEAVY — finding 6 |
+| data — warehouse, 30 days by day | 1 | — | 1.0 ms | |
+| data — warehouse, headline, 365 days | 1 | — | 7.5 ms | |
+
+The *before* figures are the recorded ones above (2026-11-12, another seed and source): the root headline's gain is the
+smaller source, not a better plan — both are root reading its whole year.
+
+`TestPerf_InventoryMetrics` now seeds the same year of returns on top of its background, so its Return Stock lines
+read real rows: 14.1 · 1.1 · 2.9 · 50.9 ms (the four calls above, in that order). Its *all five* lines keep their
+shape — Ready stock carries them: seller by product a year 1.59 s, seller by month 1.93 s, root headline 1.61 s
+(#518's re-run: 1.89 s, —, 1.21 s; one run, not vacuumed, beside other cards' builds).
+
+### Finding 6 — root ranking a year of products by a return transaction 🟢 accepted (owner A, 2026-12-23)
+
+A transaction is the DISTINCT returns with the mark in the row (`COUNT(DISTINCT take_transaction_id) FILTER (…)`), so
+root's ranking of every product of the year sorts the year's 145 000 rows by product and take: the seq scan is 32 ms,
+the distinct aggregation the other ≈ 490 ms. Every reader below root stays a bitmap scan of its own rows (≤ 14 ms). Same
+cause as findings 2 and 3 (root reads every row of a year); Restock's same read is 1.28 s.
+✅ **Accepted as it is (owner A, 2026-12-23)** — listed on *Revisit at real volume* beside findings 2, 3 and 5; option B is the candidate then. **→ Recommend (for discussion, not built):** A leave it — root only, rare, under 0.6 s. B by PRODUCT a return's created,
+accepted and cancel marks each sit on exactly one row, so `SUM(created)` equals the distinct count there and needs no
+sort — a query rewrite for the product group only, measured old-vs-new before it is built. No index helps: root reads the
+whole year.
+
+### Finding 7 — a return's door rows are written and no longer read 🟡 open
+
+`PostReturn` still upserts the return's broken / missing into `inventory_door_daily_reports` (`source = 'return'`) —
+Returned stock read them; Return Stock now reads its own report, and nothing else reads that source (Restock reads
+`source = 'restock'` only). At 20 lines the upsert is 1.5 ms of the accept's 23 ms.
+**→ Recommend (for discussion, not built):** drop the `return` door write (and its rows) in a later slice — a write-path
+change, the owner's call; left as is it costs only the time.
+
+**The writes** (`TestPerf_OrderTransactionReturn`, `TestPerf_OngoingReturn` with the busy year seeded):
+
+| write | statements | median |
+| --- | --- | --- |
+| `OrderTransactionReturn`, 1 line · 20 lines | 25 · 25 — **+2** (the order's row for its shop and creator, 15 µs; the report upsert, 1.6 ms at 20 lines), flat | 8.8 ms · 23.0 ms |
+| the mark of a new order | 4 (the order's row · the take's lock · the created rows · the naming of the take's earlier rows) | 1.28 ms |
+| the accept's event with the courier's ask | 3 (the order's row · the take's lock · the COD) | 1.07 ms |
+| a redelivery of either | 1 — the order's row, refused, nothing folded | 0.52 · 0.55 ms |
+| a move along the way | 0 | — |
+
+Every statement is an index read (`inventory_ongoing_returns_pkey`, `inventory_return_reports_take_idx`,
+`batch_logs_transaction_idx`). The accept's earlier audit ([OrderTransactionReturn.md](OrderTransactionReturn.md)) read
+20 statements and 15.3 ms at 20 lines; the other three it gained since are other slices' (the opname read, the change
+report), and this host's Docker loopback swings ±30 % between runs.
+
+```sh
+go test -tags perfaudit -p 1 -run 'TestPerf_ReturnStock|TestPerf_OngoingReturn|TestPerf_OrderTransactionReturn' -v ./backend/services/inventory_service/inventory_v1/
+```
+
+---
+
 ## Not measured
 
 - a production network and buffer size: here each round trip is ~0.5 ms (Docker on Windows) and shared buffers are

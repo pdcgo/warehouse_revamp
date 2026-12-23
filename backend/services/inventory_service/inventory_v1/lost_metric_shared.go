@@ -44,6 +44,9 @@ type lostFilters struct {
 	warehouseID uint64
 	productID   uint64
 	supplierID  uint64
+	// Return Stock's only (return-stock-is-the-owners-fourteen-fields): the order's shop and its creator.
+	shopID uint64
+	userID uint64
 }
 
 // lostRows is the report narrowed to the reader and every filter.
@@ -109,6 +112,12 @@ func metricKey(group analytic_basev1.GroupType) lostKey {
 		return lostKey{sql: "r.team_id"}
 	case analytic_basev1.GroupType_GROUP_TYPE_WAREHOUSE:
 		return lostKey{sql: "r.warehouse_id"}
+	case analytic_basev1.GroupType_GROUP_TYPE_SHOP:
+		// Return Stock's only (return-stock-is-the-owners-fourteen-fields): the order's shop.
+		return lostKey{sql: "r.shop_id"}
+	case analytic_basev1.GroupType_GROUP_TYPE_USER:
+		// Return Stock's only: the order's creator (a-metrics-user-is-the-orders-creator).
+		return lostKey{sql: "r.user_id"}
 	default:
 		return lostKey{}
 	}

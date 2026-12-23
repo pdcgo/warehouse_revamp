@@ -52,6 +52,17 @@ import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_gro
 //
 // Business rule for given 21 (rpc_provide_decision.md the-restock-metric-is-the-owners-fourteen-fields): created on the
 // day it is raised, never lowered by a cancel; cancel count, amount and transaction on the cancel's day.
+//
+// Given 32 (e2e), as selling:owner: an order with 3 Product 1 marked return today → created count 3 · created
+// transaction 1, on Return Stock (`metrics/inventory/return`, #522). Its own selling team (Selling 32) with a Shopee shop,
+// W as its shipping AND return warehouse; Product 1 restocked into W at Rp 10.000 a unit, an order of 3 placed by root
+// and walked processed → packed → shipping (W) → shipped → return (the seller). Inventory learns the mark from selling's
+// OrderStatusChanged (an event), so today's row is re-read until it lands. The cells are #522's
+// (`analytic-cell-<day>-created_count|created_transaction_count` — the column shows under its raw field name until #523
+// names it); the created amount (Rp 30.000, the units at the batch price the order took) is a `regression:` step.
+//
+// Business rule for given 32 (rpc_provide_decision.md return-stock-is-the-owners-fourteen-fields): created on the day
+// the order is marked return — its units at the batch price the order took, +1 transaction, never lowered later.
 
 const DIGITS = Date.now().toString().slice(-6);
 const SUFFIX = `${DIGITS}s`;
@@ -59,10 +70,13 @@ const PASSWORD = "e2e-stock-counts-pass-1";
 const PER_UNIT = 10_000;
 
 const RESTOCK = "metrics/inventory/restock";
+const RETURN = "metrics/inventory/return";
 
 const OWNER = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" } as const;
 // Given 21's seller's owner (Selling 21, a team of its own).
 const OWNER21 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "cown" } as const;
+// Given 32's seller's owner (Selling 32, a team of its own).
+const OWNER32 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "rown" } as const;
 
 // The given's case, VERBATIM (· is U+00B7), and its thens.
 const G1 = {
@@ -77,6 +91,11 @@ const G21 = {
   createdTransaction: "then: created transaction 2",
   cancelCount: "then: cancel count 5",
   cancelTransaction: "then: cancel transaction 1",
+};
+const G32 = {
+  case: "group: daily · add type: return stock · an order with 3 Product 1 marked return today",
+  createdCount: "then: created count 3",
+  createdTransaction: "then: created transaction 1",
 };
 
 const username = (key: string) => `e2eim${key}${SUFFIX}`;
@@ -95,6 +114,14 @@ const ground21 = {
   team: "", // Selling 21
   account: "",
   product: { id: "", code: "", name: "" }, // its Product 1
+};
+
+// Given 32's ground — its own selling team and shop; W ships its order and takes its returns.
+const ground32 = {
+  team: "", // Selling 32
+  shop: "", // Shop 1
+  product: { id: "", code: "", name: "" }, // its Product 1
+  order: "",
 };
 
 async function seed() {
@@ -218,19 +245,120 @@ async function seed21() {
   });
 }
 
-/** THE WHEN — Analytic over the last 7 days, daily, filtered to Product 1, Restock added. */
-async function when(page: Page, who: string = username(OWNER.key), productId: string = ground.product.id) {
+// GIVEN 32's ground on TODAY — Selling 32 restocks 5 of its Product 1 into W at Rp 10.000 a unit (accepted onto W's
+// rack), sells 3 of them through its Shopee shop (Shop 1) from W, and the order walks to shipped and is marked return.
+// W charges a fee (a-warehouse-with-no-rate-takes-no-orders) and is Selling 32's return warehouse
+// (create-refuses-a-team-with-no-return-warehouse). Root places and walks it, as order_wants_to_return.spec.ts does.
+async function seed32() {
+  ground32.team = String(
+    (
+      await asRoot("team.v1.TeamService/TeamCreate", {
+        name: `E2E Stock Counts Returner ${SUFFIX}`,
+        teamCode: `IMR${DIGITS}`,
+        type: "TEAM_TYPE_SELLING",
+        ownerUserId: ROOT_USER_ID,
+      })
+    ).team.id,
+  );
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground32.team,
+    username: username(OWNER32.key),
+    password: PASSWORD,
+    name: `Stock Counts ${OWNER32.key} ${SUFFIX}`,
+    role: OWNER32.role,
+  });
+  const account = String(
+    (
+      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+        teamId: ground32.team,
+        type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+        provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+        name: `E2E stock counts 32 ${SUFFIX}`,
+        holderName: "E2E",
+        accountNumber: `E2E-IM32-${SUFFIX}`,
+        openingBalance: 10_000_000,
+        openingOn: today(),
+      })
+    ).account.id,
+  );
+  ground32.shop = String(
+    (
+      await asRoot("selling.v1.ShopService/ShopCreate", {
+        teamId: ground32.team,
+        name: `E2E Stock Counts Shop ${SUFFIX}`,
+        shopCode: `IMH${DIGITS}`,
+        marketplace: "MARKETPLACE_SHOPEE",
+      })
+    ).shop.id,
+  );
+  await asRoot("warehouse.v1.WarehouseFeeService/WarehouseFeeSet", { teamId: ground.warehouse, feePercent: 1, minFee: 0 });
+  await asRoot("selling.v1.TeamReturnConfigurationService/TeamReturnConfigurationSet", {
+    teamId: ground32.team,
+    warehouseId: ground.warehouse,
+  });
+
+  const name = `Sabun Stok 32 ${SUFFIX}`;
+  const made = (
+    await asRoot("product.v1.ProductService/ProductCreate", {
+      teamId: ground32.team,
+      productCodePart: `IMR${DIGITS}`,
+      name,
+      categoryId: ground.category,
+    })
+  ).product;
+  const p = (ground32.product = { id: String(made.id), code: String(made.productCode), name });
+  const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+    teamId: ground32.team,
+    warehouseId: ground.warehouse,
+    financeAccountId: account,
+    items: [{ productId: p.id, productCode: p.code, name: p.name, count: 5, total: 5 * PER_UNIT }],
+  });
+  await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+    teamId: ground.warehouse,
+    requestId: restock.request.id,
+    lines: [{ itemId: restock.request.items[0].id, receivedCount: 5, placements: [{ placementId: ground.rack, quantity: 5 }] }],
+  });
+
+  const placed = await asRoot("selling.v1.OrderService/OrderCreate", {
+    idempotencyKey: `e2e-im32-${SUFFIX}`,
+    shipmentChannelId: "1",
+    teamId: ground32.team,
+    shopId: ground32.shop,
+    warehouseId: ground.warehouse,
+    customerName: `E2E Stock Counts Buyer ${SUFFIX}`,
+    platformTotal: 100_000,
+    platformCreatedAtUnix: Math.floor(Date.now() / 1000),
+    orderExternalRefId: `IM32-${SUFFIX}`,
+    receiptCode: `JIM32${SUFFIX}`,
+    items: [{ productId: p.id, productCode: p.code, name: p.name, quantity: 3 }],
+  });
+  ground32.order = String(placed.order.id);
+
+  const move = async (teamId: string, to: string) => {
+    const res = await asRoot<{ results: { moved?: boolean; refusedReason?: string }[] }>(
+      "selling.v1.OrderService/OrderStatusChange",
+      { teamId, orderIds: [ground32.order], to: `ORDER_STATUS_${to}` },
+    );
+    expect(res.results[0]?.moved, `order ${ground32.order} → ${to}: ${res.results[0]?.refusedReason}`).toBe(true);
+  };
+  for (const to of ["PROCESSED", "PACKED", "SHIPPING"]) await move(ground.warehouse, to);
+  await move(ground32.team, "SHIPPED");
+  await move(ground32.team, "RETURN");
+}
+
+/** THE WHEN — Analytic over the last 7 days, daily, filtered to Product 1, the metric (Restock unless named) added. */
+async function when(page: Page, who: string = username(OWNER.key), productId: string = ground.product.id, metric: string = RESTOCK) {
   await page.goto(`/analytic?g=daily&r=7d&product=${productId}`);
   await expect(page.getByTestId("current-user")).toHaveText(who);
-  await addMetric(page, "inventory", RESTOCK);
+  await addMetric(page, "inventory", metric);
 }
 
 /** The cell, re-read (the address now carries the metric) until it reads `want`. */
-async function lands(page: Page, testId: string, want: string) {
+async function lands(page: Page, testId: string, want: string, timeout = 45_000) {
   await expect(async () => {
     await page.reload();
     await expect(page.getByTestId(testId)).toHaveText(want, { timeout: 3_000 });
-  }).toPass({ timeout: 45_000 });
+  }).toPass({ timeout });
 }
 
 const day = (field: string) => `analytic-cell-${today()}-${field}`;
@@ -241,6 +369,7 @@ test.beforeAll(async () => {
   test.setTimeout(300_000);
   await seed();
   await seed21();
+  await seed32();
 });
 
 // ── 1 · Restock accepted today: 8 good, 1 broken, 1 missing — the seller's owner ────────────────────────────────────
@@ -292,6 +421,32 @@ test.describe(`${OWNER21.given} wants to see statistics (${G21.case})`, () => {
     await test.step("regression: created amount Rp 150.000 and cancel amount Rp 50.000 — the units at the restock's price", async () => {
       await expect.soft(page.getByTestId(day("ordered_value"))).toHaveText(rupiah(15 * PER_UNIT));
       await expect.soft(page.getByTestId(day("cancel_value"))).toHaveText(rupiah(5 * PER_UNIT));
+    });
+  });
+});
+
+// ── 32 · an order of 3 Product 1 marked return today — the seller's owner ──────────────────────────────────────────
+
+test.describe(`${OWNER32.given} wants to see statistics (${G32.case})`, () => {
+  test(`${OWNER32.given} add analytic metric`, async ({ page }) => {
+    // the mark reaches inventory as an event (OrderStatusChanged): the read polls up to 120 s (pitfalls: event-folded
+    // figures land late under load), so the test gets 180 s
+    test.setTimeout(180_000);
+    await signInAs(page, username(OWNER32.key), PASSWORD, ground32.team);
+    await when(page, username(OWNER32.key), ground32.product.id, RETURN);
+    await lands(page, day("created_count"), "3", 120_000);
+
+    // the units the order took, on the day it is marked return — today's row and the headline
+    await test.step(G32.createdCount, async () => {
+      await expect.soft(page.getByTestId(day("created_count"))).toHaveText("3");
+      await expect.soft(page.getByTestId("analytic-headline-created_count-value")).toHaveText("3");
+    });
+    // one for the return marked today
+    await test.step(G32.createdTransaction, async () => {
+      await expect.soft(page.getByTestId(day("created_transaction_count"))).toHaveText("1");
+    });
+    await test.step("regression: created amount Rp 30.000 — the 3 units at the batch price the order took", async () => {
+      await expect.soft(page.getByTestId(day("created_value"))).toHaveText(rupiah(3 * PER_UNIT));
     });
   });
 });
