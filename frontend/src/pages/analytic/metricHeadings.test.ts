@@ -16,6 +16,7 @@ const CREATED = "metrics/orders/created";
 const ADS = "metrics/ads";
 const RESTOCK = "metrics/inventory/restock";
 const RETURN = "metrics/inventory/return";
+const TRANSFER = "metrics/inventory/transfer";
 const EXPENSES = "metrics/expenses";
 
 const def = (metricId: string): MetricDef => metricById(metricId)!;
@@ -181,6 +182,61 @@ describe("metricHeadings", () => {
         ],
       ],
     ]);
+  });
+
+  // inventory_metric 43 — Warehouse Transfer's columns are the owner's sixteen, in his order
+  // (warehouse-transfer-is-the-owners-sixteen-fields): en his words — each field keeps its *Transfer*, as the given names
+  // the columns (no short words) — id ⚠ my spec in Restock's pattern, the metric *Warehouse transfer* / *Transfer gudang*.
+  it("heads Warehouse Transfer with the owner's sixteen fields, in his order — no in transit", () => {
+    expect(rows(tOf.en, [def(TRANSFER)])).toEqual([
+      [
+        "Warehouse transfer",
+        16,
+        [
+          "Transfer out created count",
+          "Transfer out created amount",
+          "Transfer out created transaction",
+          "Transfer in created count",
+          "Transfer in created amount",
+          "Transfer in created transaction",
+          "Transfer out accepted count",
+          "Transfer out accepted amount",
+          "Transfer out accepted transaction",
+          "Transfer in accepted count",
+          "Transfer in accepted amount",
+          "Transfer in accepted transaction",
+          "Missing count",
+          "Missing amount",
+          "Broken count",
+          "Broken amount",
+        ],
+      ],
+    ]);
+    expect(rows(tOf.id, [def(TRANSFER)])).toEqual([
+      [
+        "Transfer gudang",
+        16,
+        [
+          "Unit keluar dibuat",
+          "Nilai keluar dibuat",
+          "Transaksi keluar dibuat",
+          "Unit masuk dibuat",
+          "Nilai masuk dibuat",
+          "Transaksi masuk dibuat",
+          "Unit keluar diterima",
+          "Nilai keluar diterima",
+          "Transaksi keluar diterima",
+          "Unit masuk diterima",
+          "Nilai masuk diterima",
+          "Transaksi masuk diterima",
+          "Unit kurang",
+          "Nilai kurang",
+          "Unit rusak",
+          "Nilai rusak",
+        ],
+      ],
+    ]);
+    expect(def(TRANSFER).fields.some((f) => f.name.startsWith("in_transit"))).toBe(false);
   });
 
   it("keeps Expenses' types in Biaya's words; only its total drops the metric's word", () => {

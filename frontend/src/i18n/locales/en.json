@@ -6405,7 +6405,7 @@
       "financialAccountTypes": "Change types",
       "inventoryLost": "Lost stock",
       "inventoryRestock": "Restock",
-      "inventoryTransfer": "Transfer",
+      "inventoryTransfer": "Warehouse transfer",
       "inventoryReturn": "Return stock",
       "payable": "Payable",
       "receivable": "Receivable",
@@ -6517,12 +6517,22 @@
         "cancel_transaction_count": "Cancel transaction"
       },
       "inventoryTransfer": {
-        "sent_count": "Units sent",
-        "sent_value": "Value sent",
-        "received_count": "Units received",
-        "received_value": "Value received",
-        "in_transit_count": "Units in transit",
-        "in_transit_value": "Value in transit"
+        "sent_count": "Transfer out created count",
+        "sent_value": "Transfer out created amount",
+        "sent_transaction_count": "Transfer out created transaction",
+        "in_created_count": "Transfer in created count",
+        "in_created_value": "Transfer in created amount",
+        "in_created_transaction_count": "Transfer in created transaction",
+        "out_accepted_count": "Transfer out accepted count",
+        "out_accepted_value": "Transfer out accepted amount",
+        "out_accepted_transaction_count": "Transfer out accepted transaction",
+        "received_count": "Transfer in accepted count",
+        "received_value": "Transfer in accepted amount",
+        "received_transaction_count": "Transfer in accepted transaction",
+        "missing_count": "Missing count",
+        "missing_value": "Missing amount",
+        "broken_count": "Broken count",
+        "broken_value": "Broken amount"
       },
       "inventoryReturn": {
         "created_count": "Created count",

@@ -362,8 +362,16 @@ export const INVENTORY_LOST_METRIC: MetricDef = servedMetric(InventoryLostMetric
  *     goes to. A transaction counts once in each row its restock touches. Lost left the metric: a link sorted by
  *     `lost_count` / `lost_value` opens on the default sort (parseSort finds no such field — url.ts), never the server's
  *     refusal.
- *   Transfer — sent under the sender on the create day, received under the receiver on the accept day, in transit a
- *     units and value POSITION under the receiver (a-transfer-counts-each-side-on-its-own-day).
+ *   Warehouse Transfer — the owner's sixteen fields, in his order, read off the descriptor (warehouse-transfer-is-the-
+ *     owners-sixteen-fields; live since backlog #525): TRANSFER OUT CREATED count · amount · transaction, TRANSFER IN
+ *     CREATED count · amount · transaction on the create day (a cancel takes them back on its day), TRANSFER OUT ACCEPTED
+ *     and TRANSFER IN ACCEPTED count · amount · transaction on the accept day, MISSING and BROKEN count · amount at the
+ *     receiving door — out under the sending warehouse, in and the door under the receiving one
+ *     (a-transfer-counts-each-side-on-its-own-day; `sent_*` / `received_*` keep their proto names and read *out created*
+ *     / *in accepted*, so a saved sort keeps working). Grouped by team, product, warehouse and time. In transit left it
+ *     for Assets ▸ Ongoing stock and the supplier group went: a saved link sorted by `in_transit_*` opens on the default
+ *     sort (parseSort finds no such field), one grouping it by supplier on the first group it follows (url.ts
+ *     groupTheMetricsFollow) — never the server's refusal.
  *   Return Stock — the owner's fourteen fields, in his order, read off the descriptor (return-stock-is-the-owners-
  *     fourteen-fields; live since backlog #523): CREATED count · amount · transaction on the day the order is marked
  *     return, never lowered later; ACCEPTED count · amount · COD amount · transaction, MISSING and BROKEN count · amount

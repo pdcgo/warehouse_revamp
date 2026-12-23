@@ -149,3 +149,50 @@ describe("a link grouped by a group its metric no longer has", () => {
     }
   });
 });
+
+// A SAVED WAREHOUSE TRANSFER LINK GROUPED BY SUPPLIER AND SORTED BY IN TRANSIT (inventory_metric 44 —
+// warehouse-transfer-is-the-owners-sixteen-fields: the supplier group and both in-transit fields left the metric): the
+// group gives way to the first group offered that Warehouse Transfer follows (By team) and the sort to the default —
+// the first field, transfer out created count — Warehouse Transfer kept, never the service's refusal.
+describe("a saved Warehouse Transfer link by supplier, sorted by in transit", () => {
+  const TRANSFER = "metrics/inventory/transfer";
+
+  it.each(["in_transit_count", "in_transit_value"])("opens By team, sorted by the first field — not by %s", (field) => {
+    for (const offered of [undefined, (def: MetricDef) => offeredTo(def, Role.SELLING_OWNER)]) {
+      const state = parseReportState(
+        new URLSearchParams({ g: "supplier", m: TRANSFER, r: "7d", s: `${TRANSFER}:${field}:desc` }),
+        offered,
+      );
+
+      expect(state.groupBy).toBe("team");
+      expect(state.metricIds).toEqual([TRANSFER]);
+      expect(state.sort).toBeNull();
+      expect(defaultSort(state.groupBy, state.metricIds)).toEqual({ by: "field", metricId: TRANSFER, field: "sent_count", dir: "desc" });
+    }
+  });
+
+  it("drops a sort by in transit on a group it still follows too — the first field follows", () => {
+    const state = parseReportState(new URLSearchParams({ g: "warehouse", m: TRANSFER, r: "7d", s: `${TRANSFER}:in_transit_count:asc` }));
+
+    expect(state.groupBy).toBe("warehouse");
+    expect(state.sort).toBeNull();
+    expect(defaultSort(state.groupBy, state.metricIds)).toEqual({ by: "field", metricId: TRANSFER, field: "sent_count", dir: "desc" });
+  });
+
+  it("still opens a saved sort by out created or in accepted — their proto names kept", () => {
+    for (const field of ["sent_count", "sent_value", "received_count", "received_value"]) {
+      const state = parseReportState(new URLSearchParams({ g: "product", m: TRANSFER, r: "7d", s: `${TRANSFER}:${field}:asc` }));
+
+      expect(state.sort).toEqual({ by: "field", metricId: TRANSFER, field, dir: "asc" });
+    }
+  });
+
+  it("keeps Warehouse Transfer's own groups as saved", () => {
+    for (const g of ["team", "product", "warehouse", "daily", "weekly", "monthly", "yearly"]) {
+      const state = parseReportState(new URLSearchParams({ g, m: TRANSFER, r: "7d" }));
+
+      expect(state.groupBy, g).toBe(g);
+      expect(state.metricIds, g).toEqual([TRANSFER]);
+    }
+  });
+});

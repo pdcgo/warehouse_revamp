@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
 import { inventoryMetricCalls } from "../../../../.storybook/inventoryAnalyticStub";
-import { RESTOCK_ID, RETURN_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
+import { RESTOCK_ID, RETURN_ID, TRANSFER_ID, workedRestocks } from "../../../../.storybook/inventoryMetricsFixtures";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { metricById } from "../../../features/analytic/catalogue";
 import { GroupType } from "../../../gen/warehouse/analytic_base/v1/analytic_pb";
@@ -18,7 +18,10 @@ import { AnalyticPage } from "../index";
 // TestRestockBeforeAccept_AWarehouseReadsUnitsAndTheCODItPaid); the stub answers as it does. 33 and 34 as
 // `selling:owner`: Return Stock's columns are the owner's fourteen in his order and its groups his nine, no supplier
 // (return-stock-is-the-owners-fourteen-fields), and a saved link grouping it by supplier opens on the first group it
-// follows — over the stub's simulated returns (inventoryMetricsFixtures.ts).
+// follows — over the stub's simulated returns (inventoryMetricsFixtures.ts). 43 and 44 as `selling:owner`: Warehouse
+// Transfer's columns are the owner's sixteen in his order and its groups his seven, no supplier, no in transit
+// (warehouse-transfer-is-the-owners-sixteen-fields), and a saved link grouping it by supplier, sorted by in transit,
+// opens on the first group and the first field — over the stub's simulated transfers.
 
 const RestockByDay = routedPage(
   [{ path: "/analytic", element: <AnalyticPage /> }],
@@ -40,6 +43,17 @@ const ReturnByDay = routedPage(
 const SavedSupplierGroupedReturnLink = routedPage(
   [{ path: "/analytic", element: <AnalyticPage /> }],
   `/analytic?g=supplier&m=${RETURN_ID}&r=2026-08-01..2026-10-31`,
+);
+
+const TransferByDay = routedPage(
+  [{ path: "/analytic", element: <AnalyticPage /> }],
+  `/analytic?g=daily&m=${TRANSFER_ID}&r=2026-10-01..2026-10-31`,
+);
+
+/** A link saved while Warehouse Transfer still grouped by supplier and had *Units in transit* — ranked by it. */
+const SavedSupplierGroupedInTransitSortedTransferLink = routedPage(
+  [{ path: "/analytic", element: <AnalyticPage /> }],
+  `/analytic?g=supplier&m=${TRANSFER_ID}&r=2026-08-01..2026-10-31&s=${TRANSFER_ID}:in_transit_count:desc`,
 );
 
 const meta = {
@@ -271,5 +285,96 @@ export const ASavedSupplierGroupedReturnLinkOpensOnTheFirstGroup: Story = {
     const calls = inventoryMetricCalls.filter((c) => c.metricIds.includes(RETURN_ID));
     await expect(calls.length).toBeGreaterThan(0);
     await expect(calls.every((c) => c.groupBy === GroupType.SHOP || c.groupBy === GroupType.SUMMARY)).toBe(true);
+  },
+};
+
+/** Warehouse Transfer's sixteen, in the owner's order, as the table heads them (en his words, each keeps *Transfer*). */
+const TRANSFER_HEADINGS = [
+  { field: "sent_count", label: "Transfer out created count" },
+  { field: "sent_value", label: "Transfer out created amount" },
+  { field: "sent_transaction_count", label: "Transfer out created transaction" },
+  { field: "in_created_count", label: "Transfer in created count" },
+  { field: "in_created_value", label: "Transfer in created amount" },
+  { field: "in_created_transaction_count", label: "Transfer in created transaction" },
+  { field: "out_accepted_count", label: "Transfer out accepted count" },
+  { field: "out_accepted_value", label: "Transfer out accepted amount" },
+  { field: "out_accepted_transaction_count", label: "Transfer out accepted transaction" },
+  { field: "received_count", label: "Transfer in accepted count" },
+  { field: "received_value", label: "Transfer in accepted amount" },
+  { field: "received_transaction_count", label: "Transfer in accepted transaction" },
+  { field: "missing_count", label: "Missing count" },
+  { field: "missing_value", label: "Missing amount" },
+  { field: "broken_count", label: "Broken count" },
+  { field: "broken_value", label: "Broken amount" },
+];
+
+const TRANSFER_SLUG = TRANSFER_ID.replaceAll("/", "-");
+
+/**
+ * inventory_metric 43 — `selling:owner` wants to see statistics (group: daily · add type: warehouse transfer), add
+ * analytic metric → columns in this order: transfer out created count, transfer out created amount, transfer out created
+ * transaction, transfer in created count, transfer in created amount, transfer in created transaction, transfer out
+ * accepted count, transfer out accepted amount, transfer out accepted transaction, transfer in accepted count, transfer in
+ * accepted amount, transfer in accepted transaction, missing count, missing amount, broken count, broken amount; groups
+ * offered: team, product, warehouse, daily, weekly, monthly, yearly — no supplier, no in transit. The headings read off
+ * the screen under *Warehouse transfer*; the groups off the served descriptor, then on the screen: By supplier takes
+ * Warehouse Transfer off the table and the picker greys it, with why.
+ */
+export const WarehouseTransfersColumnsAndGroups: Story = {
+  name: "43 · Warehouse Transfer's columns in the owner's order, its groups without supplier or in transit",
+  render: () => <TransferByDay />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId(`analytic-head-metric-${TRANSFER_SLUG}`)).toHaveTextContent("Warehouse transfer");
+    await expect(headings(canvas)).toEqual(TRANSFER_HEADINGS);
+    await expect(canvas.queryAllByTestId(/^analytic-(sort|headline)-in_transit_/)).toHaveLength(0);
+    await expect(canvas.queryAllByTestId(/^analytic-cell-[\d-]+-in_transit_/)).toHaveLength(0);
+    await expect(metricById(TRANSFER_ID)?.supportedGroupBy.filter((g) => g !== "summary").sort()).toEqual(
+      ["team", "product", "warehouse", "daily", "weekly", "monthly", "yearly"].sort(),
+    );
+
+    await userEvent.click(canvas.getByTestId("analytic-group"));
+    await waitFor(() => expect(canvas.getByTestId("analytic-group-option-supplier")).toBeVisible());
+    await userEvent.click(canvas.getByTestId("analytic-group-option-supplier"));
+    await waitFor(() => expect(canvas.queryByTestId(`analytic-chip-${TRANSFER_SLUG}`)).toBeNull());
+
+    await userEvent.click(canvas.getByTestId("analytic-add-metric"));
+    const menu = within(await canvas.findByTestId("analytic-metric-menu"));
+    await userEvent.click(menu.getByTestId("analytic-category-inventory"));
+    await expect(menu.getByTestId(`analytic-metric-${TRANSFER_SLUG}`)).toHaveTextContent(/^Warehouse transfer/);
+    await expect(menu.getByTestId(`analytic-metric-${TRANSFER_SLUG}`)).toHaveAttribute("data-disabled");
+    await expect(menu.getByTestId(`analytic-metric-${TRANSFER_SLUG}-reason`)).toHaveTextContent("suppliers");
+  },
+};
+
+/**
+ * inventory_metric 44 — `selling:owner` wants to see statistics with a saved Analitik link grouping Warehouse Transfer by
+ * supplier, sorted by in transit, open the link → opens on the first group and the first field, never an error. Warehouse
+ * Transfer follows neither any more: the link opens By seller — the first group it follows — ranked by transfer out
+ * created count, its first field, with Warehouse Transfer on the table; the service is only ever asked for sellers,
+ * ranked by out created, never for suppliers or by in transit (it would refuse).
+ */
+export const ASavedSupplierGroupedInTransitSortedTransferLinkOpensOnTheFirstGroupAndField: Story = {
+  name: "44 · A saved link grouping Warehouse Transfer by supplier, sorted by in transit, opens on the first group and field",
+  render: () => <SavedSupplierGroupedInTransitSortedTransferLink />,
+  beforeEach: [asTeam(12n)],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.queryByTestId("analytic-error")).toBeNull();
+    await expect(canvas.getByTestId("analytic-group")).toHaveTextContent("Seller");
+    await expect(canvas.getByTestId(`analytic-chip-${TRANSFER_SLUG}`)).toBeVisible();
+    await expect(canvas.getByTestId("analytic-sort-sent_count")).toHaveTextContent("Transfer out created count");
+    await expect(canvas.getByTestId("analytic-sort-sent_count")).toHaveAttribute("data-sort", "desc");
+    await expect(canvas.queryAllByTestId(/^analytic-sort-in_transit_/)).toHaveLength(0);
+    await expect(column(canvas, "sent_count").reduce((s, n) => s + n, 0)).toBeGreaterThan(0);
+    const calls = inventoryMetricCalls.filter((c) => c.metricIds.includes(TRANSFER_ID));
+    await expect(calls.length).toBeGreaterThan(0);
+    await expect(calls.every((c) => c.groupBy === GroupType.TEAM || c.groupBy === GroupType.SUMMARY)).toBe(true);
+    const searches = calls.filter((c) => c.rpc === "metricSearch");
+    await expect(searches.length).toBeGreaterThan(0);
+    await expect(searches.every((c) => c.sortField === "sent_count")).toBe(true);
   },
 };

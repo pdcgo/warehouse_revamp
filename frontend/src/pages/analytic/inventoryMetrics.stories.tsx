@@ -196,7 +196,7 @@ export const TheThreeAreUnderInventory: Story = {
     const labels = [
       ["metrics/inventory/lost", "Lost stock"],
       [RESTOCK_ID, "Restock"],
-      [TRANSFER_ID, "Transfer"],
+      [TRANSFER_ID, "Warehouse transfer"],
       [RETURN_ID, "Return stock"],
     ] as const;
     for (const [id, label] of labels) {
@@ -519,7 +519,8 @@ export const TransferAWarehouseReadsUnits: Story = {
   },
 };
 
-// A WAREHOUSE ON A PHONE — Gudang Pusat's products as blocks: units sent and received, no value line.
+// A WAREHOUSE ON A PHONE — Gudang Pusat's products as blocks, under *Warehouse transfer*: its counts and transactions in
+// the owner's words, out and in, no amount line.
 export const TransferAWarehouseOnAPhone: Story = {
   render: () => <TransferByProduct />,
   beforeEach: [asTeam(11n)],
@@ -529,9 +530,11 @@ export const TransferAWarehouseOnAPhone: Story = {
 
     await expect(within(canvas.getByTestId("analytic-table")).queryAllByRole("columnheader")).toHaveLength(0);
     const first = canvas.getAllByTestId(/^analytic-row-/)[0]!;
-    await expect(first).toHaveTextContent("Units sent");
-    await expect(first).toHaveTextContent("Units received");
-    await expect(first).not.toHaveTextContent("Value");
+    await expect(first).toHaveTextContent("Warehouse transfer");
+    await expect(first).toHaveTextContent("Transfer out created count");
+    await expect(first).toHaveTextContent("Transfer in accepted count");
+    await expect(first).toHaveTextContent("Transfer in accepted transaction");
+    await expect(first).not.toHaveTextContent(/amount/i);
     await showsNoValue(canvas, TRANSFER_VALUES);
   },
 };

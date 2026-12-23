@@ -2949,3 +2949,25 @@ missing against it, on its own day, signed, with no transaction** (the accept co
 **the Neraca's Persediaan keeps its in transit** through a read of its own, `WarehouseTransferInTransitAsOf` — the same
 rule the metric's in transit had, a lost box still on the road; **by product a transfer of two lines counts in both
 rows** (by day, team or warehouse the rows add up to the headline). #525 (the live columns) still ⛔.
+
+✅ Built 2026-12-23 — backlog #525, the live columns: Analitik › Inventory › **Warehouse transfer** (id *Transfer
+gudang*; was *Transfer*) heads the sixteen from the descriptor in his order — en his words (*Transfer out created count
+· Transfer out created amount · Transfer out created transaction · Transfer in created count · Transfer in created
+amount · Transfer in created transaction · Transfer out accepted count · Transfer out accepted amount · Transfer out
+accepted transaction · Transfer in accepted count · Transfer in accepted amount · Transfer in accepted transaction ·
+Missing count · Missing amount · Broken count · Broken amount*), id *Unit keluar dibuat · Nilai keluar dibuat ·
+Transaksi keluar dibuat · Unit masuk dibuat · Nilai masuk dibuat · Transaksi masuk dibuat · Unit keluar diterima ·
+Nilai keluar diterima · Transaksi keluar diterima · Unit masuk diterima · Nilai masuk diterima · Transaksi masuk
+diterima · Unit kurang · Nilai kurang · Unit rusak · Nilai rusak* (`analytic.fieldOf.inventoryTransfer`); the table,
+the headline cards, the graphs, a phone's blocks and the Excel file follow the descriptor. *By supplier* greys it. A
+saved link grouping it by supplier opens By seller — the first group it follows (`url.ts` `groupTheMetricsFollow`,
+#523's) — and one sorted by `in_transit_count` / `in_transit_value` opens sorted by the first field, *Transfer out
+created count* (`parseSort` finds no such field) — never the service's refusal. Stories
+`pages/analytic/stories/InventoryMetric.stories.tsx` (givens 43, 44), `inventoryMetrics.stories.tsx` (the picker's
+name, a warehouse's phone blocks), unit `metricHeadings.test.ts`, `url.test.ts`; given 42 is the tester's e2e on the
+cells `analytic-cell-<warehouse id>-sent_count` / `-in_created_count`. Three ⚠ my-spec details the build settled:
+**the en name is *Warehouse transfer*** — sentence case, as every metric name (*Return stock*, *Ready stock*); **the id
+name is *Transfer gudang*** and the id fields follow Restock's pattern with *keluar* / *masuk*; **each field heading
+keeps its *Transfer*** under the metric's name — given 43 names the columns in his words, so no short words
+(`analytic.fieldShort`) drop it, unlike [the-analytic-table-heads-each-metric-over-its-fields](#the-analytic-table-heads-each-metric-over-its-fields)'s
+default (an id short form would have nothing to drop).

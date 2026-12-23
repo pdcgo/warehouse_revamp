@@ -6363,7 +6363,7 @@
       "financialAccountTypes": "Jenis perubahan",
       "inventoryLost": "Stok hilang",
       "inventoryRestock": "Restok",
-      "inventoryTransfer": "Transfer",
+      "inventoryTransfer": "Transfer gudang",
       "inventoryReturn": "Stok retur",
       "payable": "Hutang",
       "receivable": "Piutang",
@@ -6475,12 +6475,22 @@
         "cancel_transaction_count": "Transaksi batal"
       },
       "inventoryTransfer": {
-        "sent_count": "Unit dikirim",
-        "sent_value": "Nilai dikirim",
-        "received_count": "Unit diterima",
-        "received_value": "Nilai diterima",
-        "in_transit_count": "Unit di perjalanan",
-        "in_transit_value": "Nilai di perjalanan"
+        "sent_count": "Unit keluar dibuat",
+        "sent_value": "Nilai keluar dibuat",
+        "sent_transaction_count": "Transaksi keluar dibuat",
+        "in_created_count": "Unit masuk dibuat",
+        "in_created_value": "Nilai masuk dibuat",
+        "in_created_transaction_count": "Transaksi masuk dibuat",
+        "out_accepted_count": "Unit keluar diterima",
+        "out_accepted_value": "Nilai keluar diterima",
+        "out_accepted_transaction_count": "Transaksi keluar diterima",
+        "received_count": "Unit masuk diterima",
+        "received_value": "Nilai masuk diterima",
+        "received_transaction_count": "Transaksi masuk diterima",
+        "missing_count": "Unit kurang",
+        "missing_value": "Nilai kurang",
+        "broken_count": "Unit rusak",
+        "broken_value": "Nilai rusak"
       },
       "inventoryReturn": {
         "created_count": "Unit dibuat",

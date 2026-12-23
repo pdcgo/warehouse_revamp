@@ -63,6 +63,19 @@ import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_gro
 //
 // Business rule for given 32 (rpc_provide_decision.md return-stock-is-the-owners-fourteen-fields): created on the day
 // the order is marked return — its units at the batch price the order took, +1 transaction, never lowered later.
+//
+// Given 42 (e2e), as selling:owner: group warehouse · Warehouse Transfer (`metrics/inventory/transfer`, #524/#525) · a
+// transfer of 5 Product 1 from Warehouse 1 to Warehouse 2, created today → Warehouse 1 row: transfer out created count
+// 5 · Warehouse 2 row: transfer in created count 5. Its own selling team (Selling 42) restocks 5 of its Product 1 into
+// W (Warehouse 1, given 1's) at Rp 10.000 a unit, accepted onto W's rack, then opens the transfer to a warehouse of its
+// own (Warehouse 2) — created only: never processed, shipped or accepted. The cells are #525's note's
+// (`analytic-cell-<Warehouse 1 id>-sent_count`, `analytic-cell-<Warehouse 2 id>-in_created_count` — sent_* is the proto
+// name of out created); the amounts and transactions on both sides, nothing accepted yet, and the sixteen column
+// headings in the owner's order with no in transit (given 43's order, read off the real server's descriptor — the
+// then itself is the frontend story's) are `regression:` steps.
+//
+// Business rule for given 42 (rpc_provide_decision.md warehouse-transfer-is-the-owners-sixteen-fields): out under the
+// sender and in under the receiver, each created on the day the transfer is opened, at its units' value, +1 transaction.
 
 const DIGITS = Date.now().toString().slice(-6);
 const SUFFIX = `${DIGITS}s`;
@@ -71,12 +84,35 @@ const PER_UNIT = 10_000;
 
 const RESTOCK = "metrics/inventory/restock";
 const RETURN = "metrics/inventory/return";
+const TRANSFER = "metrics/inventory/transfer";
+// Warehouse Transfer's sixteen fields in the owner's order (warehouse-transfer-is-the-owners-sixteen-fields) — proto
+// names: sent_* = transfer out created, received_* = transfer in accepted.
+const TRANSFER_FIELDS = [
+  "sent_count",
+  "sent_value",
+  "sent_transaction_count",
+  "in_created_count",
+  "in_created_value",
+  "in_created_transaction_count",
+  "out_accepted_count",
+  "out_accepted_value",
+  "out_accepted_transaction_count",
+  "received_count",
+  "received_value",
+  "received_transaction_count",
+  "missing_count",
+  "missing_value",
+  "broken_count",
+  "broken_value",
+];
 
 const OWNER = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" } as const;
 // Given 21's seller's owner (Selling 21, a team of its own).
 const OWNER21 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "cown" } as const;
 // Given 32's seller's owner (Selling 32, a team of its own).
 const OWNER32 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "rown" } as const;
+// Given 42's seller's owner (Selling 42, a team of its own).
+const OWNER42 = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "town" } as const;
 
 // The given's case, VERBATIM (· is U+00B7), and its thens.
 const G1 = {
@@ -96,6 +132,11 @@ const G32 = {
   case: "group: daily · add type: return stock · an order with 3 Product 1 marked return today",
   createdCount: "then: created count 3",
   createdTransaction: "then: created transaction 1",
+};
+const G42 = {
+  case: "group: warehouse · add type: warehouse transfer · a transfer of 5 Product 1 from Warehouse 1 to Warehouse 2 · created today",
+  outCreated: "then: Warehouse 1 row: transfer out created count 5",
+  inCreated: "then: Warehouse 2 row: transfer in created count 5",
 };
 
 const username = (key: string) => `e2eim${key}${SUFFIX}`;
@@ -122,6 +163,13 @@ const ground32 = {
   shop: "", // Shop 1
   product: { id: "", code: "", name: "" }, // its Product 1
   order: "",
+};
+
+// Given 42's ground — its own selling team and Warehouse 2; Warehouse 1 is W (given 1's).
+const ground42 = {
+  team: "", // Selling 42
+  warehouse2: "", // Warehouse 2
+  product: { id: "", code: "", name: "" }, // its Product 1
 };
 
 async function seed() {
@@ -346,9 +394,75 @@ async function seed32() {
   await move(ground32.team, "RETURN");
 }
 
-/** THE WHEN — Analytic over the last 7 days, daily, filtered to Product 1, the metric (Restock unless named) added. */
-async function when(page: Page, who: string = username(OWNER.key), productId: string = ground.product.id, metric: string = RESTOCK) {
-  await page.goto(`/analytic?g=daily&r=7d&product=${productId}`);
+// GIVEN 42's ground on TODAY — Selling 42 restocks 5 of its Product 1 into W (Warehouse 1) at Rp 10.000 a unit, accepted
+// onto W's rack, and opens a transfer of the 5 from W to Warehouse 2. Created only: nobody processes, ships or accepts it.
+async function seed42() {
+  const team = async (name: string, teamCode: string, type: string) =>
+    String((await asRoot("team.v1.TeamService/TeamCreate", { name, teamCode, type, ownerUserId: ROOT_USER_ID })).team.id);
+  ground42.team = await team(`E2E Stock Counts Mover ${SUFFIX}`, `IMT${DIGITS}`, "TEAM_TYPE_SELLING");
+  ground42.warehouse2 = await team(`E2E Stock Counts WH2 ${SUFFIX}`, `IMV${DIGITS}`, "TEAM_TYPE_WAREHOUSE");
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground42.team,
+    username: username(OWNER42.key),
+    password: PASSWORD,
+    name: `Stock Counts ${OWNER42.key} ${SUFFIX}`,
+    role: OWNER42.role,
+  });
+  const account = String(
+    (
+      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+        teamId: ground42.team,
+        type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+        provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+        name: `E2E stock counts 42 ${SUFFIX}`,
+        holderName: "E2E",
+        accountNumber: `E2E-IM42-${SUFFIX}`,
+        openingBalance: 10_000_000,
+        openingOn: today(),
+      })
+    ).account.id,
+  );
+  const name = `Sabun Stok 42 ${SUFFIX}`;
+  const made = (
+    await asRoot("product.v1.ProductService/ProductCreate", {
+      teamId: ground42.team,
+      productCodePart: `IMT${DIGITS}`,
+      name,
+      categoryId: ground.category,
+    })
+  ).product;
+  const p = (ground42.product = { id: String(made.id), code: String(made.productCode), name });
+  const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+    teamId: ground42.team,
+    warehouseId: ground.warehouse,
+    financeAccountId: account,
+    items: [{ productId: p.id, productCode: p.code, name: p.name, count: 5, total: 5 * PER_UNIT }],
+  });
+  await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+    teamId: ground.warehouse,
+    requestId: restock.request.id,
+    lines: [{ itemId: restock.request.items[0].id, receivedCount: 5, placements: [{ placementId: ground.rack, quantity: 5 }] }],
+  });
+  await asRoot("inventory.v1.WarehouseTransferService/WarehouseTransferCreate", {
+    teamId: ground42.team,
+    fromWarehouseId: ground.warehouse,
+    toWarehouseId: ground42.warehouse2,
+    lines: [{ productId: p.id, count: "5" }],
+  });
+}
+
+/**
+ * THE WHEN — Analytic over the last 7 days, by `group` (daily unless named), filtered to Product 1 when a product is
+ * given, the metric (Restock unless named) added.
+ */
+async function when(
+  page: Page,
+  who: string = username(OWNER.key),
+  productId: string = ground.product.id,
+  metric: string = RESTOCK,
+  group: string = "daily",
+) {
+  await page.goto(`/analytic?g=${group}&r=7d${productId ? `&product=${productId}` : ""}`);
   await expect(page.getByTestId("current-user")).toHaveText(who);
   await addMetric(page, "inventory", metric);
 }
@@ -370,6 +484,7 @@ test.beforeAll(async () => {
   await seed();
   await seed21();
   await seed32();
+  await seed42();
 });
 
 // ── 1 · Restock accepted today: 8 good, 1 broken, 1 missing — the seller's owner ────────────────────────────────────
@@ -447,6 +562,48 @@ test.describe(`${OWNER32.given} wants to see statistics (${G32.case})`, () => {
     });
     await test.step("regression: created amount Rp 30.000 — the 3 units at the batch price the order took", async () => {
       await expect.soft(page.getByTestId(day("created_value"))).toHaveText(rupiah(3 * PER_UNIT));
+    });
+  });
+});
+
+// ── 42 · a transfer of 5 Product 1 from Warehouse 1 to Warehouse 2, created today — the seller's owner ──────────────
+
+test.describe(`${OWNER42.given} wants to see statistics (${G42.case})`, () => {
+  test(`${OWNER42.given} add analytic metric`, async ({ page }) => {
+    const w1 = (field: string) => `analytic-cell-${ground.warehouse}-${field}`;
+    const w2 = (field: string) => `analytic-cell-${ground42.warehouse2}-${field}`;
+    await signInAs(page, username(OWNER42.key), PASSWORD, ground42.team);
+    await when(page, username(OWNER42.key), "", TRANSFER, "warehouse");
+    await lands(page, w1("sent_count"), "5");
+
+    // out under the sender, on the day the transfer is opened
+    await test.step(G42.outCreated, async () => {
+      await expect.soft(page.getByTestId(`analytic-row-${ground.warehouse}`)).toBeVisible();
+      await expect.soft(page.getByTestId(w1("sent_count"))).toHaveText("5");
+    });
+    // in under the receiver, on the same day — before anything ships
+    await test.step(G42.inCreated, async () => {
+      await expect.soft(page.getByTestId(`analytic-row-${ground42.warehouse2}`)).toBeVisible();
+      await expect.soft(page.getByTestId(w2("in_created_count"))).toHaveText("5");
+    });
+    await test.step("regression: each side Rp 50.000 and one transaction, on its own warehouse only, nothing accepted yet", async () => {
+      await expect.soft(page.getByTestId(w1("sent_value"))).toHaveText(rupiah(5 * PER_UNIT));
+      await expect.soft(page.getByTestId(w1("sent_transaction_count"))).toHaveText("1");
+      await expect.soft(page.getByTestId(w1("in_created_count"))).toHaveText("0");
+      await expect.soft(page.getByTestId(w2("in_created_value"))).toHaveText(rupiah(5 * PER_UNIT));
+      await expect.soft(page.getByTestId(w2("in_created_transaction_count"))).toHaveText("1");
+      await expect.soft(page.getByTestId(w2("sent_count"))).toHaveText("0");
+      await expect.soft(page.getByTestId(w1("out_accepted_count"))).toHaveText("0");
+      await expect.soft(page.getByTestId(w2("received_count"))).toHaveText("0");
+    });
+    await test.step("regression: the sixteen columns in the owner's order, no in transit — off the real server's descriptor", async () => {
+      const heads = await page
+        .getByTestId("analytic-table")
+        .locator('[data-testid^="analytic-sort-"]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+      expect.soft(heads.filter((h) => h !== "analytic-sort-key")).toEqual(TRANSFER_FIELDS.map((f) => `analytic-sort-${f}`));
+      await expect.soft(page.getByTestId("analytic-sort-in_transit_count")).toHaveCount(0);
+      await expect.soft(page.getByTestId("analytic-headline-in_transit_count-value")).toHaveCount(0);
     });
   });
 });
