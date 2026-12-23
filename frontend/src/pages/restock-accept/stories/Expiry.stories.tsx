@@ -20,6 +20,7 @@ import {
   lineOf,
   loaded,
 } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE WAREHOUSE TYPES THE EXPIRY AT THE ACCEPT (owner: *"A"*, the-warehouse-types-the-expiry-at-the-accept,
 // docs/business/inventory/context_decision.md; accepted as shown, the-expiry-prototypes-are-accepted). Each product line
@@ -322,7 +323,7 @@ export const Phone: Story = {
  */
 export const Summary: Story = {
   name: "Summary · each line's date",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await pickDay(canvasElement, COFFEE.productId, IN_20_DAYS);

@@ -1,18 +1,28 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack } from "@chakra-ui/react";
-import { Ban, MoreHorizontal, Wallet } from "lucide-react";
+import { Alert, Button, Field, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { ArrowDownLeft, ArrowUpRight, Ban, TriangleAlert, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { useCanWrite } from "../team/TeamContext";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
-import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
+import { CompactActions } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
+import { formatRupiahNumber } from "../../lib/money";
+import { useFinancialAccountsByIds } from "../financialAccount/queries";
+import { NotImplemented } from "../pending/NotImplemented";
+import { usePendingMarks } from "../pending/PendingMarks";
+import { COST_PENDING } from "./costPending";
+import { CustomShipmentStatusBadge } from "./CustomShipmentBadges";
+import { CustomShipmentIdentityCard } from "./CustomShipmentIdentityCard";
+import { ParcelStatusChange } from "./ParcelStatusChange";
+import { PayerField } from "./PayerField";
 import type { CustomShipment, SellingAction } from "./customShipments";
 import { sellingActions } from "./customShipments";
 import { useCancelCustomShipment, useSetCustomShipmentCost } from "./queries";
@@ -28,69 +38,62 @@ const LOOK: Record<SellingAction, { icon: LucideIcon; labelKey: string; slug: st
 // (the-admin-team-monitors-read-only). Picking and the handover are the warehouse's, and never appear here. Each act is
 // the owning team's RPC (CustomShipmentCostSet / CustomShipmentCancel, as the parcel's `team_id`); a refusal says the
 // server's sentence and the screen re-reads the parcel as it now is.
+//
+// EACH DIALOG IS THE RESTOCK'S AND THE TRANSFER'S: the parcel's identity card at its top, and *Status berubah* when the act
+// moves the status — Batalkan does, Ubah Ongkir does not (an-act-names-its-record-and-its-status-move). On a phone each
+// opens as a drawer from the bottom.
+//
+// THE PARCEL'S PAGE DRAWS THEM AS THE TRANSFER'S DOES: labelled buttons in its title row on a desktop, their icons in the
+// sticky bar, and on a phone at the foot of the Barang tab — Ubah Ongkir the big button, Batalkan its icon beside it, or the
+// big one itself when it is alone (a-phone-pages-main-act-is-the-big-button-at-the-foot).
 export function SellingCustomShipmentActions({
   shipment,
   variant,
+  idSuffix = "",
 }: {
   shipment: CustomShipment;
-  /** `menu` — one ⋯ trigger (a phone header). `buttons` — labelled buttons (a desktop header). */
-  variant: "menu" | "buttons";
+  /** `buttons` — labelled buttons (a desktop header). `compact` — a sticky bar's icons. `foot` — a phone page's, at its foot. */
+  variant: "buttons" | "compact" | "foot";
+  /** Appended to every test id — the sticky bar's copy (`-sticky`). */
+  idSuffix?: string;
 }) {
   const { t } = useTranslation();
   const { items, dialog } = useSellingActItems(shipment);
-  // The phone header's ⋯: closing, it lets go of the focus — the dialog an item opens gives it back to the ⋯ (#246).
-  const letGo = useClosingMenuLetsGoOfTheFocus();
 
   if (items.length === 0) return null;
 
+  const menuLabel = t("customShipment.actions.menu");
+  const menuTestId = `custom-shipment-actions-${shipment.id}${idSuffix}`;
+  const acts = items.map((item) => ({
+    id: item.id,
+    label: item.label,
+    icon: item.icon,
+    danger: item.danger,
+    testId: `${item.testId}${idSuffix}`,
+    onClick: item.onSelect,
+  }));
+
   return (
     <>
-      {variant === "buttons" ? (
+      {variant === "foot" ? (
+        <FootActions
+          menuLabel={menuLabel}
+          menuTestId={menuTestId}
+          testId="custom-shipment-detail-foot"
+          // Ubah Ongkir leads: it is what the team comes back to its parcel to do — the courier prices by the packed parcel.
+          actions={acts.map((act) => ({ ...act, primary: act.id === "editCost" }))}
+        />
+      ) : variant === "compact" ? (
+        <CompactActions menuLabel={menuLabel} menuTestId={menuTestId} actions={acts} />
+      ) : (
         <HStack gap="2" wrap="wrap">
-          {items.map((item) => (
-            <Button
-              key={item.id}
-              variant="outline"
-              colorPalette={item.danger ? "error" : undefined}
-              data-testid={item.testId}
-              onClick={item.onSelect}
-            >
-              <Icon as={item.icon} boxSize="4" />
-              {item.label}
+          {acts.map((act) => (
+            <Button key={act.id} variant="outline" colorPalette={act.danger ? "error" : undefined} data-testid={act.testId} onClick={act.onClick}>
+              <Icon as={act.icon} boxSize="4" />
+              {act.label}
             </Button>
           ))}
         </HStack>
-      ) : (
-        <Menu.Root onOpenChange={letGo.onOpenChange}>
-          <Menu.Trigger asChild>
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={t("customShipment.actions.menu")}
-              data-testid={`custom-shipment-actions-${shipment.id}`}
-            >
-              <Icon as={MoreHorizontal} boxSize="4" />
-            </IconButton>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content ref={letGo.contentRef}>
-                {items.map((item) => (
-                  <Menu.Item
-                    key={item.id}
-                    value={item.id}
-                    color={item.danger ? "error.fg" : undefined}
-                    data-testid={item.testId}
-                    onSelect={item.onSelect}
-                  >
-                    <Icon as={item.icon} boxSize="4" />
-                    {item.label}
-                  </Menu.Item>
-                ))}
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
       )}
 
       {dialog}
@@ -139,15 +142,22 @@ export function useSellingActItems(shipment: CustomShipment, enabled = true): { 
 const digitsOf = (n: number | undefined) => (n !== undefined && n > 0 ? String(n) : "");
 const amountOf = (digits: string) => (digits === "" ? 0 : Number(digits));
 
-// UBAH ONGKIR — *Kami bayar*: the team's account and its cost, until the handover
-// (the-courier-is-paid-by-the-team-or-by-the-warehouse, 🔄 A). The courier prices by the packed parcel, so the team
-// often knows the cost only after the warehouse has packed it — as a transfer's Edit Cost. The account stays required:
-// *Kami bayar* is the team paying from one of its accounts.
+// UBAH ONGKIR — who pays the courier, and the team's account and cost when it is the team, until the handover
+// (the-courier-is-paid-by-the-team-or-by-the-warehouse). The courier prices by the packed parcel, so the team often knows
+// the cost only after the warehouse has packed it — as a transfer's Edit Cost. The account stays required: *Dibayar tim* is
+// the team paying from one of its accounts.
+//
+// WHAT IT DOES TO THE ACCOUNTS IS SAID BEFORE SIMPAN (AccountMoves). A changed PAYER cannot be saved yet (costPending.ts),
+// so Simpan waits for it.
 function EditCostDialog({ shipment, onClose }: { shipment: CustomShipment; onClose: () => void }) {
   const { t } = useTranslation();
   const costSet = useSetCustomShipmentCost();
+  const [payer, setPayer] = useState(shipment.payer);
   const [cost, setCost] = useState(digitsOf(shipment.shippingCost));
   const [accountId, setAccountId] = useState(shipment.financeAccountId);
+  const teamPays = payer === "TEAM";
+  const payerChanged = payer !== shipment.payer;
+  const marks = usePendingMarks();
 
   async function confirm() {
     try {
@@ -167,28 +177,94 @@ function EditCostDialog({ shipment, onClose }: { shipment: CustomShipment; onClo
       message={t("customShipment.cost.message")}
       confirmLabel={t("customShipment.cost.confirm")}
       dismissLabel={t("common.cancel")}
-      confirmDisabled={accountId === 0n}
+      sheetOnPhone
+      confirmDisabled={payerChanged || !teamPays || accountId === 0n}
       onConfirm={confirm}
     >
       <Stack gap="field">
-        <Field.Root>
-          <Field.Label>{t("customShipment.form.cost")}</Field.Label>
-          <CurrencyInput fraction value={cost} onChange={setCost} data-testid="custom-shipment-cost-amount" />
-        </Field.Root>
-        <Field.Root required>
-          <Field.Label>
-            {t("customShipment.form.account")}
-            <Field.RequiredIndicator />
-          </Field.Label>
-          <FinancialAccountSelect
-            teamId={shipment.teamId}
-            value={accountId > 0n ? accountId : undefined}
-            onChange={setAccountId}
-            testId="custom-shipment-cost-account"
-          />
-        </Field.Root>
+        <CustomShipmentIdentityCard shipment={shipment} testId="custom-shipment-cost-identity" />
+        <PayerField
+          value={payer}
+          onChange={setPayer}
+          mark={<NotImplemented list={COST_PENDING} id="payerChange" />}
+          testId="custom-shipment-cost-payer"
+        />
+        {/* Why Simpan waits — a phone has no hover to read the mark's words by. */}
+        {payerChanged && marks && (
+          <Text fontSize="xs" color="warning.fg" data-testid="custom-shipment-cost-payer-pending">
+            {t("customShipment.pending.payerChange.reason")}
+          </Text>
+        )}
+        {teamPays && (
+          <>
+            <Field.Root>
+              <Field.Label>{t("customShipment.form.cost")}</Field.Label>
+              <CurrencyInput fraction value={cost} onChange={setCost} data-testid="custom-shipment-cost-amount" />
+            </Field.Root>
+            <Field.Root required>
+              <Field.Label>
+                {t("customShipment.form.account")}
+                <Field.RequiredIndicator />
+              </Field.Label>
+              <FinancialAccountSelect
+                teamId={shipment.teamId}
+                value={accountId > 0n ? accountId : undefined}
+                onChange={setAccountId}
+                testId="custom-shipment-cost-account"
+              />
+            </Field.Root>
+          </>
+        )}
+        <AccountMoves
+          teamId={shipment.teamId}
+          before={{ accountId: shipment.payer === "TEAM" ? shipment.financeAccountId : 0n, amount: shipment.shippingCost ?? 0 }}
+          after={{ accountId: teamPays ? accountId : 0n, amount: amountOf(cost) }}
+        />
       </Stack>
     </ConfirmDialog>
+  );
+}
+
+interface Paid {
+  /** 0 — no account pays. */
+  accountId: bigint;
+  amount: number;
+}
+
+/**
+ * WHAT SAVING DOES TO THE TEAM'S ACCOUNTS — the money already out comes back to the account that paid, and the new cost
+ * leaves the one that pays now; the same account moves by the difference alone. Nothing when no money moves.
+ *
+ *   ↙  Rp 18.000 kembali ke BCA Operasional
+ *   ↗  Rp 20.000 keluar dari Mandiri Toko
+ */
+function AccountMoves({ teamId, before, after }: { teamId: bigint; before: Paid; after: Paid }) {
+  const { t } = useTranslation();
+  const accounts = useFinancialAccountsByIds(teamId, [before.accountId, after.accountId].filter((id) => id > 0n));
+  const nameOf = (id: bigint) => accounts.data?.get(id.toString())?.name ?? t("customShipment.detail.accountRef", { id: id.toString() });
+  const same = before.accountId === after.accountId;
+  // The sen exactly, without a float's tail.
+  const diff = Math.round((after.amount - before.amount) * 100) / 100;
+  const back = before.accountId === 0n ? 0 : same ? Math.max(0, -diff) : before.amount;
+  const out = after.accountId === 0n ? 0 : same ? Math.max(0, diff) : after.amount;
+
+  if (back === 0 && out === 0) return null;
+
+  return (
+    <Stack gap="1.5" bg="bg.muted" borderRadius="l2" px="4" py="3" fontSize="sm" data-testid="custom-shipment-cost-moves">
+      {back > 0 && (
+        <HStack gap="2" data-testid="custom-shipment-cost-back">
+          <Icon as={ArrowDownLeft} boxSize="4" color="success.fg" aria-hidden />
+          <Text>{t("customShipment.cost.back", { amount: formatRupiahNumber(back), account: nameOf(before.accountId) })}</Text>
+        </HStack>
+      )}
+      {out > 0 && (
+        <HStack gap="2" data-testid="custom-shipment-cost-out">
+          <Icon as={ArrowUpRight} boxSize="4" color="error.fg" aria-hidden />
+          <Text>{t("customShipment.cost.out", { amount: formatRupiahNumber(out), account: nameOf(after.accountId) })}</Text>
+        </HStack>
+      )}
+    </Stack>
   );
 }
 
@@ -212,10 +288,31 @@ function CancelDialog({ shipment, onClose }: { shipment: CustomShipment; onClose
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("customShipment.cancel.title", { id: shipment.id.toString() })}
-      message={t(shipment.kind === "SAMPLE" ? "customShipment.cancel.messageSample" : "customShipment.cancel.messageReship")}
       confirmLabel={t("customShipment.cancel.confirm")}
       dismissLabel={t("customShipment.cancel.dismiss")}
+      sheetOnPhone
       onConfirm={confirm}
-    />
+    >
+      <Stack gap="field">
+        <CustomShipmentIdentityCard shipment={shipment} testId="custom-shipment-cancel-identity" />
+        {/* A CANCEL CANNOT BE UNDONE — a warning on a grey ground under the card, as the restock's and the transfer's. */}
+        <Alert.Root status="warning" bg="bg.muted" color="fg" data-testid="custom-shipment-cancel-warning">
+          <Alert.Indicator color="warning.fg">
+            <Icon as={TriangleAlert} />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title fontWeight="bold">{t("customShipment.cancel.warnTitle")}</Alert.Title>
+            <Alert.Description color="fg.muted">
+              {t(shipment.kind === "SAMPLE" ? "customShipment.cancel.messageSample" : "customShipment.cancel.messageReship")}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
+        <ParcelStatusChange
+          from={<CustomShipmentStatusBadge status={shipment.status} />}
+          to={<CustomShipmentStatusBadge status="CANCELLED" />}
+          testId="custom-shipment-cancel-status"
+        />
+      </Stack>
+    </ConfirmDialog>
   );
 }

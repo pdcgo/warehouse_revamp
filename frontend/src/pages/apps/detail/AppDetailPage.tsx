@@ -24,7 +24,7 @@ import { enterStep } from "../../../lib/motion";
 import { showToWord } from "../components/AppFormDialog";
 import { AppIcon } from "../components/AppIcon";
 import { VersionHistoryList } from "../components/VersionHistoryList";
-import { formatFileSize } from "../components/fileSize";
+import { formatFileSize } from "../../../lib/fileSize";
 import { downloadName } from "../limits";
 
 /** One page of the app's versions, as AppVersionList answers it — newest first, ten a page. */

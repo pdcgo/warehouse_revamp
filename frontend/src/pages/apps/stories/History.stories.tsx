@@ -4,8 +4,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { appScenario, appSeed, withApp, withVersions } from "../../../../.storybook/appScenario";
 import { moveTheClock } from "../../../../.storybook/heldClock";
 import { formatUnixDateTime, formatUnixDateTimeShort } from "../../../lib/datetime";
+import { formatFileSize } from "../../../lib/fileSize";
 import { userEvent } from "../../../lib/userEventStory";
-import { formatFileSize } from "../components/fileSize";
 import { downloadName } from "../limits";
 import {
   APPS_META,

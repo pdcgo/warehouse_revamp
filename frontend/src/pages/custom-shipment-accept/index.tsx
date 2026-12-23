@@ -57,7 +57,8 @@ export function CustomShipmentAcceptPage() {
   const heading = t("restockResolution.inbound.receive");
 
   const mine = parcel !== null && teamId !== undefined && parcel.warehouseId === teamId;
-  const acceptable = mine && parcel.status === "ARRIVED";
+  // From on its way too, as a restock's: a box nobody signed for can still be counted in.
+  const acceptable = mine && (parcel.status === "ON_THE_WAY" || parcel.status === "ARRIVED");
 
   usePageTitle({ heading, record: acceptable ? `#${parcel.id.toString()}` : undefined });
 
@@ -103,7 +104,7 @@ export function CustomShipmentAcceptPage() {
     );
   }
 
-  // NOT ACCEPTABLE — not signed for yet, already received, or lost.
+  // NOT ACCEPTABLE — already received, or lost.
   if (!acceptable) {
     return (
       <Stack gap="section" animationStyle="enter" data-testid="inbound-accept-page">

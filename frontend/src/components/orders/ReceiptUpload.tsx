@@ -8,6 +8,7 @@ import { useDocumentUpload } from "../../features/documents/useDocumentUpload";
 import { DocumentResourceType } from "../../gen/warehouse/document/v1/document_pb";
 import { toaster } from "../feedback/Toaster";
 import { FileDropField } from "../inputs/FileDropField";
+import type { FileDropFieldProps } from "../inputs/FileDropField";
 
 // What the order carries: a REFERENCE to the uploaded document, not the file. Matches
 // warehouse.selling.v1.OrderReceipt exactly.
@@ -219,7 +220,7 @@ export function ReceiptUpload({
 /**
  * THE RECEIPT AS A FIELD (owner, 2026-12-22, on the restock form) — FileDropField over the same upload: a box across the
  * form a file is dropped on or picked into; attached, the box shows the file's preview and name (both opening it in a
- * new tab, through its download link) and an × — no card under a button. The order form keeps ReceiptUpload's button.
+ * new tab, through its download link) and an × — no card under a button. The order form's is the larger one (`lg`).
  */
 export function ReceiptDropField({
   teamId,
@@ -227,6 +228,7 @@ export function ReceiptDropField({
   onChange,
   onFile,
   disabled,
+  size,
   testId = "receipt-drop",
 }: {
   teamId: bigint;
@@ -235,6 +237,7 @@ export function ReceiptDropField({
   /** See `useReceiptUpload`. */
   onFile?: (file: File | null) => void;
   disabled?: boolean;
+  size?: FileDropFieldProps["size"];
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -260,6 +263,7 @@ export function ReceiptDropField({
       removeLabel={t("orders.receiptRemove")}
       openLabel={t("orders.receiptOpen")}
       dropText={t("orders.receiptDropRelease")}
+      size={size}
       testId={testId}
     />
   );

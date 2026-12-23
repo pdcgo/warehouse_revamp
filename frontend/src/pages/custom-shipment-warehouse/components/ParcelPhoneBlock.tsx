@@ -7,7 +7,8 @@ import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { RowMenuButton } from "../../../components/chrome/RowMenu";
 import { toaster } from "../../../components/feedback/Toaster";
-import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "../../../features/customShipment/CustomShipmentBadges";
+import { CustomShipmentKindBadge, CustomShipmentStatusBadge, payerKey } from "../../../features/customShipment/CustomShipmentBadges";
+import { CustomShipmentIdentityCard } from "../../../features/customShipment/CustomShipmentIdentityCard";
 import type { CustomShipment } from "../../../features/customShipment/customShipments";
 import { GoodsMissingBlockLine } from "../../../features/customShipment/GoodsMissing";
 import { useCustomShipmentRowMenu } from "../../../features/customShipment/rowMenu";
@@ -140,7 +141,12 @@ export function ParcelPhoneBlock({
 
       {/* The tags' line shows only under a tag filter; the ⋯'s Ubah Tag opens its sheet either way. */}
       <Box display={showTags ? "contents" : "none"}>
-        <CustomShipmentRowTags parcel={shipment} phone tags={menu.tags} />
+        <CustomShipmentRowTags
+          parcel={shipment}
+          identity={<CustomShipmentIdentityCard shipment={shipment} testId={`custom-shipment-list-tag-parcel-${id}`} />}
+          phone
+          tags={menu.tags}
+        />
       </Box>
 
       <Flex align="center" justify="space-between" gap="3">
@@ -148,7 +154,7 @@ export function ParcelPhoneBlock({
           {formatUnixDateTimeShort(shipment.createdAtUnix)}
         </Text>
         <Badge colorPalette="gray" variant="subtle">
-          {t(shipment.payer === "WAREHOUSE" ? "customShipment.freight.warehouse" : "customShipment.freight.team")}
+          {t(payerKey(shipment.payer, "selling"))}
         </Badge>
       </Flex>
 

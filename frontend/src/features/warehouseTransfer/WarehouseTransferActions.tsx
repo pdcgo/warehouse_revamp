@@ -27,7 +27,7 @@ import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
-import { ReceiptUpload, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
+import { ReceiptDropField, type ReceiptValue, emptyReceipt } from "../../components/orders/ReceiptUpload";
 import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import { fromHere } from "../../lib/cameFrom";
 
@@ -402,10 +402,9 @@ function ShipDialog({
         </Field.Root>
         <Field.Root>
           <Field.Label>{t("warehouseTransfer.ship.labelPhoto")}</Field.Label>
-          <Box w="full" data-testid="transfer-ship-label">
-            <ReceiptUpload teamId={teamId} value={labelPhoto} onChange={setLabelPhoto} />
-          </Box>
-          <Field.HelperText>{t("warehouseTransfer.ship.optionalHint")}</Field.HelperText>
+          {/* The resi as a field, as on the restock form. */}
+          <ReceiptDropField teamId={teamId} value={labelPhoto} onChange={setLabelPhoto} testId="transfer-ship-label" />
+          <Field.HelperText>{t("warehouseTransfer.ship.labelPhotoHelp")}</Field.HelperText>
         </Field.Root>
       </Stack>
     </ConfirmDialog>

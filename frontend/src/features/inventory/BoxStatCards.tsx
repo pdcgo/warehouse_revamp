@@ -44,6 +44,7 @@ export function BoxStatCards({
   children,
   prefix = "restock-detail",
   percentLines = false,
+  shareLine,
   small = false,
 }: {
   /** Anything counted yet — until then the four after the first read "—", not counted yet. */
@@ -72,6 +73,8 @@ export function BoxStatCards({
   prefix?: string;
   /** Once counted, the four after Produk say their share of what was ordered — *96,7% dari 30 dipesan* — in place of their words. */
   percentLines?: boolean;
+  /** That share's words where the box was SENT and not ordered — a supplier's reshipping. A phone's short line names neither. */
+  shareLine?: (share: string | null, ordered: number) => string;
   /** The cards small — a phone's tab (SummaryCard's `small`). */
   small?: boolean;
 }) {
@@ -92,7 +95,7 @@ export function BoxStatCards({
 
     return isMobile
       ? t("restock.detail.stat.shareOfOrderedShort", { share, ordered: Number(ordered) })
-      : t("restock.detail.stat.shareOfOrdered", { share, count: Number(ordered) });
+      : (shareLine?.(share, Number(ordered)) ?? t("restock.detail.stat.shareOfOrdered", { share, count: Number(ordered) }));
   };
 
   return (

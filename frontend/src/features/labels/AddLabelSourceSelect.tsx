@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Combobox, Flex, Portal, Stack, Text, useListCollection } from "@chakra-ui/react";
 
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
-import type { LabelKind } from "./labelSet";
+import type { LabelKind, SourceId } from "./labelSet";
 
 /** One transaction offered — its number, its status, and a line saying what is in the box and its resi. */
 export interface LabelSourceOption {
@@ -37,8 +37,8 @@ export function AddLabelSourceSelect({
   /** What is typed, as it is typed. */
   onSearch: (term: string) => void;
   /** The ones already on the page. */
-  taken: bigint[];
-  onAdd: (id: bigint) => void;
+  taken: SourceId[];
+  onAdd: (id: SourceId) => void;
   /** The print is full (at-most-fifty-restocks-a-print). */
   disabled?: boolean;
   words: { placeholder: string; label: string; none: string };
@@ -56,7 +56,7 @@ export function AddLabelSourceSelect({
     initialItems: [],
     itemToString: (option) => `#${option.id.toString()}`,
     itemToValue: (option) => option.id.toString(),
-    isItemDisabled: (option) => takenRef.current.includes(option.id),
+    isItemDisabled: (option) => takenRef.current.includes(option.id.toString()),
   });
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function AddLabelSourceSelect({
       onValueChange={(e) => {
         const picked = e.value[0];
         if (picked === undefined) return;
-        onAdd(BigInt(picked));
+        onAdd(picked);
         onSearch("");
         setRound((n) => n + 1);
       }}

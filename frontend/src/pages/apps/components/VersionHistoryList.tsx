@@ -14,7 +14,7 @@ import { rpcError } from "../../../api/clients";
 import type { AppVersion } from "../../../gen/warehouse/app/v1/app_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { downloadName } from "../limits";
-import { formatFileSize } from "./fileSize";
+import { formatFileSize } from "../../../lib/fileSize";
 
 // THE VERSION LIST — Riwayat Versi's body (root-publishes-apps-and-the-teams-download-them, *the history*;
 // apps-prototype-is-accepted point 4), drawn on the app's detail page (detail/AppDetailPage — the history moved there from

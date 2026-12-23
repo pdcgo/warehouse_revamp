@@ -35,6 +35,7 @@ import { inventoryRefusal } from "./refusalStub";
 import {
   CustomShipmentDirection as D,
   CustomShipmentKind as K,
+  CustomShipmentLogKind as LK,
   CustomShipmentPayer as P,
   CustomShipmentStatus as S,
 } from "../src/gen/warehouse/inventory/v1/custom_shipment_pb";
@@ -99,6 +100,8 @@ export interface InboundRow {
   lostReason: string;
   /** Its restock is a LOST one — a reopen there lifts the mark alone (a lost restock carries no problem tag). */
   restockLost: boolean;
+  /** The seller's *Ubah Resi* and *Ubah Harga*, as trail rows; the steps' rows are read off their own times. */
+  edits: { kind: LK; status: S; atUnix: bigint; description: string }[];
 }
 
 /** A Riwayat row of the settlement — RestockLog on the wire (kind RESOLUTION / SETTLED / REOPENED). */
@@ -219,6 +222,7 @@ function seedParcel(fields: Partial<InboundRow> & Pick<InboundRow, "id" | "resto
     lostAtUnix: 0n,
     lostReason: "",
     restockLost: false,
+    edits: [],
     ...fields,
   };
 }
@@ -458,6 +462,7 @@ export function recordResolution(r: RestockFacts, req: ResolutionCreateIn) {
       lostAtUnix: 0n,
       lostReason: "",
       restockLost: r.status === RS.LOST,
+    edits: [],
     };
     row.customShipmentId = parcel.id;
     s.parcels.push(parcel);
@@ -534,6 +539,17 @@ export function settledThenReopenedForStory() {
   });
 }
 
+/** A STORY'S SEED — 902 counted in by Budi: 15 sent, 14 came, one of them broken; the good ones on rack 41. */
+export function countedInForStory() {
+  const parcel = inboundById(902n)!;
+  parcel.status = S.RECEIVED;
+  parcel.receivedByUserId = BUDI;
+  parcel.receivedAtUnix = nowUnix();
+  parcel.items[0]!.received = 14n;
+  parcel.items[0]!.broken = 1n;
+  parcel.items[0]!.rackId = 41n;
+}
+
 /** A STORY'S SEED — restock `restockId` marked settled by Ani an hour ago, with its Riwayat row (the caller takes its
  * problem tags off, as the settle did). */
 export function settledForStory(restockId: bigint) {
@@ -565,6 +581,36 @@ export function inboundSideOf(p: InboundRow, teamId: bigint): "owner" | "warehou
   if (p.teamId === teamId) return "owner";
   if (p.warehouseId === teamId) return "warehouse";
   return null;
+}
+
+/** Its trail, oldest first — a price edit names no figure to a warehouse. */
+function trailOf(p: InboundRow, moneyFree: boolean) {
+  const steps = [
+    { to: S.ON_THE_WAY, at: p.createdAtUnix, by: p.createdByUserId, description: "" },
+    { to: S.LOST, at: p.lostAtUnix, by: p.lostByUserId, description: p.lostReason },
+    { to: S.ARRIVED, at: p.arrivedAtUnix, by: p.arrivedByUserId, description: "" },
+    { to: S.RECEIVED, at: p.receivedAtUnix, by: p.receivedByUserId, description: "" },
+  ].filter((step) => step.at > 0n);
+  const rows = [
+    ...steps.map((step, i) => ({
+      kind: LK.STATUS,
+      fromStatus: steps[i - 1]?.to ?? S.UNSPECIFIED,
+      toStatus: step.to,
+      actorUserId: step.by,
+      atUnix: step.at,
+      description: step.description,
+    })),
+    ...p.edits.map((edit) => ({
+      kind: edit.kind,
+      fromStatus: edit.status,
+      toStatus: edit.status,
+      actorUserId: p.createdByUserId,
+      atUnix: edit.atUnix,
+      description: moneyFree && edit.kind === LK.PRICE_EDIT ? "" : edit.description,
+    })),
+  ].sort((a, b) => Number(a.atUnix - b.atUnix));
+
+  return rows.map((row, i) => ({ id: p.id * 100n + BigInt(i + 1), isOverride: false, missing: [], ...row }));
 }
 
 /** The parcel as THIS reader receives it — a warehouse is answered no seller price (UNSET). */
@@ -600,7 +646,7 @@ export function inboundWire(p: InboundRow, teamId: bigint) {
       rackId: i.rackId,
     })),
     total: undefined,
-    logs: [],
+    logs: trailOf(p, moneyFree),
     createdByUserId: p.createdByUserId,
     createdAtUnix: p.createdAtUnix,
     arrivedByUserId: p.arrivedByUserId,
@@ -655,20 +701,26 @@ function heldInbound(id: bigint, teamId: bigint, side: "owner" | "warehouse"): I
 export function setInboundResi(req: { teamId: bigint; id: bigint; resi: string }) {
   const p = heldInbound(req.id, req.teamId, "owner");
   if (p.status !== S.ON_THE_WAY) throw customShipmentWrongStatus(p.status, "given a new resi", S.ON_THE_WAY);
+  p.edits.push({ kind: LK.RESI_EDIT, status: p.status, atUnix: nowUnix(), description: `${p.resi || "—"} → ${req.resi || "—"}` });
   p.resi = req.resi;
 
   return p;
 }
 
+const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
+
 export function setInboundPrices(req: { teamId: bigint; id: bigint; lines: { itemId: bigint; priceUnit: number }[] }) {
   const p = heldInbound(req.id, req.teamId, "owner");
   if (p.status !== S.ON_THE_WAY && p.status !== S.ARRIVED) throw customShipmentWrongStatus(p.status, "re-priced", S.ON_THE_WAY, S.ARRIVED);
+  const changes: string[] = [];
   for (const line of req.lines) {
     const item = p.items.find((i) => i.id === line.itemId);
     if (!item) throw inboundLineUnknown();
     if (line.priceUnit <= 0) throw invalid("a price above 0");
+    if (item.priceUnit !== line.priceUnit) changes.push(`${item.productCode} ${rupiah(item.priceUnit)} → ${rupiah(line.priceUnit)}`);
     item.priceUnit = line.priceUnit;
   }
+  if (changes.length > 0) p.edits.push({ kind: LK.PRICE_EDIT, status: p.status, atUnix: nowUnix(), description: changes.join("; ") });
 
   return p;
 }

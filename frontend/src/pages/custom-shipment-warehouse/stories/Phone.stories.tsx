@@ -33,7 +33,7 @@ export const TheCard: Story = {
     await waitFor(() => expect(within(card).getByTestId("custom-shipment-other-801")).toHaveTextContent("Toko Melati"));
     await expect(within(card).getByTestId("custom-shipment-products-801")).toHaveTextContent("1");
     await expect(within(card).getByTestId("custom-shipment-units-801")).toHaveTextContent("3");
-    await expect(card).toHaveTextContent("Warehouse pays");
+    await expect(card).toHaveTextContent("Paid by the warehouse");
     // Not on the card: what is in it by name, who it goes to, any money.
     await expect(card).not.toHaveTextContent("Beras Pandan Wangi");
     await expect(within(card).queryByTestId("custom-shipment-recipient-801")).toBeNull();

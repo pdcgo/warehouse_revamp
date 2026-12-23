@@ -33,21 +33,31 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// As it opens: the order's own number and its own label file. No play, so it stays as it is while it is looked at.
+export const Default: Story = {
+  args: { open: true, onOpenChange: () => {}, teamId: ORDER.teamId, orderId: ORDER.id },
+};
+
+export const Mobile: Story = {
+  args: Default.args,
+  globals: { viewport: { value: "mobile2" } },
+};
+
 // The order's own number and file, and nothing to save until one of them changes.
 export const OpensOnTheOrdersValues: Story = {
-  args: { open: true, onOpenChange: () => {}, teamId: ORDER.teamId, orderId: ORDER.id },
+  args: Default.args,
   play: async () => {
     await expect(await screen.findByTestId("edit-receipt-code")).toHaveValue(ORDER.receiptCode);
-    await expect(screen.getByTestId("order-receipt-attached")).toHaveTextContent(ORDER.receipt!.filename);
+    await expect(screen.getByTestId("edit-receipt-file-name")).toHaveTextContent(ORDER.receipt!.filename);
     await expect(screen.getByTestId("edit-receipt-save")).toBeDisabled();
   },
 };
 
 // Removing the file sends the file alone — an empty document — and leaves the number out of the request.
 export const RemovingTheFileSendsOnlyTheFile: Story = {
-  args: OpensOnTheOrdersValues.args,
+  args: Default.args,
   play: async () => {
-    await userEvent.click(await screen.findByTestId("order-receipt-remove"));
+    await userEvent.click(await screen.findByTestId("edit-receipt-file-remove"));
     await userEvent.click(screen.getByTestId("edit-receipt-save"));
 
     await waitFor(() => expect(screen.queryByTestId("edit-receipt-dialog")).not.toBeInTheDocument());
@@ -57,7 +67,7 @@ export const RemovingTheFileSendsOnlyTheFile: Story = {
 
 // A number typed back to what it was is no change: spaces around it do not count, and Save goes off again.
 export const TheSameNumberIsNoChange: Story = {
-  args: OpensOnTheOrdersValues.args,
+  args: Default.args,
   play: async () => {
     const code = await screen.findByTestId("edit-receipt-code");
 

@@ -14,9 +14,8 @@ import { rightClickRow } from "../../../components/chrome/rowMenuStory";
 // and 803, Diminta, and on 806, cancelled after its note). Each list row carries the server's `goods_missing` — the open
 // note, the latest while requested — which is what the badge reads (the-goods-missing-badge-is-on-both-lists).
 //
-// What it pins: the *Barang tidak ketemu* badge beside the status — on the status line, as the order list's *No settlement
-// account* badge (the-settlement-missing-badge-is-accepted) — only while the parcel is Diminta; on a phone its own line in
-// the block; the warehouse's queue carries it too.
+// What it pins: the *Barang tidak ketemu* badge under the status in its cell, only while the parcel is Diminta; on a phone
+// beside the status, on the card's first line; the warehouse's queue carries it too.
 
 const Selling = sellingAt("/inventories/custom-shipments");
 const Warehouse = warehouseAt("/inventories/custom-shipments");
@@ -46,8 +45,8 @@ const badged = (canvasElement: HTMLElement) =>
     .map((el) => el.getAttribute("data-testid")!.replace("custom-shipment-goods-missing-", ""))
     .sort();
 
-// THE TEAM'S LIST — the badge beside Diminta on the two parcels the warehouse cannot fill, on the same line (a cell is at
-// most two lines: the number, then the status). 806 was cancelled after its note: no badge — nothing waits on the team.
+// THE TEAM'S LIST — the badge under Diminta on the two parcels the warehouse cannot fill (a cell is at most two lines).
+// 806 was cancelled after its note: no badge — nothing waits on the team.
 export const Default: Story = {
   beforeEach: noted,
   play: async ({ canvasElement }) => {
@@ -57,7 +56,8 @@ export const Default: Story = {
     await expect(canvas.getByTestId("custom-shipment-goods-missing-801")).toHaveTextContent("Goods missing");
     const status = canvas.getByTestId("custom-shipment-row-801").querySelector("[data-testid='custom-shipment-status-requested']")!;
     const badge = canvas.getByTestId("custom-shipment-goods-missing-801");
-    await expect(Math.abs(status.getBoundingClientRect().top - badge.getBoundingClientRect().top)).toBeLessThan(4);
+    await expect(badge.closest("td")).toBe(status.closest("td"));
+    await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(status.getBoundingClientRect().bottom);
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-806")).toBeNull();
     // Batalkan is still the team's, in the row's right-click menu (#207).
     const { menu } = await rightClickRow(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801");
@@ -65,7 +65,7 @@ export const Default: Story = {
   },
 };
 
-// ON A PHONE the badge is a line of its own in the block, under the number and the status.
+// ON A PHONE the badge is on the card's first line, after the number and the status.
 export const Mobile: Story = {
   globals: PHONE,
   beforeEach: noted,

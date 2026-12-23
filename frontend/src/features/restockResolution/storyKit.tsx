@@ -11,14 +11,16 @@ import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
 import { PHONE_VIEWPORTS } from "../warehouseTransfer/storyPhone";
 import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
+import { RestockLabelsPage } from "../../pages/restock-labels";
 import { RestockSellingPage } from "../../pages/restock-selling";
 import { RestockWarehousePage } from "../../pages/restock-warehouse";
 import { RestockReshippingFormPage } from "../../pages/restock-reshipping-form";
-import { CustomShipmentInboundPage } from "../../pages/custom-shipment-inbound";
+import { ReshippingDetailPage } from "../../pages/reshipping-detail";
 import { CustomShipmentAcceptPage } from "../../pages/custom-shipment-accept";
 import { CustomShipmentFormPage } from "../../pages/custom-shipment-form";
 import { CustomShipmentSellingPage } from "../../pages/custom-shipments";
 import { toaster } from "../../components/feedback/Toaster";
+import { testsAt } from "../../../.storybook/testViewport";
 
 // STORY-ONLY — what the restock resolutions' stories share (backlog #101, live since
 // the-restock-resolutions-prototype-is-accepted). Imported by `*.stories.tsx` only. Each file keeps its own `title`
@@ -42,7 +44,7 @@ export function sellingAt(entry: string | { pathname: string; state?: unknown })
       { path: `${DETAIL}/reshipping`, element: <RestockReshippingFormPage /> },
       { path: "/inventories/custom-shipments", element: <><CustomShipmentSellingPage /><LocationProbe hidden /></> },
       { path: "/inventories/custom-shipments/new", element: <CustomShipmentFormPage /> },
-      { path: "/inventories/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
+      { path: "/inventories/custom-shipments/in/:parcelId", element: <><ReshippingDetailPage /><LocationProbe hidden /></> },
       marker("/inventories/custom-shipments/:shipmentId", "at-custom-shipment"),
       marker(`${DETAIL}/edit`, "at-restock-edit"),
       marker("/inventories/restock/new", "at-restock-new"),
@@ -56,10 +58,10 @@ export function warehouseAt(entry: string) {
   return routedPage(
     [
       { path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> },
-      { path: "/inventories/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
+      { path: "/inventories/custom-shipments/in/:parcelId", element: <><ReshippingDetailPage /><LocationProbe hidden /></> },
       { path: "/inventories/custom-shipments/in/:parcelId/accept", element: <><CustomShipmentAcceptPage /><LocationProbe hidden /></> },
       marker(DETAIL, "at-restock-detail"),
-      marker("/inventories/restock/labels", "at-restock-labels"),
+      { path: "/inventories/restock/labels", element: <><RestockLabelsPage /><LocationProbe hidden /></> },
     ],
     entry,
   );
@@ -109,7 +111,7 @@ export const WAREHOUSE_META = {
   },
 };
 
-export const DESKTOP = { viewport: { value: "desktop1440" } };
+export const DESKTOP = testsAt("desktop1440");
 export const PHONE = { viewport: { value: "phone390" } };
 
 /** Type like a person — a controlled input drops characters at machine speed (CLAUDE.md, Storybook). */

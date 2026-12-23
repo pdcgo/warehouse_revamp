@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { SectionEmpty } from "../../../components/chrome/DetailSection";
 import { RestockTagChip } from "../../restock/RestockTagChips";
+import { RowTagsCard, SystemTagNote } from "../../restock/RowTagsParts";
 import type { OrderTag, OrderTagType } from "./orderTags";
 import { cleanTagName, tagNameKey, tagNamed } from "./orderTags";
 import type { OrderTagsApi } from "./tagQueries";
@@ -62,25 +63,33 @@ export function OrderTagsBox({
       ? `${t("orders.tags.shared")} ${t("orders.tags.lockedHint")}`
       : t("orders.tags.shared");
 
+  const chips =
+    tags.length === 0 ? (
+      <SectionEmpty>{t("orders.tags.none")}</SectionEmpty>
+    ) : (
+      <HStack gap="2" wrap="wrap" data-testid="order-tags">
+        {tags.map((tag) => (
+          <RestockTagChip
+            key={tag.id.toString()}
+            tag={tag}
+            maxW="full"
+            // In a row's popup as the restock's: a size up, a custom tag with its icon too.
+            size={compact ? "lg" : "md"}
+            withIcon={compact}
+            onRemove={removable(tag) ? () => void api.remove(orderId, tag) : undefined}
+            testId={`order-tag-${tag.id}`}
+          />
+        ))}
+      </HStack>
+    );
+
   return (
     <Stack gap="3" data-testid="order-tags-box">
-      {tags.length === 0 ? (
-        <SectionEmpty>{t("orders.tags.none")}</SectionEmpty>
-      ) : (
-        <HStack gap="2" wrap="wrap" data-testid="order-tags">
-          {tags.map((tag) => (
-            <RestockTagChip
-              key={tag.id.toString()}
-              tag={tag}
-              maxW="full"
-              onRemove={removable(tag) ? () => void api.remove(orderId, tag) : undefined}
-              testId={`order-tag-${tag.id}`}
-            />
-          ))}
-        </HStack>
-      )}
+      {compact ? <RowTagsCard testId="order-tags-card">{chips}</RowTagsCard> : chips}
 
-      {api.writable && <TagAdder orderId={orderId} on={tags} api={api} />}
+      {api.writable && <TagAdder orderId={orderId} on={tags} api={api} withIcon={compact} />}
+
+      {compact && api.writable && !api.admin && <SystemTagNote testId="order-tags-system-note" />}
 
       {/* The hint and the admins' Kelola tag pesanan — the order pages' only; a row's popup goes without both (#233). */}
       {!compact && (
@@ -123,7 +132,18 @@ function optionText(option: AddOption): string {
  * name IS what was typed (any case) first, then the others that contain it; then, only when no tag has that name, the
  * create(s). A pick puts the tag on at once and empties the field for the next.
  */
-function TagAdder({ orderId, on, api }: { orderId: bigint; on: OrderTag[]; api: OrderTagsApi }) {
+function TagAdder({
+  orderId,
+  on,
+  api,
+  withIcon,
+}: {
+  orderId: bigint;
+  on: OrderTag[];
+  api: OrderTagsApi;
+  /** The popup's options draw a custom tag with its icon, as its chips do. */
+  withIcon: boolean;
+}) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
 
@@ -207,7 +227,7 @@ function TagAdder({ orderId, on, api }: { orderId: bigint; on: OrderTag[]; api: 
             <Combobox.Empty>{t("orders.tags.typeToCreate")}</Combobox.Empty>
             {options.map((option) => (
               <Combobox.Item item={option} key={optionValue(option)} data-testid={addOptionTestId(option)}>
-                <AddOptionLabel option={option} />
+                <AddOptionLabel option={option} withIcon={withIcon} />
               </Combobox.Item>
             ))}
           </Combobox.Content>
@@ -222,7 +242,7 @@ function addOptionTestId(option: AddOption): string {
   return option.kind === "on" ? `order-tag-add-on-${option.tag.id}` : `order-tag-add-option-${option.tag.id}`;
 }
 
-function AddOptionLabel({ option }: { option: AddOption }) {
+function AddOptionLabel({ option, withIcon }: { option: AddOption; withIcon: boolean }) {
   const { t } = useTranslation();
 
   if (option.kind === "create") {
@@ -242,7 +262,7 @@ function AddOptionLabel({ option }: { option: AddOption }) {
 
   return (
     <Flex align="center" gap="2" minW="0" w="full">
-      <RestockTagChip tag={option.tag} maxW="14rem" />
+      <RestockTagChip tag={option.tag} maxW="14rem" withIcon={withIcon} />
       {note && (
         <Text fontSize="xs" color="fg.muted" truncate>
           {note}

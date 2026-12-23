@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Box, Button, Card, Flex, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { Lock, Settings2, Tags } from "lucide-react";
+import { Button, Card, Flex, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Settings2, Tags } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { PhoneFoot } from "../../components/chrome/PhoneFoot";
@@ -12,6 +12,7 @@ import type { RestockTag } from "./restockTags";
 import { isAppTag } from "./restockTags";
 import type { RestockTagsApi } from "./tagQueries";
 import { RestockTagManageDialog } from "./RestockTagManageDialog";
+import { RowTagsCard, SystemTagNote } from "./RowTagsParts";
 
 // THE TAGS BOX of a restock's detail page — the selling team's and the warehouse's alike (backlog #87, live since
 // the-restock-tags-prototype-is-accepted). The tags are the restock's own (`RestockRequest.tags`, as Detail reads them);
@@ -154,9 +155,7 @@ export function RestockTagsBox({
           dialog does not shrink
           to a sliver for a restock with one tag, and does not jump while two rows' worth come and go. */}
       {compact ? (
-        <Box borderWidth="1px" borderColor="border" borderRadius="l2" p="3" minH="6rem" data-testid="restock-tags-card">
-          {chips}
-        </Box>
+        <RowTagsCard testId="restock-tags-card">{chips}</RowTagsCard>
       ) : (
         chips
       )}
@@ -166,12 +165,7 @@ export function RestockTagsBox({
       {/* NO SYSTEM TAG IS MADE HERE, said in a row's popup to whoever may tag (owner,
           a-system-tag-is-not-made-from-a-selling-or-warehouse-team) — Root acting in the team
           too: the add box offers no *Buat tag sistem*, so the popup says why. */}
-      {compact && api.writable && !api.createSystem && (
-        <Flex align="center" gap="1.5" color="fg.muted" data-testid="restock-tags-system-note">
-          <Icon as={Lock} boxSize="3.5" flexShrink={0} />
-          <Text fontSize="xs">{t("restock.tags.systemNote")}</Text>
-        </Flex>
-      )}
+      {compact && api.writable && !api.createSystem && <SystemTagNote testId="restock-tags-system-note" />}
 
       {/* The hint and the admins' Kelola tag — the restock pages' only; a row's popup goes without both (#234). */}
       {!compact && (

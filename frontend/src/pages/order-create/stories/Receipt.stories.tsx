@@ -37,10 +37,10 @@ export const TheReceiptFileLeadsWithBothOfItsNumbers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const receiptCard = canvas.getByTestId("order-create-receipt-preview").closest("div[class*='card__root']");
-    await expect(receiptCard).not.toBeNull();
-    await expect(within(receiptCard as HTMLElement).getByTestId("order-external-ref-id")).toBeInTheDocument();
-    await expect(within(receiptCard as HTMLElement).getByTestId("order-receipt-code")).toBeInTheDocument();
+    const receiptCard = canvas.getByTestId("order-create-receipt-card");
+    await expect(within(receiptCard).getByTestId("order-create-receipt")).toBeVisible();
+    await expect(within(receiptCard).getByTestId("order-external-ref-id")).toBeInTheDocument();
+    await expect(within(receiptCard).getByTestId("order-receipt-code")).toBeInTheDocument();
 
     // The old home of the courier + upload, now empty of them.
     await expect(canvas.queryByTestId("order-receipt-section")).toBeNull();
@@ -54,14 +54,10 @@ export const TheReceiptFileLeadsWithBothOfItsNumbers: Story = {
 // answer it is about.
 
 async function attachReceipt(canvasElement: HTMLElement, file: File, answer: string) {
-  const input = canvasElement.querySelector<HTMLInputElement>(
-    '[data-testid="order-receipt-upload"] input[type="file"]',
-  );
-  await expect(input).not.toBeNull();
-  await userEvent.upload(input as HTMLInputElement, file, { applyAccept: false });
-
   const canvas = within(canvasElement);
-  await canvas.findByTestId("order-receipt-attached");
+  await userEvent.upload(canvas.getByTestId("order-create-receipt-input"), file, { applyAccept: false });
+
+  await canvas.findByTestId("order-create-receipt-name");
   // The check has ANSWERED — what makes "nothing appeared" an assertion rather than a race.
   await waitFor(() =>
     expect(canvas.getByTestId("order-create-receipt-card")).toHaveAttribute("data-scan-result", answer),
@@ -132,7 +128,7 @@ export const AFileThatIsNotALabelSaysSo: Story = {
     await attachReceipt(canvasElement, receiptLabelFile("not_shipping_label"), "notShippingLabel");
 
     await expect(canvas.getByTestId("order-create-scan-notice")).toHaveAttribute("data-result", "notShippingLabel");
-    await expect(canvas.getByTestId("order-receipt-attached")).toBeInTheDocument();
+    await expect(canvas.getByTestId("order-create-receipt-name")).toBeInTheDocument();
     await expect(canvas.getByTestId("order-external-ref-id")).toHaveValue("");
     await expect(canvas.getByTestId("order-receipt-code")).toHaveValue("");
   },
@@ -178,13 +174,9 @@ export const ABusyCheckIsNoCheck: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const input = canvasElement.querySelector<HTMLInputElement>(
-      '[data-testid="order-receipt-upload"] input[type="file"]',
-    );
-    await expect(input).not.toBeNull();
-    await userEvent.upload(input as HTMLInputElement, receiptLabelFile("busy"), { applyAccept: false });
+    await userEvent.upload(canvas.getByTestId("order-create-receipt-input"), receiptLabelFile("busy"), { applyAccept: false });
 
-    await canvas.findByTestId("order-receipt-attached");
+    await canvas.findByTestId("order-create-receipt-name");
     // The check WAS asked, and refused — what makes "nothing appeared" an assertion rather than a race. A refusal
     // leaves no mark on the card to wait for, so the page is given a moment to show anything it was going to.
     await waitFor(() => expect(receiptCheckScenario.refused).toBe(1));
@@ -337,9 +329,8 @@ export const ADraftsLabelFileStartsTheField: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const attached = await canvas.findByTestId("order-receipt-attached", {}, { timeout: 4000 });
+    const attached = await canvas.findByTestId("order-create-receipt-name", {}, { timeout: 4000 });
     await expect(attached).toHaveTextContent(DRAFT_LABEL.filename);
-    await expect(canvas.getByTestId("order-receipt-pick")).toHaveTextContent("Replace");
     // NO LABEL CHECK — no bytes in hand: the card never reads a seeded file, so nothing is filled or warned from it.
     await expect(canvas.getByTestId("order-create-receipt-card")).toHaveAttribute("data-scan-result", "none");
     await expect(canvas.queryByTestId("order-create-scan-notice")).toBeNull();
@@ -368,9 +359,9 @@ export const ADraftsLabelFileIsRemoved: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await canvas.findByTestId("order-receipt-attached", {}, { timeout: 4000 });
-    await userEvent.click(canvas.getByTestId("order-receipt-remove"));
-    await waitFor(() => expect(canvas.queryByTestId("order-receipt-attached")).toBeNull());
+    await canvas.findByTestId("order-create-receipt-name", {}, { timeout: 4000 });
+    await userEvent.click(canvas.getByTestId("order-create-receipt-remove"));
+    await waitFor(() => expect(canvas.queryByTestId("order-create-receipt-name")).toBeNull());
 
     await mapDraftLines(canvasElement);
     const create = canvas.getByTestId("order-create-save");

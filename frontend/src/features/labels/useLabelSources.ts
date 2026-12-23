@@ -3,28 +3,33 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { cameFrom } from "../../lib/cameFrom";
 import { LABELS_MAX_SOURCES } from "./labelSet";
+import type { SourceId } from "./labelSet";
 
 // THE TRANSACTIONS ON THE PRINT — the address's `?ids=503,502`, one address for one or several (the-labels-have-one-address).
-// Every id once, in order; anything that is not a whole number is dropped; past LABELS_MAX_SOURCES the rest are left off.
-function idsOf(search: string): bigint[] {
+// Every id once, in order; anything that is not a whole number — or one after a `prefix` the page knows — is dropped; past
+// LABELS_MAX_SOURCES the rest are left off.
+function idsOf(search: string, prefix: string): SourceId[] {
   const parts = (new URLSearchParams(search).get("ids") ?? "").split(",");
-  const ids: bigint[] = [];
+  const ids: SourceId[] = [];
   for (const part of parts) {
     if (ids.length >= LABELS_MAX_SOURCES) break;
     const p = part.trim();
-    if (!/^\d+$/.test(p)) continue;
-    const id = BigInt(p);
-    if (id > 0n && !ids.includes(id)) ids.push(id);
+    const kind = prefix !== "" && p.startsWith(prefix) ? prefix : "";
+    const digits = p.slice(kind.length);
+    if (!/^\d+$/.test(digits)) continue;
+    const number = BigInt(digits);
+    const id = `${kind}${number}`;
+    if (number > 0n && !ids.includes(id)) ids.push(id);
   }
 
   return ids;
 }
 
 export interface LabelSources {
-  ids: bigint[];
-  add: (id: bigint) => void;
+  ids: SourceId[];
+  add: (id: SourceId) => void;
   /** The last one stays: a print of nothing is not a page. */
-  remove: (id: bigint) => void;
+  remove: (id: SourceId) => void;
   /**
    * EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its filters, or a
    * transaction's page; reached by a link, the transaction's page, or the list for several.
@@ -37,21 +42,24 @@ export function useLabelSources({
   pathOf,
   pageOf,
   listPath,
+  prefix = "",
 }: {
   /** The labels' address for these ids. */
-  pathOf: (ids: bigint[]) => string;
+  pathOf: (ids: SourceId[]) => string;
   /** One transaction's own page. */
-  pageOf: (id: bigint) => string;
+  pageOf: (id: SourceId) => string;
   listPath: string;
+  /** What a second kind's ids start with, on a page that prints two (SourceId). */
+  prefix?: string;
 }): LabelSources {
   const location = useLocation();
   const navigate = useNavigate();
-  const [ids, setIds] = useState<bigint[]>(() => idsOf(location.search));
+  const [ids, setIds] = useState<SourceId[]>(() => idsOf(location.search, prefix));
   // Read once: the address changes as they are added, and the way back must not change with it.
   const [openedFrom] = useState(() => cameFrom(location));
 
   // The address follows, replaced, carrying the way back.
-  const change = (next: bigint[]) => {
+  const change = (next: SourceId[]) => {
     setIds(next);
     navigate(pathOf(next), {
       replace: true,

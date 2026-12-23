@@ -111,12 +111,12 @@ export function ResolutionTypeBadge({ type }: { type: ResolutionType }) {
 }
 
 /** An inbound parcel's step, in the restock's words (Dalam Perjalanan · Tiba · Diterima · Hilang). */
-export function InboundStatusBadge({ status }: { status: InboundParcel["status"] }) {
+export function InboundStatusBadge({ status, plain = false }: { status: InboundParcel["status"]; /** A copy of the page's badge — no test id. */ plain?: boolean }) {
   const { t } = useTranslation();
   const palette = { ON_THE_WAY: "blue", ARRIVED: "orange", RECEIVED: "green", LOST: "red" }[status];
 
   return (
-    <Badge colorPalette={palette} flexShrink={0} data-testid={`inbound-status-${status.toLowerCase()}`}>
+    <Badge colorPalette={palette} flexShrink={0} data-testid={plain ? undefined : `inbound-status-${status.toLowerCase()}`}>
       {t(INBOUND_STATUS_KEYS[status])}
     </Badge>
   );
@@ -877,18 +877,21 @@ export function NoteField({
   onChange,
   testId,
   rows = 2,
+  label,
 }: {
   value: string;
   onChange: (v: string) => void;
   testId: string;
   /** How tall it opens — a page with the room (Kirim Ulang's note column) opens it taller; it still grows as it is typed. */
   rows?: number;
+  /** Its name where another note stands beside it (a return's Paket Baru: the warehouse's) — *Catatan* unless given. */
+  label?: string;
 }) {
   const { t } = useTranslation();
 
   return (
     <Field.Root>
-      <Field.Label>{t("restockResolution.note")}</Field.Label>
+      <Field.Label>{label ?? t("restockResolution.note")}</Field.Label>
       <Textarea
         value={value}
         maxLength={MAX_NOTE}

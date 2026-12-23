@@ -1,5 +1,10 @@
 # Development state — inventory / custom_shipment_warehouse
 
+✅ **2026-12-23: what changed here with the selling team's screens** — the parts of the parcel's page moved to
+`features/customShipment` (`ParcelTitleRow`, `ParcelFacts`, `ParcelLines`), the phone list's bulk bar is at the foot, Ubah
+Tag leads with the parcel's identity card, and a third payer *Tanpa ongkir* reads on every screen. The rest, and the test ids
+that moved, are in [custom_shipment_selling.md](custom_shipment_selling.md).
+
 ✅ **2026-12-19 (later): the warehouse's three detail pages on a phone, and the parcel's page in sections** — screens only,
 no backend ([the-warehouses-parcel-page-is-in-sections](../../technical/frontend/custom_shipment_warehouse_decision.md#the-warehouses-parcel-page-is-in-sections),
 [goods-missing-is-a-dated-line-and-a-count-on-the-row](../../technical/frontend/custom_shipment_warehouse_decision.md#goods-missing-is-a-dated-line-and-a-count-on-the-row);

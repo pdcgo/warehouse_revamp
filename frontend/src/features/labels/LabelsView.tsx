@@ -38,7 +38,7 @@ import { LabelPaper, LabelSticker } from "./LabelPaper";
 import { LabelSettingsPanel } from "./LabelSettingsPanel";
 import { LabelSourcesCard } from "./LabelSourcesCard";
 import { PrintStyles } from "./PrintStyles";
-import type { LabelKind, LabelSet, LabelSource, LabelWords, RunLabel } from "./labelSet";
+import type { LabelKind, LabelSet, LabelSource, LabelWords, RunLabel, SourceId } from "./labelSet";
 import type { LabelSettings } from "./settings";
 import {
   DEFAULT_SETTINGS,
@@ -100,18 +100,18 @@ export function LabelsView({
   onBack,
 }: {
   kind: LabelKind;
-  ids: bigint[];
+  ids: SourceId[];
   /** Each one's labels, in the ids' order — a new array only when an answer changes. */
   sets: LabelSet[];
-  sourceOf: (id: bigint) => LabelSource;
+  sourceOf: (id: SourceId) => LabelSource;
   words: LabelWords;
   /** The box that puts another on the print — off when it is full. */
   picker: (full: boolean) => ReactNode;
   /** The page's pending marks, if it has any. */
   marks?: ReactNode;
-  onRemove: (id: bigint) => void;
+  onRemove: (id: SourceId) => void;
   /** Open one's own page. */
-  onOpen: (id: bigint) => void;
+  onOpen: (id: SourceId) => void;
   onBack: () => void;
 }) {
   const { current } = useTeam();
@@ -176,7 +176,7 @@ export function LabelsView({
     for (let n = 0; n < countOf(entry); n++) job.push(entry.label);
   }
   /** How many of one's labels print — its counts summed. */
-  const printedOf = (id: bigint) => entries.filter((e) => e.set.id === id).reduce((s, e) => s + countOf(e), 0);
+  const printedOf = (id: SourceId) => entries.filter((e) => e.set.id === id).reduce((s, e) => s + countOf(e), 0);
 
   const productCount = useMemo(() => new Set(labels.map((l) => l.productCode)).size, [labels]);
   // The run this print sends — `limit` labels, the `page`-th of them — cut into papers.
@@ -221,13 +221,13 @@ export function LabelsView({
 
   // IT TAKES YOU TO ITS LABELS (labels-a-restock-jumps-to-its-labels) — its group in Yang Dicetak, scrolled to and blinking
   // once (a-nav-jump-blinks-where-it-lands).
-  const jumpToSource = (id: bigint) => {
-    const el = document.querySelector<HTMLElement>(`[data-jump="${kind}-${id.toString()}"]`);
+  const jumpToSource = (id: SourceId) => {
+    const el = document.querySelector<HTMLElement>(`[data-jump="${kind}-${id}"]`);
     if (el) jumpTo(el);
   };
 
   // Back is its icon alone, in the title's row.
-  const backLabel = one ? words.back(ids[0]!.toString()) : t("restock.labels.backAny");
+  const backLabel = one ? words.back(ids[0]!) : t("restock.labels.backAny");
   const back = (
     <IconButton
       size="sm"
@@ -286,7 +286,7 @@ export function LabelsView({
         <Alert.Root status="info" maxW="3xl" data-testid="labels-not-printable">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>{words.notPrintable.title(first.id.toString())}</Alert.Title>
+            <Alert.Title>{words.notPrintable.title(first.id)}</Alert.Title>
             <Alert.Description>{words.notPrintable.text}</Alert.Description>
           </Alert.Content>
         </Alert.Root>
@@ -353,7 +353,7 @@ export function LabelsView({
         {back}
         {/* One names itself and its status; several are counted in a badge, and the card names each. */}
         <Heading size="md" truncate data-testid="labels-heading">
-          {one ? words.heading(first.id.toString()) : t("restock.labels.titleMany")}
+          {one ? words.heading(first.id) : t("restock.labels.titleMany")}
         </Heading>
         {one ? (
           sourceOf(first.id).status
@@ -492,7 +492,8 @@ export function LabelsView({
                       a line edge to edge between two labels, and between two groups. */}
                   <Stack gap="section" className="labels-sheet" data-testid="labels-sheet">
                     {readySets.map((set, at) => {
-                      const id = set.id.toString();
+                      const id = set.id;
+                      const source = sourceOf(id);
                       const items = entries.filter((e) => e.set.id === set.id);
 
                       return (
@@ -511,8 +512,8 @@ export function LabelsView({
                           >
                             {!one && (
                               <Flex align="center" gap="2" wrap="wrap">
-                                <Text fontWeight="bold">#{id}</Text>
-                                {sourceOf(set.id).status}
+                                {source.number ?? <Text fontWeight="bold">#{id}</Text>}
+                                {source.status}
                                 <Text fontSize="xs" color="fg.muted">
                                   {t("restock.labels.restocks.labelCount", { count: printedOf(set.id) })}
                                 </Text>
@@ -524,7 +525,7 @@ export function LabelsView({
                             {set.arrived && (
                               <Flex align="flex-start" gap="2" color="fg.muted" fontSize="sm" data-testid="labels-arrived-note">
                                 <Icon as={Info} boxSize="4" color="info.fg" flexShrink={0} mt="0.5" />
-                                <Text>{words.arrivedNote}</Text>
+                                <Text>{words.arrivedNote(id)}</Text>
                               </Flex>
                             )}
 
@@ -557,7 +558,7 @@ export function LabelsView({
                                       settings={settings}
                                       today={today}
                                       stickerScale={stickerScale}
-                                      expected={words.expected}
+                                      expected={(count) => words.expected(count, id)}
                                       bare={mobile}
                                     />
                                   </Fragment>

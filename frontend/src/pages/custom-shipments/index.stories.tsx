@@ -58,7 +58,8 @@ export const Default: Story = {
     await expect(sample.getByTestId("custom-shipment-status-requested")).toBeVisible();
     await expect(sample.getByTestId("custom-shipment-recipient-801")).toHaveTextContent("Rina Kusuma");
     await waitFor(() => expect(sample.getByTestId("custom-shipment-other-801")).toHaveTextContent("Gudang Pusat"));
-    await expect(sample.getByTestId("custom-shipment-pay-801")).toHaveTextContent("Warehouse pays · at handover");
+    await expect(sample.getByTestId("custom-shipment-pay-801")).toHaveTextContent("Not yet entered");
+    await expect(sample.getByTestId("custom-shipment-pay-801")).toHaveTextContent("Paid by the warehouse");
     await expect(sample.getByTestId("custom-shipment-value-801")).toHaveTextContent("195.000");
 
     // A reship's value is none of the stock's — it took nothing from a rack.
@@ -67,14 +68,15 @@ export const Default: Story = {
     await expect(reship.getByTestId("custom-shipment-value-803")).toHaveTextContent("—");
 
     // The team's own ongkir, and the one the warehouse paid at the handover.
-    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("We pay · Rp 18.000");
-    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent("Warehouse paid Rp 12.000");
+    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent(/18\.000.*Paid by the team/);
+    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent(/12\.000.*Paid by the warehouse/);
     await expect(canvas.getByTestId("custom-shipment-pager")).toBeVisible();
   },
 };
 
-// A PHONE READS EACH PARCEL AS A BLOCK (every-page-has-a-mobile-story, the transfer lists' blocks): the page names itself
-// with Paket Baru as its ＋, the tabs slide, nothing runs past the screen's edge.
+// A PHONE READS EACH PARCEL AS A CARD (every-page-has-a-mobile-story): the page names itself with Paket Baru as its ＋, the
+// statuses are pills, the card draws no ⋯ — a hold opens its acts, and a line over the cards says so — and nothing runs
+// past the screen's edge.
 export const Mobile: Story = {
   globals: PHONE,
   play: async ({ canvasElement }) => {
@@ -85,7 +87,8 @@ export const Mobile: Story = {
     await expect(canvasElement.querySelector("table")).toBeNull();
     await expect(canvas.getByRole("heading", { name: "Custom Shipments" })).toBeVisible();
     await expect(canvas.getByTestId("open-create-custom-shipment")).toHaveAccessibleName("New Parcel");
-    await expect(within(canvas.getByTestId("custom-shipment-row-802")).getByTestId("custom-shipment-actions-802")).toBeVisible();
+    await expect(canvas.queryByTestId("custom-shipment-actions-802")).toBeNull();
+    await expect(canvas.getByTestId("custom-shipments-hold-hint")).toHaveTextContent("hold it for actions");
     await fitsTheScreen(canvasElement);
   },
 };
@@ -198,9 +201,9 @@ export const OneLetterIsSearchedToo: Story = {
   },
 };
 
-// THE ROW'S MENU OFFERS WHAT THE STEP ALLOWS (sellingActions), after Ubah Tag (#207 — a right-click, no ⋯ on the row): a
-// requested *Gudang bayar* parcel — Cancel, last after a rule; a picked *Kami bayar* one — Edit Shipping Cost (no cancel
-// once the goods are in the basket); a handed-over one — Ubah Tag alone.
+// THE ROW'S ⋯ OFFERS WHAT THE STEP ALLOWS (sellingActions), after Ubah Tag: a requested parcel — Edit Shipping Cost, whoever
+// pays, then Cancel, last after a rule; a picked one — Edit Shipping Cost (no cancel once the goods are in the basket); a
+// handed-over one — Ubah Tag alone.
 export const EachRowOffersWhatItsStepAllows: Story = {
   name: "Each row offers what its step allows",
   play: async ({ canvasElement }) => {
@@ -216,6 +219,7 @@ export const EachRowOffersWhatItsStepAllows: Story = {
     await expect(await order("801")).toEqual([
       "custom-shipment-row-menu-801-title",
       "custom-shipment-action-edit-tags-801",
+      "custom-shipment-action-edit-cost-801",
       "custom-shipment-row-menu-801-rule",
       "custom-shipment-action-cancel-801",
     ]);

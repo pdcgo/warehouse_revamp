@@ -77,7 +77,7 @@ export const HandoverTypesTheCost: Story = {
     await expect(canvas.getByTestId("custom-shipment-detail-ongkir")).toHaveTextContent("Rp 12.000 — billed to Toko Melati");
     await expect(canvas.getByTestId("custom-shipment-detail-resi")).toHaveTextContent("JNE0098125555");
     await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent(
-      "The warehouse paid Rp 12.000 — owed back through Team Balance",
+      "Paid by the warehouse Rp 12.000 — owed back through Team Balance",
     );
     await expect(canvas.queryByTestId("custom-shipment-timeline-awaiting")).toBeNull();
   },

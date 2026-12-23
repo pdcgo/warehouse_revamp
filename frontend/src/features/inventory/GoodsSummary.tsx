@@ -10,12 +10,25 @@ export interface SummaryLine {
   count: bigint;
 }
 
-// THE TRANSFER'S RINGKASAN — the restock form's (MoneySummary) without its prices: the system fills a transfer's value
-// from A's batches at create (the-system-fills-a-transfers-prices), so the form adds up what the TEAM decides — each
-// product and how many, and the pieces together — and says so in a grey alert under them. No shipping: it is the Ongkir
-// card's, beside it. The products fold away under their heading, and in a column capped at the window the list is the
-// part that gives way (`minH="0"` down the chain), as the restock's.
-export function TransferFormSummary({ lines, testId }: { lines: SummaryLine[]; testId: string }) {
+// THE RINGKASAN OF A FORM THAT ASKS NO PRICE — a transfer's, a custom shipment's: the restock form's (MoneySummary)
+// without its prices. The system fills the value from the batches at create (the-system-fills-a-transfers-prices,
+// a-sample-is-a-stock-out-at-batch-value), so the form adds up what the TEAM decides — each product and how many, and the
+// pieces together — and says so in a grey alert under them (`hint`). No shipping: it is its own card's, beside it. The
+// products fold away under their heading, and in a column capped at the window the list is the part that gives way
+// (`minH="0"` down the chain), as the restock's.
+export function GoodsSummary({
+  lines,
+  hint,
+  testId,
+  piecesTestId,
+}: {
+  lines: SummaryLine[];
+  /** Why no price is shown — where the value comes from. */
+  hint: string;
+  testId: string;
+  /** The total's own id — the pieces together. */
+  piecesTestId: string;
+}) {
   const { t } = useTranslation();
   const pieces = lines.reduce((sum, l) => sum + l.count, 0n);
 
@@ -104,7 +117,7 @@ export function TransferFormSummary({ lines, testId }: { lines: SummaryLine[]; t
 
           <Flex align="center" justify="space-between" gap="card">
             <Text fontWeight="bold">{t("warehouseTransfer.form.summary.units")}</Text>
-            <Text fontSize="lg" fontWeight="bold" data-testid="transfer-form-pieces">
+            <Text fontSize="lg" fontWeight="bold" data-testid={piecesTestId}>
               {t("warehouseTransfer.form.summary.pcs", { count: pieces.toString() })}
             </Text>
           </Flex>
@@ -114,7 +127,7 @@ export function TransferFormSummary({ lines, testId }: { lines: SummaryLine[]; t
             <Alert.Indicator color="fg.muted">
               <Icon as={Info} />
             </Alert.Indicator>
-            <Alert.Description fontSize="xs">{t("warehouseTransfer.form.valueHint")}</Alert.Description>
+            <Alert.Description fontSize="xs">{hint}</Alert.Description>
           </Alert.Root>
         </Stack>
       </Card.Body>

@@ -2,30 +2,31 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import {
-  Button,
-  Field,
-  HStack,
-  Icon,
-  Input,
-  Separator,
-  Stack,
-  Text,
-  Textarea,
-} from "@chakra-ui/react";
-import { PackageCheck, PackageOpen, PackageX, PencilLine, Tags } from "lucide-react";
+import { Button, Field, HStack, Icon, Input, Stack, Textarea } from "@chakra-ui/react";
+import { PackageCheck, PackageOpen, PackageX, PencilLine, Printer, Tags } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { useCanWrite } from "../team/TeamContext";
-import { CourierCharge } from "../restock/CourierCharge";
+import { ArriveBoxDialog } from "../restock/ArriveBoxDialog";
+import { inboundLabelId, labelsPath } from "../restock/labelsPath";
 import { toRupiah } from "../restock/counting";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { fromHere } from "../../lib/cameFrom";
+import { ParcelStatusChange } from "../customShipment/ParcelStatusChange";
+import { useRowTagsItem } from "../customShipment/rowMenu";
+import type { RowTagsEditing } from "../customShipment/tags/CustomShipmentRowTags";
+import { NotImplemented } from "../pending/NotImplemented";
+import { ARRIVE_PENDING } from "./arrivePending";
+import { InboundIdentityCard } from "./InboundIdentityCard";
+import { InboundInfoCard } from "./InboundInfoCard";
+import { InboundStatusBadge } from "./ResolutionSection";
 import type { InboundParcel } from "./resolutions";
 import { inboundParcelPath } from "./resolutions";
 import { useArriveInbound, useMarkInboundLost, useSetInboundPrices, useSetInboundResi } from "./queries";
@@ -37,10 +38,13 @@ import { useArriveInbound, useMarkInboundLost, useSetInboundPrices, useSetInboun
 //   the selling team   ON_THE_WAY → Ubah Resi (CustomShipmentResiSet — the resi is editable until Tiba) · Ubah Harga
 //                      (CustomShipmentPricesSet — until Terima) · Tandai Hilang (CustomShipmentMarkLost)
 //                      ARRIVED → Ubah Harga
-//   the warehouse      ON_THE_WAY / LOST → Tandai Tiba (CustomShipmentArrive — a late lost box is signed for,
-//                      a-late-lost-box-is-signed-for-as-arrived — the courier's charge at the door noted, kept)
-//                      ARRIVED → Terima (CustomShipmentReceive: the count, the charge final)
-type Act = "resi" | "prices" | "lost" | "arrive" | "receive";
+//   the warehouse      as a restock's (warehouseActions):
+//                      ON_THE_WAY → Tandai Tiba (CustomShipmentArrive — the courier's charge at the door noted, kept) ·
+//                      Terima, for a box that is counted in straight away
+//                      ARRIVED → Terima (CustomShipmentReceive: the count, the charge final) · Cetak, its labels
+//                      RECEIVED → Cetak
+//                      LOST → Tandai Tiba (a-late-lost-box-is-signed-for-as-arrived)
+type Act = "resi" | "prices" | "lost" | "arrive" | "receive" | "labels";
 
 const LOOK: Record<Act, { icon: LucideIcon; labelKey: string; slug: string; danger?: boolean }> = {
   resi: { icon: PencilLine, labelKey: "restockResolution.inbound.editResi", slug: "edit-resi" },
@@ -48,6 +52,7 @@ const LOOK: Record<Act, { icon: LucideIcon; labelKey: string; slug: string; dang
   lost: { icon: PackageX, labelKey: "restockResolution.inbound.markLost", slug: "mark-lost", danger: true },
   arrive: { icon: PackageOpen, labelKey: "restock.actions.signForBox", slug: "sign" },
   receive: { icon: PackageCheck, labelKey: "restockResolution.inbound.receive", slug: "receive" },
+  labels: { icon: Printer, labelKey: "restock.labels.action", slug: "labels" },
 };
 
 export function inboundActs(parcel: Pick<InboundParcel, "status">, side: "selling" | "warehouse"): Act[] {
@@ -57,8 +62,10 @@ export function inboundActs(parcel: Pick<InboundParcel, "status">, side: "sellin
     if (parcel.status === "ON_THE_WAY") return ["resi", "prices", "lost"];
     return parcel.status === "ARRIVED" ? ["prices"] : [];
   }
-  if (parcel.status === "ON_THE_WAY" || parcel.status === "LOST") return ["arrive"];
-  if (parcel.status === "ARRIVED") return ["receive"];
+  if (parcel.status === "ON_THE_WAY") return ["arrive", "receive"];
+  if (parcel.status === "ARRIVED") return ["receive", "labels"];
+  if (parcel.status === "RECEIVED") return ["labels"];
+  if (parcel.status === "LOST") return ["arrive"];
 
   return [];
 }
@@ -70,34 +77,80 @@ function failed(t: (key: string) => string, err: unknown) {
   toaster.create({ type: "error", title: t("restockResolution.toast.failed"), description: rpcError(err) });
 }
 
-/** The acts, as labelled buttons (a desktop header, the warehouse's list row) or a phone header's icons. */
-export function InboundActions({ parcel, side, variant }: { parcel: InboundParcel; side: "selling" | "warehouse"; variant: "buttons" | "compact" | "row" }) {
+/** The crew's next step for the parcel's status — the row's one button. */
+const ROW_STEP: Partial<Record<InboundParcel["status"], Act>> = { ON_THE_WAY: "arrive", ARRIVED: "receive" };
+
+/**
+ * A WAREHOUSE LIST ROW's acts, as a restock's row beside it: its one step button — Tandai Tiba on its way, Terima once
+ * arrived — and the rest for the row's ⋯: Ubah Tag, Terima straight away, Tandai Tiba on a lost box that turned up, Cetak.
+ * The caller mounts `dialog` beside the row and hands `tags` to its Tag cell.
+ */
+export function useInboundRow(parcel: InboundParcel): {
+  title: string;
+  items: RowMenuItem[];
+  step: ReactNode;
+  dialog: ReactNode;
+  tags: RowTagsEditing;
+} {
+  const { t } = useTranslation();
+  const { items, dialog } = useInboundActItems(parcel, "warehouse");
+  const tagging = useRowTagsItem(parcel);
+  const step = items.find((item) => item.id === ROW_STEP[parcel.status]);
+
+  return {
+    title: t("restockResolution.inbound.title", { id: parcel.id.toString() }),
+    tags: tagging.tags,
+    items: [...(tagging.item ? [tagging.item] : []), ...items.filter((item) => item !== step)],
+    step: step ? (
+      <RowStepButton prominent icon={step.icon} label={step.label} fullLabel={step.label} testId={step.testId} onClick={step.onSelect} />
+    ) : null,
+    dialog,
+  };
+}
+
+/**
+ * The acts on the parcel's own page — labelled buttons in a desktop header, icons in its sticky bar, and on a phone the
+ * main one a big button at the foot of the screen (FootActions): the warehouse's next step, the seller's Ubah Resi.
+ */
+export function InboundActions({
+  parcel,
+  side,
+  variant,
+  idSuffix = "",
+}: {
+  parcel: InboundParcel;
+  side: "selling" | "warehouse";
+  variant: "buttons" | "compact" | "foot";
+  /** The bar's copy — its test ids apart from the page's. */
+  idSuffix?: string;
+}) {
   const { t } = useTranslation();
   const { items, dialog } = useInboundActItems(parcel, side);
   if (items.length === 0) return null;
   const id = parcel.id.toString();
+  const actions = items.map((item) => ({ ...item, testId: `${item.testId}${idSuffix}`, onClick: item.onSelect }));
+  const menuTestId = `inbound-actions-${id}${idSuffix}`;
 
   return (
     <>
-      {variant === "compact" ? (
-        <CompactActions
+      {variant === "foot" ? (
+        <FootActions
           menuLabel={t("restock.actions.menu")}
-          menuTestId={`inbound-actions-${id}`}
-          actions={items.map((item) => ({ ...item, onClick: item.onSelect }))}
+          menuTestId={menuTestId}
+          testId="inbound-detail-foot"
+          actions={actions.map((act) => ({ ...act, primary: act.id === (side === "warehouse" ? ROW_STEP[parcel.status] : "resi") }))}
         />
+      ) : variant === "compact" ? (
+        <CompactActions menuLabel={t("restock.actions.menu")} menuTestId={menuTestId} actions={actions} />
       ) : (
         <HStack gap="2" justify="flex-end">
           {items.map((item) => (
             <Button
               key={item.id}
-              size={variant === "row" ? "xs" : undefined}
-              variant={item.id === "arrive" || item.id === "receive" ? "solid" : "outline"}
-              colorPalette={item.danger ? "error" : item.id === "receive" || item.id === "arrive" ? "brand" : undefined}
+              variant={item.id === "receive" ? "solid" : "outline"}
+              colorPalette={item.danger ? "error" : item.id === "receive" ? "brand" : undefined}
               data-testid={item.testId}
-              onClick={(e) => {
-                e.stopPropagation();
-                item.onSelect();
-              }}
+              onClick={item.onSelect}
             >
               <Icon as={item.icon} boxSize="4" />
               {item.label}
@@ -125,15 +178,24 @@ export function useInboundActItems(parcel: InboundParcel, side: "selling" | "war
   const id = parcel.id.toString();
   const close = () => setOpen("");
 
-  const items = (writable ? inboundActs(parcel, side) : []).map((act) => ({
-    id: act,
-    label: t(LOOK[act].labelKey),
-    icon: LOOK[act].icon,
-    danger: LOOK[act].danger,
-    testId: `inbound-action-${LOOK[act].slug}-${id}`,
-    // Terima is a PAGE (pages/custom-shipment-accept), as a restock's — the rest are dialogs.
-    onSelect: () => (act === "receive" ? navigate(`${inboundParcelPath(parcel.id)}/accept`, { state: fromHere(location) }) : setOpen(act)),
-  }));
+  const run = (act: Act) => {
+    // Terima and Cetak are PAGES (pages/custom-shipment-accept, pages/restock-labels), as a restock's — the rest are dialogs.
+    if (act === "receive") navigate(`${inboundParcelPath(parcel.id)}/accept`, { state: fromHere(location) });
+    else if (act === "labels") navigate(labelsPath([inboundLabelId(parcel.id)]), { state: fromHere(location) });
+    else setOpen(act);
+  };
+
+  // A monitor keeps Cetak: printing changes nothing (monitoring-keeps-what-only-reads).
+  const items = inboundActs(parcel, side)
+    .filter((act) => writable || act === "labels")
+    .map((act) => ({
+      id: act,
+      label: t(LOOK[act].labelKey),
+      icon: LOOK[act].icon,
+      danger: LOOK[act].danger,
+      testId: `inbound-action-${LOOK[act].slug}-${id}`,
+      onSelect: () => run(act),
+    }));
 
   return {
     items,
@@ -171,12 +233,22 @@ function ResiDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; teamId
       message={t("restockResolution.inbound.resiMessage")}
       confirmLabel={t("restockResolution.save")}
       dismissLabel={t("common.cancel")}
+      sheetOnPhone
       onConfirm={confirm}
     >
-      <Field.Root>
-        <Field.Label>{t("restock.detail.tracking")}</Field.Label>
-        <Input value={resi} maxLength={100} placeholder="JNE0123456789" data-testid="inbound-resi-input" onChange={(e) => setResi(e.target.value)} />
-      </Field.Root>
+      <Stack gap="field">
+        <InboundIdentityCard parcel={parcel} testId="inbound-resi-identity" />
+        <Field.Root>
+          <Field.Label>{t("restock.detail.tracking")}</Field.Label>
+          <Input
+            value={resi}
+            maxLength={100}
+            placeholder={t("customShipment.handover.resiPlaceholder")}
+            data-testid="inbound-resi-input"
+            onChange={(e) => setResi(e.target.value)}
+          />
+        </Field.Root>
+      </Stack>
     </ConfirmDialog>
   );
 }
@@ -211,10 +283,12 @@ function PricesDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; team
       message={t("restockResolution.inbound.pricesMessage")}
       confirmLabel={t("restockResolution.save")}
       dismissLabel={t("common.cancel")}
+      sheetOnPhone
       confirmDisabled={!ready}
       onConfirm={confirm}
     >
       <Stack gap="field">
+        <InboundIdentityCard parcel={parcel} testId="inbound-prices-identity" />
         {parcel.lines.map((l) => (
           <Field.Root key={l.id.toString()} required>
             <Field.Label>
@@ -255,63 +329,48 @@ function LostDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; teamId
       message={t("restockResolution.inbound.lostMessage")}
       confirmLabel={t("restockResolution.inbound.markLost")}
       dismissLabel={t("restock.lost.keep")}
+      sheetOnPhone
       onConfirm={confirm}
     >
-      <Field.Root>
-        <Field.Label>{t("restock.lost.reason")}</Field.Label>
-        <Textarea value={reason} maxLength={200} rows={2} data-testid="inbound-lost-reason" onChange={(e) => setReason(e.target.value)} />
-      </Field.Root>
+      <Stack gap="field">
+        <InboundIdentityCard parcel={parcel} testId="inbound-lost-identity" />
+        <ParcelStatusChange
+          from={<InboundStatusBadge status={parcel.status} />}
+          to={<InboundStatusBadge status="LOST" />}
+          testId="inbound-lost-status"
+        />
+        <Field.Root>
+          <Field.Label>{t("restock.lost.reason")}</Field.Label>
+          <Textarea
+            value={reason}
+            maxLength={200}
+            rows={2}
+            placeholder={t("warehouseTransfer.lost.reasonPlaceholder")}
+            data-testid="inbound-lost-reason"
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field.Root>
+      </Stack>
     </ConfirmDialog>
   );
 }
 
-// TANDAI TIBA — the restock's sign, its door charge asked first then filled, kept on the parcel; no money moves
-// (the-courier-charge-is-noted-at-tiba-and-final-at-terima).
+// TANDAI TIBA — the restock's own dialog (ArriveBoxDialog) over this parcel. The slip's photo is shown and not kept: the
+// parcel has nowhere to hold it yet.
 function ArriveDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; teamId: bigint; onClose: () => void }) {
   const { t } = useTranslation();
   const arrive = useArriveInbound();
-  const [asked, setAsked] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const charge = asked ? toRupiah(amount) : 0;
-  // Ada asks for the amount; what it was for is optional (the-couriers-charge-note-is-optional).
-  const incomplete = asked && charge <= 0;
-
-  async function confirm() {
-    try {
-      await arrive.mutateAsync({ teamId, id: parcel.id, doorCharge: charge, doorChargeNote: charge > 0 ? note.trim() : "" });
-      toaster.create({ type: "success", title: t("restock.actions.toast.arrived") });
-    } catch (err) {
-      failed(t, err);
-    }
-  }
 
   return (
-    <ConfirmDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      destructive={false}
+    <ArriveBoxDialog
       title={t("restockResolution.inbound.signTitle", { id: parcel.id.toString() })}
-      message={t("restockResolution.inbound.signMessage")}
-      confirmLabel={t("restock.actions.signForBox")}
-      dismissLabel={t("restock.actions.sign.dismiss")}
-      confirmDisabled={incomplete}
-      onConfirm={confirm}
-    >
-      <Text fontSize="sm" color="fg.muted">
-        {parcel.resi ? t("restock.actions.sign.tracking", { receipt: parcel.resi }) : t("restock.actions.sign.noTracking")}
-      </Text>
-      <Separator my="card" />
-      <CourierCharge
-        asked={asked}
-        onAsked={setAsked}
-        amount={amount}
-        note={note}
-        onAmount={setAmount}
-        onNote={setNote}
-        hint={t("restock.actions.sign.courierHint")}
-        testId="inbound-sign-courier"
-      />
-    </ConfirmDialog>
+      lostLine={parcel.status === "LOST" ? t("restockResolution.inbound.signLostLine") : undefined}
+      card={(ghost) => <InboundInfoCard parcel={parcel} testId={ghost ? undefined : "sign-inbound"} />}
+      becomes={<InboundStatusBadge status="ARRIVED" />}
+      checkFirst={t("restockResolution.inbound.signCheckFirst")}
+      photoMark={<NotImplemented list={ARRIVE_PENDING} id="arrivePhoto" />}
+      onSign={(charge) => arrive.mutateAsync({ teamId, id: parcel.id, doorCharge: charge.amount, doorChargeNote: charge.note })}
+      onClose={onClose}
+    />
   );
 }

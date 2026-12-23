@@ -5,7 +5,7 @@ import { Card, Flex, Icon, IconButton, Spinner, Stack, Text } from "@chakra-ui/r
 import { X } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { LABELS_MAX_SOURCES, type LabelKind, type LabelSet, type LabelSource, type LabelWords } from "./labelSet";
+import { LABELS_MAX_SOURCES, type LabelKind, type LabelSet, type LabelSource, type LabelWords, type SourceId } from "./labelSet";
 
 // WHAT IS ON THIS PRINT (labels-print-several-restocks) — one row each: its number and status, its resi, and how many of
 // its labels print; ✕ takes it off, and the box under them puts another on. The last one stays: a print of nothing is not a
@@ -32,14 +32,14 @@ export function LabelSourcesCard({
   kind: LabelKind;
   words: LabelWords["list"];
   sets: LabelSet[];
-  sourceOf: (id: bigint) => LabelSource;
+  sourceOf: (id: SourceId) => LabelSource;
   /** How many of its labels the run holds — its counts summed. */
-  printedOf: (id: bigint) => number;
+  printedOf: (id: SourceId) => number;
   /** The box that puts another on — off when the print is full. */
   picker: (full: boolean) => ReactNode;
-  onRemove: (id: bigint) => void;
+  onRemove: (id: SourceId) => void;
   /** Take the page to its labels in Yang Dicetak. */
-  onJump: (id: bigint) => void;
+  onJump: (id: SourceId) => void;
 }) {
   const { t } = useTranslation();
   const only = sets.length === 1;
@@ -68,8 +68,8 @@ export function LabelSourcesCard({
             data-testid={`labels-${kind}s-rows`}
           >
             {sets.map((set) => {
-              const id = set.id.toString();
-              const { status, receipt } = sourceOf(set.id);
+              const id = set.id;
+              const { number, status, receipt } = sourceOf(id);
               // One with labels takes you to them; one without has none.
               const jumps = set.state === "ready";
               const jump = () => onJump(set.id);
@@ -106,9 +106,11 @@ export function LabelSourcesCard({
                         }
                       : {})}
                   >
-                    <Text fontWeight="bold" flexShrink={0}>
-                      #{id}
-                    </Text>
+                    {number ?? (
+                      <Text fontWeight="bold" flexShrink={0}>
+                        #{id}
+                      </Text>
+                    )}
                     {status}
                     <Text fontSize="xs" color="fg.muted" flex="1" minW="0" truncate title={receipt || undefined}>
                       {receipt}

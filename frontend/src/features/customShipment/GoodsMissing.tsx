@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
+  Avatar,
   Badge,
   Box,
   Button,
@@ -20,16 +21,19 @@ import {
   Textarea,
   Timeline,
 } from "@chakra-ui/react";
-import { PackageX, TriangleAlert } from "lucide-react";
+import { Package, PackageX, TriangleAlert } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { canWrite, useTeam } from "../team/TeamContext";
 import { useTeamsByIds } from "../teams/queries";
 import { useActors } from "../users/queries";
+import type { Product } from "../../gen/warehouse/product/v1/product_pb";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import { CopyText } from "../../components/chrome/CopyText";
 import { TimelineHead } from "../../components/chrome/TimelineHead";
 import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
+import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { RackPill } from "../inventory/RackPill";
 import { CENTRED, StepLines } from "../restock/RestockTimeline";
@@ -55,9 +59,8 @@ import { useReportGoodsMissing } from "./queries";
 //                  (goods-missing-is-a-dated-line-and-a-count-on-the-row).
 //   the trail      one row of its own kind (`kind` GOODS_MISSING): who, when, the lines and racks, the note — and the
 //                  parcel still Diminta.
-//   the team       a *Barang tidak ketemu* badge beside the status on its list row (the order list's *No settlement
-//                  account* badge's place and look — the-settlement-missing-badge-is-accepted), and a notice on the
-//                  detail page above the parcel; Batalkan stays in the header while Diminta
+//   the team       a *Barang tidak ketemu* badge under the status on its list row, and one line at the top of the detail
+//                  page; Batalkan stays beside the title — on a phone at the foot — while Diminta
 //                  (a-custom-shipment-is-cancelled-only-while-requested). The warehouse's queue carries the badge too.
 //   never          a status move (it stays Diminta), a cancel by the warehouse (only-the-selling-team-cancels), a stock
 //                  write — a count finds the shortfall (a-missing-unit-is-found-by-opname).
@@ -127,46 +130,121 @@ export function GoodsMissingBadge({ shipment }: { shipment: NoteHolder }) {
   );
 }
 
-// ── The lines, said once for the trail and the notices ──────────────────────────────────────────────────────────────
+// ── The goods, as identities in the trail ───────────────────────────────────────────────────────────────────────────
 
-function useLineText() {
-  const { t } = useTranslation();
-
-  return (line: GoodsMissingLine, reship: boolean) =>
-    reship
-      ? t("customShipment.goodsMissing.lineBroken", { name: line.name, count: Number(line.quantity) })
-      : line.rackId > 0n
-        ? t("customShipment.goodsMissing.lineRack", { name: line.name, count: Number(line.quantity), rack: line.rackCode })
-        : t("customShipment.goodsMissing.lineNoRack", { name: line.name, count: Number(line.quantity) });
+/** The note's lines by product — one product missing from two racks is one card with two racks. */
+function byItem(note: GoodsMissingNote): GoodsMissingLine[][] {
+  const groups = new Map<string, GoodsMissingLine[]>();
+  for (const line of note.lines) {
+    const key = line.itemId.toString();
+    groups.set(key, [...(groups.get(key) ?? []), line]);
+  }
+  return [...groups.values()];
 }
 
-function MissingLines({
-  note,
+/**
+ * ONE PRODUCT THAT WAS NOT FOUND, AS ITS IDENTITY — white, inside its step's grey card, as a resolution's account or
+ * parcel is (a-timelines-transaction-is-an-identity-card-under-its-note): its picture (a click opens it big), its name,
+ * how many are missing at the end, then its code to copy and the racks they were missing from. On a phone the badges sit
+ * under the row, across the card.
+ *
+ *   ┌───────────────────────────────────────────┐
+ *   │ [img]  Kemeja Putih                 3 pcs │
+ *   │        [KMJ-001 ⧉] (▦ A-01-1 ②) (▦ B-02 ①) │
+ *   └───────────────────────────────────────────┘
+ */
+function MissingProductCard({
+  lines,
+  cover,
   reship,
+  onPreview,
   testId,
-  small = false,
 }: {
-  note: GoodsMissingNote;
+  /** The same product's lines, one per rack. */
+  lines: GoodsMissingLine[];
+  /** The product as the catalogue has it, once read — its picture. */
+  cover?: Pick<Product, "defaultImageUrl" | "defaultImageThumbnailUrl">;
+  /** A reship's broken units were never on a rack. */
   reship: boolean;
+  onPreview: (target: PreviewTarget) => void;
   testId: string;
-  /** The small, quiet line under a trail's step — the notice reads them at the text's own size. */
-  small?: boolean;
 }) {
-  const lineText = useLineText();
+  const { t } = useTranslation();
+  const isMobile = useIsMobile();
+  const { productId, productCode } = lines[0]!;
+  const name = lines[0]!.name || productCode;
+  const missing = lines.reduce((sum, line) => sum + line.quantity, 0n);
+  const full = cover?.defaultImageUrl || cover?.defaultImageThumbnailUrl || "";
+
+  const picture = (
+    <Avatar.Root shape="rounded" variant="subtle" colorPalette="gray" boxSize="9" flexShrink={0}>
+      <Avatar.Fallback>
+        <Icon as={Package} boxSize="4.5" />
+      </Avatar.Fallback>
+      <Avatar.Image src={cover?.defaultImageThumbnailUrl || cover?.defaultImageUrl || undefined} alt="" />
+    </Avatar.Root>
+  );
+
+  const facts = (
+    <Flex align="center" gap="1.5" wrap="wrap" minW="0">
+      {productCode && productCode !== name && (
+        <Badge colorPalette="gray" variant="subtle" maxW="full" minW="0">
+          <CopyText value={productCode} mono fontSize="xs" maxW="full" testId={`${testId}-code-${productId}`} />
+        </Badge>
+      )}
+      {lines.map((line) => {
+        const id = `${testId}-line-${line.productId}-${line.rackId}`;
+        if (line.rackId > 0n) {
+          return (
+            <RackPill
+              key={id}
+              label={line.rackCode}
+              // One rack holds them all — the card's own count says how many.
+              quantity={lines.length > 1 ? line.quantity : undefined}
+              small
+              testId={id}
+            />
+          );
+        }
+        return (
+          <Badge key={id} colorPalette="gray" variant="subtle" data-testid={id}>
+            {t(reship ? "customShipment.goodsMissing.neverOnARack" : "customShipment.pick.noRack")}
+          </Badge>
+        );
+      })}
+    </Flex>
+  );
 
   return (
-    <Stack gap="0.5" data-testid={`${testId}-lines`}>
-      {note.lines.map((line) => (
-        <Text
-          key={`${line.itemId}-${line.rackId}`}
-          fontSize={small ? "xs" : "sm"}
-          color={small ? "fg.muted" : undefined}
-          wordBreak="break-word"
-          data-testid={`${testId}-line-${line.productId}-${line.rackId}`}
-        >
-          {lineText(line, reship)}
+    <Stack gap="2" bg="bg" borderWidth="1px" borderColor="border" borderRadius="l2" px="3" py="2.5" minW="0" data-testid={`${testId}-product-${productId}`}>
+      <Flex align="center" gap="3" minW="0">
+        {full ? (
+          <Button
+            type="button"
+            variant="plain"
+            p="0"
+            h="auto"
+            minW="auto"
+            flexShrink={0}
+            aria-label={t("productListItem.viewImage", { name })}
+            onClick={() => onPreview({ src: full, title: name, caption: productCode })}
+          >
+            {picture}
+          </Button>
+        ) : (
+          picture
+        )}
+        <Stack gap="1.5" minW="0" flex="1">
+          <Text fontSize="sm" fontWeight="bold" lineClamp={2}>
+            {name}
+          </Text>
+          {!isMobile && facts}
+        </Stack>
+        <Text fontWeight="bold" whiteSpace="nowrap" flexShrink={0} data-testid={`${testId}-count-${productId}`}>
+          {t("restockResolution.row.pcs", { count: Number(missing) })}
         </Text>
-      ))}
+      </Flex>
+      {isMobile && facts}
     </Stack>
   );
 }
@@ -174,18 +252,15 @@ function MissingLines({
 // ── The notices: the team's detail, the warehouse's pick page ───────────────────────────────────────────────────────
 
 /**
- * The open note at the top of the page. The TEAM reads that the warehouse cannot find the goods and that the parcel
- * waits on it — cancel (the header's Batalkan) or wait. The WAREHOUSE reads that it is recorded, and when. Nothing
- * without an open note.
+ * The open note at the top of the page, on BOTH sides — ONE LINE: the goods were not found, and when it was recorded
+ * (goods-missing-is-a-dated-line-and-a-count-on-the-row). How many of each is on the product's own row (ParcelLines); the
+ * note, the racks and who wrote it are in the trail. Nothing without an open note.
  */
 export function GoodsMissingNotice({ shipment, side }: { shipment: CustomShipment; side: "selling" | "warehouse" }) {
   const { t } = useTranslation();
   const open = useOpenGoodsMissing(shipment);
-  const teams = useTeamsByIds({ ids: open ? [shipment.teamId, shipment.warehouseId] : [] });
   if (!open) return null;
 
-  const name = (id: bigint) => teams.data?.[id.toString()]?.name ?? t("customShipment.teamRef", { id: id.toString() });
-  const reship = shipment.kind === "RESTOCK_RESHIP";
   const testId = "custom-shipment-goods-missing-notice";
 
   return (
@@ -195,28 +270,8 @@ export function GoodsMissingNotice({ shipment, side }: { shipment: CustomShipmen
       </Alert.Indicator>
       <Alert.Content>
         <Alert.Title fontWeight="bold" data-testid={`${testId}-title`}>
-          {side === "selling"
-            ? t("customShipment.goodsMissing.notice.sellingTitle", { warehouse: name(shipment.warehouseId) })
-            : t("customShipment.goodsMissing.notice.warehouseTitle", { date: formatUnixDateTimeLong(open.atUnix) })}
+          {t("customShipment.goodsMissing.notice", { date: formatUnixDateTimeLong(open.atUnix) })}
         </Alert.Title>
-        {/* THE WAREHOUSE'S IS ITS TITLE ALONE, with when it was recorded — how many of each is on the product's own row
-            (ParcelLines), and its note and who wrote it are in the trail. The selling team reads the lines, the note and
-            what it may do. */}
-        {side === "selling" && (
-          <Alert.Description>
-            <Stack gap="1.5" mt="1">
-              <MissingLines note={open} reship={reship} testId={testId} />
-              {open.note && (
-                <Text fontSize="sm" fontStyle="italic" wordBreak="break-word" data-testid={`${testId}-note`}>
-                  “{open.note}”
-                </Text>
-              )}
-              <Text fontSize="sm" data-testid={`${testId}-next`}>
-                {t(reship ? "customShipment.goodsMissing.notice.sellingReship" : "customShipment.goodsMissing.notice.sellingSample")}
-              </Text>
-            </Stack>
-          </Alert.Description>
-        )}
       </Alert.Content>
     </Alert.Root>
   );
@@ -243,6 +298,12 @@ export function GoodsMissingStep({
   const actors = useActors([note.actorUserId]);
   const actor = actors.data?.get(note.actorUserId.toString());
   const testId = `custom-shipment-timeline-missing-${note.id}`;
+  const { current } = useTeam();
+  const covers = useProductsByIds({
+    teamId: current?.teamId,
+    productIds: useMemo(() => note.lines.map((line) => line.productId), [note.lines]),
+  });
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const fallback = note.actorUserId > 0n ? t("customShipment.userRef", { id: note.actorUserId.toString() }) : "";
 
   return (
@@ -254,7 +315,7 @@ export function GoodsMissingStep({
         </Timeline.Indicator>
       </Timeline.Connector>
       <Timeline.Content flex="1" minW="0">
-        <Stack gap="1" minW="0">
+        <Stack gap="1.5" minW="0">
           <TimelineHead
             at={note.atUnix}
             user={actor}
@@ -265,21 +326,36 @@ export function GoodsMissingStep({
           />
           {/* Its title, and the status it LEFT the parcel in — still Diminta: nothing moved. */}
           <HStack gap="2" wrap="wrap">
-            <Timeline.Title>{t("customShipment.goodsMissing.trailTitle")}</Timeline.Title>
+            {/* The list row's own badge (GoodsMissingBadge), for what the step is. */}
+            <Timeline.Title>
+              <Badge colorPalette="warning" data-testid={`${testId}-title`}>
+                <Icon as={PackageX} boxSize="3" />
+                {t("customShipment.goodsMissing.trailTitle")}
+              </Badge>
+            </Timeline.Title>
             <CustomShipmentStatusBadge status="REQUESTED" />
           </HStack>
-          <MissingLines note={note} reship={shipment.kind === "RESTOCK_RESHIP"} testId={testId} small />
-          {note.note && (
-            <Text
-              fontSize="xs"
-              color="fg.muted"
-              whiteSpace="pre-wrap"
-              wordBreak="break-word"
-              data-testid={`${testId}-note`}
-            >
-              “{note.note}”
-            </Text>
-          )}
+          {/* THE GREY CARD: the note, then each product that was not found as its identity. */}
+          <Stack gap="2" bg="bg.muted" rounded="l2" px="3" py="2" minW="0" data-testid={`${testId}-card`}>
+            {note.note && (
+              <Text fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word" data-testid={`${testId}-note`}>
+                {note.note}
+              </Text>
+            )}
+            <Stack gap="2" minW="0" data-testid={`${testId}-lines`}>
+              {byItem(note).map((lines) => (
+                <MissingProductCard
+                  key={lines[0]!.itemId.toString()}
+                  lines={lines}
+                  cover={covers.data?.get(lines[0]!.productId.toString())}
+                  reship={shipment.kind === "RESTOCK_RESHIP"}
+                  onPreview={setPreview}
+                  testId={testId}
+                />
+              ))}
+            </Stack>
+          </Stack>
+          <ImagePreview target={preview} onClose={() => setPreview(null)} />
         </Stack>
       </Timeline.Content>
     </Timeline.Item>

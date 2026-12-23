@@ -127,6 +127,7 @@ Pinned by *…/Custom Shipments/List/Columns*.
 | --- | --- |
 | line one | the freight the warehouse reads for the parcel; none (not typed yet, or zero) reads *Rp -* |
 | line two | a grey badge, *Dibayar gudang* or *Dibayar tim* — who pays, fixed when the parcel was made |
+| 🔄 2026-12-23 | a third way, *Tanpa ongkir*, stands alone with no amount over it ([a-parcel-is-sent-without-freight-by-default](custom_shipment_selling_decision.md#a-parcel-is-sent-without-freight-by-default)) |
 | 🔄 replaced the same day | a badge under the status; then an amount outside the badge with two "no freight" badges by status. Neither is kept |
 | on a phone | the payer badge alone, at the card's foot ([the-parcels-phone-card](#the-parcels-phone-card)) |
 | pinned by | *…/Custom Shipments/List*: `Default`; *…/List/Columns* |
@@ -239,7 +240,7 @@ on it says so (`handoverCost`, `conflict: true`).
 | not kept yet | the racks picked, the notes, the photos — typed and thrown away by today's write, each marked `dropped` (`racks`, `notes`, `photos`) |
 | not at the door | the page says the parcel cannot be counted in yet, and offers nothing |
 | ⚠ mine | the page still borrows the restock's and transfer's words for its headings |
-| pinned by | *…/Custom Shipments/Accept*; *Pages/Selling/Inventories/Custom Shipments/Inbound*; the warehouse restock list's *Inbound* stories |
+| pinned by | *…/Custom Shipments/Accept*; *Pages/Selling/Inventories/Custom Shipments/Detail/Reshipping*; the warehouse restock list's *Reshipping* stories |
 
 ## the-warehouses-table-has-no-recipient
 
@@ -320,7 +321,7 @@ on it says so (`handoverCost`, `conflict: true`).
 | | |
 | --- | --- |
 | the warehouse's notice | its title and the date, one line. The note and who wrote it are in Riwayat |
-| the team's notice | unchanged: what is missing, the note, and what the team may do |
+| the team's notice | unchanged: what is missing, the note, and what the team may do · 🔄 2026-12-23: the same one line as the warehouse's ([the-goods-not-found-are-identity-cards-in-the-trail](custom_shipment_selling_decision.md#the-goods-not-found-are-identity-cards-in-the-trail)) |
 | the count | a warning badge under the product's quantity, while the note is open |
 | the dialog | a product once, with its picture; a row per rack, its pill and a quantity. No "on another rack" line, no label over the quantity |
 | on a phone | a drawer; the alert stops at *…tidak ditemukan* |

@@ -5,7 +5,7 @@ import { customShipmentScenario, customShipmentWrites } from "../../../.storyboo
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { PHONE, SELLING_META, clearToasts, pickAccount, sellingAt, typeInto } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
-import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
+import { buttonDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 import { layerHears } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
 import { userEvent } from "../../lib/userEventStory";
@@ -14,10 +14,10 @@ import { userEvent } from "../../lib/userEventStory";
 // owning team): the parcel, the goods with the sample's value, the team's acts in the header (CustomShipmentCostSet,
 // CustomShipmentCancel) and the TRAIL — Diminta → Diambil → Diserahkan, or Dibatalkan.
 //
-//   804  sample, handed over, Gudang bayar Rp 12.000 + resi — the whole trail
-//   801  sample, requested, Gudang bayar — Batalkan
-//   802  sample, picked, Kami bayar (BCA Operasional, Rp 18.000) — Ubah Ongkir, no Batalkan
-//   805  reship, handed over, Kami bayar — a cost edit in the trail
+//   804  sample, handed over, Dibayar gudang Rp 12.000 + resi — the whole trail
+//   801  sample, requested, Dibayar gudang — Ubah Ongkir, Batalkan
+//   802  sample, picked, Dibayar tim (BCA Operasional, Rp 18.000) — Ubah Ongkir, no Batalkan
+//   805  reship, handed over, Dibayar tim — a cost edit in the trail
 //   806  sample, cancelled
 
 const At804 = sellingAt("/inventories/custom-shipments/804");
@@ -64,10 +64,10 @@ export const Default: Story = {
     await expect(canvas.getByTestId("custom-shipment-title")).toHaveTextContent("Parcel #804");
     await tabTitleIs("#804 · PDC Warehouse");
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Handed over");
-    await expect(canvas.getByTestId("custom-shipment-detail-ongkir")).toHaveTextContent(
-      "Rp 12.000 — owed to the warehouse through Team Balance",
-    );
-    await expect(canvas.getByTestId("custom-shipment-detail-resi")).toHaveTextContent("JNE0098123456");
+    await expect(canvas.getByTestId("custom-shipment-detail-ongkir")).toHaveTextContent("Rp 12.000");
+    await expect(canvas.getByTestId("custom-shipment-detail-payer")).toHaveTextContent("Paid by the warehouse — repaid through Team Balance");
+    // The resi is a pill under the title, copied on a click (a-detail-shows-its-references-as-pills).
+    await expect(canvas.getByTestId("custom-shipment-resi")).toHaveTextContent("JNE0098123456");
     await expect(canvas.getByTestId("custom-shipment-value-74")).toHaveTextContent("65.000");
     await expect(steps(canvasElement)).toEqual(["status", "status", "created"]);
     await expect(canvas.queryByTestId("custom-shipment-timeline-awaiting")).toBeNull();
@@ -76,28 +76,40 @@ export const Default: Story = {
   },
 };
 
+// ON A PHONE THE SECTIONS ARE TABS — Barang first; Ongkir leads Paket and has no tab of its own, nor has the note.
 export const Mobile: Story = {
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
     await expect(window.innerWidth).toBe(390);
-    await expect(canvas.getByTestId("custom-shipment-timeline")).toBeVisible();
+    await expect(canvas.getByTestId("custom-shipment-detail-products")).toBeVisible();
+    await expect(canvas.queryByTestId("custom-shipment-detail-tab-shipping")).toBeNull();
+    await expect(canvas.queryByTestId("custom-shipment-detail-tab-note")).toBeNull();
+    await fitsTheScreen(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("custom-shipment-detail-tab-delivery"));
+    await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-ongkir")).toHaveTextContent("Rp 12.000"));
+    await fitsTheScreen(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("custom-shipment-detail-tab-timeline"));
+    await waitFor(() => expect(canvas.getByTestId("custom-shipment-timeline")).toBeVisible());
     await fitsTheScreen(canvasElement);
   },
 };
 
 // BATALKAN, WHILE NOBODY HAS TOUCHED THE GOODS — a requested parcel: confirmed, it is cancelled, its units go back on the
-// racks they came from, and the trail ends there.
+// racks they came from, and the trail ends there. The dialog names the parcel and the status it moves
+// (an-act-names-its-record-and-its-status-move).
 export const CancelWhileRequested: Story = {
   name: "Cancel while requested",
   render: () => <At801 />,
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
-    await expect(canvas.queryByTestId("custom-shipment-action-edit-cost-801")).toBeNull();
     await userEvent.click(canvas.getByTestId("custom-shipment-action-cancel-801"));
-    await waitFor(() => expect(screen.getByText("Its units go back on the racks they were taken from.")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByTestId("custom-shipment-cancel-identity")).toBeVisible(), { timeout: 5000 });
+    await expect(screen.getByTestId("custom-shipment-cancel-warning")).toHaveTextContent("Its units go back on the racks they were taken from.");
     await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Cancelled"));
@@ -126,7 +138,7 @@ export const ARefusedCancelSaysWhy: Story = {
   },
 };
 
-// NO CANCEL ONCE PICKED — the goods are in the basket (no-cancel-after-the-warehouse-confirms' reason). *Kami bayar*:
+// NO CANCEL ONCE PICKED — the goods are in the basket (no-cancel-after-the-warehouse-confirms' reason). *Dibayar tim*:
 // Ubah Ongkir, until the handover — the account and the cost; the trail keeps the edit as its own row, with what moved.
 export const WePayEditsTheCostUntilHandover: Story = {
   name: "We pay edits the cost until handover",
@@ -144,6 +156,9 @@ export const WePayEditsTheCostUntilHandover: Story = {
     await layerHears(amount);
     await typeInto(amount, "21000");
     await pickAccount("custom-shipment-cost-account", BCA_GAJI);
+    // What it does to the accounts is said before Simpan: the old cost comes back, the new one leaves the account picked.
+    await expect(screen.getByTestId("custom-shipment-cost-back")).toHaveTextContent(/18\.000.*BCA Operasional/);
+    await expect(screen.getByTestId("custom-shipment-cost-out")).toHaveTextContent(/21\.000.*BCA Gaji/);
     await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-detail-ongkir")).toHaveTextContent("Rp 21.000"));
@@ -164,12 +179,12 @@ export const AReshipHandedOver: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await opened(canvasElement);
 
-    await expect(canvas.getByTestId("custom-shipment-restock")).toHaveTextContent("restock #510");
+    await expect(canvas.getByTestId("custom-shipment-restock")).toHaveTextContent("Restock #510");
     await expect(canvas.getByTestId("custom-shipment-detail-recipient")).toHaveTextContent("PT Banyak Toko");
     await expect(canvas.queryByTestId("custom-shipment-value-73")).toBeNull();
     await expect(steps(canvasElement)).toEqual(["status", "edit", "status", "created"]);
     await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("Rp 0 → Rp 22.000");
-    await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("The courier is paid by us");
+    await expect(canvas.getByTestId("custom-shipment-timeline")).toHaveTextContent("Paid by the team");
   },
 };
 
@@ -193,16 +208,35 @@ export const AnotherTeamsParcelIsNotFound: Story = {
   },
 };
 
-/**
- * ON A PHONE THE HEADER'S ⋯ › UBAH ONGKIR GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the parcel page's own ⋯
- * menu lets go of the focus as it closes (it had the list's fallback, `useFocusBackOnTheDots`, until #245 removed it).
- */
+// A CHANGED PAYER CANNOT BE SAVED YET (costPending.ts) — 801 is the warehouse's to pay: on *Paid by the team* the account and
+// the cost appear, a line says why, and Simpan waits.
+export const AChangedPayerWaits: Story = {
+  name: "Ubah Ongkir · a changed payer waits",
+  render: () => <At801 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await opened(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("custom-shipment-action-edit-cost-801"));
+    const payer = await screen.findByTestId("custom-shipment-cost-payer");
+    await waitFor(() => expect(payer).toBeVisible());
+    await expect(screen.queryByTestId("custom-shipment-cost-amount")).toBeNull();
+
+    await userEvent.click(within(payer).getByText("Paid by the team"));
+    await waitFor(() => expect(screen.getByTestId("custom-shipment-cost-amount")).toBeVisible());
+    await expect(screen.getByTestId("custom-shipment-cost-payer-pending")).toBeVisible();
+    await expect(screen.getByTestId("confirm-action")).toBeDisabled();
+    await expect(writes()).toEqual([]);
+  },
+};
+
+/** ON A PHONE UBAH ONGKIR IS THE BIG BUTTON AT THE FOOT, and its drawer gives the focus back to it — every time (#246). */
 export const PhoneEditCostGivesTheFocusBack: Story = {
-  name: "Phone — the header's ⋯ › Ubah Ongkir gives the focus back to it",
+  name: "Phone — the foot's Ubah Ongkir gives the focus back to it",
   globals: PHONE,
   render: () => <At802 />,
   play: async ({ canvasElement }) => {
-    const dots = await within(canvasElement).findByTestId("custom-shipment-actions-802", {}, { timeout: 5000 });
-    await menuDialogGivesTheFocusBack(dots, "custom-shipment-action-edit-cost-802");
+    const button = await within(canvasElement).findByTestId("custom-shipment-action-edit-cost-802", {}, { timeout: 5000 });
+    await expect(within(canvasElement).getByTestId("custom-shipment-detail-foot")).toContainElement(button);
+    await buttonDialogGivesTheFocusBack(button);
   },
 };

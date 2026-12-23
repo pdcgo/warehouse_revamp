@@ -68,7 +68,7 @@ import { mayTagRestock, useRestockTagCatalogue } from "../../features/restock/ta
 import { RestockRowTagsPopup } from "../../features/restock/RestockRowTags";
 import { useWarehouseRestockRow, warehouseActions } from "../../features/restock/WarehouseRestockActions";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
-import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
+import { LABELS_MAX_RESTOCKS, inboundLabelId, labelsPath } from "../../features/restock/labelsPath";
 import { fromHere } from "../../lib/cameFrom";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
@@ -76,6 +76,7 @@ import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { BulkBar } from "../../components/chrome/BulkBar";
+import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { CopyText } from "../../components/chrome/CopyText";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { IconHint } from "../../components/feedback/IconHint";
@@ -89,7 +90,7 @@ import { DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../..
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
-import { useIsMobile } from "../../layouts/shell";
+import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
 import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
@@ -98,6 +99,8 @@ import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState 
 // Backlog #101 — the inbound reshipping parcels in the incoming list (a-suppliers-reshipping-comes-in-as-a-custom-shipment).
 import { WarehouseInboundRows, inboundStatusOfTab } from "../../features/restockResolution/InboundRows";
 import { useIncomingParcels } from "../../features/restockResolution/queries";
+import { inboundPrintable } from "../../features/restockResolution/resolutions";
+import type { InboundParcel } from "../../features/restockResolution/resolutions";
 
 import { RestockPhoneBlock } from "./components/RestockPhoneBlock";
 
@@ -176,7 +179,8 @@ export function RestockWarehousePage() {
   const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
 
-  // The restocks ticked for printing, in the order they were ticked — the order they print in. At most
+  // The restocks — and the reshippings among them (`in-902`) — ticked for printing, in the order they were ticked, which is the
+  // order they print in. At most
   // LABELS_MAX_RESTOCKS (at-most-fifty-restocks-a-print): past it a box does not tick.
   const [picked, setPicked] = useState<string[]>([]);
   const full = picked.length >= LABELS_MAX_RESTOCKS;
@@ -184,7 +188,7 @@ export function RestockWarehousePage() {
     setPicked((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < LABELS_MAX_RESTOCKS ? [...prev, id] : prev,
     );
-  const printPicked = () => navigate(labelsPath(picked.map((id) => BigInt(id))), { state: fromHere(location) });
+  const printPicked = () => navigate(labelsPath(picked), { state: fromHere(location) });
   // *Ubah Tag* from a row's ⋯ (#234, ubah-tag-is-in-every-tagged-lists-row-menu): the restock whose tag popup is open — the
   // page's, beside the rows; `open` false keeps it a beat for its closing motion.
   const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
@@ -499,7 +503,11 @@ export function RestockWarehousePage() {
 
   // A restock can be ticked when it has labels — when Cetak is one of its acts (WarehouseRestockActions holds which).
   const printable = (request: RestockRequest) => warehouseActions(request.status).includes("labels");
-  const printableOnPage = requests.filter(printable).map((r) => r.id.toString());
+  // A reshipping has them at the same two steps, and is ticked beside the restocks.
+  const printableOnPage = [
+    ...parcels.filter((p) => inboundPrintable(p.status)).map((p) => inboundLabelId(p.id)),
+    ...requests.filter(printable).map((r) => r.id.toString()),
+  ];
   const allOnPage = printableOnPage.length > 0 && printableOnPage.every((id) => picked.includes(id));
   const someOnPage = printableOnPage.some((id) => picked.includes(id));
   // The head's box ticks this page's restocks up to the limit — so a third page of 20 adds 10 — and, when every one of
@@ -514,9 +522,8 @@ export function RestockWarehousePage() {
 
   // A PHONE'S HOLD on a card picks it, or lets it go (the-phones-restock-card-is-held-to-select). With no box to be greyed,
   // a card that cannot be picked says why.
-  function tapToPick(request: RestockRequest) {
-    const id = request.id.toString();
-    if (!printable(request)) {
+  function tapToPick(id: string, hasLabels: boolean) {
+    if (!hasLabels) {
       toaster.create({ type: "info", title: t("restock.inbound.holdNoLabels") });
       return;
     }
@@ -529,17 +536,15 @@ export function RestockWarehousePage() {
 
   // One row's box — disabled, with no word about it, for a restock that has no labels. It stops the row's navigate:
   // ticking a box must not open the restock.
-  function pickBox(request: RestockRequest) {
-    const id = request.id.toString();
-
+  function pickBox(id: string, hasLabels: boolean, label: string) {
     return (
       <Box display="inline-flex" onClick={(e) => e.stopPropagation()}>
         <Checkbox.Root
           size="sm"
           checked={picked.includes(id)}
-          disabled={!printable(request) || (full && !picked.includes(id))}
+          disabled={!hasLabels || (full && !picked.includes(id))}
           onCheckedChange={() => togglePick(id)}
-          aria-label={t("restock.inbound.pickOne", { id })}
+          aria-label={label}
           data-testid={`restock-pick-${id}`}
         >
           <Checkbox.HiddenInput />
@@ -548,6 +553,14 @@ export function RestockWarehousePage() {
       </Box>
     );
   }
+
+  // A reshipping's row is ticked by the same box, and its card by the same tap.
+  const inboundPick = {
+    pickBox: (p: InboundParcel) =>
+      pickBox(inboundLabelId(p.id), inboundPrintable(p.status), t("restockResolution.inbound.pickOne", { id: p.id.toString() })),
+    picked: (p: InboundParcel) => picked.includes(inboundLabelId(p.id)),
+    onPick: (p: InboundParcel) => tapToPick(inboundLabelId(p.id), inboundPrintable(p.status)),
+  };
 
   if (!current) {
     return (
@@ -639,30 +652,22 @@ export function RestockWarehousePage() {
     }
 
     if (isMobile) {
-      // A PHONE READS EACH RESTOCK AS A BLOCK (a-phone-reads-each-line-as-a-block) — RestockPhoneBlock: a tap opens it, a
-      // hold picks it for printing. The line above picks the page and says so.
+      // A PHONE READS EACH RESTOCK AS A BLOCK (a-phone-reads-each-line-as-a-block) — RestockPhoneBlock: a tap picks it for
+      // printing, a hold opens it. The line above says so, and from the first pick on picks the rest of the page.
       return (
         <Stack gap="3" data-testid="restock-inbound-table">
-          {requests.length > 0 && (
-            <Flex align="center" justify="space-between" gap="3">
-              <Checkbox.Root
-                size="sm"
-                minH="11"
-                checked={allOnPage ? true : someOnPage ? "indeterminate" : false}
-                disabled={headOff}
-                onCheckedChange={toggleAllOnPage}
-                data-testid="restock-pick-all"
-              >
-                <Checkbox.HiddenInput />
-                <Checkbox.Control />
-                <Checkbox.Label fontSize="sm">{t("restock.inbound.pickAllShort")}</Checkbox.Label>
-              </Checkbox.Root>
-              <Text fontSize="xs" color="fg.muted" textAlign="end" data-testid="restock-hold-hint">
-                {t("restock.inbound.holdHint")}
-              </Text>
-            </Flex>
+          {(requests.length > 0 || parcels.length > 0) && (
+            <PickAllLine
+              picked={picked.length}
+              all={allOnPage}
+              some={someOnPage}
+              disabled={headOff}
+              onToggleAll={toggleAllOnPage}
+              testId="restock-pick-all"
+              hintTestId="restock-hold-hint"
+            />
           )}
-          <WarehouseInboundRows parcels={parcels} phone />
+          <WarehouseInboundRows parcels={parcels} phone picturesFor={teamId} {...inboundPick} />
           {requests.map((request) => (
             <RestockPhoneBlock
               key={request.id.toString()}
@@ -677,7 +682,7 @@ export function RestockWarehousePage() {
                 </>
               }
               picked={picked.includes(request.id.toString())}
-              onPick={() => tapToPick(request)}
+              onPick={() => tapToPick(request.id.toString(), printable(request))}
               onOpen={() => open(request)}
             />
           ))}
@@ -722,7 +727,7 @@ export function RestockWarehousePage() {
           </Table.Header>
 
           <Table.Body>
-            <WarehouseInboundRows parcels={parcels} phone={false} />
+            <WarehouseInboundRows parcels={parcels} phone={false} picturesFor={teamId} {...inboundPick} />
             {requests.map((request) => (
               <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
                 {(acts) => (
@@ -734,7 +739,7 @@ export function RestockWarehousePage() {
                 {...ROW_OPENS}
                 onClick={() => open(request)}
               >
-                <Table.Cell>{pickBox(request)}</Table.Cell>
+                <Table.Cell>{pickBox(request.id.toString(), printable(request), t("restock.inbound.pickOne", { id: request.id.toString() }))}</Table.Cell>
                 {/* The number alone — when it was raised has its own column now (the-inbound-row-says-who-and-when). */}
                 <Table.Cell data-testid={`restock-open-${request.id}`}>
                   <Span fontWeight="medium">#{request.id.toString()}</Span>
@@ -847,9 +852,37 @@ export function RestockWarehousePage() {
     );
   }
 
+  // THE TICKED RESTOCKS, PRINTED AT ONCE (owner, the-warehouse-restock-prints-from-the-bulk-card) — on a desktop the order
+  // list's card above the table: on screen from the start with an instruction and no button; a tick brings the count, Cetak
+  // Label and Batalkan Pilihan. On a phone the bar is at the foot of the screen, from the first pick on. The count is read
+  // against the limit, not the list — the ticks outlast a tab and a filter, so "dari N restok" could read 12 of 9.
+  const bulkBar = (
+    <BulkBar
+      count={picked.length}
+      of={t("restock.inbound.pickOfMax", { max: LABELS_MAX_RESTOCKS })}
+      title={t("restock.inbound.bulkTitle")}
+      hint={t("restock.inbound.bulkHint")}
+      // At the limit (at-most-fifty-restocks-a-print) — the boxes not ticked are off, and this says why.
+      note={
+        full && (
+          <Text fontSize="xs" color="fg.muted" data-testid="restock-pick-full">
+            {t("restock.inbound.pickFull", { max: LABELS_MAX_RESTOCKS })}
+          </Text>
+        )
+      }
+      onClear={() => setPicked([])}
+      testId="restock-bulk"
+    >
+      <Button colorPalette="brand" onClick={printPicked} data-testid="restock-print-picked">
+        <Icon as={Printer} boxSize="4" />
+        {t("restock.labels.title")}
+      </Button>
+    </BulkBar>
+  );
+
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
-    <Stack gap="section" animationStyle="enter" data-testid="restock-inbound-page">
+    <Stack {...(isMobile ? { ...FILLS_PHONE, flex: "1" } : {})} gap="section" animationStyle="enter" data-testid="restock-inbound-page">
       {/* THE PAGE NAMES ITSELF (the-desktop-shell-has-no-top-bar). No team badge (owner, 2026-07-30): the switcher names
           the team. No "New Restock": a warehouse does not order goods for itself — it receives what a selling team
           bought (#105). */}
@@ -1101,31 +1134,7 @@ export function RestockWarehousePage() {
               </Text>
             )}
 
-            {/* THE TICKED RESTOCKS, PRINTED AT ONCE — FROM THE ORDER LIST'S CARD ABOVE THE TABLE (owner,
-                the-warehouse-restock-prints-from-the-bulk-card): on screen from the start with an instruction and no
-                button; a tick brings the count, Cetak Label and Batalkan Pilihan. The count is read against the limit,
-                not the list — the ticks outlast a tab and a filter, so "dari N restok" could read 12 of 9. */}
-            <Stack gap="1.5">
-              <BulkBar
-                count={picked.length}
-                of={t("restock.inbound.pickOfMax", { max: LABELS_MAX_RESTOCKS })}
-                title={t("restock.inbound.bulkTitle")}
-                hint={isMobile ? t("restock.inbound.bulkHintHold") : t("restock.inbound.bulkHint")}
-                onClear={() => setPicked([])}
-                testId="restock-bulk"
-              >
-                <Button colorPalette="brand" onClick={printPicked} data-testid="restock-print-picked">
-                  <Icon as={Printer} boxSize="4" />
-                  {t("restock.labels.title")}
-                </Button>
-              </BulkBar>
-              {/* AT THE LIMIT (at-most-fifty-restocks-a-print) — the boxes not ticked are off, and this says why. */}
-              {full && (
-                <Text fontSize="xs" color="fg.muted" data-testid="restock-pick-full">
-                  {t("restock.inbound.pickFull", { max: LABELS_MAX_RESTOCKS })}
-                </Text>
-              )}
-            </Stack>
+            {!isMobile && bulkBar}
 
             {/* THE FIRST LOAD SHOWS THE LIST'S SHAPE, and the rows fade in over it (motion-is-small-quick-and-shared).
                 Once — a refresh keeps the rows mounted, so nothing fades again. */}
@@ -1178,6 +1187,8 @@ export function RestockWarehousePage() {
           returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="restock-actions-${taggedRequest.id}"]`)}
         />
       )}
+
+      {isMobile && bulkBar}
     </Stack>
   );
 }

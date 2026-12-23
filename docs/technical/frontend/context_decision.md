@@ -160,7 +160,7 @@ when it applies one of these.
 | [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the menu is as it was before Barang Masuk and Barang Keluar — a warehouse's Operasional **Produk · Pesanan · Inventaris ▸** (every stock job, Stok Opname and Stok Ditemukan last), a selling team's **Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf**; the paths went back too, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the desktop sidebar and the More sheet, 2026-12-11 |
 | [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
-| [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
+| [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` · 🔄 2026-12-23: on a phone it is at the foot — [a-phones-bulk-bar-is-at-the-foot](#a-phones-bulk-bar-is-at-the-foot) | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
 | [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) | Biaya is a top-level line in Keuangan, right after Akun Keuangan, no longer its child (owner, his own instruction, 2026-12-15) | owner, his own instruction, 2026-12-15 |
 | [a-summary-card-carries-an-icon-and-a-bold-figure](#a-summary-card-carries-an-icon-and-a-bold-figure) | every summary card carries an icon at its top-right and the large figure — 20px, Lato Black — on every card of its strip; a strip drawn before takes it when its screen is reworked | the restock pages and Terima, 2026-12-16 |
 | [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked | the warehouse restock list, 2026-12-16 |
@@ -201,6 +201,11 @@ when it applies one of these.
 | [an-act-names-its-record-and-its-status-move](#an-act-names-its-record-and-its-status-move) | a dialog acting on one record carries its identity card at the top and, when the act moves a status, *Status berubah* from → to | the restock list, then the transfer list, 2026-12-22 |
 | [a-file-is-refused-on-the-field](#a-file-is-refused-on-the-field) | an upload checks the file's size and kind on its field, before anything is sent, and says which on a red field | the restock form, 2026-12-22 |
 | [a-problem-card-leads-with-its-icon](#a-problem-card-leads-with-its-icon) | a broken or missing card under a line carries its kind's icon at its start — none where a photo leads it | the transfer page, 2026-12-22 |
+| [a-phones-bulk-bar-is-at-the-foot](#a-phones-bulk-bar-is-at-the-foot) | on a phone no bulk card stands over the list: from the first pick on, the count, *Batalkan Pilihan* and the acts are at the screen's foot, in the tab bar's place, and *Pilih semua* takes the hint's line | the warehouse's restock, transfer and custom shipment lists, its order list, 2026-12-23 |
+| [an-upload-the-owner-names-is-a-drop-box](#an-upload-the-owner-names-is-a-drop-box) | an upload the owner names is the drop box across its form — one file or several, one not sent yet with its size; the others stay as they are | orders, transfers, payments, the settlement import, 2026-12-23 |
+| [the-tag-filter-stays-on-one-line](#the-tag-filter-stays-on-one-line) | a tag filter shows its first pick and *+N*, never a second line; open, the picks leave the field to the search | every tagged list, 2026-12-23 |
+| [every-ubah-tag-opens-with-its-records-card](#every-ubah-tag-opens-with-its-records-card) | every *Ubah Tag* popup leads with its record's identity card — an order's, a product's, a parcel's, as the restock's | every tagged list, 2026-12-23 |
+| [who-pays-the-courier-reads-dibayar](#who-pays-the-courier-reads-dibayar) | who pays a courier is *Dibayar gudang* or *Dibayar tim* on every screen, never *Gudang bayar* / *Kami bayar* | custom shipments, transfers, 2026-12-23 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -4868,8 +4873,8 @@ export const FitsBesideTheSidebar: Story = { globals: DESKTOP };    // it measur
 | the file's meta | none either: a viewport there is every story's, Default's first |
 | who sets one | **Mobile**, and a story whose claim is about a width (*fits 1440 beside the open sidebar*) — on the story itself |
 | a new file started from another | read the copied meta and kit spread for `globals` before anything else; a kit's shared meta carries no viewport |
-| the tests | a play that only passes at one width says so by setting it on that story, never by leaning on the meta |
-| today | many page files still set a desktop viewport in their meta — each loses it when its screen is next worked on, not in a sweep |
+| the tests | a play that only passes at one width runs there with `globals: testsAt("desktop1440")` (`.storybook/testViewport.ts`) — it sizes the test run alone, never the reviewer's canvas, so a meta or a kit may carry it |
+| 🔄 2026-12-23 | the files that set a desktop viewport for all their stories no longer do — swept at once, their tests at the size they had. Still pinned: a phone, and a story about a desktop width |
 | with | [every-page-has-a-mobile-story](#every-page-has-a-mobile-story) |
 
 ```mermaid
@@ -4928,7 +4933,7 @@ flowchart LR
 | a confirm | `ConfirmDialog sheetOnPhone` — already Tandai Tiba's and Koreksi Jumlah Terima's |
 | a form | Chakra's `Drawer` with `placement="bottom"`, the same body as the desktop's dialog — one body, two frames, never two forms |
 | a field's focus | not given on opening: the phone's keyboard would cover the sheet |
-| applied | the confirm of Terima on the three accept pages |
+| applied | the confirm of Terima on the three accept pages · 2026-12-23: the custom shipments' acts (Ubah Ongkir, Batalkan, Serahkan), a reshipping's, Ubah Resi Pesanan |
 | pinned by | *…/Custom Shipments/Accept*: `Mobile`; *…/Custom Shipments/Detail/GoodsMissing*: `Mobile · the dialog` |
 | with | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) — the shell's own panels; this is the same answer for a page's dialogs |
 
@@ -4966,6 +4971,7 @@ flowchart LR
 | | |
 | --- | --- |
 | the main act | the action the list marks `primary`; with none marked, the first. A big button (`md`) across the screen, in the main tone |
+| 🔄 a destructive one left alone | outlined, never a full red bar where the thumb rests (2026-12-23) |
 | a second | its icon, the same height, at the big button's left |
 | a third and on | all the others behind one ⋯ — never an icon and a menu of one; the ⋯ opens a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
 | where | the tab the acts belong to — Produk / Barang; the other tabs show none of them |
@@ -5097,6 +5103,7 @@ stateDiagram-v2
 | a tap | picks the card for the bulk card over the list, or lets it go; one that cannot be picked says why in a toast and opens nothing |
 | a hold | opens the record, picked or not (`lib/useHold`) |
 | the hint | over the cards: *Ketuk kartu untuk memilih, tahan untuk membuka*; the bulk card's own line says *Ketuk …* where it said *Tahan …* |
+| 🔄 2026-12-23 | the hint has its icon and gives way to *Pilih semua* from the first pick on; the bulk card's own line is gone from a phone ([a-phones-bulk-bar-is-at-the-foot](#a-phones-bulk-bar-is-at-the-foot)) |
 | a card nothing is picked on | unchanged: a tap opens it. The selling restock list's card is one — its hold opens its acts ([a-phone-restock-card-opens-its-acts-when-held](restock_decision.md#a-phone-restock-card-opens-its-acts-when-held)) |
 | applied | the warehouse's restock list (`RestockPhoneBlock`), its stock transfers' Keluar and Masuk (`WarehouseTransferBlock`), its custom shipments (`ParcelPhoneBlock`, `CustomShipmentBlock`), the selling team's transfers (`SellingTransferBlock`) |
 | 🔄 replaces | the hold that picked — [the-phones-restock-card-is-held-to-select](restock_decision.md#the-phones-restock-card-is-held-to-select) and [a-held-card-is-selected](warehouse_transfer_decision.md#a-held-card-is-selected) |
@@ -5166,6 +5173,7 @@ flowchart LR
 | its image | the courier's logo in the tile, else the kind's icon |
 | its facts | badges: the pieces, the courier, the resi (copyable — its click is its own) |
 | a reader who may not see the money | a warehouse: a refund draws no card |
+| 🔄 goods, 2026-12-23 | goods named by a step are a card each too: a parcel's *Barang tidak ketemu* ([the-goods-not-found-are-identity-cards-in-the-trail](custom_shipment_selling_decision.md#the-goods-not-found-are-identity-cards-in-the-trail)) |
 | applied | a restock's Resolusi, and the same rows in its Riwayat (`ResolutionTransaction`, `SettlementStep`) |
 | pinned by | *…/Restock/Detail/Resolutions*: `Problem restock — its resolutions` |
 
@@ -5327,7 +5335,8 @@ flowchart LR
 | the move | *Status berubah*, the badge now → the badge it will have ([a-status-move-says-from-what-to-what](restock_decision.md#a-status-move-says-from-what-to-what)); an act that moves no status (Ubah Biaya) has the card alone |
 | a phone | the same card and fields in a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
 | from now on | every act dialog on one record; one built before takes it when its screen is next worked on |
-| applied | the restock's acts (2026-12-21), the selling team's transfer acts |
+| applied | the restock's acts (2026-12-21), the selling team's transfer acts · 2026-12-23: the custom shipments' acts and a reshipping's |
+| how | `components/chrome/IdentityCard` is the frame, each domain's card fills it: `RestockIdentityCard`, `TransferIdentityCard`, `CustomShipmentIdentityCard`, `InboundIdentityCard`, `OrderIdentityCard`, `ProductIdentityCard` |
 | pinned by | *Features/WarehouseTransfer/SellingTransferActions*: `An act names its transfer`, `On a phone a drawer` |
 
 ## a-file-is-refused-on-the-field
@@ -5341,7 +5350,7 @@ flowchart LR
 | how it says it | the field's edge turns red and a line under it says which — *too large* or *not a kind it takes*; the next file taken, or the ×, clears it |
 | how | [`FileDropField`](../../../frontend/src/components/inputs/FileDropField.tsx)'s `maxBytes` and `accept` |
 | from now on | every upload a screen gains or has reworked |
-| applied | the restock form's resi |
+| applied | the restock form's resi · 2026-12-23: every drop box ([an-upload-the-owner-names-is-a-drop-box](#an-upload-the-owner-names-is-a-drop-box)) and the product gallery ([the-gallery-moves-counts-and-refuses](products_decision.md#the-gallery-moves-counts-and-refuses)) |
 | pinned by | *Components/Inputs/FileDropField*: `Refuses too large`, `Refuses another kind` |
 
 ## a-problem-card-leads-with-its-icon
@@ -5356,3 +5365,118 @@ flowchart LR
 | how | `LineOutcome`'s `ProblemNoteCard` — one component, so the restock's and the transfer's lines have it alike |
 | applied | the transfer pages and the restock pages ([a-lines-problems-are-a-note-row-under-it](restock_decision.md#a-lines-problems-are-a-note-row-under-it)) |
 | pinned by | *…/Transfers/Detail/Products*: `Problem cards carry their icon` |
+
+## a-phones-bulk-bar-is-at-the-foot
+
+> Owner, 2026-12-23 — as understood, over three passes: on a phone the card that explains ticking goes; once something is
+> picked, a bar at the bottom has how many, the way to clear and the acts, and the navigation leaves while it is there.
+> *Pilih semua* appears once at least one is picked, in place of the hold hint, on every list like these.
+
+```
+ nothing picked                              from the first pick on
+ ┌──────────────────────────────┐           ┌──────────────────────────────┐
+ │ ☟ Ketuk kartu untuk memilih, │           │ ☐ Pilih semua                │   the same height
+ │   tahan untuk membuka        │           │ ┌ picked ───────────────────┐│
+ │ ┌ a card ───────────────────┐│           │ └───────────────────────────┘│
+ │ └───────────────────────────┘│           ├──────────────────────────────┤
+ ├──────────────────────────────┤           │ (3 dipilih)  Batalkan Pilihan │
+ │  ⌂    ▤    ◉    ⚙    ≡       │           │ [        Cetak Label        ] │
+ └──────────────────────────────┘           └──────────────────────────────┘
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> TabBar: nothing picked
+  TabBar --> Foot: the first card picked
+  Foot --> TabBar: the last one let go, or Batalkan Pilihan
+  TabBar: the tab bar, the hint over the cards
+  Foot: the bulk bar at the foot, Pilih semua over the cards
+```
+
+| | |
+| --- | --- |
+| how | `BulkBar` draws itself in `PhoneFoot` on a phone; the page draws it LAST in a root carrying `FILLS_PHONE`, so the foot sits at the screen's edge on a short list too |
+| the line over the cards | [`PickAllLine`](../../../frontend/src/components/chrome/PickAllLine.tsx) — one height either way, so the cards never move |
+| a toast | stands over the foot, never on its button (`--phone-foot`) |
+| a desktop | unchanged: the card above the table, on screen from the start |
+| amends | [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card), [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) |
+| pinned by | *Components/Chrome/BulkBar*: `Phone — at the foot, from the first tick`; *Components/Chrome/PickAllLine*; the lists' *Phone* stories |
+
+## an-upload-the-owner-names-is-a-drop-box
+
+> Owner, 2026-12-23 — as understood: the order form's resi becomes the restock's drop field, a little larger; then the
+> order's Ubah Resi, the transfer's Kirim, a payment's slips and the settlement import, each named in turn. The others are
+> gone through one at a time; the app versions' uploads are left aside, and a product's gallery keeps its own shape.
+
+| form | the box |
+| --- | --- |
+| a new restock, Ubah Restok | its resi ([the-resi-is-a-drop-field](restock_decision.md#the-resi-is-a-drop-field)) |
+| a new order, Ubah Pesanan | its resi, `lg` — it is read from while typing |
+| Ubah Resi Pesanan | the same field, in its dialog |
+| Kirim, a transfer | the resi's photo |
+| Bayar, a debt | `FilesDropField` — several transfer slips in one box, a line each, *Tambah bukti lain* at its foot |
+| Impor File Penyelesaian · Impor Pesanan | the statement — not sent until the button is pressed, so its size stands where the link would |
+
+```
+ several files                              a file not sent yet
+┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐      ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+  [img]  transfer-bca.jpg       ✕           [▦]  Income.xlsx            ✕
+         Buka di tab baru ↗                      1,2 MB
+ ─────────────────────────────────        └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+         ☁ Tambah bukti lain
+└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+```
+
+| | |
+| --- | --- |
+| never | a box per file, or a card under the box |
+| refused | on the field ([a-file-is-refused-on-the-field](#a-file-is-refused-on-the-field)) |
+| 📝 not yet, waiting to be named | Terima's broken photos and its ongkir slip · Tandai Tiba's COD slip · a person's picture · a team's picture · the extension's label file |
+| pinned by | *Components/Inputs/FileDropField*; each form's own stories |
+
+## the-tag-filter-stays-on-one-line
+
+> Owner, 2026-12-23 — as understood: a tag filter with a few tags picked grew to four lines and pushed the strip apart;
+> the same answer for every tag filter.
+
+```
+ shut     [🏷 (Barang kurang ×) +2                × ⌄]     hover +2: Barang rusak, Mendesak
+ open     [🏷 Cari tag                            × ⌄]     the list ticks what is picked
+```
+
+| | |
+| --- | --- |
+| how | `features/restock/TagFilterField` — the one field under the order, product, restock and custom shipment filters |
+| on a phone | the filter sheet is as wide as the screen, so there every pick is shown and wraps |
+| pinned by | *Features/Restock/RestockTagFilter*: `One line, however many are picked` |
+
+## every-ubah-tag-opens-with-its-records-card
+
+> Owner, 2026-12-23 — as understood: Ubah Tag on the custom shipments as on the warehouse's restocks, and on every list of
+> the kind.
+
+| list | its card |
+| --- | --- |
+| both order lists | `OrderIdentityCard` — the resi, the courier, the status (the warehouse's own status word there) |
+| products | `ProductIdentityCard` — the picture, the name, the code |
+| both custom shipment lists | `CustomShipmentIdentityCard`; a reshipping's `InboundIdentityCard` |
+| both restock lists | `RestockIdentityCard`, as before |
+
+| | |
+| --- | --- |
+| the tags | in a card of their own, a size up, with the popup's one note |
+| the cell | opens the popup too, with a + where there is room ([a-tag-cell-offers-a-plus-and-opens-its-editor](#a-tag-cell-offers-a-plus-and-opens-its-editor)) |
+| amends | [the-ubah-tag-popup-shows-the-restock](restock_decision.md#the-ubah-tag-popup-shows-the-restock), which kept the card to the restock lists; [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) |
+| pinned by | *Features/Orders/OrderIdentityCard*, *Features/Products/ProductIdentityCard*; each list's *TagEdit* stories |
+
+## who-pays-the-courier-reads-dibayar
+
+> Owner, 2026-12-23 — as understood: *Gudang bayar* reads *Dibayar gudang*, *Kami bayar* reads *Dibayar tim*, and the same
+> wherever a screen says it.
+
+| | |
+| --- | --- |
+| the words | *Dibayar gudang* · *Dibayar tim* · *Tanpa ongkir* ([a-parcel-is-sent-without-freight-by-default](custom_shipment_selling_decision.md#a-parcel-is-sent-without-freight-by-default)); English *Paid by the warehouse* · *Paid by the team* |
+| why *tim*, for the team itself too | the warehouse and the team read one word for one payer |
+| applied | the custom shipment lists, pages, form and handover |
+| pinned by | *…/Custom Shipments/List*, both sides; *…/Custom Shipments/Form/Payment* |

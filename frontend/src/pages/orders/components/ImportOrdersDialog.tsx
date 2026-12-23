@@ -13,15 +13,17 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, FileSpreadsheet, Upload } from "lucide-react";
+import { ArrowLeft, Upload } from "lucide-react";
 
 import { MarketplaceBadge, marketplaceLabel } from "../../../components/badges/MarketplaceBadge";
+import { FileDropField } from "../../../components/inputs/FileDropField";
 import { MARKETPLACES } from "../../../components/pickers/MarketplaceSelect";
 import { ShopSelect } from "../../../components/pickers/ShopSelect";
 import { TeamSelect } from "../../../components/teams/TeamSelect";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { NotImplemented } from "../../../features/pending/NotImplemented";
+import { formatFileSize } from "../../../lib/fileSize";
 import { ORDERS_LIST_PENDING } from "../pending";
 import { OrderImportLog } from "./OrderImportLog";
 import { MAX_ORDER_FILE_BYTES, canImportOrdersFrom, useOrderImport } from "./useOrderImport";
@@ -71,8 +73,6 @@ export function ImportOrdersDialog({
   const [marketplace, setMarketplace] = useState<Marketplace | undefined>(undefined);
   const [shopId, setShopId] = useState(0n);
   const [file, setFile] = useState<File | undefined>(undefined);
-  const [fileError, setFileError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const { result, start, reset } = useOrderImport();
   const importable = canImportOrdersFrom(marketplace);
 
@@ -84,26 +84,10 @@ export function ImportOrdersDialog({
       setMarketplace(undefined);
       setShopId(0n);
       setFile(undefined);
-      setFileError("");
-      setDragging(false);
       reset();
     }
 
     onOpenChange(next);
-  }
-
-  // A file over the server's ceiling is refused here, before it is sent.
-  function pick(picked: File | undefined) {
-    setFileError("");
-    setFile(undefined);
-    if (!picked) return;
-
-    if (picked.size > MAX_ORDER_FILE_BYTES) {
-      setFileError(t("orders.import.tooLarge"));
-      return;
-    }
-
-    setFile(picked);
   }
 
   function begin() {
@@ -164,7 +148,6 @@ export function ImportOrdersDialog({
                         setMarketplace(undefined);
                         setShopId(0n);
                         setFile(undefined);
-                        setFileError("");
                       }}
                     />
                   </Box>
@@ -247,73 +230,30 @@ export function ImportOrdersDialog({
                     </Box>
                   </Field.Root>
 
-                  {/* The drop zone takes a DROP as well as a click, for the same reason the receipt
-                      preview does: the file was downloaded from the marketplace a second ago and is
-                      already on screen. */}
-                  <Field.Root required invalid={fileError !== ""}>
+                  {/* The drop box of the other uploads. The file stays here until Import sends it, so the box shows its
+                      size where theirs show a link. */}
+                  <Field.Root required>
                     <Field.Label>
                       {t("orders.import.file")}
                       <Field.RequiredIndicator />
                     </Field.Label>
-                    <Box
-                      as="label"
-                      w="full"
-                      borderWidth="1px"
-                      borderStyle="dashed"
-                      borderColor={dragging ? "brand.focusRing" : "border"}
-                      bg={dragging ? "brand.subtle" : "bg.subtle"}
-                      borderRadius="l2"
-                      h="32"
-                      p="card"
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="center"
-                      cursor="pointer"
-                      transition="background 0.12s, border-color 0.12s"
-                      data-testid="import-drop-zone"
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragging(true);
-                      }}
-                      onDragLeave={() => setDragging(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setDragging(false);
-
-                        pick(e.dataTransfer.files[0]);
-                      }}
-                    >
-                      <Stack gap="1" align="center" textAlign="center" maxW="full">
-                        <Icon
-                          as={FileSpreadsheet}
-                          boxSize="6"
-                          color={file ? "fg.muted" : "fg.subtle"}
-                        />
-                        <Text fontSize="sm" lineClamp={1} maxW="full" data-testid="import-file-name">
-                          {file ? file.name : t("orders.import.noFile")}
-                        </Text>
-                        <Text fontSize="xs" color="fg.subtle">
-                          {t("orders.import.dropHere")}
-                        </Text>
-                      </Stack>
-
-                      {/* The native input is the file PICKER, which has no Chakra equivalent — it is
-                          hidden inside the label rather than styled, so the whole zone is the target. */}
-                      <input
-                        type="file"
-                        accept={ACCEPT}
-                        hidden
-                        data-testid="import-file-input"
-                        onChange={(e) => pick(e.target.files?.[0] ?? undefined)}
-                      />
-                    </Box>
-                    {fileError ? (
-                      <Field.ErrorText data-testid="import-file-error">{fileError}</Field.ErrorText>
-                    ) : (
-                      <Field.HelperText>
-                        {t("orders.import.fileHelp", { marketplace: marketplaceLabel(marketplace) })}
-                      </Field.HelperText>
-                    )}
+                    <FileDropField
+                      title={t("orders.import.dropTitle")}
+                      description={t("orders.import.dropHint", { marketplace: marketplaceLabel(marketplace) })}
+                      accept={ACCEPT}
+                      maxBytes={MAX_ORDER_FILE_BYTES}
+                      tooLargeText={t("orders.import.tooLarge")}
+                      wrongTypeText={t("orders.import.wrongType")}
+                      attached={file ? { name: file.name, mimeType: file.type, url: "", note: formatFileSize(file.size) } : undefined}
+                      onFile={setFile}
+                      onRemove={() => setFile(undefined)}
+                      removeLabel={t("orders.import.removeFile")}
+                      dropText={t("orders.import.dropRelease")}
+                      testId="import-file"
+                    />
+                    <Field.HelperText>
+                      {t("orders.import.fileHelp", { marketplace: marketplaceLabel(marketplace) })}
+                    </Field.HelperText>
                   </Field.Root>
                 </Stack>
               )}
@@ -341,7 +281,6 @@ export function ImportOrdersDialog({
                         setMarketplace(undefined);
                         setShopId(0n);
                         setFile(undefined);
-                        setFileError("");
                       }}
                     >
                       <Icon as={ArrowLeft} boxSize="4" />

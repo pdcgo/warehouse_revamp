@@ -88,14 +88,14 @@ export const TheBlockOpensTheTransfer: Story = {
 
 // ── Tapped, a card is selected (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) ─────────────────────
 
-// TAPPED, A CARD IS SELECTED — another tap puts another in or lets it go, and nothing opens its transfer. The card over
-// the blocks opens one pick list for them all.
+// TAPPED, A CARD IS SELECTED — another tap puts another in or lets it go, and nothing opens its transfer. The bar at the
+// foot of the screen opens one pick list for them all.
 export const HeldIsSelected: Story = {
   name: "Tapped, a card is selected",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("transfer-bulk-hint")).toHaveTextContent(/^Tap the transfers just opened/);
+    await expect(canvas.queryByTestId("transfer-bulk-bar")).toBeNull();
     await userEvent.click(canvas.getByTestId("transfer-other-601"));
     await waitFor(() => expect(canvas.getByTestId("transfer-row-601")).toHaveAttribute("data-picked"));
     await userEvent.click(canvas.getByTestId("transfer-row-609"));

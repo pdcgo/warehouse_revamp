@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { LabelsView } from "../../features/labels/LabelsView";
 import { LABELS_MAX_SOURCES } from "../../features/labels/labelSet";
+import type { SourceId } from "../../features/labels/labelSet";
 import { useLabelSources } from "../../features/labels/useLabelSources";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useTeam } from "../../features/team/TeamContext";
@@ -24,7 +25,7 @@ export function WarehouseTransferLabelsPage() {
   const navigate = useNavigate();
   const { current } = useTeam();
   const warehouseId = current?.teamType === TeamType.WAREHOUSE ? current.teamId : undefined;
-  const pageOf = (id: bigint) => `${TRANSFER_PATH}/${id.toString()}`;
+  const pageOf = (id: SourceId) => `${TRANSFER_PATH}/${id}`;
   const { ids, add, remove, backTo } = useLabelSources({
     pathOf: transferLabelsPath,
     pageOf,
@@ -57,7 +58,7 @@ export function WarehouseTransferLabelsPage() {
           text: t("warehouseTransfer.labels.notPrintable"),
           open: t("warehouseTransfer.labels.open"),
         },
-        arrivedNote: t("warehouseTransfer.labels.arrivedNote"),
+        arrivedNote: () => t("warehouseTransfer.labels.arrivedNote"),
         expected: (count) => t("warehouseTransfer.labels.sent", { count }),
         list: {
           title: t("warehouseTransfer.labels.list.title"),

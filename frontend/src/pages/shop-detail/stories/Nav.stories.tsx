@@ -4,6 +4,7 @@ import { expect, waitFor } from "storybook/test";
 import i18n from "../../../i18n/config";
 import { userEvent } from "../../../lib/userEventStory";
 import { SHOP_DETAIL_META, loaded } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // SHOP DETAIL — the section nav (the-shop-page-has-the-order-pages-section-nav): the order page's left column beside the
 // two panels, lit by scrolling, a click scrolling and blinking its card (a-nav-jump-blinks-where-it-lands); on a phone
@@ -19,7 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const DESKTOP = { viewport: { value: "desktop1440" } };
+const DESKTOP = testsAt("desktop1440");
 const PHONE = { viewport: { value: "mobile2" } };
 
 const ORDER = ["details", "withdrawal", "access", "activity"] as const;

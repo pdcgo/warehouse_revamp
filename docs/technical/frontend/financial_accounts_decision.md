@@ -502,6 +502,8 @@ Jenis    ( ◉ Rekening bank )  ( ○ Dompet )  ( ○ Kas )
 
 🔄 *(2026-12-16, owner)* An exception: Tandai Tiba's COD choice is two cards, each an icon over its label, from the owner's mock — [the-tandai-tiba-cod-choice-is-two-cards](restock_decision.md#the-tandai-tiba-cod-choice-is-two-cards). Every other dialog keeps the pills.
 
+🔄 *(2026-12-23, owner)* **The chosen pill's mark is a check**, not a dot; the others keep their empty circle. `RadioPills` alone draws it, so every form has it — *Components/Inputs/RadioPills*.
+
 ## superseded-operational-asks-before-it-changes
 
 > ⛔ **SUPERSEDED** by [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) — the mark and its confirm go (owner, 2026-12-04).

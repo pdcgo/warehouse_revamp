@@ -18,7 +18,7 @@ const InboundOnly = sellingAt("/inventories/custom-shipments?kind=reshipping");
 const Requested = sellingAt("/inventories/custom-shipments?status=requested");
 
 const meta = {
-  title: "Pages/Selling/Inventories/Custom Shipments/List/Inbound",
+  title: "Pages/Selling/Inventories/Custom Shipments/List/Reshipping",
   component: AllOfThem,
   ...SELLING_META,
   globals: DESKTOP,
@@ -29,13 +29,13 @@ type Story = StoryObj<typeof meta>;
 
 /** SEMUA — #901 and #902 on top, the outbound parcels under them; each inbound row its kind, its supplier and restock. */
 export const BesideTheOutbound: Story = {
-  name: "All — inbound beside outbound",
+  name: "All — reshippings beside what is sent",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = within(await canvas.findByTestId("custom-shipment-row-in-901", {}, { timeout: 4000 }));
     await expect(row.getByTestId("custom-shipment-kind-reshipping")).toBeVisible();
     await expect(canvas.getByTestId("custom-shipment-row-in-901")).toHaveTextContent("From PT Sumber Makmur");
-    await expect(canvas.getByTestId("custom-shipment-row-in-901")).toHaveTextContent("for restock #503");
+    await expect(canvas.getByTestId("custom-shipment-row-in-901")).toHaveTextContent("Restock #503");
     await expect(canvas.getByTestId("inbound-value-901")).toHaveTextContent("Rp 130.000");
     await expect(within(canvas.getByTestId("custom-shipment-row-in-902")).getByTestId("inbound-status-arrived")).toBeVisible();
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-row-801")).toBeVisible(), { timeout: 4000 });
@@ -52,15 +52,15 @@ export const ARowOpensItsParcel: Story = {
   },
 };
 
-/** THE KIND FILTER — *Reshipping from supplier* lists the inbound parcels alone: SUPPLIER_RESHIPPING asked of the server. */
+/** THE KIND FILTER — *Reshipping* lists the inbound parcels alone: SUPPLIER_RESHIPPING asked of the server. */
 export const TheInboundKind: Story = {
-  name: "Kind — reshipping from supplier only",
+  name: "Kind — reshipping only",
   render: () => <InboundOnly />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("custom-shipment-row-in-901", {}, { timeout: 4000 });
     await waitFor(() => expect(canvas.queryByTestId("custom-shipment-row-801")).toBeNull());
-    await expect(canvas.getByTestId("custom-shipment-kind")).toHaveTextContent("Reshipping from supplier");
+    await expect(canvas.getByTestId("custom-shipment-kind")).toHaveTextContent("Reshipping");
     const asked = customShipmentScenario.calls.filter((c) => c.rpc === "CustomShipmentList").at(-1);
     await expect((asked?.req.filter as { kind?: number } | undefined)?.kind).toBe(CustomShipmentKind.SUPPLIER_RESHIPPING);
   },
@@ -68,7 +68,7 @@ export const TheInboundKind: Story = {
 
 /** AN OUTBOUND TAB — Diminta holds no inbound parcel. */
 export const NotUnderAnOutboundTab: Story = {
-  name: "Diminta — no inbound parcel",
+  name: "Diminta — no reshipping",
   render: () => <Requested />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -77,13 +77,15 @@ export const NotUnderAnOutboundTab: Story = {
   },
 };
 
-/** ON A PHONE — blocks, the inbound ones first. */
+/** ON A PHONE — cards, the inbound ones first; the supplier stands where the recipient does. */
 export const OnAPhone: Story = {
-  name: "Phone — the inbound blocks",
+  name: "Phone — the reshipping blocks",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("custom-shipment-row-in-901", {}, { timeout: 4000 });
+    const card = within(await canvas.findByTestId("custom-shipment-row-in-901", {}, { timeout: 4000 }));
+    await expect(card.getByTestId("inbound-from-901")).toHaveTextContent("PT Sumber Makmur");
+    await expect(card.getByRole("img", { name: "Sender" })).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

@@ -16,6 +16,7 @@ import {
   rowIds,
   search,
 } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // KEWAJIBAN ▸ PEMBAYARAN, EACH TAB SPLIT BY STATUS (owner, each-payment-tab-splits-by-status: *"in my payment and other
 // team payment, we have tab all, accepted, rejected, and cancel"*; the mock accepted as drawn; then *"A"* — a fifth,
@@ -278,7 +279,7 @@ export const PhoneOther: Story = {
 /** 13 · IN INDONESIAN — the owner's words: *Pembayaran Saya · Pembayaran Tim Lain*, *Semua · Menunggu · Diterima · Ditolak · Dibatalkan*. */
 export const InIndonesian: Story = {
   name: "In Indonesian",
-  globals: { viewport: { value: "desktop1440" }, locale: "id" },
+  globals: { ...testsAt("desktop1440"), locale: "id" },
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
     await expect(canvas.getByTestId("liability-payments-tab-mine")).toHaveTextContent("Pembayaran Saya");

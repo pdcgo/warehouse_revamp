@@ -5,6 +5,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { settlementScenario } from "../../../../.storybook/settlementScenario";
 import { formatRupiah } from "../../../lib/money";
 import { CANCELLED, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // ONE ORDER — the two totals, and the settlement ledger.
 // The page's stories are grouped by the part of the screen they are about
@@ -167,7 +168,7 @@ export const WarehouseHasNoSettlementTab: Story = {
 export const WarehouseInfoShowsNoSellerMoney: Story = {
   name: "Warehouse: Info shows its fee, none of the seller's money",
   beforeEach: asTeam(WAREHOUSE.id),
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const fee = await canvas.findByTestId("order-detail-fee", {}, { timeout: 5000 });

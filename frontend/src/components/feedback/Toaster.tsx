@@ -56,7 +56,8 @@ function TraceCode({ traceId }: { traceId: string }) {
 export function Toaster() {
   return (
     <Portal>
-      <ChakraToaster toaster={toaster} insetInline={{ mdDown: "4" }}>
+      {/* `--phone-foot` — the buttons at the foot of a phone's page (PhoneFoot): a toast stands over them. */}
+      <ChakraToaster toaster={toaster} insetInline={{ mdDown: "4" }} mb="var(--phone-foot, 0px)">
         {(toast) => (
           <Toast.Root width={{ md: "sm" }}>
             {toast.type === "loading" ? (

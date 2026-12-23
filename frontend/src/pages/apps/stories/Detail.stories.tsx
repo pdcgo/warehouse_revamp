@@ -10,7 +10,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
 import { userEvent } from "../../../lib/userEventStory";
 import { appTileLetter, appTileTone } from "../components/appTile";
-import { formatFileSize } from "../components/fileSize";
+import { formatFileSize } from "../../../lib/fileSize";
 import { downloadName } from "../limits";
 import {
   APPS_META,

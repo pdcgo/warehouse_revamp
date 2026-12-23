@@ -26,16 +26,18 @@
 // `resolution`. A WAREHOUSE reader is answered no refund amount or account and no seller price — those arrive UNSET and
 // stay `undefined` here (a-warehouse-sees-no-seller-money).
 
-import type { CustomShipment as WireShipment } from "../../gen/warehouse/inventory/v1/custom_shipment_pb";
+import type { CustomShipment as WireShipment, CustomShipmentLog as WireLog } from "../../gen/warehouse/inventory/v1/custom_shipment_pb";
 import {
   CustomShipmentDirection as WireDirection,
   CustomShipmentKind as WireKind,
+  CustomShipmentLogKind as WireLogKind,
   CustomShipmentStatus as WireStatus,
 } from "../../gen/warehouse/inventory/v1/custom_shipment_pb";
 import type { RestockResolution as WireResolution } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import { RestockResolutionType as WireType } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import type { ParcelGoods } from "../customShipment/CustomShipmentItemsCell";
 import type { CustomShipmentTag } from "../customShipment/tags/customShipmentTags";
 import { tagsFromWire } from "../customShipment/tags/customShipmentTags";
 
@@ -115,6 +117,23 @@ export interface InboundParcel {
   lostReason: string;
   /** Its tags (backlog #193) — a custom shipment's own list, inbound alike (custom-shipments-have-their-own-tag-list). */
   tags: CustomShipmentTag[];
+  /** Its trail, oldest first — empty on a list row. */
+  logs: ReshippingLog[];
+}
+
+/** What a trail row is: the record, a step, the seller's *Ubah Resi* or *Ubah Harga* (from = to). */
+export type ReshippingLogKind = "CREATED" | "STATUS" | "RESI_EDIT" | "PRICE_EDIT";
+
+export interface ReshippingLog {
+  id: bigint;
+  kind: ReshippingLogKind;
+  from?: InboundStatus;
+  to: InboundStatus;
+  actorUserId: bigint;
+  atUnix: bigint;
+  isOverride: boolean;
+  /** An edit's *old → new* — empty for a warehouse reading a price edit; Hilang's reason. */
+  description: string;
 }
 
 // ── The wire → the screens ────────────────────────────────────────────────────────────────────────────────────────────
@@ -220,7 +239,24 @@ export function inboundFromWire(m: WireShipment): InboundParcel {
     lostByUserId: m.lostByUserId,
     lostAtUnix: m.lostAtUnix,
     lostReason: m.lostReason,
+    logs: m.logs.map((log) => ({
+      id: log.id,
+      kind: logKindOf(log),
+      from: INBOUND_STATUS[log.fromStatus],
+      to: INBOUND_STATUS[log.toStatus] ?? "ON_THE_WAY",
+      actorUserId: log.actorUserId,
+      atUnix: log.atUnix,
+      isOverride: log.isOverride,
+      description: log.description,
+    })),
   };
+}
+
+function logKindOf(log: WireLog): ReshippingLogKind {
+  if (log.kind === WireLogKind.RESI_EDIT) return "RESI_EDIT";
+  if (log.kind === WireLogKind.PRICE_EDIT) return "PRICE_EDIT";
+
+  return INBOUND_STATUS[log.fromStatus] === undefined ? "CREATED" : "STATUS";
 }
 
 // ── What the screens work out ─────────────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +298,23 @@ export const shortOf = (line: InboundLine): bigint =>
 /** Good units — received less broken. */
 export const goodOf = (line: InboundLine): bigint => (line.received ?? 0n) - (line.broken ?? 0n);
 
+/** What has labels, as a restock does — at the door, or counted in (labels-print-from-arrived). */
+export const inboundPrintable = (status: InboundStatus): boolean => status === "ARRIVED" || status === "RECEIVED";
+
 export const unitsOf = (parcel: Pick<InboundParcel, "lines">): bigint => parcel.lines.reduce((sum, l) => sum + l.count, 0n);
+
+/** Its products as a list row draws them (CustomShipmentItemsCell) — a warehouse is told no price, so its totals are 0. */
+export const goodsOf = (parcel: Pick<InboundParcel, "id" | "lines">): ParcelGoods => ({
+  id: parcel.id,
+  items: parcel.lines.map((line) => ({
+    id: line.id,
+    productId: line.productId,
+    productCode: line.productCode,
+    name: line.name,
+    quantity: line.count,
+    total: (line.priceUnit ?? 0) * Number(line.count),
+  })),
+});
 
 /** The parcel's value at the seller's prices — the seller's only. */
 export const valueOf = (parcel: Pick<InboundParcel, "lines">): number =>

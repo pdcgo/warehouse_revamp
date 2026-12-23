@@ -142,7 +142,7 @@ export const AtMostFifty: Story = {
 
 // A PHONE TAPS A CARD TO SELECT IT (a-phones-selectable-card-is-tapped-to-pick-and-held-to-open — 🔄 the hold of
 // the-phones-restock-card-is-held-to-select) — no box on a card: a tap turns it pale rose with a rose edge, another lets it
-// go, and neither opens the restock. Cetak Label is in the bulk card above them, in words.
+// go, and neither opens the restock. With one picked, the bulk bar stands at the foot of the screen, Cetak Label in words.
 export const HoldOnAPhone: Story = {
   name: "Phone — tap a card to select it",
   globals: { viewport: { value: "mobile1" } },
@@ -154,7 +154,9 @@ export const HoldOnAPhone: Story = {
 
     const tap = () => userEvent.click(within(card).getByTestId("restock-open-502"));
     await expect(canvas.getByTestId("restock-hold-hint")).toHaveTextContent("Tap a card to select it, hold it to open it");
-    await expect(canvas.getByTestId("restock-bulk-hint")).toHaveTextContent("Tap the restocks that have Arrived");
+    // Nothing picked, nothing at the foot — and no Select all yet.
+    await expect(canvas.queryByTestId("restock-bulk-bar")).toBeNull();
+    await expect(canvas.queryByTestId("restock-pick-all")).toBeNull();
     await expect(within(card).queryByRole("checkbox")).toBeNull();
 
     await tap();
@@ -226,14 +228,18 @@ export const HoldOneWithoutLabels: Story = {
   },
 };
 
-// …SELECT ALL, the one box a phone keeps, takes every card on the page that has labels; a card let go leaves it a dash.
+// …SELECT ALL stands in the hint's place from the first pick on, and takes every card on the page that has labels; a card
+// let go leaves it a dash.
 export const SelectAllOnAPhone: Story = {
   name: "Phone — select all",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const all = canvas.getByTestId("restock-pick-all");
+    await userEvent.click(canvas.getByTestId("restock-open-502"));
+    const all = await canvas.findByTestId("restock-pick-all");
     await expect(all).toHaveTextContent("Select all");
+    await expect(all).toHaveAttribute("data-state", "indeterminate");
+    await expect(canvas.queryByTestId("restock-hold-hint")).toBeNull();
 
     await userEvent.click(all.querySelector("input")!);
     await waitFor(() => expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^3 selected$/));

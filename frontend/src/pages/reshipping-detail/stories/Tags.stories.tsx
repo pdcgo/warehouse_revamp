@@ -7,14 +7,13 @@ import { userEvent } from "../../../lib/userEventStory";
 
 // AN INBOUND PARCEL'S PAGE — ITS TAGS (backlog #193). A supplier's reshipping is a custom shipment too, and both sides tag
 // it alike (custom-shipments-have-their-own-tag-list: *in every status, outbound and inbound alike*): the same Tags box
-// (the-order-tags-prototype-is-accepted) in a Tag card after the parcel — the page has no Catatan. The seed's 901 carries
-// *Retur Supplier*. The stub plays the ten tag RPCs (.storybook/customShipmentTagScenario.ts).
+// (the-order-tags-prototype-is-accepted) in a section of its own after the parcel. The seed's 901 carries *Retur Supplier*. The stub plays the ten tag RPCs (.storybook/customShipmentTagScenario.ts).
 
 const Seller901 = sellingAt("/inventories/custom-shipments/in/901");
 const Warehouse901 = warehouseAt("/inventories/custom-shipments/in/901");
 
 const meta = {
-  title: "Pages/Selling/Inventories/Custom Shipments/Inbound/Tags",
+  title: "Pages/Selling/Inventories/Custom Shipments/Detail/Reshipping/Tags",
   component: Seller901,
   ...SELLING_META,
   globals: DESKTOP,
@@ -23,21 +22,21 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function card(canvasElement: HTMLElement) {
+async function section(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const found = await canvas.findByTestId("custom-shipment-tags-card", {}, { timeout: 4000 });
-  return { canvas, card: within(found), el: found };
+  const found = await canvas.findByTestId("inbound-section-tags", {}, { timeout: 4000 });
+  return { canvas, box: within(found), el: found };
 }
 
 /**
- * THE SELLING TEAM ON ITS INBOUND PARCEL — the Tag card right after the parcel card, 901's *Retur Supplier* with its ×;
+ * THE SELLING TEAM ON ITS INBOUND PARCEL — the Tag section right after Paket, 901's *Retur Supplier* with its ×;
  * a pick of *Fragile* puts it on, named as the owning team (12).
  */
 export const TheSellerTagsAnInboundParcel: Story = {
-  name: "Selling — the Tag card after the parcel, tag it",
+  name: "Selling — the Tag section after the parcel, tag it",
   play: async ({ canvasElement }) => {
-    const { canvas, card: box, el } = await card(canvasElement);
-    await expect(el.previousElementSibling).toBe(canvas.getByTestId("inbound-parcel-card"));
+    const { canvas, box, el } = await section(canvasElement);
+    await expect(el.previousElementSibling).toBe(canvas.getByTestId("inbound-section-delivery"));
     await expect(box.getByTestId(`custom-shipment-tag-${TAG.returSupplier}`)).toHaveTextContent("Retur Supplier");
     await expect(box.getByTestId(`custom-shipment-tag-${TAG.returSupplier}-remove`)).toBeVisible();
 
@@ -57,11 +56,11 @@ export const TheSellerTagsAnInboundParcel: Story = {
 
 /** THE WAREHOUSE IT COMES TO tags it too — its × takes *Retur Supplier* off, named as the warehouse (11). */
 export const TheWarehouseTagsAnInboundParcel: Story = {
-  name: "Warehouse — takes a tag off the inbound parcel",
+  name: "Warehouse — takes a tag off the reshipping",
   ...WAREHOUSE_META,
   render: () => <Warehouse901 />,
   play: async ({ canvasElement }) => {
-    const { card: box } = await card(canvasElement);
+    const { box } = await section(canvasElement);
     await userEvent.click(box.getByTestId(`custom-shipment-tag-${TAG.returSupplier}-remove`));
     await waitFor(() => expect(box.queryByTestId(`custom-shipment-tag-${TAG.returSupplier}`)).toBeNull());
     await expect(box.getByText("No tags on this parcel yet.")).toBeVisible();

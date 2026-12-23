@@ -7,6 +7,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { buttonDialogGivesTheFocusBack, escapeFromItsField } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, PROCESSED_HERE, REF, WAREHOUSE, headerAction, resiOf, rowOf, scan } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE WAREHOUSE'S ORDER LIST — Scan Label, the header's dialog that opens a parcel's pick page.
 // The list's stories are grouped by the part of the screen they are about
@@ -148,7 +149,7 @@ export const ScanLabelOnlyCancelledSaysSo: Story = {
 export const ScanLabelGivesTheFocusBack: Story = {
   name: "Desktop — Scan Label gives the focus back to its button",
   beforeEach: asMonitorHere,
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     const button = within(canvasElement).getByTestId("warehouse-orders-scan-label");

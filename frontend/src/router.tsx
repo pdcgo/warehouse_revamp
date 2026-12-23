@@ -273,12 +273,12 @@ const CustomShipmentPickPage = lazy(() =>
   import("./pages/custom-shipment-pick").then((m) => ({ default: m.CustomShipmentPickPage })),
 );
 // Restock resolutions (backlog #101, the-restock-resolutions-prototype-is-accepted): the supplier's reshipping — recorded
-// from the restock's *Catat Resolusi → Kirim Ulang* — and its inbound parcel, read by either side.
+// from the restock's *Catat Resolusi → Kirim Ulang* — and the reshipping's own page, read by either side.
 const RestockReshippingFormPage = lazy(() =>
   import("./pages/restock-reshipping-form").then((m) => ({ default: m.RestockReshippingFormPage })),
 );
-const CustomShipmentInboundPage = lazy(() =>
-  import("./pages/custom-shipment-inbound").then((m) => ({ default: m.CustomShipmentInboundPage })),
+const ReshippingDetailPage = lazy(() =>
+  import("./pages/reshipping-detail").then((m) => ({ default: m.ReshippingDetailPage })),
 );
 const CustomShipmentAcceptPage = lazy(() =>
   import("./pages/custom-shipment-accept").then((m) => ({ default: m.CustomShipmentAcceptPage })),
@@ -693,8 +693,8 @@ export const router = createBrowserRouter([
       // The warehouse's pick list for any number of parcels (?ids=) — static, so it ranks above :shipmentId.
       { path: "inventories/custom-shipments/pick", element: <CustomShipmentPickPage /> },
       { path: "inventories/custom-shipments/:shipmentId", element: <CustomShipmentDetailRoute /> },
-      // #101 — an inbound reshipping parcel, one page for both sides (its acts by the reader's side).
-      { path: "inventories/custom-shipments/in/:parcelId", element: <CustomShipmentInboundPage /> },
+      // #101 — a supplier's reshipping, one page drawn as each side's own detail (the warehouse's restock, the seller's parcel).
+      { path: "inventories/custom-shipments/in/:parcelId", element: <ReshippingDetailPage /> },
       // The warehouse counts the inbound parcel in — a page, as a restock's accept.
       { path: "inventories/custom-shipments/in/:parcelId/accept", element: write(<CustomShipmentAcceptPage />) },
       // The old Stock address FORWARDS — a warehouse to its Products, anyone else to /inventory (StockForward). Not a

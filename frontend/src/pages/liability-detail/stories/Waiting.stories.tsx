@@ -7,6 +7,7 @@ import { liabilityPaymentScenario } from "../../../../.storybook/liabilityScenar
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { LiabilityDetailPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE TWO WAITING-PAYMENT CARDS AND THE LIMIT AS A CARD (the-team-page-links-its-payments-to-pembayaran — owner: *"add
 // stat my pending payment and payment need accepted. and it link to payment and automatically filter by team"*; *"in
@@ -49,7 +50,7 @@ const meta = {
   component: LiabilityDetailPage,
   render: () => <GudangPusatAtMelati />,
   parameters: { signedIn: true, dataRouter: true },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(GUDANG_PUSAT)();
     asRole(Role.WAREHOUSE_OWNER)();
@@ -241,7 +242,7 @@ export const Phone: Story = {
 /** 08 · IN INDONESIAN — *Pembayaran saya menunggu*, *Menunggu persetujuan Anda*, *Lihat ›*, *Batas kredit yang Anda tetapkan*. */
 export const InIndonesian: Story = {
   name: "In Indonesian",
-  globals: { viewport: { value: "desktop1440" }, locale: "id" },
+  globals: { ...testsAt("desktop1440"), locale: "id" },
   decorators: [besideTheOpenSidebar],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

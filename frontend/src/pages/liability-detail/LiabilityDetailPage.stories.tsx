@@ -349,11 +349,9 @@ export const APaymentCannotBeSentWithoutProof: Story = {
     // A valid amount is not enough on its own.
     await waitFor(() => expect(screen.getByTestId("record-submit")).toBeDisabled());
 
-    // ⚠ THE PROOF FIELD IS CHAKRA'S FILE UPLOAD (chakra-first-whenever-it-has-the-component) — a trigger button with its
-    // icon, the browser's input hidden behind it, never the native "Choose file · No file chosen" box.
-    const pick = screen.getByTestId("record-proof-pick");
-    await expect(pick.tagName).toBe("BUTTON");
-    await expect(pick).toHaveTextContent("Attach Proof");
+    // ⚠ THE PROOF FIELD IS CHAKRA'S FILE UPLOAD (chakra-first-whenever-it-has-the-component) — the drop box, the browser's
+    // input hidden behind it, never the native "Choose file · No file chosen" box.
+    await expect(screen.getByTestId("record-proof")).toHaveTextContent("Upload proof of transfer");
     await expect(screen.getByTestId("record-proof-input").closest('[data-scope="file-upload"]')).not.toBeNull();
   },
 };
@@ -387,8 +385,8 @@ export const APaymentNamesTheAccountItWasPaidFrom: Story = {
       new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "transfer.png", { type: "image/png" }),
     );
     await waitFor(() => expect(screen.getByTestId("record-proof-list")).toHaveTextContent("transfer.png"));
-    // A second slip goes under the first — the trigger now says so.
-    await expect(screen.getByTestId("record-proof-pick")).toHaveTextContent("Attach Another");
+    // A second slip goes under the first — the box's last line now says so.
+    await expect(screen.getByTestId("record-proof-add")).toHaveTextContent("Add another slip");
 
     // ⚠ Amount and proof, and still not ready — the account the transfer left is required too.
     const submit = screen.getByTestId("record-submit");

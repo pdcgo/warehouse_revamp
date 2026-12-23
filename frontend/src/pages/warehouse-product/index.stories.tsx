@@ -7,6 +7,7 @@ import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../lib/money";
 import { WAREHOUSE_PRODUCT_SECTION_KEYS } from "./sections";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, settled, tr } from "./stories/kit";
+import { testsAt } from "../../../.storybook/testViewport";
 
 // ONE PRODUCT AS A WAREHOUSE HOLDS IT (#198; #446 — the-warehouse-product-pages-take-the-selling-shape, live: ONE page of
 // sections in place of the six tabs) — Gudang Pusat's (11) Beras Pandan Wangi 5kg (74, Toko Melati's), read by its crew:
@@ -21,7 +22,7 @@ const meta = {
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();

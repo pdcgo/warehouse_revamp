@@ -221,7 +221,9 @@ export const RecordingKeepsItRequested: Story = {
     await expect(canvas.getByTestId("custom-shipment-detail-status")).toHaveTextContent("Requested");
     await expect(kinds(canvasElement)).toEqual(["goods-missing", "created"]);
     const [row] = noteRowIds(canvasElement);
-    await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("Beras Pandan Wangi 5kg ×3 · rack A-01-1");
+    await expect(canvas.getByTestId(`${row}-line-74-41`)).toHaveTextContent("A-01-1");
+    await expect(canvas.getByTestId(`${row}-product-74`)).toHaveTextContent("Beras Pandan Wangi 5kg");
+    await expect(canvas.getByTestId(`${row}-count-74`)).toHaveTextContent("3 pcs");
     await expect(canvas.getByTestId(`${row}-note`)).toHaveTextContent("Sudah cek rak sebelah");
     // The row shows the status it left the parcel in — still Requested.
     await expect(within(canvas.getByTestId(row!)).getByTestId("custom-shipment-status-requested")).toBeVisible();
@@ -252,15 +254,16 @@ export const AReshipNamesNoRack: Story = {
 
     await waitFor(() => expect(noteRowIds(canvasElement)).toHaveLength(1));
     const [row] = noteRowIds(canvasElement);
-    await expect(canvas.getByTestId(`${row}-line-76-0`)).toHaveTextContent("Kecap Manis 600ml ×4 · broken, never on a rack");
+    await expect(canvas.getByTestId(`${row}-line-76-0`)).toHaveTextContent("Broken, never on a rack");
+    await expect(canvas.getByTestId(`${row}-count-76`)).toHaveTextContent("4 pcs");
     await expect(goodsMissingSent()[0]?.lines).toEqual([expect.objectContaining({ itemId: 80301n, rackId: 0n, quantity: 4n })]);
     await expect(otherWrites()).toEqual([]);
   },
 };
 
 // THE TRAIL ROW AS THE WAREHOUSE READS IT (every-history-is-drawn-as-the-restocks) — when and who wrote it first, then
-// what, then the lines and racks and the note, small. The notice at the top is its title and the date alone: no note, no
-// line about waiting.
+// what, the note, and each product as an identity card with its count and its rack. The notice at the top is its title and
+// the date alone: no note, no line about waiting.
 export const TheWarehouseReadsTheNote: Story = {
   name: "The warehouse reads the note",
   beforeEach: () => {
@@ -275,7 +278,6 @@ export const TheWarehouseReadsTheNote: Story = {
     await expect(notice).toHaveTextContent(NOTICE);
     await waitFor(() => expect(within(canvas.getByTestId(row)).getByTestId(`${row}-by`)).toHaveTextContent("Budi Santoso"));
     await expect(canvas.getByTestId(`${row}-head`)).toContainElement(canvas.getByTestId(`${row}-at`));
-    await expect(getComputedStyle(canvas.getByTestId(`${row}-note`)).fontSize).toBe("12px");
     await expect(canvas.getByTestId(`${row}-note`)).toHaveTextContent("Sudah cek A-01-1");
     await expect(kinds(canvasElement)).toEqual(["goods-missing", "created"]);
   },

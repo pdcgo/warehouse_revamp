@@ -121,8 +121,8 @@ export const Freight: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent("Rp 12.000Warehouse pays");
-    await expect(canvas.getByTestId("custom-shipment-pay-801")).toHaveTextContent("Rp -Warehouse pays");
-    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("Rp -Team pays");
+    await expect(canvas.getByTestId("custom-shipment-pay-804")).toHaveTextContent("Rp 12.000Paid by the warehouse");
+    await expect(canvas.getByTestId("custom-shipment-pay-801")).toHaveTextContent("Rp -Paid by the warehouse");
+    await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("Rp -Paid by the team");
   },
 };

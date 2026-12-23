@@ -42,6 +42,7 @@ import { useWarehouseTransferRow } from "../../features/warehouseTransfer/Wareho
 import { TRANSFER_PATH } from "../../features/warehouseTransfer/summary";
 import { toPick, toPrint, transferLabelsPath, transferPickPath } from "../../features/warehouseTransfer/transferPick";
 import { BulkBar } from "../../components/chrome/BulkBar";
+import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { fromHere } from "../../lib/cameFrom";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
@@ -461,8 +462,30 @@ export function WarehouseTransferWarehousePage() {
     );
   }
 
+  // SEVERAL AT ONCE — above the list on a desktop, an instruction until a tick (a-lists-ticked-rows-act-from-the-bulk-card);
+  // on a phone at the foot of the screen, from the first pick on.
+  const bulkBar = ticksHere && (
+    <BulkBar
+      count={picked.length}
+      of={t("warehouseTransfer.bulk.ofMax", { max: bulkMax })}
+      title={t(`${bulk}.title`)}
+      hint={t(`${bulk}.hint`)}
+      onClear={() => setTicked([])}
+      testId="transfer-bulk"
+    >
+      <Button
+        colorPalette="brand"
+        data-testid={`transfer-bulk-${outgoing ? "pick" : "print"}`}
+        onClick={() => navigate((outgoing ? transferPickPath : transferLabelsPath)(picked), { state: fromHere(location) })}
+      >
+        <Icon as={outgoing ? ClipboardList : Printer} boxSize="4" />
+        {t(outgoing ? "warehouseTransfer.actions.pick" : "restock.labels.title")}
+      </Button>
+    </BulkBar>
+  );
+
   return (
-    <Stack gap="section" animationStyle="enter" data-testid="transfer-page">
+    <Stack {...(phone ? { ...FILLS_PHONE, flex: "1" } : {})} gap="section" animationStyle="enter" data-testid="transfer-page">
       {top}
 
       {/* WHAT IS STILL TO DO in this direction — the step waiting on this warehouse leads. */}
@@ -573,27 +596,7 @@ export function WarehouseTransferWarehousePage() {
                 </Text>
               )}
 
-              {/* SEVERAL AT ONCE — the order list's card, an instruction until a tick
-                  (a-lists-ticked-rows-act-from-the-bulk-card). */}
-              {ticksHere && (
-                <BulkBar
-                  count={picked.length}
-                  of={t("warehouseTransfer.bulk.ofMax", { max: bulkMax })}
-                  title={t(`${bulk}.title`)}
-                  hint={t(`${bulk}.${phone ? "hintHold" : "hint"}`)}
-                  onClear={() => setTicked([])}
-                  testId="transfer-bulk"
-                >
-                  <Button
-                    colorPalette="brand"
-                    data-testid={`transfer-bulk-${outgoing ? "pick" : "print"}`}
-                    onClick={() => navigate((outgoing ? transferPickPath : transferLabelsPath)(picked), { state: fromHere(location) })}
-                  >
-                    <Icon as={outgoing ? ClipboardList : Printer} boxSize="4" />
-                    {t(outgoing ? "warehouseTransfer.actions.pick" : "restock.labels.title")}
-                  </Button>
-                </BulkBar>
-              )}
+              {!phone && bulkBar}
 
               {loading ? (
                 <ListSkeleton testId="transfers-loading" />
@@ -604,12 +607,15 @@ export function WarehouseTransferWarehousePage() {
                 <Stack gap="3" data-testid="transfers-table" data-layout="phone">
                   {/* The card has no box to tick: a tap picks it, a hold opens it. */}
                   {ticksHere && (
-                    <Flex align="center" gap="1.5" color="fg.muted" data-testid="transfers-hold-hint">
-                      <Icon as={Info} boxSize="3.5" flexShrink={0} />
-                      <Text fontSize="xs">
-                        {t("warehouseTransfer.holdHint")}
-                      </Text>
-                    </Flex>
+                    <PickAllLine
+                      picked={picked.length}
+                      all={allOnPage}
+                      some={someOnPage}
+                      disabled={pickableOnPage.length === 0 || (full && !someOnPage)}
+                      onToggleAll={togglePage}
+                      testId="transfer-pick-all"
+                      hintTestId="transfers-hold-hint"
+                    />
                   )}
                   {transfers.map((transfer) => (
                     <WarehouseTransferBlock
@@ -799,6 +805,7 @@ export function WarehouseTransferWarehousePage() {
         </Tabs.Content>
       </Tabs.Root>
 
+      {phone && bulkBar}
     </Stack>
   );
 }

@@ -43,7 +43,8 @@ const logStatusOf = (status: WireStatus): CustomShipmentLogStatus => STATUS[stat
 
 export const kindOf = (kind: WireKind): CustomShipmentKind => (kind === WireKind.RESTOCK_RESHIP ? "RESTOCK_RESHIP" : "SAMPLE");
 
-export const payerOf = (payer: WirePayer): CustomShipmentPayer => (payer === WirePayer.TEAM ? "TEAM" : "WAREHOUSE");
+export const payerOf = (payer: WirePayer): CustomShipmentPayer =>
+  payer === WirePayer.TEAM ? "TEAM" : payer === WirePayer.WAREHOUSE ? "WAREHOUSE" : "NONE";
 
 export const wireStatus = (status: CustomShipmentStatus | undefined): WireStatus =>
   status === undefined
@@ -53,6 +54,7 @@ export const wireStatus = (status: CustomShipmentStatus | undefined): WireStatus
 export const wireKind = (kind: CustomShipmentKind | undefined): WireKind =>
   kind === undefined ? WireKind.UNSPECIFIED : kind === "SAMPLE" ? WireKind.SAMPLE : WireKind.RESTOCK_RESHIP;
 
+/** ⚠ NONE has no word of its own on the wire yet — the parcel is saved as the warehouse's (the form's `noFreight` mark). */
 export const wirePayer = (payer: CustomShipmentPayer): WirePayer => (payer === "TEAM" ? WirePayer.TEAM : WirePayer.WAREHOUSE);
 
 /** A trail row's kind; a row from before the kind existed reads by its shape (from = to: a cost edit). */

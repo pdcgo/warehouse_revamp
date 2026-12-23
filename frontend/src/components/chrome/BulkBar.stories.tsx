@@ -5,11 +5,12 @@ import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { userEvent } from "../../lib/userEventStory";
+import { useIsMobile } from "../../layouts/shell";
 import { BulkBar, description } from "./BulkBar";
 
 // WHAT CAN BE DONE TO SEVERAL ROWS AT ONCE — the order list's bulk card (the-bulk-bar-instructs-until-a-tick), shared
 // with the warehouse's restock list (the-warehouse-restock-prints-from-the-bulk-card). The demo: three rows with a box
-// each, the card above them, one action (`onPrint`).
+// each, one action (`onPrint`), and the card above them — on a phone the bar comes after them, at the foot of the screen.
 
 interface DemoArgs {
   onPrint: () => void;
@@ -18,22 +19,26 @@ interface DemoArgs {
 function DemoList({ onPrint }: DemoArgs) {
   const [ticked, setTicked] = useState<string[]>([]);
   const rows = ["#501", "#502", "#503"];
+  const phone = useIsMobile();
+  const bar = (
+    <BulkBar
+      count={ticked.length}
+      of={`of ${rows.length} restocks`}
+      title="Select restocks to print at once"
+      hint="Tick the restocks to print their labels together."
+      onClear={() => setTicked([])}
+      testId="demo-bulk"
+    >
+      <Button colorPalette="brand" onClick={onPrint} data-testid="demo-print">
+        <Icon as={Printer} boxSize="4" />
+        Print Labels
+      </Button>
+    </BulkBar>
+  );
 
   return (
-    <Stack gap="3">
-      <BulkBar
-        count={ticked.length}
-        of={`of ${rows.length} restocks`}
-        title="Select restocks to print at once"
-        hint="Tick the restocks to print their labels together."
-        onClear={() => setTicked([])}
-        testId="demo-bulk"
-      >
-        <Button colorPalette="brand" onClick={onPrint} data-testid="demo-print">
-          <Icon as={Printer} boxSize="4" />
-          Print Labels
-        </Button>
-      </BulkBar>
+    <Stack gap="3" {...(phone ? { minH: "100dvh", px: "card", pb: "12" } : {})}>
+      {!phone && bar}
       {rows.map((row) => (
         <Checkbox.Root
           key={row}
@@ -48,6 +53,7 @@ function DemoList({ onPrint }: DemoArgs) {
           <Checkbox.Label>{row}</Checkbox.Label>
         </Checkbox.Root>
       ))}
+      {phone && bar}
     </Stack>
   );
 }
@@ -125,35 +131,38 @@ export const OneLineOnAWideScreen: Story = {
   },
 };
 
-/** A PHONE — two rows split by a line, the same height in both states. */
-export const TwoRowsOnAPhone: Story = {
-  name: "Phone — two rows, the same height",
+/** A PHONE — no card: nothing until the first tick, then the bar at the foot of the screen, its button the whole width. */
+export const AtAPhonesFoot: Story = {
+  name: "Phone — at the foot, from the first tick",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const bar = canvas.getByTestId("demo-bulk-bar");
-    const title = canvas.getByTestId("demo-bulk-title").getBoundingClientRect();
-    const hint = canvas.getByTestId("demo-bulk-hint").getBoundingClientRect();
-    await expect(hint.top).toBeGreaterThan(title.bottom);
+    await expect(canvas.queryByTestId("demo-bulk-bar")).toBeNull();
+    await expect(canvas.queryByTestId("demo-bulk-title")).toBeNull();
 
-    const before = bar.getBoundingClientRect().height;
     await tick(canvas, "502");
-    await canvas.findByTestId("demo-print");
-    await expect(bar.getBoundingClientRect().height).toBe(before);
+    const print = await canvas.findByTestId("demo-print");
+    const bar = canvas.getByTestId("demo-bulk-bar");
+    await waitFor(() => expect(Math.abs(bar.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThanOrEqual(1));
+    await expect(print.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth * 0.8);
+
+    // Every tick let go, the bar leaves.
+    await userEvent.click(canvas.getByTestId("demo-bulk-clear"));
+    await waitFor(() => expect(canvas.queryByTestId("demo-bulk-bar")).toBeNull());
   },
 };
 
 /** THE NARROWEST PHONE (320px) — where the count, what it is read against and Clear Selection do not fit on one line, Clear
- *  Selection goes under the count rather than past the card's edge. The card is then a line taller once ticked. */
+ *  Selection goes under the count rather than past the screen's edge. */
 export const NothingPastTheEdgeAt320: Story = {
   name: "320px — nothing past the edge",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const bar = canvas.getByTestId("demo-bulk-bar");
 
     await tick(canvas, "502");
     await canvas.findByTestId("demo-print");
+    const bar = canvas.getByTestId("demo-bulk-bar");
     await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
     const right = bar.getBoundingClientRect().right;
     await expect(canvas.getByTestId("demo-bulk-clear").getBoundingClientRect().right).toBeLessThanOrEqual(right);

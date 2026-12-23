@@ -7,6 +7,7 @@ import { asAdminTeam, asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtBeras, berasAsDrawn, besideTheSidebarOnADesktop, loaded, routedAt, settled, tr } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE HEADER — the title row (the selling product page's ProductTitleRow: back · the NAME · its code to copy under it ·
 // *Diarsipkan* when archived, Pindahkan and Sesuaikan at the right), the bar it becomes once scrolled past (the two as
@@ -17,7 +18,7 @@ const meta = {
   component: AtBeras,
   parameters: { signedIn: true, dataRouter: true },
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_STAFF)();

@@ -8,6 +8,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { userEvent } from "../../../lib/userEventStory";
 import { FoundRequestsPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // FOUND STOCK — A WAITING ROW'S ACTIONS (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 // ONE button at the row's end, Setujui — the warehouse's next step on a waiting report — then a ⋯ opening every act (a
@@ -42,7 +43,7 @@ const meta = {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_ADMIN)();
   },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
 } satisfies Meta;
 
 export default meta;

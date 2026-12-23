@@ -13,6 +13,7 @@ import { Sidebar } from "../../../layouts/desktop/Sidebar";
 import { userEvent } from "../../../lib/userEventStory";
 import { FinancialReportPage } from "../index";
 import { type StatementRow, statementRows } from "../statement";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // LAPORAN KEUANGAN's STORIES — what their files share: the REAL page (./index.tsx) at /financial-report inside the app's
 // desktop frame with the real Sidebar, its read answered by Storybook's stub of financial_report_service
@@ -103,7 +104,7 @@ export const REPORT_META = {
     dataRouter: true,
     layout: "fullscreen",
   },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: () => {
     asSellingOwner();
     return moveTheClock(IN_DECEMBER);

@@ -885,7 +885,6 @@ export function RestockSellingPage() {
         <FilterField w="15rem" testId="restock-tag-filter">
           <RestockTagFilter
             icon={Tags}
-            showAll
             tags={tagCatalogue.data ?? []}
             value={tagPick}
             onChange={(ids) => refilter(() => setTagPick(ids))}

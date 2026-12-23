@@ -3,7 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 
 import { warehouseTransferClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
-import type { LabelSet, RunLabel } from "../../features/labels/labelSet";
+import type { LabelSet, RunLabel, SourceId } from "../../features/labels/labelSet";
 import { useRackCodes } from "../../features/racks/queries";
 import { directionFor, problemUnits } from "../../features/warehouseTransfer/summary";
 import { toPrint } from "../../features/warehouseTransfer/transferPick";
@@ -36,14 +36,14 @@ function labelsOf(transfer: WarehouseTransfer, rackCodes: Record<string, string>
  * Every transfer's labels, in the order given. ⚠ ONE CALL PER TRANSFER (pending.ts): no read takes several ids yet. Only the
  * ones coming to this warehouse — what leaves it is labelled where it lands.
  */
-export function useTransferLabelSets(warehouseId: bigint | undefined, ids: bigint[]): TransferLabelSet[] {
+export function useTransferLabelSets(warehouseId: bigint | undefined, ids: SourceId[]): TransferLabelSet[] {
   const racks = useRackCodes({ warehouseId: warehouseId ?? 0n, enabled: warehouseId !== undefined });
   const answers = useQueries({
-    queries: ids.map((transferId) => ({
-      queryKey: key.warehouseTransfer(warehouseId, { transferId: transferId.toString() }),
+    queries: ids.map((id) => ({
+      queryKey: key.warehouseTransfer(warehouseId, { transferId: id }),
       enabled: warehouseId !== undefined,
       queryFn: async () =>
-        (await warehouseTransferClient.warehouseTransferDetail({ teamId: warehouseId!, transferId })).transfer ?? null,
+        (await warehouseTransferClient.warehouseTransferDetail({ teamId: warehouseId!, transferId: BigInt(id) })).transfer ?? null,
     })),
   });
   const answered = answers.map((a) => `${a.status}:${a.dataUpdatedAt}:${a.errorUpdatedAt}`).join("|");

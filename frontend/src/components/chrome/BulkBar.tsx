@@ -3,11 +3,16 @@ import { SquareCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useIsMobile } from "../../layouts/shell";
+import { PhoneFoot } from "./PhoneFoot";
+
 export const description =
   "What can be done to several rows of a list at once — a card above the list, on screen from the start. With nothing " +
   "ticked: its title and an instruction, and no buttons, not even disabled ones. With a tick: the count as a badge, " +
   "what it is counted against, the actions, and Clear Selection at the end with an ✕. One line from xl up; below, two " +
-  "rows split by a line, each 36px in both states, so the list under the card never moves when the first row is ticked.";
+  "rows split by a line, each 36px in both states, so the list under the card never moves when the first row is ticked. " +
+  "On a phone there is no card: from the first pick on, the count, Clear Selection and the actions are at the foot of " +
+  "the screen, in the tab bar's place.";
 
 /**
  * WHAT CAN BE DONE TO SEVERAL ROWS AT ONCE — the order list's bulk card (the-bulk-bar-instructs-until-a-tick), shared
@@ -21,6 +26,17 @@ export const description =
  *   │ Centang order yang ingin diproses …      │     │ [→ Ubah Status] [Ambil Pesanan] [Cetak Resi]  │
  *   ╰──────────────────────────────────────────╯     ╰──────────────────────────────────────────────╯
  *
+ * ON A PHONE THERE IS NO CARD — the line over the cards says how to pick (PickAllLine). From the first pick on the bar is at
+ * the foot of the screen, in the tab bar's place (PhoneFoot); with the last one let go it leaves and the tab bar is back:
+ *
+ *   ├──────────────────────────────────────────┤
+ *   │ (3 dipilih) dari maks. 50   Batalkan Pilihan │
+ *   │ [               Cetak Label             ] │
+ *   └──────────────────────────────────────────┘
+ *
+ * ⚠ So a phone draws it at the END of the page's root, which carries `FILLS_PHONE` — PhoneFoot sticks to the foot only from
+ * there; a desktop draws it above the list.
+ *
  * The list owns the words (its noun is in the title, the hint and `of`) and the actions (`children`, drawn only while
  * something is ticked); the card owns the shape, the count's badge and Batalkan Pilihan. Test ids hang off `testId`:
  * `-bar`, `-title`, `-hint`, `-count` (the badge alone), `-of`, `-clear`.
@@ -30,6 +46,7 @@ export function BulkBar({
   of,
   title,
   hint,
+  note,
   onClear,
   children,
   testId,
@@ -42,6 +59,8 @@ export function BulkBar({
   title: ReactNode;
   /** The instruction under it — *Centang order yang ingin diproses secara bersamaan.* */
   hint: ReactNode;
+  /** Said about the picks — *Maksimal 50 restok*: under the card, or over a phone's buttons. */
+  note?: ReactNode;
   onClear: () => void;
   /** The actions, drawn only while something is ticked. */
   children?: ReactNode;
@@ -49,6 +68,7 @@ export function BulkBar({
   testId: string;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const wide = useBreakpointValue({ base: false, xl: true }) ?? false;
   const ticked = count > 0;
 
@@ -73,6 +93,26 @@ export function BulkBar({
     </Flex>
   );
 
+  if (phone) {
+    return ticked ? (
+      <PhoneFoot testId={`${testId}-bar`}>
+        <Stack gap="2">
+          <Flex align="center" justify="space-between" gap="2" wrap="wrap">
+            {head}
+            <Button variant="plain" size="sm" px="0" colorPalette="error" color="error.fg" data-testid={`${testId}-clear`} onClick={onClear}>
+              {t("common.clearSelection")}
+            </Button>
+          </Flex>
+          {note}
+          {/* The buttons share the width — one is a bar across the screen. */}
+          <Flex gap="2" wrap="wrap" css={{ "& > *": { flex: "1 1 auto" } }}>
+            {children}
+          </Flex>
+        </Stack>
+      </PhoneFoot>
+    ) : null;
+  }
+
   // AT THE END — the way to let the ticks go; nothing while none is ticked (the-empty-bulk-bar-counts-nothing).
   const end = ticked ? (
     <Button variant="ghost" colorPalette="error" flexShrink="0" data-testid={`${testId}-clear`} onClick={onClear}>
@@ -92,7 +132,7 @@ export function BulkBar({
     </Text>
   );
 
-  return (
+  const card = (
     <Box
       borderWidth="1px"
       borderColor="border"
@@ -126,5 +166,12 @@ export function BulkBar({
         </Stack>
       )}
     </Box>
+  );
+
+  return (
+    <Stack gap="1.5">
+      {card}
+      {note}
+    </Stack>
   );
 }

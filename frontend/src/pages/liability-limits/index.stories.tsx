@@ -9,6 +9,7 @@ import { openRowMenu, openRowSheet, pickRowMenuItem } from "../../components/chr
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
 import { LiabilityLimitsPage } from "./index";
+import { testsAt } from "../../../.storybook/testViewport";
 
 // KEWAJIBAN ▸ BATAS & KETENTUAN (/liability/limits) — every limit Gudang Pusat (11) set, the default row first, and the
 // change log of all of them (owner B, liability-is-its-own-menu-of-three — out of the team page; the prototype accepted as
@@ -29,7 +30,7 @@ const meta = {
   component: LiabilityLimitsPage,
   render: () => <AtLimits />,
   parameters: { signedIn: true, dataRouter: true },
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   // Gudang Pusat's Owner — limits are theirs to set (the-warehouse-admin-equals-the-owner-except-money).
   beforeEach: () => {
     asTeam(11n)();

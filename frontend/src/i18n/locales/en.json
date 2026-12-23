@@ -212,7 +212,7 @@
     "causeFound": "Goods found again · movement #{{id}}",
     "tabTerms": "Terms",
     "recordProof": "Proof of transfer",
-    "recordProofHelp": "Required — an image or PDF of the transfer. It is shared with them so they can check it.",
+    "recordProofHelp": "Photos or PDFs, up to {{files}} files of {{max}} MB each. Shared with them so they can check it.",
     "recordProofRemove": "Remove this file",
     "recordFromAccount": "Paid from",
     "recordFromAccountPlaceholder": "Select the account you paid from",
@@ -236,8 +236,10 @@
     "tabAll": "All",
     "emptyAll": "Nothing has moved between you in this range.",
     "balanceAfterLine": "Balance after {{amount}}",
-    "recordProofAttach": "Attach Proof",
-    "recordProofAttachAnother": "Attach Another",
+    "recordProofDropTitle": "Upload proof of transfer",
+    "recordProofDropHint": "Photos or PDFs, several at once",
+    "recordProofAttachAnother": "Add another slip",
+    "recordProofTooMany": "At most {{max}} files.",
     "colRecordedBy": "Recorded by",
     "recordedBy": "Recorded by {{name}}",
     "limitYouSetLabel": "Credit limit you set",
@@ -293,7 +295,9 @@
       "newestLabel": "Date order: newest first, tap for oldest first",
       "oldestLabel": "Date order: oldest first, tap for newest first",
       "label": "Date order"
-    }
+    },
+    "pickAll": "Select all",
+    "pickHoldHint": "Tap a card to select it, hold it to open it"
   },
   "readyLine": {
     "missing": "Not filled in:",
@@ -643,6 +647,7 @@
     "cover": "Cover",
     "addImages": "Add Images",
     "imagesHelp": "{{used}}/{{max}} images. Drop them on the boxes or click an empty one — the big box is the cover. JPG or PNG.",
+    "imageWrongType": "Only a picture.",
     "imageDrop": "Drop or paste (Ctrl+V) images here, or click to choose",
     "makeCover": "Make cover",
     "removeImage": "Remove image",
@@ -1110,12 +1115,15 @@
       "shop": "Shop",
       "shopPlaceholder": "Select a {{marketplace}} shop",
       "file": "Order export",
-      "fileHelp": "The orders file exported from that shop on {{marketplace}} — CSV or Excel.",
+      "fileHelp": "The orders file exported from that shop on {{marketplace}}, up to 10 MB.",
       "tooLarge": "The file is over 10 MB — export a shorter range.",
       "unsupported": "{{marketplace}} orders cannot be imported yet — Shopee and TikTok can.",
       "keepsGoing": "Closing this stops the log, not the import: it finishes the file either way.",
-      "noFile": "No file chosen",
-      "dropHere": "Drop the file here, or click to choose one",
+      "dropTitle": "Upload order export",
+      "dropHint": "A CSV or Excel file from {{marketplace}}",
+      "dropRelease": "Let go to choose this file",
+      "removeFile": "Take the file off",
+      "wrongType": "Only a CSV or Excel file.",
       "back": "Another Marketplace",
       "submit": "Import",
       "close": "Close",
@@ -1676,11 +1684,8 @@
       "widenDatesTitle": "No restocks in this date range",
       "widenDatesHint": "The figures count restocks not finished outside this range. Try widening the dates.",
       "widenDates": "Widen Dates",
-      "pickAllShort": "Select all",
-      "holdHint": "Tap a card to select it, hold it to open it",
       "holdNoLabels": "Only restocks that have Arrived or been Accepted can be selected to print.",
       "holdFull": "At most {{max}} restocks a print.",
-      "bulkHintHold": "Tap the restocks that have Arrived or been Accepted to select them, then print their labels together.",
       "statusNav": "Restock status",
       "productsBadge_one": "{{count}} product",
       "productsBadge_other": "{{count}} products",
@@ -1718,7 +1723,6 @@
       "subtotal": "Goods",
       "shipping": "Shipping",
       "total": "Total",
-      "courierCharge": "Courier's charge at the door",
       "courierChargeOwedBySelling": "Paid by {{warehouse}} when the box was handed over. Your team owes it to the warehouse — it is not part of the total.",
       "courierChargeBilled": "To be billed to the selling team",
       "courierChargeNotedBySelling": "Noted by {{warehouse}} when the box was set arrived — final when it is accepted, and from then your team owes it to the warehouse. It is not part of the total.",
@@ -2065,6 +2069,22 @@
         "ordered": "Ordered {{count}} pcs",
         "countOf": "Labels of {{name}} on {{placement}}",
         "previewSize": "paper {{width}} × {{height}} mm · {{rows}} × {{columns}} labels"
+      },
+      "inbound": {
+        "heading": "Labels · Reshipping #{{id}}",
+        "back": "Back to Reshipping #{{id}}",
+        "notPrintableTitle": "Reshipping #{{id}} has no labels yet",
+        "notPrintable": "Labels can be printed once the box is Arrived or Accepted.",
+        "open": "Open Reshipping",
+        "arrivedNote": "This reshipping has only arrived — labels carry no placement, and their counts are what was sent. Once accepted, there is one per placement.",
+        "remove": "Take reshipping #{{id}} off",
+        "jump": "To reshipping #{{id}}'s labels"
+      },
+      "pending": {
+        "oneByOne": {
+          "label": "Reading several reshippings' labels",
+          "reason": "Each reshipping is read on its own: one call each. It needs an RPC that reads several at once, as the restocks have."
+        }
       }
     },
     "accept": {
@@ -2164,7 +2184,6 @@
       "courier": {
         "title": "Courier's COD charge",
         "cardTitle": "COD Charge",
-        "hint": "Asked by the courier when the parcel is handed over.",
         "amount": "Amount",
         "note": "What it was for",
         "notePlaceholder": "e.g. COD handling fee",
@@ -2172,8 +2191,6 @@
         "photo": "Courier's slip photo",
         "photoAlt": "Photo of the courier's slip",
         "optional": "(optional)",
-        "askedNone": "None",
-        "askedYes": "Yes",
         "edit": "Change",
         "add": "Add",
         "addTitle": "Add COD Charge",
@@ -2258,10 +2275,7 @@
         "checkFirst": "Make sure the stock count is right. A mistake can still be corrected by the selling team after the status changes.",
         "lostLine": "This restock was marked lost, and the box has turned up after all.",
         "billed": "The COD charge will be billed to the selling team.",
-        "dismiss": "Not Yet",
-        "tracking": "Tracking number on the label: {{receipt}}",
-        "noTracking": "No tracking number was given — check the box against its lines.",
-        "courierHint": "If the courier asked for a charge when handing the box over — it can still be entered or changed at Accept."
+        "dismiss": "Not Yet"
       },
       "toast": {
         "cancelled": "Restock cancelled",
@@ -4845,9 +4859,12 @@
       "title": "Import Settlement File",
       "shop": "Shop",
       "file": "Statement file",
-      "pickFile": "Choose .xlsx file",
-      "replaceFile": "Choose another file",
-      "fileHelp": "The statement exactly as the platform exports it. Import every day, so each day's money lands on its own day.",
+      "dropTitle": "Upload statement",
+      "dropHint": "The .xlsx file the platform exported",
+      "dropRelease": "Let go to choose this file",
+      "removeFile": "Take the file off",
+      "shopFirst": "Pick the shop first — its platform decides how the statement is read.",
+      "fileHelp": "The statement exactly as the platform exports it, up to 10 MB. Import every day, so each day's money lands on its own day.",
       "notXlsx": "Choose the .xlsx file the platform exported.",
       "tooLarge": "The file is larger than 10 MB.",
       "unsupported": "Only Shopee and TikTok statements can be imported for now.",
@@ -5453,12 +5470,9 @@
       "title": "Shipping Receipt",
       "help": "The receipt file, and the two numbers printed on it.",
       "trackingNumber": "Tracking number",
-      "noFile": "No receipt file attached yet",
       "bothPrinted": "The order ID and the tracking number are both on the receipt file.",
       "halfMissing": "The receipt file carries both numbers — one of the boxes above is still empty.",
       "filledFromFile": "Filled in from the receipt file — check it against the paper.",
-      "dropHere": "or drop the file here",
-      "pdfNoPreview": "PDF — open it to read the numbers",
       "scan": {
         "multipleLabels": "This file holds several labels — attach the one for this order.",
         "notShippingLabel": "This file isn't a courier's shipping label — check it's the right file.",
@@ -5735,12 +5749,12 @@
     },
     "ship": {
       "title": "Ship Transfer #{{id}}",
-      "message": "Record what is on the label as the box is handed over.",
+      "message": "Record what is on the label as the box is handed over. All optional — a warehouse's own vehicle has none of them.",
       "courier": "Courier",
       "courierPlaceholder": "Select a courier",
       "tracking": "Tracking number",
       "labelPhoto": "Label photo",
-      "optionalHint": "All optional — a warehouse's own vehicle has none of them.",
+      "labelPhotoHelp": "A photo of the courier's slip, or its PDF. One file, up to 15 MB.",
       "dismiss": "Not Yet",
       "trackingPlaceholder": "Example: JNE0123456789"
     },
@@ -5930,7 +5944,6 @@
         "reason": "Counted from the transfers on this page only, not the whole list. Statistics over the whole filter need their own RPC counting per status."
       }
     },
-    "holdHint": "Tap a card to select it, hold it to open it.",
     "products": {
       "title": "Products of Transfer #{{id}}",
       "intro": {
@@ -5942,7 +5955,6 @@
     "bulk": {
       "title": "Select transfers to pick at once",
       "hint": "Tick the transfers just opened to take their goods together.",
-      "hintHold": "Tap the transfers just opened to select them, then take their goods together.",
       "ofMax": "of at most {{max}}",
       "pickAll": "Select every transfer on this page that can be picked",
       "pickOne": "Select transfer #{{id}} to pick",
@@ -5952,7 +5964,6 @@
     "bulkPrint": {
       "title": "Select transfers to print at once",
       "hint": "Tick the transfers that have Arrived or been Accepted to print their labels together.",
-      "hintHold": "Tap the transfers that have Arrived or been Accepted to select them, then print their labels together.",
       "pickAll": "Select every transfer on this page that can be printed",
       "pickOne": "Select transfer #{{id}} to print",
       "notPickable": "Only transfers that have Arrived or been Accepted can be selected to print.",
@@ -7830,10 +7841,11 @@
       "reship": "Supplier Return"
     },
     "payer": {
-      "team": "We pay",
-      "warehouse": "Warehouse pays",
-      "teamForWarehouse": "{{team}} pays — do not pay the courier",
-      "warehouseForWarehouse": "Warehouse pays — billed to {{team}}"
+      "team": "Paid by the team",
+      "warehouse": "Paid by the warehouse",
+      "teamForWarehouse": "Paid by {{team}} — do not pay the courier",
+      "warehouseForWarehouse": "Paid by the warehouse — billed to {{team}}",
+      "none": "No shipping cost"
     },
     "actions": {
       "menu": "Parcel actions",
@@ -7848,26 +7860,15 @@
       "parcel": "Parcel",
       "recipient": "Recipient",
       "warehouse": "Warehouse",
-      "owner": "Owner",
       "products": "Products",
       "shipping": "Courier",
       "value": "Value",
       "actions": "Actions",
       "by": "by {{name}}",
-      "more_one": "+{{count}} more",
-      "more_other": "+{{count}} more",
       "itemsSummary_one": "{{count}} product · {{pieces}} pcs",
       "itemsSummary_other": "{{count}} products · {{pieces}} pcs",
-      "units_one": "{{count}} unit",
-      "units_other": "{{count}} units",
-      "teamPays": "We pay · {{amount}}",
-      "costNotYet": "cost not set yet",
-      "teamPaysForWarehouse": "Paid by the team",
-      "warehousePays": "Warehouse pays · at handover",
-      "warehousePaid": "Warehouse paid {{amount}}",
       "product": "Product",
       "qty": "Qty",
-      "rack": "Rack",
       "brokenNote": "Broken note",
       "kind": "Kind",
       "created": "Created",
@@ -7876,37 +7877,32 @@
       "pickFrom": "Pick from",
       "firstAndMore": "{{productCode}} +{{count}} more",
       "addTag": "Add tag",
-      "freight": "Freight"
+      "freight": "Freight",
+      "sender": "Sender"
     },
     "form": {
       "back": "Back",
       "kind": "Kind",
-      "sampleHint": "The team's goods from the warehouse's racks, sent to someone. A sample handed over in person is still recorded on the rack.",
-      "reshipHint": "A problem restock's broken units, sent back to its supplier. They were never on a rack, so no rack stock is taken.",
-      "goods": "Goods",
+      "sampleHint": "For a sample that is sent. One handed over at the warehouse is recorded by the warehouse.",
+      "reshipHint": "Broken units were never on a rack, so no rack stock is taken.",
       "warehouse": "Warehouse",
       "warehousePlaceholder": "Select a warehouse",
       "products": "Products",
       "pickProducts": "Pick Products",
       "warehouseFirst": "Pick the warehouse first — the products come from its shelves.",
-      "noLines": "No products yet.",
+      "noLines": "No products yet",
       "available": "{{count}} on hand",
       "availableUnknown": "on hand unknown",
       "removeLine": "Remove",
       "restock": "Problem restock",
       "restockPlaceholder": "Select a restock with broken goods",
-      "restockOption_one": "#{{id}} · {{warehouse}} · {{count}} broken unit",
-      "restockOption_other": "#{{id}} · {{warehouse}} · {{count}} broken units",
       "restockFacts": "Received at {{warehouse}} on {{date}} — it ships from there.",
       "noRestock": "No received restock has broken goods left to send back.",
       "supplier": "Supplier",
       "supplierHint": "One parcel goes to one supplier — the others' broken goods are a parcel of their own.",
       "noSupplier": "No supplier named",
       "brokenNote": "Broken: {{note}}",
-      "brokenLeft": "{{count}} broken left",
-      "brokenLeftAfterSent": "{{count}} left · {{broken}} broken, {{sent}} already on a parcel",
-      "brokenLeftAfterSentGone": "{{count}} left · {{broken}} broken, {{sent}} on a parcel, {{gone}} not found",
-      "brokenLeftAfterGone": "{{count}} left · {{broken}} broken, {{gone}} not found",
+      "brokenLeft": "{{count}} left",
       "recipient": "Recipient",
       "prefilled": "Filled in from {{name}}'s supplier record — change it if needed.",
       "prefilledPartly": "Filled in from {{name}}'s supplier record, which lacks a contact or an address — type what is missing.",
@@ -7920,16 +7916,15 @@
       "shipping": "Shipping",
       "courier": "Courier",
       "courierPlaceholder": "Select a courier",
-      "payer": "Who pays the courier",
+      "payer": "Shipping payment",
       "warehousePaysHint": "The warehouse pays the courier at the handover and types the real cost; the team owes it back through Team Balance.",
       "teamPaysHint": "The team pays from one of its accounts — an expense. The cost can be set or changed until the handover.",
       "account": "Paid from",
       "cost": "Shipping cost",
       "costHint": "May be typed later, until the handover.",
-      "note": "Note for the warehouse",
       "notePlaceholder": "e.g. wrap in bubble wrap, send before Friday",
-      "sampleValueHint": "Taken from the racks at create, at the batches' value — it leaves as a sample.",
-      "reshipValueHint": "Broken units only — no rack stock is taken.",
+      "sampleValueHint": "Stock goes down as soon as the parcel is created. Its value is the cost price.",
+      "reshipValueHint": "Only broken goods are sent, so stock does not go down.",
       "ready": "Ready to create",
       "submit": "Create Parcel",
       "missing": {
@@ -7946,7 +7941,40 @@
         "address": "address",
         "courier": "courier",
         "account": "account"
-      }
+      },
+      "subtitle": "Send goods that are not an order: a sample to someone, or broken goods back to their supplier.",
+      "subtitleShort": "Send goods outside an order",
+      "returnTitle": "Return to Supplier",
+      "returnSubtitle": "The broken goods go back to the supplier, recorded as a resolution on the restock's detail.",
+      "returnSubtitleShort": "Recorded as a restock resolution",
+      "source": "Where the Goods Come From",
+      "sourceHint": "A sample comes off the warehouse's racks, a return from a restock's broken goods.",
+      "returnSourceHint": "The restock whose broken goods go back.",
+      "warehouseHint": "Changing the warehouse empties the product list.",
+      "productsHint": "The team's products this warehouse holds, and how many.",
+      "noLinesHint": "Pick products from the warehouse's stock, then type how many.",
+      "brokenGoods": "Broken Goods",
+      "brokenGoodsHint": "Every broken unit left is filled in and can be adjusted.",
+      "noBroken": "No goods yet",
+      "restockFirst": "Pick the restock first — its broken goods show here.",
+      "supplierFirst": "Pick the supplier first — one parcel goes to one supplier.",
+      "returnNothing": "This restock has no broken goods left to send back.",
+      "count": "Quantity",
+      "restockSearch": "Search a restock number, warehouse or supplier",
+      "restockNoMatch": "No restock matches",
+      "brokenUnits_one": "{{count}} broken",
+      "brokenUnits_other": "{{count}} broken",
+      "recipientHint": "Who the parcel goes to, as written on its label.",
+      "noteTitle": "Note for the Warehouse",
+      "noteHint": "How to wrap it, or when it must be sent",
+      "notesTitle": "Notes",
+      "noteForWarehouse": "For the warehouse",
+      "noteForResolution": "For the restock's resolution",
+      "noFreightHint": "Neither the team nor the warehouse pays the courier, e.g. the recipient pays it.",
+      "supplierPlaceholder": "Select a supplier",
+      "supplierAfterRestock": "Pick the restock first",
+      "supplierSearch": "Search a supplier's name or contact",
+      "supplierNoMatch": "No supplier matches"
     },
     "detail": {
       "title": "Parcel #{{id}}",
@@ -7961,17 +7989,14 @@
       "recipient": "Recipient",
       "address": "Address",
       "courier": "Courier",
-      "payer": "Who pays",
       "ongkir": "Shipping cost",
       "account": "Paid from",
       "accountRef": "Account #{{id}}",
       "resi": "Receipt number",
       "created": "Created",
       "note": "Note",
-      "costNotYet": "Not set yet — until the handover",
       "doNotPay": "Paid by the team — not the warehouse's",
       "costAtHandover": "Typed by the warehouse at the handover",
-      "owedToWarehouse": "{{amount}} — owed to the warehouse through Team Balance",
       "owedByTeam": "{{amount}} — billed to {{team}}",
       "lines": "Goods",
       "brokenHint": "Broken units of restock #{{id}} — never on a rack.",
@@ -7979,10 +8004,17 @@
       "noNote": "The team wrote no note.",
       "statProducts": "Products",
       "statRacks": "Racks to visit",
-      "noteFromTeam": "Note from the team"
+      "noteFromTeam": "Note from the team",
+      "navLabel": "Parcel sections",
+      "costNone": "Not yet entered",
+      "warehousePaid": "Paid by the warehouse — repaid through Team Balance",
+      "warehouseWillPay": "Paid by the warehouse — entered at the handover",
+      "restock": "From restock",
+      "restockRef": "Restock #{{id}}",
+      "noOwnNote": "No note.",
+      "nothingToPay": "Nothing for the warehouse to pay"
     },
     "pick": {
-      "title": "Pick list",
       "noRack": "No recorded rack",
       "rowLine": "To {{to}} · {{owner}}",
       "forParcels_one": "for {{count}} parcel",
@@ -8016,22 +8048,25 @@
       "costEdited": "Shipping cost changed",
       "awaitingPick": "Waiting for the warehouse to pick",
       "awaitingHandover": "Waiting for the handover",
-      "warehousePaid": "The warehouse paid {{amount}} — owed back through Team Balance",
-      "teamPaid": "The courier is paid by us",
+      "warehousePaid": "Paid by the warehouse {{amount}} — owed back through Team Balance",
+      "teamPaid": "Paid by the team",
       "teamPaidForWarehouse": "Paid by the team",
       "resi": "Receipt {{resi}}"
     },
     "cost": {
-      "title": "Shipping cost of #{{id}}",
-      "message": "Our account and the cost — until the parcel is handed over.",
-      "confirm": "Save"
+      "title": "Edit Shipping Cost #{{id}}",
+      "message": "Who pays and the cost can change until the parcel is handed over.",
+      "confirm": "Save",
+      "back": "{{amount}} back to {{account}}",
+      "out": "{{amount}} out of {{account}}"
     },
     "cancel": {
-      "title": "Cancel parcel #{{id}}?",
+      "title": "Cancel Parcel #{{id}}?",
       "confirm": "Cancel Parcel",
       "dismiss": "Keep",
       "messageSample": "Its units go back on the racks they were taken from.",
-      "messageReship": "Its broken units can go on another parcel."
+      "messageReship": "Its broken units can go on another parcel.",
+      "warnTitle": "A cancelled parcel cannot be restored"
     },
     "handover": {
       "title": "Hand Over #{{id}}",
@@ -8044,7 +8079,8 @@
       "paidTitle": "The team has paid the freight",
       "paidHint": "Enter the tracking number for the handover.",
       "unpaidTitle": "The freight is not paid yet",
-      "unpaidHint": "Any freight the warehouse pays is billed to {{team}} later."
+      "unpaidHint": "Any freight the warehouse pays is billed to {{team}} later.",
+      "noFreightHint": "The warehouse pays no courier for this parcel."
     },
     "toast": {
       "created": "Parcel created",
@@ -8073,18 +8109,11 @@
       "confirm": "Record",
       "toast": "Goods missing recorded",
       "toastDetail": "{{team}} sees it on this parcel and decides.",
-      "lineRack": "{{name}} ×{{count}} · rack {{rack}}",
-      "lineNoRack": "{{name}} ×{{count}} · no rack recorded",
-      "lineBroken": "{{name}} ×{{count}} · broken, never on a rack",
       "trailTitle": "Goods missing",
-      "notice": {
-        "sellingTitle": "{{warehouse}} cannot find the goods",
-        "sellingSample": "The parcel stays Requested. Cancel it if it cannot wait — its units go back on the book of the racks they left, and the warehouse's stock count finds the shortfall.",
-        "sellingReship": "The parcel stays Requested. Cancel it if it cannot wait — no rack stock moves.",
-        "warehouseTitle": "Goods not found, recorded on {{date}}"
-      },
+      "notice": "Goods not found, recorded on {{date}}",
       "enter": "Enter how many were not found.",
-      "rowBadge": "{{count}} not found"
+      "rowBadge": "{{count}} not found",
+      "neverOnARack": "Broken, never on a rack"
     },
     "tags": {
       "title": "Tags",
@@ -8128,7 +8157,6 @@
     "bulk": {
       "title": "Select parcels to pick together",
       "hint": "Tick the parcels just requested to pick their goods in one walk.",
-      "hintHold": "Tap the parcels just requested to select them, then pick their goods in one walk.",
       "pickAll": "Select every parcel on this page that can be picked",
       "pickOne": "Select parcel #{{id}} to pick",
       "notPickable": "Only a parcel just requested can be selected to pick.",
@@ -8162,11 +8190,27 @@
         "label": "Freight at the handover",
         "reason": "The freight may be left empty — an empty field is sent as 0.",
         "conflict": "The written business rule: freight the warehouse pays must be typed at the handover (0 allowed), an empty field is refused."
+      },
+      "sellingStat": {
+        "label": "Parcel statistics",
+        "reason": "Counted from the parcels on this page only, not the whole list. Statistics over the whole filter need their own RPC counting per status."
+      },
+      "noFreight": {
+        "label": "No shipping cost",
+        "reason": "The system does not know this choice yet, so the parcel is saved as Paid by the warehouse.",
+        "conflict": "The written business rule: a parcel's courier is paid by the team or by the warehouse, there is no third way yet."
+      },
+      "payerChange": {
+        "label": "Changing who pays",
+        "reason": "A changed payer cannot be saved yet — only the cost and the account of a parcel the team pays for.",
+        "conflict": "The written business rule: the team picks who pays the courier when it creates the parcel."
+      },
+      "arrivePhoto": {
+        "label": "Slip photo",
+        "reason": "The photo is only shown, not kept yet."
       }
     },
     "freight": {
-      "warehouse": "Warehouse pays",
-      "team": "Team pays",
       "notYet": "No freight yet",
       "none": "No freight"
     },
@@ -8174,7 +8218,7 @@
       "pending": {
         "racks": {
           "label": "A second rack",
-          "reason": "An inbound parcel keeps one rack per product — units put on a second rack go to the first."
+          "reason": "A reshipping keeps one rack per product — units put on a second rack go to the first."
         },
         "notes": {
           "label": "Broken and missing notes",
@@ -8187,7 +8231,28 @@
       }
     },
     "itemsTitle": "Products of Parcel #{{id}}",
-    "subtitleWarehouseShort": "Parcels outside orders, rack to courier."
+    "subtitleWarehouseShort": "Parcels outside orders, rack to courier.",
+    "sellingSubtitle": "Parcels outside orders that this team asked for: picked and shipped by the warehouse. A supplier's reshipping shows here too.",
+    "sellingSubtitleShort": "This team's parcels outside orders.",
+    "sellingHoldHint": "Tap a card to open it, hold it for actions",
+    "statusNav": "Parcel status",
+    "statusChange": "Status changes",
+    "summary": {
+      "statistics": "Statistics",
+      "total": "Total",
+      "parcels": "Parcels",
+      "parcelUnit": "parcels",
+      "units": "Pieces",
+      "pcs": "{{count}} pcs",
+      "skus": "Product codes",
+      "skusLine": "different products",
+      "goods": "Samples' value",
+      "goodsLine": "at cost price",
+      "shipping": "Shipping",
+      "shippingLine": "recorded so far, whoever pays",
+      "caption": "Counted from the parcels on this page, under the filters above.",
+      "incoming": "Reshipping in"
+    }
   },
   "restockResolution": {
     "title": "Resolutions",
@@ -8271,12 +8336,8 @@
       "short": "{{name}}: {{count}} short",
       "broken": "{{name}}: {{count}} broken"
     },
-    "returnForm": {
-      "title": "Return for restock #{{id}}",
-      "hint": "Creating this parcel records it as the restock's return resolution, then takes you back to the restock."
-    },
     "inbound": {
-      "kind": "Reshipping from supplier",
+      "kind": "Reshipping",
       "title": "Reshipping #{{id}}",
       "editResi": "Edit Tracking Number",
       "markLost": "Mark Lost",
@@ -8286,45 +8347,34 @@
       "lostTitle": "Mark Reshipping #{{id}} Lost?",
       "lostMessage": "The parcel never came. The restock stays open until you mark it settled.",
       "signTitle": "Set Arrived — Reshipping #{{id}}",
-      "signMessage": "The parcel is at the door. A charge the courier asks for is noted now and final at count-in.",
       "receiveTitle": "Count In Reshipping #{{id}}",
       "receiveMessage": "Type what is in the box and how many are broken. Good units go on a rack; broken and short ones are written down and stay open on the restock.",
       "sent": "Sent {{count}} pcs",
       "received": "In the box",
-      "broken": "Broken",
       "over": "More than was sent",
       "rack": "Rack for {{count}} good",
       "countLine": "{{good}} good to the rack · {{short}} short",
-      "forRestock": "for restock #{{id}} · {{team}}",
-      "forRestockShort": "for restock #{{id}}",
+      "forRestock": "Restock #{{id}} · {{team}}",
       "fromSupplier": "From {{name}}",
       "noResi": "No tracking number yet",
       "from": "From",
-      "to": "To",
-      "owner": "Owner",
       "forLabel": "Settles",
       "restockRef": "Restock #{{id}}",
-      "noCharge": "None",
-      "chargeNoted": "noted at Tiba — final at count-in",
-      "chargeOwedSelling": "paid by {{warehouse}} at the door; your team owes it back",
-      "chargeOwedWarehouse": "paid by this warehouse at the door; {{team}} owes it back",
-      "lines": "Goods",
       "priceHint": "Your price values the stock — no money moves.",
       "sentHeader": "Sent",
-      "goodHeader": "Good",
-      "shortHeader": "Short",
-      "rackHeader": "Rack",
-      "value": "Value",
       "trail": {
-        "created": "Recorded",
-        "arrived": "Arrived",
-        "received": "Counted in",
-        "lost": "Lost"
+        "created": "Reshipping recorded",
+        "resiEdited": "Tracking number changed",
+        "pricesEdited": "Prices changed"
       },
       "supplierUnknown": "Supplier",
       "editPrices": "Edit Prices",
       "pricesTitle": "Prices — Reshipping #{{id}}",
-      "pricesMessage": "Editable until the warehouse counts the parcel in. The price values the stock — no money moves."
+      "pricesMessage": "Editable until the warehouse counts the parcel in. The price values the stock — no money moves.",
+      "signLostLine": "This reshipping was marked lost, and the box turned up after all.",
+      "signCheckFirst": "Match the box to its details. Short or broken goods are written down at Accept.",
+      "pickOne": "Pick reshipping #{{id}} to print",
+      "shareOfSent": "{{share}} of {{count}} sent"
     },
     "form": {
       "back": "Back to Restock #{{id}}",

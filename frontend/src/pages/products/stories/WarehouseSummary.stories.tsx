@@ -11,6 +11,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // PRODUCTS — a WAREHOUSE's Products in the SELLING SHAPE (#446, the-warehouse-product-pages-take-the-selling-shape —
 // accepted, with the picture in the list): the part of the screen above the rows. The three summary cards over the WHOLE
@@ -48,7 +49,7 @@ const meta = {
   title: "Pages/Warehouse/Products/Summary and filters",
   ...PRODUCTS_META,
   decorators: [besideTheSidebarOnADesktop],
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: asGudangPusatAdmin,
 } satisfies Meta;
 
@@ -75,6 +76,7 @@ const lastAsk = () => warehouseStockScenario.requests.at(-1)!;
  */
 export const TheCardsOverTheWholeList: Story = {
   name: "1440 — the cards and the strip",
+  globals: { viewport: { value: "desktop1440" } },
   play: async ({ canvasElement }) => {
     const canvas = await heldLoaded(canvasElement);
 

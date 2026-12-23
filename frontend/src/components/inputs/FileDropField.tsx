@@ -1,9 +1,9 @@
-import { useState, type MouseEvent } from "react";
-import { Box, Flex, FileUpload, Icon, IconButton, Image, Link, Spinner, Stack, Text } from "@chakra-ui/react";
-import { CloudUpload, ExternalLink, FileText, TriangleAlert, X } from "lucide-react";
+import { useState, type MouseEvent, type ReactNode } from "react";
+import { Box, Flex, FileUpload, HStack, Icon, IconButton, Image, Link, Spinner, Stack, StackSeparator, Text } from "@chakra-ui/react";
+import { CloudUpload, ExternalLink, FileSpreadsheet, FileText, TriangleAlert, X } from "lucide-react";
 
 export const description =
-  "One file as a FIELD — a dashed box across the form at a set height, a file dropped on it or picked by a click. Empty, it shows a cloud-upload icon, a title and a line saying what to upload. Attached, the same box shows the file instead: a preview (the picture, or a document icon for a PDF) and its name, both opening the file in a new tab, and an × to take it off — never a card of its own under the box. Dropping or picking another file replaces it. Under the pointer the ground darkens a step and the edge and cloud take the hover colours; with a file dragged over it the whole box turns the main tone, its edge solid, saying to let go. A file too large (`maxBytes`) or of another kind (`accept`) is refused on the field — a red edge and a line under it saying which — before any upload.";
+  "One file as a FIELD — a dashed box across the form at a set height, a file dropped on it or picked by a click. Empty, it shows a cloud-upload icon, a title and a line saying what to upload. Attached, the same box shows the file instead: a preview (the picture, or a document icon for a PDF) and its name, both opening the file in a new tab, and an × to take it off — never a card of its own under the box. Dropping or picking another file replaces it. Under the pointer the ground darkens a step and the edge and cloud take the hover colours; with a file dragged over it the whole box turns the main tone, its edge solid, saying to let go. A file too large (`maxBytes`) or of another kind (`accept`) is refused on the field — a red edge and a line under it saying which — before any upload. `FilesDropField` is the same box for SEVERAL files (a payment's transfer slips): the files stand inside it as rows, and its last line takes another.";
 
 /** The file in the field — its name and kind, and where it opens once that is known. */
 export interface DroppedFile {
@@ -11,6 +11,11 @@ export interface DroppedFile {
   mimeType: string;
   /** Where it opens — empty while the link is still being read. */
   url: string;
+  /**
+   * A file NOT SENT YET, held by the form until its own button sends it (a statement to import) — there is nothing to open,
+   * so this stands in the link's place: its size.
+   */
+  note?: string;
 }
 
 export interface FileDropFieldProps {
@@ -37,11 +42,13 @@ export interface FileDropFieldProps {
   pickerKey?: number;
   /** The × — *Lepas resi*. */
   removeLabel: string;
-  /** The link to the file — *Buka di tab baru*. */
-  openLabel: string;
+  /** The link to the file — *Buka di tab baru*. Not needed where the file is one not sent yet (`note`). */
+  openLabel?: string;
   /** What the box says while a file is dragged over it — *Lepaskan untuk mengunggah*. */
   dropText: string;
-  /** `<testId>` the box, `-name`, `-open`, `-remove`, `-preview`. */
+  /** `lg` where the file is the form's source and is read from while typing — the order form's resi. */
+  size?: "md" | "lg";
+  /** `<testId>` the box, `-name`, `-open` (or `-note`), `-remove`, `-preview`. */
   testId: string;
 }
 
@@ -58,60 +65,347 @@ export interface FileDropFieldProps {
 export function FileDropField({
   title,
   description,
-  accept,
-  maxBytes,
-  tooLargeText,
-  wrongTypeText,
   attached,
   onFile,
   onRemove,
-  busy = false,
-  disabled = false,
-  pickerKey,
   removeLabel,
   openLabel,
-  dropText,
-  testId,
+  size = "md",
+  ...box
 }: FileDropFieldProps) {
+  const { disabled = false, testId } = box;
+
+  return (
+    <DropBox {...box} maxFiles={1} onFiles={(files) => onFile(files[0]!)} h={size === "lg" ? "40" : "28"} attached={attached !== undefined}>
+      {(settle) =>
+        attached ? (
+          <FileLine
+            file={attached}
+            preview={size === "lg" ? "32" : "20"}
+            icon={size === "lg" ? "9" : "7"}
+            openLabel={openLabel}
+            removeLabel={removeLabel}
+            testIdOf={(part) => `${testId}-${part}`}
+            onRemove={
+              disabled
+                ? undefined
+                : () => {
+                    settle();
+                    onRemove();
+                  }
+            }
+          />
+        ) : (
+          <EmptyBox title={title} description={description} icon={size === "lg" ? "9" : "7"} />
+        )
+      }
+    </DropBox>
+  );
+}
+
+/** One of a `FilesDropField`'s files. */
+export interface DroppedFileRow extends DroppedFile {
+  id: string;
+}
+
+export interface FilesDropFieldProps
+  extends Pick<
+    FileDropFieldProps,
+    | "title"
+    | "description"
+    | "accept"
+    | "maxBytes"
+    | "tooLargeText"
+    | "wrongTypeText"
+    | "busy"
+    | "disabled"
+    | "pickerKey"
+    | "removeLabel"
+    | "openLabel"
+    | "dropText"
+    | "testId"
+  > {
+  /** The files in the box, in the order they were taken. */
+  files: DroppedFileRow[];
+  /** Files dropped or picked — several at once, never more than the box still takes. */
+  onFiles: (files: File[]) => void;
+  onRemove: (id: string) => void;
+  /** The most files it holds. Full, it takes no more until one is taken off. */
+  maxFiles: number;
+  /** What it says of a pick that goes past `maxFiles` — *Maksimal 10 berkas*. */
+  tooManyText: string;
+  /** The box's last line once it holds a file — *Tambah bukti lain*. */
+  addText: string;
+  /** A refusal from outside the box — an upload that failed. Said where the box's own are. */
+  error?: string;
+}
+
+// SEVERAL FILES IN ONE FIELD — the same box, never one box per file (owner, 2026-12-23, on a payment's transfer slips):
+//
+//   ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+//     [img]  transfer-bca.jpg          ✕
+//            Buka di tab baru ↗
+//    ───────────────────────────────────
+//     [doc]  bukti-2.pdf               ✕
+//            Buka di tab baru ↗
+//    ───────────────────────────────────
+//             ☁ Tambah bukti lain
+//   └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+//
+// Empty it is FileDropField's own box; the box grows with its files. Test ids: `<testId>-list`, and per file
+// `-name-<id>`, `-open-<id>`, `-preview-<id>`, `-remove-<id>`.
+export function FilesDropField({
+  title,
+  description,
+  files,
+  onFiles,
+  onRemove,
+  maxFiles,
+  removeLabel,
+  openLabel,
+  addText,
+  ...box
+}: FilesDropFieldProps) {
+  const { disabled = false, testId } = box;
+  const left = Math.max(0, maxFiles - files.length);
+
+  return (
+    <DropBox {...box} maxFiles={Math.max(1, left)} full={left === 0} onFiles={onFiles} minH="28" attached={files.length > 0}>
+      {(settle) =>
+        files.length === 0 ? (
+          <EmptyBox title={title} description={description} icon="7" />
+        ) : (
+          <Stack w="full" gap="2" separator={<StackSeparator />}>
+            <Stack gap="2" separator={<StackSeparator />} data-testid={`${testId}-list`}>
+              {files.map((file) => (
+                <FileLine
+                  key={file.id}
+                  file={file}
+                  preview="12"
+                  icon="5"
+                  openLabel={openLabel}
+                  removeLabel={removeLabel}
+                  testIdOf={(part) => `${testId}-${part}-${file.id}`}
+                  onRemove={
+                    disabled
+                      ? undefined
+                      : () => {
+                          settle();
+                          onRemove(file.id);
+                        }
+                  }
+                />
+              ))}
+            </Stack>
+            {left > 0 && (
+              <HStack gap="2" justify="center" fontSize="sm" fontWeight="bold" data-testid={`${testId}-add`}>
+                <Icon
+                  as={CloudUpload}
+                  boxSize="5"
+                  color="fg.muted"
+                  transitionProperty="color, translate"
+                  transitionDuration="hover"
+                  data-drop-icon=""
+                />
+                {addText}
+              </HStack>
+            )}
+          </Stack>
+        )
+      }
+    </DropBox>
+  );
+}
+
+/** An empty box's words: what to put here, a cloud over it. */
+function EmptyBox({ title, description, icon }: { title: string; description: string; icon: string }) {
+  return (
+    <>
+      <Icon
+        as={CloudUpload}
+        boxSize={icon}
+        color="fg.muted"
+        transitionProperty="color, translate"
+        transitionDuration="hover"
+        data-drop-icon=""
+      />
+      <FileUpload.DropzoneContent>
+        <Text fontSize="sm" fontWeight="bold">
+          {title}
+        </Text>
+        <Text fontSize="xs" color="fg.muted">
+          {description}
+        </Text>
+      </FileUpload.DropzoneContent>
+    </>
+  );
+}
+
+/** A file in the box: its preview and name, both opening it, and its ×. */
+function FileLine({
+  file,
+  preview,
+  icon,
+  openLabel,
+  removeLabel,
+  testIdOf,
+  onRemove,
+}: {
+  file: DroppedFile;
+  /** The preview's side. */
+  preview: string;
+  /** The document icon in it, for a file that is not a picture. */
+  icon: string;
+  openLabel?: string;
+  removeLabel: string;
+  testIdOf: (part: "preview" | "name" | "open" | "note" | "remove") => string;
+  /** Not given — no ×: a disabled field. */
+  onRemove?: () => void;
+}) {
   const own = (e: MouseEvent) => e.stopPropagation();
-  const still = disabled || busy;
+  // A picture that will not draw is shown as a document, never as the browser's broken image.
+  const [broken, setBroken] = useState("");
+  const mark = /spreadsheet|excel|csv/.test(file.mimeType) ? FileSpreadsheet : FileText;
+  const link = { href: file.url || undefined, target: "_blank", rel: "noreferrer", onClick: own } as const;
+
+  const picture = (
+    <Flex boxSize={preview} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted" overflow="hidden">
+      {file.mimeType.startsWith("image/") && file.url && broken !== file.url ? (
+        <Image src={file.url} alt="" boxSize="full" objectFit="cover" onError={() => setBroken(file.url)} />
+      ) : (
+        <Icon as={mark} boxSize={icon} />
+      )}
+    </Flex>
+  );
+
+  return (
+    <Flex w="full" h="full" align="center" gap="3" px="1">
+      {file.note === undefined ? (
+        <Link {...link} flexShrink={0} aria-label={openLabel} data-testid={testIdOf("preview")}>
+          {picture}
+        </Link>
+      ) : (
+        picture
+      )}
+
+      <Stack gap="1" minW="0" flex="1" align="start">
+        <Text fontSize="sm" fontWeight="bold" lineClamp={1} wordBreak="break-all" data-testid={testIdOf("name")}>
+          {file.name}
+        </Text>
+        {file.note === undefined ? (
+          <Link {...link} fontSize="xs" color="brand.fg" data-testid={testIdOf("open")}>
+            {openLabel}
+            <Icon as={ExternalLink} boxSize="3" />
+          </Link>
+        ) : (
+          <Text fontSize="xs" color="fg.muted" data-testid={testIdOf("note")}>
+            {file.note}
+          </Text>
+        )}
+      </Stack>
+
+      {onRemove && (
+        <IconButton
+          type="button"
+          size="xs"
+          variant="ghost"
+          aria-label={removeLabel}
+          data-testid={testIdOf("remove")}
+          onClick={(e) => {
+            own(e);
+            onRemove();
+          }}
+        >
+          <Icon as={X} boxSize="4" />
+        </IconButton>
+      )}
+    </Flex>
+  );
+}
+
+// THE BOX ITSELF — the dashed edge, the pointer's and a dragged file's looks, the wait and the refusal, for one file or
+// several. What stands in it is its caller's.
+function DropBox({
+  accept,
+  maxBytes,
+  maxFiles,
+  tooLargeText,
+  wrongTypeText,
+  tooManyText,
+  onFiles,
+  busy = false,
+  disabled = false,
+  full = false,
+  pickerKey,
+  dropText,
+  h,
+  minH = "0",
+  attached,
+  error,
+  testId,
+  children,
+}: Pick<FileDropFieldProps, "accept" | "maxBytes" | "tooLargeText" | "wrongTypeText" | "busy" | "disabled" | "pickerKey" | "dropText" | "testId"> & {
+  maxFiles: number;
+  tooManyText?: string;
+  onFiles: (files: File[]) => void;
+  /** It holds all it may: no more is taken, and what it holds can still be taken off. */
+  full?: boolean;
+  h?: string;
+  minH?: string;
+  attached: boolean;
+  error?: string;
+  /** Given what a file taken off does here: it clears the refusal, and the picker forgets its files. */
+  children: (settle: () => void) => ReactNode;
+}) {
+  const still = disabled || busy || full;
   // A REFUSED FILE IS SAID ON THE FIELD (owner, 2026-12-22 — every upload from here on): too large or of the wrong kind,
   // the box turns red and says which under it, before anything is sent; the next file taken, or the × , clears it.
   const [refused, setRefused] = useState<string | null>(null);
-  const image = attached?.mimeType.startsWith("image/") ?? false;
+  const said = refused ?? (error || null);
+  // A file taken off is also FORGOTTEN by the picker, with the refused one: it drops a file it still remembers, so the
+  // same file picked again would do nothing.
+  const [forgotten, setForgotten] = useState(0);
+
+  function settle() {
+    setRefused(null);
+    setForgotten((n) => n + 1);
+  }
 
   return (
     <FileUpload.Root
-      key={pickerKey}
+      key={`${pickerKey ?? 0}-${forgotten}`}
       accept={accept}
-      maxFiles={1}
-      disabled={disabled || busy}
+      maxFiles={maxFiles}
+      disabled={still}
       w="full"
       colorPalette="brand"
       maxFileSize={maxBytes}
-      invalid={refused !== null}
-      onFileChange={(details) => {
-        const file = details.acceptedFiles[0];
-        if (file) {
-          setRefused(null);
-          onFile(file);
-          return;
-        }
-        const errors = details.rejectedFiles[0]?.errors ?? [];
-        if (errors.length > 0) setRefused(errors.includes("FILE_TOO_LARGE") ? tooLargeText : wrongTypeText);
+      invalid={said !== null}
+      // Two callbacks, never `onFileChange`: that one hands over the LAST pick's refusals beside this pick's files. The
+      // taken files come first, so of several the good ones go up and the refusal of the rest is still said.
+      onFileAccept={({ files }) => {
+        if (files.length === 0) return;
+        setRefused(null);
+        onFiles(files);
+      }}
+      onFileReject={({ files }) => {
+        const errors = files.flatMap((rejected) => rejected.errors);
+        if (errors.includes("FILE_TOO_LARGE")) setRefused(tooLargeText);
+        else if (errors.includes("FILE_INVALID_TYPE")) setRefused(wrongTypeText);
+        else if (errors.includes("TOO_MANY_FILES")) setRefused(tooManyText ?? wrongTypeText);
       }}
     >
-      <FileUpload.HiddenInput />
+      <FileUpload.HiddenInput data-testid={`${testId}-input`} />
       <FileUpload.Dropzone
         w="full"
-        minH="0"
-        h="28"
+        minH={minH}
+        h={h}
         borderWidth="1px"
-        borderColor={refused ? "border.error" : "border.emphasized"}
+        borderColor={said ? "border.error" : "border.emphasized"}
         borderRadius="l2"
         gap="1"
         position="relative"
-        cursor={disabled ? "not-allowed" : "pointer"}
+        cursor={disabled ? "not-allowed" : full ? "default" : "pointer"}
         bg={disabled ? "bg.muted" : "bg"}
         // The box ANSWERS THE POINTER (owner, 2026-12-22): under it, the ground goes a step darker and the edge takes the
         // fields' hover colour, the cloud the main tone; with a file dragged over it, the box turns the main tone, its
@@ -122,7 +416,7 @@ export function FileDropField({
         _hover={
           still
             ? undefined
-            : { bg: "bg.subtle", borderColor: refused ? "border.error" : "border.fieldHover" }
+            : { bg: "bg.subtle", borderColor: said ? "border.error" : "border.fieldHover" }
         }
         _dragging={{ bg: "brand.subtle", borderColor: "brand.solid", borderStyle: "solid" }}
         css={
@@ -133,84 +427,10 @@ export function FileDropField({
         data-testid={testId}
         data-attached={attached ? "" : undefined}
       >
-        {attached ? (
-          <Flex w="full" h="full" align="center" gap="3" px="1">
-            <Link
-              href={attached.url || undefined}
-              target="_blank"
-              rel="noreferrer"
-              onClick={own}
-              flexShrink={0}
-              aria-label={openLabel}
-              data-testid={`${testId}-preview`}
-            >
-              <Flex boxSize="20" align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted" overflow="hidden">
-                {image && attached.url ? (
-                  <Image src={attached.url} alt="" boxSize="full" objectFit="cover" />
-                ) : (
-                  <Icon as={FileText} boxSize="7" />
-                )}
-              </Flex>
-            </Link>
-
-            <Stack gap="1" minW="0" flex="1" align="start">
-              <Text fontSize="sm" fontWeight="bold" lineClamp={1} wordBreak="break-all" data-testid={`${testId}-name`}>
-                {attached.name}
-              </Text>
-              <Link
-                href={attached.url || undefined}
-                target="_blank"
-                rel="noreferrer"
-                onClick={own}
-                fontSize="xs"
-                color="brand.fg"
-                data-testid={`${testId}-open`}
-              >
-                {openLabel}
-                <Icon as={ExternalLink} boxSize="3" />
-              </Link>
-            </Stack>
-
-            {!disabled && (
-              <IconButton
-                type="button"
-                size="xs"
-                variant="ghost"
-                aria-label={removeLabel}
-                data-testid={`${testId}-remove`}
-                onClick={(e) => {
-                  own(e);
-                  setRefused(null);
-                  onRemove();
-                }}
-              >
-                <Icon as={X} boxSize="4" />
-              </IconButton>
-            )}
-          </Flex>
-        ) : (
-          <>
-            <Icon
-              as={CloudUpload}
-              boxSize="7"
-              color="fg.muted"
-              transitionProperty="color, translate"
-              transitionDuration="hover"
-              data-drop-icon=""
-            />
-            <FileUpload.DropzoneContent>
-              <Text fontSize="sm" fontWeight="bold">
-                {title}
-              </Text>
-              <Text fontSize="xs" color="fg.muted">
-                {description}
-              </Text>
-            </FileUpload.DropzoneContent>
-          </>
-        )}
+        {children(settle)}
 
         {/* A FILE DRAGGED OVER IT — empty or attached, the box says one thing: let go here. Over an attached file that
-            is the replacement, which is what a drop does. */}
+            is the replacement, which is what a drop does (of several, one more). */}
         <FileUpload.Context>
           {(api) =>
             api.dragging && !still ? (
@@ -243,10 +463,10 @@ export function FileDropField({
         )}
       </FileUpload.Dropzone>
 
-      {refused && (
+      {said && (
         <Flex align="center" gap="1.5" color="fg.error" fontSize="xs" mt="1.5" data-testid={`${testId}-refused`}>
           <Icon as={TriangleAlert} boxSize="3.5" />
-          {refused}
+          {said}
         </Flex>
       )}
     </FileUpload.Root>

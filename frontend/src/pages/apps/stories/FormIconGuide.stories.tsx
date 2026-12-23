@@ -5,8 +5,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { EXTENSION_GUIDE, appScenario, refuseAppIcons, slowAppGet } from "../../../../.storybook/appScenario";
 import { refuseUploads } from "../../../../.storybook/uploadScenario";
 import { rpcError } from "../../../api/clients";
+import { formatFileSize } from "../../../lib/fileSize";
 import { userEvent } from "../../../lib/userEventStory";
-import { formatFileSize } from "../components/fileSize";
 import { APP_LIMITS } from "../limits";
 import { APPS_META, PHONE, isBottomSheet, pageLoaded, pictureFile, popup, rowAction, tr, typeInto } from "./kit";
 

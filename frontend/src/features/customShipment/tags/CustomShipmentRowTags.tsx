@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Flex } from "@chakra-ui/react";
+import { Flex, Stack } from "@chakra-ui/react";
 
 import { RowTagsPopup } from "../../../components/chrome/RowTagsPopup";
 import { RestockTagChips } from "../../restock/RestockTagChips";
@@ -48,17 +49,19 @@ export interface RowTagsEditing {
 
 export function CustomShipmentRowTags({
   parcel,
+  identity,
   phone,
   tags,
   narrow = false,
 }: {
   parcel: RowParcel;
+  /** The parcel's identity card, over the box in the editor. */
+  identity: ReactNode;
   phone: boolean;
   tags?: RowTagsEditing;
   /** A desktop table short of room: one chip and `+N` on one line (the restock lists' narrow Tag column). */
   narrow?: boolean;
 }) {
-  const { t } = useTranslation();
   const writable = useMayTagParcel(parcel);
   const chipsId = `custom-shipment-list-tags-${parcel.id}`;
   // The chips as #193 drew them: a cell's two + `+N`; a block's three, wrapping, and no line at all when there are none.
@@ -70,23 +73,7 @@ export function CustomShipmentRowTags({
 
   if (!writable || !tags) return <>{chips}</>;
 
-  // KEPT test ids (#230): `-popover-` (now the dialog), `-close-`, `-done-` and the box's own — the tester's queued specs
-  // for #202 / #207 / #208 read them. Closing the dialog gives the focus back to the row's ⋯ (the shell's default).
-  const popup = (
-    <RowTagsPopup
-      open={tags.editing}
-      onOpenChange={tags.onEditingChange}
-      title={t("customShipment.tags.rowTitle", { id: parcel.id.toString() })}
-      phone={phone}
-      testIds={{
-        popup: `custom-shipment-list-tag-popover-${parcel.id}`,
-        close: `custom-shipment-list-tag-close-${parcel.id}`,
-        done: `custom-shipment-list-tag-done-${parcel.id}`,
-      }}
-    >
-      <RowTagsBox parcel={parcel} />
-    </RowTagsPopup>
-  );
+  const popup = <CustomShipmentTagsPopup parcel={parcel} identity={identity} phone={phone} tags={tags} />;
 
   return phone ? (
     <>
@@ -102,6 +89,46 @@ export function CustomShipmentRowTags({
       </Flex>
       {popup}
     </>
+  );
+}
+
+/**
+ * THE EDITOR ALONE — the dialog, or a phone's sheet. A phone card held for its acts mounts it BESIDE itself: a press inside
+ * the sheet must not reach the card's own hold.
+ *
+ * KEPT test ids (#230): `-popover-` (now the dialog), `-close-`, `-done-` and the box's own — the tester's queued specs
+ * for #202 / #207 / #208 read them. Closing the dialog gives the focus back to the row's ⋯ (the shell's default).
+ */
+export function CustomShipmentTagsPopup({
+  parcel,
+  identity,
+  phone,
+  tags,
+}: {
+  parcel: RowParcel;
+  identity: ReactNode;
+  phone: boolean;
+  tags: RowTagsEditing;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <RowTagsPopup
+      open={tags.editing}
+      onOpenChange={tags.onEditingChange}
+      title={t("customShipment.tags.rowTitle", { id: parcel.id.toString() })}
+      phone={phone}
+      testIds={{
+        popup: `custom-shipment-list-tag-popover-${parcel.id}`,
+        close: `custom-shipment-list-tag-close-${parcel.id}`,
+        done: `custom-shipment-list-tag-done-${parcel.id}`,
+      }}
+    >
+      <Stack gap="section">
+        {identity}
+        <RowTagsBox parcel={parcel} />
+      </Stack>
+    </RowTagsPopup>
   );
 }
 

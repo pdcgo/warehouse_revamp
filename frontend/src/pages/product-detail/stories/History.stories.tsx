@@ -13,6 +13,7 @@ import { ProductLogField } from "../../../gen/warehouse/product/v1/product_log_p
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCT_DETAIL_META, loaded } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // PRODUCT DETAIL — THE RIWAYAT PRODUK CARD (backlog #150, LIVE; the-team-code-and-product-tags-prototype-is-accepted,
 // *the history*: its own card after Produk Turunan, with a *Riwayat* nav entry). The acceptance's *product history shows
@@ -38,7 +39,7 @@ const AtGulaMerah = At(704);
  *  team's scope. */
 export const TheHistoryCard: Story = {
   name: "Riwayat card",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const card = within(await canvas.findByTestId("pd-section-history", {}, { timeout: 5000 }));
@@ -126,7 +127,7 @@ const rootRenamed = productEditLineForStory(700n, [
  *  team" badge — newest first, above the code change, which keeps its own line (and no badge: the team changed its code). */
 export const ARootEditLine: Story = {
   name: "Root edit line",
-  globals: { viewport: { value: "desktop1440" } },
+  globals: testsAt("desktop1440"),
   beforeEach: rootRenamed,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -257,7 +258,7 @@ export const TheTeamsOwnEditWritesNoLine: Story = {
 /** In Indonesian, as the mock: *Produk diubah*, *Nama:*, *oleh Ani Rahayu* and the green *oleh tim Root*. */
 export const ARootEditLineInIndonesian: Story = {
   name: "Root edit line (id)",
-  globals: { viewport: { value: "desktop1440" }, locale: "id" },
+  globals: { ...testsAt("desktop1440"), locale: "id" },
   beforeEach: rootRenamed,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

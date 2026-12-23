@@ -217,6 +217,9 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-form-on-a-phone-keeps-buat-at-the-foot](#the-restock-form-on-a-phone-keeps-buat-at-the-foot) | on a phone the supplier is a card of its own, every picker a drawer, Buat Restok and its line at the screen's foot |
 | [kirim-ulang-is-the-restock-forms-shape](#kirim-ulang-is-the-restock-forms-shape) | Kirim Ulang: the title, the restock as a badge, three parts, a line's total, its problem badge only where it had one, the summary over the note |
 | [kirim-ulang-has-one-main-supplier](#kirim-ulang-has-one-main-supplier) | one *Supplier Utama*, held to the restock's suppliers and their stores, opening on the one the lines name · ⚠ the store is not saved — asked of the backend |
+| [a-reshipping-is-treated-as-a-restock](#a-reshipping-is-treated-as-a-restock) | a supplier's reshipping lies among the warehouse's restocks and is worked as one: ticked, printed, set arrived, counted in — on both its lists |
+| [a-reshippings-number-carries-its-kind](#a-reshippings-number-carries-its-kind) | in the restock list a reshipping is *#902 ↷* on the kind's colour, its name on hover; no badge under its status |
+| [a-reshippings-page-is-its-readers-own](#a-reshippings-page-is-its-readers-own) | a reshipping's page is the restock's for the warehouse, the custom shipment's for the selling team |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -3515,6 +3518,8 @@ Tag · #501                                                   ×
 | test ids | `restock-list-tag-restock-<id>` and its `-tile`, `-title`, `-receipt-value`, `-courier`, `-status`; `restock-tags-card`; a chip's `-icon` |
 | pinned by | *Restock / List / TagEdit*: *Ubah Tag shows the restock's identity card, its tags in a card* (the resi the title, bold and a button; the courier under it, the status at its right, no #id, team or products; the tile at the left; the tags card at least 96px holding the chips, the add box after it; the popup chip taller than the row's; the lock and the icon; the note), *phone: the block's ⋯ then Edit Tags opens a sheet* (the status badge inside the sheet); *Features/Restock/RestockIdentityCard*: the resi the title, no resi, a long resi cut at 320px |
 
+🔄 *(2026-12-23)* Every tagged list's popup now leads with its record's card — [every-ubah-tag-opens-with-its-records-card](context_decision.md#every-ubah-tag-opens-with-its-records-card). The paragraph below is the record of the day.
+
 **What it narrows** (HARD RULE 11): [ubah-tag-is-in-every-tagged-lists-row-menu](context_decision.md#ubah-tag-is-in-every-tagged-lists-row-menu)
 draws each list's popup as the domain's Tag box alone. The restock lists' popup now leads with the restock's identity
 card; the other lists' popups are unchanged — the owner said this of the restock list, and a card for every domain is
@@ -5428,7 +5433,7 @@ Yang terjadi
 | --- | --- |
 | how | [`FileDropField`](../../../frontend/src/components/inputs/FileDropField.tsx), through `ReceiptDropField` (`ReceiptUpload`); one height in both states; a pointer over it darkens the ground a step, a file dragged over it turns the box the main tone |
 | refused | [a-file-is-refused-on-the-field](context_decision.md#a-file-is-refused-on-the-field) |
-| 📝 note | other upload forms take it later — the owner names which; not every upload becomes one |
+| 📝 note | other upload forms take it later — the owner names which; not every upload becomes one · 🔄 2026-12-23: which ones so far, [an-upload-the-owner-names-is-a-drop-box](context_decision.md#an-upload-the-owner-names-is-a-drop-box) |
 | pinned by | *Components/Inputs/FileDropField*; *…/Restock/Form/Helpers*, `/Edit` |
 
 ## the-restock-note-grows-as-it-is-written
@@ -5495,3 +5500,69 @@ Yang terjadi
 | the save | `supplierId` from the main supplier |
 | ⚠ open | the store is sent nowhere the server keeps; until the backend answers, the step stays |
 | pinned by | *…/Restock/Reshipping Form/Record*: `From the restock and back`; `/States` |
+
+## a-reshipping-is-treated-as-a-restock
+
+> Owner, 2026-12-23 — as understood: a supplier's reshipping is, for the people at the shelf, a restock: it is in the
+> restock list, so Tandai Tiba, Terima, the tick box and the labels work on it as they do on a restock; the older dialogs
+> it had follow.
+
+```mermaid
+flowchart LR
+  R["a restock"] --> L["Restok Masuk — one table, the tab of its step"]
+  S["a supplier's reshipping"] --> L
+  L -->|"tick, Cetak"| P["one run of labels, both on it"]
+  L -->|"Tandai Tiba"| T["ArriveBoxDialog — one dialog"]
+  L -->|"Terima"| A["the restock's accept body"]
+```
+
+| | |
+| --- | --- |
+| Tandai Tiba | `ArriveBoxDialog`, the restock's own: the two cards for COD, the box to be checked, the status it will have. The slip's photo is shown and not kept — marked `arrivePhoto` (`dropped`) |
+| the tick box | `restock-pick-in-<id>`; one still on its way has no labels, so its box is off |
+| the labels | `?ids=502,in-902` — the restocks are one read, a reshipping its own call, marked `oneByOne` (`interim`) while one is on the print |
+| on a phone | its card is the restock's (`BoxPhoneBlock`): a tap picks it, a hold opens it |
+| its restock | the line under it reads *Restok #503*, without *untuk* |
+| what it is in the data | still a custom shipment coming in, not a restock row: it has no price for the warehouse, no note, and its own number series |
+| the words | *Kiriman ulang dari supplier* reads **Dikirim Ulang**; the code's *inbound* page is `pages/reshipping-detail` |
+| 🔄 replaces | the reshipping's own dialogs and row of [the-tandai-tiba-dialog-shows-the-restock](#the-tandai-tiba-dialog-shows-the-restock)'s *not here* line |
+| pinned by | *…/Restock/List/Reshipping*, `/Print` |
+
+## a-reshippings-number-carries-its-kind
+
+> Owner, 2026-12-23 — as understood, over four passes: a *Dikirim ulang* badge under the status reads poorly; the number
+> keeps its #, the kind's icon follows it on the kind's colour, and a tooltip says *Dikirim ulang*.
+
+```
+ #506          a restock
+ [#902 ↷]      a reshipping — hover: Dikirim Ulang
+```
+
+| | |
+| --- | --- |
+| spoken | *Dikirim ulang 902*, so the icon is not the only word for it |
+| on a phone | the same pill on its card |
+| in the selling team's parcels | the kind has a column there, so it is a badge like the other two |
+| pinned by | *…/Restock/List/Reshipping*: `Incoming list — the reshipping parcels` |
+
+## a-reshippings-page-is-its-readers-own
+
+> Owner, 2026-12-23 — as understood: the page's name is reshipping, not inbound, and it follows the detail pages of the
+> list it is opened from — the warehouse's restock page, the selling team's custom shipment page.
+
+```
+ the warehouse       ←  Kiriman Ulang #902 [Tiba]                       [✓ Terima] [🖨 Cetak]
+                        (▥ JNT4455667788 ⧉)
+                        Produk · Kiriman (from, for, courier, COD) · Tag · Riwayat
+ the selling team    ←  Paket #901 [Dalam Perjalanan] [Dikirim Ulang]   [Ubah Resi] [Ubah Harga] …
+                        Barang, priced · Ongkir · Paket · Tag · Riwayat
+```
+
+| | |
+| --- | --- |
+| the warehouse | sees no price, and Ongkir COD is a fact in Kiriman |
+| the selling team | the parcel's page, its Ongkir a section ([the-parcels-page-puts-the-freight-in-a-section](custom_shipment_selling_decision.md#the-parcels-page-puts-the-freight-in-a-section)) |
+| no Catatan | a reshipping keeps no note |
+| on a phone | tabs; the acts at the foot of the goods |
+| the address | unchanged: `/inventories/custom-shipments/in/:id` |
+| pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Reshipping*; *Pages/Selling/Inventories/Custom Shipments/Detail/Reshipping*, `/Tags` |

@@ -11,6 +11,7 @@ import { OrderIncomeBreakdownSchema } from "../../gen/warehouse/selling/v1/order
 import i18n from "../../i18n/config";
 import { formatRupiah } from "../../lib/money";
 import { OrdersPage } from "./index";
+import { testsAt } from "../../../.storybook/testViewport";
 
 // THE ORDER LIST'S PRICE WHEN AN ORDER CARRIES THE MARKETPLACE'S BREAKDOWN (#498 —
 // harga-jual-is-the-subtotal-when-the-order-has-its-deductions). The Total MP · Margin cell reads the order's Harga jual,
@@ -33,7 +34,7 @@ const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, option
 const norm = (s: string) => s.replace(/\s/g, " ");
 
 const TEAM = teams[1]!; // Toko Melati (12)
-const DESKTOP = { locale: "id", viewport: { value: "desktop1440" } };
+const DESKTOP = { locale: "id", ...testsAt("desktop1440") };
 const PHONE = { locale: "id", viewport: { value: "phone390" } };
 
 const GOODS = 57_000;

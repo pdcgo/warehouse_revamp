@@ -3,6 +3,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { buttonDialogGivesTheFocusBack, escapeFromItsField, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, rowOf } from "./kit";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE WAREHOUSE'S ORDER LIST — the header's actions on a desktop: three at most (a-desktop-header-shows-three-actions).
 // The list's stories are grouped by the part of the screen they are about
@@ -64,7 +65,7 @@ export const TwoScansStayTheRestFold: Story = {
   },
 };
 
-const DESKTOP = { viewport: { value: "desktop1440" } };
+const DESKTOP = testsAt("desktop1440");
 
 /** The desktop header, loaded — its first row drawn. */
 async function header(canvasElement: HTMLElement) {
