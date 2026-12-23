@@ -778,3 +778,111 @@ test.describe("selling:owner wants to cancel an order", () => {
     await crossPage.close();
   });
 });
+
+// ── regression: an order's settlement closes whichever of its two events arrives first (#548) ───────────────────────
+//
+// ordering-is-each-services-job (docs/technical/event_architecture/context_decision.md): selling publishes Order Placed
+// and Order Cancelled on two topics with no ordering key, so a cancel can reach a consumer before the placement it
+// cancels, and every consumer's result must not depend on that order. Settlement's cancel takes its amount from the
+// LIVE sale (CancelSale, changeFromLiveSale): a cancel arriving first finds none, is ACKed as nothing to cancel
+// (settlement_v1/order_sale.go cancelSale), and the late placement then opens (openSale) a sale nothing ever closes — a
+// cancelled order left with its Estimasi live. Seen while testing (#548): order_selling_wants_to_edit_shop's seed
+// cancelled an order right after placing it and, under the e2e PC's load, three times its cancel row never came.
+// The events are pushed straight to settlement's push routes, as the broker would (the liability specs push theirs the
+// same way), for an order id selling never issued — no real delivery races the test, so the arrival order is the
+// test's own. In order first, the CONTROL (the pushes are well-formed and close the sale); then the cancel first —
+// test.fail until settlement handles it, and the run that fixes it reads "expected to fail, but passed".
+test.describe("regression: an order's settlement closes whichever of its placement and cancel arrives first (#548)", () => {
+  const SALE = 120_000;
+  const g = { team: "", shop: "" };
+
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    g.team = String(
+      (
+        await api(page, "team.v1.TeamService/TeamCreate", {
+          name: `E2E Okc Arrival ${SUFFIX}`,
+          teamCode: `OKA${SUFFIX}`,
+          type: "TEAM_TYPE_SELLING",
+          ownerUserId: ROOT_USER_ID,
+        })
+      ).team.id,
+    );
+    g.shop = String(
+      (
+        await api(page, "selling.v1.ShopService/ShopCreate", {
+          teamId: g.team,
+          name: `E2E Okc Arrival ${SUFFIX}`,
+          shopCode: `OKA${SUFFIX}`,
+          marketplace: "MARKETPLACE_SHOPEE",
+        })
+      ).shop.id,
+    );
+    await page.close();
+  });
+
+  // An order id selling never issued — this run's and the case's own (a real order's id is a small sequence number).
+  const orderIdOf = (n: number) => `9${SUFFIX}${n}`;
+
+  // One of the order's events, delivered to settlement's own push route as the broker pushes it.
+  async function deliver(page: Page, kind: "placed" | "cancelled", orderId: string) {
+    const order = { teamId: g.team, orderId, shopId: g.shop, actorId: ROOT_USER_ID, idempotencyKey: `e2e-oka-${orderId}` };
+    const event = {
+      eventId: `order-${kind}:${orderId}`,
+      occurredAt: new Date().toISOString(),
+      aggregateId: `order:${orderId}`,
+      ...(kind === "placed" ? { orderPlaced: { ...order, platformTotal: SALE } } : { orderCancelled: order }),
+    };
+    const subscription = `settlement-order-${kind}`;
+    const res = await page.request.post(`${API_URL}/event/${subscription}/push`, {
+      data: {
+        message: {
+          data: Buffer.from(JSON.stringify(event)).toString("base64"),
+          attributes: { event_type: `warehouse.events.v1.Order${kind === "placed" ? "Placed" : "Cancelled"}` },
+          messageId: `${event.eventId}-${Date.now()}`,
+        },
+        subscription: `projects/warehouse-e2e/subscriptions/${subscription}`,
+      },
+    });
+    expect(res.status(), `${subscription} for order ${orderId}: ${await res.text()}`).toBe(200);
+  }
+
+  // The order's settlement account as the server holds it: its live sale, and its sale and cancel rows.
+  async function accountOf(page: Page, orderId: string) {
+    const d = await api(page, "settlement.v1.SettlementService/OrderSettlementDetail", { teamId: g.team, orderId });
+    const rows = (d.entries ?? []) as { settlementType?: string }[];
+    const n = (type: string) => rows.filter((e) => e.settlementType === `SETTLEMENT_TYPE_${type}`).length;
+
+    return {
+      live: Number(d.settlement?.initialTotal ?? 0),
+      read: `live sale ${Math.abs(Number(d.settlement?.initialTotal ?? 0))} · sale rows ${n("INITIAL_TOTAL")} · cancel rows ${n("INITIAL_TOTAL_CANCEL")}`,
+    };
+  }
+
+  test("placed, then cancelled — the sale is closed (the control)", async ({ page }) => {
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const orderId = orderIdOf(1);
+
+    await deliver(page, "placed", orderId);
+    expect((await accountOf(page, orderId)).read, "the placement opened the sale").toBe(`live sale ${SALE} · sale rows 1 · cancel rows 0`);
+    await deliver(page, "cancelled", orderId);
+    expect((await accountOf(page, orderId)).read).toBe("live sale 0 · sale rows 1 · cancel rows 1");
+  });
+
+  test("cancelled, then placed — the sale is closed all the same", async ({ page }) => {
+    test.fail(
+      true,
+      "app bug, seen while testing (#548): a cancel delivered before its placement is ACKed as nothing to cancel " +
+        "(settlement_v1/order_sale.go cancelSale → ErrNothingToCancel) and the late placement opens a sale nothing closes — " +
+        "against ordering-is-each-services-job (docs/technical/event_architecture/context_decision.md)",
+    );
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const orderId = orderIdOf(2);
+
+    await deliver(page, "cancelled", orderId);
+    await deliver(page, "placed", orderId);
+    const account = await accountOf(page, orderId);
+    expect(account.live, `the cancelled order's sale is not left live — ${account.read}`).toBe(0);
+  });
+});

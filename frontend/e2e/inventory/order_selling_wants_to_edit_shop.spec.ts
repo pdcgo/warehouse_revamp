@@ -47,9 +47,9 @@ import { openShops } from "../shared/pickers";
 // selling:cs (the picker regression's person), four shops — A and B (Shopee; root their primary CS, the CS granted on B
 // only), T (Tokopedia) and D (Shopee, nobody granted) — a warehouse it returns to, 10 units of one product on a rack
 // there, and orders of 1 unit placed on A: the owner's walked to COMPLETED (warehouse PROCESSED → PACKED → SHIPPING,
-// then the seller SHIPPED → COMPLETED), plus one pending, one packed, one shipped and one cancelled (its cancel seen on
-// its settlement before any test) for the regression, and one more pending one ("late") that #217's test cancels and
-// fixes itself. Seeded in beforeAll so a worker restarted after a failure seeds its own.
+// then the seller SHIPPED → COMPLETED), plus one pending, one packed, one shipped and one cancelled (its sale seen open,
+// then its cancel seen, on its settlement before any test) for the regression, and one more pending one ("late") that
+// #217's test cancels and fixes itself. Seeded in beforeAll so a worker restarted after a failure seeds its own.
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-editshop-pass-1";
@@ -399,20 +399,37 @@ async function seed(browser: Browser) {
     ground.orders[key] = id;
   }
 
-  // The cancelled one: cancelled in A, and its cancel seen on its settlement (the sale's opposite row) before any fix.
-  // A cancel delivered AFTER a fix lands on the moved account since #217 (built — the late test below races it); the
-  // wait stays so the cancelled test meets its cancel settled under A and its Analytic count deterministic.
+  // The cancelled one: its sale seen open on its settlement under A, then cancelled in A, and its cancel seen (the
+  // sale's opposite row) before any fix. A cancel delivered AFTER a fix lands on the moved account since #217 (built —
+  // the late test below races it); the wait stays so the cancelled test meets its cancel settled under A and its
+  // Analytic count deterministic.
+  // ⚠ THE CANCEL WAITS FOR ITS PLACEMENT (#548). Order Placed and Order Cancelled reach settlement on two topics with no
+  // order between them (ordering-is-each-services-job), and settlement takes a cancel's amount from the LIVE sale: a
+  // cancel delivered before its placement finds none, is ACKed as nothing to cancel, and the late placement then opens a
+  // sale nothing closes — this seed's red under load, three times (12-19 twice, 12-23), its cancel row never coming.
+  // That is the app's to fix (order_selling_wants_to_cancel's arrival-order regression pins it); here the cancel waits
+  // for the sale, as order_selling_wants_to_cancel's ground and the create-deductions settlement spec do. Each poll
+  // reads the account whole, so a red names what it found (no account, no sale, or the sale without its cancel).
+  const saleOf = async (orderId: string) => {
+    const d = (await call(page, "settlement.v1.SettlementService/OrderSettlementDetail", { teamId: ground.team, orderId })).body ?? {};
+    const rows = (d.entries ?? []) as { settlementType?: string }[];
+    const n = (type: string) => rows.filter((e) => e.settlementType === `SETTLEMENT_TYPE_${type}`).length;
+
+    return `shop ${d.settlement?.shopId ?? "none"} · sale ${n("INITIAL_TOTAL")} · cancel ${n("INITIAL_TOTAL_CANCEL")}`;
+  };
+  await expect
+    .poll(() => saleOf(ground.orders.cancelled), {
+      timeout: 60_000,
+      message: `the sale of order ${ground.orders.cancelled} opened on its settlement, before its cancel`,
+    })
+    .toBe(`shop ${ground.shops.A} · sale 1 · cancel 0`);
   await ok(page, "selling.v1.OrderService/OrderCancel", { teamId: ground.team, orderId: ground.orders.cancelled });
   await expect
-    .poll(
-      async () =>
-        (
-          ((await call(page, "settlement.v1.SettlementService/OrderSettlementDetail", { teamId: ground.team, orderId: ground.orders.cancelled }))
-            .body?.entries ?? []) as { settlementType?: string }[]
-        ).some((e) => e.settlementType === "SETTLEMENT_TYPE_INITIAL_TOTAL_CANCEL"),
-      { timeout: 60_000, message: `the cancel on order ${ground.orders.cancelled}'s settlement` },
-    )
-    .toBe(true);
+    .poll(() => saleOf(ground.orders.cancelled), {
+      timeout: 60_000,
+      message: `the cancel on order ${ground.orders.cancelled}'s settlement`,
+    })
+    .toBe(`shop ${ground.shops.A} · sale 1 · cancel 1`);
 
   // The sale opened on the completed order's settlement account (order placed → settlement), under A — the account the
   // fix moves. Waited for here, so the fix meets an account as an order of the day would.
