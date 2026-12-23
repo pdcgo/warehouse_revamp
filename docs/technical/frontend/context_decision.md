@@ -4933,7 +4933,7 @@ flowchart LR
 | a confirm | `ConfirmDialog sheetOnPhone` — already Tandai Tiba's and Koreksi Jumlah Terima's |
 | a form | Chakra's `Drawer` with `placement="bottom"`, the same body as the desktop's dialog — one body, two frames, never two forms |
 | a field's focus | not given on opening: the phone's keyboard would cover the sheet |
-| applied | the confirm of Terima on the three accept pages · 2026-12-23: the custom shipments' acts (Ubah Ongkir, Batalkan, Serahkan), a reshipping's, Ubah Resi Pesanan |
+| applied | the confirm of Terima on the three accept pages · 2026-12-23: the selling team's custom shipment acts (Ubah Ongkir, Batalkan) and a reshipping's · not yet: Serahkan, and Ubah Resi Pesanan, which the owner leaves a dialog for now |
 | pinned by | *…/Custom Shipments/Accept*: `Mobile`; *…/Custom Shipments/Detail/GoodsMissing*: `Mobile · the dialog` |
 | with | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) — the shell's own panels; this is the same answer for a page's dialogs |
 
