@@ -40,17 +40,15 @@ import { addMetric, asRoot, rupiah, signInAs, today } from "../shared/metric_gro
 // (`?g=daily&r=7d&product=<id>`), Add Metric › Inventory › Restock, Done. The thens read today's row. The figures are
 // written in the accept's own transaction, but a read is still re-loaded until it lands.
 //
-// Given 21 (e2e, selling:owner · restock of 10 Product 1 created today · restock of 5 Product 1 made yesterday, cancelled
-// today → created count 10 · created transaction 1 · cancel count 5 · cancel transaction 1) has NO then step here: a run
-// cannot make a restock YESTERDAY. A restock's created lands on its stock transaction's Jakarta day
-// (inventory_ledgers.TxNow — time.Now() in a server; only Go's WithNow moves it) and no RPC back-dates it, so every
-// restock a run raises is created today. Its case on a past day is Go's: inventory_metric_acceptance_test.go ›
-// TestInventoryMetricAcceptance_16_ACancelOnItsOwnDay (Monday's created count still 10 after the cancel). What a run CAN
-// make stands here as `regression:` steps, in a team of its own (Selling 21) — the same two restocks, both created today,
-// the 5 cancelled today: today's row reads created count 15 (the cancel never takes its 5 back from created), created
-// transaction 2, cancel count 5, cancel transaction 1 — the four test ids #521 names for given 21
-// (`analytic-cell-<day>-ordered_count|created_transaction_count|cancel_count|cancel_transaction_count`). Rewording
-// given 21 to this ground is the owner's pick (the tester's report for #521).
+// Given 21 (e2e), as selling:owner: restock of 10 Product 1 created today · restock of 5 Product 1 created today,
+//   cancelled today → created count 15 · created transaction 2 · cancel count 5 · cancel transaction 1.
+// Reworded on the owner's A (2026-12-23, the tester's #521 report) from a restock of 5 made YESTERDAY: a run cannot make
+// one — a restock's created lands on its stock transaction's Jakarta day (inventory_ledgers.TxNow — time.Now() in a
+// server; only Go's WithNow moves it) and no RPC back-dates it. The yesterday case stays Go's:
+// inventory_metric_acceptance_test.go › TestInventoryMetricAcceptance_16_ACancelOnItsOwnDay (Monday's created count
+// still 10 after the cancel). Given 21 runs in a team of its own (Selling 21) and reads today's row through the test ids
+// #521 names (`analytic-cell-<day>-ordered_count|created_transaction_count|cancel_count|cancel_transaction_count`); the
+// amounts (created Rp 150.000, cancel Rp 50.000) stay a `regression:` step beside the thens.
 //
 // Business rule for given 21 (rpc_provide_decision.md the-restock-metric-is-the-owners-fourteen-fields): created on the
 // day it is raised, never lowered by a cancel; cancel count, amount and transaction on the cancel's day.
@@ -72,6 +70,13 @@ const G1 = {
   accepted: "then: accepted 8 with its value",
   broken: "then: broken 1",
   missing: "then: missing 1",
+};
+const G21 = {
+  case: "group: daily · add type: restock · restock of 10 Product 1 created today · restock of 5 Product 1 created today, cancelled today",
+  createdCount: "then: created count 15",
+  createdTransaction: "then: created transaction 2",
+  cancelCount: "then: cancel count 5",
+  cancelTransaction: "then: cancel transaction 1",
 };
 
 const username = (key: string) => `e2eim${key}${SUFFIX}`;
@@ -259,29 +264,34 @@ test.describe(`${OWNER.given} wants to see statistics (${G1.case})`, () => {
   });
 });
 
-// ── 21 · on a today ground — two restocks created today, the 5 cancelled today (a run cannot make yesterday) ─────────
+// ── 21 · two restocks of Product 1 created today, the 5 cancelled today — the seller's owner ────────────────────────
 
-test.describe(`${OWNER21.given} wants to see statistics — regression: two restocks of Product 1 created today, the 5 cancelled today`, () => {
+test.describe(`${OWNER21.given} wants to see statistics (${G21.case})`, () => {
   test(`${OWNER21.given} add analytic metric`, async ({ page }) => {
     await signInAs(page, username(OWNER21.key), PASSWORD, ground21.team);
     await when(page, username(OWNER21.key), ground21.product.id);
     await lands(page, day("cancel_count"), "5");
 
-    await test.step("regression: created count 15 — the cancel never takes its 5 back from created", async () => {
+    // the cancel never takes its 5 back from created — today's row and the headline both read 15
+    await test.step(G21.createdCount, async () => {
       await expect.soft(page.getByTestId(day("ordered_count"))).toHaveText("15");
-      await expect.soft(page.getByTestId(day("ordered_value"))).toHaveText(rupiah(15 * PER_UNIT));
       await expect.soft(page.getByTestId("analytic-headline-ordered_count-value")).toHaveText("15");
     });
-    await test.step("regression: created transaction 2 — one for each restock raised today", async () => {
+    // one for each restock raised today
+    await test.step(G21.createdTransaction, async () => {
       await expect.soft(page.getByTestId(day("created_transaction_count"))).toHaveText("2");
     });
-    await test.step("regression: cancel count 5 with its amount, on the cancel's day", async () => {
+    // on the cancel's day — today's row and the headline
+    await test.step(G21.cancelCount, async () => {
       await expect.soft(page.getByTestId(day("cancel_count"))).toHaveText("5");
-      await expect.soft(page.getByTestId(day("cancel_value"))).toHaveText(rupiah(5 * PER_UNIT));
       await expect.soft(page.getByTestId("analytic-headline-cancel_count-value")).toHaveText("5");
     });
-    await test.step("regression: cancel transaction 1", async () => {
+    await test.step(G21.cancelTransaction, async () => {
       await expect.soft(page.getByTestId(day("cancel_transaction_count"))).toHaveText("1");
+    });
+    await test.step("regression: created amount Rp 150.000 and cancel amount Rp 50.000 — the units at the restock's price", async () => {
+      await expect.soft(page.getByTestId(day("ordered_value"))).toHaveText(rupiah(15 * PER_UNIT));
+      await expect.soft(page.getByTestId(day("cancel_value"))).toHaveText(rupiah(5 * PER_UNIT));
     });
   });
 });

@@ -135,7 +135,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `OrderAnalyticService/MetricData`](analytic/order_metric.md) (16 thens: ✅ 16)
 - `selling:all` wants to see statistics · [add analytic metric](analytic/settlement_metric.md) (3 thens: ✅ 3)
 - `selling:all` wants to see statistics · [call API `SettlementAnalyticService/MetricData`](analytic/settlement_metric.md) (1 then: ✅ 1)
-- `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/inventory_metric.md) (18 thens: ✅ 6, ⬜ 12)
+- `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/inventory_metric.md) (18 thens: ✅ 10, ⬜ 8)
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `InventoryAnalyticService/MetricData`](analytic/inventory_metric.md) (42 thens: ✅ 21, ⬜ 21)
 - `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/expense_metric.md) (19 thens: ✅ 19)
 - `selling:all` · `warehouse:all` wants to see statistics · [call API `ExpenseAnalyticService/MetricData`](analytic/expense_metric.md) (20 thens: ✅ 20)
