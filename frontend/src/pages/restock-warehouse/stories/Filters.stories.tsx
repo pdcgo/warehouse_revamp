@@ -4,6 +4,7 @@ import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { LocationProbe, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { TAG } from "../../../../.storybook/restockTagKit";
 import { customShipmentClient, restockClient, userClient } from "../../../api/clients";
+import { marksIn, searchMarks } from "../../../components/chrome/searchMarkStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { RestockWarehousePage } from "../index";
@@ -373,5 +374,41 @@ export const ATypedWordIsOneRead: Story = {
       word: "toko",
       reads: [[restockClient, "restockRequestList"], [customShipmentClient, "customShipmentList"]],
     });
+  },
+};
+
+const AtAllDates = routedPage(
+  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe /></> }],
+  "/inventories/restock?range=all",
+);
+
+// THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the resi and the order id, in the product's name; the
+// restock's own number only when it is the whole term, as the server matches it.
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  render: () => <AtAllDates />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const search = "restock-inbound-search";
+
+    await searchMarks(canvasElement, { search, term: "jne0123", row: "restock-row-501", marks: ["JNE0123"] });
+    await searchMarks(canvasElement, { search, term: "501", row: "restock-row-501", marks: ["#501"] });
+    await searchMarks(canvasElement, { search, term: "arabika", row: "restock-row-501", marks: ["Arabika"] });
+  },
+};
+
+// …AND ON A PHONE, where the card counts its products and names none: the one the search found is said on a line of its own.
+export const APhoneNamesTheProductItFound: Story = {
+  name: "The search marks what it found (phone)",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <AtAllDates />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("restock-found-product-501")).toBeNull();
+
+    await searchMarks(canvasElement, { search: "restock-inbound-search", term: "arabika", row: "restock-row-501", marks: ["Arabika"] });
+    const found = canvas.getByTestId("restock-found-product-501");
+    await expect(found).toHaveTextContent("Kopi Arabika 250g");
+    await expect(marksIn(found)).toEqual(["Arabika"]);
   },
 };

@@ -3,10 +3,10 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { userEvent } from "../../../lib/userEventStory";
-import { ACCEPT_META, CABANG, KAOS, loaded, MELATI } from "./kit";
+import { ACCEPT_META, CABANG, loaded, MELATI } from "./kit";
 
 // ACCEPT RETURN — not this warehouse's to accept (only-the-return-warehouse-accepts-a-return): where the parcel goes,
-// the way on to the order, and a team with no return warehouse. No Accept, no lines.
+// the way on to the return, and a team with no return warehouse. No Accept, no lines.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -31,19 +31,21 @@ export const TheWrongWarehouseIsRefused: Story = {
       expect(canvas.getByTestId("return-accept-refused-title")).toHaveTextContent("This return goes to Gudang Cabang"),
     );
     await expect(canvas.getByTestId("return-accept-refused")).toHaveTextContent("Only Toko Melati's return warehouse");
-    await expect(canvas.queryByTestId("return-accept-submit")).toBeNull();
-    await expect(canvas.queryByTestId(`return-accept-line-${KAOS}`)).toBeNull();
+    await expect(canvas.queryByTestId("accept-submit")).toBeNull();
+    await expect(canvas.queryByTestId("accept-lines")).toBeNull();
   },
 };
 
-/** …and its way on is the order itself — never an Accept. */
-export const TheRefusalOpensTheOrder: Story = {
-  name: "Opens the order",
+/** …and its way on is the return itself — never an Accept. */
+export const TheRefusalOpensTheReturn: Story = {
+  name: "Opens the return",
   beforeEach: withReturnWarehouse(MELATI.id, CABANG.id),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await userEvent.click(await canvas.findByTestId("return-accept-open-order"));
-    await waitFor(() => expect(within(canvasElement).getByTestId("at-order-page")).toBeInTheDocument());
+    const open = await canvas.findByTestId("return-accept-open-order");
+    await expect(open).toHaveTextContent("Open Return");
+    await userEvent.click(open);
+    await waitFor(() => expect(within(canvasElement).getByTestId("at-return-page")).toBeInTheDocument());
   },
 };
 
@@ -56,6 +58,6 @@ export const ATeamWithNoReturnWarehouse: Story = {
     await waitFor(() =>
       expect(canvas.getByTestId("return-accept-refused-title")).toHaveTextContent("Toko Melati has no return warehouse"),
     );
-    await expect(canvas.queryByTestId("return-accept-submit")).toBeNull();
+    await expect(canvas.queryByTestId("accept-submit")).toBeNull();
   },
 };

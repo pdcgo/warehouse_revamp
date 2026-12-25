@@ -22,6 +22,8 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
 | [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
 | [the-transfers-note-is-its-own-section](#the-transfers-note-is-its-own-section) | the team's note leaves Kiriman for a section of its own; on a phone it is an alert over the products |
+| [the-selling-transfer-list-reads-as-the-restock-list](#the-selling-transfer-list-reads-as-the-restock-list) | the selling team's transfer list takes the restock list's shape — 🔄 2026-12-24: its columns are [the-transfer-lists-columns](#the-transfer-lists-columns) |
+| [the-transfer-lists-columns](#the-transfer-lists-columns) | both transfer lists: the route (or the owner and the other warehouse), then the parcel, then the goods, each its own column; a warehouse its name over its code, no icon |
 
 ---
 
@@ -339,6 +341,9 @@ Its list `/inventories/transfers`, a transfer's page and the new transfer (`page
 | the form's fields | an example in each ([every-form-field-shows-an-example](context_decision.md#every-form-field-shows-an-example)) — the act dialogs had none |
 | pinned by | *Pages/Selling/Inventories/Transfers/List*: `Default`, `Mobile`, `/Rows`, `/Phone`; *Features/WarehouseTransfer/SellingTransferActions* |
 
+🔄 **2026-12-24** — on a desktop the route has no icon, each end its name over its code, and the parcel, the goods, the value
+and the freight are columns of their own: [the-transfer-lists-columns](#the-transfer-lists-columns). The phone's card stands.
+
 ## the-transfer-statistics-count-this-page
 
 > Owner, 2026-12-22 — as understood: statistics as the restock list's, shut until asked; with no read for them yet, a
@@ -410,3 +415,27 @@ Its list `/inventories/transfers`, a transfer's page and the new transfer (`page
 | the badge | none ([own-pickers-carry-no-team-badge](context_decision.md#own-pickers-carry-no-team-badge)) |
 | empty | *Kamu belum punya stok di gudang ini* — the team's stock is what is missing, not the warehouse's |
 | pinned by | *Components/Products/OwnStockedProductPicker*: `A table of this warehouse's figures`, `No stock of mine here` |
+
+## the-transfer-lists-columns
+
+> Owner, 2026-12-24 — as understood: the transfer lists in the restock list's order — the parcel after the route, the
+> warehouses without an icon and with their code; more room between the two warehouses on a desktop.
+
+```
+ selling    #    Asal → Tujuan                    Pengiriman    Produk          Nilai  Ongkir  Status  Dibuat  Diterima  Aksi
+            603  Gudang Pusat   →   Gudang Cabang [JNE]         2 produk · 5
+                 [WH-01]            [WH-02]       JNE7788… ⧉    SKU-… +1
+
+ warehouse  ☐ #  Pemilik      Ke gudang / Dari gudang  Pengiriman  Produk  Status  Dibuat     Dikirim / Tiba  Aksi
+                 Toko Melati  Gudang Cabang                                       24 Des 09:12
+                 [SL-01]      [WH-02]                                             oleh Ani
+```
+
+| | |
+| --- | --- |
+| a warehouse, the owner | [a-lists-team-is-its-name-over-its-code](context_decision.md#a-lists-team-is-its-name-over-its-code) |
+| the warehouse's other end | *Ke gudang* on Keluar, *Dari gudang* on Masuk — its own end is this warehouse and is not said |
+| its last date | *Dikirim* on Keluar, *Tiba* on Masuk |
+| the family | [the-restock-lists-columns](restock_decision.md#the-restock-lists-columns) |
+| a phone | unchanged |
+| pinned by | *Pages/Selling/Inventories/Transfers/List/Rows*, *Pages/Warehouse/Inventories/Transfers/List/Rows* |

@@ -3,14 +3,11 @@ import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
-  CloseButton,
-  Dialog,
   Flex,
   HStack,
   Icon,
   IconButton,
   Input,
-  Portal,
   Spinner,
   Stack,
   Text,
@@ -22,6 +19,7 @@ import { useIsMobile } from "../../layouts/shell";
 import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatusBadge, orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
+import { DialogSheet } from "../../components/chrome/DialogSheet";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ScanHint } from "../picking/ScanHint";
 import { useScannerEvents } from "../picking/useScannerEvents";
@@ -78,8 +76,6 @@ export function ReceiveReturnDialog({
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
-  // FULL SCREEN ONLY ON A PHONE — by the JS breakpoint, never a responsive `size`: Chakra merges a responsive variant, so
-  // `{ base: "full", md: "lg" }` kept full's min-height on desktop and stretched the dialog to the window's height.
   const isMobile = useIsMobile();
 
   const [value, setValue] = useState("");
@@ -125,99 +121,87 @@ export function ReceiveReturnDialog({
 
   return (
     <>
-      <Dialog.Root
+      {/* A drawer from the bottom on a phone, always as tall — a found order never moves it. */}
+      <DialogSheet
+        sheet={isMobile}
         open={open}
-        onOpenChange={(e) => onOpenChange(e.open)}
-        placement="center"
-        size={isMobile ? "full" : "lg"}
+        onOpenChange={onOpenChange}
+        size="lg"
+        sheetHeight="88dvh"
+        title={t("picking.receive.title")}
         initialFocusEl={() => inputRef.current}
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content data-testid="receive-return-dialog">
-              <Dialog.Header>
-                <Dialog.Title>{t("picking.receive.title")}</Dialog.Title>
-              </Dialog.Header>
+        contentTestId="receive-return-dialog"
+        body={
+          <Stack gap="section">
+            <Text fontSize="sm" color="fg.muted">
+              {t("picking.receive.intro")}
+            </Text>
 
-              <Dialog.Body>
-                <Stack gap="section">
-                  <Text fontSize="sm" color="fg.muted">
-                    {t("picking.receive.intro")}
+            <HStack gap="2">
+              <Input
+                ref={inputRef}
+                value={value}
+                placeholder={t("picking.receive.placeholder")}
+                aria-label={t("picking.receive.placeholder")}
+                fontFamily="mono"
+                data-testid="receive-return-input"
+                onChange={(e) => setValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  search();
+                }}
+              />
+              <IconButton
+                variant="outline"
+                aria-label={t("picking.receive.search")}
+                title={t("picking.receive.search")}
+                loading={searching}
+                data-testid="receive-return-search"
+                onClick={() => search()}
+              >
+                <Icon as={Search} boxSize="4" />
+              </IconButton>
+            </HStack>
+
+            {error && (
+              <Text color="fg.error" fontSize="sm" data-testid="receive-return-error">
+                {error}
+              </Text>
+            )}
+
+            {term === "" && <BeforeTheFirstScan />}
+
+            {term !== "" && !error && (
+              <RefreshOverlay busy={searching && found.length > 0}>
+                <Stack gap="card" data-testid="receive-return-results">
+                  <Text fontSize="xs" color="fg.muted">
+                    {t("picking.receive.resultsFor", { term })}
                   </Text>
 
-                  <HStack gap="2">
-                    <Input
-                      ref={inputRef}
-                      value={value}
-                      placeholder={t("picking.receive.placeholder")}
-                      aria-label={t("picking.receive.placeholder")}
-                      fontFamily="mono"
-                      data-testid="receive-return-input"
-                      onChange={(e) => setValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key !== "Enter") return;
-                        e.preventDefault();
-                        search();
-                      }}
-                    />
-                    <IconButton
-                      variant="outline"
-                      aria-label={t("picking.receive.search")}
-                      title={t("picking.receive.search")}
-                      loading={searching}
-                      data-testid="receive-return-search"
-                      onClick={() => search()}
-                    >
-                      <Icon as={Search} boxSize="4" />
-                    </IconButton>
-                  </HStack>
-
-                  {error && (
-                    <Text color="fg.error" fontSize="sm" data-testid="receive-return-error">
-                      {error}
-                    </Text>
-                  )}
-
-                  {term === "" && <BeforeTheFirstScan />}
-
-                  {term !== "" && !error && (
-                    <RefreshOverlay busy={searching && found.length > 0}>
-                      <Stack gap="card" data-testid="receive-return-results">
-                        <Text fontSize="xs" color="fg.muted">
-                          {t("picking.receive.resultsFor", { term })}
-                        </Text>
-
-                        {query.isPending ? (
-                          <Spinner colorPalette="brand" />
-                        ) : found.length === 0 ? (
-                          <NotFound term={term} />
-                        ) : (
-                          found.map((order) => (
-                            <FoundOrder
-                              key={order.id.toString()}
-                              order={order}
-                              warehouseId={warehouseId}
-                              shopName={shops?.get(order.shopId.toString())?.name ?? ""}
-                              forcing={force.busy}
-                              onAccept={() => openReturnAccept(order.id)}
-                              onForce={() => force.ask({ id: order.id, status: order.status })}
-                            />
-                          ))
-                        )}
-                      </Stack>
-                    </RefreshOverlay>
+                  {query.isPending ? (
+                    <Spinner colorPalette="brand" />
+                  ) : found.length === 0 ? (
+                    <NotFound term={term} />
+                  ) : (
+                    found.map((order) => (
+                      <FoundOrder
+                        key={order.id.toString()}
+                        order={order}
+                        warehouseId={warehouseId}
+                        shopName={shops?.get(order.shopId.toString())?.name ?? ""}
+                        forcing={force.busy}
+                        onAccept={() => openReturnAccept(order.id)}
+                        onForce={() => force.ask(order)}
+                      />
+                    ))
                   )}
                 </Stack>
-              </Dialog.Body>
-
-              <Dialog.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Dialog.CloseTrigger>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+              </RefreshOverlay>
+            )}
+          </Stack>
+        }
+      />
 
       {force.dialog}
     </>

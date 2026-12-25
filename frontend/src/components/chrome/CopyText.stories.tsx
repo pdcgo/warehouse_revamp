@@ -101,3 +101,22 @@ export const AShortValueUnderACapHasNoTooltip: Story = {
     await expect(within(document.body).queryByTestId("copy-whole")).toBeNull();
   },
 };
+
+/** THE SEARCHED PIECE IS MARKED (a-search-marks-what-it-found) — yellow on what the search matched, in place: the marked value
+ *  stays one word, and its copy is still the whole value. */
+export const TheSearchedPieceIsMarked: Story = {
+  name: "The searched piece is marked",
+  args: { value: "JNE0123456789", mono: true, highlight: "jne01" },
+  play: async ({ canvasElement }) => {
+    const copy = within(canvasElement).getByTestId("copy");
+    const marked = copy.querySelector("mark")!;
+
+    await expect(marked).toHaveTextContent(/^JNE01$/);
+    await expect(copy).toHaveAccessibleName("Copy: JNE0123456789");
+    // No gap between the marked piece and the rest of its word.
+    const word = marked.parentElement!;
+    const rest = document.createRange();
+    rest.selectNodeContents(word.lastChild!);
+    await expect(rest.getBoundingClientRect().left - marked.getBoundingClientRect().right).toBeLessThan(2);
+  },
+};

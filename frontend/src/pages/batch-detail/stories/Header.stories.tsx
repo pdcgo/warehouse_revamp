@@ -18,14 +18,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE HEADING STICKS ONCE IT HAS SCROLLED AWAY (the-title-row-is-the-sticky-bar) — hidden while it is on screen; after a
-// jump down the page, the number in small with the product under it, back, and Koreksi as its icon.
+// jump down the page, the number in small with the product under it, back, and Sesuaikan as its icon. On a short screen, so
+// the page is long enough to scroll the heading — the product's card is part of it — away.
 export const TheTitleSticks: Story = {
   name: "Title sticks",
+  parameters: {
+    viewport: {
+      options: { desktop1200shorter: { name: "Desktop 1200×480", styles: { width: "1200px", height: "480px" }, type: "desktop" } },
+    },
+  },
+  globals: { viewport: { value: "desktop1200shorter" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const bar = canvas.getByTestId("batch-detail-name-bar");
 
     await expect(bar).not.toHaveAttribute("data-shown");
+    await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2), { timeout: 4000 });
     await userEvent.click(canvas.getByTestId("section-nav-history"));
     await waitFor(() => expect(bar).toHaveAttribute("data-shown"));
     await expect(bar).toHaveTextContent("Batch #5031");
@@ -46,7 +54,9 @@ export const TheProductIsOneCard: Story = {
     await expect(card).toHaveTextContent("Beras Pandan Wangi 5kg");
     await expect(within(card).getByTestId("product-list-item-sku-74")).toHaveTextContent("SKU-BERAS-5K");
     await waitFor(() => expect(within(card).getByTestId("batch-detail-owner")).toHaveTextContent("Toko Melati"));
-    await expect(within(card).getByTestId("batch-detail-owner")).toHaveTextContent("Owner");
+    // Under the name, the team's code — nothing says *Owner*: a warehouse's batch is always a selling team's.
+    await expect(within(card).getByTestId("batch-detail-owner-code")).toHaveTextContent("SL-01");
+    await expect(card).not.toHaveTextContent("Owner");
     // As wide as the figures' strip — a card the row's width, not a line floating under the title.
     const strip = canvas.getByTestId("batch-detail-lifecycle");
     await expect(Math.round(card.getBoundingClientRect().width)).toBe(Math.round(strip.getBoundingClientRect().width));

@@ -155,25 +155,28 @@ export const ACorrectedCountCountsOnTheRowsMissing: Story = {
   },
 };
 
-// THE ROW SAYS WHO OPENED IT (the-transfer-lists-read-as-blocks-on-a-phone, as the restock inbound row does —
-// the-inbound-row-says-who-and-when): the owning team, then the person small under its name. One context, two lines —
-// never three.
+// THE ROW SAYS WHO OPENED IT, UNDER WHEN (the-inbound-row-says-who-and-when) — the owning team is its name over its code
+// (a-lists-team-is-its-name-over-its-code), the person small under the date they opened it. Two lines each, never three.
 export const TheRowSaysWhoOpenedIt: Story = {
   name: "The row says who opened it",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const cell = canvas.getByTestId("transfer-owner-601");
-    const created = await within(cell).findByTestId("transfer-created-by-601");
+    const owner = canvas.getByTestId("transfer-owner-601");
+    await waitFor(() => expect(owner).toHaveTextContent("Toko Melati"));
+    const name = within(owner).getByText("Toko Melati");
+    const code = within(owner).getByTestId("transfer-owner-code-601");
+    await expect(code.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom - 1);
+    await expect(owner.querySelector("button, svg")).toBeNull();
+    await expect(within(owner).queryByTestId("transfer-created-by-601")).toBeNull();
 
-    await waitFor(() => expect(cell).toHaveTextContent("Toko Melati"));
+    const cell = canvas.getByTestId("transfer-when-601").closest("td")!;
+    const created = within(cell).getByTestId("transfer-created-by-601");
     await waitFor(() => expect(created).toHaveTextContent(/^by Ani Rahayu$/));
     await expect(within(cell).queryByTestId("root-team-badge")).toBeNull();
-    // Under the team's name, not beside it.
-    const name = within(cell).getByText("Toko Melati");
-    await expect(created.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom - 1);
-    const textLeft = created.getBoundingClientRect().left + parseFloat(getComputedStyle(created).paddingLeft);
-    await expect(Math.abs(textLeft - name.getBoundingClientRect().left)).toBeLessThan(2);
-    // Two lines, not three: the team's line and the person's.
+    const when = canvas.getByTestId("transfer-when-601").firstElementChild!;
+    await expect(created.getBoundingClientRect().top).toBeGreaterThanOrEqual(when.getBoundingClientRect().bottom - 1);
+    await expect(Math.abs(created.getBoundingClientRect().left - when.getBoundingClientRect().left)).toBeLessThan(2);
+    // Two lines, not three: when, and the person.
     const lineHeight = parseFloat(getComputedStyle(created).lineHeight) || 16;
     await expect(cell.getBoundingClientRect().height).toBeLessThan(lineHeight * 2 + 40);
     // The other team's transfer leaving this building names its own opener too.
@@ -215,12 +218,12 @@ export const AnOldTransferGivesItsClockOnHover: Story = {
     const canvas = await loaded(canvasElement);
 
     const old = canvas.getByTestId("transfer-when-601");
-    await expect(old).toHaveTextContent(/^14 Jun 2026$/);
+    await expect(old.firstElementChild).toHaveTextContent(/^14 Jun 2026$/);
     await expect(old).toHaveAttribute("title", formatUnixDateTime(OPENED_IN_JUNE));
     await expect(formatUnixDateTime(OPENED_IN_JUNE)).toMatch(/09:10/);
 
     const recent = canvas.getByTestId("transfer-when-602");
-    await expect(recent).toHaveTextContent(/^30 Dec 10:00$/);
+    await expect(recent.firstElementChild).toHaveTextContent(/^30 Dec 10:00$/);
     await expect(recent).not.toHaveAttribute("title");
   },
 };

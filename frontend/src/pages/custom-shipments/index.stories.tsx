@@ -8,6 +8,7 @@ import { pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../components/c
 import { PHONE, SELLING_META, sellingAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 import { formatUnixDateTime } from "../../lib/datetime";
+import { searchMarks } from "../../components/chrome/searchMarkStory";
 import { aWordIsOneRead } from "../../components/chrome/settledSearchStory";
 import { userEvent } from "../../lib/userEventStory";
 
@@ -279,5 +280,18 @@ export const ATypedWordIsOneRead: Story = {
       word: "pick",
       reads: [[customShipmentClient, "customShipmentList"]],
     });
+  },
+};
+
+// THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the recipient's name, in the product's, and the parcel's
+// own number only when it is the whole term, as the server matches it.
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const search = "custom-shipment-search";
+
+    await searchMarks(canvasElement, { search, term: "rina", row: "custom-shipment-row-801", marks: ["Rina"] });
+    await searchMarks(canvasElement, { search, term: "#801", row: "custom-shipment-row-801", marks: ["#801"] });
   },
 };

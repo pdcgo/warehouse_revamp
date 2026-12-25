@@ -4,8 +4,9 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded } from "./kit";
 
-// THE COLUMNS — the parcel's number with no heading, the team it comes from, who it goes to, what is in it, its courier,
-// kind, status and freight each a column of its own, its tags, when it was asked for.
+// THE COLUMNS (the-warehouses-parcel-columns) — the parcel's number with no heading, the team it comes from, its courier, who
+// it goes to, what is in it, its freight, kind and status each a column of its own, its tags, when and by whom it was asked
+// for.
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Custom Shipments/List/Columns",
@@ -24,37 +25,42 @@ export const TheirOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(headers(canvasElement)).toEqual(["", "", "From", "Products", "Courier", "Kind", "Status", "Freight", "Tags", "Created", "Actions"]);
+    await expect(headers(canvasElement)).toEqual(["", "", "From", "Courier", "Recipient", "Products", "Freight", "Kind", "Status", "Tags", "Created", "Actions"]);
     await expect(canvasElement.querySelectorAll("thead th")[1]).toHaveAttribute("aria-label", "Parcel");
     // Kind and status are cells of their own, no longer under the number.
     const row = within(canvas.getByTestId("custom-shipment-row-803"));
     const cells = Array.from(canvas.getByTestId("custom-shipment-row-803").querySelectorAll("td"));
     await expect(cells[1]).toHaveTextContent(/^#803$/);
-    await expect(cells[5]).toContainElement(row.getByTestId("custom-shipment-kind-reship"));
-    await expect(cells[6]).toContainElement(row.getByTestId("custom-shipment-status-requested"));
+    await expect(cells[7]).toContainElement(row.getByTestId("custom-shipment-kind-reship"));
+    await expect(cells[8]).toContainElement(row.getByTestId("custom-shipment-status-requested"));
   },
 };
 
 /**
- * DARI — the team, and under it who asked; a click opens a card of both and never the parcel
- * (a-from-cell-opens-the-team-and-the-person).
+ * DARI — the team's name over its code, plain: nothing of its own to open (a-lists-team-is-its-name-over-its-code). Who asked
+ * is under the date they asked.
  */
-export const FromOpensTheTeamAndThePerson: Story = {
-  name: "Dari opens the team and the person",
+export const FromIsTheTeamOverItsCode: Story = {
+  name: "Dari is the team over its code",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const from = canvas.getByTestId("custom-shipment-other-807");
 
     await waitFor(() => expect(from).toHaveTextContent("Toko Kenanga"));
-    await waitFor(() => expect(from).toHaveTextContent(/by /));
-    await userEvent.click(from);
-    const card = await screen.findByTestId("custom-shipment-other-807-card");
-    await waitFor(() => expect(card).toBeVisible());
-    await expect(card).toHaveTextContent("Team");
-    await expect(card).toHaveTextContent("Toko Kenanga");
-    await expect(card).toHaveTextContent("Made by");
-    await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
-    await expect(canvas.getByTestId("custom-shipments-warehouse")).toBeVisible();
+    await expect(within(from).getByTestId("custom-shipment-other-code-807")).toBeVisible();
+    await expect(from.querySelector("button, svg")).toBeNull();
+    await expect(from).not.toHaveTextContent(/by /);
+    await expect(canvas.getByTestId("custom-shipment-created-by-807")).toHaveTextContent(/^by /);
+  },
+};
+
+/** PENERIMA — the person, and what the parcel is about under them. */
+export const TheRecipientIsAColumn: Story = {
+  name: "Penerima is a column",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("custom-shipment-recipient-801")).toBeVisible();
+    await expect(canvas.getByTestId("custom-shipment-recipient-801")).not.toHaveTextContent(/^$/);
   },
 };
 

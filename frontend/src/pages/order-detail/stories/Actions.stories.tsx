@@ -102,7 +102,7 @@ export const WarehouseForcesAReturn: Story = {
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
-    await expect(screen.getByText('Order #106 is "Completed". Mark it as returned so you can accept it?')).toBeInTheDocument();
+    await expect(screen.getByText("Mark order #106 as returned so you can accept it?")).toBeInTheDocument();
     await userEvent.click(confirm);
 
     await waitFor(() => expect(canvas.getByTestId("order-accept-return")).toBeInTheDocument());

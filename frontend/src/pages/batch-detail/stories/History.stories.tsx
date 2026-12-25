@@ -35,12 +35,12 @@ export const History: Story = {
     await expect(canvas.getByTestId("batch-history-panel-description")).toHaveTextContent(
       "Every movement of this batch's stock, from its arrival to its leaving.",
     );
-    // The two filters span the section together — the date and Kegiatan beside it, narrower (riwayat-filters-by-one-kind).
+    // The two filters span the section together — Kegiatan, then the date, the wider (riwayat-filters-by-one-kind).
     const filters = canvas.getByTestId("batch-detail-history-filters");
     await expect(filters.getBoundingClientRect().width).toBeGreaterThan(panel.getBoundingClientRect().width * 0.8);
     const date = canvas.getByTestId("batch-detail-date").getBoundingClientRect();
     const kindFilter = canvas.getByTestId("batch-detail-kind");
-    await expect(kindFilter.getBoundingClientRect().left).toBeGreaterThan(date.right);
+    await expect(kindFilter.getBoundingClientRect().right).toBeLessThan(date.left);
     await expect(kindFilter.getBoundingClientRect().width).toBeLessThan(date.width);
     await expect(kindFilter).toHaveAttribute("placeholder", "All activities");
 

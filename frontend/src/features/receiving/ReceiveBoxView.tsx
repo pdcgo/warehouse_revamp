@@ -23,10 +23,11 @@ import { toRupiah } from "../restock/counting";
 import { keptDoorPhoto, keptPhoto, photoUploading } from "../restock/doorPhoto";
 import type { DoorPhoto } from "../restock/doorPhoto";
 import { ConfirmSummary } from "./ConfirmSummary";
-import type { BoxItem, CountedLine, LineDraft, LineState } from "./draft";
-import { countedLine, emptyLine, lineState } from "./draft";
+import type { BoxItem, BoxTotals, CountedLine, LineDraft, LineState } from "./draft";
+import { boxTotals, countedLine, emptyLine, lineState, sameTotals, wholeLine } from "./draft";
 // The line cards, the stat cards and the charge — each memoised (#421, memoCards.ts).
 import { BoxStatCards, ChargeSection, LineCard } from "./memoCards";
+import type { TakenRack } from "./PlacementPanel";
 import type { BoxSource } from "./source";
 import { BOX } from "./source";
 
@@ -90,8 +91,9 @@ export function useInfoBeside(): boolean {
   return useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
 }
 
-// A BOX COUNTED IN AT THE DOOR — the body of both accept pages: a restock's (pages/restock-accept) and a stock transfer's
-// (pages/warehouse-transfer-accept). The warehouse counts it in one act (any-warehouse-member-counts-what-arrived): per
+// A BOX COUNTED IN AT THE DOOR — the body of every accept page: a restock's (pages/restock-accept), a stock transfer's
+// (pages/warehouse-transfer-accept), a supplier's reshipping (pages/custom-shipment-accept) and a buyer's return
+// (pages/order-return-accept — it opens whole, source.ts `startsWhole`). The warehouse counts it in one act (any-warehouse-member-counts-what-arrived): per
 // line, what is in the box and how many of those are broken; the good units onto placements; the courier's charge at the
 // door. Everything else is worked out on screen exactly as the accept handlers work it out, so Terima only presses on a
 // count the server takes.
@@ -132,6 +134,12 @@ export function ReceiveBoxView<T extends BoxItem>({
   photoUploadTo,
   photoMark,
   busy,
+  mayAccept = true,
+  takenFrom,
+  cards,
+  confirmTop,
+  confirmMore,
+  confirmMessage,
   onAccept,
   info,
 }: {
@@ -166,13 +174,25 @@ export function ReceiveBoxView<T extends BoxItem>({
   /** The pending mark on the photos, where nothing keeps them yet — one element, made once (the cards are memoised). */
   photoMark?: ReactNode;
   busy: boolean;
+  /** Off for a team that only reads — the page is drawn with no Terima. */
+  mayAccept?: boolean;
+  /** Where each product's units were taken from when they were shipped, by product id — a return's. */
+  takenFrom?: ReadonlyMap<string, TakenRack[]>;
+  /** The page's own cards over the lines, in place of the box's five. */
+  cards?: (box: BoxTotals) => ReactNode;
+  /** The confirm's top — which record, and what the act does to its status (an-act-names-its-record-and-its-status-move). */
+  confirmTop?: ReactNode;
+  /** The page's own lines under the confirm's figures. */
+  confirmMore?: (box: BoxTotals) => ReactNode;
+  /** The confirm's last sentence, where the shared one does not fit. */
+  confirmMessage?: string;
   /** Sends the count; a refusal is thrown, and said here. */
   onAccept: (box: CountedBox) => Promise<void>;
   /** The record being counted, read-only — beside the lines, or under them (useInfoBeside). */
   info: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { words, takesExpiry } = BOX[source];
+  const { words, takesExpiry, takesPhotos, startsWhole } = BOX[source];
   const mobile = useIsMobile();
   // THE BOX ON THE LEFT, THE INFO ON THE RIGHT where there is room (the-accept-page-puts-the-box-left-and-the-info-right)
   // — the warehouse detail's breakpoint, so the two pages split at the same width.
@@ -218,10 +238,12 @@ export function ReceiveBoxView<T extends BoxItem>({
   );
 
   const productIds = items.map((i) => i.productId);
+  // What the units are put away AS — a borrowed line of a return comes back as the selling team's own product.
+  const shelvedAs = (item: BoxItem) => item.relabel?.productId ?? item.productId;
   // Where these products already sit, so a put-away joins the existing pile (#156). Help, never a gate. Real placements
   // only — a pile with no placement is not somewhere to put things. Grouped once per answer, so each line's
   // suggestions are the same array from key to key (#421).
-  const placesData = useProductPlaces({ warehouseId, productIds }).data;
+  const placesData = useProductPlaces({ warehouseId, productIds: items.map(shelvedAs) }).data;
   const placesByProduct = useMemo(() => {
     const out = new Map<string, ProductPlace[]>();
     for (const p of placesData ?? []) {
@@ -235,15 +257,29 @@ export function ReceiveBoxView<T extends BoxItem>({
   // The cover pictures, in one batch — someone matching a box recognises the picture before the SKU.
   const products = useProductsByIds({ teamId: warehouseId, productIds }).data;
 
-  const draftOf = (itemId: bigint) => drafts[itemId.toString()] ?? UNTOUCHED;
+  // A line nobody has typed into — the one empty draft, or on a return the line whole, made once per line so its
+  // memoised card is handed the same draft on every key (#421, #431).
+  const whole = useRef(new Map<string, LineDraft>());
+  const opening = (item: BoxItem): LineDraft => {
+    if (!startsWhole) return UNTOUCHED;
+    const id = item.id.toString();
+    let draft = whole.current.get(id);
+    if (!draft || draft.received !== item.count.toString()) {
+      draft = wholeLine(item.count);
+      whole.current.set(id, draft);
+    }
+
+    return draft;
+  };
+  const draftOf = (item: BoxItem) => drafts[item.id.toString()] ?? opening(item);
   // ONE `update` PER LINE, MADE ONCE (#421) — it only names its line and hands the change to `setDrafts`, which never
   // changes, so the same function serves every render and a memoised card is never handed a new one.
   const updaters = useRef(new Map<string, (fn: (d: LineDraft) => LineDraft) => void>());
-  const updater = (itemId: bigint) => {
-    const id = itemId.toString();
+  const updater = (item: BoxItem) => {
+    const id = item.id.toString();
     let update = updaters.current.get(id);
     if (!update) {
-      update = (fn) => setDrafts((prev) => ({ ...prev, [id]: fn(prev[id] ?? emptyLine()) }));
+      update = (fn) => setDrafts((prev) => ({ ...prev, [id]: fn(prev[id] ?? whole.current.get(id) ?? emptyLine()) }));
       updaters.current.set(id, update);
     }
 
@@ -260,7 +296,7 @@ export function ReceiveBoxView<T extends BoxItem>({
   const uploading = (photo: DoorPhoto | null) => photoUploadTo !== undefined && photoUploading(photo);
 
   const lines = items.map((item) => {
-    const draft = draftOf(item.id);
+    const draft = draftOf(item);
     // The landed price does not move as the box is counted, and it is never SHOWN as a price per piece
     // (the-accept-line-shows-no-price) — only as what a broken or missing unit was worth.
     const landed = landedOf?.(item, courierCharge);
@@ -284,16 +320,32 @@ export function ReceiveBoxView<T extends BoxItem>({
   ].filter((m): m is ReadyLineItem => Boolean(m));
   const ready = lines.length > 0 && missing.length === 0;
 
-  const sum = (pick: (st: LineState) => bigint) => lines.reduce((total, l) => total + pick(l.st), 0n);
-  const expected = items.reduce((total, i) => total + i.count, 0n);
-  const inBox = sum((st) => st.received);
-  const good = sum((st) => st.good);
-  const broken = sum((st) => st.broken);
-  const short = sum((st) => st.missing);
+  // The totals as last handed while their figures stay — a page's own memoised cards are skipped (#431).
+  const keptTotals = useRef<BoxTotals | null>(null);
+  const fresh = boxTotals(lines);
+  if (!keptTotals.current || !sameTotals(keptTotals.current, fresh)) keptTotals.current = fresh;
+  const totals = keptTotals.current;
+  const { expected, received: inBox, good, broken, missing: short } = totals;
   // HOW THE BOX STANDS, IN ITS COLOUR (the-box-count-says-its-state-in-colour): still counting → info; every line counted
   // and the box whole → success; counted and short → warning (the missing units); more than the record says → error.
   const allCounted = lines.length > 0 && lines.every((l) => l.st.counted);
-  const boxTone = inBox > expected ? "error" : !allCounted ? "info" : inBox < expected ? "warning" : "success";
+  // A box that opens whole is counted from the start, so what it is still doing is finding its racks: info until every
+  // line is done, then the warning of anything broken or missing.
+  const boxTone =
+    inBox > expected
+      ? "error"
+      : startsWhole
+        ? missing.length > 0
+          ? "info"
+          : broken + short > 0n
+            ? "warning"
+            : "success"
+        : !allCounted
+          ? "info"
+          : inBox < expected
+            ? "warning"
+            : "success";
+  const placed = [...totals.byPlace.values()].reduce((total, n) => total + n, 0n);
 
   async function submit() {
     setSubmitError("");
@@ -321,9 +373,14 @@ export function ReceiveBoxView<T extends BoxItem>({
       {/* Only the pcs is highlighted, in the box's tone; the rest is plain (the-pcs-alone-is-highlighted). *Diterima*
           before it, and no *di dalam paket* after it (the-header-count-reads-diterima). */}
       <Flex align="center" gap="1.5" fontSize="sm" data-tone={boxTone} data-testid={`accept-${source}-count`}>
-        <Text>{t("restock.accept.received")}</Text>
+        <Text>{t(startsWhole ? "picking.returnAccept.countPlaced" : "restock.accept.received")}</Text>
         <PcsMark tone={boxTone} testId={`accept-${source}-count-pcs`}>
-          {t("restock.accept.countPcs", { received: inBox.toString(), ordered: expected.toString() })}
+          {t(
+            "restock.accept.countPcs",
+            startsWhole
+              ? { received: placed.toString(), ordered: good.toString() }
+              : { received: inBox.toString(), ordered: expected.toString() },
+          )}
         </PcsMark>
       </Flex>
       <ReadyLine
@@ -356,9 +413,11 @@ export function ReceiveBoxView<T extends BoxItem>({
             photoMark={photoMark}
             imageUrl={product?.defaultImageUrl}
             thumbnailUrl={product?.defaultImageThumbnailUrl}
-            recommendations={placesByProduct.get(item.productId.toString()) ?? NO_PLACES}
+            recommendations={placesByProduct.get(shelvedAs(item).toString()) ?? NO_PLACES}
+            // The racks a borrowed line was taken from are the lender's: its units come back as another product.
+            takenFrom={item.relabel ? undefined : takenFrom?.get(item.productId.toString())}
             layout={layout}
-            update={updater(item.id)}
+            update={updater(item)}
             today={today}
           />
         );
@@ -383,7 +442,7 @@ export function ReceiveBoxView<T extends BoxItem>({
             onAmount={setCharge}
             onNote={setChargeNote}
             photo={shownChargePhoto}
-            onPhoto={setChargePhoto}
+            onPhoto={takesPhotos ? setChargePhoto : undefined}
             photoUploadTo={photoUploadTo}
             photoMark={photoMark}
             team={team}
@@ -429,16 +488,18 @@ export function ReceiveBoxView<T extends BoxItem>({
             <>
               {progress}
               {/* The same icon as the act that opened this page — an-action-button-carries-its-icon. */}
-              <Button
-                colorPalette="brand"
-                disabled={!ready}
-                loading={busy}
-                data-testid="accept-submit"
-                onClick={() => setConfirmOpen(true)}
-              >
-                <Icon as={PackageCheck} boxSize="4" />
-                {action}
-              </Button>
+              {mayAccept && (
+                <Button
+                  colorPalette="brand"
+                  disabled={!ready}
+                  loading={busy}
+                  data-testid="accept-submit"
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  <Icon as={PackageCheck} boxSize="4" />
+                  {action}
+                </Button>
+              )}
             </>
           )}
         </Flex>
@@ -455,18 +516,22 @@ export function ReceiveBoxView<T extends BoxItem>({
       {/* THE BOX'S SUMMARY ON TOP (terima-leads-with-the-box-stats) — the restock page's own five cards, from what is being
           counted, live: under the header, over the lines and the info. Until a line is counted the four after Produk read
           "—", not counted yet. */}
-      <BoxStatCards
-        prefix="accept"
-        counted={lines.some((l) => l.st.counted)}
-        products={lines.length}
-        ordered={expected}
-        received={inBox}
-        good={good}
-        broken={broken}
-        missing={short}
-        orderedLine={t(words.cardExpected, { count: Number(expected) })}
-        ofOrderedLine={t(words.cardOfExpected, { count: Number(expected) })}
-      />
+      {cards ? (
+        cards(totals)
+      ) : (
+        <BoxStatCards
+          prefix="accept"
+          counted={lines.some((l) => l.st.counted)}
+          products={lines.length}
+          ordered={expected}
+          received={inBox}
+          good={good}
+          broken={broken}
+          missing={short}
+          orderedLine={t(words.cardExpected, { count: Number(expected) })}
+          ofOrderedLine={t(words.cardOfExpected, { count: Number(expected) })}
+        />
+      )}
 
       {/* THE BOX ON THE LEFT, THE INFO ON THE RIGHT (the-accept-page-puts-the-box-left-and-the-info-right) — every line in
           the main column; the record and the courier's charge in a 20rem column beside it from `xl`. Narrower, one column:
@@ -485,7 +550,7 @@ export function ReceiveBoxView<T extends BoxItem>({
 
       {/* ON A PHONE TERIMA IS AT THE FOOT OF THE SCREEN (a-foot-button-takes-the-tab-bars-place) — how far the count has
           got over it, the button across the screen; the shell's tab bar is gone while it is there. */}
-      {mobile && (
+      {mobile && mayAccept && (
         <PhoneFoot testId="accept-foot">
           <Stack gap="2">
             {progress}
@@ -517,6 +582,7 @@ export function ReceiveBoxView<T extends BoxItem>({
         confirmLabel={t("restock.accept.confirm.label")}
         onConfirm={submit}
       >
+        {confirmTop}
         <ConfirmSummary
           good={good}
           broken={broken}
@@ -533,8 +599,9 @@ export function ReceiveBoxView<T extends BoxItem>({
               : []
           }
         />
+        {confirmMore?.(totals)}
         <Text fontSize="sm" color="fg.muted">
-          {t("restock.accept.confirm.message")}
+          {confirmMessage ?? t("restock.accept.confirm.message")}
         </Text>
       </ConfirmDialog>
     </Stack>

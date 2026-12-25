@@ -13,7 +13,7 @@ courier and its statuses are the business record,
 | decision | what it settles |
 | --- | --- |
 | [the-selling-parcels-follow-the-transfer-screens](#the-selling-parcels-follow-the-transfer-screens) | the list and the page take the shape of the team's transfers; the form its own three parts |
-| [the-selling-list-keeps-twelve-columns](#the-selling-list-keeps-twelve-columns) | the table: the warehouse and the recipient are two columns, never a route; the money columns stay |
+| [the-selling-list-keeps-twelve-columns](#the-selling-list-keeps-twelve-columns) | the table: the warehouse and the recipient are two columns, never a route; the money columns stay — 🔄 2026-12-24: the parcel comes second, after the warehouse, and the warehouse is its name over its code |
 | [the-selling-parcels-phone-card-sets-the-ends-apart](#the-selling-parcels-phone-card-sets-the-ends-apart) | on a phone the warehouse is at the left and the recipient at the right, an icon each and no label |
 | [the-parcels-page-puts-the-freight-in-a-section](#the-parcels-page-puts-the-freight-in-a-section) | the page's sections, *Ongkir* one of its own |
 | [the-goods-not-found-are-identity-cards-in-the-trail](#the-goods-not-found-are-identity-cards-in-the-trail) | goods not found: one line on the page, in the history a card per product |
@@ -64,6 +64,15 @@ flowchart LR
 | the statistics | *Statistik* opens them: on Semua a card per status and one for what comes in, on a status its parcels, pieces, codes, samples' value and freight — counted from the page's rows, marked `interim` (`sellingStat`) |
 | the width | twelve columns are wider than 1440 beside the open sidebar: the table slides in its own box, never the page |
 | pinned by | *…/Custom Shipments/List*, `/Reshipping`, `/Statistics`, `/Tags`: `1440 beside the open sidebar — the table slides in its box` |
+
+🔄 **2026-12-24** — the same twelve, in the restock list's order, the recipient before the goods; the warehouse is
+[its name over its code](context_decision.md#a-lists-team-is-its-name-over-its-code), no pill:
+
+```
+ # │ Gudang │ Pengiriman │ Penerima │ Produk │ Nilai │ Ongkir │ Jenis │ Status │ Tag │ Dibuat │ Aksi
+```
+
+The family is [the-restock-lists-columns](restock_decision.md#the-restock-lists-columns).
 
 ## the-selling-parcels-phone-card-sets-the-ends-apart
 

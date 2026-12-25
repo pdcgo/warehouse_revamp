@@ -1,12 +1,12 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, Text } from "@chakra-ui/react";
+import { Button, Input, Text } from "@chakra-ui/react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { userEvent } from "../../lib/userEventStory";
 import { DialogSheet, description } from "./DialogSheet";
-import { layerTakesTheFocus, nextFrame } from "./rowMenuStory";
+import { layerTakesTheFocus, menuHearsOutside, nextFrame } from "./rowMenuStory";
 
 const meta = {
   title: "Components/Chrome/DialogSheet",
@@ -76,5 +76,46 @@ export const ADrawer: Story = {
     await userEvent.click(within(content).getByRole("button", { name: "Done" }));
     await nextFrame();
     await waitFor(() => expect(screen.queryByTestId("frame-content")).toBeNull());
+  },
+};
+
+/** A FORM'S FRAME — opens on the field it is told to, and a stray click outside does not throw the typing away. */
+export const AFormsFrame: Story = {
+  name: "A form's frame — its field first, no stray close",
+  render: function FormFrame() {
+    const [open, setOpen] = useState(false);
+
+    return (
+      <DialogSheet
+        sheet={false}
+        open={open}
+        onOpenChange={setOpen}
+        trigger={<Button>Add a Charge</Button>}
+        triggerTestId="form-open"
+        title="Add a Charge"
+        initialFocusEl={() => document.querySelector<HTMLElement>("[data-testid='form-amount']")}
+        closeOnInteractOutside={false}
+        body={<Input data-testid="form-amount" aria-label="Amount" />}
+        footer={<Button onClick={() => setOpen(false)}>Save</Button>}
+        contentTestId="form-content"
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("form-open"));
+    const content = await screen.findByTestId("form-content");
+    const amount = within(content).getByTestId("form-amount");
+    await nextFrame();
+    await waitFor(() => expect(amount).toHaveFocus());
+
+    // Beside the dialog — past the moment its outside listener starts hearing.
+    await menuHearsOutside();
+    await userEvent.click(document.documentElement, { pointerEventsCheck: 0 });
+    await nextFrame();
+    await expect(screen.getByTestId("form-content")).toBeVisible();
+
+    await userEvent.click(within(content).getByRole("button", { name: "Save" }));
+    await nextFrame();
+    await waitFor(() => expect(screen.queryByTestId("form-content")).toBeNull());
   },
 };

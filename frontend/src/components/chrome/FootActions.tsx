@@ -9,7 +9,8 @@ export const description =
   "A phone detail page's actions, at the foot of the screen (a-phone-pages-main-act-is-the-big-button-at-the-foot): " +
   "the MAIN one — the `primary` action, or the only one — a big button across the screen; a second one its icon " +
   "beside it; past two, the others behind a ⋯ that opens a drawer from the bottom. The tab bar is gone while it is " +
-  "there (PhoneFoot). A destructive act that is alone there is outlined, not filled. Takes the list a header's " +
+  "there (PhoneFoot). A destructive act that is alone there is outlined, not filled; `outlined` draws the big button " +
+  "so on a page whose acts are occasional, not its next step. Takes the list a header's " +
   "CompactActions takes.";
 
 // ONE BIG BUTTON, AND THE REST SMALL:
@@ -22,6 +23,7 @@ export function FootActions({
   menuLabel,
   menuTestId,
   testId,
+  outlined = false,
 }: {
   /** In reading order; a falsy entry (an action this person may not take) is left out. */
   actions: (CompactAction | false | null | undefined)[];
@@ -29,6 +31,8 @@ export function FootActions({
   menuLabel: string;
   menuTestId?: string;
   testId?: string;
+  /** The big button bordered in gray, not filled — a page that is read, its act an occasional one (a batch's Sesuaikan). */
+  outlined?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const shown = actions.filter((action): action is CompactAction => Boolean(action));
@@ -77,8 +81,8 @@ export function FootActions({
           size="md"
           // The page's one act in the main tone even where the list marks none. A DESTRUCTIVE one — a cancel left alone — is
           // outlined, never a full red bar where the thumb rests.
-          variant={main.danger ? "outline" : "solid"}
-          colorPalette={main.danger ? "error" : "brand"}
+          variant={main.danger || outlined ? "outline" : "solid"}
+          colorPalette={main.danger ? "error" : outlined ? "gray" : "brand"}
           disabled={main.disabled}
           loading={main.loading}
           data-testid={main.testId}

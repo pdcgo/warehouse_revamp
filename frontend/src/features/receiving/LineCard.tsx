@@ -19,8 +19,10 @@ import { ExpiryField } from "./memoFields";
 import { PcsMark } from "../../components/badges/PcsMark";
 import type { LineLayout } from "../inventory/countedLineLayout";
 import { LINE_GRID } from "../inventory/countedLineLayout";
+import type { TakenRack } from "./PlacementPanel";
 import { PlacementPanel } from "./PlacementPanel";
 import { ProblemNoteInfo } from "./ProblemNoteInfo";
+import { RelabelInfo } from "./RelabelInfo";
 
 // ONE LINE OF THE BOX, in three columns (owner): WHAT IT IS · WHAT ARRIVED · WHERE IT GOES — the three questions asked at
 // the door, side by side, so a long delivery is scanned down one column at a time. Where the column is narrower, what it
@@ -49,7 +51,8 @@ import { ProblemNoteInfo } from "./ProblemNoteInfo";
 //   [20 hari lagi]                 │                                      │
 //
 // On a transfer the card is the same less two things: no expiry to type (each unit keeps its batch's) and no worth beside
-// a problem (the warehouse is given no price) — ./source.ts.
+// a problem (the warehouse is given no price) — ./source.ts. On a return, besides: it opens whole, the broken and the
+// missing units share ONE note and no photo, and a borrowed line says the label its units come back under (RelabelInfo).
 export function LineCard({
   source,
   item,
@@ -61,6 +64,7 @@ export function LineCard({
   imageUrl,
   thumbnailUrl,
   recommendations,
+  takenFrom,
   layout,
   update,
   today,
@@ -77,6 +81,8 @@ export function LineCard({
   imageUrl?: string;
   thumbnailUrl?: string;
   recommendations: ProductPlace[];
+  /** Where a return's units were taken from when they were shipped. */
+  takenFrom?: TakenRack[];
   /** How the three parts sit — from the lines column's width (`lineLayout`). */
   layout: LineLayout;
   update: (fn: (d: LineDraft) => LineDraft) => void;
@@ -88,7 +94,7 @@ export function LineCard({
 }) {
   const { t } = useTranslation();
   const pid = item.productId;
-  const { words, takesExpiry } = BOX[source];
+  const { words, takesExpiry, takesPhotos, oneNote } = BOX[source];
   // STACKED, THE PARTS ARE SECTIONS OF THE CARD, NOT CARDS IN IT (a-phones-card-holds-no-cards) — on a phone two more
   // frames cost each field ~30px of a narrow screen. What arrived starts at a hairline across the card; where it goes
   // keeps its grey ground, edge to edge and down to the card's foot. Side by side (a wider column) each keeps its frame:
@@ -182,6 +188,16 @@ export function LineCard({
                 worthTestId={`accept-missing-value-${pid}`}
               />
             </Stack>
+
+            {item.relabel && (
+              <RelabelInfo
+                code={item.relabel.productCode}
+                name={item.relabel.name}
+                over={item.productCode}
+                count={Number(st.good)}
+                testId={`accept-relabel-${pid}`}
+              />
+            )}
 
             {/* THE EXPIRY READ OFF THE BOX (the-warehouse-types-the-expiry-at-the-accept) — under the line's detail,
                 its picker across the column, how long is left in a badge under it (owner, 2026-12-16,
@@ -314,14 +330,14 @@ export function LineCard({
                   the-problem-notes-are-info-that-opens-a-dialog): what was written and the photo, or that nothing was;
                   Ubah / Tambah opens the form in a dialog. The broken units are just broken: their count, note and
                   photo — no rack, no placement (a-restocks-broken-units-are-just-broken-for-now). */}
-              {st.broken > 0n && !st.brokenOver && (
+              {!oneNote && st.broken > 0n && !st.brokenOver && (
                 <ProblemNoteInfo
                   tone="error"
                   icon={PackageX}
                   title={t("restock.problem.broken")}
                   pcs={t("restock.accept.pcs", { n: st.broken.toString() })}
                   note={draft.brokenNote}
-                  photo={draft.brokenPhoto}
+                  photo={takesPhotos ? draft.brokenPhoto : undefined}
                   onSave={(brokenNote, brokenPhoto) => update((d) => ({ ...d, brokenNote, brokenPhoto }))}
                   dialogTitle={t("restock.accept.problemNote.brokenTitle")}
                   noteLabel={t("restock.accept.brokenNote")}
@@ -335,7 +351,7 @@ export function LineCard({
                 />
               )}
 
-              {st.missing > 0n && (
+              {!oneNote && st.missing > 0n && (
                 <ProblemNoteInfo
                   tone="warning"
                   icon={PackageMinus}
@@ -350,6 +366,37 @@ export function LineCard({
                   noteTestId={`accept-missing-note-${pid}`}
                 />
               )}
+
+              {/* ONE NOTE FOR BOTH, on a return (a-return-door-row-carries-an-optional-note) — copied onto the order's note
+                  for the platform claim. */}
+              {oneNote && (st.broken > 0n || st.missing > 0n) && !st.brokenOver && (
+                <ProblemNoteInfo
+                  tone={st.broken > 0n ? "error" : "warning"}
+                  icon={st.broken > 0n ? PackageX : PackageMinus}
+                  title={t(
+                    st.missing === 0n
+                      ? "restock.problem.broken"
+                      : st.broken === 0n
+                        ? "restock.problem.missing"
+                        : "picking.returnAccept.problemNote.both",
+                  )}
+                  pcs={t("restock.accept.pcs", { n: (st.broken + st.missing).toString() })}
+                  note={draft.brokenNote}
+                  onSave={(note) => update((d) => ({ ...d, brokenNote: note, missingNote: note }))}
+                  dialogTitle={t(
+                    st.missing === 0n
+                      ? "restock.accept.problemNote.brokenTitle"
+                      : st.broken === 0n
+                        ? "restock.accept.problemNote.missingTitle"
+                        : "picking.returnAccept.problemNote.title",
+                  )}
+                  noteLabel={t("picking.returnAccept.problemNote.label")}
+                  notePlaceholder={t("picking.returnAccept.notePlaceholder")}
+                  noteHint={t("picking.returnAccept.noteHint")}
+                  testId={`accept-problem-block-${pid}`}
+                  noteTestId={`accept-problem-note-${pid}`}
+                />
+              )}
             </Stack>
           </Box>
 
@@ -362,6 +409,7 @@ export function LineCard({
               draft={draft}
               st={st}
               recommendations={recommendations}
+              takenFrom={takenFrom}
               update={update}
             />
           </Box>

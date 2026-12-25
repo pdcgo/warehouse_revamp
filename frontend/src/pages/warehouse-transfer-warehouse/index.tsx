@@ -54,6 +54,7 @@ import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { ALL_DATES, DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
@@ -70,6 +71,7 @@ import { RootTeamBadge } from "../../components/entity/ActorName";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { dateRangeCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -141,8 +143,8 @@ const CARDS: Record<Direction, { id: string; status: WarehouseTransferStatus; ic
 //   [⌕ Cari …                              ] [Semua tim ⌄] [Ke mana saja ⌄] [📅 Semua tanggal] [↺ Reset]
 //   Semua Status · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan
 //   ╭ ☑ Pilih transfer untuk diambil sekaligus │ (2 dipilih) [Ambil] ✕ ╮
-//   ☐ #601  Toko Melati   Gudang Cabang   2 produk · 16 pcs   —   [Dibuat]   13 Nov 08:47   —   [Ambil]
-//           oleh Ani                      SKU… +1 lainnya
+//   ☐ #601  Toko Melati   Gudang Cabang   —   2 produk · 16 pcs   [Dibuat]   13 Nov 08:47   —   [Ambil] ⋯
+//           [SL-01]       [WH-02]             SKU… +1 lainnya                oleh Ani
 //
 // SEVERAL AT ONCE — ticked, then one page opens for all of them: on Keluar the ones just opened, Ambil, their pick list
 // (pages/warehouse-transfer-pick); on Masuk the ones at the door or counted in, Cetak Label
@@ -262,8 +264,7 @@ export function WarehouseTransferWarehousePage() {
     });
   }
 
-  // Who opened it — under the owning team on both shells (the-transfer-lists-read-as-blocks-on-a-phone, as the restock
-  // inbound row does: the-inbound-row-says-who-and-when). 0 is "not recorded", and the honest answer there is nothing.
+  // Who did it — under its date on a desktop, beside the owning team on a phone's card. 0 is "not recorded", and the honest answer there is nothing.
   function actorLabel(id: bigint): string {
     if (id === 0n) return "";
     const user = query.data?.actors?.get(id.toString());
@@ -347,8 +348,25 @@ export function WarehouseTransferWarehousePage() {
         ]),
   ];
 
+  // A TEAM CELL — its name over its code (owner, 2026-12-24).
+  function teamCell(id: bigint, codeTestId: string) {
+    const code = teams.data?.[id.toString()]?.teamCode;
+
+    return (
+      <Stack gap="1" align="start" minW="0">
+        <Span lineClamp={1}>{nameOf(id)}</Span>
+        {code && (
+          <Badge colorPalette="gray" variant="subtle" data-testid={codeTestId}>
+            {code}
+          </Badge>
+        )}
+      </Stack>
+    );
+  }
+
   // A DATE CELL — short, with its time; who did it small under it when it is worth saying. A dash until it happens.
-  function whenCell(unix: bigint, userId: bigint, testId: string) {
+  // "by Root team" stands after the name when Root did it from outside the team (an-override-shows-a-platform-badge).
+  function whenCell(unix: bigint, userId: bigint, testId: string, byTestId?: string, isOverride = false) {
     if (unix <= 0n)
       return (
         <Span color="fg.muted" data-testid={testId}>
@@ -363,9 +381,11 @@ export function WarehouseTransferWarehousePage() {
           {formatUnixDateTimeShort(unix)}
         </Span>
         {by && (
-          <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
-            {t("warehouseTransfer.table.by", { name: by })}
-          </Span>
+          // A long name is cut, never the badge after it.
+          <Flex align="center" gap="1.5" minW="0" maxW="18rem" fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={byTestId}>
+            <Span truncate>{t("warehouseTransfer.table.by", { name: by })}</Span>
+            {isOverride && <RootTeamBadge size="xs" flexShrink={0} />}
+          </Flex>
         )}
       </Stack>
     );
@@ -539,6 +559,7 @@ export function WarehouseTransferWarehousePage() {
             showType={false}
             value={ownerFilter > 0n ? ownerFilter : undefined}
             teamType={TeamType.SELLING}
+            optionCode
             placeholder={t("warehouseTransfer.ownerAll")}
             onChange={(id) => refilter(() => setOwnerFilter(id))}
           />
@@ -623,6 +644,7 @@ export function WarehouseTransferWarehousePage() {
                       transfer={transfer}
                       direction={direction}
                       badges={<TransferProblemBadges transfer={transfer} />}
+                      term={term}
                       holds={ticksHere}
                       picked={picked.includes(transfer.id.toString())}
                       onPick={
@@ -663,8 +685,8 @@ export function WarehouseTransferWarehousePage() {
                         <Table.ColumnHeader>
                           {direction === "outgoing" ? t("warehouseTransfer.table.toWarehouse") : t("warehouseTransfer.table.fromWarehouse")}
                         </Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("warehouseTransfer.table.products")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("warehouseTransfer.table.shipment")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("warehouseTransfer.table.products")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("warehouseTransfer.table.status")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("warehouseTransfer.table.created")}</Table.ColumnHeader>
                         {/* The date this side turns on — when it left, or when it came. */}
@@ -677,7 +699,6 @@ export function WarehouseTransferWarehousePage() {
                     <Table.Body>
                       {transfers.map((transfer) => {
                         const other = direction === "outgoing" ? transfer.toWarehouseId : transfer.fromWarehouseId;
-                        const createdBy = actorLabel(transfer.createdByUserId);
 
                         return (
                           <TransferRowActs key={transfer.id.toString()} transfer={transfer} teamId={teamId}>
@@ -705,32 +726,17 @@ export function WarehouseTransferWarehousePage() {
                               </Table.Cell>
                             )}
                             <Table.Cell>
-                              <Span fontWeight="medium">#{transfer.id.toString()}</Span>
+                              <Span fontWeight="medium">
+                                <SearchMark text={`#${transfer.id}`} term={isRecordNumber(transfer.id, term) ? `#${transfer.id}` : undefined} />
+                              </Span>
                             </Table.Cell>
-                            {/* WHOSE GOODS, THEN WHO OPENED IT, SMALL UNDER IT — the restock row's Dari cell
-                                (the-inbound-row-says-who-and-when), with the "by Root team" badge when Root opened it from
-                                outside the team (an-override-shows-a-platform-badge). */}
+                            {/* WHOSE GOODS, and the other warehouse — each its name over its code, as the warehouse's restock
+                                list; who opened it is under the date it was opened. */}
                             <Table.Cell minW="36" data-testid={`transfer-owner-${transfer.id}`}>
-                              <Stack gap="0" minW="0">
-                                <Span lineClamp={1}>{nameOf(transfer.teamId)}</Span>
-                                {createdBy && (
-                                  // A long name is cut, never the badge after it.
-                                  <Flex align="center" gap="1.5" minW="0" maxW="18rem" fontSize="xs" color="fg.muted" data-testid={`transfer-created-by-${transfer.id}`}>
-                                    <Span truncate>{t("warehouseTransfer.table.by", { name: createdBy })}</Span>
-                                    {transfer.createdByIsOverride && <RootTeamBadge size="xs" flexShrink={0} />}
-                                  </Flex>
-                                )}
-                              </Stack>
+                              {teamCell(transfer.teamId, `transfer-owner-code-${transfer.id}`)}
                             </Table.Cell>
                             <Table.Cell minW="32" data-testid={`transfer-other-${transfer.id}`}>
-                              {/* The other warehouse, a pill with the warehouse's icon. */}
-                              <Badge variant="subtle" colorPalette="gray" size="md" borderRadius="full" maxW="full" gap="1.5">
-                                <Icon as={Warehouse} boxSize="3.5" flexShrink={0} />
-                                <Span truncate>{nameOf(other)}</Span>
-                              </Badge>
-                            </Table.Cell>
-                            <Table.Cell>
-                              <TransferProductsCell transfer={transfer} teamId={teamId} />
+                              {teamCell(other, `transfer-other-code-${transfer.id}`)}
                             </Table.Cell>
                             <Table.Cell>
                               {transfer.shippedAtUnix > 0n ? (
@@ -740,7 +746,7 @@ export function WarehouseTransferWarehousePage() {
                                     channel={couriers.data?.get(transfer.shipmentId.toString())}
                                   />
                                   {transfer.receipt && (
-                                    <CopyText value={transfer.receipt} mono maxW="10rem" testId={`transfer-receipt-${transfer.id}`} />
+                                    <CopyText value={transfer.receipt} mono maxW="10rem" highlight={term} testId={`transfer-receipt-${transfer.id}`} />
                                   )}
                                 </Stack>
                               ) : (
@@ -748,12 +754,23 @@ export function WarehouseTransferWarehousePage() {
                               )}
                             </Table.Cell>
                             <Table.Cell>
+                              <TransferProductsCell transfer={transfer} teamId={teamId} term={term} />
+                            </Table.Cell>
+                            <Table.Cell>
                               <Stack gap="1" align="start">
                                 <WarehouseTransferStatusBadge status={transfer.status} />
                                 <TransferProblemBadges transfer={transfer} />
                               </Stack>
                             </Table.Cell>
-                            <Table.Cell>{whenCell(transfer.createdAtUnix, 0n, `transfer-when-${transfer.id}`)}</Table.Cell>
+                            <Table.Cell>
+                              {whenCell(
+                                transfer.createdAtUnix,
+                                transfer.createdByUserId,
+                                `transfer-when-${transfer.id}`,
+                                `transfer-created-by-${transfer.id}`,
+                                transfer.createdByIsOverride,
+                              )}
+                            </Table.Cell>
                             <Table.Cell>
                               {direction === "outgoing"
                                 ? whenCell(transfer.shippedAtUnix, transfer.shippedByUserId, `transfer-shipped-${transfer.id}`)

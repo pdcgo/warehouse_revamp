@@ -127,6 +127,12 @@ export const FoundWaitsForApproval: Story = {
     // writes a new controlled value into its <input> in the NEXT frame (syncInputElement's raf), so a read straight
     // after the pick still sees the rack's 8 on a loaded PC (#405).
     await waitFor(() => expect(screen.getByTestId("adjust-amount")).toHaveValue("1"));
+    // One box across the form, the − and the + round inside it (a-count-at-the-door-is-a-box-across-the-form), named by its
+    // field's label.
+    const count = screen.getByTestId("adjust-amount");
+    await expect(count).toHaveAccessibleName(/\S/);
+    const plus = count.parentElement!.querySelector<HTMLElement>("button:last-of-type")!.getBoundingClientRect();
+    await expect(Math.round(plus.width)).toBe(Math.round(plus.height));
     await amount("4");
     await userEvent.type(screen.getByTestId("adjust-reason"), "Behind the cartons", { delay: 20 });
     // It has its preview too (owner: *"ditemukan ada pratinjaunya"*) — B-02-1's 2, Found +4, and the total it comes to

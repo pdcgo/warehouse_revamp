@@ -403,6 +403,10 @@ flowchart TD
   S -->|"any other"| N["no Retur section"]
 ```
 
+🔄 **2026-12-24** — the page is the order's alone again: the return's own address holds a page of its own
+([a-return-page-folds-what-the-door-does-not-read](returns_decision.md#a-return-page-folds-what-the-door-does-not-read)), so
+`as="return"` is gone. This section stays here, for a return opened from the orders.
+
 # Contradiction
 
 ## the-order-page-puts-catatan-before-tag-again

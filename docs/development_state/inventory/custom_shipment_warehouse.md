@@ -39,7 +39,7 @@ rules it produced are in [context_decision.md](../../technical/frontend/context_
 | parcel's page | `/inventories/custom-shipments/:id` | `pages/custom-shipment-warehouse-detail` (+ `components/ParcelTitleRow`) |
 | accept page | `/inventories/custom-shipments/in/:id/accept` | `pages/custom-shipment-accept` (+ `components/ParcelSummary`, `pending.ts`) — `ReceiveBoxView` |
 
-New shared: `components/entity/FromCell`, `features/customShipment/CustomShipmentIdentityCard`, `CustomShipmentItemsCell`,
+New shared: `features/customShipment/CustomShipmentIdentityCard`, `CustomShipmentItemsCell`,
 `handoverPending.ts`. Extended: `ChoiceFilter` (`icon`, option `node`), `ProductLinesDialog` (`identity`),
 `CustomShipmentTagFilter` (`icon`), `CustomShipmentRowTags` (`narrow`), `HandoverDialog` (identity card, who-pays alert,
 optional cost). Removed: `ReceiveDialog` in `features/restockResolution/InboundActions` (Terima opens the accept page),

@@ -17,6 +17,7 @@ export function OutboundParcel({
   warehouse,
   createdBy,
   courier,
+  term,
   onOpen,
 }: {
   shipment: CustomShipment;
@@ -25,6 +26,8 @@ export function OutboundParcel({
   warehouse: Team | undefined;
   createdBy: string;
   courier: ShipmentChannel | undefined;
+  /** The list's search term — what it matched is marked yellow. */
+  term?: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -35,6 +38,7 @@ export function OutboundParcel({
     <ParcelEntry
       phone={phone}
       picturesFor={s.teamId}
+      term={term}
       onOpen={onOpen}
       facts={{
         id: s.id,
@@ -42,9 +46,8 @@ export function OutboundParcel({
         status: <CustomShipmentStatusBadge status={s.status} />,
         problem: <GoodsMissingBlockLine shipment={s} />,
         kind: <CustomShipmentKindBadge kind={s.kind} />,
-        warehouseId: s.warehouseId,
         warehouseName,
-        warehouse,
+        warehouseCode: warehouse?.teamCode,
         warehouseTestId: `custom-shipment-other-${id}`,
         party: s.recipient.name,
         partyTestId: `custom-shipment-recipient-${id}`,

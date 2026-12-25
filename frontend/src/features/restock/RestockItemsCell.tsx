@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Span, Stack } from "@chakra-ui/react";
 import type { RestockRequestItem } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { ProductLinesDialog } from "../../components/products/ProductLinesDialog";
 import type { ProductLine } from "../../components/products/ProductLinesDialog";
+import { searchedLine } from "../../lib/searchHit";
 import { askedQuantity } from "./summary";
 
 // The "what is in this restock" cell, shared by the selling list and the warehouse list (#105/#133).
@@ -23,6 +25,7 @@ export function RestockItemsCell({
   picturesFor,
   identity,
   title,
+  term,
 }: {
   items: RestockRequestItem[];
   /**
@@ -38,6 +41,11 @@ export function RestockItemsCell({
   identity?: ReactNode;
   /** The dialog's title — *Produk Restok #501*. */
   title?: string;
+  /**
+   * The list's search term. A row found BY A PRODUCT names that product instead of its first — its SKU or its name,
+   * whichever matched — with the matched piece marked, so the row says why it is there.
+   */
+  term?: string;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -62,6 +70,9 @@ export function RestockItemsCell({
     totalPrice: Number(item.total),
   }));
 
+  const found = searchedLine(items, term);
+  const named = found ?? first.productCode;
+
   return (
     <Stack gap="0" minW="0">
       <Span fontWeight="medium">
@@ -76,7 +87,7 @@ export function RestockItemsCell({
 
       {rest.length === 0 ? (
         <Span fontSize="xs" color="fg.muted" lineClamp={1}>
-          {first.productCode}
+          <SearchMark text={named} term={term} />
         </Span>
       ) : (
         <ProductLinesDialog
@@ -85,7 +96,8 @@ export function RestockItemsCell({
           picturesFor={picturesFor}
           identity={identity}
           title={title}
-          label={t("restock.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
+          label={t("restock.table.firstAndMore", { productCode: named, count: rest.length })}
+          found={found && term ? { text: found, term } : undefined}
           testId="restock-items"
         />
       )}

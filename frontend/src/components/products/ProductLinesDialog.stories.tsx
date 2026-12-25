@@ -206,3 +206,21 @@ export const NamesItsRecord: Story = {
     await expect(identity.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 };
+
+// THE PRODUCT A SEARCH FOUND THE ROW BY (a-search-marks-what-it-found) — named on the trigger with the matched piece marked;
+// a long name is cut, the count after it never is.
+export const FoundByASearch: Story = {
+  name: "Found by a search",
+  args: {
+    label: "Teh Melati Kemasan Besar Isi Dua Belas Botol 100g +2 more",
+    found: { text: "Teh Melati Kemasan Besar Isi Dua Belas Botol 100g", term: "teh" },
+  },
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByTestId("product-lines-more");
+
+    await expect(trigger.querySelector("mark")).toHaveTextContent(/^Teh$/);
+    await expect(trigger).toHaveTextContent(/\+2 more$/);
+    const name = trigger.querySelector("mark")!.parentElement!;
+    await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  },
+};

@@ -54,10 +54,9 @@ export const RaisedByAFormerUser: Story = {
   },
 };
 
-// THE OWNER'S COLUMN ORDER (the-restock-list-leads-with-its-references) — the restock's own number first, in a column
-// with no heading words (owner, 2026-12-21), then the reference, the supplier, the warehouse, the products, the total, the
-// courier, the status, its tags (#87 — always drawn, the owner's 🔄 under the-restock-tags-prototype-is-accepted), the two
-// dates and the actions.
+// THE COLUMNS (the-restock-lists-columns) — the restock's own number first, in a column with no heading words, then where it
+// goes, how it travels, its order id, what is in it, who it was bought from, the total, the status, its tags, the two dates
+// and the actions. The warehouse is its name over its code, the code a badge that copies nothing.
 export const TheReferenceLeadsTheRow: Story = {
   name: "Columns",
   play: async ({ canvasElement }) => {
@@ -68,12 +67,12 @@ export const TheReferenceLeadsTheRow: Story = {
 
     await expect(headings).toEqual([
       "",
-      "Reference",
-      "Supplier",
       "Warehouse",
-      "Products",
-      "Total",
       "Shipment",
+      "Order ID",
+      "Products",
+      "Supplier",
+      "Total",
       "Status",
       "Tags",
       "Created",
@@ -82,12 +81,19 @@ export const TheReferenceLeadsTheRow: Story = {
     ]);
     // Our own number leads the row.
     await expect(canvas.getByTestId("restock-open-503")).toHaveTextContent("#503");
+
+    const warehouse = canvas.getByTestId("restock-warehouse-503");
+    const code = await within(warehouse).findByTestId("restock-warehouse-code-503");
+    await expect(warehouse).toHaveTextContent("Gudang Pusat");
+    await expect(warehouse.querySelector("button, svg")).toBeNull();
+    await expect(code.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      warehouse.querySelector("span")!.getBoundingClientRect().bottom - 1,
+    );
   },
 };
 
-// THE ORDER NUMBER AND THE TRACKING NUMBER ARE COPYABLE, and a long one is cut with its tooltip saying it whole (owner:
-// *"order id dan resinya copyable … harus ada pembatasan tapi juga harus ada cara lihat fullnya"*). Copying never opens
-// the restock under it.
+// THE ORDER NUMBER AND THE TRACKING NUMBER ARE COPYABLE, and a long one is cut with its tooltip saying it whole. Copying
+// never opens the restock under it.
 export const TheReferencesCopyAndALongOneIsCut: Story = {
   name: "Copy, and a long one cut",
   play: async ({ canvasElement }) => {

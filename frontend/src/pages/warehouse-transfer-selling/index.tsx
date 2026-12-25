@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Collapsible, Flex, HStack, Heading, Icon, Skeleton, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Collapsible, Flex, HStack, Heading, Icon, Skeleton, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
 import { ArrowLeftRight, ArrowRight, Info, List, Plus, Pointer, SearchX, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -25,6 +25,7 @@ import { TransferSummary } from "./components/TransferSummary";
 import { WAREHOUSE_TRANSFER_SELLING_PENDING } from "./pending";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
@@ -42,6 +43,7 @@ import { TeamSelect } from "../../components/teams/TeamSelect";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { personName } from "../../lib/users";
 import { dateRangeCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
@@ -53,7 +55,7 @@ const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 // WarehouseTransferSellingPage — THE TEAM'S OWN TRANSFERS: stock it is moving between the warehouses that hold it
 // (the-team-opens-the-sender-ships-the-receiver-accepts). It answers "where is my stock going, and has it got there":
 //
-//   - the ROUTE leads — from where to where, each warehouse a pill opening its card;
+//   - the ROUTE leads — from where to where, each warehouse its name over its code;
 //   - the VALUE is the goods moved, filled by the system from A's batches (the-system-fills-a-transfers-prices), and
 //     the shipping cost has a column of its own beside it, never inside (a-transfer-has-the-restocks-two-costs);
 //   - units broken or missing at B are badged under the status — the loss is the team's
@@ -68,8 +70,8 @@ const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 //   [⌕ Cari …                                        ] [⌂ Semua gudang ⌄] [📅 Semua tanggal] [↺ Reset]
 //   Semua Status · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan        [▥ Statistik ⌄]
 //   [Total 12 transfer] [Dibuat 2 transfer] …          ← the Statistik panel, shut on every visit (TransferSummary)
-//   #603  [⌂] Gudang Pusat → Gudang Cabang  3 produk · 64 pcs  1.250.000  18.000  [JNE]   [Diterima]   10 Nov 08:47  12 Nov 09:10  ⋯
-//                                           SKU… +2 lainnya                       JNE77…  [kurang 2]   oleh Ani      oleh Budi
+//   #603  Gudang Pusat → Gudang Cabang  [JNE]    3 produk · 64 pcs  1.250.000  18.000  [Diterima]  10 Nov 08:47  12 Nov 09:10  ⋯
+//         [WH-01]        [WH-02]        JNE77…   SKU… +2 lainnya                       [kurang 2]  oleh Ani      oleh Budi
 //
 // EVERY FILTER IS SERVER-SIDE — the list is paginated, so a client-side filter would narrow one page and lie in the
 // pager.
@@ -141,6 +143,22 @@ export function WarehouseTransferSellingPage() {
 
   const warehouseName = (id: bigint) =>
     teams.data?.[id.toString()]?.name || t("warehouseTransfer.warehouseRef", { id: id.toString() });
+
+  // A warehouse on a row: its name, and its code under it as a badge.
+  const warehouseCell = (id: bigint, testId: string) => {
+    const code = teams.data?.[id.toString()]?.teamCode;
+
+    return (
+      <Stack gap="1" align="start">
+        <Span data-testid={testId}>{warehouseName(id)}</Span>
+        {code && (
+          <Badge colorPalette="gray" variant="subtle" data-testid={`${testId}-code`}>
+            {code}
+          </Badge>
+        )}
+      </Stack>
+    );
+  };
 
   function actorLabel(id: bigint): string {
     if (id === 0n) return "";
@@ -281,6 +299,7 @@ export function WarehouseTransferSellingPage() {
               warehouseName={warehouseName}
               createdBy={actorLabel(transfer.createdByUserId)}
               courier={couriers.data?.get(transfer.shipmentId.toString())}
+              term={term}
               onOpen={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
             />
           ))}
@@ -297,10 +316,10 @@ export function WarehouseTransferSellingPage() {
               {/* The number leads; its heading is only spoken (the-id-column-has-no-heading). */}
               <Table.ColumnHeader aria-label={t("warehouseTransfer.table.transfer")} />
               <Table.ColumnHeader>{t("warehouseTransfer.table.fromTo")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("warehouseTransfer.table.shipment")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("warehouseTransfer.table.products")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("warehouseTransfer.table.value")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("warehouseTransfer.table.cost")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("warehouseTransfer.table.shipment")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("warehouseTransfer.table.status")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("warehouseTransfer.table.created")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("warehouseTransfer.table.acceptedAt")}</Table.ColumnHeader>
@@ -319,21 +338,32 @@ export function WarehouseTransferSellingPage() {
                   onClick={() => navigate(`${TRANSFER_PATH}/${id}`)}
                 >
                   <Table.Cell>
-                    <Span fontWeight="medium">#{id}</Span>
+                    <Span fontWeight="medium">
+                      <SearchMark text={`#${id}`} term={isRecordNumber(transfer.id, term) ? `#${id}` : undefined} />
+                    </Span>
                   </Table.Cell>
-                  {/* ASAL → TUJUAN — one warehouse icon on its tile at the front, then the two names as text. */}
+                  {/* ASAL → TUJUAN — the two names, plain, each over its code (owner, 2026-12-24), as the restock list's. */}
                   <Table.Cell data-testid={`transfer-route-${id}`}>
-                    <HStack gap="2.5" whiteSpace="nowrap">
-                      <Flex boxSize="7" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted">
-                        <Icon as={Warehouse} boxSize="3.5" />
-                      </Flex>
-                      <Span data-testid={`transfer-from-${id}`}>{warehouseName(transfer.fromWarehouseId)}</Span>
+                    <HStack gap="6" whiteSpace="nowrap">
+                      {warehouseCell(transfer.fromWarehouseId, `transfer-from-${id}`)}
                       <Icon as={ArrowRight} boxSize="3" color="fg.muted" flexShrink={0} />
-                      <Span data-testid={`transfer-to-${id}`}>{warehouseName(transfer.toWarehouseId)}</Span>
+                      {warehouseCell(transfer.toWarehouseId, `transfer-to-${id}`)}
                     </HStack>
                   </Table.Cell>
+                  {/* How it travels — the courier, and its resi to copy once A has shipped it. */}
                   <Table.Cell>
-                    <TransferItemsCell items={transfer.items} transferId={transfer.id} picturesFor={teamId} />
+                    <Stack gap="0" align="start" minW="0">
+                      <ShipmentChannelBadge
+                        channelId={transfer.shipmentId}
+                        channel={couriers.data?.get(transfer.shipmentId.toString())}
+                      />
+                      {transfer.receipt.trim() !== "" && (
+                        <CopyText value={transfer.receipt} mono maxW="10rem" highlight={term} testId={`transfer-receipt-${id}`} />
+                      )}
+                    </Stack>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <TransferItemsCell items={transfer.items} transferId={transfer.id} picturesFor={teamId} term={term} />
                   </Table.Cell>
                   <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`transfer-value-${id}`}>
                     {formatRupiahNumber(transfer.total)}
@@ -345,18 +375,6 @@ export function WarehouseTransferSellingPage() {
                     ) : (
                       <Span color="fg.muted">—</Span>
                     )}
-                  </Table.Cell>
-                  {/* How it travels — the courier, and its resi to copy once A has shipped it. */}
-                  <Table.Cell>
-                    <Stack gap="0" align="start" minW="0">
-                      <ShipmentChannelBadge
-                        channelId={transfer.shipmentId}
-                        channel={couriers.data?.get(transfer.shipmentId.toString())}
-                      />
-                      {transfer.receipt.trim() !== "" && (
-                        <CopyText value={transfer.receipt} mono maxW="10rem" testId={`transfer-receipt-${id}`} />
-                      )}
-                    </Stack>
                   </Table.Cell>
                   <Table.Cell>
                     <Stack gap="1" align="start">

@@ -6,7 +6,9 @@ import { Truck, UserRound, Users } from "lucide-react";
 import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { RowMenuButton } from "../../../components/chrome/RowMenu";
+import { SearchMark } from "../../../components/chrome/SearchMark";
 import { toaster } from "../../../components/feedback/Toaster";
+import { FoundProduct } from "../../../components/products/FoundProduct";
 import { CustomShipmentKindBadge, CustomShipmentStatusBadge, payerKey } from "../../../features/customShipment/CustomShipmentBadges";
 import { CustomShipmentIdentityCard } from "../../../features/customShipment/CustomShipmentIdentityCard";
 import type { CustomShipment } from "../../../features/customShipment/customShipments";
@@ -16,7 +18,9 @@ import { CustomShipmentRowTags } from "../../../features/customShipment/tags/Cus
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { PRESSABLE } from "../../../lib/motion";
+import { isRecordNumber } from "../../../lib/searchHit";
 import { useHold } from "../../../lib/useHold";
+import { FoundRecipient } from "./FoundRecipient";
 
 // ONE PARCEL ON THE WAREHOUSE'S PHONE — the restock list's card (RestockPhoneBlock), for a parcel going out:
 //
@@ -27,12 +31,13 @@ import { useHold } from "../../../lib/useHold";
 //   [Fragile] [Sampel VIP]                                    its tags — only while the list is filtered by tag
 //   10 Nov 08:47                            [Dibayar gudang]  when it was asked for, and who pays the courier
 //
-// Neither its product names nor its recipient: those are read on the parcel's page.
+// Neither its product names nor its recipient: those are read on the parcel's page — save the one the search found it by.
 export function ParcelPhoneBlock({
   shipment,
   teamName,
   byName,
   courier,
+  term,
   showTags,
   holds,
   picked,
@@ -44,6 +49,8 @@ export function ParcelPhoneBlock({
   /** Who asked for it — "" when it is not known. */
   byName: string;
   courier: ShipmentChannel | undefined;
+  /** The list's search term — what it matched is marked yellow. */
+  term?: string;
   /** The list is filtered by tag, so each card shows its own. */
   showTags: boolean;
   /** Cards are picked here at all — by a tap; a hold opens. */
@@ -84,7 +91,7 @@ export function ParcelPhoneBlock({
     >
       <Flex align="center" gap="2" minW="0" wrap="wrap">
         <Text fontWeight="bold" flexShrink={0}>
-          #{id}
+          <SearchMark text={`#${id}`} term={isRecordNumber(shipment.id, term) ? `#${id}` : undefined} />
         </Text>
         <CustomShipmentStatusBadge status={shipment.status} />
         <CustomShipmentKindBadge kind={shipment.kind} />
@@ -138,6 +145,10 @@ export function ParcelPhoneBlock({
           </Badge>
         </Stack>
       </Flex>
+
+      {/* The card names neither, but the search reads both — so a card found by one says so. */}
+      <FoundRecipient name={shipment.recipient.name} term={term} testId={`custom-shipment-found-recipient-${id}`} />
+      <FoundProduct items={shipment.items} term={term} testId={`custom-shipment-found-product-${id}`} />
 
       {/* The tags' line shows only under a tag filter; the ⋯'s Ubah Tag opens its sheet either way. */}
       <Box display={showTags ? "contents" : "none"}>

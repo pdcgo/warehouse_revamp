@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Avatar, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamTypeBadge, teamTypeAvatar } from "../badges/TeamTypeBadge";
 
@@ -88,9 +88,10 @@ export function TeamItem({ team, action, size = "sm", caption, onImageClick, sha
             {name}
           </Text>
           {caption && (
-            <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+            // Words are cut to one line; a caption with a badge in it is not — the cut would take the badge's edge.
+            <Box fontSize="xs" color="fg.muted" textAlign="start" lineClamp={typeof caption === "string" ? 1 : undefined}>
               {caption}
-            </Text>
+            </Box>
           )}
         </Stack>
         {action}

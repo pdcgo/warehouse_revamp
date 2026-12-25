@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Flex, Heading, Spacer, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { PackageOpen, SearchX, Undo2 } from "lucide-react";
+import { Badge, Box, Button, Flex, Heading, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Clock, PackageOpen, SearchX, Truck, Undo2, Users } from "lucide-react";
 
+import { CopyText } from "../../components/chrome/CopyText";
 import { HeaderActions } from "../../components/chrome/HeaderActions";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { FilterGroup } from "../../components/chrome/FilterPanel";
@@ -12,22 +14,23 @@ import { BrandLogo } from "../../components/badges/BrandLogo";
 import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
-import { TeamItem } from "../../components/entity/TeamItem";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { MARKETPLACES, MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { AwbCell, DateAgoCell, ShopRefCell } from "../../features/orders/OrderRowCells";
+import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
+import { Nothing } from "../../features/orders/OrderRowCells";
 import type { OrderFilters } from "../../features/orders/queries";
-import { useOrders, useOrderStat } from "../../features/orders/queries";
+import { NO_ORDER_FILTERS, useOrders, useOrderStat } from "../../features/orders/queries";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
 import { acceptsReturnHere, useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { RETURN_LATE_AFTER_SECONDS, type ReturnElsewhere, ReturnGoesTo, ReturnStateBadge } from "../../features/orders/ReturnBadges";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { summariseOrderStat } from "../../features/orders/stat";
-import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
 import { useShipmentChannelOptions } from "../../features/shipment/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
@@ -38,9 +41,17 @@ import { OrderDateField, OrderStatus } from "../../gen/warehouse/selling/v1/orde
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
+import { ROW_OPENS } from "../../lib/motion";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { ReturnAcceptButton, ReturnBlock, ReturnStateCell, type ReturnElsewhere } from "./components/ReturnRow";
+import {
+  ReturnAcceptButton,
+  ReturnBlock,
+  ReturnDateCell,
+  ReturnItemsCell,
+  ReturnNumber,
+} from "./components/ReturnRow";
 import { RETURNS_PENDING } from "./pending";
+import { useReturnProducts } from "./returnProducts";
 
 // BARANG MASUK › RETUR — THE WAREHOUSE'S REAL LIST OF RETURNS (the-retur-menu-is-the-warehouses-return-list, accepted as
 // drawn in the-retur-list-prototype-is-accepted, docs/business/inventory/return_decision.md). Every return of the
@@ -61,12 +72,9 @@ import { RETURNS_PENDING } from "./pending";
 // With the two return statuses that is exactly *shipped from here or returning here*. A return that never arrives goes
 // `lost` (a-return-that-never-arrives-goes-lost) and leaves this list. No money (a-warehouse-sees-no-seller-money).
 //
-// WHERE A ROW GOES:
-//   waiting  → the accept page (the-return-accept-page-is-accepted), carrying the list's address so its Back and its
-//              Accept come back to the same narrowed list; a return addressed elsewhere opens it too, and the page says
-//              where it goes
-//   accepted → the order's page (`/warehouse-orders/:id/detail`), where the accept's note names what was broken or missing
-//   a monitor (no writes) → the order's page always: the accept page is a write, turned away at its door
+// WHERE A ROW GOES: the return's own page, `/inventories/returns/:id`, waiting or accepted. The accept page is reached by a
+// button only — the row's Terima, or the header's — and both carry the list's address, so Back and Accept come back to the
+// same narrowed list.
 
 type StateTab = "waiting" | "accepted" | "all";
 
@@ -78,14 +86,16 @@ const STATE_TABS: { id: StateTab; labelKey: string; statuses: OrderStatus[] }[] 
 
 const TAB_CODEC = oneOfCodec(STATE_TABS.map((tab) => tab.id));
 
-// WHICH DATE THE WINDOW READS, named as the tabs (owner: "Diminta itu lebih cocok diproses dan ada tipe diterima", then
-// "atau sesuai tab saja, menjadi menunggu", retur-dates-follow-the-tabs): Menunggu — the day the order first entered
-// `return` (it was *Diminta*), the default — or Diterima, the day it was accepted. ⚠ Diterima is not read yet (RETURNS_PENDING acceptedDate): picked, the
-// window is left out.
+// WHICH DATE THE WINDOW READS, named as the tabs (retur-dates-follow-the-tabs): Menunggu — the day the order first entered
+// `return`, the default — or Diterima, the day it was accepted. ⚠ Diterima is not read yet (RETURNS_PENDING acceptedDate):
+// picked, the window is left out.
 type ReturnDateField = "waiting" | "accepted";
 const DATE_FIELD_CODEC = oneOfCodec<ReturnDateField>(["waiting", "accepted"]);
 const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+/** Every return of this warehouse, by the day it started waiting — what the cards count, whatever the filters say. */
+const EVERY_RETURN: OrderFilters = { ...NO_ORDER_FILTERS, dateField: OrderDateField.ENTERED_RETURN };
 
 /** What the Filter panel holds (retur-filters-are-the-order-lists) — its draft, applied on Terapkan. */
 interface FoldedFilters {
@@ -168,10 +178,21 @@ export function ReturnsPage() {
   const statQuery = useOrderStat({ teamId: warehouseId, filters });
   const stat = statQuery.data ? summariseOrderStat(statQuery.data) : undefined;
 
+  // THE CARDS — what is owed whatever the filters say: every return still waiting, and of those the ones past a week. The
+  // moment is taken once, on opening, so the read keeps one key.
+  const [lateBefore] = useState(() => BigInt(Math.floor(Date.now() / 1000)) - RETURN_LATE_AFTER_SECONDS);
+  const waitingStat = useOrderStat({ teamId: warehouseId, filters: EVERY_RETURN }).data;
+  const lateFilters = useMemo<OrderFilters>(() => ({ ...EVERY_RETURN, toUnix: lateBefore }), [lateBefore]);
+  const lateStat = useOrderStat({ teamId: warehouseId, filters: lateFilters }).data;
+  const waitingCount = waitingStat ? summariseOrderStat(waitingStat).count(OrderStatus.RETURN) : undefined;
+  const lateCount = lateStat ? summariseOrderStat(lateStat).count(OrderStatus.RETURN) : undefined;
+  const isLate = (order: Order) =>
+    order.status === OrderStatus.RETURN && order.dateEnteredAtUnix > 0n && order.dateEnteredAtUnix < lateBefore;
+
   const orders = query.data?.orders ?? [];
   const totalItems = query.data?.totalItems ?? 0;
   const loading = query.isPending && warehouseId !== undefined;
-  const shopNames = useShopsByIds({ shopIds: orders.map((order) => order.shopId) }).data ?? NO_SHOPS;
+  const productsOf = useReturnProducts({ warehouseId, orderIds: orders.map((order) => order.id) });
   // The sellers and the return warehouses the page names, in one TeamByIds.
   const names = useTeamsByIds({ ids: orders.flatMap((order) => [order.teamId, order.returnWarehouseId]) }).data;
   const teamName = (id: bigint) => names?.[id.toString()]?.name ?? (id > 0n ? `#${id}` : "");
@@ -181,10 +202,8 @@ export function ReturnsPage() {
     return item.statuses.reduce((n, s) => n + stat.count(s), 0);
   }
 
-  // EVERY ROW OPENS THE RETURN'S OWN PAGE, `/inventories/returns/:id` (owner: *"klik di tabel buka detail, terima cuma dari
-  // button"*, *"buat routenya sendiri di /inventories/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
-  // a-return-has-its-own-address) — a waiting one too. The accept page is reached only by a button: the row's Terima,
-  // the return page's Terima Retur, the header's Receive a Return.
+  // EVERY ROW OPENS THE RETURN'S OWN PAGE, a waiting one too (a-retur-row-opens-the-order-terima-is-its-button,
+  // a-return-has-its-own-address).
   function openRow(order: Order) {
     navigate(`/inventories/returns/${order.id}`, { state: fromHere(location) });
   }
@@ -277,21 +296,22 @@ export function ReturnsPage() {
   }
 
   const showAccepted = activeTab.id !== "waiting";
+  // An accepted return has no step left, and a monitor takes none.
+  const showActions = mayWrite && activeTab.id !== "accepted";
 
   return (
     <Stack gap="section" animationStyle="enter" data-testid="return-list-page">
-      {/* ONE HEADER ROW (the-phone-header-is-one-row): the title, the team, and Receive a Return — the crew's way in for a
-          parcel at the door (search, force if needed, accept). Through HeaderActions, as every page header: a full-size
-          button on a desktop, not a small one (owner: "button action di atas, retur tidak small",
-          retur-header-actions-are-full-size), an icon on a phone (a-phone-header-action-is-an-icon). */}
-      <Flex align="center" gap="card" wrap={mobile ? "nowrap" : "wrap"} data-testid="return-list-header">
-        <Heading size="md" flexShrink={0}>
-          {t("returnList.title")}
-        </Heading>
-        <Badge colorPalette="brand" truncate minW="0">
-          {current.teamName}
-        </Badge>
-        <Spacer />
+      {/* THE PAGE NAMES ITSELF (the-desktop-shell-has-no-top-bar) and no team — the switcher does. Receive a Return is the
+          crew's way in for a parcel at the door (search, force if needed, accept), through HeaderActions: a full-size button
+          on a desktop (retur-header-actions-are-full-size), an icon on a phone (a-phone-header-action-is-an-icon). */}
+      <Flex align="flex-start" justify="space-between" gap="card" data-testid="return-list-header">
+        <Stack gap="0" flex="1" minW="0">
+          <Heading size="md">{t("returnList.title")}</Heading>
+          {/* On a phone one line — a shorter sentence, not the long one cut (a-phone-subtitle-is-one-short-line). */}
+          <Text fontSize="sm" color="fg.muted" truncate={mobile}>
+            {t(mobile ? "returnList.subtitleShort" : "returnList.subtitle")}
+          </Text>
+        </Stack>
         <HeaderActions
           menuLabel={t("orders.actions")}
           menuTestId="return-list-actions"
@@ -311,12 +331,35 @@ export function ReturnsPage() {
       {/* WHAT RETUR CANNOT DO YET (features/pending) — the folded strip; each part's ⚠ sits on its control. */}
       <NotImplementedSummary list={RETURNS_PENDING} />
 
-      {/* THE CREW'S FILTERS, laid out as the warehouse order list's (owner: "marketplace dan jasa kirim kaya order, masuk
-          filter panel, tombol resetnya ada, dan searchnya panjang", retur-filters-are-the-order-lists): the search fills
-          the strip, the date and the team stay in it, marketplace and courier fold behind one Filter button — chips,
-          applied on Terapkan, named under the strip — and Reset is there from the start. The date window reads when the
-          return started waiting — or was accepted, retur-dates-follow-the-tabs — and the trigger says which. A phone
-          keeps its sheet of pickers (a-phone-filters-from-a-sheet). */}
+      <SummaryStrip testId="return-list-summary">
+        <SummaryCard
+          emphasis
+          large
+          small={mobile}
+          icon={Undo2}
+          label={t("returnList.stat.waiting")}
+          value={waitingCount?.toString() ?? "—"}
+          unit={t("returnList.stat.unit")}
+          note={t("returnList.stat.waitingNote")}
+          testId="return-list-stat-waiting"
+        />
+        <SummaryCard
+          large
+          small={mobile}
+          icon={Clock}
+          tone={lateCount ? "error" : undefined}
+          label={t("returnList.stat.late")}
+          value={lateCount?.toString() ?? "—"}
+          unit={t("returnList.stat.unit")}
+          note={t("returnList.stat.lateNote")}
+          testId="return-list-stat-late"
+        />
+      </SummaryStrip>
+
+      {/* THE CREW'S FILTERS, laid out as the warehouse order list's (retur-filters-are-the-order-lists): the search fills
+          the strip, then the team, the date, and the Filter panel holding marketplace and courier. The date window reads
+          when the return started waiting, or was accepted, and its trigger says which. A phone keeps its sheet
+          (a-phone-filters-from-a-sheet). */}
       <FilterBar active={filtered} count={filterCount} applied={applied} testId="return-list-filters" onClear={clearFilters}>
         <SettledSearch
           word={search}
@@ -325,6 +368,17 @@ export function ReturnsPage() {
           testId="return-list-search"
           fill
         />
+        <FilterField w="15rem" testId="return-list-team-filter">
+          <TeamSelect
+            icon={Users}
+            teamType={TeamType.SELLING}
+            value={sellerId > 0n ? sellerId : undefined}
+            placeholder={t("warehouseOrders.filter.team")}
+            showType={false}
+            optionCode
+            onChange={(id) => refilter(() => setSellerId(id))}
+          />
+        </FilterField>
         <FilterField w="auto">
           <DateRangePicker
             value={range}
@@ -339,16 +393,8 @@ export function ReturnsPage() {
             ]}
             field={dateField}
             onFieldChange={(v) => refilter(() => setDateField(v))}
+            sheetOnPhone
             testId="return-list-date"
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="return-list-team-filter">
-          <TeamSelect
-            teamType={TeamType.SELLING}
-            value={sellerId > 0n ? sellerId : undefined}
-            placeholder={t("warehouseOrders.filter.team")}
-            showType={false}
-            onChange={(id) => refilter(() => setSellerId(id))}
           />
         </FilterField>
         <FilterMore count={moreCount} onOpen={seedDraft} onApply={applyDraft} onReset={() => setDraft(NO_FOLDED)}>
@@ -364,6 +410,7 @@ export function ReturnsPage() {
               </FilterField>
               <FilterField w="15rem" testId="return-list-courier-filter">
                 <ShipmentChannelSelect
+                  icon={Truck}
                   value={courier}
                   placeholder={t("warehouseOrders.filter.courier")}
                   onChange={(channelId) => refilter(() => setCourier(channelId))}
@@ -447,15 +494,17 @@ export function ReturnsPage() {
         ) : (
           <RefreshOverlay busy={query.isFetching && !query.isPending}>
             {mobile ? (
-              <Stack gap="2" data-testid="return-list-blocks">
+              <Stack gap="3" data-testid="return-list-blocks">
                 {orders.map((order) => (
                   <ReturnBlock
                     key={String(order.id)}
                     order={order}
                     team={teamName(order.teamId)}
-                    shops={shopNames}
+                    products={productsOf(order.id)}
                     goesTo={goesTo(order)}
                     accept={acceptsHere(order) ? <ReturnAcceptButton order={order} onAccept={() => openAccept(order.id)} /> : undefined}
+                    late={isLate(order)}
+                    term={settledSearch}
                     onOpen={() => openRow(order)}
                   />
                 ))}
@@ -466,71 +515,108 @@ export function ReturnsPage() {
                   <Table.Root size="sm" data-testid="return-list-table">
                     <Table.Header>
                       <Table.Row>
-                        <Table.ColumnHeader>{t("returnList.col.order")}</Table.ColumnHeader>
+                        {/* The number's heading is spoken, not drawn, as every list's. */}
+                        <Table.ColumnHeader aria-label={t("returnList.col.order")} />
                         <Table.ColumnHeader>{t("returnList.col.seller")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("warehouseOrders.col.shop")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("warehouseOrders.col.awb")}</Table.ColumnHeader>
-                        <Table.ColumnHeader textAlign="end">{t("orders.qty")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("picking.table.status")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("orders.shipping")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("returnList.col.orderId")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("orders.customer")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>
+                          <Flex align="center" gap="1.5">
+                            {t("productLines.title")}
+                            <NotImplemented list={RETURNS_PENDING} id="lines" />
+                          </Flex>
+                        </Table.ColumnHeader>
+                        <Table.ColumnHeader>
+                          <Flex align="center" gap="1.5">
+                            {t("picking.table.status")}
+                            {/* Only where an accepted return can be in the list. */}
+                            {showAccepted && <NotImplemented list={RETURNS_PENDING} id="count" />}
+                          </Flex>
+                        </Table.ColumnHeader>
                         <Table.ColumnHeader>{t("returnList.col.asked")}</Table.ColumnHeader>
                         {showAccepted && <Table.ColumnHeader>{t("returnList.col.accepted")}</Table.ColumnHeader>}
-                        <Table.ColumnHeader w="1" />
+                        {showActions && <Table.ColumnHeader textAlign="end">{t("orders.actions")}</Table.ColumnHeader>}
                       </Table.Row>
                     </Table.Header>
                     <Table.Body>
                       {orders.map((order) => {
-                        const shop = shopNames.get(order.shopId.toString());
+                        const id = order.id.toString();
+                        const sellerCode = names?.[order.teamId.toString()]?.teamCode;
+                        const resi = order.receiptCode.trim();
+                        const ref = order.orderExternalRefId.trim();
 
                         return (
-                          <Table.Row
-                            key={String(order.id)}
-                            cursor="pointer"
-                            onClick={() => openRow(order)}
-                            data-testid={`return-list-row-${order.id}`}
-                          >
+                          <Table.Row key={id} {...ROW_OPENS} onClick={() => openRow(order)} data-testid={`return-list-row-${id}`}>
                             <Table.Cell>
-                              <Stack gap="0.5" minW="0">
-                                <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`return-list-order-${order.id}`}>
-                                  #{order.id.toString()}
-                                </Text>
-                                <Text fontSize="xs" color="fg.muted" lineClamp={1}>
-                                  {order.customerName || "—"}
-                                </Text>
+                              <Span fontWeight="medium" whiteSpace="nowrap" data-testid={`return-list-order-${id}`}>
+                                <ReturnNumber id={order.id} term={settledSearch} />
+                              </Span>
+                            </Table.Cell>
+                            <Table.Cell minW="6.375rem" maxW="11rem" data-testid={`return-list-seller-${id}`}>
+                              <Stack gap="1" align="start" minW="0">
+                                <Span lineClamp={1}>{teamName(order.teamId)}</Span>
+                                {sellerCode && (
+                                  <Badge colorPalette="gray" variant="subtle" data-testid={`return-list-seller-code-${id}`}>
+                                    {sellerCode}
+                                  </Badge>
+                                )}
                               </Stack>
                             </Table.Cell>
-                            <Table.Cell data-testid={`return-list-seller-${order.id}`}>
-                              <TeamItem
-                                size="xs"
-                                team={{ teamName: teamName(order.teamId), teamType: TeamType.SELLING, teamId: order.teamId }}
-                              />
+                            <Table.Cell>
+                              <Stack gap="0" align="start" minW="0">
+                                {order.shipmentChannelId > 0n ? <OrderCourierBadge channelId={order.shipmentChannelId} /> : <Nothing />}
+                                {resi !== "" && (
+                                  <CopyText value={resi} mono maxW="10rem" highlight={settledSearch} testId={`return-list-receipt-${id}`} />
+                                )}
+                              </Stack>
+                            </Table.Cell>
+                            {/* Under the order id, where the parcel goes when it is not here. */}
+                            <Table.Cell maxW="13rem">
+                              <Stack gap="1" align="start" minW="0">
+                                {ref === "" ? (
+                                  <Nothing />
+                                ) : (
+                                  <CopyText value={ref} fontSize="0.8125rem" maxW="10rem" highlight={settledSearch} testId={`return-list-ref-${id}`} />
+                                )}
+                                <ReturnGoesTo order={order} goesTo={goesTo(order)} />
+                              </Stack>
+                            </Table.Cell>
+                            <Table.Cell maxW="14rem">
+                              <Stack gap="0" minW="0">
+                                <Span lineClamp={1} title={order.customerName} data-testid={`return-list-customer-${id}`}>
+                                  {order.customerName ? <SearchMark text={order.customerName} term={settledSearch} /> : "—"}
+                                </Span>
+                                {order.customerPhone && (
+                                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`return-list-phone-${id}`}>
+                                    <SearchMark text={order.customerPhone} term={settledSearch} />
+                                  </Span>
+                                )}
+                              </Stack>
                             </Table.Cell>
                             <Table.Cell>
-                              <ShopRefCell shop={shop} orderRefId={order.orderExternalRefId} />
+                              <ReturnItemsCell order={order} products={productsOf(order.id)} picturesFor={current.teamId} />
                             </Table.Cell>
                             <Table.Cell>
-                              <AwbCell channelId={order.shipmentChannelId} code={order.receiptCode} />
-                            </Table.Cell>
-                            <Table.Cell textAlign="end" data-testid={`return-list-qty-${order.id}`}>
-                              {Number(order.itemQuantity)}
+                              <ReturnStateBadge order={order} />
                             </Table.Cell>
                             <Table.Cell>
-                              <ReturnStateCell order={order} goesTo={goesTo(order)} />
-                            </Table.Cell>
-                            <Table.Cell>
-                              <DateAgoCell unix={order.dateEnteredAtUnix} testId={`return-list-asked-${order.id}`} />
+                              <ReturnDateCell unix={order.dateEnteredAtUnix} late={isLate(order)} testId={`return-list-asked-${id}`} />
                             </Table.Cell>
                             {showAccepted && (
                               <Table.Cell>
                                 {order.status === OrderStatus.RETURN_COMPLETED ? (
-                                  <DateAgoCell unix={order.statusAtUnix} testId={`return-list-accepted-${order.id}`} />
+                                  <ReturnDateCell unix={order.statusAtUnix} testId={`return-list-accepted-${id}`} />
                                 ) : (
-                                  <Text color="fg.subtle">—</Text>
+                                  <Nothing />
                                 )}
                               </Table.Cell>
                             )}
-                            <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                              {acceptsHere(order) && <ReturnAcceptButton order={order} onAccept={() => openAccept(order.id)} />}
-                            </Table.Cell>
+                            {showActions && (
+                              <Table.Cell textAlign="end">
+                                {acceptsHere(order) && <ReturnAcceptButton order={order} onAccept={() => openAccept(order.id)} />}
+                              </Table.Cell>
+                            )}
                           </Table.Row>
                         );
                       })}
@@ -559,7 +645,7 @@ export function ReturnsPage() {
             description={filtered ? t("emptyHint.noMatch") : t("returnList.empty.hint")}
             action={
               filtered ? (
-                <Button size="xs" variant="outline" data-testid="return-list-empty-clear" onClick={clearFilters}>
+                <Button variant="outline" colorPalette="gray" data-testid="return-list-empty-clear" onClick={clearFilters}>
                   {t("orders.clearFilters")}
                 </Button>
               ) : undefined

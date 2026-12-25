@@ -76,3 +76,23 @@ export const OnAPhone: Story = {
     await expect(canvas.getByTestId("pill-kept-name")).toHaveTextContent("Aisle A bawah");
   },
 };
+
+/** A SEARCH OVER THE RACKS (`term`) — the piece it matched marked yellow, in the code or in the name. */
+export const TheSearchedPieceIsMarked: Story = {
+  name: "The searched piece is marked",
+  render: () => (
+    <Flex gap="2" wrap="wrap">
+      <RackPill label="A-01-1" name="Aisle A bawah" term="a-01" testId="pill-by-code" />
+      <RackPill label="A-01-1" name="Aisle A bawah" term="bawah" testId="pill-by-name" />
+      <RackPill label="A-01-1" name="Aisle A bawah" testId="pill-no-search" />
+    </Flex>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const marks = (id: string) => [...canvas.getByTestId(id).querySelectorAll("mark")].map((mark) => mark.textContent);
+
+    await expect(marks("pill-by-code")).toEqual(["A-01"]);
+    await expect(marks("pill-by-name")).toEqual(["bawah"]);
+    await expect(marks("pill-no-search")).toEqual([]);
+  },
+};

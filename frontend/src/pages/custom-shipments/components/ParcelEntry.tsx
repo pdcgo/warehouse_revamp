@@ -10,7 +10,8 @@ import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannel
 import { CopyText } from "../../../components/chrome/CopyText";
 import { RowMenu, RowMenuDots, RowMenuSheet } from "../../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../../components/chrome/RowMenu";
-import { TeamPill } from "../../../components/entity/TeamPill";
+import { SearchMark } from "../../../components/chrome/SearchMark";
+import { FoundProduct } from "../../../components/products/FoundProduct";
 import { CustomShipmentItemsCell } from "../../../features/customShipment/CustomShipmentItemsCell";
 import type { ParcelGoods } from "../../../features/customShipment/CustomShipmentItemsCell";
 import type { RowParcel, RowTagsEditing } from "../../../features/customShipment/tags/CustomShipmentRowTags";
@@ -19,10 +20,10 @@ import { CustomShipmentTagCell } from "../../../features/customShipment/tags/Cus
 import { RestockTagChips } from "../../../features/restock/RestockTagChips";
 import { useCanWrite } from "../../../features/team/TeamContext";
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
-import type { Team } from "../../../gen/warehouse/team/v1/team_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { PRESSABLE, ROW_OPENS } from "../../../lib/motion";
+import { isRecordNumber } from "../../../lib/searchHit";
 import { useHold } from "../../../lib/useHold";
 
 // ONE PARCEL ON THE SELLING TEAM'S LIST, whichever way it goes. The list holds two kinds of record — the parcels the
@@ -36,10 +37,9 @@ export interface ParcelFacts {
   /** The *Barang tidak ketemu* badge — draws nothing when there is none. */
   problem?: ReactNode;
   kind: ReactNode;
-  warehouseId: bigint;
   warehouseName: string;
-  /** The warehouse itself, once its name is read. */
-  warehouse: Team | undefined;
+  /** The warehouse's code, once the warehouse is read. */
+  warehouseCode?: string;
   warehouseTestId: string;
   /** WHO IS AT THE OTHER END — the recipient; the supplier of a parcel coming in (`partySends`). */
   party: string;
@@ -70,22 +70,45 @@ export interface ParcelFacts {
   actionsTestId: string;
 }
 
-export function ParcelEntry({ facts, phone, picturesFor, onOpen }: { facts: ParcelFacts; phone: boolean; picturesFor: bigint; onOpen: () => void }) {
-  return phone ? <ParcelCard facts={facts} onOpen={onOpen} /> : <ParcelRow facts={facts} picturesFor={picturesFor} onOpen={onOpen} />;
+export function ParcelEntry({
+  facts,
+  phone,
+  picturesFor,
+  term,
+  onOpen,
+}: {
+  facts: ParcelFacts;
+  phone: boolean;
+  picturesFor: bigint;
+  /** The list's search term — what it matched is marked yellow. */
+  term?: string;
+  onOpen: () => void;
+}) {
+  return phone ? (
+    <ParcelCard facts={facts} term={term} onOpen={onOpen} />
+  ) : (
+    <ParcelRow facts={facts} picturesFor={picturesFor} term={term} onOpen={onOpen} />
+  );
+}
+
+/** The parcel's number, marked when the search is that number whole. */
+function ParcelNumber({ id, term }: { id: bigint; term?: string }) {
+  return <SearchMark text={`#${id}`} term={isRecordNumber(id, term) ? `#${id}` : undefined} />;
 }
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 
 /**
- * A DESKTOP ROW — the selling transfer list's cells, one context each, two lines at most:
+ * A DESKTOP ROW — the restock and transfer lists' cells in their order, one context each, two lines at most:
  *
- *   #801  (⌂ Gudang Pusat)  Rina Kusuma     3 produk · 5 pcs  195.000        Rp -        [JNE]  [Sampel]  [Diminta]  [Fragile]  10 Nov 08:47  ⋯
- *                           0812-7777-1010  SKU… +2 lainnya          [Dibayar gudang]    JNE01…           [tidak ketemu]        oleh Eko
+ *   #801  Gudang Pusat  [JNE]   Rina Kusuma     3 produk · 5 pcs  195.000        Rp -        [Sampel]  [Diminta]  [Fragile]  10 Nov 08:47  ⋯
+ *         [GDG-PST]     JNE01…  0812-7777-1010  SKU… +2 lainnya          [Dibayar gudang]              [tidak ketemu]        oleh Eko
  *
- * It opens the parcel; the warehouse's pill opens its card, the Tag cell opens Ubah Tag. The menu's dialogs stand beside
- * the row, never inside it. A parcel coming in says its supplier where the recipient stands — *Dari PT Sumber Makmur*.
+ * It opens the parcel; the Tag cell opens Ubah Tag. The menu's dialogs stand beside the row, never inside it. A parcel
+ * coming in says its supplier where the recipient stands — *Dari PT Sumber Makmur*. The search finds a parcel by its number,
+ * its recipient and its products — not by its resi or its supplier, so neither is ever marked.
  */
-function ParcelRow({ facts: p, picturesFor, onOpen }: { facts: ParcelFacts; picturesFor: bigint; onOpen: () => void }) {
+function ParcelRow({ facts: p, picturesFor, term, onOpen }: { facts: ParcelFacts; picturesFor: bigint; term?: string; onOpen: () => void }) {
   const { t } = useTranslation();
   const acting = useCanWrite();
   const id = p.id.toString();
@@ -95,19 +118,32 @@ function ParcelRow({ facts: p, picturesFor, onOpen }: { facts: ParcelFacts; pict
       <RowMenu title={p.menu.title} items={p.menu.items} testId={`custom-shipment-row-menu-${id}`}>
         <Table.Row data-testid={p.testId} {...ROW_OPENS} onClick={onOpen}>
           <Table.Cell>
-            <Span fontWeight="medium">#{id}</Span>
+            <Span fontWeight="medium">
+              <ParcelNumber id={p.id} term={term} />
+            </Span>
           </Table.Cell>
           <Table.Cell>
-            <TeamPill
-              name={p.warehouseName}
-              team={{ teamId: p.warehouseId, teamName: p.warehouse?.name, teamType: p.warehouse?.type, imageUrl: p.warehouse?.imageUrl }}
-              testId={p.warehouseTestId}
-            />
+            <Stack gap="1" align="start">
+              <Span whiteSpace="nowrap" data-testid={p.warehouseTestId}>
+                {p.warehouseName}
+              </Span>
+              {p.warehouseCode && (
+                <Badge colorPalette="gray" variant="subtle" data-testid={`${p.warehouseTestId}-code`}>
+                  {p.warehouseCode}
+                </Badge>
+              )}
+            </Stack>
+          </Table.Cell>
+          <Table.Cell>
+            <Stack gap="0" align="start" minW="0">
+              <ShipmentChannelBadge channelId={p.channelId} channel={p.courier} />
+              {p.resi !== "" && <CopyText value={p.resi} mono maxW="10rem" testId={`custom-shipment-resi-${id}`} />}
+            </Stack>
           </Table.Cell>
           <Table.Cell>
             <Stack gap="0" minW="0">
               <Span truncate maxW="12rem" title={p.party} data-testid={p.partyTestId}>
-                {p.partySends ? t("restockResolution.inbound.fromSupplier", { name: p.party }) : p.party}
+                {p.partySends ? t("restockResolution.inbound.fromSupplier", { name: p.party }) : <SearchMark text={p.party} term={term} />}
               </Span>
               {p.about && (
                 <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`custom-shipment-about-${id}`}>
@@ -117,7 +153,7 @@ function ParcelRow({ facts: p, picturesFor, onOpen }: { facts: ParcelFacts; pict
             </Stack>
           </Table.Cell>
           <Table.Cell>
-            <CustomShipmentItemsCell shipment={p.goods} picturesFor={picturesFor} showPrices={p.value !== undefined} />
+            <CustomShipmentItemsCell shipment={p.goods} picturesFor={picturesFor} showPrices={p.value !== undefined} term={term} />
           </Table.Cell>
           <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={p.valueTestId}>
             {p.value !== undefined ? formatRupiahNumber(p.value) : <Span color="fg.muted">—</Span>}
@@ -141,12 +177,6 @@ function ParcelRow({ facts: p, picturesFor, onOpen }: { facts: ParcelFacts; pict
                 —
               </Text>
             )}
-          </Table.Cell>
-          <Table.Cell>
-            <Stack gap="0" align="start" minW="0">
-              <ShipmentChannelBadge channelId={p.channelId} channel={p.courier} />
-              {p.resi !== "" && <CopyText value={p.resi} mono maxW="10rem" testId={`custom-shipment-resi-${id}`} />}
-            </Stack>
           </Table.Cell>
           <Table.Cell>{p.kind}</Table.Cell>
           <Table.Cell>
@@ -196,7 +226,7 @@ function ParcelRow({ facts: p, picturesFor, onOpen }: { facts: ParcelFacts; pict
  * A TAP OPENS THE PARCEL; A HOLD OPENS ITS ACTS as a bottom sheet — the card draws no ⋯, and the list says so over the
  * cards. A monitored team's has no hold.
  */
-function ParcelCard({ facts: p, onOpen }: { facts: ParcelFacts; onOpen: () => void }) {
+function ParcelCard({ facts: p, term, onOpen }: { facts: ParcelFacts; term?: string; onOpen: () => void }) {
   const { t } = useTranslation();
   const [acts, setActs] = useState(false);
   const holds = p.menu.items.some((item) => item !== null);
@@ -209,7 +239,9 @@ function ParcelCard({ facts: p, onOpen }: { facts: ParcelFacts; onOpen: () => vo
     <>
       <Stack gap="2.5" p="4" borderWidth="1px" borderRadius="md" minW="0" data-testid={p.testId} {...PRESSABLE} {...hold} onClick={onOpen}>
         <Flex align="center" gap="2" wrap="wrap">
-          <Text fontWeight="bold">#{id}</Text>
+          <Text fontWeight="bold">
+            <ParcelNumber id={p.id} term={term} />
+          </Text>
           {p.status}
           {p.problem}
           <Text
@@ -232,7 +264,7 @@ function ParcelCard({ facts: p, onOpen }: { facts: ParcelFacts; onOpen: () => vo
           {p.partySends ? (
             <CardFact end icon={Factory} label={t("customShipment.table.sender")} value={p.party} testId={p.partyTestId} />
           ) : (
-            <CardFact end icon={MapPin} label={t("customShipment.table.recipient")} value={p.party} testId={p.partyTestId} />
+            <CardFact end icon={MapPin} label={t("customShipment.table.recipient")} value={<SearchMark text={p.party} term={term} />} testId={p.partyTestId} />
           )}
         </Flex>
 
@@ -274,6 +306,8 @@ function ParcelCard({ facts: p, onOpen }: { facts: ParcelFacts; onOpen: () => vo
             </Badge>
           </Stack>
         </Flex>
+
+        <FoundProduct items={p.goods.items} term={term} testId={`custom-shipment-found-product-${id}`} />
 
         {(p.createdBy || p.freight) && (
           <Flex align="center" justify="space-between" gap="3">
@@ -329,7 +363,7 @@ function CardFact({
 }: {
   icon: LucideIcon;
   label: string;
-  value: string;
+  value: ReactNode;
   /** Against the card's right edge, with the room the first one leaves. */
   end?: boolean;
   testId: string;

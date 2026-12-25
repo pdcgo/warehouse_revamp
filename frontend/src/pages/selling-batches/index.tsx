@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Flex, HStack, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import { Layers, SearchX, Tag } from "lucide-react";
+import { Hourglass, Layers, SearchX, Tag, Wallet, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { BatchDateField, BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -12,8 +12,16 @@ import { useTeam } from "../../features/team/TeamContext";
 import { useTeams } from "../../features/teams/queries";
 import { useTeamBatches } from "../../features/products/queries";
 import { BatchExplainer } from "../../features/inventory/BatchExplainer";
-import { BatchSource } from "../../features/inventory/BatchSource";
-import { ExpiryLine, ExpiryMark } from "../../features/inventory/BatchExpiry";
+import {
+  BatchArrivedCell,
+  BatchNumber,
+  BatchPhoneBlock,
+  BatchPlaceCell,
+  BatchProductCell,
+  BatchReadyCell,
+  useBatchMoney,
+} from "../../features/inventory/BatchRowCells";
+import { BatchSourceCell } from "../../features/inventory/BatchSource";
 import { ExpirySelect } from "../../features/inventory/ExpirySelect";
 import { CorrectPriceDialog } from "../../features/inventory/CorrectPriceDialog";
 import { canCorrectPrice } from "../../features/inventory/priceChange";
@@ -21,7 +29,6 @@ import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
-import { CopyText } from "../../components/chrome/CopyText";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -31,9 +38,8 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ALL_DATES, DateRangePicker, isAllDates } from "../../components/datetime/DateRangePicker";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
-import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
-import { PRESSABLE } from "../../lib/motion";
+import { ROW_OPENS } from "../../lib/motion";
 import { dateRangeCodec, enumCodec, idCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { SELLING_BATCHES_PENDING } from "./pending";
 
@@ -70,10 +76,10 @@ function Marked({ children, mark }: { children: ReactNode; mark: ReactNode }) {
 //   Stok tim ini yang masuk bersamaan dengan harga yang sama — … di gudang mana pun.
 //   [⚠ Belum tersedia (4) ⌄]                                                       ← what it cannot do yet
 //   [Batch 82] [Nilai siap Rp 59.576.190] [Kedaluwarsa ≤ 30 hari ⚠4  0]
-//   [⌕ Cari batch, resi, atau produk  ⚠1] [Semua gudang ⌄] [Semua kedaluwarsa ⌄ ⚠2] [📅 Tiba ⌄ ⚠3] [↺ Reset]
-//   Batch            Produk              Gudang          Tiba          Siap  Biaya/pcs  Nilai siap   ⋯
-//   #7003            Minyak Goreng …     Gudang Pusat    5 Okt 13:05     24  Rp 46.500  Rp 1.116.000
-//   (🚚 Restok #7003) SL-03-ANG-001                     ⧗ 5 Okt 2027   Tersedia
+//   [⌕ Cari batch, restok, resi, produk ⚠1] [🏭 Semua gudang ⌄] [⧗ Semua kedaluwarsa ⌄ ⚠2] [📅 Tiba ⌄ ⚠3] [↺ Reset]
+//          Asal           Gudang         Produk             Tiba              Siap      Biaya/pcs  Nilai siap   ⋯
+//   #7003  Restok #7003   Gudang Pusat   Minyak Goreng …    5 Okt 13:05       24        Rp 46.500  Rp 1.116.000
+//          (🚚 Restok)    [WH-01]        SL-03-ANG-001 ⧉    (⧗ 5 Okt 2027)    Tersedia
 //
 // On a phone the filters are a sheet and each batch is a block.
 export function SellingBatchesPage() {
@@ -82,6 +88,7 @@ export function SellingBatchesPage() {
   const location = useLocation();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const money = useBatchMoney();
 
   const teamId = current?.teamId;
 
@@ -102,7 +109,8 @@ export function SellingBatchesPage() {
 
   // Each row NAMES its warehouse — from the picker's own feed, as the product page's Batch section does.
   const warehouses = useTeams({ teamType: TeamType.WAREHOUSE, page: 1, pageSize: 100, reference: true });
-  const warehouseName = (id: bigint) => warehouses.data?.teams.find((w) => w.id === id)?.name ?? `#${id}`;
+  const warehouseOf = (id: bigint) => warehouses.data?.teams.find((w) => w.id === id);
+  const warehouseName = (id: bigint) => warehouseOf(id)?.name ?? `#${id}`;
 
   // How many filters narrow the list — the phone's Filter count, and what turns Reset on.
   const filtering =
@@ -159,35 +167,6 @@ export function SellingBatchesPage() {
     );
   }
 
-  // WHICH BATCH, AND WHERE IT CAME FROM — its own number, and under it the restock it was minted from as a badge that
-  // opens it (the-batch-source-is-a-badge). A return's batch is *Retur* — this read does not name its order.
-  function batchCell(b: StockBatch) {
-    return (
-      <Stack gap="1" minW="0" align="start">
-        <Text fontWeight="bold" data-testid={`selling-batches-number-${b.id}`}>
-          #{b.id.toString()}
-        </Text>
-        <Text as="span" fontSize="xs" color="fg.muted">
-          <BatchSource batch={b} asBadge testId={`selling-batches-source-${b.id}`} />
-        </Text>
-      </Stack>
-    );
-  }
-
-  const money = (b: StockBatch, v: number) => (b.costKnown ? formatRupiah(v) : t("batches.costUnknown"));
-
-  // WHETHER ANYTHING IS LEFT (habis-is-red-and-tersedia-green) — Habis in red at 0, Tersedia in green while units are left.
-  const stockBadge = (b: StockBatch) =>
-    b.ready === 0n ? (
-      <Badge colorPalette="error" data-testid={`selling-batches-depleted-${b.id}`}>
-        {t("batches.depleted")}
-      </Badge>
-    ) : (
-      <Badge colorPalette="success" data-testid={`selling-batches-available-${b.id}`}>
-        {t("batches.available")}
-      </Badge>
-    );
-
   function list() {
     if (batches.length === 0 && !query.isError) {
       // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: clear the filters; none at all:
@@ -216,34 +195,18 @@ export function SellingBatchesPage() {
 
     if (isMobile) {
       // A PHONE READS EACH BATCH AS A BLOCK (a-phone-reads-each-line-as-a-block), short as the warehouse list's
-      // (a-phone-batch-block-is-short) — which product and where, what is left and its worth, where it came from and how
-      // long is left. No SKU and no price × count.
-      //
-      //   #7003 (Tersedia)                         5 Okt 13:05  ⋯
-      //   Minyak Goreng Sawit 2L — Satuan · Gudang Pusat
-      //   Siap 24 · Rp 1.116.000
-      //   (🚚 Restok #7003)                  ⧗ 365 hari lagi
+      // (a-phone-batch-block-is-short) — with the product named: every one of these is this team's. No SKU and no
+      // price × count.
       return (
         <Stack gap="3" data-testid="selling-batches-table">
           {batches.map((b) => (
-            <Stack
+            <BatchPhoneBlock
               key={b.id.toString()}
-              data-testid={`selling-batches-row-${b.id}`}
-              borderWidth="1px"
-              borderRadius="md"
-              p="4"
-              gap="2"
-              {...PRESSABLE}
-              onClick={() => open(b)}
-            >
-              <Flex align="center" gap="2">
-                <Text fontWeight="bold" data-testid={`selling-batches-number-${b.id}`}>
-                  #{b.id.toString()}
-                </Text>
-                {stockBadge(b)}
-                <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap">
-                  {formatUnixDateTimeShort(b.createdAtUnix)}
-                </Text>
+              batch={b}
+              list="selling-batches"
+              place={{ icon: Warehouse, name: warehouseName(b.warehouseId), testId: `selling-batches-warehouse-${b.id}` }}
+              showProduct
+              menu={
                 <RowMenuButton
                   title={menuTitle(b)}
                   items={menuItems(b)}
@@ -251,47 +214,24 @@ export function SellingBatchesPage() {
                   testId={`selling-batches-actions-${b.id}`}
                   menuTestId={`selling-batches-row-menu-${b.id}`}
                 />
-              </Flex>
-              <Text fontSize="sm" truncate data-testid={`selling-batches-what-${b.id}`}>
-                {b.name}
-                <Span color="fg.muted">
-                  {" · "}
-                  <Span data-testid={`selling-batches-warehouse-${b.id}`}>{warehouseName(b.warehouseId)}</Span>
-                </Span>
-              </Text>
-              <Text fontSize="sm">
-                {t("batches.colReady")}{" "}
-                <Span fontWeight="bold" data-testid={`selling-batches-ready-${b.id}`}>
-                  {b.ready.toString()}
-                </Span>
-                <Span color="fg.muted">{" · "}</Span>
-                <Span fontWeight="bold" data-testid={`selling-batches-ready-value-${b.id}`}>
-                  {money(b, b.readyValue)}
-                </Span>
-              </Text>
-              <Flex align="center" gap="2" fontSize="xs" color="fg.muted">
-                <Text as="span" flex="1" minW="0">
-                  <BatchSource batch={b} asBadge testId={`selling-batches-source-${b.id}`} />
-                </Text>
-                <Flex flexShrink={0}>
-                  <ExpiryLine unix={b.expiresOnUnix} testId={`selling-batches-expiry-${b.id}`} />
-                </Flex>
-              </Flex>
-            </Stack>
+              }
+              onOpen={() => open(b)}
+            />
           ))}
         </Stack>
       );
     }
 
     return (
-      // Seven columns may not fit every window — the table scrolls inside its own box, never the page.
+      // Eight columns may not fit every window — the table scrolls inside its own box, never the page.
       <Box overflowX="auto" w="full" maxW="full" minW="0">
         <Table.Root size="sm" data-testid="selling-batches-table">
           <Table.Header>
             <Table.Row>
-              <Table.ColumnHeader>{t("batches.colBatch")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("batches.colProduct")}</Table.ColumnHeader>
+              <Table.ColumnHeader aria-label={t("batches.colBatch")} />
+              <Table.ColumnHeader>{t("batches.colSource")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("sellingBatches.colWarehouse")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("batches.colProduct")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("batches.colArrived")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("batches.colReady")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("batches.colCost")}</Table.ColumnHeader>
@@ -308,39 +248,31 @@ export function SellingBatchesPage() {
                 items={menuItems(b)}
                 testId={`selling-batches-row-menu-${b.id}`}
               >
-                {/* No row lights up under the pointer (a-table-row-lights-up, reversed); it opens its batch, so the
-                    pointer says so. */}
-                <Table.Row cursor="pointer" data-testid={`selling-batches-row-${b.id}`} onClick={() => open(b)}>
-                  <Table.Cell>{batchCell(b)}</Table.Cell>
-                  {/* The product — its name, its SKU under it; the SKU copies without opening the batch
-                      (sku-is-copyable). */}
-                  <Table.Cell maxW="56">
-                    <Text lineClamp={1} title={b.name}>
-                      {b.name}
-                    </Text>
-                    <Text as="span" fontSize="xs" color="fg.muted">
-                      <CopyText value={b.productCode} fontSize="xs" testId={`selling-batches-sku-${b.id}`} />
-                    </Text>
+                {/* It opens its batch, so it lights up under the pointer (a-row-that-opens-its-record-lights-up). */}
+                <Table.Row {...ROW_OPENS} data-testid={`selling-batches-row-${b.id}`} onClick={() => open(b)}>
+                  {/* No searched piece is marked: this list's search narrows nothing yet (./pending.ts). */}
+                  <Table.Cell>
+                    <BatchNumber batch={b} list="selling-batches" />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <BatchSourceCell batch={b} testId={`selling-batches-source-${b.id}`} />
                   </Table.Cell>
                   {/* WHERE — the building holding it; whose goods is always this team. */}
-                  <Table.Cell data-testid={`selling-batches-warehouse-${b.id}`}>{warehouseName(b.warehouseId)}</Table.Cell>
-                  {/* Arrived, short with its time; its expiry an icon under it, the words in its tooltip
-                      (the-batch-expiry-is-an-icon-under-tiba). */}
+                  <Table.Cell minW="6.375rem" maxW="11rem">
+                    <BatchPlaceCell
+                      name={warehouseName(b.warehouseId)}
+                      code={warehouseOf(b.warehouseId)?.teamCode}
+                      testId={`selling-batches-warehouse-${b.id}`}
+                    />
+                  </Table.Cell>
+                  <Table.Cell maxW="56">
+                    <BatchProductCell batch={b} list="selling-batches" />
+                  </Table.Cell>
                   <Table.Cell>
-                    <Stack gap="1" align="start">
-                      <Text fontSize="xs" whiteSpace="nowrap">
-                        {formatUnixDateTimeShort(b.createdAtUnix)}
-                      </Text>
-                      <ExpiryMark unix={b.expiresOnUnix} testId={`selling-batches-expiry-${b.id}`} />
-                    </Stack>
+                    <BatchArrivedCell batch={b} list="selling-batches" />
                   </Table.Cell>
                   <Table.Cell textAlign="end">
-                    <Stack gap="1" align="end">
-                      <Text fontWeight="bold" data-testid={`selling-batches-ready-${b.id}`}>
-                        {b.ready.toString()}
-                      </Text>
-                      {stockBadge(b)}
-                    </Stack>
+                    <BatchReadyCell batch={b} list="selling-batches" />
                   </Table.Cell>
                   <Table.Cell textAlign="end" whiteSpace="nowrap">
                     {money(b, b.unitCost)}
@@ -366,13 +298,14 @@ export function SellingBatchesPage() {
     <Stack gap="section" animationStyle="enter" data-testid="selling-batches-page">
       {/* THE PAGE NAMES ITSELF, what a batch is one click away on the ? beside the title (the-batch-explainer-sits-by-the-
           title) — the warehouse list's head. */}
-      <Stack gap="1">
+      <Stack gap="0">
         <HStack gap="1">
           <Heading size="md">{t("batches.title")}</Heading>
           <BatchExplainer iconOnly />
         </HStack>
         <Text fontSize="sm" color="fg.muted" data-testid="selling-batches-subtitle">
-          {t("sellingBatches.subtitle")}
+          {/* On a phone one line — a shorter sentence, not the long one cut (a-phone-subtitle-is-one-short-line). */}
+          {t(isMobile ? "sellingBatches.subtitleShort" : "sellingBatches.subtitle")}
         </Text>
       </Stack>
 
@@ -385,12 +318,20 @@ export function SellingBatchesPage() {
       <SummaryStrip testId="selling-batches-summary">
         <SummaryCard
           emphasis
+          large
+          small={isMobile}
+          icon={Layers}
+          // On a phone the lead card takes the first row whole, the other two share the one under it.
+          wide={isMobile}
           label={t("batches.statBatches")}
           value={<Span data-testid="selling-batches-stat-count">{loading ? "—" : total.toString()}</Span>}
           note={t("batches.statBatchesNote")}
           testId="selling-batches-stat-batches"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Wallet}
           label={t("batches.statReadyValue")}
           value={
             <Span data-testid="selling-batches-stat-value">
@@ -401,6 +342,9 @@ export function SellingBatchesPage() {
           testId="selling-batches-stat-ready-value"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Hourglass}
           label={t("batches.statExpiring")}
           mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiringCount" />}
           value={<Span data-testid="selling-batches-stat-expiring">{loading ? "—" : "0"}</Span>}
@@ -425,6 +369,7 @@ export function SellingBatchesPage() {
             option is a warehouse, so the pick is its name alone (a-one-type-picker-shows-the-name-alone). */}
         <FilterField w="15rem" testId="selling-batches-warehouse-filter">
           <TeamSelect
+            icon={Warehouse}
             teamType={TeamType.WAREHOUSE}
             value={warehouseId > 0n ? warehouseId : undefined}
             placeholder={t("sellingBatches.warehouseAll")}
@@ -449,6 +394,7 @@ export function SellingBatchesPage() {
               field={dateField}
               onFieldChange={(v) => refilter(() => setDateField(v))}
               onChange={(r) => refilter(() => setDateRange(r))}
+              sheetOnPhone
             />
           </Marked>
         </FilterField>

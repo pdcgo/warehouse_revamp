@@ -29,6 +29,10 @@ export interface DialogSheetProps {
   /** Anything else inside its content — a second window it opens. */
   children?: ReactNode;
   contentTestId?: string;
+  /** The field that has the focus on opening — for a body that is scanned into. */
+  initialFocusEl?: () => HTMLElement | null;
+  /** `false` where typing would be thrown away by a stray click outside. */
+  closeOnInteractOutside?: boolean;
 }
 
 // A DIALOG ON A DESKTOP, A DRAWER ON A PHONE (owner, 2026-12-22, on the restock form's pickers):
@@ -57,10 +61,18 @@ export function DialogSheet({
   footerProps,
   children,
   contentTestId,
+  initialFocusEl,
+  closeOnInteractOutside,
 }: DialogSheetProps) {
   if (sheet) {
     return (
-      <Drawer.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="bottom">
+      <Drawer.Root
+        open={open}
+        onOpenChange={(e) => onOpenChange(e.open)}
+        placement="bottom"
+        initialFocusEl={initialFocusEl}
+        closeOnInteractOutside={closeOnInteractOutside}
+      >
         {trigger && (
           <Drawer.Trigger asChild data-testid={triggerTestId}>
             {trigger}
@@ -93,7 +105,14 @@ export function DialogSheet({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} size={size} scrollBehavior="inside">
+    <Dialog.Root
+      open={open}
+      onOpenChange={(e) => onOpenChange(e.open)}
+      size={size}
+      scrollBehavior="inside"
+      initialFocusEl={initialFocusEl}
+      closeOnInteractOutside={closeOnInteractOutside}
+    >
       {trigger && (
         <Dialog.Trigger asChild data-testid={triggerTestId}>
           {trigger}

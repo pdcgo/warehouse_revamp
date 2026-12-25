@@ -2,25 +2,11 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Badge,
-  Box,
-  Button,
-  Card,
-  Flex,
-  Grid,
-  Heading,
-  Icon,
-  Span,
-  Stack,
-  StackSeparator,
-  Text,
-  useBreakpointValue,
-} from "@chakra-ui/react";
+import { Box, Button, Grid, Heading, Icon, Stack, Text } from "@chakra-ui/react";
 import { History, Tag } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { BatchOrigin, MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeams } from "../../features/teams/queries";
@@ -28,30 +14,32 @@ import { useActors } from "../../features/users/queries";
 import { useOwnerBatch, useOwnerBatchHistory, useProductDetail } from "../../features/products/queries";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { BatchTitleRow } from "../../features/inventory/BatchTitleRow";
-import { BatchSource } from "../../features/inventory/BatchSource";
-import { ExpiryCell } from "../../features/inventory/ExpiryCell";
+import { BatchDetailPhone } from "../../features/inventory/BatchDetailPhone";
+import {
+  BatchFacts,
+  BatchFigures,
+  BatchHistory,
+  BatchSubject,
+  BatchTitleBadges,
+} from "../../features/inventory/BatchDetailParts";
+import { BatchSourcePill } from "../../features/inventory/BatchSource";
 import { MovementTable, type MovementRow } from "../../features/inventory/MovementTable";
-import { LEDGER_KINDS, MovementKindSelect } from "../../features/inventory/MovementKindSelect";
+import { LEDGER_KINDS } from "../../features/inventory/MovementKindSelect";
 import { CorrectPriceDialog } from "../../features/inventory/CorrectPriceDialog";
 import { canCorrectPrice } from "../../features/inventory/priceChange";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
-import { CompactActions } from "../../components/chrome/CompactActions";
+import { type CompactAction, CompactActions } from "../../components/chrome/CompactActions";
 import { Section } from "../../components/chrome/DetailSection";
 import { GrowingPager, pagerStepsAside } from "../../components/chrome/GrowingPager";
-import { InfoFact } from "../../components/chrome/InfoFact";
 import { SectionNav } from "../../components/chrome/SectionNav";
-import { ALL_DATES, DateRangePicker, resolveRange } from "../../components/datetime/DateRangePicker";
+import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
+import { ALL_DATES, resolveRange } from "../../components/datetime/DateRangePicker";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { ProductListItem } from "../../components/products/ProductListItem";
-import { TeamItem } from "../../components/entity/TeamItem";
+import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useIsMobile } from "../../layouts/shell";
 import { cameFrom } from "../../lib/cameFrom";
-import { formatUnixDateShort, formatUnixDateTimeShort } from "../../lib/datetime";
-import { isExpiringSoon } from "../../lib/expiry";
-import { formatRupiah } from "../../lib/money";
 import { enterStep } from "../../lib/motion";
 import { dateRangeCodec, enumCodec, useUrlState } from "../../lib/urlState";
 import { personName } from "../../lib/users";
@@ -67,6 +55,8 @@ import {
 } from "./sections";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+// Riwayat's card at its narrowest — the warehouse page's, though this ledger has no rack.
+const MAIN_FLOOR_PX = 582;
 
 function parseId(raw: string | null | undefined): bigint {
   if (!raw) return 0n;
@@ -83,13 +73,14 @@ function parseId(raw: string | null | undefined): bigint {
 // warehouse's left out — no Penempatan (the racks it was put on), no Sesuaikan Stok; the owner's act, Koreksi Harga, in
 // the heading; and in the product card the WAREHOUSE holding it where the warehouse's page has the owner.
 //
-//   ┌ Riwayat ┐   ←  Batch #7003  [Restok] ⚠1                                         [🏷 Koreksi Harga]
-//   └ Info    ┘   ┌─────────────────────────────────────────────────────────────────────────────────────┐
-//                 │ [img] Minyak Goreng Sawit 2L — Satuan · SL-03-ANG-001   │ [GP] Gudang Pusat  Gudang  │
-//                 └─────────────────────────────────────────────────────────────────────────────────────┘
-//                 [Siap 24] [Tiba 24] [Rusak 0 ⚠2] [Hilang 0 ⚠2] [Terpakai 0 ⚠2]
-//                 ┌ Riwayat ⚠3 ── (Tanggal) (Kegiatan) ──────────────┐   ┌ Info Batch ── Dari · Diterima oleh ┐
-//                 └──────────────────────────────────────────────────┘   │ Tiba pada · Harga satuan · Kedaluwarsa │
+//   ┌ Riwayat    ┐   ←  Batch #7003  [Tersedia] ⚠1                                      [🏷 Koreksi Harga]
+//   └ Info Batch ┘   (🚚 Restok #7003 ›)
+//                    ┌ [img] Minyak Goreng Sawit 2L · SL-03-ANG-001   │  [GP] Gudang Pusat · Gudang ┐
+//                    [Siap 24] [Tiba 24] [Rusak 0 ⚠2] [Hilang 0 ⚠2] [Terpakai 0 ⚠2]
+//                    ┌ Riwayat ⚠3 ── (Kegiatan) (Tanggal) ─────┐   ┌ Info Batch ── Diterima oleh · Tiba pada ┐
+//                    └─────────────────────────────────────────┘   │ Harga satuan · Kedaluwarsa               │
+//
+// Both pages draw the same parts (features/inventory/BatchDetailParts), and on a phone the same tabs (BatchDetailPhone).
 export function SellingBatchDetailPage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -107,6 +98,8 @@ export function SellingBatchDetailPage() {
   const teamId = current?.teamId;
   const query = useOwnerBatch({ teamId, productId, batchId });
   const batch = query.data?.batch ?? null;
+  // The browser tab names the batch (the-browser-tab-names-the-page-and-its-record).
+  usePageTitle({ record: batch && !query.isError ? `#${batch.id.toString()}` : undefined });
   const productQuery = useProductDetail({ teamId, productId });
   const product = productQuery.data?.product ?? null;
 
@@ -173,10 +166,11 @@ export function SellingBatchDetailPage() {
   });
 
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────────
-  const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
+  // Info beside Riwayat only where both fit — measured, since the app's sidebar takes its width first.
+  const [areaRef, wide] = useSideBySide<HTMLDivElement>(MAIN_FLOOR_PX);
   const stick = useStickyTitle(batch !== null, isMobile);
   const { active, scrollTo } = useScrollSpy(
-    batch !== null,
+    batch !== null && !isMobile,
     stick.bar,
     SELLING_BATCH_SECTION_KEYS,
     sellingBatchSectionDomId,
@@ -227,20 +221,15 @@ export function SellingBatchDetailPage() {
     );
   }
 
-  const cost = (v: number) => (batch.costKnown ? formatRupiah(v) : t("batchDetail.costUnknown"));
-  const isReturn = batch.origin === BatchOrigin.RETURN;
   const productName = product?.name ?? batch.name;
-  const productImage = product?.defaultImageUrl || product?.defaultImageThumbnailUrl || "";
 
   // KOREKSI HARGA — the owner's act on its batch, as on the product's page and in the list's ⋯: the team's Owner and
-  // Admin, Root and the Administrator, on a batch whose cost is known (the-owning-team-revalues-with-a-reason). With its
-  // icon; on a phone, and in the sticky bar, the icon alone (a-phone-header-action-is-an-icon).
+  // Admin, Root and the Administrator, on a batch whose cost is known (the-owning-team-revalues-with-a-reason). A button in
+  // a desktop's title row, its icon in the sticky bar, and at the foot on a phone.
   const correctable = canCorrectPrice(current) && batch.costKnown;
-  const actions = (compact: boolean, suffix = "") =>
-    !correctable ? null : compact ? (
-      <CompactActions
-        menuLabel={t("batchDetail.actions")}
-        actions={[
+  const acts = (suffix = ""): CompactAction[] =>
+    correctable
+      ? [
           {
             id: "correct-price",
             label: t("correctPrice.action"),
@@ -248,34 +237,14 @@ export function SellingBatchDetailPage() {
             testId: `selling-batch-detail-correct-price${suffix}`,
             onClick: () => setCorrecting(true),
           },
-        ]}
-      />
-    ) : (
-      <Button
-        variant="outline"
-        flexShrink={0}
-        data-testid="selling-batch-detail-correct-price"
-        onClick={() => setCorrecting(true)}
-      >
-        <Icon as={Tag} boxSize="4" />
-        {t("correctPrice.action")}
-      </Button>
-    );
-
-  // Beside the number: where it came from (categorical, a hue), that it expires soon — and the ⚠ of how it was read.
-  const badges = (
-    <>
-      <Badge colorPalette={isReturn ? "orange" : "gray"} data-testid="selling-batch-detail-origin">
-        {t(isReturn ? "batchDetail.originReturn" : "batchDetail.originRestock")}
-      </Badge>
-      {batch.expiresOnUnix > 0n && isExpiringSoon(batch.expiresOnUnix) && (
-        <Badge colorPalette="warning" data-testid="selling-batch-detail-expiring">
-          {t("batchDetail.expiring", { date: formatUnixDateShort(batch.expiresOnUnix) })}
-        </Badge>
-      )}
-      <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="batchRead" />
-    </>
-  );
+        ]
+      : [];
+  const buttons = acts().map((act) => (
+    <Button key={act.id} variant="outline" flexShrink={0} data-testid={act.testId} onClick={act.onClick}>
+      <Icon as={act.icon} boxSize="4" />
+      {act.label}
+    </Button>
+  ));
 
   // THE TITLE ROW — one builder, drawn twice: the page's, and the bar that sticks once the heading has gone
   // (the-title-row-is-the-sticky-bar).
@@ -283,211 +252,81 @@ export function SellingBatchDetailPage() {
     <BatchTitleRow
       stuck={stuck}
       title={t("batchDetail.batchNo", { id: batch.id.toString() })}
-      badges={stuck ? undefined : badges}
+      badges={
+        stuck ? undefined : (
+          <>
+            <BatchTitleBadges batch={batch} prefix="selling-batch-detail" />
+            <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="batchRead" />
+          </>
+        )
+      }
       productName={stuck ? productName : undefined}
       backLabel={t("batchDetail.back")}
       onBack={back}
       testIdPrefix="selling-batch-detail"
       actions={
-        stuck ? <Box data-testid="selling-batch-detail-sticky-actions">{actions(true, "-sticky")}</Box> : actions(isMobile)
+        isMobile ? undefined : stuck ? (
+          <Box data-testid="selling-batch-detail-sticky-actions">
+            <CompactActions menuLabel={t("batchDetail.actions")} actions={acts("-sticky")} />
+          </Box>
+        ) : (
+          buttons
+        )
       }
     />
   );
 
-  // THE HEADING — the title row, then the product in ONE full-width card (the-batch-product-is-one-full-card), the WAREHOUSE
-  // holding it at the product's size where the warehouse's page has the owner — the owner is this team
-  // (the-owner-weighs-the-same-as-its-product).
-  const heading = (
-    <Stack gap="2" ref={stick.title}>
+  // The title row, where the batch came from under it, and what the page cannot read yet.
+  const head = (
+    <>
       {titleRow(false)}
+      <BatchSourcePill batch={batch} testId="selling-batch-detail-source" />
       <NotImplementedSummary list={SELLING_BATCH_DETAIL_PENDING} />
-      <Card.Root data-testid="selling-batch-detail-product-card">
-        <Card.Body>
-          <Flex direction={isMobile ? "column" : "row"} align={isMobile ? "stretch" : "center"} gap="card">
-            <Box data-testid="selling-batch-detail-product-name" flex="1" minW="0">
-              <ProductListItem
-                productCodeCopyable
-                size={isMobile ? "md" : "lg"}
-                product={
-                  product
-                    ? { ...product, teamId: undefined }
-                    : { id: batch.productId, name: batch.name, productCode: batch.productCode }
-                }
-                onImageClick={
-                  productImage
-                    ? () => setPreview({ src: productImage, title: productName, caption: product?.productCode ?? batch.productCode })
-                    : undefined
-                }
-              />
-            </Box>
-            <Box
-              data-testid="selling-batch-detail-warehouse"
-              minW="0"
-              flexShrink={0}
-              {...(isMobile ? { borderTopWidth: "1px", pt: "card" } : { borderStartWidth: "1px", ps: "section", minW: "16rem" })}
-            >
-              <TeamItem
-                size={isMobile ? "md" : "lg"}
-                caption={t("sellingBatchDetail.warehouse")}
-                team={{
-                  teamId: batch.warehouseId,
-                  teamName: warehouseName,
-                  teamType: TeamType.WAREHOUSE,
-                  imageUrl: warehouse?.imageUrl ?? "",
-                }}
-              />
-            </Box>
-          </Flex>
-        </Card.Body>
-      </Card.Root>
-    </Stack>
+    </>
   );
-
-  // THE LIFECYCLE, the warehouse page's strip — Siap leads, each figure says what it counts
-  // (ready-leads-and-each-figure-says-what-it-counts). Siap and Tiba carry what they are worth; Rusak, Hilang and Terpakai
-  // their units only, marked (figureValues) — never units × today's price.
-  const valueOf = (amount: ReactNode, key: string) => <Span data-testid={`selling-batch-detail-${key}-amount`}>{amount}</Span>;
-  const valueMark = <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="figureValues" />;
+  // The WAREHOUSE holding it where the warehouse's page has the owner — the owner is this team.
+  const subject = (
+    <BatchSubject
+      batch={batch}
+      product={product}
+      prefix="selling-batch-detail"
+      onPreview={setPreview}
+      party={{
+        testId: "selling-batch-detail-warehouse",
+        id: batch.warehouseId,
+        name: warehouseName,
+        code: warehouse?.teamCode,
+        type: TeamType.WAREHOUSE,
+        imageUrl: warehouse?.imageUrl ?? "",
+      }}
+    />
+  );
+  // Rusak, Hilang and Terpakai show their units only, marked — never units × today's price.
   const figures = (
-    <SummaryStrip testId="selling-batch-detail-lifecycle">
-      <SummaryCard
-        emphasis
-        label={t("batchDetail.ready")}
-        value={<Span data-testid="selling-batch-detail-ready">{batch.ready.toString()}</Span>}
-        line={valueOf(cost(batch.readyValue), "ready")}
-        note={t("batchDetail.readyNote")}
-        noteLines={2}
-        testId="selling-batch-detail-ready-card"
-      />
-      <SummaryCard
-        label={t("batchDetail.arrived")}
-        value={<Span data-testid="selling-batch-detail-arrived">{batch.arrived.toString()}</Span>}
-        line={valueOf(cost(batch.lineCost), "arrived")}
-        note={t("batchDetail.arrivedNote")}
-        noteLines={2}
-        testId="selling-batch-detail-arrived-card"
-      />
-      <SummaryCard
-        label={t("batchDetail.broken")}
-        mark={valueMark}
-        value={
-          <Span color={batch.broken > 0n ? "error.fg" : undefined} data-testid="selling-batch-detail-broken">
-            {batch.broken.toString()}
-          </Span>
-        }
-        note={t("batchDetail.brokenNote")}
-        noteLines={2}
-        testId="selling-batch-detail-broken-card"
-      />
-      <SummaryCard
-        label={t("batchDetail.lost")}
-        mark={valueMark}
-        value={
-          <Span color={batch.lost > 0n ? "error.fg" : undefined} data-testid="selling-batch-detail-lost">
-            {batch.lost.toString()}
-          </Span>
-        }
-        note={t("batchDetail.lostNote")}
-        noteLines={2}
-        testId="selling-batch-detail-lost-card"
-      />
-      <SummaryCard
-        label={t("batchDetail.used")}
-        mark={valueMark}
-        value={<Span data-testid="selling-batch-detail-used">{batch.used.toString()}</Span>}
-        note={t("batchDetail.usedNote")}
-        noteLines={2}
-        testId="selling-batch-detail-used-card"
-      />
-    </SummaryStrip>
+    <BatchFigures
+      batch={batch}
+      prefix="selling-batch-detail"
+      worthMark={<NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="figureValues" />}
+    />
   );
+  const facts = <BatchFacts batch={batch} prefix="selling-batch-detail" acceptedByName={acceptedByName} />;
 
-  /** A section card, keyed by its entry in `sections.ts`. */
-  const section = (
-    key: SellingBatchSectionKey,
-    children: ReactNode,
-    testId: string,
-    description?: ReactNode,
-    marks?: ReactNode,
-  ) => {
-    const entry = sellingBatchSection(key);
-    return (
-      <Section
-        id={sellingBatchSectionDomId(key)}
-        icon={entry.icon}
-        title={t(entry.titleKey)}
-        description={description}
-        marks={marks}
-        testId={testId}
-      >
-        {children}
-      </Section>
-    );
-  };
-
-  // INFO — the batch's own record, a quiet label over its value (the-batch-info-reads-label-over-value).
-  const info = section(
-    "info",
-    <Stack gap="4" separator={<StackSeparator />}>
-      <InfoFact label={t("batchDetail.source")}>
-        <BatchSource batch={batch} testId="selling-batch-detail-source" />
-      </InfoFact>
-      <InfoFact label={t("batchDetail.acceptedBy")}>
-        {acceptedByName ? (
-          <Text as="span" data-testid="selling-batch-detail-received-by">
-            {acceptedByName}
-          </Text>
-        ) : undefined}
-      </InfoFact>
-      <InfoFact label={t("batchDetail.arrivedAt")}>
-        <Text as="span" data-testid="selling-batch-detail-arrived-date">
-          {formatUnixDateTimeShort(batch.createdAtUnix)}
-        </Text>
-      </InfoFact>
-      <InfoFact label={t("batchDetail.unitCost")}>
-        <Text as="span" data-testid="selling-batch-detail-unit-cost">
-          {cost(batch.unitCost)}
-        </Text>
-      </InfoFact>
-      <InfoFact label={t("batchDetail.expiry")}>
-        <ExpiryCell inline leftAsBadge fontSize="inherit" unix={batch.expiresOnUnix} testId="selling-batch-detail-expiry" />
-      </InfoFact>
-    </Stack>,
-    "selling-batch-info-panel",
-  );
-
-  // RIWAYAT — the batch's ledger in its warehouse: the window and the kind side by side, the section's width
-  // (riwayat-filters-by-one-kind); the balance after each row is the team's units of the product IN THAT WAREHOUSE, said
-  // in its header — the owner's ledger keeps no running count per batch.
-  const history = section(
-    "history",
-    <Stack gap="card">
-      <Grid
-        templateColumns={isMobile ? "minmax(0, 1fr)" : "minmax(0, 4fr) minmax(0, 3fr)"}
-        gap={isMobile ? "2" : "card"}
-        data-testid="selling-batch-detail-history-filters"
-      >
-        <DateRangePicker
-          value={historyRange}
-          onChange={(r) => {
-            setHistoryRange(r);
-            setHistoryPage(1);
-          }}
-          testId="selling-batch-detail-date"
-          full
-          clearable
-          sheetOnPhone
-        />
-        <MovementKindSelect
-          value={historyKind}
-          onChange={(kind) => {
-            setHistoryKind(kind);
-            setHistoryPage(1);
-          }}
-          testId="selling-batch-detail-kind"
-          sheetOnPhone
-        />
-      </Grid>
+  // RIWAYAT — the batch's ledger in its warehouse; the balance after each row is the team's units of the product IN THAT
+  // WAREHOUSE, said in its header — the owner's ledger keeps no running count per batch.
+  const history = (
+    <BatchHistory
+      prefix="selling-batch-detail"
+      range={historyRange}
+      onRange={(range) => {
+        setHistoryRange(range);
+        setHistoryPage(1);
+      }}
+      kind={historyKind}
+      onKind={(kind) => {
+        setHistoryKind(kind);
+        setHistoryPage(1);
+      }}
+    >
       {historyQuery.isPending ? (
         <ListSkeleton rows={3} testId="selling-batch-detail-history-loading" />
       ) : (
@@ -517,61 +356,23 @@ export function SellingBatchDetailPage() {
           setHistoryPage(1);
         }}
       />
-    </Stack>,
-    "selling-batch-history-panel",
-    t("batchDetail.historyLine"),
-    <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="historyRead" />,
+    </BatchHistory>
   );
+  const historyMark = <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="historyRead" />;
 
-  // THE PAGE ARRIVES IN ORDER (the-batch-page-arrives-in-order) — each block one step after the one above it.
-  const arrives = (step: number, node: ReactNode, testId: string) => (
-    <Box minW="0" {...enterStep(step)} data-testid={testId} data-enter-step={step}>
-      {node}
-    </Box>
+  const strip = (
+    <ProductStickyStrip
+      prefix="selling-batch-detail"
+      stripRef={stick.strip}
+      barRef={stick.bar}
+      shown={stick.past}
+      isMobile={isMobile}
+    >
+      {titleRow(true)}
+    </ProductStickyStrip>
   );
-
-  return (
-    <Box data-testid="selling-batch-detail-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>
-      {/* THE STICKY STRIP — the title bar once the heading has gone behind it; on a phone no section chips
-          (the-phone-batch-page-has-no-section-chips). */}
-      <ProductStickyStrip
-        prefix="selling-batch-detail"
-        stripRef={stick.strip}
-        barRef={stick.bar}
-        shown={stick.past}
-        isMobile={isMobile}
-      >
-        {titleRow(true)}
-      </ProductStickyStrip>
-
-      <Grid templateColumns={isMobile ? "minmax(0, 1fr)" : "13rem minmax(0, 1fr)"} gap="section" alignItems="start">
-        {!isMobile && (
-          <Box position="sticky" top="calc(var(--detail-header-h, 0px) + 1rem)" {...enterStep(0)}>
-            <SectionNav sections={navSections} ariaLabel={t("batchDetail.navLabel")} active={active} onSelect={scrollTo} />
-          </Box>
-        )}
-
-        {/* RIWAYAT IN THE MAIN COLUMN, INFO BESIDE IT where there is room — Info under it otherwise (info-batch-comes-last).
-            A JS branch, so no card exists twice. */}
-        {wide ? (
-          <Stack gap="section" minW="0" w="full">
-            {arrives(0, heading, "selling-batch-detail-enter-heading")}
-            {arrives(1, figures, "selling-batch-detail-enter-figures")}
-            <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
-              {arrives(2, history, "selling-batch-detail-enter-history")}
-              {arrives(2, info, "selling-batch-detail-enter-info")}
-            </Grid>
-          </Stack>
-        ) : (
-          <Stack gap="section" minW="0" w="full">
-            {arrives(0, heading, "selling-batch-detail-enter-heading")}
-            {arrives(1, figures, "selling-batch-detail-enter-figures")}
-            {arrives(2, history, "selling-batch-detail-enter-history")}
-            {arrives(3, info, "selling-batch-detail-enter-info")}
-          </Stack>
-        )}
-      </Grid>
-
+  const dialogs = (
+    <>
       <ImagePreview target={preview} onClose={() => setPreview(null)} />
 
       {/* Koreksi Harga — scoped to this team, the batch's owner. */}
@@ -591,6 +392,104 @@ export function SellingBatchDetailPage() {
           }}
         />
       )}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <BatchDetailPhone
+        prefix="selling-batch-detail"
+        strip={strip}
+        head={
+          <Stack ref={stick.title} gap="3" minW="0">
+            {head}
+          </Stack>
+        }
+        actions={acts()}
+        content={{
+          stock: (
+            <Stack gap="section">
+              {subject}
+              {figures}
+            </Stack>
+          ),
+          history: (
+            <Stack gap="2" data-testid="selling-batch-history-panel">
+              {/* Its own width, not the row's; no gap where the marks are switched off. */}
+              <Box _empty={{ display: "none" }}>{historyMark}</Box>
+              {history}
+            </Stack>
+          ),
+          info: <Box data-testid="selling-batch-info-panel">{facts}</Box>,
+        }}
+      >
+        {dialogs}
+      </BatchDetailPhone>
+    );
+  }
+
+  // THE PAGE ARRIVES IN ORDER (the-batch-page-arrives-in-order) — each block one step after the one above it.
+  const arrives = (step: number, node: ReactNode, testId: string) => (
+    <Box minW="0" {...enterStep(step)} data-testid={testId} data-enter-step={step}>
+      {node}
+    </Box>
+  );
+  // A section card, its id, icon and title from `sections.ts`.
+  const section = (key: SellingBatchSectionKey, children: ReactNode, description?: string, marks?: ReactNode) => (
+    <Section
+      id={sellingBatchSectionDomId(key)}
+      icon={sellingBatchSection(key).icon}
+      title={t(sellingBatchSection(key).titleKey)}
+      description={description}
+      marks={marks}
+      testId={`selling-batch-${key}-panel`}
+    >
+      {children}
+    </Section>
+  );
+  const ledger = arrives(
+    2,
+    section("history", history, t("batchDetail.historyLine"), historyMark),
+    "selling-batch-detail-enter-history",
+  );
+  // Beside Riwayat it arrives with it; under it, last (info-batch-comes-last).
+  const info = arrives(wide ? 2 : 3, section("info", facts), "selling-batch-detail-enter-info");
+
+  return (
+    <Box data-testid="selling-batch-detail-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>
+      {strip}
+
+      <Grid templateColumns="13rem minmax(0, 1fr)" gap="section" alignItems="start">
+        <Box position="sticky" top="calc(var(--detail-header-h, 0px) + 1rem)" {...enterStep(0)}>
+          <SectionNav sections={navSections} ariaLabel={t("batchDetail.navLabel")} active={active} onSelect={scrollTo} />
+        </Box>
+
+        <Stack ref={areaRef} gap="section" minW="0" w="full">
+          {/* Watched whole by the sticky bar, which names the product: it shows once the product's card has gone too. */}
+          {arrives(
+            0,
+            <Stack ref={stick.title} gap="3" minW="0">
+              {head}
+              {subject}
+            </Stack>,
+            "selling-batch-detail-enter-heading",
+          )}
+          {arrives(1, figures, "selling-batch-detail-enter-figures")}
+          {wide ? (
+            <Grid templateColumns={`minmax(0, 1fr) ${SIDE_COLUMN}`} gap="section" alignItems="start" minW="0">
+              {ledger}
+              {info}
+            </Grid>
+          ) : (
+            <>
+              {ledger}
+              {info}
+            </>
+          )}
+        </Stack>
+      </Grid>
+
+      {dialogs}
     </Box>
   );
 }

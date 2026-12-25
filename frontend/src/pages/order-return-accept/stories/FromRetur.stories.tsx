@@ -54,7 +54,7 @@ export const ReceiveOpensTheAcceptPage: Story = {
     await userEvent.click(await screen.findByTestId(`receive-return-accept-${ORDER.id}`));
 
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("return-accept-title")).toHaveTextContent("Accept Return #101");
+    await expect(canvas.getByRole("heading", { name: "Accept Return #101" })).toBeInTheDocument();
 
     await userEvent.click(canvas.getByTestId("return-accept-back"));
     await canvas.findByTestId("return-list-receive", {}, { timeout: 4000 });

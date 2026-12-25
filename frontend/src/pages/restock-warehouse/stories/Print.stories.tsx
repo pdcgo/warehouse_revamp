@@ -63,8 +63,8 @@ export const TickAndPrint: Story = {
   },
 };
 
-// The header's box ticks every restock on the page that has labels; one un-ticked leaves it a dash; Batalkan Pilihan
-// clears them all, and the card is back to its instruction.
+// The header's box ticks every restock on the page that has labels; one un-ticked leaves it a dash; the box again takes the
+// rest, and once more lets them all go — the card is back to its instruction.
 export const TickEveryOneOnThePage: Story = {
   name: "Tick all on the page",
   play: async ({ canvasElement }) => {
@@ -80,11 +80,13 @@ export const TickEveryOneOnThePage: Story = {
     await waitFor(() => expect(canvas.getByTestId("restock-bulk-count")).toHaveTextContent(/^2 selected$/));
     await expect(all).toHaveAttribute("data-state", "indeterminate");
 
-    await userEvent.click(canvas.getByTestId("restock-bulk-clear"));
+    await expect(canvas.queryByTestId("restock-bulk-clear")).toBeNull();
+    await userEvent.click(all.querySelector("input")!);
+    await waitFor(() => expect(all).toHaveAttribute("data-state", "checked"));
+    await userEvent.click(all.querySelector("input")!);
     await waitFor(() => expect(canvas.queryByTestId("restock-print-picked")).toBeNull());
     await expect(all).toHaveAttribute("data-state", "unchecked");
     await expect(canvas.getByTestId("restock-bulk-hint")).toBeVisible();
-    await expect(canvas.queryByTestId("restock-bulk-clear")).toBeNull();
   },
 };
 

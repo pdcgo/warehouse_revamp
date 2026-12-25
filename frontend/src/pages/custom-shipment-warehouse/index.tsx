@@ -8,8 +8,6 @@ import { rpcError } from "../../api/clients";
 import { personName } from "../../lib/users";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
-import type { Team } from "../../gen/warehouse/team/v1/team_pb";
-import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
@@ -34,13 +32,14 @@ import { NotImplementedSummary } from "../../features/pending/NotImplementedSumm
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
 import { BulkBar } from "../../components/chrome/BulkBar";
+import { CopyText } from "../../components/chrome/CopyText";
 import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { FromCell } from "../../components/entity/FromCell";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -53,6 +52,7 @@ import { ParcelPhoneBlock } from "./components/ParcelPhoneBlock";
 import { CUSTOM_SHIPMENT_WAREHOUSE_PENDING as PENDING } from "./pending";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { idCodec, oneOfCodec, optionalCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const STATUS_CODEC = oneOfCodec(STATUS_TABS.map((tab) => tab.value));
@@ -161,8 +161,6 @@ export function CustomShipmentWarehousePage() {
   }
 
   const ownerOf = (id: bigint) => teams.data?.[id.toString()]?.name || t("customShipment.teamRef", { id: id.toString() });
-  const teamOf = (id: bigint) => teams.data?.[id.toString()];
-  const userOf = (id: bigint) => actors.data?.get(id.toString());
   const createdBy = (id: bigint) =>
     id === 0n ? "" : personName(actors.data?.get(id.toString()), t("customShipment.userRef", { id: id.toString() }));
   const open = (s: CustomShipment) => navigate(customShipmentPath(s.id), { state: fromHere(location) });
@@ -282,14 +280,15 @@ export function CustomShipmentWarehousePage() {
         <FilterField w="17rem" testId="custom-shipment-from-filter">
           <Flex align="center" gap="1.5" w="full">
             <Box flex="1" minW="0">
-          <TeamSelect
-            icon={Users}
-            value={from > 0n ? from : undefined}
-            teamType={TeamType.SELLING}
-            showType={false}
-            placeholder={t("customShipment.fromAll")}
-            onChange={(id) => refilter(() => setFrom(id))}
-          />
+              <TeamSelect
+                icon={Users}
+                value={from > 0n ? from : undefined}
+                teamType={TeamType.SELLING}
+                showType={false}
+                optionCode
+                placeholder={t("customShipment.fromAll")}
+                onChange={(id) => refilter(() => setFrom(id))}
+              />
             </Box>
             <NotImplemented list={PENDING} id="teamFilter" />
           </Flex>
@@ -357,6 +356,7 @@ export function CustomShipmentWarehousePage() {
                       byName={createdBy(s.createdByUserId)}
                       showTags={tagIds.length > 0}
                       courier={couriers.data?.get(s.shipmentChannelId.toString())}
+                      term={search}
                       holds={writable}
                       picked={picked.includes(s.id.toString())}
                       onPick={pickableOnPage.includes(s.id.toString()) ? () => togglePick(s.id.toString()) : undefined}
@@ -386,11 +386,12 @@ export function CustomShipmentWarehousePage() {
                         )}
                         <Table.ColumnHeader aria-label={t("customShipment.table.parcel")} />
                         <Table.ColumnHeader>{t("customShipment.table.from")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("customShipment.table.recipient")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
+                        <Table.ColumnHeader>{t("customShipment.table.freight")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.kind")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.status")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("customShipment.table.freight")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.tags.column")}</Table.ColumnHeader>
                         <Table.ColumnHeader>{t("customShipment.table.created")}</Table.ColumnHeader>
                         {writable && <Table.ColumnHeader textAlign="end">{t("customShipment.table.actions")}</Table.ColumnHeader>}
@@ -402,11 +403,11 @@ export function CustomShipmentWarehousePage() {
                           key={s.id.toString()}
                           shipment={s}
                           owner={ownerOf(s.teamId)}
-                          team={teamOf(s.teamId)}
-                          user={userOf(s.createdByUserId)}
+                          ownerCode={teams.data?.[s.teamId.toString()]?.teamCode}
                           picturesFor={current.teamId}
                           createdBy={createdBy(s.createdByUserId)}
                           courier={couriers.data?.get(s.shipmentChannelId.toString())}
+                          term={search}
                           writable={writable}
                           ticked={picked.includes(s.id.toString())}
                           tickOff={!toPick(s.status) || (full && !picked.includes(s.id.toString()))}
@@ -447,15 +448,18 @@ export function CustomShipmentWarehousePage() {
   );
 }
 
-/** ONE PARCEL ON A DESKTOP — its box, its cells, its next step, then its ⋯. */
+/**
+ * ONE PARCEL ON A DESKTOP — its box, its cells in the selling list's order, its next step, then its ⋯. *Dari* is the team
+ * over its code; who asked is under the date it was asked for. The search reads no resi, so that is never marked.
+ */
 function WarehouseRow({
   shipment: s,
   owner,
-  team,
-  user,
+  ownerCode,
   picturesFor,
   createdBy: by,
   courier,
+  term,
   writable,
   ticked,
   tickOff,
@@ -466,11 +470,13 @@ function WarehouseRow({
 }: {
   shipment: CustomShipment;
   owner: string;
-  team: Team | undefined;
-  user: PublicUser | undefined;
+  /** The team's code, once the team is read. */
+  ownerCode?: string;
   picturesFor: bigint;
   createdBy: string;
   courier: ShipmentChannel | undefined;
+  /** The list's search term — what it matched is marked yellow. */
+  term: string;
   writable: boolean;
   ticked: boolean;
   tickOff: boolean;
@@ -481,6 +487,8 @@ function WarehouseRow({
 }) {
   const { t } = useTranslation();
   const menu = useCustomShipmentRowMenu(s, "warehouse");
+  const resi = s.resi.trim();
+  const about = s.kind === "RESTOCK_RESHIP" ? t("customShipment.detail.fromRestock", { id: s.restockId.toString() }) : s.recipient.phone;
 
   return (
     <>
@@ -502,28 +510,42 @@ function WarehouseRow({
             </Table.Cell>
           )}
           <Table.Cell>
-            <Span fontWeight="medium">#{s.id.toString()}</Span>
+            <Span fontWeight="medium">
+              <SearchMark text={`#${s.id}`} term={isRecordNumber(s.id, term) ? `#${s.id}` : undefined} />
+            </Span>
           </Table.Cell>
-          <Table.Cell maxW="11rem" onClick={(e) => e.stopPropagation()} cursor="default">
-            <FromCell
-              team={team ? { teamName: team.name, teamType: team.type, teamId: team.id, imageUrl: team.imageUrl } : undefined}
-              teamName={owner}
-              user={user}
-              by={by ? t("customShipment.table.by", { name: by }) : ""}
-              testId={`custom-shipment-other-${s.id}`}
-            />
-          </Table.Cell>
-          <Table.Cell>
-            <CustomShipmentItemsCell shipment={s} picturesFor={picturesFor} />
-          </Table.Cell>
-          <Table.Cell>
-            <ShipmentChannelBadge channelId={s.shipmentChannelId} channel={courier} />
+          <Table.Cell minW="6.375rem" maxW="11rem" data-testid={`custom-shipment-other-${s.id}`}>
+            <Stack gap="1" align="start" minW="0">
+              <Span lineClamp={1}>{owner}</Span>
+              {ownerCode && (
+                <Badge colorPalette="gray" variant="subtle" data-testid={`custom-shipment-other-code-${s.id}`}>
+                  {ownerCode}
+                </Badge>
+              )}
+            </Stack>
           </Table.Cell>
           <Table.Cell>
-            <CustomShipmentKindBadge kind={s.kind} />
+            <Stack gap="0" align="start" minW="0">
+              <ShipmentChannelBadge channelId={s.shipmentChannelId} channel={courier} />
+              {/* Capped at a JNE number — the table is wide as it is; a longer one is whole in its tooltip. */}
+              {resi !== "" && <CopyText value={resi} mono maxW="5.5rem" testId={`custom-shipment-resi-${s.id}`} />}
+            </Stack>
+          </Table.Cell>
+          {/* WHO IT GOES TO — under the name the phone, or the restock a retur supplier is about, as the selling list says it. */}
+          <Table.Cell maxW="14rem">
+            <Stack gap="0" minW="0">
+              <Span lineClamp={1} title={s.recipient.name} data-testid={`custom-shipment-recipient-${s.id}`}>
+                <SearchMark text={s.recipient.name} term={term} />
+              </Span>
+              {about && (
+                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`custom-shipment-about-${s.id}`}>
+                  {about}
+                </Span>
+              )}
+            </Stack>
           </Table.Cell>
           <Table.Cell>
-            <StatusWithGoodsMissing shipment={s} status={<CustomShipmentStatusBadge status={s.status} />} />
+            <CustomShipmentItemsCell shipment={s} picturesFor={picturesFor} term={term} />
           </Table.Cell>
           {/* THE FREIGHT — what it cost (0 while there is none), and under it who pays; *Tanpa ongkir* stands alone. */}
           <Table.Cell data-testid={`custom-shipment-pay-${s.id}`}>
@@ -538,15 +560,28 @@ function WarehouseRow({
               </Badge>
             </Stack>
           </Table.Cell>
+          <Table.Cell>
+            <CustomShipmentKindBadge kind={s.kind} />
+          </Table.Cell>
+          <Table.Cell>
+            <StatusWithGoodsMissing shipment={s} status={<CustomShipmentStatusBadge status={s.status} />} />
+          </Table.Cell>
           <CustomShipmentTagCell
             parcel={s}
             identity={<CustomShipmentIdentityCard shipment={s} testId={`custom-shipment-list-tag-parcel-${s.id}`} />}
             tags={menu.tags}
           />
           <Table.Cell>
-            <Span fontSize="sm" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>
-              {formatUnixDateTimeShort(s.createdAtUnix)}
-            </Span>
+            <Stack gap="0" title={formatUnixDateTimeShortHover(s.createdAtUnix)}>
+              <Span fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`custom-shipment-when-${s.id}`}>
+                {formatUnixDateTimeShort(s.createdAtUnix)}
+              </Span>
+              {by && (
+                <Span fontSize="xs" color="fg.muted" truncate maxW="12rem" data-testid={`custom-shipment-created-by-${s.id}`}>
+                  {t("customShipment.table.by", { name: by })}
+                </Span>
+              )}
+            </Stack>
           </Table.Cell>
           {writable && (
             <Table.Cell textAlign="end">

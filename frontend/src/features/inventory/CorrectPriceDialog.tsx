@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,8 +16,10 @@ import {
   Text,
   Textarea,
 } from "@chakra-ui/react";
+import { Layers } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
+import { IdentityCard } from "../../components/chrome/IdentityCard";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
@@ -95,6 +97,7 @@ export function CorrectPriceDialog({
   const [reasonTouched, setReasonTouched] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
+  const cancel = useRef<HTMLButtonElement>(null);
 
   // A fresh form each time it opens — never the last batch's half-typed price.
   const [wasOpen, setWasOpen] = useState(open);
@@ -168,14 +171,20 @@ export function CorrectPriceDialog({
   const body = (
     <Stack gap="field">
       {/* WHICH BATCH — the product, then the batch's OWN number and where it is held (a-batch-is-picked-by-its-own-number). */}
-      <Stack gap="0">
-        <Text fontWeight="bold" data-testid="correct-price-product">
-          {batch.productName}
-        </Text>
-        <Text fontSize="sm" color="fg.muted" data-testid="correct-price-batch">
-          {t("correctPrice.batchLine", { id: batch.id.toString(), warehouse: batch.warehouseName })}
-        </Text>
-      </Stack>
+      <IdentityCard
+        icon={Layers}
+        title={
+          <Text lineClamp={2} data-testid="correct-price-product">
+            {batch.productName}
+          </Text>
+        }
+        under={
+          <Text fontSize="sm" color="fg.muted" data-testid="correct-price-batch">
+            {t("correctPrice.batchLine", { id: batch.id.toString(), warehouse: batch.warehouseName })}
+          </Text>
+        }
+        testId="correct-price-subject"
+      />
 
       {noUnits && (
         <Alert.Root status="warning" data-testid="correct-price-no-units">
@@ -295,7 +304,7 @@ export function CorrectPriceDialog({
   const halves = isMobile ? "1" : undefined;
   const buttons = (
     <HStack gap="2" justify="end" w={isMobile ? "full" : undefined}>
-      <Button variant="outline" flex={halves} data-testid="correct-price-cancel" onClick={close}>
+      <Button ref={cancel} variant="outline" flex={halves} data-testid="correct-price-cancel" onClick={close}>
         {t("common.cancel")}
       </Button>
       <Button colorPalette="brand" flex={halves} disabled={!canSave} data-testid="correct-price-save" onClick={() => setConfirming(true)}>
@@ -320,6 +329,7 @@ export function CorrectPriceDialog({
       confirmLabel={t("correctPrice.confirm.action")}
       dismissLabel={t("correctPrice.confirm.dismiss")}
       onConfirm={confirm}
+      sheetOnPhone
     />
   );
 
@@ -331,6 +341,8 @@ export function CorrectPriceDialog({
           onOpenChange={(e) => onOpenChange(e.open)}
           placement="bottom"
           closeOnInteractOutside={false}
+          // Never a field on opening: the phone's keyboard would cover the sheet (a-phones-dialog-is-a-drawer).
+          initialFocusEl={() => cancel.current}
         >
           <Portal>
             <Drawer.Backdrop />
@@ -341,7 +353,6 @@ export function CorrectPriceDialog({
                 </Drawer.Header>
                 <Drawer.Body data-testid="correct-price-dialog">{body}</Drawer.Body>
                 <Drawer.Footer>{buttons}</Drawer.Footer>
-                {/* After the body, so the first field takes the focus as the sheet opens, not ×. */}
                 <Drawer.CloseTrigger asChild>
                   <CloseButton size="sm" />
                 </Drawer.CloseTrigger>

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { searchMarks } from "../../../components/chrome/searchMarkStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, loaded, sellingAt } from "./kit";
 
@@ -126,5 +127,18 @@ export const ThePagerGrows: Story = {
     await expect(canvas.getByTestId("transfer-pager-next")).toBeDisabled();
     await expect(canvas.getByTestId("transfer-pager-size")).toBeVisible();
     await expect(canvas.queryByTestId("pagination-bar")).toBeNull();
+  },
+};
+
+// THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the resi, in the product's name, and the transfer's own
+// number only when it is the whole term, as the server matches it.
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const search = "transfer-search";
+
+    await searchMarks(canvasElement, { search, term: "601", row: "transfer-row-601", marks: ["#601"] });
+    await searchMarks(canvasElement, { search, term: "jne7788", row: "transfer-row-603", marks: ["JNE7788"] });
   },
 };

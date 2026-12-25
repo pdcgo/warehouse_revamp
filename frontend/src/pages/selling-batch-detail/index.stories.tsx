@@ -47,7 +47,7 @@ const historyRows = (canvasElement: HTMLElement) =>
   );
 
 /**
- * THE WAREHOUSE'S BATCH PAGE, FOR THE TEAM THAT OWNS IT — the number with its origin, the product in one card with the
+ * THE WAREHOUSE'S BATCH PAGE, FOR THE TEAM THAT OWNS IT — the number, where it came from under it, the product in one card with the
  * WAREHOUSE beside it, the lifecycle strip, Riwayat and Info under a nav of two; no Penempatan and no Sesuaikan — the
  * warehouse's — and Koreksi Harga in the heading.
  */
@@ -56,7 +56,8 @@ export const Default: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByTestId("selling-batch-detail-name")).toHaveTextContent("Batch #7001");
-    await expect(canvas.getByTestId("selling-batch-detail-origin")).toHaveTextContent("Restock");
+    await expect(canvas.getByTestId("selling-batch-detail-available-7001")).toHaveTextContent("Available");
+    await expect(canvas.getByTestId("selling-batch-detail-source")).toHaveTextContent(/^Restock #7001$/);
     await waitFor(() =>
       expect(canvas.getByTestId("selling-batch-detail-product-name")).toHaveTextContent("Minyak Goreng Sawit 2L — Satuan"),
     );
@@ -74,8 +75,7 @@ export const Default: Story = {
     await waitFor(() => expect(historyRows(canvasElement)).toHaveLength(2));
     await expect(canvas.getByTestId("selling-batch-history-panel")).toHaveTextContent("After, in that warehouse");
 
-    // Info — where it came from, who took it in, its price.
-    await expect(canvas.getByTestId("selling-batch-detail-source")).toHaveTextContent("Restock #7001");
+    // Info — who took it in, its price.
     await waitFor(() => expect(canvas.getByTestId("selling-batch-detail-received-by")).toHaveTextContent("Dewi Lestari"));
     await expect(canvas.getByTestId("selling-batch-detail-unit-cost")).toHaveTextContent("Rp 45.700");
 
@@ -86,20 +86,24 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — no nav, Koreksi Harga its icon alone in the one-row header (one action,
-// so no ⋯ — a-phone-header-action-is-an-icon), the warehouse under the product; nothing runs past the screen's edge.
+// A PHONE (every-page-has-a-mobile-story, the-phone-batch-page-is-in-tabs) — *Stok*, *Riwayat*, *Info*; the warehouse under
+// the product, Koreksi Harga the bordered button at Stok's foot; nothing runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.queryByRole("navigation", { name: "Batch sections" })).toBeNull();
-    const correct = canvas.getByTestId("selling-batch-detail-correct-price");
-    await expect(correct).toHaveAccessibleName("Correct Price");
-    await expect(correct).not.toHaveTextContent("Correct Price");
+    const correct = within(canvas.getByTestId("selling-batch-detail-foot")).getByTestId("selling-batch-detail-correct-price");
+    await expect(correct).toHaveTextContent("Correct Price");
     await waitFor(() => expect(canvas.getByTestId("selling-batch-detail-warehouse")).toHaveTextContent("Gudang Pusat"));
+    await expect(historyRows(canvasElement)).toHaveLength(0);
+
+    await userEvent.click(canvas.getByTestId("selling-batch-detail-tab-history"));
     await waitFor(() => expect(historyRows(canvasElement)).toHaveLength(2));
+    await expect(canvas.queryByTestId("selling-batch-detail-foot")).toBeNull();
+    await userEvent.click(canvas.getByTestId("selling-batch-detail-tab-info"));
+    await waitFor(() => expect(canvas.getByTestId("selling-batch-detail-received-by")).toHaveTextContent("Dewi Lestari"));
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

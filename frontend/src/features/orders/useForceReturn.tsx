@@ -2,11 +2,16 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Text } from "@chakra-ui/react";
+
 import { rpcError } from "../../api/clients";
+import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
-import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
+import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
+import { ParcelStatusChange } from "../customShipment/ParcelStatusChange";
+import { OrderIdentityCard } from "./OrderIdentityCard";
 import { useOrderStatusChange } from "./queries";
 
 // THE WAREHOUSE'S FORCED RETURN (a-return-is-received-by-search-then-forced) — the parcel is in the crew's hands, but
@@ -29,11 +34,8 @@ export function canForceReturn(status: OrderStatus): boolean {
   return FORCE_RETURN_FROM.includes(status);
 }
 
-/** The order the confirm asks about — its id and the status it is in now. */
-export interface ForceReturnTarget {
-  id: bigint;
-  status: OrderStatus;
-}
+/** The order the confirm asks about — its id, the status it is in now, and what its card names it by. */
+export type ForceReturnTarget = Pick<Order, "id" | "status" | "receiptCode" | "shipmentChannelId">;
 
 /**
  * The confirm and the move. `ask(order)` opens the confirm; on a move, `onForced(order)` runs — the receive search opens
@@ -78,14 +80,25 @@ export function useForceReturn({
       open={asking !== null}
       onOpenChange={(open) => !open && setAsking(null)}
       title={t("picking.forceReturn.title")}
-      message={
-        asking
-          ? t("picking.forceReturn.message", { id: asking.id.toString(), status: t(orderStatusLabelKey(asking.status)) })
-          : ""
-      }
       confirmLabel={t("picking.action.forceReturn")}
       onConfirm={force}
-    />
+      sheetOnPhone
+    >
+      {/* WHICH ORDER, AND WHAT THE ACT DOES TO IT (an-act-names-its-record-and-its-status-move). */}
+      {asking && (
+        <>
+          <OrderIdentityCard order={asking} testId="force-return-order" />
+          <ParcelStatusChange
+            from={<OrderStatusBadge status={asking.status} />}
+            to={<OrderStatusBadge status={OrderStatus.RETURN} />}
+            testId="force-return-status"
+          />
+          <Text fontSize="sm" color="fg.muted">
+            {t("picking.forceReturn.message", { id: asking.id.toString() })}
+          </Text>
+        </>
+      )}
+    </ConfirmDialog>
   );
 
   return { ask: setAsking, busy: move.isPending, dialog };

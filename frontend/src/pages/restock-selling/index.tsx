@@ -23,8 +23,6 @@ import {
   List,
   Plus,
   Pointer,
-  ReceiptText,
-  ScanBarcode,
   SearchX,
   Tags,
   Truck,
@@ -73,6 +71,7 @@ import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../comp
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
@@ -83,7 +82,6 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
-import { TeamPill } from "../../components/entity/TeamPill";
 import { IconHint } from "../../components/feedback/IconHint";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
@@ -92,6 +90,7 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { PaymentBreakdown } from "./components/PaymentBreakdown";
 import { RestockSummary } from "./components/RestockSummary";
@@ -551,6 +550,7 @@ export function RestockSellingPage() {
                     {brokenBadge(request)}
                   </>
                 }
+                term={term}
                 onOpen={() => open(request)}
                 onTags={onTagsOf(request)}
               />
@@ -565,20 +565,18 @@ export function RestockSellingPage() {
       <Box overflowX="auto" w="full" maxW="full" minW="0">
         <Table.Root size="sm" data-testid="restock-requests-table">
           <Table.Header>
-            {/* THE OWNER'S ORDER (owner: *"dimulai dari referensi … dilanjutkan pemasok, gudang, produk, total, pengiriman,
-                status, tgl dibuat, tgl diterima, dan aksi"*, the-restock-list-leads-with-its-references): what somebody
-                quotes first, then what was bought and where it went, what it cost and how it travels, where it has got
-                to, and its two dates. Our own #id is not a column — the row opens the restock, and the search finds it
-                by number. */}
+            {/* THE OWNER'S ORDER (2026-12-24): after the number, where it goes, how it travels — the courier, its resi under
+                it — the order id, what is in it and who it was bought from; then what it cost, where it has got to, its
+                tags and its two dates. */}
             <Table.Row>
               {/* The number leads, at the far left; its heading is only spoken (the-id-column-has-no-heading). */}
               <Table.ColumnHeader aria-label={t("restock.table.restock")} />
-              <Table.ColumnHeader>{t("restock.table.reference")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("restock.table.supplier")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.warehouse")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("restock.table.product")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("restock.table.total")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.shipment")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.invoiceLabel")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.product")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.supplier")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("restock.table.total")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.status")}</Table.ColumnHeader>
               {/* The restock's tags (#87), after where it has got to — ALWAYS drawn (the owner's 🔄 under
                   the-restock-tags-prototype-is-accepted): the table scrolls in its own box. */}
@@ -601,27 +599,56 @@ export function RestockSellingPage() {
                     onClick={() => open(request)}
                   >
                     <Table.Cell data-testid={`restock-open-${request.id}`}>
-                      <Span fontWeight="medium">#{request.id.toString()}</Span>
+                      <Span fontWeight="medium">
+                        <SearchMark text={`#${request.id}`} term={isRecordNumber(request.id, term) ? `#${request.id}` : undefined} />
+                      </Span>
                     </Table.Cell>
+                    {/* The warehouse's name, plain, and its code under it as a badge (owner, 2026-12-24). An unresolved
+                        id still reads "Gudang #id". */}
+                    <Table.Cell data-testid={`restock-warehouse-${request.id}`}>
+                      <Stack gap="1" align="start">
+                        <Span whiteSpace="nowrap">
+                          {warehouse?.name || t("restock.warehouseRef", { id: request.warehouseId.toString() })}
+                        </Span>
+                        {warehouse?.teamCode && (
+                          <Badge colorPalette="gray" variant="subtle" data-testid={`restock-warehouse-code-${request.id}`}>
+                            {warehouse.teamCode}
+                          </Badge>
+                        )}
+                      </Stack>
+                    </Table.Cell>
+                    {/* How it travels: the courier, and its resi to copy under it. A resi can run very long, so it is cut
+                        and its tooltip says it whole. */}
+                    <Table.Cell data-testid={`restock-shipment-${request.id}`}>
+                      <Stack gap="0" align="start" minW="0">
+                        <ShipmentChannelBadge
+                          channelId={request.shipmentId}
+                          channel={couriers.data?.get(request.shipmentId.toString())}
+                        />
+                        {request.receipt.trim() !== "" && (
+                          <CopyText
+                            value={request.receipt.trim()}
+                            mono
+                            maxW={REFERENCE_MAX_W}
+                            highlight={term}
+                            testId={`restock-receipt-${request.id}`}
+                          />
+                        )}
+                      </Stack>
+                    </Table.Cell>
+                    {/* The order number at the store it was bought from — its invoice (a-restock-has-one-invoice). */}
                     <Table.Cell data-testid={`restock-reference-${request.id}`}>
-                      <ReferenceCell request={request} />
-                    </Table.Cell>
-                    <Table.Cell minW="44" data-testid={`restock-supplier-${request.id}`}>
-                      <RowSupplier request={request} suppliers={suppliers} stores={stores} />
-                    </Table.Cell>
-                    {/* THE WAREHOUSE IS A PILL (owner, 2026-12-21) — the warehouse icon and its name; a click opens its card
-                        in a popover, never the restock. An unresolved id still reads "Gudang #id". */}
-                    <Table.Cell>
-                      <TeamPill
-                        name={warehouse?.name || t("restock.warehouseRef", { id: request.warehouseId.toString() })}
-                        team={{
-                          teamId: request.warehouseId,
-                          teamName: warehouse?.name,
-                          teamType: warehouse?.type,
-                          imageUrl: warehouse?.imageUrl,
-                        }}
-                        testId={`restock-warehouse-${request.id}`}
-                      />
+                      {request.invoiceRefId.trim() !== "" ? (
+                        <CopyText
+                          value={request.invoiceRefId.trim()}
+                          fontSize="0.8125rem"
+                          maxW={REFERENCE_MAX_W}
+                          highlight={term}
+                          testId={`restock-invoice-${request.id}`}
+                        />
+                      ) : (
+                        <Span color="fg.muted">—</Span>
+                      )}
                     </Table.Cell>
                     <Table.Cell>
                       <RestockItemsCell
@@ -629,16 +656,14 @@ export function RestockSellingPage() {
                         // Each line its picture, its name and a SKU to copy; the title says which restock (owner, 2026-12-21).
                         picturesFor={teamId}
                         title={t("restock.table.itemsTitle", { id: request.id.toString() })}
+                        term={term}
                       />
+                    </Table.Cell>
+                    <Table.Cell minW="44" data-testid={`restock-supplier-${request.id}`}>
+                      <RowSupplier request={request} suppliers={suppliers} stores={stores} />
                     </Table.Cell>
                     <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`restock-value-${request.id}`}>
                       {formatRupiahNumber(committedValue(request))}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <ShipmentChannelBadge
-                        channelId={request.shipmentId}
-                        channel={couriers.data?.get(request.shipmentId.toString())}
-                      />
                     </Table.Cell>
                     <Table.Cell>
                       <Stack gap="1" align="start">
@@ -1107,44 +1132,10 @@ function Statistics({
   );
 }
 
-// THE TWO NUMBERS PEOPLE QUOTE AT EACH OTHER (owner): the order number at the store this restock was bought from — its
-// invoice (a-restock-has-one-invoice) — and the courier's tracking number. Both LABELLED, because "MP-4127" and
-// "JP1830042" are two opaque strings; both COPYABLE (owner: *"order id dan resinya copyable"*), because each is pasted
-// into another system — the store's dashboard, the courier's tracking page. A tracking number can run very long, so each
-// is cut at a width and its tooltip says it whole (owner: *"harus ada pembatasan tapi juga harus ada cara lihat
-// fullnya"*); the copy is always whole. Either may be absent; the cell shows what it has.
+// The widest an order id or a resi is drawn in the table; longer is cut, and its tooltip says it whole.
 const REFERENCE_MAX_W = "10rem";
 
-function ReferenceCell({ request }: { request: RestockRequest }) {
-  const { t } = useTranslation();
-  const invoice = request.invoiceRefId.trim();
-  const receipt = request.receipt.trim();
-
-  if (invoice === "" && receipt === "") return <Span color="fg.muted">—</Span>;
-
-  return (
-    <Stack gap="0" minW="0" align="start">
-      {invoice !== "" && (
-        <HStack gap="1" fontSize="xs" minW="0" maxW="full">
-          <IconHint hint={t("restock.table.invoiceLabel")}>
-            <Icon as={ReceiptText} boxSize="3.5" color="fg.muted" flexShrink={0} role="img" aria-label={t("restock.table.invoiceLabel")} data-testid={`restock-invoice-icon-${request.id}`} />
-          </IconHint>
-          <CopyText value={invoice} fontSize="xs" maxW={REFERENCE_MAX_W} testId={`restock-invoice-${request.id}`} />
-        </HStack>
-      )}
-      {receipt !== "" && (
-        <HStack gap="1" fontSize="xs" minW="0" maxW="full">
-          <IconHint hint={t("restock.table.receiptLabel")}>
-            <Icon as={ScanBarcode} boxSize="3.5" color="fg.muted" flexShrink={0} role="img" aria-label={t("restock.table.receiptLabel")} data-testid={`restock-receipt-icon-${request.id}`} />
-          </IconHint>
-          <CopyText value={receipt} mono maxW={REFERENCE_MAX_W} testId={`restock-receipt-${request.id}`} />
-        </HStack>
-      )}
-    </Stack>
-  );
-}
-
-// WHERE A ROW WAS BOUGHT — its first line's supplier and store, and how many OTHER suppliers its lines name. In practice
+// WHERE A ROW WAS BOUGHT — its first line's supplier and the store's marketplace, and how many OTHER suppliers its lines name. In practice
 // a restock is one invoice from one store (a-restock-has-one-invoice), so this is usually the whole answer; the detail
 // page lists every line's.
 function RowSupplier({

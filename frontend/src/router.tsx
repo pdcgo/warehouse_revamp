@@ -201,6 +201,9 @@ const WarehouseOrderDetailPage = lazy(() =>
 const PrintReceiptsPage = lazy(() =>
   import("./pages/print-receipts").then((m) => ({ default: m.PrintReceiptsPage })),
 );
+const ReturnDetailPage = lazy(() =>
+  import("./pages/return-detail").then((m) => ({ default: m.ReturnDetailPage })),
+);
 const OrderReturnAcceptPage = lazy(() =>
   import("./pages/order-return-accept").then((m) => ({ default: m.OrderReturnAcceptPage })),
 );
@@ -709,9 +712,9 @@ export const router = createBrowserRouter([
       // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
       // sound units — a write, so a read-only role is turned away at the door.
       { path: "inventories/returns/:orderId/accept", element: write(<OrderReturnAcceptPage />) },
-      // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — the warehouse's order page as the return's, Retur leading;
-      // what a Retur row opens. Not a return → its order page.
-      { path: "inventories/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
+      // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — its own page, what a Retur row opens. Not a return → its
+      // order page.
+      { path: "inventories/returns/:orderId", element: <ReturnDetailPage /> },
       // Where the retired one-rack count lived: an old link or bookmark lands on the counts — a loader redirect, as above.
       { path: "inventories/opname", loader: () => redirect("/inventories/opname/sessions") },
       // Under /inventories/opname/sessions — where the menu's Opname points — so it stays lit on every count screen

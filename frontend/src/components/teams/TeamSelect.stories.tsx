@@ -308,3 +308,20 @@ export const WithAnOptionNote: Story = {
     await waitFor(() => expect(note).toBeVisible());
   },
 };
+
+/** ONE TYPE OF TEAM ONLY (`optionCode`) — an option says the code where it said the type, its picture a small circle. */
+export const OptionsSayTheCode: Story = {
+  name: "Options say the code, not the type",
+  args: { teamTypes: [TeamType.SELLING], optionCode: true },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("combobox"));
+    const selling = teams.filter((team) => team.type === TeamType.SELLING);
+    const option = await screen.findByTestId(`team-select-option-${selling[0]!.teamCode}`);
+    await waitFor(() => expect(option).toBeVisible());
+
+    await expect(within(option).getByTestId(`team-select-code-${selling[0]!.teamCode}`)).toHaveTextContent(selling[0]!.teamCode);
+    await expect(option).not.toHaveTextContent(/Selling/);
+    const picture = option.querySelector<HTMLElement>("[data-scope='avatar'][data-part='root']")!;
+    await expect(picture.getBoundingClientRect().height).toBeLessThanOrEqual(30);
+  },
+};

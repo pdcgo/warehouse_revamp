@@ -482,11 +482,13 @@ export function AdjustStockDialog({
 
           <Field.Root required>
             <Field.Label>{amountLabel}</Field.Label>
+            {/* One box across the form, the − and the + round inside it — Terima's count
+                (a-count-at-the-door-is-a-box-across-the-form). */}
             <QuantityInput
+              fill
               min={isBatch ? 1 : 0}
-              width="full"
-              size="sm"
               value={amount}
+              aria-label={amountLabel}
               testId="adjust-amount"
               onChange={setAmount}
             />

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
-import { ACCEPT_META, KAOS, PUTIH, lineOf, loaded, typeInto } from "./kit";
+import { ACCEPT_META, askCharge, broken, KAOS, lineOf, loaded, PUTIH } from "./kit";
 
 // TERIMA RETUR — a key renders only the line card it is typed in (#431, as Terima's — #421 — and Order Create's cards —
 // #135). The page's stories are grouped by the part of the screen they are about
@@ -63,11 +64,14 @@ function marks(f: Fiber): unknown[] {
 /** The page's parts, each found by a test id inside it and its component's name. The confirm's figures are not one: the
  * closed dialog draws no content, so no key renders them. */
 const PARTS = {
-  kaos: [`return-accept-line-${KAOS}`, "ReturnLineCard"],
-  putih: [`return-accept-line-${PUTIH}`, "ReturnLineCard"],
+  kaos: [`accept-line-${KAOS}`, "LineCard"],
+  // The line's one note, which holds its own draft while its dialog is open (ProblemNoteInfo). There only while something
+  // is broken or missing: a part not on the page at the first look is not watched.
+  kaosNote: [`accept-problem-block-${KAOS}`, "ProblemNoteInfo"],
+  putih: [`accept-line-${PUTIH}`, "LineCard"],
   summary: ["return-accept-stat-received-value", "ReturnSummary"],
   info: ["return-accept-info", "ReturnAcceptInfo"],
-  courier: ["return-accept-courier", "ReturnCourierCard"],
+  courier: ["accept-courier", "ChargeSection"],
 } as const;
 
 type Part = keyof typeof PARTS;
@@ -75,13 +79,14 @@ type Part = keyof typeof PARTS;
 // A look at the parts' fibers; `rendered()` names those that rendered since.
 function look(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const parts = Object.keys(PARTS) as Part[];
   const before = new Map<Part, Set<unknown>>();
 
-  for (const part of parts) {
+  for (const part of Object.keys(PARTS) as Part[]) {
     const [testId, name] = PARTS[part];
-    before.set(part, new Set(marks(componentOf(canvas.getByTestId(testId), name))));
+    const el = canvas.queryByTestId(testId);
+    if (el) before.set(part, new Set(marks(componentOf(el, name))));
   }
+  const parts = [...before.keys()];
 
   return {
     rendered(): Part[] {
@@ -106,64 +111,57 @@ async function quietLook(canvasElement: HTMLElement) {
   throw new Error("the page never went quiet");
 }
 
-// A KEY IN A LINE'S BROKEN COUNT RENDERS THAT LINE — and the summary on top, whose figures it moves; never the other
-// lines, the order's info or the courier's card.
+// A KEY IN A LINE'S COUNT RENDERS THAT LINE — and the summary on top, whose figures it moves; never the other lines, the
+// return's info or the courier's charge.
 export const ABrokenKeyRendersItsLine: Story = {
   name: "Broken renders its line",
   play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
     const line = await lineOf(canvasElement, KAOS);
-    const broken = line.getByTestId(`return-accept-broken-${KAOS}`);
+    const field = line.getByTestId(`accept-broken-${KAOS}`);
 
     const probe = await quietLook(canvasElement);
-    await userEvent.type(broken, "1", { delay: 40 });
-    await waitFor(() => expect(line.getByTestId(`return-accept-thrown-${KAOS}`)).toHaveTextContent("1"));
+    await userEvent.type(field, "1", { delay: 40 });
+    await waitFor(() => expect(line.getByTestId(`accept-broken-count-${KAOS}`)).toHaveTextContent("1"));
 
     await expect(probe.rendered()).toEqual(["kaos", "summary"]);
   },
 };
 
-// A KEY IN A LINE'S NOTE RENDERS THAT LINE ALONE — no figure moves, so not even the summary.
+// A KEY IN A LINE'S NOTE RENDERS THE NOTE ALONE — the draft is its dialog's; Simpan renders the line, and no figure moves,
+// so not even the summary.
 export const ANoteKeyRendersOnlyItsLine: Story = {
   name: "Note renders only its line",
   play: async ({ canvasElement }) => {
     const line = await lineOf(canvasElement, KAOS);
-    await typeInto(line.getByTestId(`return-accept-broken-${KAOS}`), "1");
-    const note = await line.findByTestId(`return-accept-note-${KAOS}`);
+    await broken(canvasElement, KAOS, "1");
+    await userEvent.click(await line.findByTestId(`accept-problem-block-${KAOS}-edit`));
+    await layerHears(await screen.findByTestId(`accept-problem-block-${KAOS}-dialog`));
+    const note = screen.getByTestId(`accept-problem-note-${KAOS}`);
 
     const probe = await quietLook(canvasElement);
     await userEvent.type(note, "Sobek", { delay: 40 });
     await waitFor(() => expect(note).toHaveValue("Sobek"));
+    await expect(probe.rendered()).toEqual(["kaosNote"]);
 
-    await expect(probe.rendered()).toEqual(["kaos"]);
+    const saved = await quietLook(canvasElement);
+    await userEvent.click(screen.getByTestId(`accept-problem-block-${KAOS}-save`));
+    await waitFor(() => expect(line.getByTestId(`accept-problem-block-${KAOS}`)).toHaveTextContent("Sobek"));
+    await expect(saved.rendered()).toEqual(["kaos", "kaosNote"]);
   },
 };
 
-// A KEY IN THE COURIER'S NOTE RENDERS THE COURIER'S CARD ALONE — the note moves no figure, so no line card renders.
-export const ACourierNoteKeyRendersNoLine: Story = {
-  name: "Courier note renders no line",
+// A KEY IN THE COURIER'S CHARGE RENDERS THE CHARGE ALONE — neither its amount nor its note moves a line's figure.
+export const ACourierKeyRendersNoLine: Story = {
+  name: "Courier charge renders no line",
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const note = await canvas.findByTestId("return-accept-charge-note");
+    await loaded(canvasElement);
+    const charge = await askCharge(canvasElement);
+    const note = charge.getByTestId("accept-courier-note");
 
     const probe = await quietLook(canvasElement);
+    await userEvent.type(charge.getByTestId("accept-courier-charge"), "5", { delay: 40 });
     await userEvent.type(note, "COD", { delay: 40 });
     await waitFor(() => expect(note).toHaveValue("COD"));
-
-    await expect(probe.rendered()).toEqual(["courier"]);
-  },
-};
-
-// A KEY IN THE COURIER'S AMOUNT RENDERS ITS CARD ALONE — the amount the confirm says moves no line's figure.
-export const ACourierAmountKeyRendersNoLine: Story = {
-  name: "Courier amount renders no line",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const amount = await canvas.findByTestId("return-accept-charge");
-
-    const probe = await quietLook(canvasElement);
-    await userEvent.type(amount, "5", { delay: 40 });
-    await waitFor(() => expect(canvas.getByTestId("return-accept-charge")).toHaveValue("5"));
 
     await expect(probe.rendered()).toEqual(["courier"]);
   },

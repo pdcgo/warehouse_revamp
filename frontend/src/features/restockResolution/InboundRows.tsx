@@ -10,9 +10,12 @@ import { useActors } from "../users/queries";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { CopyText } from "../../components/chrome/CopyText";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { IconHint } from "../../components/feedback/IconHint";
+import { FoundProduct } from "../../components/products/FoundProduct";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { personName } from "../../lib/users";
 import type { InboundParcel } from "./resolutions";
 import { goodsOf, inboundParcelPath, unitsOf } from "./resolutions";
@@ -52,14 +55,14 @@ export function InboundKindBadge() {
  * ITS NUMBER AMONG THE RESTOCKS' — `#902` as theirs, then the kind's icon, on the kind's colour, and the kind in words on
  * hover: `[#902 ↷]` beside `#506`. On a phone's card too, where the line under it names the restock it is for.
  */
-export function InboundNumber({ id }: { id: bigint }) {
+export function InboundNumber({ id, term }: { id: bigint; /** The list's search term — the number is marked when it is that whole. */ term?: string }) {
   const { t } = useTranslation();
   const kind = t("restockResolution.inbound.kind");
 
   return (
     <IconHint hint={kind}>
       <Badge colorPalette="cyan" size="md" fontSize="sm" gap="1" aria-label={`${kind} ${id}`} data-testid={`inbound-number-${id}`}>
-        {`#${id}`}
+        <SearchMark text={`#${id}`} term={isRecordNumber(id, term) ? `#${id}` : undefined} />
         <Icon as={Redo2} boxSize="3.5" aria-hidden />
       </Badge>
     </IconHint>
@@ -76,13 +79,17 @@ export function inboundStatusOfTab(tab: string): InboundParcel["status"] | undef
 
 const supplierOf = (t: (key: string) => string, p: InboundParcel) => p.supplierName || t("restockResolution.inbound.supplierUnknown");
 
-// ── THE WAREHOUSE'S RESTOK MASUK — rows in its table's ten columns, blocks on a phone ─────────────────────────────────────
+// ── THE WAREHOUSE'S RESTOK MASUK — rows in its table's eleven columns, blocks on a phone ─────────────────────────────────────
 
-/** The warehouse reads no seller price — the server answers none (a-warehouse-sees-no-seller-money), and none is drawn. */
+/**
+ * The warehouse reads no seller price — the server answers none (a-warehouse-sees-no-seller-money), and none is drawn. The
+ * search finds a parcel by its number and its products (custom_shipment_list.go), so those are marked — never its resi.
+ */
 export function WarehouseInboundRows({
   parcels,
   phone,
   picturesFor,
+  term,
   pickBox,
   picked,
   onPick,
@@ -91,6 +98,8 @@ export function WarehouseInboundRows({
   phone: boolean;
   /** The team reading the products — the warehouse; the product list draws their pictures. */
   picturesFor?: bigint;
+  /** The list's search term. */
+  term?: string;
   /** The row's tick box — the list's own, so a parcel is ticked for printing with the restocks. */
   pickBox: (parcel: InboundParcel) => ReactNode;
   /** A phone's card: whether it is ticked, and what a tap does. */
@@ -116,7 +125,7 @@ export function WarehouseInboundRows({
           <BoxPhoneBlock
             key={p.id.toString()}
             id={(part) => `inbound-${part}-${p.id}`}
-            number={<InboundNumber id={p.id} />}
+            number={<InboundNumber id={p.id} term={term} />}
             status={<InboundStatusBadge status={p.status} />}
             createdAtUnix={p.createdAtUnix}
             from={{ icon: Factory, name: supplierOf(t, p) }}
@@ -137,6 +146,7 @@ export function WarehouseInboundRows({
             products={p.lines.length}
             units={unitsOf(p)}
             tags={p.tags}
+            found={<FoundProduct items={p.lines} term={term} testId={`inbound-found-product-${p.id}`} />}
             picked={picked(p)}
             onPick={() => onPick(p)}
             onOpen={() => open(p)}
@@ -160,7 +170,7 @@ export function WarehouseInboundRows({
                 <Table.Row data-testid={`inbound-row-${p.id}`} {...ROW_OPENS} onClick={() => open(p)}>
                   <Table.Cell>{pickBox(p)}</Table.Cell>
                   <Table.Cell>
-                    <InboundNumber id={p.id} />
+                    <InboundNumber id={p.id} term={term} />
                   </Table.Cell>
                   <Table.Cell minW="36">
                     <Stack gap="0" minW="0">
@@ -170,9 +180,6 @@ export function WarehouseInboundRows({
                       </Span>
                     </Stack>
                   </Table.Cell>
-                  <Table.Cell>
-                    <CustomShipmentItemsCell shipment={goodsOf(p)} picturesFor={picturesFor} />
-                  </Table.Cell>
                   {/* Pengiriman opens the parcel; only Aksi keeps its click (every-cell-but-aksi-and-tag-opens-the-restock) — the
                       resi's copy stops the row's itself. */}
                   <Table.Cell>
@@ -180,6 +187,13 @@ export function WarehouseInboundRows({
                       <ShipmentChannelBadge channelId={p.shipmentChannelId} channel={couriers.data?.get(p.shipmentChannelId.toString())} />
                       {p.resi && <CopyText value={p.resi} mono maxW="10rem" testId={`inbound-resi-${p.id}`} />}
                     </Stack>
+                  </Table.Cell>
+                  {/* A reshipping was bought in no order of its own. */}
+                  <Table.Cell>
+                    <Span color="fg.muted">—</Span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <CustomShipmentItemsCell shipment={goodsOf(p)} picturesFor={picturesFor} term={term} />
                   </Table.Cell>
                   <Table.Cell>
                     <InboundStatusBadge status={p.status} />

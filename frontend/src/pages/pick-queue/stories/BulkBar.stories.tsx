@@ -64,7 +64,8 @@ export const TheCardInstructsUntilATick: Story = {
     await expect(canvas.getByTestId("pick-queue-bulk-move")).toHaveTextContent(/^Change Status$/);
     await expect(canvas.getByTestId("pick-queue-bulk-move")).toBeEnabled();
     await expect(canvas.getByTestId("pick-queue-bulk-print")).toHaveTextContent(/^Print Labels$/);
-    await expect(canvas.getByTestId("pick-queue-bulk-clear")).toHaveTextContent("Clear Selection");
+    // No Clear Selection on a desktop: the boxes let their rows go.
+    await expect(canvas.queryByTestId("pick-queue-bulk-clear")).toBeNull();
     // Pick Orders takes no Perlu konfirmasi order, so it is not there — and there is no ⋯.
     await expect(canvas.queryByTestId("pick-queue-bulk-pick-list")).toBeNull();
     await expect(canvas.queryByTestId("pick-queue-bulk-more")).toBeNull();
@@ -76,7 +77,7 @@ export const TheCardInstructsUntilATick: Story = {
     await expect(exportLine).toHaveTextContent(/^Export All$/);
     await closeTheMenu();
 
-    await userEvent.click(canvas.getByTestId("pick-queue-bulk-clear"));
+    await userEvent.click(within(canvas.getByTestId(`pick-queue-select-${order.id}`)).getByRole("checkbox", { hidden: true }));
     await waitFor(() => expect(canvas.getByTestId("pick-queue-bulk-hint")).toBeInTheDocument());
   },
 };

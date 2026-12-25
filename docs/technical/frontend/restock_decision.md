@@ -10,7 +10,8 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | decision | what it decided |
 | --- | --- |
 | [the-restock-list-follows-the-screen-rules](#the-restock-list-follows-the-screen-rules) | the selling team's restock list takes every rule in `context_decision.md` before the owner's own pass — a title, the card strip, `FilterBar`, two-line cells, a block per restock on a phone, `EmptyHint`, `GrowingPager`. Its column order and its *Restok* column are REPLACED by [the-restock-list-leads-with-its-references](#the-restock-list-leads-with-its-references); its two in-flight cards by [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) |
-| [the-restock-list-leads-with-its-references](#the-restock-list-leads-with-its-references) | the columns run Referensi · Pemasok · Gudang · Produk · Total · Pengiriman · Status · Dibuat · Diterima · Aksi; the order number and the tracking number are copyable, cut at a width with a tooltip saying them whole |
+| [the-restock-list-leads-with-its-references](#the-restock-list-leads-with-its-references) | the columns run Referensi · Pemasok · Gudang · Produk · Total · Pengiriman · Status · Dibuat · Diterima · Aksi; the order number and the tracking number are copyable, cut at a width with a tooltip saying them whole — 🔄 2026-12-24: the columns are now [the-restock-lists-columns](#the-restock-lists-columns) |
+| [the-restock-lists-columns](#the-restock-lists-columns) | both restock lists read who, then the parcel, then its order id, then the goods: Gudang (or Dari) · Pengiriman · Order ID · Produk · … — the courier over its resi, the order id its own column, no store name under the supplier |
 | [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) | the statistics sit under the status tabs, shut until opened — Semua Status: the total and a card per status, led by the transaction count; a status: Transaksi · Jumlah barang · Jumlah SKU · Nilai barang · Ongkir COD · Nilai transaksi, its Rincian › per paying account. Sample figures, marked. Its own row for the Statistik button is REPLACED by [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) |
 | [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) | the Statistik button sits at the right end of the tab row on a desktop, and is an icon beside Filter on a phone — no row of its own. A rule for every list since: [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
 | [the-restock-list-exports-and-filters-by-courier](#the-restock-list-exports-and-filters-by-courier) | **Ekspor** beside *Restok Baru* and a **courier** filter after the warehouse — both on screen and marked `dropped`: the contract has neither yet |
@@ -53,7 +54,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-warehouse-restock-list-follows-the-screen-rules](#the-warehouse-restock-list-follows-the-screen-rules) | the warehouse's inbound list (`pages/restock-warehouse`) takes every rule in `context_decision.md` before the owner's own pass — the card strip, `FilterBar` with a search, short dates, a block per restock on a phone, the empty hints, `GrowingPager` — 🔄 its strip: the search fills it and Reset ends it ([the-warehouse-restock-search-fills-and-reset-ends-the-strip](#the-warehouse-restock-search-fills-and-reset-ends-the-strip)); its cards stay above the filters ([the-warehouse-restock-summary-stays-above-the-filters](#the-warehouse-restock-summary-stays-above-the-filters)); its title is **Restok** ([the-warehouse-restock-list-is-restok](#the-warehouse-restock-list-is-restok)); *Pengiriman terlama* is a pale red card past 3 days, not its figure red from 3 ([the-longest-delivery-is-pale-red-past-three-days](#the-longest-delivery-is-pale-red-past-three-days)) |
 | [the-inbound-row-says-who-and-when](#the-inbound-row-says-who-and-when) | the inbound row's *Dari* is the team with who raised it small under it; **Dibuat** and **Sampai** are columns of their own, Sampai naming who signed for the box; a product cell's *+N lainnya* starts at the text's left edge, on every list |
 | [the-warehouse-sees-the-cod-it-paid](#the-warehouse-sees-the-cod-it-paid) | the warehouse's list shows no restock value — its one money card is the **COD it paid** couriers at the door this month, owed back by the selling teams; a sample until a read sums it — 🔄 2026-12-15: the card says no more than its month, no *ditagih kembali* note ([the-warehouse-restock-cards-carry-an-icon-and-a-large-figure](#the-warehouse-restock-cards-carry-an-icon-and-a-large-figure)) |
-| [the-inbound-status-sits-before-its-dates](#the-inbound-status-sits-before-its-dates) | the inbound table runs Restok · Dari · Produk · Pengiriman · **Status** · Dibuat · Sampai · Aksi — the status right before the dates, as on the selling list |
+| [the-inbound-status-sits-before-its-dates](#the-inbound-status-sits-before-its-dates) | the inbound table runs Restok · Dari · Produk · Pengiriman · **Status** · Dibuat · Sampai · Aksi — the status right before the dates, as on the selling list — 🔄 2026-12-24: the columns are now [the-restock-lists-columns](#the-restock-lists-columns) |
 | [thonis-restock-is-weighed-one-feature-at-a-time](#thonis-restock-is-weighed-one-feature-at-a-time) | this branch does not follow `thoni`; that branch's restock design is a reference the owner weighs one feature at a time, later — and none of its features is marked pending meanwhile |
 | [the-courier-is-required-on-the-form](#the-courier-is-required-on-the-form) | the courier is required on the restock form, checked after the Order ID and before the resi |
 | [a-reference-in-use-stops-the-restock-form](#a-reference-in-use-stops-the-restock-form) | a resi or an Order ID already on another restock — not cancelled, not this one — is in **danger** under its field, with that restock's number and status, and holds Buat/Simpan back; checked over this team's restocks, marked `derived` |
@@ -293,6 +294,9 @@ Resi   JNE-CGK-2026091… ⧉    [Shopee] … Pusat    SKU …                  
 | what it replaces | the column order of [the-restock-list-follows-the-screen-rules](#the-restock-list-follows-the-screen-rules), and its *Restok* column (*#501* over *when · by whom*) |
 | unchanged | the phone's block — it still leads with *#501* and its status, and carries no reference |
 | the fixture | restock 504's tracking number runs long (`JNE-CGK-20260911-0000111122-REG`), so the cut shows in Storybook |
+
+🔄 **2026-12-24** — *Referensi* is two columns now, *Pengiriman* and *Order ID*, after the warehouse; the whole order is
+[the-restock-lists-columns](#the-restock-lists-columns). The number is back on the row, first.
 
 ## the-restock-statistics-count-transactions-under-the-tabs
 
@@ -1359,6 +1363,9 @@ NOW      Restok · Dari · Produk · Pengiriman · Status · Dibuat · Sampai ·
 | pinned by | `TheRowSaysWhoAndWhen` (the headings in order) |
 
 What it replaces: the column order in [the-inbound-row-says-who-and-when](#the-inbound-row-says-who-and-when).
+
+🔄 **2026-12-24** — the warehouse's order is [the-restock-lists-columns](#the-restock-lists-columns). The status still sits
+before the dates, a tag between them.
 
 ## thonis-restock-is-weighed-one-feature-at-a-time
 
@@ -5566,3 +5573,34 @@ flowchart LR
 | on a phone | tabs; the acts at the foot of the goods |
 | the address | unchanged: `/inventories/custom-shipments/in/:id` |
 | pinned by | *Pages/Warehouse/Inventories/Restock/Detail/Reshipping*; *Pages/Selling/Inventories/Custom Shipments/Detail/Reshipping*, `/Tags` |
+
+## the-restock-lists-columns
+
+> Owner, 2026-12-24 — as understood, over several passes on the selling team's list: the parcel is a column of its own, the
+> courier over its resi; the order id beside it; the warehouse before both and the supplier after the goods; the supplier's
+> store name goes. Then the warehouse's list in the same order.
+
+```
+ selling    #    Gudang        Pengiriman     Order ID      Produk          Pemasok     Total  Status  Tag  Dibuat  Diterima  Aksi
+            501  Gudang Pusat  [JNE]          INV/2026/… ⧉  2 produk · 15   PT Sumber …
+                 [WH-01]       JNE0123… ⧉                   SKU-… +1
+
+ warehouse  ☐ #  Dari          Pengiriman     Order ID      Produk                             Status  Tag  Dibuat  Tiba      Aksi
+                 Toko Melati                                                                                 24 Des 09:12
+                 [SL-01]                                                                                     oleh Rina
+```
+
+| column | holds |
+| --- | --- |
+| Gudang · Dari | [a-lists-team-is-its-name-over-its-code](context_decision.md#a-lists-team-is-its-name-over-its-code) |
+| Pengiriman | the courier's badge, its resi under it, which copies |
+| Order ID | alone, at the size of the row's text, and it copies |
+| Pemasok | the supplier's name alone — its store was a second name for the same supplier. The warehouse's list has no supplier |
+| Dibuat | the date, *oleh …* under it on the warehouse's list |
+
+| | |
+| --- | --- |
+| why this order | the row is read as a parcel is handled: whose it is, what it came in, what it was ordered as, then what is in it |
+| the same order | the transfers' ([the-transfer-lists-columns](warehouse_transfer_decision.md#the-transfer-lists-columns)), the custom shipments' ([the-warehouses-parcel-columns](custom_shipment_warehouse_decision.md#the-warehouses-parcel-columns)) and the returns' ([the-retur-lists-columns](returns_decision.md#the-retur-lists-columns)) |
+| a phone | unchanged |
+| pinned by | *Pages/Selling/Inventories/Restock/List/Rows*, *Pages/Warehouse/Inventories/Restock/List/Rows* |

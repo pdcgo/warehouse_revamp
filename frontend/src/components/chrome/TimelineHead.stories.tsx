@@ -157,3 +157,20 @@ export const NoTimeNobody: Story = {
     await expect(canvas.queryByTestId("step-by")).toBeNull();
   },
 };
+
+// WHICH TEAM'S SIDE — where two teams move one record (a return), the side after the person; a long name gives way to it.
+export const TheSideAfterThePerson: Story = {
+  name: "The side after the person",
+  render: () => <Measured width={320} at={AT} user={longName} side={<span data-testid="side">Warehouse</span>} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const side = canvas.getByTestId("side");
+
+    await expect(side).toBeVisible();
+    await expect(side.getBoundingClientRect().left).toBeGreaterThanOrEqual(canvas.getByTestId("step-by").getBoundingClientRect().left);
+    await expect(side.scrollWidth).toBeLessThanOrEqual(side.clientWidth || side.scrollWidth);
+    await expect(side.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvasElement.querySelector("div[class]")!.getBoundingClientRect().left + 340,
+    );
+  },
+};

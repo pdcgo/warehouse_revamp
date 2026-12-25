@@ -202,7 +202,7 @@ export function WarehouseOrderDetailPage() {
                 danger: true,
                 disabled: forceReturn.busy,
                 testId: "order-force-return",
-                onClick: () => forceReturn.ask({ id: order.id, status: order.status }),
+                onClick: () => forceReturn.ask(order),
               },
               acceptable && {
                 id: "acceptReturn",
@@ -284,7 +284,7 @@ export function WarehouseOrderDetailPage() {
                 variant="outline"
                 colorPalette="error"
                 loading={forceReturn.busy}
-                onClick={() => forceReturn.ask({ id: order.id, status: order.status })}
+                onClick={() => forceReturn.ask(order)}
                 data-testid="order-force-return"
               >
                 <Icon as={Undo2} boxSize="4" />

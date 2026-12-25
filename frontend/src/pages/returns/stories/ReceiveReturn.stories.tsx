@@ -151,8 +151,8 @@ export const ReceiveSaysAnAcceptedReturnIsDone: Story = {
 };
 
 /**
- * NOT A RETURN YET — the parcel beat customer service to it. A shipped order offers Force Return, which confirms in the
- * owner's words, moves the order to `return`, and goes straight on to the accept page.
+ * NOT A RETURN YET — the parcel beat customer service to it. A shipped order offers Force Return, which names the order
+ * and shows the status it leaves and the one it gets, moves the order to `return`, and goes straight on to the accept page.
  */
 export const ReceiveForcesAShippedOrderThenAccepts: Story = {
   beforeEach: withOrderStatus(SHIPPED_HERE.id, OrderStatus.SHIPPED),
@@ -167,7 +167,9 @@ export const ReceiveForcesAShippedOrderThenAccepts: Story = {
     await userEvent.click(screen.getByTestId("receive-return-force-106"));
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
-    await expect(screen.getByText('Order #106 is "Shipped". Mark it as returned so you can accept it?')).toBeInTheDocument();
+    await expect(screen.getByText("Mark order #106 as returned so you can accept it?")).toBeInTheDocument();
+    await expect(screen.getByTestId("force-return-order")).toHaveTextContent(SHIPPED_HERE.receiptCode);
+    await expect(screen.getByTestId("force-return-status")).toHaveTextContent(/Shipped.*Return/);
     await expect(confirm).toHaveTextContent("Force Return");
     await userEvent.click(confirm);
 

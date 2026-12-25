@@ -3,17 +3,17 @@ import { expect, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { returnAcceptScenario, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
-import { At101, At103, WAREHOUSE_ORDER_DETAIL_META, loaded, withReturnRows } from "./kit";
+import { withReturnRows } from "../../../features/orders/returnStory";
+import { At101, At103, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// RETUR — WHAT CAME BACK, ON THE ORDER'S OWN PAGE (owner: *"buat, klik di tabel buka detail, terima cuma dari button"*,
-// the-warehouse-order-page-has-a-retur-section). The section reads the return with the five cards of Terima Retur and a
+// RETUR — WHAT CAME BACK, ON THE ORDER'S OWN PAGE (the-warehouse-order-page-has-a-retur-section). The section reads the return with the five cards of Terima Retur and a
 // restock's page, then its dates. Order 101 — Toko Melati's three lines, 4 pcs:
 //
 //   waiting   claimed back on 2 Dec — the cards "—", not counted yet; Terima Retur is the header's button only
 //   accepted  accepted on 4 Dec by Budi — the cards "—", not read yet, marked ⚠ (no read gives the count back)
 //   not one   103 has no Retur section and no nav item for one
 //
-// The same page at the return's own address — what Retur's rows open — is its own entry, Pages/Warehouse/ReturnDetail
+// What Retur's rows open is the return's own page, Pages/Warehouse/Inventories/Returns/Detail
 // (a-return-has-its-own-address).
 
 const meta = {

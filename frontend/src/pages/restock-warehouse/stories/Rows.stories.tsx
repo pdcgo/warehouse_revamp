@@ -87,9 +87,8 @@ export const TheCourierIsNamed: Story = {
   },
 };
 
-// WHO AND WHEN (owner, the-inbound-row-says-who-and-when) — Dari is the team, who raised it small under it; Dibuat and
-// Tiba are their own columns, short and with the time; Tiba names who signed for the box, and is a dash until the box
-// is at the door. (The column was Sampai; it says the status's own word now — tiba-marks-and-terima-is-final.)
+// WHO AND WHEN (the-inbound-row-says-who-and-when) — Dari is the team, its name over its code; Dibuat and Tiba are their own
+// columns, short and with the time, each naming who did it; Tiba is a dash until the box is at the door.
 export const TheRowSaysWhoAndWhen: Story = {
   name: "Who and when",
   play: async ({ canvasElement }) => {
@@ -100,14 +99,17 @@ export const TheRowSaysWhoAndWhen: Story = {
     // The first column is the ticks' — its head is the box that ticks the page (the-list-prints-the-ticked-restocks). The
     // number's heading is only spoken (the-restock-number-has-no-heading). The restock's tags after its status (#87).
     await expect(table.getByRole("columnheader", { name: "Restock" })).toBeInTheDocument();
-    await expect(heads).toEqual(["", "", "From", "Products", "Shipment", "Status", "Tags", "Created", "Arrived", "Actions"]);
+    await expect(heads).toEqual(["", "", "From", "Shipment", "Order ID", "Products", "Status", "Tags", "Created", "Arrived", "Actions"]);
     await expect(canvas.getByTestId("restock-open-501")).toHaveTextContent(/^#501$/);
-    await expect(canvas.getByTestId("restock-from-501")).toHaveTextContent("Toko Melati");
+    const from = canvas.getByTestId("restock-from-501");
+    await expect(from).toHaveTextContent("Toko Melati");
+    await expect(from.querySelector("button, svg")).toBeNull();
+    await expect(from).not.toContainElement(canvas.getByTestId("restock-created-by-501"));
     await waitFor(() => expect(canvas.getByTestId("restock-created-by-501")).toHaveTextContent(/^by /));
     // The table cell's short date — the year only past 6 months (a-table-date-is-short-and-every-time-is-wib, #397).
     // 501 was created two days before the fixtures LOADED (restockFixtures' `daysAgo`, dated before any beforeEach, so a
     // held clock cannot reach it): under the old line it carried its year on 1–2 Jan (#393), so the year stays allowed.
-    await expect(canvas.getByTestId("restock-created-501")).toHaveTextContent(/^\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}$/);
+    await expect(canvas.getByTestId("restock-created-501-when")).toHaveTextContent(/^\d{1,2} \w{3}( \d{4})? \d{2}:\d{2}$/);
     await expect(canvas.getByTestId("restock-arrived-501")).toHaveTextContent("—");
     await expect(canvas.getByTestId("restock-arrived-502")).toHaveTextContent(/\d{2}:\d{2}/);
     await waitFor(() => expect(canvas.getByTestId("restock-arrived-502-by")).toHaveTextContent("by Budi Santoso"));

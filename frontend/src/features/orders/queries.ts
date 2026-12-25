@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { orderClient, productClient, teamReturnConfigurationClient } from "../../api/clients";
+import { inventoryClient, orderClient, productClient, teamReturnConfigurationClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderDateField } from "../../gen/warehouse/selling/v1/order_pb";
@@ -346,6 +346,34 @@ export function useReturnAcceptOrder(args: { teamId: bigint | undefined; orderId
       const res = await orderClient.orderDetail({ teamId: teamId!, orderId });
 
       return { order: res.order ?? null, returnLabels: res.returnLabels };
+    },
+  });
+}
+
+// THE RACKS A RETURN'S UNITS WERE TAKEN FROM when they were shipped, by product id — a hint on Terima Retur, never a gate.
+// By the order's own take (StockPickLocations, `transactionId`), which only the warehouse that shipped it can read: a
+// return accepted elsewhere has none. The unplaced pile is not a rack to go back to.
+export function useReturnTakenFrom(args: {
+  warehouseId: bigint | undefined;
+  order: { warehouseId: bigint; transactionId: bigint } | null;
+}) {
+  const { warehouseId, order } = args;
+  const transactionId = order?.transactionId ?? 0n;
+
+  return useQuery({
+    queryKey: key.inventory(warehouseId, { takenFrom: transactionId.toString() }),
+    enabled: warehouseId !== undefined && transactionId > 0n && order?.warehouseId === warehouseId,
+    queryFn: async () => {
+      const { locations } = await inventoryClient.stockPickLocations({ warehouseId: warehouseId!, transactionId });
+      const racks = new Map<string, { rackId: bigint; rackCode: string }[]>();
+      for (const { productId, rackId, rackCode } of locations) {
+        if (rackId === 0n) continue;
+        const id = productId.toString();
+        const seen = racks.get(id) ?? [];
+        if (!seen.some((rack) => rack.rackId === rackId)) racks.set(id, [...seen, { rackId, rackCode }]);
+      }
+
+      return racks;
     },
   });
 }

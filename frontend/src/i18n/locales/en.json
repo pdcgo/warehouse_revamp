@@ -366,23 +366,58 @@
     "selectTeam": "Select a team to view its returns.",
     "warehouseOnly": "Returns are a warehouse team's queue."
   },
+  "returnDetail": {
+    "title": "Return #{{id}}",
+    "back": "Back to Returns",
+    "navLabel": "Return sections",
+    "notRead": "Not read back yet",
+    "acceptedIn": "Accepted at",
+    "buyer": "Buyer",
+    "notesHint": "Write what people need to know about this return. The selling team and the warehouse both read it.",
+    "notePlaceholder": "Example: Box dented, contents intact",
+    "pending": {
+      "count": {
+        "label": "The return's count",
+        "reason": "What Accept Return recorded — good, broken and missing per product, the racks, the labels printed and the courier's charge — cannot be read back yet, so the cards and the columns show —."
+      }
+    }
+  },
   "returnList": {
     "pending": {
       "acceptedDate": {
         "label": "Accepted date",
         "reason": "Picking Accepted does not narrow the list yet — the date range is left out, because the list cannot be read by the day a return was accepted."
+      },
+      "lines": {
+        "label": "Products of returns from another warehouse",
+        "reason": "A return another warehouse shipped has its products read one by one, because the read of many orders' products answers only orders shipped from this warehouse."
+      },
+      "count": {
+        "label": "Missing and broken",
+        "reason": "What was missing or broken when a return was accepted is stored but cannot be read back yet, so it is not shown under the Accepted status."
       }
     },
     "title": "Returns",
-    "searchPlaceholder": "Search order #, ref, resi or customer",
+    "itemsTitle": "Products of Return #{{id}}",
+    "subtitle": "Parcels coming back to this warehouse: accepted, counted, then put on a rack.",
+    "subtitleShort": "Parcels coming back to this warehouse.",
+    "stat": {
+      "unit": "parcels",
+      "waiting": "Waiting returns",
+      "waitingNote": "not accepted yet",
+      "late": "Over 7 days",
+      "lateNote": "waiting more than a week"
+    },
+    "searchPlaceholder": "Search order ID, resi or customer",
     "tab": {
-      "waiting": "Awaiting acceptance",
+      "waiting": "Waiting",
       "accepted": "Accepted",
       "all": "All"
     },
     "col": {
       "order": "Order",
       "seller": "Seller",
+      "orderId": "Order ID",
       "asked": "Waiting",
       "accepted": "Accepted"
     },
@@ -2098,6 +2133,7 @@
       "pcs": "{{n}} pcs",
       "toPlace": "{{count}} to place",
       "placedBefore": "Placed here before",
+      "takenFrom": "The rack it came from",
       "hereCount": "{{rack}} · {{count}} here",
       "addPlacement": "Split to Another Placement",
       "removePlacement": "Remove this placement",
@@ -3626,32 +3662,20 @@
     },
     "acceptReturn": {
       "title": "Accept Return #{{id}}",
-      "courierTitle": "Courier's charge at the door",
-      "courierHint": "Only if the courier asked for something when handing the parcel over. The warehouse pays it and the selling team owes it back.",
-      "courierAmount": "Amount",
-      "courierNote": "What it was for",
-      "courierNotePlaceholder": "e.g. return postage asked by J&T",
-      "courierNoteRequired": "Say what the courier's charge was for.",
       "accepted": "Return accepted"
     },
     "returnAccept": {
       "back": "Back",
       "openOrder": "Open Order",
+      "openReturn": "Open Return",
       "actions": "Actions",
       "failed": "The return could not be accepted",
-      "countPcs": "{{placed}} of {{sound}} pcs",
-      "countOnRacks": "on the racks",
-      "blocker": {
-        "count": "a count that fits · {{name}}",
-        "rack": "racks · {{name}}"
-      },
-      "ready": "Every sound unit has a rack",
-      "ordered": "Ordered",
-      "pcs": "{{n}} pcs",
-      "relabelTitle": "Relabel — it comes back as the selling team's own",
+      "countPlaced": "Placed",
+      "overHint": "Count the parcel again — no more can come back than was ordered.",
+      "relabelTitle": "Relabel",
       "relabelCount_one": "Print {{count}} label and stick it over {{code}}",
       "relabelCount_other": "Print {{count}} labels and stick each over {{code}}",
-      "relabelNone": "Nothing sound comes back — no label to print",
+      "relabelNone": "No good unit — no label to print",
       "relabelPrint": {
         "title": "Print the Labels",
         "accepted": "Return #{{id}} is accepted — print its labels now",
@@ -3662,44 +3686,19 @@
         "print": "Print Labels",
         "done": "Done"
       },
-      "cameBack": "What came back",
-      "missing": "Missing",
-      "missingOf": "Missing units of {{name}}",
-      "missingHint": "Not in the box",
-      "broken": "Broken",
-      "brokenOf": "Broken units of {{name}}",
-      "brokenHint": "Too damaged to sell",
-      "note": "Note (optional)",
-      "noteOf": "Note on what is broken or missing in {{name}}",
       "notePlaceholder": "e.g. torn at the seam",
       "noteHint": "Kept with the broken and missing units and copied onto the order's note for the platform claim.",
-      "over_one": "Broken and missing together are more than the {{count}} ordered.",
-      "over_other": "Broken and missing together are more than the {{count}} ordered.",
-      "sound": "Sound — onto racks",
-      "thrownAway": "Thrown away (broken)",
-      "missingOut": "Missing",
-      "putaway": "Put away to racks",
-      "rackPlaceholder": "Select a rack",
-      "rackQty": "Units on this rack",
-      "removeRack": "Remove this rack",
-      "addRack": "Split to Another Rack",
-      "fixCountFirst": "Fix the count first",
-      "nothingToPlace": "Nothing to place",
-      "nothingToPlaceHint": "Nothing on this line is sound — nothing goes onto a rack.",
-      "chooseRack": "Choose a rack",
-      "duplicateRack": "A rack twice",
-      "toPlace_one": "{{count}} still to place",
-      "toPlace_other": "{{count}} still to place",
-      "tooMany_one": "{{count}} too many",
-      "tooMany_other": "{{count}} too many",
-      "placed_one": "{{count}} placed",
-      "placed_other": "{{count}} placed",
+      "problemNote": {
+        "both": "Broken and Missing",
+        "title": "Note on the Broken and Missing Units",
+        "label": "Note"
+      },
       "summaryLabels": "Labels to print",
       "summaryLabelsHint": "Borrowed units, relabelled",
       "statThrown": "thrown away",
       "borneBy_one": "{{count}} unit is borne by {{team}}, not this warehouse — it is named on the order's note for customer service to claim from the platform.",
       "borneBy_other": "{{count}} units are borne by {{team}}, not this warehouse — they are named on the order's note for customer service to claim from the platform.",
-      "allSound": "Every unit is sound and goes back on a rack.",
+      "allSound": "Every unit is good and goes back into stock.",
       "elsewhere": {
         "title": "This return goes to {{warehouse}}",
         "description": "Only {{team}}'s return warehouse accepts it, and puts the units on its own racks. Keep the parcel aside until it is carried to {{warehouse}}.",
@@ -3712,16 +3711,9 @@
       "alreadyAccepted": "Return #{{id}} is already accepted.",
       "notInReturn": "Order #{{id}} is \"{{status}}\" — mark it returned from the order first.",
       "confirm": {
-        "title": "Accept Return #{{id}}",
-        "sound": "Sound",
-        "thrown": "Thrown away",
-        "missing": "Missing",
         "racks": "On the racks",
         "labels": "Labels to print",
-        "charge": "Courier's charge paid by the warehouse",
-        "noCharge": "No courier's charge.",
-        "message": "The sound units go onto the racks you named. This cannot be undone.",
-        "keepCounting": "Keep Counting"
+        "message": "The good units go onto the placements you named. This cannot be undone."
       },
       "info": {
         "return": "Return",
@@ -3736,7 +3728,7 @@
     },
     "forceReturn": {
       "title": "Force Return",
-      "message": "Order #{{id}} is \"{{status}}\". Mark it as returned so you can accept it?",
+      "message": "Mark order #{{id}} as returned so you can accept it?",
       "done": "Order marked as returned",
       "failed": "Could not mark the order as returned"
     },
@@ -3795,7 +3787,7 @@
     "statBatches": "Batches",
     "statReadyValue": "Ready value",
     "statExpiring": "Expiring ≤ 30 days",
-    "searchPlaceholder": "Search batch, receipt, or product…",
+    "searchPlaceholder": "Search batch, restock, resi, product",
     "expiryAll": "Any expiry",
     "teamAll": "All teams",
     "expirySoon": "Expiring ≤ 30 days",
@@ -3824,7 +3816,17 @@
     "empty": "No batches match.",
     "backToList": "Back to Batches",
     "subtitle": "Stock that came in together at one price — one per product of each accepted restock.",
+    "subtitleShort": "Stock that came in together, one price.",
+    "pending": {
+      "search": {
+        "label": "Search by batch number and product",
+        "reason": "Only the restock number and its resi can be searched yet — typing a batch number, a product code or a name finds nothing."
+      }
+    },
     "fromRestock": "Restock #{{id}}",
+    "colSource": "Source",
+    "sourceOrder": "Order #{{id}}",
+    "sourceRestock": "Restock",
     "fromReturn": "Return",
     "fromReturnOrder": "Return · order #{{id}}",
     "none": "No batches yet",
@@ -3857,6 +3859,7 @@
   "sellingBatches": {
     "selectTeam": "Select a team to see its batches.",
     "subtitle": "Your team's stock that came in together at one price — one per product of each accepted restock, in any warehouse.",
+    "subtitleShort": "Your stock that came in together, one price.",
     "warehouseAll": "All warehouses",
     "colWarehouse": "Warehouse",
     "noneHint": "A batch is made when a warehouse accepts your restock — one for each product with good units.",
@@ -3880,7 +3883,6 @@
     }
   },
   "sellingBatchDetail": {
-    "warehouse": "Warehouse",
     "pending": {
       "batchRead": {
         "label": "Batch read",
@@ -3901,8 +3903,6 @@
     "back": "Batches",
     "batchNo": "Batch #{{id}}",
     "order": "Order #{{id}}",
-    "originRestock": "Restock",
-    "originReturn": "Return",
     "expiring": "Expiring {{date}}",
     "openProduct": "Open Product",
     "move": "Move",
@@ -3910,7 +3910,6 @@
     "printReceipt": "Print Receipt",
     "notFound": "This batch was not found.",
     "product": "Product",
-    "owner": "Owner",
     "delivery": "Delivery · receipt",
     "unitCost": "Unit cost",
     "restockInfo": "Restock",
@@ -3938,9 +3937,10 @@
     "placementsLine": "The racks this batch was put on when it was accepted.",
     "historyLine": "Every movement of this batch's stock, from its arrival to its leaving.",
     "tabInfo": "Batch Info",
+    "tabStock": "Stock",
+    "tabInfoShort": "Info",
     "tabHistory": "History",
     "navLabel": "Batch sections",
-    "source": "From",
     "expiry": "Expiry",
     "place": "Place",
     "readyHere": "Put away",
@@ -8465,9 +8465,7 @@
         "label": "The return's count",
         "reason": "What Accept Return recorded — each line's good, broken and missing, the racks, the labels printed and the courier's charge — is not read back yet, so an accepted return's cards show —."
       }
-    },
-    "returnTitle": "Return #{{id}}",
-    "returnTitleLabel": "Return"
+    }
   },
   "warehousePick": {
     "progress": {
@@ -8800,11 +8798,6 @@
     "owes": "owes {{amount}}",
     "rowActions": "Limit actions",
     "empty": "You have set no limit — every team is unlimited."
-  },
-  "fromCard": {
-    "open": "See the team and who made it",
-    "team": "Team",
-    "by": "Made by"
   },
   "teamPill": {
     "open": "See the team's details"

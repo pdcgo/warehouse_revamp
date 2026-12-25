@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { Button, CloseButton, Dialog, Flex, Heading, HStack, Icon, Portal, Spacer, Stack, Text } from "@chakra-ui/react";
+import { Button, Flex, Heading, HStack, Icon, Spacer, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Plus, ReceiptText, StickyNote, Trash2, Truck } from "lucide-react";
+import { Pencil, Plus, ReceiptText, StickyNote, Truck } from "lucide-react";
 
 import { toRupiah } from "../restock/counting";
 import { CourierChargeFields } from "../restock/CourierCharge";
@@ -10,6 +10,7 @@ import type { DoorPhoto } from "../restock/doorPhoto";
 import { photoUploading } from "../restock/doorPhoto";
 import { formatRupiahNumber } from "../../lib/money";
 import { INFO_ACTION } from "./infoAction";
+import { InfoFormDialog } from "./InfoFormDialog";
 
 // THE COURIER'S COD CHARGE ON TERIMA — WHAT WAS PAID, AS TEXT, AND ONE BUTTON (owner, 2026-12-16,
 // the-accept-cod-is-its-info-and-a-button):
@@ -30,7 +31,7 @@ import { INFO_ACTION } from "./infoAction";
 // ground, the figure large, its note on a line of its own, who it is billed to. A ground and no border — not a card
 // inside the card.
 //
-// The button opens a DIALOG holding the form alone — the amount (required), what it was for and the slip's photo
+// The button opens a DIALOG (a drawer on a phone — InfoFormDialog) holding the form alone — the amount (required), what it was for and the slip's photo
 // (CourierChargeFields): no Ada / Tidak ada pills, no hint. It edits a copy; Simpan writes it to the page (a charge set at
 // Tandai Tiba opens in it, so nothing is typed twice — terima-starts-from-the-charge-noted-at-tiba), Batal leaves the
 // page's as it was. Ubah's dialog also carries Hapus Ongkir, which leaves no charge — ⚠ my reading: without the pills it is
@@ -60,7 +61,8 @@ export function ChargeSection({
   onNote: (value: string) => void;
   /** The courier's slip (the-courier-slip-has-an-optional-photo) — kept with the charge, uploaded as it is picked. */
   photo: DoorPhoto | null;
-  onPhoto: (photo: DoorPhoto | null) => void;
+  /** Absent where the charge takes no slip — a return's: the form has no photo field. */
+  onPhoto?: (photo: DoorPhoto | null) => void;
   /** The team the slip is kept under — the warehouse counting the box in. Absent, it is only shown. */
   photoUploadTo?: bigint;
   /** A pending mark beside the slip, where nothing keeps it yet. */
@@ -76,7 +78,6 @@ export function ChargeSection({
   const [draftAmount, setDraftAmount] = useState("");
   const [draftNote, setDraftNote] = useState("");
   const [draftPhoto, setDraftPhoto] = useState<DoorPhoto | null>(null);
-  const body = useRef<HTMLDivElement>(null);
 
   const start = () => {
     setDraftAmount(paid ? amount : "");
@@ -88,14 +89,14 @@ export function ChargeSection({
     onAsked(true);
     onAmount(draftAmount);
     onNote(draftNote);
-    onPhoto(draftPhoto);
+    onPhoto?.(draftPhoto);
     setOpen(false);
   };
   const remove = () => {
     onAsked(false);
     onAmount("");
     onNote("");
-    onPhoto(null);
+    onPhoto?.(null);
     setOpen(false);
   };
   // The amount is required; the note and the photo are not (the-couriers-charge-note-is-optional). A slip still uploading
@@ -152,67 +153,31 @@ export function ChargeSection({
         </Text>
       )}
 
-      <Dialog.Root
+      {/* THE FORM ALONE (owner), the amount first: it is the one thing the form needs. */}
+      <InfoFormDialog
         open={open}
-        onOpenChange={(e) => setOpen(e.open)}
-        size="md"
-        lazyMount
-        unmountOnExit
-        // Typing is not thrown away by a stray click outside — Batal or × do.
-        closeOnInteractOutside={false}
-        // The amount first: it is the one thing the form needs.
-        initialFocusEl={() => body.current?.querySelector<HTMLInputElement>("input") ?? null}
+        onClose={() => setOpen(false)}
+        title={paid ? t("restock.accept.courier.editTitle") : t("restock.accept.courier.addTitle")}
+        saveLabel={t("restock.accept.courier.save")}
+        saveDisabled={!ready}
+        onSave={save}
+        removeLabel={t("restock.accept.courier.remove")}
+        onRemove={paid ? remove : undefined}
+        focus="input"
+        testId="accept-courier"
       >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content data-testid="accept-courier-dialog">
-              <Dialog.Header>
-                <Dialog.Title>
-                  {paid ? t("restock.accept.courier.editTitle") : t("restock.accept.courier.addTitle")}
-                </Dialog.Title>
-              </Dialog.Header>
-              <Dialog.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Dialog.CloseTrigger>
-
-              {/* THE FORM ALONE (owner). */}
-              <Dialog.Body ref={body}>
-                <Stack gap="field">
-                  <CourierChargeFields
-                    amount={draftAmount}
-                    note={draftNote}
-                    onAmount={setDraftAmount}
-                    onNote={setDraftNote}
-                    photo={draftPhoto}
-                    onPhoto={setDraftPhoto}
-                    photoUploadTo={photoUploadTo}
-                    photoMark={photoMark}
-                    testId="accept-courier"
-                  />
-                </Stack>
-              </Dialog.Body>
-
-              <Dialog.Footer>
-                {paid && (
-                  <Button variant="ghost" colorPalette="error" me="auto" data-testid="accept-courier-remove" onClick={remove}>
-                    <Icon as={Trash2} boxSize="4" />
-                    {t("restock.accept.courier.remove")}
-                  </Button>
-                )}
-                <Dialog.ActionTrigger asChild>
-                  <Button variant="outline" data-testid="accept-courier-cancel">
-                    {t("common.cancel")}
-                  </Button>
-                </Dialog.ActionTrigger>
-                <Button colorPalette="brand" disabled={!ready} data-testid="accept-courier-save" onClick={save}>
-                  {t("restock.accept.courier.save")}
-                </Button>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+        <CourierChargeFields
+          amount={draftAmount}
+          note={draftNote}
+          onAmount={setDraftAmount}
+          onNote={setDraftNote}
+          photo={draftPhoto}
+          onPhoto={onPhoto && setDraftPhoto}
+          photoUploadTo={photoUploadTo}
+          photoMark={photoMark}
+          testId="accept-courier"
+        />
+      </InfoFormDialog>
     </Stack>
   );
 }

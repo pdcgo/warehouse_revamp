@@ -11,6 +11,7 @@ import { RestockActorRole, RestockRequestStatus } from "../../../gen/warehouse/i
 import { userEvent } from "../../../lib/userEventStory";
 import { RestockSellingPage } from "../index";
 import { SELLING_META, loaded } from "./kit";
+import { searchMarks } from "../../../components/chrome/searchMarkStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 
 // RESTOCK SELLING — the tabs, the search and the filters — in the URL, the empty hint, and the parts marked. The page's stories are grouped by the part of the screen they are about
@@ -360,5 +361,20 @@ export const ATypedWordIsOneRead: Story = {
       word: "orde",
       reads: [[restockClient, "restockRequestList"]],
     });
+  },
+};
+
+// THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the resi, in the product's name on the row, and the
+// restock's own number only when it is the whole term, as the server matches it.
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  render: () => <AtList />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const search = "restock-search";
+
+    await searchMarks(canvasElement, { search, term: "jne0123", row: "restock-row-501", marks: ["JNE0123"] });
+    await searchMarks(canvasElement, { search, term: "#501", row: "restock-row-501", marks: ["#501"] });
+    await searchMarks(canvasElement, { search, term: "arabika", row: "restock-row-501", marks: ["Arabika"] });
   },
 };
