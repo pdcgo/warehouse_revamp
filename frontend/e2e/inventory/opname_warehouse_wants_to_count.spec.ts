@@ -9,24 +9,24 @@ import { signIn } from "../session";
 // realign — who may act is the Go acceptance tests' job), signed in as a person of that role in a WAREHOUSE OF ITS OWN
 // (one active count per warehouse,
 // one-active-count-per-warehouse): rack A holding product X, 5 in the system, and a count of every rack that root
-// started, still active. The role counts as a person does — Stock Opname → the active count's *Count* → rack A's tile →
-// the product's card: the quantity box, *Submit Count* (opname-count-input / -submit).
+// started, still active. The role counts as a person does — Stock Opname → the active count's *Count* → rack A's row
+// of the racks table → the product's card: the quantity box (it opens at 0), *Submit Count* (opname-count-input / -submit).
 //
 //   7 (rack A · product X 5 in system · counted 5)
-//     then: system figure shown only after the count is in — before the count the card reads *hidden* and *Count
-//           first*, draws no expected figure and no difference, and the rack's own answer (OpnameRackCount, the one
-//           the page read) carries no book figure for the row; once 5 is submitted, Expected 5, Counted 5
-//           (a-count-is-blind-then-revealed);
-//     then: says it matches the system, nothing to explain — *Matches the book — nothing to explain.*, difference 0,
+//     then: system figure shown only after the count is in — before the count the card's Book, Count and Difference
+//           each read a dash under *Count first*, and the rack's own answer (OpnameRackCount, the one the page read)
+//           carries no book figure for the row; once 5 is submitted, Book 5, Count 5
+//           (a-count-is-blind-then-revealed, counting-is-drawn-as-accepting);
+//     then: says it matches the system, nothing to explain — *Same as the system*, difference 0,
 //           no reason line to fill, Mark Counted enabled, and the count's answer holds no draft.
 //   8 (rack A · product X 5 in system · counted 3)
-//     then: system figure and difference −2 shown — Expected 5, Counted 3, Difference −2, on the screen and in the
+//     then: system figure and difference −2 shown — Book 5, Count 3, Difference −2, on the screen and in the
 //           count's answer;
-//     then: a lost draft of 2 from the system, waiting for its reason — the Difference panel's *Lost 2* line with an
-//           empty reason, Mark Counted disabled with *Write a reason for every draft …*; the answer's one draft is LOST 2
+//     then: a lost draft of 2 from the system, waiting for its reason — the Difference panel's *Lost 2 pcs* line with an
+//           empty reason, Mark Counted disabled with *Write the reason first.*; the answer's one draft is LOST 2
 //           with no note (a-short-rack-gets-a-lost-draft-from-the-system, a-difference-needs-its-reason-on-the-draft);
-//     then: can count again one more time (recount once) — *Recount Once* opens the Recount box, *Submit Recount* is
-//           taken (the answer marks the row recounted) (a-row-keeps-only-its-latest-count).
+//     then: can count again one more time (recount once) — *Recount* opens the Recount box (*Only once …*), *Submit
+//           Recount* is taken (the answer marks the row recounted) (a-row-keeps-only-its-latest-count).
 //   9 (rack A · product X 5 in system · counted 7)
 //     then: a surplus draft of 2, waiting for its reason — Difference +2, the *Surplus 2* line with an empty reason, no
 //           broken box (nothing is short), Mark Counted disabled; the answer's one draft is SURPLUS 2 with no note
@@ -35,10 +35,10 @@ import { signIn } from "../session";
 // The same card's second when, *recount row* — given 10 (section *count* too), the one sample role likewise:
 //
 //   10 (rack A · product X 5 in system · counted 3 · recounted 4)
-//     then: the recount replaces the count, difference −1 — after *Recount Once* → 4, Counted 4, Expected 5,
+//     then: the recount replaces the count, difference −1 — after *Recount* → 4, Count 4, Book 5,
 //           Difference −1, and the lost draft follows the count that stands: ONE draft, Lost 1 (not 2) — on the screen,
 //           in the recount's answer and in a fresh read of the rack (a-row-keeps-only-its-latest-count);
-//     then: cannot count a third time, recount once no longer shown — no Recount Once, no box, no Submit, also after the
+//     then: cannot count a third time, recount once no longer shown — no Recount, no box, no Submit, also after the
 //           rack is opened again; a third OpnameRowCount under the role's own token is refused (failed_precondition,
 //           *the one recount is used*) and the row still reads 4.
 //
@@ -51,16 +51,18 @@ import { signIn } from "../session";
 //     then: drafts broken 1 and lost 1, each with its reason — *Of the missing, how many are broken?* 1 turns the Lost 2
 //           into Broken 1 + Lost 1 (broken-posts-as-written-the-rest-nets); both reasons typed, the answer's drafts are
 //           BROKEN 1 and LOST 1 with those words, and the counted card lists both with their reasons;
-//     then: read-only to the counter — no count box, Submit, Recount Once, broken box, reason boxes or Mark Counted, the
-//           lock line *Counted — the admin can send it back to count again*, also after the rack is opened again; a count
+//     then: read-only to the counter — no count box to type in (the count stands in a disabled one), Submit, Recount,
+//           broken box, reason boxes or Mark Counted, the lock line *Locked. The admin can ask for a recount.*, also after
+//           the rack is opened again; a count
 //           and a second Mark Counted sent anyway under the counter's own token are refused (failed_precondition, *the row
 //           is counted*) and the row keeps its count and drafts;
 //     then: the admin sees it counted, with who counted it — ANOTHER person, a warehouse admin of the same warehouse, on
 //           the count's watch page (/inventories/opname/sessions/<id>): the row's state *Counted* with the counter's name
-//           under it, its drafts and reasons, the row on the *Counted* tab, and OpnameRowList's countedById = the counter.
+//           under it, its drafts and reasons, the row under the status filter *Counted*, and OpnameRowList's countedById
+//           = the counter.
 //   12 (rack A · product X 5 in system · counted 3 · no reason for lost)
-//     then: cannot mark counted, says every draft needs a reason — Mark Counted disabled with *Write a reason for every
-//           draft to mark it counted.* (spaces are no reason); sent anyway under the role's token, OpnameRowMarkCounted is
+//     then: cannot mark counted, says every draft needs a reason — Mark Counted disabled with *Write the reason
+//           first.* (spaces are no reason); sent anyway under the role's token, OpnameRowMarkCounted is
 //           refused (invalid_argument, *every draft needs its reason*) — also with a broken unit and its reason but none
 //           for the lost rest — and the row stays not counted, its Lost 2 draft still without a reason.
 //   13 (rack A · product X 5 in system · counted 7 · reason for surplus)
@@ -227,12 +229,24 @@ async function submitCount(page: Page, row: string, n: number): Promise<Row> {
   return json.row!;
 }
 
-// The figures the card shows once revealed.
+// The figures the card shows once revealed — no *Count first* over them any more.
 async function expectFigures(page: Page, row: string, f: { expected: string; counted: string; difference: string }) {
   await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveText(f.expected);
   await expect(page.getByTestId(`opname-count-counted-${row}`)).toHaveText(f.counted);
   await expect(page.getByTestId(`opname-count-difference-${row}`)).toHaveText(f.difference);
-  await expect(page.getByTestId(`opname-count-hidden-${row}`)).toHaveCount(0);
+  // counting-is-drawn-as-accepting: the blind card is the three figures a dash under *Count first* (no *hidden* any more)
+  await expect(page.getByTestId(`opname-count-count-first-${row}`)).toHaveCount(0);
+}
+
+// The card before its count is in — blind (a-count-is-blind-then-revealed). counting-is-drawn-as-accepting: until the
+// count is sent the book, the count and the difference each read a dash, *Count first* over the difference, and the box
+// opens at 0.
+async function expectBlind(page: Page, row: string) {
+  for (const id of ["expected", "counted", "difference"]) {
+    await expect(page.getByTestId(`opname-count-${id}-${row}`)).toHaveText("—");
+  }
+  await expect(page.getByTestId(`opname-count-count-first-${row}`)).toHaveText("Count first");
+  await expect(page.getByTestId(`opname-count-input-${row}`)).toHaveValue("0");
 }
 
 // A system draft waiting for its reason: its line in the Difference panel reads the kind and the units, the reason box
@@ -242,15 +256,21 @@ async function expectDraftWaiting(page: Page, row: string, type: 2 | 3, kind: st
   await expect(drafts).toBeVisible();
   const line = drafts.locator("label", { has: page.getByTestId(`opname-draft-${type}`) });
   await expect(line).toHaveCount(1);
-  await expect(line).toHaveText(new RegExp(`^${kind}\\s*${units}\\s*\\*?$`));
+  // counting-is-drawn-as-accepting: a draft's units read as Terima's, *2 pcs*
+  await expect(line).toHaveText(new RegExp(`^${kind}\\s*${units} pcs\\s*\\*?$`));
   const note = page.getByTestId(`opname-count-${kind.toLowerCase()}-note-${row}`);
   await expect(note).toBeVisible();
   await expect(note).toHaveValue("");
   await expect(page.getByTestId(`opname-count-mark-${row}`)).toBeDisabled();
-  await expect(page.getByTestId(`opname-count-needs-reason-${row}`)).toHaveText(
-    "Write a reason for every draft to mark it counted.",
-  );
+  await expect(page.getByTestId(`opname-count-needs-reason-${row}`)).toHaveText(NEEDS_REASON);
 }
+
+// The line under a Mark Counted that waits for a reason (the reworded *Write a reason for every draft to mark it counted.*).
+const NEEDS_REASON = "Write the reason first.";
+// What a count that matches the book says (the reworded *Matches the book — nothing to explain.*).
+const MATCHES = "Same as the system";
+// What the open recount box says under it — the *Once* the old *Recount Once* button carried.
+const RECOUNT_ONCE = "Only once. It replaces the first count.";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -359,12 +379,10 @@ test.describe(`${GIVEN} (${C7})`, () => {
         // BEFORE — blind: the card hides the book and the difference, and so does the answer that filled it.
         expect(before.revealed ?? false).toBe(false);
         expect(before.systemStockCount ?? "0").toBe("0");
-        await expect(page.getByTestId(`opname-count-hidden-${row}`)).toHaveText("hidden");
-        await expect(page.getByTestId(`opname-count-count-first-${row}`)).toHaveText("Count first");
-        await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveCount(0);
-        await expect(page.getByTestId(`opname-count-difference-${row}`)).toHaveCount(0);
+        // counting-is-drawn-as-accepting: no *hidden* — the book, the count and the difference each read a dash
+        await expectBlind(page, row);
         await expect(page.getByTestId(`opname-count-drafts-${row}`)).toHaveCount(0);
-        await expect(page.getByTestId(`opname-count-row-${row}`)).not.toContainText("Expected5");
+        await expect(page.getByTestId(`opname-count-row-${row}`)).not.toContainText("Book5");
 
         // WHEN — counted 5. The book shows now.
         const revealed = await submitCount(page, row, 5);
@@ -376,7 +394,7 @@ test.describe(`${GIVEN} (${C7})`, () => {
       });
 
       await test.step("then: says it matches the system, nothing to explain", async () => {
-        await expect(page.getByTestId(`opname-count-matches-${row}`)).toHaveText("Matches the book — nothing to explain.");
+        await expect(page.getByTestId(`opname-count-matches-${row}`)).toHaveText(MATCHES);
         // nothing to explain: no draft, no reason line, no broken box — the row can be marked counted as it is
         const reread = await api(page, "inventory.v1.OpnameService/OpnameRackCount", {
           teamId: b.warehouse,
@@ -400,7 +418,8 @@ test.describe(`${GIVEN} (${C8})`, () => {
     test(`${r.given} ${WHEN} (${C8})`, async ({ page }) => {
       const b = ground.g[8][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // WHEN — counted 3.
       const revealed = await submitCount(page, row, 3);
@@ -424,10 +443,13 @@ test.describe(`${GIVEN} (${C8})`, () => {
 
       await test.step("then: can count again one more time (recount once)", async () => {
         const recount = page.getByTestId(`opname-count-recount-${row}`);
-        await expect(recount).toHaveText("Recount Once");
+        // the button reads *Recount*; the once is said by one-alert-says-how-to-count and by the open recount box
+        await expect(recount).toHaveText("Recount");
+        await expect(page.getByTestId("opname-count-careful")).toContainText("each product can be recounted only once");
         await recount.click();
         await expect(page.getByTestId(`opname-count-input-${row}`)).toBeVisible();
         await expect(page.getByTestId(`opname-count-submit-${row}`)).toHaveText("Submit Recount");
+        await expect(page.getByTestId(`opname-count-row-${row}`)).toContainText(RECOUNT_ONCE);
         const again = await submitCount(page, row, 3);
         expect(again.recounted).toBe(true);
         expect(again.recountedStockCount).toBe("3");
@@ -443,7 +465,8 @@ test.describe(`${GIVEN} (${C9})`, () => {
     test(`${r.given} ${WHEN} (${C9})`, async ({ page }) => {
       const b = ground.g[9][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // WHEN — counted 7.
       const revealed = await submitCount(page, row, 7);
@@ -470,7 +493,8 @@ test.describe(`${GIVEN} (${C10})`, () => {
     test(`${r.given} ${RECOUNT} (${C10})`, async ({ page }) => {
       const b = ground.g[10][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // GIVEN — counted 3: revealed, 2 short, the lost draft of 2 waiting for its reason.
       const first = await submitCount(page, row, 3);
@@ -479,11 +503,14 @@ test.describe(`${GIVEN} (${C10})`, () => {
       await expectFigures(page, row, { expected: "5", counted: "3", difference: "−2" });
       await expectDraftWaiting(page, row, 2, "Lost", 2);
 
-      // WHEN — Recount Once, recounted 4.
+      // WHEN — Recount (the old *Recount Once*), recounted 4.
       const recount = page.getByTestId(`opname-count-recount-${row}`);
-      await expect(recount).toHaveText("Recount Once");
+      await expect(recount).toHaveText("Recount");
       await recount.click();
       await expect(page.getByTestId(`opname-count-submit-${row}`)).toHaveText("Submit Recount");
+      // counting-is-drawn-as-accepting: while the recount box is up the book is not read beside it
+      await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveText("—");
+      await expect(page.getByTestId(`opname-count-row-${row}`)).toContainText(RECOUNT_ONCE);
       const again = await submitCount(page, row, 4);
 
       await test.step("then: the recount replaces the count, difference −1", async () => {
@@ -513,7 +540,7 @@ test.describe(`${GIVEN} (${C10})`, () => {
           await expect(page.getByTestId(`opname-count-${id}-${row}`)).toHaveCount(0);
         }
 
-        // opened again, from what the server holds: still no Recount Once and no box
+        // opened again, from what the server holds: still no Recount and no box
         const reopened = await toRackA(page, b);
         expect(reopened.recounted).toBe(true);
         await expectFigures(page, row, { expected: "5", counted: "4", difference: "−1" });
@@ -567,18 +594,30 @@ async function rowNow(page: Page, b: Ground, row: string): Promise<Row> {
 // A row's drafts as [type, units, reason] — proto3 JSON drops an empty reason.
 const draftsOf = (r: Row) => (r.drafts ?? []).map((d) => [d.type, d.stockCount, d.note ?? ""]);
 
-const READ_ONLY = "Counted — the admin can send it back to count again";
+const READ_ONLY = "Locked. The admin can ask for a recount.";
 
-// The counted card: nothing left to type or press — no count box, recount, broken box, reason box or Mark Counted —
-// and the lock line in their place.
+// The counted card: nothing left to type or press — no count box to type in, recount, broken box, reason box or Mark
+// Counted — and the lock line in their place.
 async function expectReadOnly(page: Page, row: string) {
   const card = page.getByTestId(`opname-count-row-${row}`);
   await expect(card.getByTestId("opname-row-state-counted")).toHaveText("Counted");
   for (const id of ["input", "submit", "recount", "broken", "broken-note", "lost-note", "surplus-note", "mark", "needs-reason", "drafts"]) {
     await expect(page.getByTestId(`opname-count-${id}-${row}`)).toHaveCount(0);
   }
-  await expect(card.locator('input:not([type="hidden"]), textarea')).toHaveCount(0);
+  // counting-is-drawn-as-accepting: the count stands in its box as Terima's line does, DISABLED — nothing takes a key
+  await expect(card.locator('input:not([type="hidden"]):not([disabled]), textarea:not([disabled])')).toHaveCount(0);
   await expect(card).toContainText(READ_ONLY);
+}
+
+// The watch page's rows narrowed to one status — a-counts-page-watches-and-sends-back: the status filter is a select
+// beside the rack's (it replaced the All / Not counted / Counted tabs). Waits for the row list that answers the pick.
+async function pickStatus(page: Page, lens: "created" | "counted", status: string) {
+  const listed = page.waitForResponse(
+    (res) => res.url().includes("OpnameService/OpnameRowList") && (res.request().postData() ?? "").includes(status),
+  );
+  await page.getByTestId("opname-detail-lens").click();
+  await page.getByTestId(`opname-detail-lens-option-${lens}`).click();
+  await listed;
 }
 
 test.describe(`${GIVEN} (${C11})`, () => {
@@ -586,7 +625,8 @@ test.describe(`${GIVEN} (${C11})`, () => {
     test(`${r.given} ${MARK} (${C11})`, async ({ page, browser }) => {
       const b = ground.g[11][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // GIVEN — counted 3 (2 short), 1 of them broken, and a reason typed for the broken and for the lost.
       await submitCount(page, row, 3);
@@ -594,8 +634,9 @@ test.describe(`${GIVEN} (${C11})`, () => {
       await expectDraftWaiting(page, row, 2, "Lost", 2);
       await page.getByTestId(`opname-count-broken-${row}`).fill("1");
       const drafts = page.getByTestId(`opname-count-drafts-${row}`);
-      await expect(drafts.locator("label", { has: page.getByTestId("opname-draft-1") })).toHaveText(/^Broken\s*1\s*\*?$/);
-      await expect(drafts.locator("label", { has: page.getByTestId("opname-draft-2") })).toHaveText(/^Lost\s*1\s*\*?$/);
+      // counting-is-drawn-as-accepting: a draft's units read as Terima's, *1 pcs*
+      await expect(drafts.locator("label", { has: page.getByTestId("opname-draft-1") })).toHaveText(/^Broken\s*1 pcs\s*\*?$/);
+      await expect(drafts.locator("label", { has: page.getByTestId("opname-draft-2") })).toHaveText(/^Lost\s*1 pcs\s*\*?$/);
       const brokenNote = `sack torn and thrown away ${r.key}${SUFFIX}`;
       const lostNote = `not found under the rack ${r.key}${SUFFIX}`;
       await page.getByTestId(`opname-count-broken-note-${row}`).fill(brokenNote);
@@ -680,12 +721,9 @@ test.describe(`${GIVEN} (${C11})`, () => {
           await expect(watch.getByTestId(`opname-row-difference-${row}`)).toHaveText("−2");
           await expect(watch.getByTestId(`opname-row-drafts-${row}`)).toHaveText(finalText);
 
-          // and on the Counted tab
-          const countedTab = watch.waitForResponse(
-            (res) => res.url().includes("OpnameService/OpnameRowList") && (res.request().postData() ?? "").includes("COUNTED"),
-          );
-          await watch.getByTestId("opname-detail-tab-counted").click();
-          await countedTab;
+          // and under the status filter *Counted* — a-counts-page-watches-and-sends-back: the status is a select beside the
+          // rack's, no tabs any more
+          await pickStatus(watch, "counted", "COUNTED");
           await expect(watch.getByTestId(`opname-row-${row}`).getByTestId("opname-row-state-counted")).toHaveText("Counted");
           await expect(watch.getByTestId(`opname-row-${row}`)).toContainText(b.name);
         } finally {
@@ -701,7 +739,8 @@ test.describe(`${GIVEN} (${C12})`, () => {
     test(`${r.given} ${MARK} (${C12})`, async ({ page }) => {
       const b = ground.g[12][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // GIVEN — counted 3: 2 short, and no reason typed for the lost.
       await submitCount(page, row, 3);
@@ -713,9 +752,7 @@ test.describe(`${GIVEN} (${C12})`, () => {
         // spaces are no reason
         await page.getByTestId(`opname-count-lost-note-${row}`).fill("   ");
         await expect(page.getByTestId(`opname-count-mark-${row}`)).toBeDisabled();
-        await expect(page.getByTestId(`opname-count-needs-reason-${row}`)).toHaveText(
-          "Write a reason for every draft to mark it counted.",
-        );
+        await expect(page.getByTestId(`opname-count-needs-reason-${row}`)).toHaveText(NEEDS_REASON);
 
         // sent anyway under the role's own token: refused — and so is a broken unit with its reason but none for the
         // lost rest
@@ -736,7 +773,8 @@ test.describe(`${GIVEN} (${C12})`, () => {
         expect(draftsOf(now)).toEqual([["OPNAME_DRAFT_TYPE_LOST", "2", ""]]);
         const reopened = await toRackA(page, b);
         expect(reopened.status).toBe("OPNAME_ROW_STATUS_CREATED");
-        await expect(page.getByTestId(`opname-count-row-${row}`).getByTestId("opname-row-state-revealed")).toHaveText("Revealed");
+        // counting-is-drawn-as-accepting: a row whose count is in, its reasons still to write, reads *Not finished*
+        await expect(page.getByTestId(`opname-count-row-${row}`).getByTestId("opname-row-state-revealed")).toHaveText("Not finished");
         await expect(page.getByTestId(`opname-count-row-${row}`).getByTestId("opname-row-state-counted")).toHaveCount(0);
         await expectDraftWaiting(page, row, 2, "Lost", 2);
       });
@@ -749,7 +787,8 @@ test.describe(`${GIVEN} (${C13})`, () => {
     test(`${r.given} ${MARK} (${C13})`, async ({ page }) => {
       const b = ground.g[13][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // GIVEN — counted 7: 2 over, and a reason typed for the surplus.
       await submitCount(page, row, 7);
@@ -784,12 +823,13 @@ test.describe(`${GIVEN} (${C14})`, () => {
     test(`${r.given} ${MARK} (${C14})`, async ({ page }) => {
       const b = ground.g[14][r.key];
       const row = (await openRackA(page, b)).id;
-      await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
+      // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+      await expectBlind(page, row);
 
       // GIVEN — counted 5: it matches, nothing to explain.
       await submitCount(page, row, 5);
       await expectFigures(page, row, { expected: "5", counted: "5", difference: "0" });
-      await expect(page.getByTestId(`opname-count-matches-${row}`)).toHaveText("Matches the book — nothing to explain.");
+      await expect(page.getByTestId(`opname-count-matches-${row}`)).toHaveText(MATCHES);
 
       // WHEN — Mark Counted, straight away.
       const marked = await markCounted(page, row);
@@ -804,7 +844,7 @@ test.describe(`${GIVEN} (${C14})`, () => {
         await expect(card.getByTestId("opname-row-state-counted")).toHaveText("Counted");
         await expect(page.getByTestId(`opname-count-final-drafts-${row}`)).toHaveCount(0);
         await expect(card.locator('[data-testid^="opname-draft-"]')).toHaveCount(0);
-        await expect(card).toContainText("Matches the book — nothing to explain.");
+        await expect(card).toContainText(MATCHES);
         await expectReadOnly(page, row);
       });
     });
@@ -1013,7 +1053,9 @@ test.describe(`${GIVEN} (${C15})`, () => {
       await page.getByTestId("opname-count-add-found").click();
       const dialog = page.getByTestId("opname-found-dialog");
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText(`Product Found on ${a.code}`);
+      // the dialog is titled by its act now, *Add a Product on <rack>* (the old *Product Found on <rack>*) — the rack's
+      // title-row act *Add Product* (racks-to-count-are-a-table: inside a rack)
+      await expect(dialog).toContainText(`Add a Product on ${a.code}`);
       await expect(dialog.getByTestId("opname-found-submit")).toBeDisabled();
       const input = dialog.getByRole("combobox");
       const byName = searched(page, y.name);
@@ -1063,7 +1105,8 @@ test.describe(`${GIVEN} (${C15})`, () => {
         const listB = await openTile(page, b);
         expect(listB.map((row) => [row.id, row.productId])).toEqual([[onB!.id, y.id]]);
         await expect(page.getByTestId(`opname-count-row-${onB!.id}`)).toContainText(y.name);
-        await expect(page.getByTestId(`opname-count-hidden-${onB!.id}`)).toHaveText("hidden");
+        // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden* any more)
+        await expectBlind(page, onB!.id);
         // held by the count as every counted row is: Y cannot move off rack B now (a-count-locks-the-product-on-the-rack)
         const move = await send(page, "inventory.v1.RackService/RackMove", {
           teamId: f.warehouse,
@@ -1161,21 +1204,21 @@ test.describe(`${GIVEN} (${C16})`, () => {
 //
 //   17 (rack A · product X counted · drafts written) — counted 3 of 5, 1 of the 2 short broken, a reason for each, marked
 //      counted: drafts Broken 1 and Lost 1; the role reads it Counted by the counter on the watch page and sends it back
-//      (*Send Back to Count* → the confirm *Send Back to Count?*).
-//     then: row back to not counted — the answer's row is CREATED; the toast *Sent back to counting on <rack>*; the row's
-//           state *Not counted* with no Send Back button; the summary 0 / 1 counted, Finalize disabled and the *rows left*
-//           line back; the row on the *Not counted* tab and not on *Counted*;
+//      (*Recount*, a button on the row → the confirm *Recount*, naming the product and its move Counted → Not counted).
+//     then: row back to not counted — the answer's row is CREATED; the toast *Recount asked for on <rack>*; the row's
+//           state *Not counted* with no Recount button; the summary 0 / 1 counted, Finalize disabled and the *rows left*
+//           line back; the row under the status filter *Not counted* and not under *Counted*;
 //     then: its count and drafts cleared — the answer carries no count, no recount, no counter and no draft; the row's
 //           Count and Difference read —, no drafts, no counter's name (the book 5 still shows to the admin); the page's
 //           own row list read again and rack A as the counter reads it say the same;
-//     then: product X needs to be counted again — the counter's rack A tile reads 0 of 1 counted, the card is blind again
-//           (*hidden*, no book figure in the rack's answer) with its box and *Submit Count*, no lock line and no drafts;
-//           counted 5 it reveals Expected 5, Counted 5, 0 and marks counted again.
+//     then: product X needs to be counted again — the counter's rack A row reads 0 / 1 products, the card is blind again
+//           (its figures a dash, no book figure in the rack's answer) with its box and *Submit Count*, no lock line and
+//           no drafts; counted 5 it reveals Book 5, Count 5, 0 and marks counted again.
 //   18 (rack A · product X counted 3 · recounted 4 · no third count left · marked counted) — a third count refused (*the
 //      one recount is used*) before it is marked counted with a reason for the Lost 1.
 //     then: row back to not counted — as in 17;
 //     then: product X needs to be counted again, with one recount — the counter's card blind again with its box; counted
-//           3 it reveals −2 and offers *Recount Once* again; recounted 4 the answer marks it recounted, −1, and no third
+//           3 it reveals −2 and offers *Recount* again; recounted 4 the answer marks it recounted, −1, and no third
 //           count is offered or taken.
 
 const SEND_BACK = "send back row";
@@ -1277,13 +1320,20 @@ async function watchRow(page: Page, b: SendBackGround, row: string): Promise<Row
   return listedRow;
 }
 
-// WHEN — Send Back to Count on the row, confirmed; returns the row its answer (OpnameRowSendBack) holds.
+// WHEN — Recount (the old *Send Back to Count*) on the row, confirmed; returns the row its answer (OpnameRowSendBack) holds.
 async function sendBackRow(page: Page, b: SendBackGround, row: string): Promise<Row> {
+  // a-counts-page-watches-and-sends-back: *Hitung Ulang* (Recount) is a button on the row, and so is its confirm's title
+  await expect(page.getByTestId(`opname-row-send-back-${row}`)).toHaveText("Recount");
   await page.getByTestId(`opname-row-send-back-${row}`).click();
-  const dialog = page.getByRole("alertdialog", { name: "Send Back to Count?" });
+  const dialog = page.getByRole("alertdialog", { name: "Recount" });
   await expect(dialog).toBeVisible();
+  // an-act-names-its-record-and-its-status-move: the product on its identity card and Counted → Not counted, then what is
+  // cleared on which rack
+  await expect(dialog.getByTestId("opname-send-back-identity")).toContainText(b.product.name);
+  await expect(dialog.getByTestId("opname-send-back-status-from")).toHaveText("Counted");
+  await expect(dialog.getByTestId("opname-send-back-status-to")).toHaveText("Not counted");
   await expect(dialog).toContainText(
-    `${b.product.name} on ${b.rack.code} goes back to counting: its count and its drafts are cleared, and staff count it again.`,
+    `Its count and its reasons on rack ${b.rack.code} are cleared, and staff count it from the start.`,
   );
   const answer = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameRowSendBack"));
   await dialog.getByTestId("confirm-action").click();
@@ -1295,12 +1345,13 @@ async function sendBackRow(page: Page, b: SendBackGround, row: string): Promise<
   return json.row!;
 }
 
-// then: row back to not counted — on the answer, the toast, the row, the summary, Finalize and the two tabs.
+// then: row back to not counted — on the answer, the toast, the row, the summary, Finalize and the status filter.
 async function expectBackToNotCounted(page: Page, b: SendBackGround, row: string, back: Row) {
   expect(back.id).toBe(row);
   expect(back.status).toBe("OPNAME_ROW_STATUS_CREATED");
+  // a-counts-page-watches-and-sends-back: the act is *Recount*, so its toast says a recount was asked for on the rack
   await expect(
-    page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: `Sent back to counting on ${b.rack.code}` }),
+    page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: `Recount asked for on ${b.rack.code}` }),
   ).toBeVisible();
   const line = page.getByTestId(`opname-row-${row}`);
   await expect(line.getByTestId("opname-row-state-created")).toHaveText("Not counted");
@@ -1310,25 +1361,19 @@ async function expectBackToNotCounted(page: Page, b: SendBackGround, row: string
   await expect(page.getByTestId("opname-detail-finalize")).toBeDisabled();
   await expect(page.getByTestId("opname-detail-finalize-wait")).toBeVisible();
 
-  const notCounted = page.waitForResponse(
-    (res) => res.url().includes("OpnameService/OpnameRowList") && (res.request().postData() ?? "").includes("OPNAME_ROW_STATUS_CREATED"),
-  );
-  await page.getByTestId("opname-detail-tab-created").click();
-  await notCounted;
+  // a-counts-page-watches-and-sends-back: the status is a select beside the rack's, no tabs any more
+  await pickStatus(page, "created", "OPNAME_ROW_STATUS_CREATED");
   await expect(page.getByTestId(`opname-row-${row}`).getByTestId("opname-row-state-created")).toHaveText("Not counted");
-  const counted = page.waitForResponse(
-    (res) => res.url().includes("OpnameService/OpnameRowList") && (res.request().postData() ?? "").includes("OPNAME_ROW_STATUS_COUNTED"),
-  );
-  await page.getByTestId("opname-detail-tab-counted").click();
-  await counted;
+  await pickStatus(page, "counted", "OPNAME_ROW_STATUS_COUNTED");
   await expect(page.getByTestId("opname-detail-empty")).toBeVisible();
   await expect(page.getByTestId(`opname-row-${row}`)).toHaveCount(0);
 }
 
-// The counter on the count page again: rack A's tile 0 of 1 counted, and the card blind, with its box — to be counted.
+// The counter on the count page again: rack A's row 0 / 1 products, and the card blind, with its box — to be counted.
 async function expectToCountAgain(counter: Page, b: SendBackGround, row: string) {
   await counter.goto(`/inventories/opname/sessions/${b.session}/count`);
-  await expect(counter.getByTestId(`opname-count-rack-progress-${b.rack.id}`)).toHaveText("0 of 1 counted");
+  // racks-to-count-are-a-table: a rack's progress reads *<counted> / <rows> products* (the old *0 of 1 counted*)
+  await expect(counter.getByTestId(`opname-count-rack-progress-${b.rack.id}`)).toHaveText("0 / 1 products");
   const reopened = await toRackA(counter, b);
   expect(reopened.id).toBe(row);
   expect(reopened.status).toBe("OPNAME_ROW_STATUS_CREATED");
@@ -1338,8 +1383,8 @@ async function expectToCountAgain(counter: Page, b: SendBackGround, row: string)
   expect(reopened.systemStockCount ?? "0").toBe("0");
   const card = counter.getByTestId(`opname-count-row-${row}`);
   await expect(card.getByTestId("opname-row-state-created")).toHaveText("Not counted");
-  await expect(counter.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
-  await expect(counter.getByTestId(`opname-count-expected-${row}`)).toHaveCount(0);
+  // counting-is-drawn-as-accepting: blind is the three figures a dash (no *hidden*, no absent Expected any more)
+  await expectBlind(counter, row);
   await expect(counter.getByTestId(`opname-count-input-${row}`)).toBeVisible();
   await expect(counter.getByTestId(`opname-count-submit-${row}`)).toHaveText("Submit Count");
   await expect(counter.getByTestId(`opname-count-recount-${row}`)).toHaveCount(0);
@@ -1392,7 +1437,7 @@ test.describe(`${SB_GIVEN} (${C17})`, () => {
         await expect(page.getByTestId("opname-summary-counted")).toContainText("1 / 1");
         await expect(page.getByTestId("opname-detail-finalize")).toBeEnabled();
 
-        // WHEN — Send Back to Count.
+        // WHEN — Recount on the row (sends it back to count).
         const back = await sendBackRow(page, b, row);
 
         await test.step("then: row back to not counted", async () => {
@@ -1482,7 +1527,7 @@ test.describe(`${SB_GIVEN} (${C18})`, () => {
         await expect(page.getByTestId(`opname-row-${row}`)).toContainText(b.counterName);
         await expect(page.getByTestId(`opname-row-difference-${row}`)).toHaveText("−1");
 
-        // WHEN — Send Back to Count.
+        // WHEN — Recount on the row (sends it back to count).
         const back = await sendBackRow(page, b, row);
 
         await test.step("then: row back to not counted", async () => {
@@ -1497,9 +1542,11 @@ test.describe(`${SB_GIVEN} (${C18})`, () => {
           expect(first.recounted ?? false).toBe(false);
           await expectFigures(counter, row, { expected: "5", counted: "3", difference: "−2" });
           const recount = counter.getByTestId(`opname-count-recount-${row}`);
-          await expect(recount).toHaveText("Recount Once");
+          // the button reads *Recount* (the old *Recount Once*); the open box says it is the only one
+          await expect(recount).toHaveText("Recount");
           await recount.click();
           await expect(counter.getByTestId(`opname-count-submit-${row}`)).toHaveText("Submit Recount");
+          await expect(counter.getByTestId(`opname-count-row-${row}`)).toContainText(RECOUNT_ONCE);
           const again = await submitCount(counter, row, 4);
           expect(again.recounted).toBe(true);
           expect(again.recountedStockCount).toBe("4");

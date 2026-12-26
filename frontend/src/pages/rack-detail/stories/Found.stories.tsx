@@ -41,7 +41,9 @@ export const StaffReportFoundHere: Story = {
 
     await userEvent.click(await canvas.findByTestId("rack-action-report-found"));
     const dialog = await screen.findByTestId("report-found-dialog");
-    await expect(dialog).toHaveTextContent("Report Found on A-01-1");
+    // Its title, and THIS rack on its identity card (an-act-names-its-record-and-its-status-move) — the rack is set.
+    await expect(within(dialog).getByRole("heading", { name: "Report Found" })).toBeVisible();
+    await expect(within(dialog).getByTestId("report-found-identity-title")).toHaveTextContent(/^A-01-1$/);
     // ONE LINE (a-found-waits-in-one-line): that it waits, who approves, and that it is somebody else.
     await expect(within(dialog).getByTestId("report-found-waits")).toHaveTextContent(
       /^Stock changes once another Owner or Admin of the warehouse approves it\.$/,

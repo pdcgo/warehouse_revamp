@@ -32,9 +32,10 @@ import { API_URL } from "../env";
 //      then: its code can be used again — "D-04-1" created anew through the dialog: RackCreate 200 with code d-04-1 and
 //            a NEW id (not the deleted rack back), listed, empty (codes are unique among UNDELETED racks,
 //            one-shelf-row-per-product-per-placement; the delete is soft, a-placement-deletes-at-zero-stock).
-//   5 (rack holds 5 units — d-05-1) → delete rack
-//      then: delete refused, message says to move the stock off first — RackDelete under the role's token answers
-//            failed_precondition with that message, the screen's error toast says it, and the rack, read again, is still
+//   5 (rack holds 5 units — d-05-1) → delete rack, through the row's ⋯ — where Delete is OFF, *Holding stock* beside it,
+//      while the rack holds stock (a-racks-name-has-its-column) — and sent anyway as RackDelete under the role's token
+//      then: delete refused, message says to move the stock off first — RackDelete answers failed_precondition with that
+//            message, the screen says it before the delete (the item off, its hint), and the rack, read again, is still
 //            listed with its 5 units (a-placement-deletes-at-zero-stock).
 //   6 (rack in a running opname — d-06-1) → delete rack
 //      then: delete refused — failed_precondition, the error toast, the rack still listed (a-rack-a-count-holds-cannot-be-
@@ -81,6 +82,8 @@ const ground = {
   warehouses: {} as Record<Key, string>,
   // Given 4's rack, as root made it — the id a re-created d-04-1 must NOT have.
   emptyRack: {} as Record<Key, string>,
+  // Given 5's rack holding 5 units — the one RackDelete is sent for under the role's own token.
+  fullRack: {} as Record<Key, string>,
   // Given 6's running count, per warehouse.
   counts: {} as Record<Key, string>,
 };
@@ -287,7 +290,9 @@ test.beforeAll(async ({ browser }) => {
   for (const r of DELETERS) {
     await warehouseFor(r, "RSD", "Delete");
     ground.emptyRack[r.key] = await rack(r.key, "D-04-1");
-    await putOn(r.key, await rack(r.key, "D-05-1"), `${r.key[0]!.toUpperCase()}5`, 5);
+    const full = await rack(r.key, "D-05-1");
+    ground.fullRack[r.key] = full;
+    await putOn(r.key, full, `${r.key[0]!.toUpperCase()}5`, 5);
   }
 
   // GIVEN 6 — an empty rack in a running opname: 2 units on its neighbour (a count needs something to count), then a
@@ -327,8 +332,9 @@ test.describe(`warehouse:owner · warehouse:admin wants to set up the racks (${C
         await expect.soft(row).not.toContainText("A-01-1");
         await expect.soft(page.getByTestId("rack-row-A-01-1")).toHaveCount(0);
         expect.soft(created.rack?.code).toBe("a-01-1");
-        // No name: the name cell is blank.
-        await expect.soft(row.getByRole("cell").nth(1)).toHaveText("");
+        // No name: the name cell holds none — a-racks-name-has-its-column gave the name a column of its own, and an empty
+        // cell there reads a dash, as an empty description does, never a blank.
+        await expect.soft(row.getByRole("cell").nth(1)).toHaveText("—");
         expect.soft(created.rack?.name ?? "").toBe("");
 
         // And it stays listed when the list is read again.
@@ -492,19 +498,31 @@ test.describe(`warehouse:owner · warehouse:admin wants to set up the racks (${C
       await expect(page.getByTestId("rack-stock-d-05-1")).toHaveText("5");
       await expect(page.getByTestId("rack-empty-d-05-1")).toHaveCount(0);
 
-      // WHEN — delete rack.
-      const refused = await deleteOnRow(page, "d-05-1");
+      // WHEN — delete rack: the row's ⋯ → Delete. a-racks-name-has-its-column: while the rack holds stock its Delete is OFF,
+      // *Holding stock* beside it — the screen no longer sends a delete the server would refuse — so the same delete is sent
+      // anyway, RackDelete under the role's own token.
+      await page.getByTestId("rack-actions-d-05-1").click();
+      const item = page.getByTestId("delete-rack-d-05-1");
+      await expect(item).toBeVisible();
+      const refused = await send(page, "inventory.v1.RackService/RackDelete", {
+        teamId: ground.warehouses[r.key],
+        rackId: ground.fullRack[r.key],
+      });
 
       await test.step("then: delete refused, message says to move the stock off first", async () => {
         expect.soft(refused.status).not.toBe(200);
         expect.soft(refused.json.code).toBe("failed_precondition");
         // The message: the rack still holds stock — move it off first.
-        expect.soft(refused.json.message ?? "").toMatch(/stock/i);
-        expect.soft(refused.json.message ?? "").toMatch(/\bmove\b.*\boff\b.*\bfirst\b/i);
-        // The screen says it, in the error toast.
-        const toast = errorToast(page);
-        await expect.soft(toast).toBeVisible();
-        await expect.soft(toast).toContainText(/\bmove\b.*\boff\b.*\bfirst\b/i);
+        const message = String(refused.json.message ?? "");
+        expect.soft(message).toMatch(/stock/i);
+        expect.soft(message).toMatch(/\bmove\b.*\boff\b.*\bfirst\b/i);
+        // The screen says it BEFORE the delete (a-racks-name-has-its-column): Delete is off, *Holding stock* beside it. The
+        // error toast it said it in is gone with the path to it — no confirm opens, and no toast is up.
+        await expect.soft(item).toBeDisabled();
+        await expect.soft(page.getByTestId("delete-rack-d-05-1-hint")).toHaveText("Holding stock");
+        await expect.soft(page.getByRole("alertdialog", { name: "Delete Rack" })).toHaveCount(0);
+        await expect.soft(errorToast(page)).toHaveCount(0);
+        await page.keyboard.press("Escape");
 
         // The rack stays, its 5 units on it — read again.
         await gotoRacks(page);

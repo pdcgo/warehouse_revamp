@@ -216,9 +216,16 @@ async function openMove(page: Page, firstProductId: string) {
 }
 
 // The dialog's default rack — the one every line goes to unless changed.
+//
+// a-rack-page-leads-with-its-goods (…/Detail/Move): every line now draws its own RackSelect beside the default one, each
+// carrying the warehouse's options inline — so the option is found in the default picker alone, the select root that
+// holds its trigger (as the Move stories' TheSourceRackIsNotOffered scopes it).
 async function pickDefault(dialog: Locator, rackId: string) {
-  await dialog.getByTestId("move-default-to").click();
-  const option = dialog.getByTestId(`rack-select-option-${rackId}`);
+  const trigger = dialog.getByTestId("move-default-to");
+  // `has` is matched INSIDE each select root, so it starts from the page, not from the dialog.
+  const picker = dialog.locator('[data-scope="select"][data-part="root"]').filter({ has: dialog.page().getByTestId("move-default-to") });
+  await trigger.click();
+  const option = picker.getByTestId(`rack-select-option-${rackId}`);
   await expect(option).toBeVisible();
   await option.click();
 }

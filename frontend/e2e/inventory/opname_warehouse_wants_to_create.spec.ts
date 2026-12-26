@@ -511,7 +511,9 @@ test.describe(`${GIVEN} (${C1})`, () => {
       await test.step("then: count started, status active", async () => {
         await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${session}$`));
         await expect(page.getByTestId("opname-detail-heading")).toContainText(`#${session}`);
-        await expect(page.getByTestId("opname-session-status-1")).toHaveText("Active");
+        // a-counts-page-watches-and-sends-back: the title row is drawn twice — the title's and the sticky bar's, hidden until
+        // the title scrolls away (the-title-row-is-the-sticky-bar) — so the badge the page shows is read.
+        await expect(page.getByTestId("opname-detail-page").getByTestId("opname-session-status-1").filter({ visible: true })).toHaveText("Active");
         const detail = await api(page, "inventory.v1.OpnameService/OpnameSessionDetail", { teamId: b.warehouse, sessionId: session });
         expect(detail.session.status).toBe("OPNAME_SESSION_STATUS_ACTIVE");
         expect(detail.session.plan).toBe("OPNAME_PLAN_ALL");
@@ -542,7 +544,8 @@ test.describe(`${GIVEN} (${C1})`, () => {
         for (const rack of [a, rb, c]) await expect(page.getByTestId(`opname-count-rack-${rack.id}`)).toContainText(rack.code);
         await expect.poll(() => tiles(page)).toEqual([a.id, rb.id, c.id].sort());
         await expect(page.getByTestId(`opname-count-rack-state-${c.id}`)).toHaveText("Empty");
-        await expect(page.getByTestId(`opname-count-rack-progress-${c.id}`)).toHaveText("Nothing expected");
+        // racks-to-count-are-a-table: a rack the system has nothing on reads *Empty in the system* where its progress goes.
+        await expect(page.getByTestId(`opname-count-rack-progress-${c.id}`)).toHaveText("Empty in the system");
         await page.getByTestId(`opname-count-rack-${c.id}`).click();
         await expect(page.getByTestId("opname-count-nothing-expected")).toBeVisible();
       });
@@ -859,8 +862,15 @@ test.describe(`${GIVEN} (${C6})`, () => {
       await test.step("then: cannot start, names the earlier count", async () => {
         await page.goto("/inventories/opname/sessions");
         await expect(page.getByTestId("opname-sessions-page")).toBeVisible();
-        await expect(page.getByTestId("opname-active-session")).toContainText(`Count #${b.earlier} is active`);
+        // the-active-count-stands-over-the-history: the earlier count is the card over the list, by its number;
+        // new-count-is-off-and-says-why: New Count is off, and the count it waits for is named in its tooltip — no sentence
+        // on the page.
+        await expect(page.getByTestId("opname-active-session")).toContainText(`Count #${b.earlier}`);
         await expect(page.getByTestId("opname-new-session")).toBeDisabled();
+        await page.getByTestId("opname-new-session-off").hover();
+        await expect(page.getByTestId("opname-new-session-why")).toHaveText(
+          `A new count can start once Count #${b.earlier} is finalized or cancelled.`,
+        );
 
         // The same create sent anyway with the role's token: refused, naming the earlier count, its starter and when.
         const res = await send(page, "inventory.v1.OpnameService/OpnameSessionCreate", {

@@ -100,20 +100,33 @@ function expectValued({ line, summary }: { line: ShelfLine; summary: Record<stri
   expect(summary.unknownCostProducts).toBe(0);
 }
 
-// The rack page, its shelf read: Kaos Rak's 10 on it.
-async function openTheRack(page: Page) {
+// The rack page, its shelf read: Kaos Rak's 10 on it — on a phone the card's badge, *10 pcs*
+// (a-rack-page-leads-with-its-goods).
+async function openTheRack(page: Page, phone = false) {
   await page.goto(`/inventories/racks/${state.rack}`);
-  await expect(page.getByTestId("rack-detail-stock").getByTestId(`rack-stock-onhand-${state.product}`)).toHaveText("10");
+  await expect(page.getByTestId("rack-detail-stock").getByTestId(`rack-stock-onhand-${state.product}`)).toHaveText(
+    phone ? "10 pcs" : "10",
+  );
   await expect(page.getByTestId("rack-summary-count")).toContainText("10");
 }
 
-// The tile's value, and the line's unit price and value — drawn for the reader the server sent them to.
-async function theShelfIsPriced(page: Page) {
+// The tile's value, and the line's unit price and value — drawn for the reader the server sent them to. On a phone the
+// product is a card (a-rack-page-leads-with-its-goods): its unit price reads *Rp 12.500 / pc*.
+async function theShelfIsPriced(page: Page, phone = false) {
   await expect(page.getByTestId("rack-summary-value")).toHaveText("Rp 125.000");
-  await expect(page.getByTestId(`rack-unit-cost-${state.product}`)).toHaveText("Rp 12.500");
+  await expect(page.getByTestId(`rack-unit-cost-${state.product}`)).toHaveText(phone ? "Rp 12.500 / pc" : "Rp 12.500");
   await expect(page.getByTestId(`rack-line-value-${state.product}`)).toHaveText("Rp 125.000");
   // Every product's cost is known, so the value is no floor and the tile carries no warning.
   await expect(page.getByTestId("rack-summary-unknown-cost")).toHaveCount(0);
+}
+
+// A phone's card of the product: a-rack-page-leads-with-its-goods — no *price × count … value* line any more; the card
+// reads its unit price, its value and its units here as a badge, each on its own.
+async function theCardIsPriced(page: Page) {
+  const card = page.getByTestId(`rack-stock-row-${state.product}`);
+  await expect(card.getByTestId(`rack-unit-cost-${state.product}`)).toHaveText("Rp 12.500 / pc");
+  await expect(card.getByTestId(`rack-stock-onhand-${state.product}`)).toHaveText("10 pcs");
+  await expect(card.getByTestId(`rack-line-value-${state.product}`)).toHaveText("Rp 125.000");
 }
 
 test.describe.configure({ mode: "serial" });
@@ -209,16 +222,19 @@ test("Wati, the warehouse's Owner, reads the rack's value: the read sends each l
   expectValued(await shelfRead(page));
 
   await openTheRack(page);
-  // The shelf priced: Unit cost and Value beside the count — and, since #364, an Actions column last: the Owner may adjust
-  // a product from its row (broken-is-recorded-by-a-count-or-a-quick-adjust).
-  await expect(page.getByTestId("rack-detail-stock").getByRole("columnheader")).toHaveText([
+  // The shelf priced: Unit cost and Value beside the count — and, since #364, an actions column last: the Owner may adjust
+  // a product from its row (broken-is-recorded-by-a-count-or-a-quick-adjust). a-rack-page-leads-with-its-goods: that
+  // column is the row's ⋯ — no word over it, its heading named *Product actions* for the ear.
+  const headings = page.getByTestId("rack-detail-stock").getByRole("columnheader");
+  await expect(headings).toHaveText([
     "Product",
     "Team",
     "On this rack",
     "Unit cost",
     "Value",
-    "Actions",
+    "",
   ]);
+  await expect(headings.last()).toHaveAttribute("aria-label", "Product actions");
   await expect(page.getByTestId(`rack-row-actions-${state.product}`)).toBeVisible();
   await theShelfIsPriced(page);
 });
@@ -231,12 +247,15 @@ test("Sari, staff, on a phone: the read sends the money, and each block carries 
 
   expectValued(await shelfRead(page));
 
-  await openTheRack(page);
-  await expect(page.getByTestId(`rack-stock-row-${state.product}`)).toContainText("On this rack 10");
-  // Staff may not adjust stock (StockAdjust's policy): no ⋯ on the block (#364).
+  await openTheRack(page, true);
+  // a-rack-page-leads-with-its-goods: the card says its units here as a badge, *10 pcs* — no *On this rack 10* line.
+  await expect(page.getByTestId(`rack-stock-row-${state.product}`).getByTestId(`rack-stock-onhand-${state.product}`)).toHaveText("10 pcs");
+  // Staff may not adjust stock (StockAdjust's policy): no ⋯ on the block (#364) — and, since a phone's card is held for its
+  // acts (a-phone-card-with-acts-is-held-for-them: no act, no hold and no line), no hold hint over the cards either.
   await expect(page.getByTestId(`rack-row-actions-${state.product}`)).toHaveCount(0);
-  await expect(page.getByTestId(`rack-line-price-${state.product}`)).toHaveText("Rp 12.500 × 10 … Rp 125.000");
-  await theShelfIsPriced(page);
+  await expect(page.getByTestId("rack-goods-hold-hint")).toHaveCount(0);
+  await theCardIsPriced(page);
+  await theShelfIsPriced(page, true);
 });
 
 test("Root, from outside the warehouse, keeps the price and the value", async ({ page }) => {
@@ -248,9 +267,10 @@ test("Root, from outside the warehouse, keeps the price and the value", async ({
   await openTheRack(page);
   await theShelfIsPriced(page);
 
-  // …and on a phone, the block's price line.
+  // …and on a phone, the card's price, value and units (a-rack-page-leads-with-its-goods — the block's one price line is
+  // gone).
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByTestId(`rack-line-price-${state.product}`)).toHaveText("Rp 12.500 × 10 … Rp 125.000");
+  await theCardIsPriced(page);
 });
 
 // The rack LIST is not the rack: it stays in counts — how many products and units each rack holds, no value anywhere

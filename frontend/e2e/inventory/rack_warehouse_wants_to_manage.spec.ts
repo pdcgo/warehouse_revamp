@@ -89,7 +89,10 @@ test("Detail: the header tiles and the three sections under a nav (a-rack-page-i
 
   // An empty shelf is worth nothing and has never been counted. Neither may render as a guess.
   await expect(page.getByTestId("rack-summary-count")).toContainText("0");
-  await expect(page.getByTestId("rack-summary-last-counted")).toHaveText("Never counted");
+  // a-rack-page-leads-with-its-goods (the figures — … the last count): the card is titled *Last stock-take*, so the never
+  // counted shelf's figure under it reads *Never*.
+  await expect(page.getByTestId("rack-summary-counted")).toContainText("Last stock-take");
+  await expect(page.getByTestId("rack-summary-last-counted")).toHaveText("Never");
 
   // Products leads — it is what somebody standing at the shelf came for — and every section is on the one page; the
   // nav jumps to each.

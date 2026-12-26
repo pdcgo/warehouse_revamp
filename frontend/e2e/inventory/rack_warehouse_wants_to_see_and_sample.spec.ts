@@ -135,6 +135,18 @@ async function listedOnHand(page: Page, code: string) {
 // One history row's cells on a desktop: When · What · Product · By · Change · On shelf after.
 const cellsOf = (page: Page, movementId: string) => page.getByTestId(`rack-history-row-${movementId}`).getByRole("cell");
 
+// The history table's headings, as words. a-movement-names-and-opens-its-record: *What* carries the page's not-implemented
+// mark `record` (the ledger's read names no record yet) — a mark beside the heading, not its word, so it is left out.
+async function historyHeadings(page: Page): Promise<string[]> {
+  return page.getByTestId("rack-history-table").evaluate((table) =>
+    Array.from(table.querySelectorAll("thead th")).map((th) => {
+      const word = th.cloneNode(true) as Element;
+      word.querySelectorAll('[data-testid^="not-implemented-"]').forEach((mark) => mark.remove());
+      return word.textContent?.trim() ?? "";
+    }),
+  );
+}
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await browser.newPage();
@@ -310,7 +322,7 @@ test.describe(`warehouse:all wants to see what is on a rack (${C12})`, () => {
         expect.soft(rows.map((m) => m.kind).sort()).toEqual(want.map((w) => w.kind).sort());
 
         // The screen: each row — what happened, to which product, the change, and what is on the shelf after.
-        await expect.soft(page.getByTestId("rack-history-table").getByRole("columnheader")).toHaveText([
+        await expect.soft.poll(() => historyHeadings(page)).toEqual([
           "When",
           "What",
           "Product",
@@ -395,6 +407,8 @@ test.describe(`warehouse:all wants to give a sample (${C17})`, () => {
       await test.step("regression: on a phone the sample's block says given to Pak Budi on its own line (#108)", async () => {
         const m = (await rackHistory(page, g().racks.rA)).find((x) => x.kind === "MOVEMENT_KIND_SAMPLE");
         await page.setViewportSize({ width: 390, height: 844 });
+        // a-rack-page-leads-with-its-goods: on a phone the page is three tabs, Produk open — Riwayat is opened by its tab.
+        await page.getByTestId("rack-detail-tab-history").click();
         const block = page.getByTestId(`rack-history-row-${m?.id}`);
         await expect.soft(block).toContainText("Sample");
         await expect.soft(block.getByTestId(`rack-history-row-${m?.id}-recipient`)).toHaveText(`given to ${RECIPIENT}`);

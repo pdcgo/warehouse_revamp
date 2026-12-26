@@ -495,7 +495,10 @@ test.describe("the rack page offers Adjust Stock on each product row, on that ra
     await page.goto(`/inventories/racks/${b.rack.id}`);
     const stock = page.getByTestId("rack-detail-stock");
     await expect(stock.getByTestId(`rack-stock-onhand-${b.product.id}`)).toHaveText("5");
-    await expect(stock.getByRole("columnheader").last()).toHaveText("Actions");
+    // a-rack-page-leads-with-its-goods: the actions column is the row's ⋯ — no word over it, its heading named *Product
+    // actions* for the ear.
+    await expect(stock.getByRole("columnheader").last()).toHaveText("");
+    await expect(stock.getByRole("columnheader").last()).toHaveAttribute("aria-label", "Product actions");
 
     // the row's ⋯ → its menu, titled by the product → Adjust Stock
     await page.getByTestId(`rack-row-actions-${b.product.id}`).click();

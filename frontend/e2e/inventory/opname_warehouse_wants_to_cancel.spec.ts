@@ -335,12 +335,19 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await signInAs(page, b.user, PASSWORD, b.warehouse);
       await page.goto(`/inventories/opname/sessions/${b.session}`);
       await expect(page.getByTestId("opname-detail-page")).toBeVisible();
-      await expect(page.getByTestId("opname-session-status-1")).toHaveText("Active");
+      // a-counts-page-watches-and-sends-back: the title row is drawn twice — the title's and the sticky bar's, hidden until
+      // the title scrolls away (the-title-row-is-the-sticky-bar) — so the badge the page shows is read.
+      await expect(page.getByTestId("opname-detail-page").getByTestId("opname-session-status-1").filter({ visible: true })).toHaveText("Active");
       await expect(page.getByTestId("opname-summary-counted")).toContainText("1 / 2");
       await page.getByTestId("opname-detail-cancel").click();
-      const dialog = page.getByRole("alertdialog", { name: `Cancel Count #${b.session}?` });
+      // an-act-names-its-record-and-its-status-move: the confirm is *Cancel Count*, naming the count in its card and its
+      // move Active → Cancelled; its words still say nothing is posted, the counts are dropped and the racks released.
+      const dialog = page.getByRole("alertdialog", { name: "Cancel Count" });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText("Its rows are released and nothing is posted. The counts already made are dropped.");
+      await expect(dialog.getByTestId("opname-cancel-identity")).toContainText(`Count #${b.session}`);
+      await expect(dialog.getByTestId("opname-cancel-status-from")).toHaveText("Active");
+      await expect(dialog.getByTestId("opname-cancel-status-to")).toHaveText("Cancelled");
+      await expect(dialog).toContainText("The stock does not change and the counts already made are dropped. Goods on its racks can move again.");
       const answer = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameSessionCancel"));
       await dialog.getByTestId("confirm-action").click();
       const res = await answer;
@@ -350,7 +357,8 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await test.step("then: status cancelled", async () => {
         expect(done.session?.status).toBe("OPNAME_SESSION_STATUS_CANCEL");
         await expect(page.getByText(`Count #${b.session} cancelled`)).toBeVisible();
-        await expect(page.getByTestId("opname-session-status-3")).toHaveText("Cancelled");
+        // The badge the page shows (the-title-row-is-the-sticky-bar), never the closing dialog's — that one is in a portal.
+        await expect(page.getByTestId("opname-detail-page").getByTestId("opname-session-status-3").filter({ visible: true })).toHaveText("Cancelled");
         await expect(page.getByTestId("opname-detail-cancel")).toHaveCount(0);
         await expect(page.getByTestId("opname-detail-count")).toHaveCount(0);
         await expect(page.getByTestId("opname-detail-finalize")).toHaveCount(0);

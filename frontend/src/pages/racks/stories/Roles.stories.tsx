@@ -6,6 +6,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { RACKS_META } from "./kit";
+import { holdCard } from "../../../lib/holdStory";
 import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // RACKS — who sets them up (placement.md given 9, *cannot create rack*; the-accept-page-points-to-the-racks-page: staff
@@ -85,7 +86,10 @@ export const StaffSetsNoRackUp: Story = {
   },
 };
 
-/** On a phone too — no New Rack icon in the header, no Edit or Delete on a block. */
+/**
+ * On a phone too — no New Rack icon in the header, and a block holds no Edit or Delete (a-phone-card-with-acts-is-held-
+ * for-them): no hold hint, and a held block opens no menu. The block still reads its counts, as two badges.
+ */
 export const StaffPhoneSetsNoRackUp: Story = {
   name: "Phone · staff",
   globals: { viewport: { value: "mobile1" } },
@@ -93,9 +97,13 @@ export const StaffPhoneSetsNoRackUp: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await canvas.findByTestId("rack-row-A-01-1", {}, { timeout: 4000 });
-    await waitFor(() => expect(row).toHaveTextContent("3 products · 25 pcs"));
+    await waitFor(() => expect(within(row).getByTestId("rack-products-A-01-1")).toHaveTextContent(/^3 products$/));
+    await expect(within(row).getByTestId("rack-stock-A-01-1")).toHaveTextContent(/^25 pcs$/);
 
     await expect(setUpControls(canvasElement)).toHaveLength(0);
+    await expect(canvas.queryByTestId("racks-hold-hint")).toBeNull();
+    await holdCard(row);
+    await expect(screen.queryByTestId("rack-row-menu-A-01-1")).toBeNull();
   },
 };
 

@@ -222,18 +222,20 @@ test("Count: the warehouse plans a count of every rack, and the shelves are lock
 test("Count: staff count blind, give every difference its reason, and mark each row counted", async ({ page }) => {
   await login(page, STAFF, STAFF_PASSWORD);
 
-  const count = async (rack: string, product: string, n: number, opts: { broken?: number; lost?: string; over?: string } = {}) => {
+  const count = async (rack: string, product: string, n: number, book: number, opts: { broken?: number; lost?: string; over?: string } = {}) => {
     const row = rowOf(product, rack);
     await page.goto(`/inventories/opname/sessions/${state.session}/count?rack=${rack}`);
     await expect(page.getByTestId(`opname-count-row-${row}`)).toBeVisible();
 
-    // BLIND: the book figure is not on the screen before the count.
-    await expect(page.getByTestId(`opname-count-hidden-${row}`)).toBeVisible();
-    await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveCount(0);
+    // BLIND: the book figure is not on the screen before the count — counting-is-drawn-as-accepting: the book and the
+    // difference stand on the card from the start, each a dash until the count is sent.
+    await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveText("—");
+    await expect(page.getByTestId(`opname-count-difference-${row}`)).toHaveText("—");
 
     await page.getByTestId(`opname-count-input-${row}`).fill(String(n));
     await page.getByTestId(`opname-count-submit-${row}`).click();
-    await expect(page.getByTestId(`opname-count-expected-${row}`)).toBeVisible();
+    // Revealed once the count is in: the dash becomes the book's figure.
+    await expect(page.getByTestId(`opname-count-expected-${row}`)).toHaveText(String(book));
 
     if (opts.broken) {
       await page.getByTestId(`opname-count-broken-${row}`).fill(String(opts.broken));
@@ -246,9 +248,10 @@ test("Count: staff count blind, give every difference its reason, and mark each 
     await expect(page.getByTestId(`opname-count-mark-${row}`)).toHaveCount(0);
   };
 
-  await count(state.rakA, state.kaosA, 4, { broken: 1, lost: "not found, checked under the shelf" });
-  await count(state.rakA, state.kaosB, 4, { lost: "gone, the whole aisle checked" });
-  await count(state.rakB, state.kaosA, 5, { over: "found behind the boxes" });
+  // The book: Rak A Kaos A 6 · Kaos B 5, Rak B Kaos A 4.
+  await count(state.rakA, state.kaosA, 4, 6, { broken: 1, lost: "not found, checked under the shelf" });
+  await count(state.rakA, state.kaosB, 4, 5, { lost: "gone, the whole aisle checked" });
+  await count(state.rakB, state.kaosA, 5, 4, { over: "found behind the boxes" });
 
   // Staff never read the admin's page with the book figures.
   const refused = await rpcError(page, "inventory.v1.OpnameService/OpnameRowList", {
@@ -270,9 +273,10 @@ test("Count: a second person finalizes — the problem and the move post, the ra
 
   await expect(page.getByTestId("opname-finalize-owed")).toContainText("Rp 30.000");
   await expect(page.getByTestId("opname-finalize-moved")).toContainText("1 unit");
-  await expect(page.getByTestId(`opname-finalize-tx-${state.kaosA}`)).toContainText("Problem");
-  await expect(page.getByTestId(`opname-finalize-tx-${state.kaosA}`)).toContainText("Move");
-  await expect(page.getByTestId(`opname-finalize-tx-${state.kaosB}`)).toHaveText("Problem");
+  // finalize-is-one-table-a-row-per-kind replaced the posts grouped by ledger transaction (Problem · Move) with a row per
+  // kind: Kaos A posts its broken unit and the unit moved A → B, Kaos B its lost unit and nothing else.
+  await expect(page.getByTestId(`opname-finalize-kind-${state.kaosA}`)).toHaveText([/^Broken/, /^Moved rack/]);
+  await expect(page.getByTestId(`opname-finalize-kind-${state.kaosB}`)).toHaveText([/^Lost/]);
 
   await page.getByTestId("opname-finalize-submit").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Finalize" }).click();

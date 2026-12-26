@@ -72,8 +72,11 @@ test("Racks: Hapus Filter right after a settled word empties the box and the add
   const seen = await watch(page, WORD);
   await typeTheWord(page, "rack-search", WORD);
 
-  // Hapus Filter: the page sets the word (empty) — the box shows it at once and hands nothing back (#487's guard).
-  await page.getByTestId("racks-filter-clear").click();
+  // The racks' strip has no Hapus Filter any more — its only filter is the search, and the box's own × empties it
+  // (a-search-alone-has-no-reset, frontend context_decision.md, 2026-12-26). The × is the clear this guard now rides on
+  // (#487's): the box empties at once, the address follows, and the old word is never handed back.
+  await expect(page.getByTestId("racks-filter-clear")).toHaveCount(0);
+  await page.getByTestId("rack-search-clear").click();
   await expect(page.getByTestId("rack-search")).toHaveValue("");
   await expect(page).not.toHaveURL(/[?&]q=/);
 

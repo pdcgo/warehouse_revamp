@@ -175,9 +175,15 @@ async function openBatch(page: Page, id: string): Promise<Opened> {
 const n = (v: unknown) => String(v ?? "0");
 
 // The History table's rows as text, each keyed by its column header: When · What · Place · Change · Ready after.
+// a-movement-names-and-opens-its-record: *What* carries the page's not-implemented mark `record` (the ledger's read names
+// no record yet) — a mark beside the heading, not its word, so it is left out of the key.
 async function historyRows(page: Page): Promise<Record<string, string>[]> {
   return page.getByTestId("batch-detail-history-table").evaluate((table) => {
-    const heads = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
+    const heads = Array.from(table.querySelectorAll("thead th")).map((th) => {
+      const word = th.cloneNode(true) as Element;
+      word.querySelectorAll('[data-testid^="not-implemented-"]').forEach((mark) => mark.remove());
+      return word.textContent?.trim() ?? "";
+    });
     return Array.from(table.querySelectorAll("tbody tr")).map((tr) => {
       const cells = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent?.trim() ?? "");
       return Object.fromEntries(heads.map((h, i) => [h, cells[i] ?? ""]));
@@ -457,16 +463,18 @@ test.describe(`warehouse:all wants to see a batch (${C9})`, () => {
         const panel = page.getByTestId("batch-placements-panel");
         await expect.soft(panel).toContainText("Placement");
         await expect.soft(panel).toContainText("The racks this batch was put on when it was accepted.");
+        // a-placement-is-a-line-of-a-list: no table — each rack is a line of the list: its pill (the code), its last
+        // count, and its units at the right as *6 pcs*.
         const shelf = (rackId: string) => page.getByTestId(`batch-detail-shelf-${rackId}`);
         for (const [rackId, code, qty] of [
-          [ground.rackA, "rak-a", "6"],
-          [ground.rackB, "rak-b", "4"],
+          [ground.rackA, "rak-a", "6 pcs"],
+          [ground.rackB, "rak-b", "4 pcs"],
         ] as const) {
-          await expect.soft(shelf(rackId).locator("td").nth(0)).toHaveText(code);
-          await expect.soft(shelf(rackId).locator("td").nth(1)).toHaveText(qty);
+          await expect.soft(shelf(rackId).getByTestId(`batch-detail-shelf-rack-${rackId}`)).toHaveText(code);
+          await expect.soft(shelf(rackId).locator("p").last()).toHaveText(qty);
         }
         await expect.soft(shelf(ground.rackC)).toHaveCount(0);
-        await expect.soft(page.getByTestId("batch-detail-placements-table").locator("tbody tr")).toHaveCount(2);
+        await expect.soft(page.getByTestId("batch-detail-placements-table").getByTestId(/^batch-detail-shelf-\d+$/)).toHaveCount(2);
 
         // The page's own BatchPlacementList answer, under the role's token: rack A 6, rack B 4 — nothing on C.
         const shelves: Record<string, string> = {};

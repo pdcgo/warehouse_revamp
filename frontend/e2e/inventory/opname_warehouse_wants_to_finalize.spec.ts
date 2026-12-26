@@ -11,26 +11,28 @@ import { asRoot, call, login, root, signInAs, today } from "../shared/metric_gro
 // per warehouse, one-active-count-per-warehouse), where root planned a count of every rack and a COUNTER — a warehouse
 // staff of the same warehouse — did the given's counting through the API (the counting is givens 7–14's). The role then
 // settles it as a person does: the count's watch page → *Finalize* → the finalize page (what it will post) → *Finalize*
-// → the confirm *Finalize Count #N?* → OpnameSessionFinalize (business rules: opname.md §How We Manage Stock Problem In
-// Warehouses, broken-posts-as-written-the-rest-nets, a-surplus-claims-the-oldest-loss-first,
+// → the confirm *Finalize Count*, naming Count #N and its move Active → Finished → OpnameSessionFinalize (business rules:
+// opname.md §How We Manage Stock Problem In Warehouses, broken-posts-as-written-the-rest-nets,
+// a-surplus-claims-the-oldest-loss-first,
 // last-price-is-the-teams-newest-batch-here, a-count-nets-each-product-across-the-session, nobody-finalizes-their-own-count,
 // a-quiet-count-is-finalized-by-a-non-counter, a-count-settles-the-found-it-counted, a-loss-in-custody-is-a-stock-problem).
 // Every product is a selling team's; its units came in by that team's restock at Rp 10.000 a unit unless said.
 //
 //   19 (every row counted · all match the system) — rack A, product X 5, counted 5.
 //     then: count finalized, status finished — the answer FINISH; the toast *Count #N finalized*; the watch page's badge
-//           *Finished*, *finalized by <the role's person>*, no Finalize left; the finalize page again says it is
+//           *Finished*, *Finalized by <the role's person>*, no Finalize left; the finalize page again says it is
 //           finalized; OpnameSessionDetail under the role's token FINISH, finalized by the role's person.
-//     then: says it only releases the racks, no stock or debt changes — before confirming, *Every product matches its
-//           book — finalizing only releases the racks.*, the warehouse owes Rp 0, the confirm says so; after, the answer
-//           posts no transaction, ready 5 and rack A 5 as before, one batch, the pair's balance and entries unchanged.
+//     then: says it only releases the racks, no stock or debt changes — before confirming, *Every product matches the
+//           system* · *Finalizing only releases the racks — no stock changes.*, the warehouse owes Rp 0, the confirm says
+//           so; after, the answer posts no transaction, ready 5 and rack A 5 as before, one batch, the pair's balance and
+//           entries unchanged.
 //     then: the counted products can be ordered again — an order of X from this warehouse is refused while the count
 //           holds rack A (*held on rack … by count #N*), and taken once it is finalized.
 //   20 (product X 5 in system · counted 3 · 1 broken · 1 lost · reasons written)
-//     then: preview shows what posts and what the warehouse owes, before confirming — *Problem — the warehouse owes*
-//           Rp 20.000, the product's *Problem* badge and arithmetic, its lines Broken 1 and Lost 1 on its batch at
-//           Rp 10.000, the confirm naming Rp 20.000 — and nothing posted while the confirm is open (the count active,
-//           ready 5, no ledger entry);
+//     then: preview shows what posts and what the warehouse owes, before confirming — *Warehouse owes* Rp 20.000, the
+//           product's figures Book 5 · Count 3 · −2 and its rows Broken 1 and Lost 1 on its batch at Rp 10.000, the
+//           confirm naming Rp 20.000 — and nothing posted while the confirm is open (the count active, ready 5, no ledger
+//           entry);
 //     then: ready stock of product X decreases by 2 — 5 → 3 (ProductStockSummary, the product page's On hand);
 //     then: broken 1 and lost 1 recorded at their batch price — the batch: broken 1, lost 1, ready 3, unit cost
 //           Rp 10.000, its broken and lost cards Rp 10.000 each (BatchDetail and the batch page);
@@ -41,30 +43,31 @@ import { asRoot, call, login, root, signInAs, today } from "../shared/metric_gro
 //     then: recorded in lost stock analytic metric — Analytic › Lost stock by product: lost 1, Rp 10.000 (the broken
 //           unit is not a loss in custody's count).
 //   21 (product X · rack A 1 under · rack B 1 over) — 3 on A, 2 on B; counted A 2, B 3.
-//     then: recorded as a move between racks, no debt changes — *Move* 1 unit, *Move: 1 unit between racks, no money*,
-//           no posting line, owed Rp 0; the answer's one transaction is a MOVE; the pair unchanged;
+//     then: recorded as a move between racks, no debt changes — *Moved rack* 1 unit, the product 5 · 5 · 0 and its one
+//           row *Moved rack* 1 with no batch and no money, owed Rp 0; the answer's one transaction is a MOVE; the pair
+//           unchanged;
 //     then: ready stock of product X unchanged — 5;
 //     then: rack A and rack B corrected — rack A 2, rack B 3 (RackStock and the product's Placement tab).
 //   22 (product X 1 over · an old lost of product X not found yet · the warehouse owes the selling team) — 5 received,
 //      1 adjusted LOST (StockAdjust: the batch's lost 1, the warehouse owes Rp 10.000), counted 5 of the book's 4.
 //     then: the surplus claims the old loss, back into its batch at its price — *Claimed back* on that batch,
-//           *claims loss #<the problem>*, 1 × Rp 10.000, *Found — claimed back* Rp 10.000; after, the batch's lost 0 and
+//           *from loss #<the problem>*, 1 × Rp 10.000, *Claimed back* Rp 10.000; after, the batch's lost 0 and
 //           ready 5, still one batch;
 //     then: the warehouse's debt to the selling team decreases — the pair −10.000 → 0, a *Goods found again* reversal
 //           +Rp 10.000 on the count's found transaction.
 //   23 (product X 1 over · no old loss · product X's newest batch here at Rp 10.000) — 2 at Rp 8.000, then 3 at
 //      Rp 10.000; counted 6.
-//     then: a new batch at Rp 10.000 — *New batch* 1 × Rp 10.000 on the preview; after, a third batch: arrived 1, unit
-//           cost Rp 10.000 (BatchDetail and its page);
+//     then: a new batch at Rp 10.000 — *New stock* · *New batch* 1 × Rp 10.000 on the preview; after, a third batch:
+//           arrived 1, unit cost Rp 10.000 (BatchDetail and its page);
 //     then: ready stock of product X increases by 1 — 5 → 6;
 //     then: no debt between the warehouse and the selling team changes — the pair's balance and entries unchanged.
 //   24 (a row not counted yet) — X on rack A (counted) and rack B (not).
 //     then: finalize shown disabled, says how many rows are left — the watch page: 1 / 2 counted, Finalize disabled,
-//           *Finalize opens once every row is counted — 1 to go.*; the finalize page by its address: *1 rows are not
+//           *Cannot finalize yet: 1 row is not counted.*; the finalize page by its address: *1 rows are not
 //           counted yet.*, its Finalize disabled; OpnameSessionFinalize under the role's token refused, the count active.
 //   25 (this owner or admin counted a row in this count) — the role counted rack A's one row itself.
-//     then: cannot finalize, says another owner or admin finalizes — *You counted rows in this count — another Owner or
-//           Admin finalizes it.*, Finalize disabled; refused under the role's token, the count active.
+//     then: cannot finalize, says another owner or admin finalizes — *You counted in this count, so another Owner or
+//           Admin has to finalize it.*, Finalize disabled; refused under the role's token, the count active.
 //   35 (found report of 2 product X on rack A waiting · the count found product X on rack A 2 over) — the counter
 //      reported 2 found on rack A before the count (FoundRequestCreate, waiting); counted 7 of the book's 5.
 //     then: found report closed, settled by the count — the request SETTLED_BY_COUNT by this count, decided by the
@@ -429,13 +432,19 @@ async function openFinalize(page: Page, b: Ground): Promise<Record<string, any>>
   return json;
 }
 
-// Finalize on the page: the confirm opens, naming what the warehouse owes. Returns the open dialog.
+// Finalize on the page: the confirm opens, naming the count, its move to Finished and what the warehouse owes. Returns the
+// open dialog.
 async function askToFinalize(page: Page, b: Ground, owed: string): Promise<Locator> {
   await expect(page.getByTestId("opname-finalize-submit")).toBeEnabled();
   await page.getByTestId("opname-finalize-submit").click();
-  const dialog = page.getByRole("alertdialog", { name: `Finalize Count #${b.session}?` });
+  // an-act-names-its-record-and-its-status-move: the title is the act, the count's number is on its identity card, and
+  // the status move is said — Active → Finished
+  const dialog = page.getByRole("alertdialog", { name: "Finalize Count", exact: true });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(`This posts every line above and releases the racks. The warehouse owes ${owed}. It cannot be undone.`);
+  await expect(dialog.getByTestId("opname-finalize-identity-title")).toHaveText(`Count #${b.session}`);
+  await expect(dialog.getByTestId("opname-finalize-status-from")).toHaveText("Active");
+  await expect(dialog.getByTestId("opname-finalize-status-to")).toHaveText("Finished");
+  await expect(dialog).toContainText(`The stock follows the count and the warehouse owes the teams ${owed}. It cannot be undone.`);
 
   return dialog;
 }
@@ -457,13 +466,37 @@ async function confirm(page: Page, b: Ground, dialog: Locator): Promise<Finalize
   return json;
 }
 
-// The preview product's posting lines on the page, each its cells: Posts · Batch · Units · Price · Amount.
+// The preview product's rows in the one table (finalize-is-one-table-a-row-per-kind), each its cells from the kind on:
+// Kind · Batch · Units · Price · Amount. A cell's lines read joined by " · " (*#31 · from loss #8*); where the table is
+// too narrow for a Batch column, the batch reads under the kind (*Batch #31 · from loss #8*) and is taken from there.
 async function lineCells(page: Page, b: Ground): Promise<string[][]> {
-  const rows = page.getByTestId(`opname-finalize-lines-${b.product.id}`).locator("tbody tr");
-  const out: string[][] = [];
-  for (let i = 0; i < (await rows.count()); i++) out.push((await rows.nth(i).locator("td").allInnerTexts()).map((s) => s.trim()));
+  return page.getByTestId("opname-finalize-table").evaluate((t, id) => {
+    const lines = (el: Element | undefined) =>
+      ((el as HTMLElement | undefined)?.innerText ?? "")
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const batchColumn = Array.from(t.querySelectorAll("thead th")).some((th) => th.textContent?.trim() === "Batch");
 
-  return out;
+    return Array.from(t.querySelectorAll(`[data-testid="opname-finalize-product-${id}"] tr`)).map((tr) => {
+      const cells = Array.from(tr.querySelectorAll("td"));
+      const at = cells.findIndex((td) => td.getAttribute("data-testid") === `opname-finalize-kind-${id}`);
+      const [kind, ...under] = lines(cells[at]);
+      const rest = cells.slice(at + 1);
+      const batch = batchColumn ? lines(rest.shift()) : under.map((s) => s.replace(/^Batch /, ""));
+
+      return [kind ?? "", batch.join(" · ") || "—", ...rest.map((td) => lines(td).join(" "))];
+    });
+  }, b.product.id);
+}
+
+// The preview product's figures, standing once beside its rows (finalize-is-one-table-a-row-per-kind), summed over its
+// racks: Book · Count · Difference.
+async function expectFigures(page: Page, b: Ground, book: string, count: string, difference: string) {
+  const first = page.getByTestId(`opname-finalize-product-${b.product.id}`).locator("tr").first().locator("td");
+  await expect(first.nth(2)).toHaveText(book);
+  await expect(first.nth(3)).toHaveText(count);
+  await expect(page.getByTestId(`opname-finalize-difference-${b.product.id}`)).toHaveText(difference);
 }
 
 const RP = (n: number) => new RegExp(`^Rp\\s?${n.toLocaleString("id-ID").replace(/\./g, "\\.")}$`);
@@ -562,9 +595,11 @@ test.describe(`${GIVEN} (${CASE[19]})`, () => {
       await test.step("then: says it only releases the racks, no stock or debt changes", async () => {
         expect(preview.products ?? []).toEqual([]);
         expect(num(preview.owedAmount)).toBe(0);
-        await expect(page.getByTestId("opname-finalize-nothing")).toHaveText(
-          "Every product matches its book — finalizing only releases the racks.",
-        );
+        // finalize-is-one-table-a-row-per-kind: where every product matches, an empty hint says so, and that finalizing
+        // only releases the racks — its title and the line under it
+        const nothing = page.getByTestId("opname-finalize-nothing");
+        await expect(nothing.getByRole("heading")).toHaveText("Every product matches the system");
+        await expect(nothing.locator("p")).toHaveText("Finalizing only releases the racks — no stock changes.");
         await expect(page.getByTestId("opname-finalize-owed")).toContainText("Rp 0");
         await expect(page.getByTestId(`opname-finalize-product-${b.product.id}`)).toHaveCount(0);
         const dialog = await askToFinalize(page, b, "Rp 0");
@@ -582,16 +617,22 @@ test.describe(`${GIVEN} (${CASE[19]})`, () => {
       await test.step("then: count finalized, status finished", async () => {
         expect(done.session?.status).toBe("OPNAME_SESSION_STATUS_FINISH");
         await expect(page.getByText(`Count #${b.session} finalized`)).toBeVisible();
-        await expect(page.getByTestId("opname-session-status-2")).toHaveText("Finished");
-        await expect(page.getByTestId("opname-detail-started")).toContainText(`finalized by ${b.userName}`);
+        // the-title-row-is-the-sticky-bar: the title row and its badge are drawn twice, the bar's copy hidden until the
+        // title scrolls behind it — the badge read is the one shown
+        await expect(page.getByTestId("opname-detail-page").getByTestId("opname-session-status-2").filter({ visible: true })).toHaveText(
+          "Finished",
+        );
+        // a-counts-page-watches-and-sends-back: the short line under the title names who planned it — who finalized it is
+        // a line of its own beside it
+        await expect(page.getByTestId("opname-detail-finalized")).toContainText(`Finalized by ${b.userName}`);
         await expect(page.getByTestId("opname-detail-finalize")).toHaveCount(0);
         const s = await sessionOf(b);
         expect(s.status).toBe("OPNAME_SESSION_STATUS_FINISH");
         expect(String(s.finalizedById)).toBe(b.userId);
         await page.goto(`/inventories/opname/sessions/${b.session}/finalize`);
-        await expect(page.getByTestId("opname-finalize-finished")).toHaveText(
-          "This count is finalized — its problem, found and move transactions are posted.",
-        );
+        // finalize-is-one-table-a-row-per-kind: the page no longer names the ledger transactions — it says the count is
+        // finalized, and nothing is left to confirm
+        await expect(page.getByTestId("opname-finalize-finished")).toHaveText("This count is finalized");
         await expect(page.getByTestId("opname-finalize-submit")).toHaveCount(0);
       });
 
@@ -629,8 +670,11 @@ test.describe(`${GIVEN} (${CASE[20]})`, () => {
           ["OPNAME_POST_TYPE_LOST", batch, 1, 10000, 10000],
         ]);
         await expect(page.getByTestId("opname-finalize-owed")).toContainText("Rp 20.000");
-        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveText("Problem");
-        await expect(page.getByTestId(`opname-finalize-arithmetic-${b.product.id}`)).toContainText("Book 5 · sellable 3 · broken 1 · the rest");
+        // finalize-is-one-table-a-row-per-kind: no *Problem* transaction badge and no arithmetic sentence any more — the
+        // product's figures stand once (Book 5 · Count 3 · Difference −2) beside a row per kind: Broken 1, Lost 1
+        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveCount(0);
+        await expect(page.getByTestId(`opname-finalize-arithmetic-${b.product.id}`)).toHaveCount(0);
+        await expectFigures(page, b, "5", "3", "−2");
         const cells = await lineCells(page, b);
         expect(cells.map((c) => c[0])).toEqual(["Broken", "Lost"]);
         for (const c of cells) {
@@ -734,10 +778,14 @@ test.describe(`${GIVEN} (${CASE[21]})`, () => {
         expect(num(preview.owedAmount)).toBe(0);
         await expect(page.getByTestId("opname-finalize-moved")).toContainText("1 unit");
         await expect(page.getByTestId("opname-finalize-owed")).toContainText("Rp 0");
-        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveText("Move");
-        await expect(page.getByTestId(`opname-finalize-move-${b.product.id}`)).toHaveText("Move: 1 unit between racks, no money");
-        await expect(page.getByTestId(`opname-finalize-arithmetic-${b.product.id}`)).toContainText("2 racks corrected");
-        await expect(page.getByTestId(`opname-finalize-lines-${b.product.id}`)).toHaveCount(0);
+        // finalize-is-one-table-a-row-per-kind: no *Move* transaction badge, no move sentence and no arithmetic (*2 racks
+        // corrected*) any more — the product nets to nothing over its racks (Book 5 · Count 5 · Difference 0), and its one
+        // row is the move: 1 unit, no batch, no price, no amount — no posting line
+        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveCount(0);
+        await expect(page.getByTestId(`opname-finalize-move-${b.product.id}`)).toHaveCount(0);
+        await expect(page.getByTestId(`opname-finalize-arithmetic-${b.product.id}`)).toHaveCount(0);
+        await expectFigures(page, b, "5", "5", "0");
+        expect(await lineCells(page, b)).toEqual([["Moved rack", "—", "1", "—", "—"]]);
 
         done = await confirm(page, b, await askToFinalize(page, b, "Rp 0"));
         expect((done.transactions ?? []).map((t) => t.type)).toEqual(["OPNAME_TRANSACTION_TYPE_MOVE"]);
@@ -789,11 +837,13 @@ test.describe(`${GIVEN} (${CASE[22]})`, () => {
         expect(problemId).not.toBe("");
         expect(num(preview.claimedAmount)).toBe(10000);
         await expect(page.getByTestId("opname-finalize-claimed")).toContainText("Rp 10.000");
-        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveText("Found");
+        // finalize-is-one-table-a-row-per-kind: no *Found* transaction badge — the row's kind says it is claimed back, and
+        // its batch names the loss it is from (*from loss #*, was *claims loss #*)
+        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveCount(0);
         const cells = await lineCells(page, b);
         expect(cells).toHaveLength(1);
         expect(cells[0]![0]).toBe("Claimed back");
-        expect(cells[0]![1]).toBe(`#${batch} · claims loss #${problemId}`);
+        expect(cells[0]![1]).toBe(`#${batch} · from loss #${problemId}`);
         expect(cells[0]![2]).toBe("1");
         expect(cells[0]![3]).toMatch(RP(10000));
 
@@ -849,10 +899,12 @@ test.describe(`${GIVEN} (${CASE[23]})`, () => {
         ]);
         expect(num(preview.mintedAmount)).toBe(10000);
         await expect(page.getByTestId("opname-finalize-minted")).toContainText("Rp 10.000");
-        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveText("Found");
+        // finalize-is-one-table-a-row-per-kind: no *Found* transaction badge — the row's kind reads *New stock* (was *New
+        // batch*), its batch *New batch*
+        await expect(page.getByTestId(`opname-finalize-tx-${b.product.id}`)).toHaveCount(0);
         const cells = await lineCells(page, b);
         expect(cells).toHaveLength(1);
-        expect(cells[0]!.slice(0, 3)).toEqual(["New batch", "New batch", "1"]);
+        expect(cells[0]!.slice(0, 3)).toEqual(["New stock", "New batch", "1"]);
         expect(cells[0]![3]).toMatch(RP(10000));
 
         done = await confirm(page, b, await askToFinalize(page, b, "Rp 0"));
@@ -894,7 +946,8 @@ test.describe(`${GIVEN} (${CASE[24]})`, () => {
         await expect(page.getByTestId("opname-detail-page")).toBeVisible();
         await expect(page.getByTestId("opname-summary-counted")).toContainText("1 / 2");
         await expect(page.getByTestId("opname-detail-finalize")).toBeDisabled();
-        await expect(page.getByTestId("opname-detail-finalize-wait")).toHaveText("Finalize opens once every row is counted — 1 to go.");
+        // a-counts-page-watches-and-sends-back: why Finalisasi waits stands under the summary, in its own words
+        await expect(page.getByTestId("opname-detail-finalize-wait")).toHaveText("Cannot finalize yet: 1 row is not counted.");
 
         // the finalize page by its address
         const preview = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameFinalizePreview"));
@@ -922,8 +975,9 @@ test.describe(`${GIVEN} (${CASE[25]})`, () => {
         // every row is counted, so the watch page opens the finalize page — which refuses this person
         const preview = await openFinalize(page, b);
         expect(preview.block).toBe("OPNAME_FINALIZE_BLOCK_OWN_COUNT");
+        // nobody-finalizes-their-own-count, reworded with the reworked Finalisasi (no heading names the words)
         await expect(page.getByTestId("opname-finalize-block-3")).toHaveText(
-          "You counted rows in this count — another Owner or Admin finalizes it.",
+          "You counted in this count, so another Owner or Admin has to finalize it.",
         );
         await expect(page.getByTestId("opname-finalize-submit")).toBeDisabled();
 
