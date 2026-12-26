@@ -36,7 +36,7 @@ import { useReportFound } from "./foundRequests";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 
 export const description =
-  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered; opened from a rack's page (`fixedRack`), that rack already chosen and the only one offered, a Recount's figure opening at its units there. It opens on Recount unless told a reason (`initialReason` — the batch list's ⋯ opens it on the reason picked). The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
+  "Corrects one product on one rack. It leads with what it adjusts — the product and how many units it has here, and, opened from a batch's page (`fixedBatch`), that batch and its units left, its racks the only ones offered; opened from a rack's page (`fixedRack`), that rack already chosen and the only one offered, a Recount's figure opening at its units there. It opens on Recount unless told a reason (`initialReason` — the batch list's ⋯ opens it on the reason picked). The reason drives what it asks: a Recount takes the counted figure for the rack, Damaged and Lost take a quantity, starting at one unit — of the page's batch, or of one picked from the product's batches. The preview shows the stock before, the calculation, and the difference with a Berkurang / Bertambah badge. Found names no batch (an-adjust-found-waits-for-the-owner-or-admin): it reports the units through FoundRequestCreate to the warehouse Owner or Admin and says plainly that nothing changes until one of them — never the reporter — approves.";
 
 // The reason drives the model (#211): a RECOUNT reconciles the whole shelf to a counted figure, DAMAGED/LOST take a
 // specific batch's units, and a FOUND is a request that waits for approval.
@@ -179,12 +179,11 @@ export function AdjustStockDialog({
   const [picked, setPicked] = useState("");
   // The page's batch when it gave one, read on each render — the page can change batch under a dialog that stays mounted.
   const batch = fixedBatch ? fixedBatch.id.toString() : picked;
-  // One figure, read per reason: the counted on-hand for a recount, the magnitude for the others. Opened on a rack, a
-  // recount starts at what the rack holds — the preview then reads *Tetap*, nothing changed until a figure is typed.
-  // A found opens at one unit, as picking it does (below).
-  const [amount, setAmount] = useState(
-    initialReason === "found" ? "1" : (fixedRack?.onHand ?? currentOnHand ?? 0n).toString(),
-  );
+  // One figure, read per reason. A recount's is what is counted, so it opens at what is there — on a rack, that rack's
+  // units: the preview reads *Tetap*, nothing changed until a figure is typed. Every other reason's is how many units it
+  // takes or adds, so it opens at one, never at the whole stock (a-reason-starts-at-one-unit).
+  const startOf = (reason: Reason) => (reason === "recount" ? (fixedRack?.onHand ?? currentOnHand ?? 0n).toString() : "1");
+  const [amount, setAmount] = useState(() => startOf(initialReason));
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
@@ -446,9 +445,9 @@ export function AdjustStockDialog({
               value={reasonType}
               onChange={(next) => {
                 setReasonType(next);
-                // A found report starts at one unit, not at the rack's whole on-hand — the figure the field
-                // opens with is a recount's.
-                if (next === "found") setAmount("1");
+                // The figure changes its meaning only between a count and a number of units — from Damaged to Lost,
+                // what was typed stays.
+                if ((next === "recount") !== (reasonType === "recount")) setAmount(startOf(next));
               }}
               options={REASONS.map((r) => ({
                 value: r.value,

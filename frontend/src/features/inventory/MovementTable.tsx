@@ -1,5 +1,6 @@
 import type { ElementType, ReactNode } from "react";
-import { Badge, Box, HStack, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, HStack, Icon, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -9,8 +10,10 @@ import { useIsMobile } from "../../layouts/shell";
 import type { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { formatRfc3339DateTimeShort, formatRfc3339DateTimeShortHover } from "../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
+import { PRESSABLE } from "../../lib/motion";
 import { kindLabel, kindPalette, transactionLabel } from "./movementKind";
 import { RackPill } from "./RackPill";
+import { type MovementRecord, MovementRecordLink, recordPath, useOpensRecord } from "./RecordLink";
 
 // THE stock ledger. One movement reads identically wherever it is shown — a warehouse product's
 // history, a shelf's history, a batch's history — because it is one component, not three copies.
@@ -80,6 +83,11 @@ export interface MovementRow {
   priceChange?: PriceChange;
   /** A received-count correction (see CountCorrection). Absent on every other row. */
   countCorrection?: CountCorrection;
+  /**
+   * The restock, order or transfer it came from. A table's row names it over what happened, a phone's block on the line of
+   * the kind; the name opens it — the order's page being the selling team's with `wording="transaction"`.
+   */
+  record?: MovementRecord;
   /** RFC3339. The owner's ledger carries a unix instant and converts on the way in. */
   createdAt: string;
   kind: MovementKind;
@@ -151,6 +159,8 @@ export interface MovementTableProps {
    * a-movement-kind-is-a-badge). Without it the kind is its plain word, as every other ledger has it.
    */
   kindBadge?: boolean;
+  /** Beside the *Kegiatan* heading of the table — the mark of what that column cannot show yet (features/pending). */
+  kindMark?: ReactNode;
   /**
    * OPT-IN, with the `place` column: the rack's NAME under its code — one rack read twice (owner, on a batch's Riwayat:
    * *"tempatnya pakai nama"*, a-placement-names-its-rack). Empty for a rack with none, and the code stands alone.
@@ -177,6 +187,23 @@ export interface MovementTableProps {
    *   (Diterima) 22 Nov 13:01          Siap setelah 7
    */
   placeFirst?: boolean;
+  /**
+   * OPT-IN, a phone's block with the `product` column: the PRODUCT leads in bold, and what happened, when and by whom are
+   * under it — for a ledger of one place, where the product is what tells two movements apart (a rack's Riwayat).
+   *
+   *   Kopi Arabika 250g                          +12
+   *   (Diterima) 1 Okt 16:00 · Ani    Sisa di rak 12
+   */
+  productFirst?: boolean;
+  /**
+   * OPT-IN, on a phone: each movement a CARD of its own, as the goods beside it on the page, instead of lines in one card —
+   * so the page draws no card round the list. With `productFirst`:
+   *
+   *   Kopi Arabika 250g                          +12
+   *   (Diterima) Restok #503
+   *   1 Okt 16:00  👤 Ani             Sisa di rak 12
+   */
+  phoneCards?: boolean;
 }
 
 export function MovementTable({
@@ -193,10 +220,13 @@ export function MovementTable({
   productLabel,
   wording = "warehouse",
   kindBadge = false,
+  kindMark,
   rackName,
   rackPill = false,
   endsBare = false,
   placeFirst = false,
+  productFirst = false,
+  phoneCards = false,
 }: MovementTableProps) {
   const { t } = useTranslation();
   const kindWord = (kind: MovementKind) => (wording === "transaction" ? transactionLabel(t, kind) : kindLabel(t, kind));
@@ -227,6 +257,13 @@ export function MovementTable({
       kindOf(m)
     );
   const isMobile = useIsMobile();
+  const opensRecord = useOpensRecord();
+  const selling = wording === "transaction";
+  // The kind on a line of its own in a phone's block: in a card, and in a list where a movement names its record beside it —
+  // every block then, so the days stand in one place down the list.
+  const kindLine = phoneCards || movements.some((m) => m.record);
+  const recordOf = (m: MovementRow) =>
+    m.record ? <MovementRecordLink record={m.record} selling={selling} testId={`${testId}-row-${m.id}-record`} /> : null;
   // A reworked screen's ledger — the hint and the phone's lines come together (see `emptyIcon`).
   const reworked = emptyIcon !== undefined;
 
@@ -344,23 +381,31 @@ export function MovementTable({
     //   Diterima · Gudang Pusat · #7003                     +24
     //   7 Okt 2026, 07.00                 Sisa di gudang itu 76
     return (
-      <Stack gap="0" data-testid={`${testId}-table`}>
+      <Stack gap={phoneCards ? "3" : "0"} data-testid={`${testId}-table`}>
         {movements.map((m) => {
           // THE PLACE LEADS (placeFirst) — only a movement that touched a rack; a price correction touched none, so its
           // block reads as before, the kind first.
           const leadsWithPlace = placeFirst && columns.includes("place") && m.rackId !== undefined && !m.priceChange;
+          const leadsWithProduct = productFirst && columns.includes("product");
           const rackCode = m.rackId === undefined ? "" : rackLabel ? rackLabel(m.rackId) : `#${m.rackId}`;
           const rackNamed = m.rackId === undefined ? "" : (rackName?.(m.rackId) ?? "");
 
           return (
             <Stack
               key={m.id.toString()}
-              gap="0.5"
-              py="2"
-              borderBottomWidth="1px"
-              borderColor="border.muted"
-              // The last block's line too, with no pager under it (endsBare).
-              _last={endsBare ? { borderBottomWidth: "0" } : undefined}
+              {...(phoneCards
+                ? { gap: "2", p: "4", borderWidth: "1px", borderRadius: "md", minW: "0" }
+                : {
+                    gap: "0.5",
+                    py: "2",
+                    borderBottomWidth: "1px",
+                    borderColor: "border.muted",
+                    // The last block's line too, with no pager under it (endsBare).
+                    _last: endsBare ? { borderBottomWidth: "0" } : undefined,
+                  })}
+              // The whole block opens the movement's record: a name's line is less than a thumb.
+              {...(m.record ? PRESSABLE : {})}
+              onClick={m.record ? opensRecord(recordPath(m.record, selling)) : undefined}
               data-testid={`${testId}-row-${m.id}`}
             >
               <HStack justify="space-between" gap="2" fontSize="sm">
@@ -395,6 +440,10 @@ export function MovementTable({
                         </Text>
                       ))}
                   </Text>
+                ) : leadsWithProduct ? (
+                  <Text truncate minW="0" fontWeight="bold" data-testid={`${testId}-row-${m.id}-product`}>
+                    {cell("product", m, true)}
+                  </Text>
                 ) : (
                   <Text truncate minW="0">
                     {kindShown(m, true)}
@@ -407,6 +456,7 @@ export function MovementTable({
                           {cell(c, m, true)}
                         </Text>
                       ))}
+                    {m.record && <Span ms="2">{recordOf(m)}</Span>}
                   </Text>
                 )}
                 {/* A price correction moved no unit: its change is the stock value's, signed and coloured. */}
@@ -415,11 +465,23 @@ export function MovementTable({
                     {formatSignedRupiah(m.priceChange.valueDelta)}
                   </Text>
                 ) : (
-                  <Text fontWeight="bold" color={deltaColor(m)} flexShrink={0}>
+                  <Text
+                    fontWeight={phoneCards ? "black" : "bold"}
+                    fontSize={phoneCards ? "lg" : undefined}
+                    lineHeight={phoneCards ? "1.2" : undefined}
+                    color={deltaColor(m)}
+                    flexShrink={0}
+                  >
                     {deltaText(m)}
                   </Text>
                 )}
               </HStack>
+              {kindLine && (leadsWithPlace || leadsWithProduct) && (
+                <HStack gap="2" fontSize="xs">
+                  {kindShown(m, false)}
+                  {recordOf(m)}
+                </HStack>
+              )}
               {m.priceChange && (
                 <Stack gap="0.5">
                   {priceLine(m.priceChange, `${testId}-row-${m.id}`)}
@@ -437,9 +499,40 @@ export function MovementTable({
                 {leadsWithPlace ? (
                   // The kind and the day, under the place.
                   <HStack gap="2" minW="0">
-                    <Box flexShrink={0}>{kindShown(m, false)}</Box>
+                    {!kindLine && <Box flexShrink={0}>{kindShown(m, false)}</Box>}
                     <Text truncate minW="0" title={formatRfc3339DateTimeShortHover(m.createdAt)}>
                       {formatRfc3339DateTimeShort(m.createdAt)}
+                    </Text>
+                  </HStack>
+                ) : leadsWithProduct && phoneCards ? (
+                  // The day and who did it, the person by the icon every phone card has for one.
+                  <HStack gap="2.5" minW="0">
+                    <Text flexShrink={0} title={formatRfc3339DateTimeShortHover(m.createdAt)}>
+                      {formatRfc3339DateTimeShort(m.createdAt)}
+                    </Text>
+                    {columns.includes("by") && m.actorUserId > 0n && (
+                      <HStack gap="1" minW="0">
+                        <Icon as={UserRound} boxSize="3.5" flexShrink={0} />
+                        <Text truncate minW="0">
+                          {cell("by", m, true)}
+                        </Text>
+                      </HStack>
+                    )}
+                  </HStack>
+                ) : leadsWithProduct ? (
+                  // The kind, the day and the other columns, under the product.
+                  <HStack gap="2" minW="0">
+                    {!kindLine && <Box flexShrink={0}>{kindShown(m, false)}</Box>}
+                    <Text truncate minW="0" title={formatRfc3339DateTimeShortHover(m.createdAt)}>
+                      {formatRfc3339DateTimeShort(m.createdAt)}
+                      {columns
+                        .filter((c) => c !== "product")
+                        .map((c) => (
+                          <Text as="span" key={c}>
+                            {" · "}
+                            {cell(c, m, true)}
+                          </Text>
+                        ))}
                     </Text>
                   </HStack>
                 ) : (
@@ -465,7 +558,10 @@ export function MovementTable({
           <Table.Row>
             <Table.ColumnHeader>{t("inventory.movement.when")}</Table.ColumnHeader>
             <Table.ColumnHeader>
-              {wording === "transaction" ? t("inventory.movement.transaction") : t("inventory.movement.what")}
+              <HStack gap="1.5">
+                {selling ? t("inventory.movement.transaction") : t("inventory.movement.what")}
+                {kindMark}
+              </HStack>
             </Table.ColumnHeader>
             {columns.map((c) => (
               <Table.ColumnHeader key={c}>{header[c]}</Table.ColumnHeader>
@@ -507,6 +603,12 @@ export function MovementTable({
                   <Stack gap="0" align="flex-start">
                     <Text as="span">{kindShown(m)}</Text>
                     {recipientLine(m)}
+                  </Stack>
+                ) : m.record ? (
+                  // The record's name over what happened, as a batch's Asal.
+                  <Stack gap="1" align="flex-start">
+                    {recordOf(m)}
+                    {kindShown(m)}
                   </Stack>
                 ) : (
                   kindShown(m)

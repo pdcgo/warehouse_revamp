@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Box, Button, HStack, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Heading, Stack, Table, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import { Hourglass, Layers, SearchX, Tag, Wallet, Warehouse } from "lucide-react";
+import { Layers, SearchX, Tag, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { BatchDateField, BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -21,16 +21,17 @@ import {
   BatchReadyCell,
   useBatchMoney,
 } from "../../features/inventory/BatchRowCells";
+import { BatchSummary } from "../../features/inventory/BatchSummary";
 import { BatchSourceCell } from "../../features/inventory/BatchSource";
 import { ExpirySelect } from "../../features/inventory/ExpirySelect";
 import { CorrectPriceDialog } from "../../features/inventory/CorrectPriceDialog";
 import { canCorrectPrice } from "../../features/inventory/priceChange";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
-import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HoldHint } from "../../components/chrome/HoldHint";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -199,6 +200,7 @@ export function SellingBatchesPage() {
       // price × count.
       return (
         <Stack gap="3" data-testid="selling-batches-table">
+          {correctable && <HoldHint testId="selling-batches-hold-hint" />}
           {batches.map((b) => (
             <BatchPhoneBlock
               key={b.id.toString()}
@@ -206,15 +208,7 @@ export function SellingBatchesPage() {
               list="selling-batches"
               place={{ icon: Warehouse, name: warehouseName(b.warehouseId), testId: `selling-batches-warehouse-${b.id}` }}
               showProduct
-              menu={
-                <RowMenuButton
-                  title={menuTitle(b)}
-                  items={menuItems(b)}
-                  label={t("batches.rowActions")}
-                  testId={`selling-batches-actions-${b.id}`}
-                  menuTestId={`selling-batches-row-menu-${b.id}`}
-                />
-              }
+              menu={{ title: menuTitle(b), items: menuItems(b) }}
               onOpen={() => open(b)}
             />
           ))}
@@ -315,43 +309,13 @@ export function SellingBatchesPage() {
       {/* THE FIGURES over the whole filtered set (a-list-summary-is-the-order-lists-card-strip) — how many batches, what
           their ready units are worth, and the warehouse list's third card, how many expire within 30 days: a 0 standing in,
           marked (owner: *"pasang, tapi 0 saja"*, pending: expiringCount). */}
-      <SummaryStrip testId="selling-batches-summary">
-        <SummaryCard
-          emphasis
-          large
-          small={isMobile}
-          icon={Layers}
-          // On a phone the lead card takes the first row whole, the other two share the one under it.
-          wide={isMobile}
-          label={t("batches.statBatches")}
-          value={<Span data-testid="selling-batches-stat-count">{loading ? "—" : total.toString()}</Span>}
-          note={t("batches.statBatchesNote")}
-          testId="selling-batches-stat-batches"
-        />
-        <SummaryCard
-          large
-          small={isMobile}
-          icon={Wallet}
-          label={t("batches.statReadyValue")}
-          value={
-            <Span data-testid="selling-batches-stat-value">
-              {loading ? "—" : formatRupiah(query.data?.readyValueTotal ?? 0)}
-            </Span>
-          }
-          note={t("batches.statReadyValueNote")}
-          testId="selling-batches-stat-ready-value"
-        />
-        <SummaryCard
-          large
-          small={isMobile}
-          icon={Hourglass}
-          label={t("batches.statExpiring")}
-          mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiringCount" />}
-          value={<Span data-testid="selling-batches-stat-expiring">{loading ? "—" : "0"}</Span>}
-          note={t("batches.statExpiringNote")}
-          testId="selling-batches-stat-expiring-card"
-        />
-      </SummaryStrip>
+      <BatchSummary
+        list="selling-batches"
+        count={loading ? "—" : total.toString()}
+        readyValue={loading ? "—" : formatRupiah(query.data?.readyValueTotal ?? 0)}
+        expiring={loading ? "—" : "0"}
+        expiringMark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiringCount" />}
+      />
 
       {/* THE SHARED FILTER STRIP, the warehouse list's — the search filling the strip, Reset at its end
           (a-list-search-fills-the-strip-and-reset-ends-it); on a phone the rest are a sheet. */}

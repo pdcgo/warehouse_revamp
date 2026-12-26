@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Span } from "@chakra-ui/react";
 
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
 import { directionCopy, directionOf, directionPalette } from "../../../features/liability/direction";
 import { formatRupiah } from "../../../lib/money";
 
@@ -51,8 +51,7 @@ export function PairSummary({
         }
         line={<Span data-testid="liability-detail-direction">{directionLine}</Span>}
         emphasis
-        // On a phone the lead card takes the whole row, never half of it alone (SummaryCard's `wide`).
-        wide={phone}
+        tall={tallWhenOdd(3 + limits.length, phone)}
         testId="liability-detail-position"
       />
       <SummaryCard

@@ -10,6 +10,8 @@ export interface UploadedProof {
   filename: string;
   /** What it was stored as — a picture is previewed, a PDF drawn as a document. */
   mimeType: string;
+  /** The picked file's size. */
+  sizeBytes: number;
 }
 
 // ⚠ FOUR CALLS, AND THE SHARE IS ONE OF THEM (a-payment-must-carry-proof).
@@ -50,7 +52,7 @@ export function useProofUpload(args: { teamId: bigint; shareWithTeamId: bigint }
           withTeamId: shareWithTeamId,
         });
 
-        return { id: document.id, filename: document.filename, mimeType: document.mimeType };
+        return { id: document.id, filename: document.filename, mimeType: document.mimeType, sizeBytes: file.size };
       } catch (err) {
         setError(rpcError(err));
 

@@ -21,7 +21,7 @@ import { cardValue, lastRead, listReads, loaded, onAPhone, openRincian } from ".
 //   | story                                  | the rule it pins                                                         |
 //   | -------------------------------------- | ------------------------------------------------------------------------ |
 //   | TheFilterSheet                         | the period, Jenis, Dibayar dari, Toko in the sheet; Reset at its foot     |
-//   | TheStripOnAPhone                       | opened, Total across the row, the rest two to a row; nothing runs off     |
+//   | TheStripOnAPhone                       | opened, its cards two by two, Total beside Spending; nothing runs off     |
 //   | TheStatisticsAreShutOnEntering         | 📊 shut, no strip; every read so far asked with skipTotals                 |
 //   | OpenedTheStatisticsAreRead             | 📊 opened: ONE more read, with totals; the strip's shape, then its figures |
 //   | AFilterWhileOpenRereadsWithTotals      | a search while open: the read carries the words AND asks for the totals    |
@@ -86,7 +86,7 @@ export const TheFilterSheet: Story = {
   },
 };
 
-// THE STRIP ON A PHONE, opened — the order list's phone strip: Total across the whole row, the rest two to a row.
+// THE STRIP ON A PHONE, opened — an even number of cards, two by two (an-odd-strip-stands-its-lead-tall).
 export const TheStripOnAPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -94,7 +94,8 @@ export const TheStripOnAPhone: Story = {
 
     const total = canvas.getByTestId("expenses-card-total").getBoundingClientRect();
     const spending = canvas.getByTestId("expenses-card-spending").getBoundingClientRect();
-    await expect(total.width).toBeGreaterThan(spending.width * 1.8);
+    await expect(Math.abs(total.width - spending.width)).toBeLessThan(2);
+    await expect(Math.abs(total.top - spending.top)).toBeLessThan(2);
     await fitsTheScreen(canvasElement);
   },
 };

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { withHistoryRecords } from "../../../.storybook/historyRecords";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { escapeFrom } from "../../components/chrome/layerStory";
 import { marksIn } from "../../components/chrome/searchMarkStory";
@@ -34,7 +35,7 @@ type Story = StoryObj<typeof meta>;
  * (the-browser-tab-names-the-page-and-its-record).
  */
 export const Default: Story = {
-  decorators: [inTabTitleFrame],
+  decorators: [withHistoryRecords(), inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -107,6 +108,7 @@ export const Default: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
+  decorators: [withHistoryRecords()],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -127,9 +129,12 @@ export const Mobile: Story = {
     await expect(getComputedStyle(foot.getByTestId("batch-detail-adjust")).borderTopWidth).toBe("1px");
     await expect(canvas.getByTestId("batch-detail-product-card")).toBeVisible();
     await expect(canvas.getByTestId("batch-detail-lifecycle")).toBeVisible();
-    // Penempatan's last count is one word over its badge on a phone, and its pills keep their names.
-    await waitFor(() => expect(canvas.getByTestId("batch-detail-opname-header")).toHaveTextContent(/^Opname$/));
+    // Siap tall at the left, two of the other four beside it (an-odd-strip-stands-its-lead-tall).
+    const at = (id: string) => canvas.getByTestId(`batch-detail-${id}`).getBoundingClientRect();
+    await expect(at("ready-card").height).toBeGreaterThan(at("broken-card").height * 1.8);
+    // Penempatan's last count is a line of its own under the rack (a-placement-is-a-line-of-a-list), the pills keep their names.
     await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah"));
+    await expect(at("shelf-opname-41").top).toBeGreaterThanOrEqual(at("shelf-rack-41").bottom);
     await expect(canvas.queryByTestId("batch-history-panel")).toBeNull();
     await expect(canvas.queryByTestId("batch-info-panel")).toBeNull();
 
@@ -152,6 +157,7 @@ export const Mobile: Story = {
 export const MobileHistory: Story = {
   name: "Mobile · History",
   globals: { viewport: { value: "mobile1" } },
+  decorators: [withHistoryRecords()],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(canvas.getByTestId("batch-detail-tab-history"));

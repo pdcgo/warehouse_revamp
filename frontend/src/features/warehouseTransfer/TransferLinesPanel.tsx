@@ -17,7 +17,7 @@ import { ImagePreview, type PreviewTarget } from "../../components/feedback/Imag
 import { ProductListItem } from "../../components/products/ProductListItem";
 import { CountPill, ProblemNoteCard } from "../inventory/LineOutcome";
 import { RackPill } from "../inventory/RackPill";
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
 import { useProductsByIds } from "../products/queries";
 import { useRacks } from "../racks/queries";
 import { type LineCorrectionView, lineCorrection } from "../receivedCount/corrections";
@@ -308,7 +308,7 @@ function BoxCards({
     <SummaryCard
       large
       small={small}
-      wide={small}
+      wide={small && counted}
       icon={Banknote}
       label={t("warehouseTransfer.detail.statValue")}
       value={formatRupiahNumber(transfer.total)}
@@ -326,7 +326,7 @@ function BoxCards({
           emphasis
           large
           small={small}
-          wide={small && showPicks}
+          tall={tallWhenOdd(2 + Number(showPicks) + Number(showPrices), small)}
           icon={Package}
           label={t("warehouseTransfer.detail.statProducts")}
           value={items.length.toString()}
@@ -367,7 +367,9 @@ function BoxCards({
         emphasis
         large
         small={small}
-        wide={small}
+        // Five cards, or six with the value: the sixth ends the strip as this one heads it.
+        tall={tallWhenOdd(showPrices ? 6 : 5, small)}
+        wide={small && showPrices}
         icon={Package}
         label={t("warehouseTransfer.detail.statProducts")}
         value={items.length.toString()}

@@ -16,7 +16,7 @@ import { ChevronRight, Clock, Plus, Undo2 } from "lucide-react";
 
 import { SettlementSourceBadge } from "../../../components/badges/SettlementSourceBadge";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
 import { AddEntryDialog, type EntryDraft } from "../../../features/settlement/AddEntryDialog";
 import { MarginBreakdown } from "./MarginBreakdown";
@@ -160,7 +160,7 @@ export function OrderLedgerPanel({
           totalBeli={totalBeli}
           buyerPaid={buyerPaid !== undefined && hasLiveCreateDeductions(settlement) ? buyerPaid : undefined}
           movedBy={movingEntries(settlement)}
-          leadWide={isMobile}
+          phone={isMobile}
           onBreakdown={() => setBreakdownOpen(true)}
         />
       )}
@@ -323,7 +323,7 @@ function SettlementSummary({
   totalBeli,
   buyerPaid,
   movedBy,
-  leadWide = false,
+  phone = false,
   onBreakdown,
 }: {
   estimate: number;
@@ -338,8 +338,8 @@ function SettlementSummary({
   buyerPaid?: number;
   /** How many entries moved the money after the sale — see `movingEntries`. */
   movedBy: number;
-  /** The lead card across the whole strip — a phone, where it would otherwise sit alone in half a row. */
-  leadWide?: boolean;
+  /** A phone stands the lead card, the true margin, at the left over two rows. */
+  phone?: boolean;
   /** Open how the true margin adds up — the "Rincian ›" at the end of its label. */
   onBreakdown?: () => void;
 }) {
@@ -441,7 +441,7 @@ function SettlementSummary({
           line={ofSale(received - beli)}
           note={t("orderSettlement.stat.marginNote")}
           emphasis
-          wide={leadWide}
+          tall={tallWhenOdd(5, phone)}
           testId="margin"
         />
       )}

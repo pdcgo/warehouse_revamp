@@ -11,6 +11,7 @@ import { AtEditMinyak, PRODUCT_FORM_META, loadedMinyak } from "./stories/kit";
 //   Fields   the fields — filled on an edit, their examples, the team's code in front, their limits, the lock and its minimum
 //   Save     what Save waits for, what it sends, what it refuses
 //   Gallery  the cover and four — dropped files, the cover, a picture from the web
+//   Crop     a picture that is not square is cut first, and the cover is cut again
 //   Back     where Back and Save return — the product, the filtered list, the list
 
 // "ProductForm" (owner: *"di story jadi form aja namanya"*): one page creates AND edits a product, so the sidebar names

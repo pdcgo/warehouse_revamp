@@ -1,8 +1,11 @@
 import { useMemo } from "react";
-import { Select, createListCollection } from "@chakra-ui/react";
+import type { ElementType } from "react";
+import { Icon, Select, Text, createListCollection } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useRacks } from "../../features/racks/queries";
 import type { Rack } from "../../gen/warehouse/inventory/v1/rack_pb";
+import { useIsMobile } from "../../layouts/shell";
+import { SelectSheet } from "./SelectSheet";
 
 /**
  * The value meaning "the not-yet-shelved pile" — stock that arrived before anyone put it away.
@@ -59,6 +62,12 @@ export interface RackSelectProps {
    * quantity and the buttons beside it.
    */
   size?: "sm" | "md";
+  /** ON A PHONE, A DRAWER with this title in place of the list (a-phones-pickers-are-drawers) — the field's own name. */
+  sheetTitle?: string;
+  /** AS A LIST'S FILTER: a small icon at the field's start (a-strip-filter-carries-its-icon). */
+  icon?: ElementType;
+  /** …and an × on a pick, back to `""` — every rack (every-filter-clears-from-its-own-x). A form's place is never cleared. */
+  clearable?: boolean;
 }
 
 // RackSelect is the shared place picker for a warehouse (#139) — the racks plus the unplaced pile.
@@ -80,7 +89,7 @@ export interface RackSelectProps {
 // it. Select models it directly: an empty value array IS "nothing selected", so the hack is gone
 // while the semantics are identical.
 export const description =
-  "Place picker for a warehouse (Chakra Select over RackList): the racks plus a selectable \"Unplaced\" pile (allowUnplaced={false} leaves it out — a restock accept; excludeRackId leaves one rack out — a move's source; onlyRackIds offers only those racks — a batch's own; takenRackIds shows racks a sibling picker already holds, disabled). Emits \"\" (unanswered) | \"unplaced\" | a rack id string; unanswered is the placeholder, never a pickable option.";
+  "Place picker for a warehouse (Chakra Select over RackList): the racks plus a selectable \"Unplaced\" pile (allowUnplaced={false} leaves it out — a restock accept; excludeRackId leaves one rack out — a move's source; onlyRackIds offers only those racks — a batch's own; takenRackIds shows racks a sibling picker already holds, disabled). Emits \"\" (unanswered) | \"unplaced\" | a rack id string; unanswered is the placeholder, never a pickable option. `sheetTitle`: on a phone the field opens a drawer with a search instead (SelectSheet). As a list's filter it takes an `icon` and `clearable`, an × back to \"\".";
 
 export function RackSelect({
   warehouseId,
@@ -95,8 +104,12 @@ export function RackSelect({
   testId = "rack-select",
   racks: given,
   size,
+  sheetTitle,
+  icon,
+  clearable = false,
 }: RackSelectProps) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const resolvedPlaceholder = placeholder ?? t("racks.select.placeholder");
 
   // Read through the cache rather than fetching in an effect — see useRacks for why that mattered.
@@ -129,6 +142,30 @@ export function RackSelect({
     });
   }, [racks, t, allowUnplaced, excludeRackId, takenKey, onlyKey, value]);
 
+  if (phone && sheetTitle !== undefined) {
+    return (
+      <SelectSheet<(typeof collection.items)[number]>
+        title={sheetTitle}
+        items={query.data === undefined && !error ? undefined : collection.items}
+        valueOf={(item) => item.value}
+        matches={(item, needle) => item.label.toLowerCase().includes(needle)}
+        disabledOf={(item) => item.disabled}
+        renderOption={(item) => <Text lineClamp={1}>{item.label}</Text>}
+        value={value === "" ? null : value}
+        onPick={(item) => onChange(item.value)}
+        onClear={clearable ? () => onChange("") : undefined}
+        icon={icon}
+        placeholder={error ? t("racks.select.unavailable") : resolvedPlaceholder}
+        searchPlaceholder={t("racks.select.search")}
+        emptyText={t("racks.select.none")}
+        noMatchText={t("racks.select.noMatch")}
+        disabled={disabled}
+        testId={testId}
+        optionTestId={(item) => `rack-select-option-${item.value}`}
+      />
+    );
+  }
+
   return (
     <Select.Root
       collection={collection}
@@ -138,20 +175,24 @@ export function RackSelect({
       onValueChange={(e) => {
         const picked = e.value[0];
         // Guard the undefined case rather than emitting "": a Select that clears itself would put the
-        // field back to "unanswered", which is not something a person can mean by picking a shelf.
-        if (picked === undefined) return;
-        onChange(picked);
+        // field back to "unanswered", which is not something a person can mean by picking a shelf — but
+        // is what the × of a FILTER means (`clearable`).
+        if (picked === undefined && !clearable) return;
+        onChange(picked ?? "");
       }}
     >
       <Select.HiddenSelect />
 
       <Select.Control>
-        <Select.Trigger data-testid={testId}>
+        <Select.Trigger data-testid={testId} {...(icon && { justifyContent: "flex-start", gap: "2" })}>
+          {icon && <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" />}
           <Select.ValueText
+            {...(icon && { flex: "1", minW: "0", textAlign: "start" })}
             placeholder={error ? t("racks.select.unavailable") : resolvedPlaceholder}
           />
         </Select.Trigger>
         <Select.IndicatorGroup>
+          {clearable && <Select.ClearTrigger data-testid={`${testId}-clear`} />}
           <Select.Indicator />
         </Select.IndicatorGroup>
       </Select.Control>

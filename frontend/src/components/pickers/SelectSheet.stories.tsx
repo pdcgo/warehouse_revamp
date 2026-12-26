@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Stack, Text } from "@chakra-ui/react";
 import { Landmark } from "lucide-react";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { userEvent } from "../../lib/userEventStory";
 import { nextFrame } from "../chrome/rowMenuStory";
@@ -135,5 +135,70 @@ export const NothingToPick: Story = {
   play: async ({ canvasElement }) => {
     const sheet = await openSheet(canvasElement);
     await expect(within(sheet).getByTestId("account-none")).toHaveTextContent("No account yet");
+  },
+};
+
+const typed = fn();
+
+/** What the server would answer: the names holding what is typed, the first one held by a sibling picker. */
+function ServerPicker() {
+  const [value, setValue] = useState<string | null>(null);
+  const [asked, setAsked] = useState("");
+
+  return (
+    <Box maxW="sm">
+      <SelectSheet<Account>
+        title="Financial Account"
+        items={ACCOUNTS.filter((a) => a.name.toLowerCase().includes(asked.toLowerCase()))}
+        valueOf={(a) => a.id}
+        onSearch={(search) => {
+          typed(search);
+          setAsked(search);
+        }}
+        disabledOf={(a) => a.id === "1"}
+        renderOption={(a) => <Text>{a.name}</Text>}
+        value={value}
+        onPick={(a) => setValue(a.id)}
+        placeholder="Select an account"
+        searchPlaceholder="Search accounts"
+        emptyText="No account yet"
+        noMatchText="No account matches"
+        testId="account"
+        optionTestId={(a) => `account-option-${a.id}`}
+      />
+    </Box>
+  );
+}
+
+/** THE SERVER SEARCHES (`onSearch`) — told what is typed and `""` as the drawer opens; its answer is drawn as it came. */
+export const TheServerSearches: Story = {
+  name: "The server searches",
+  render: () => <ServerPicker />,
+  play: async ({ canvasElement }) => {
+    typed.mockClear();
+    const sheet = await openSheet(canvasElement);
+    await expect(typed).toHaveBeenLastCalledWith("");
+    await expect(within(sheet).getAllByTestId(/^account-option-/)).toHaveLength(3);
+
+    await fillIn(within(sheet).getByTestId("account-search"), "kas");
+    await expect(typed).toHaveBeenLastCalledWith("kas");
+    await waitFor(() => expect(within(sheet).getAllByTestId(/^account-option-/)).toHaveLength(1));
+
+    // Closed and opened again, it starts whole.
+    await userEvent.click(within(sheet).getByTestId("account-close"));
+    await nextFrame();
+    await waitFor(() => expect(screen.queryByTestId("account-sheet")).toBeNull());
+    await expect(within(await openSheet(canvasElement)).getAllByTestId(/^account-option-/)).toHaveLength(3);
+  },
+};
+
+/** SHOWN, NOT PICKABLE (`disabledOf`) — an answer a sibling picker already holds stays in the list, off. */
+export const AnOptionThatIsOff: Story = {
+  name: "An option that is off",
+  render: () => <ServerPicker />,
+  play: async ({ canvasElement }) => {
+    const sheet = await openSheet(canvasElement);
+    await expect(within(sheet).getByTestId("account-option-1")).toBeDisabled();
+    await expect(within(sheet).getByTestId("account-option-2")).toBeEnabled();
   },
 };

@@ -8,7 +8,7 @@ import { ImagePreview, type PreviewTarget } from "../../../components/feedback/I
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { BoxStatCards } from "../../../features/inventory/BoxStatCards";
 import { CountPill } from "../../../features/inventory/LineOutcome";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
 import { useProductsByIds } from "../../../features/products/queries";
 import { useRackCodes } from "../../../features/racks/queries";
 import type { InboundLine, InboundParcel } from "../../../features/restockResolution/resolutions";
@@ -96,7 +96,7 @@ export function ReshippingLines({ parcel, side }: { parcel: InboundParcel; side:
             emphasis
             large
             small={isMobile}
-            wide={isMobile}
+            tall={tallWhenOdd(3, isMobile)}
             icon={Package}
             label={t("customShipment.detail.statProducts")}
             value={lines.length.toString()}

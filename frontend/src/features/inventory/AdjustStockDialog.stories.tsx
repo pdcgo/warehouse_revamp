@@ -198,6 +198,29 @@ export const DamagedStillNamesItsBatch: Story = {
   },
 };
 
+// DAMAGED AND LOST START AT ONE UNIT, as Found does (a-reason-starts-at-one-unit) — never at the product's whole stock,
+// which one careless click would write off. What is typed stays from one of the three to another; back on Recount, the
+// figure is the stock again.
+export const DamagedAndLostStartAtOne: Story = {
+  name: "Damaged and Lost start at one",
+  play: async () => {
+    await screen.findByTestId("adjust-dialog");
+    const box = () => screen.getByTestId("adjust-amount");
+    await waitFor(() => expect(box()).toHaveValue("8"));
+
+    await pickReason("damaged");
+    await waitFor(() => expect(box()).toHaveValue("1"));
+    await amount("3");
+    await pickReason("lost");
+    await expect(box()).toHaveValue("3");
+
+    await pickReason("recount");
+    await waitFor(() => expect(box()).toHaveValue("8"));
+    await pickReason("lost");
+    await waitFor(() => expect(box()).toHaveValue("1"));
+  },
+};
+
 // IT LEADS WITH WHAT IT ADJUSTS (owner: *"dari atas, kasih aja info produk, tersedia berapa unit keseluruhan"*,
 // the-adjust-dialog-leads-with-what-it-adjusts) — on a product's page the product and its units here, no batch.
 export const ItLeadsWithTheProduct: Story = {

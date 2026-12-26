@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Grid, Heading, Icon, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Grid, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { History, Tag } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -153,6 +153,7 @@ export function SellingBatchDetailPage() {
         priceChange: m.priceChange,
         countCorrection: m.countCorrection,
         recipient: m.recipient,
+        record: m.record,
       })),
     [historyQuery.data],
   );
@@ -313,6 +314,8 @@ export function SellingBatchDetailPage() {
 
   // RIWAYAT — the batch's ledger in its warehouse; the balance after each row is the team's units of the product IN THAT
   // WAREHOUSE, said in its header — the owner's ledger keeps no running count per batch.
+  // Beside *Transaksi* in the table; on a phone, which has no headings, over the filters with the section's own mark.
+  const recordMark = <NotImplemented list={SELLING_BATCH_DETAIL_PENDING} id="record" />;
   const history = (
     <BatchHistory
       prefix="selling-batch-detail"
@@ -335,6 +338,7 @@ export function SellingBatchDetailPage() {
           testId="selling-batch-detail-history"
           wording="transaction"
           kindBadge
+          kindMark={recordMark}
           endsBare={historyPagerAside}
           afterLabel={t("products.detail.history.afterInWarehouse")}
           emptyText={t("batchDetail.noHistory")}
@@ -416,7 +420,10 @@ export function SellingBatchDetailPage() {
           history: (
             <Stack gap="2" data-testid="selling-batch-history-panel">
               {/* Its own width, not the row's; no gap where the marks are switched off. */}
-              <Box _empty={{ display: "none" }}>{historyMark}</Box>
+              <HStack gap="1.5" _empty={{ display: "none" }}>
+                {historyMark}
+                {recordMark}
+              </HStack>
               {history}
             </Stack>
           ),

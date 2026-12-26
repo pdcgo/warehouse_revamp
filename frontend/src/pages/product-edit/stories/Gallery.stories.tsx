@@ -91,7 +91,6 @@ export const DroppedFilesFillTheBoxes: Story = {
   name: "Dropped files fill the boxes",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    // Read afresh each time: the picker remounts after every upload (pickerKey), so a kept element would be detached.
     const zone = () => canvas.getByTestId("product-images-dropzone");
     const card = canvas.getByTestId("product-images-input");
     const size = (el: Element) => Math.round(el.getBoundingClientRect().width);
@@ -166,6 +165,7 @@ export const TheGalleryHoldsFive: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loadedMinyak(canvasElement);
     await expect(canvas.getByTestId("add-product-image")).toBeEnabled();
+    const cover = canvas.getByTestId("product-image-0");
 
     await attach(canvasElement, [
       await picture("tutup.png", "#dc2626"),
@@ -175,6 +175,8 @@ export const TheGalleryHoldsFive: Story = {
     await waitFor(() => expect(canvas.getByTestId("product-image-4")).toBeVisible());
     await expect(canvas.queryByTestId("add-product-image")).toBeNull();
     await expect(canvas.getByTestId("product-images-help")).toHaveTextContent("5/5");
+    // The ones already there stay as they were — not drawn afresh, so the gallery does not blink at an upload.
+    await expect(canvas.getByTestId("product-image-0")).toBe(cover);
   },
 };
 

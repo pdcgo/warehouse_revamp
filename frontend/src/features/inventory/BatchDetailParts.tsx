@@ -27,7 +27,7 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDate, formatUnixDateShort, formatUnixDateTime } from "../../lib/datetime";
 import { isExpiringSoon } from "../../lib/expiry";
 import { formatRupiah } from "../../lib/money";
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
 import { ExpiryLine, ExpiryMark } from "./BatchExpiry";
 import { BatchStockBadge } from "./BatchRowCells";
 import { ExpiryLeft, expiryBand } from "./ExpiryCell";
@@ -164,8 +164,8 @@ export function BatchSubject({
 /**
  * THE BATCH'S LIFE, IN FIVE CARDS — Tiba = Rusak + Hilang + Terpakai + Siap, each its units over what they are worth. Siap
  * leads and every card says what it counts (ready-leads-and-each-figure-says-what-it-counts); the icons and the colours
- * are the box's five cards' (BoxStatCards): Rusak red and Hilang amber, only above 0. On a phone Siap spans the row, so
- * the four after it are two and two.
+ * are the box's five cards' (BoxStatCards): Rusak red and Hilang amber, only above 0. On a phone Siap stands at the left over
+ * two rows, the four after it beside and under it.
  */
 export function BatchFigures({
   batch,
@@ -196,7 +196,7 @@ export function BatchFigures({
     <SummaryCard
       key={key}
       emphasis={key === "ready"}
-      wide={key === "ready" && phone}
+      tall={key === "ready" ? tallWhenOdd(5, phone) : undefined}
       large
       small={phone}
       icon={icon}

@@ -77,15 +77,11 @@ export const APagerThatFitsStepsAside: Story = {
     await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
     await expect(canvas.queryByTestId("batch-detail-placements-pager")).toBeNull();
     await expect(canvas.queryByTestId("batch-detail-history-pager")).toBeNull();
-    // …and with no pager under them, the tables end bare — no line under the last row.
-    for (const table of ["batch-detail-placements-table", "batch-detail-history-table"]) {
-      const rows = canvas.getByTestId(table).querySelectorAll("tbody tr");
-      const last = rows[rows.length - 1]!.querySelector("td")!;
-      const first = rows[0]!.querySelector("td")!;
-      await expect(getComputedStyle(last).borderBottomWidth).toBe("0px");
-      // Only the last — the rows above keep the line between them.
-      await expect(getComputedStyle(first).borderBottomWidth).not.toBe("0px");
-    }
+    // …and with no pager under it, Riwayat's table ends bare — no line under the last row, the rows above keeping theirs.
+    const rows = canvas.getByTestId("batch-detail-history-table").querySelectorAll("tbody tr");
+    const line = (row: Element) => getComputedStyle(row.querySelector("td")!).borderBottomWidth;
+    await expect(line(rows[rows.length - 1]!)).toBe("0px");
+    await expect(line(rows[0]!)).not.toBe("0px");
   },
 };
 

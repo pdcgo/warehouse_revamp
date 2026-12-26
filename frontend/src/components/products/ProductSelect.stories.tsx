@@ -10,6 +10,8 @@ import { allProducts } from "../../../.storybook/productStub";
 import { heldHere, warehouseProductSearchScenario } from "../../../.storybook/warehouseProductSearchStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
+import { nextFrame } from "../chrome/rowMenuStory";
+import { fillIn } from "../inputs/fillInStory";
 import { ProductSelect, type PickedProduct, description } from "./ProductSelect";
 
 const meta = {
@@ -435,5 +437,30 @@ export const WarehouseScopeRefusesASellingRole: Story = {
     await waitFor(() => expect(warehouseProductSearchScenario.refused).toBeGreaterThan(refusedBefore));
     await expect(await screen.findByText("No products found")).toBeInTheDocument();
     await expect(screen.queryByTestId(`product-select-option-${products[2]!.productCode}`)).toBeNull();
+  },
+};
+
+// ON A PHONE, WITH `sheetTitle`, IT IS A DRAWER (a-phones-pickers-are-drawers) — the same search, asked of the server; the
+// field shows the product's name once picked.
+export const OnAPhoneADrawer: Story = {
+  name: "On a phone, a drawer",
+  globals: { viewport: { value: "mobile1" } },
+  args: { sheetTitle: "Product", onChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const field = within(canvasElement).getByTestId("product-select");
+    await userEvent.click(field);
+
+    const sheet = await screen.findByTestId("product-select-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await expect(sheet).toHaveTextContent("Product");
+    const wanted = products[0]!;
+    await fillIn(within(sheet).getByTestId("product-select-search"), wanted.productCode);
+    const option = await within(sheet).findByTestId(`product-select-option-${wanted.productCode}`, {}, { timeout: 4000 });
+    await expect(option).toHaveTextContent(wanted.name);
+    await userEvent.click(option);
+
+    await expect(args.onChange).toHaveBeenCalledWith({ id: wanted.id, productCode: wanted.productCode, name: wanted.name });
+    await nextFrame();
+    await waitFor(() => expect(screen.queryByTestId("product-select-sheet")).toBeNull());
   },
 };

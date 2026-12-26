@@ -95,6 +95,22 @@ export function useRackCodes(args: { warehouseId: bigint; enabled?: boolean }) {
   });
 }
 
+/** A warehouse's rack id → NAME (*Aisle A bawah*) — for a list whose own answer carries only the code. A rack with none is absent. */
+export function useRackNames(args: { warehouseId: bigint; enabled?: boolean }) {
+  const { warehouseId, enabled = true } = args;
+
+  return useQuery({
+    ...rackListOptions(warehouseId, enabled),
+    select: (racks) => {
+      const names: Record<string, string> = {};
+      for (const rack of racks) {
+        if (rack.name) names[rack.id.toString()] = rack.name;
+      }
+      return names;
+    },
+  });
+}
+
 // ── One rack's whole contents, and the two writes off it ────────────────────────────────────────
 //
 // The Move and Record Sample dialogs act on EVERYTHING on a rack, not on the page of it the Products tab
@@ -350,7 +366,7 @@ function startShelfTeams(client: QueryClient, products: Map<string, Product>): P
 }
 
 /** A history row as the ledger draws it — a received-count correction reads as one. */
-export type RackHistoryRow = StockMovement & Pick<MovementRow, "countCorrection">;
+export type RackHistoryRow = StockMovement & Pick<MovementRow, "countCorrection" | "record">;
 
 export interface RackHistoryRead {
   movements: RackHistoryRow[];

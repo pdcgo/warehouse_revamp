@@ -232,7 +232,8 @@ export function CustomShipmentWarehousePage() {
           emphasis
           large
           small={phone}
-          wide={phone}
+          // On a phone it stands at the left over two rows, its words larger, as the warehouse's restocks.
+          tall={phone ? "left" : undefined}
           icon={Boxes}
           label={t("customShipment.stat.toProcess")}
           mark={<NotImplemented list={PENDING} id="stats" />}

@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 
 import { ExpenseKind, type ExpenseTotals, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { expenseKindLabel } from "../../../components/pickers/ExpenseKindSelect";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
 import type { ExpenseTypeDef } from "../../../features/expense/expenseTypes";
 import { formatRupiah } from "../../../lib/money";
 import { ExpenseGroupLines, type ExpenseStripGroup, expenseStripOf } from "./ExpenseTypeParts";
@@ -56,7 +56,7 @@ export function ExpenseStrip({
         data-testid="expenses-strip-loading"
       >
         {Array.from({ length: 8 }, (_, i) => (
-          <Skeleton key={i} h="20" borderRadius="l2" gridColumn={isMobile && i === 0 ? "1 / -1" : undefined} />
+          <Skeleton key={i} h="20" borderRadius="l2" />
         ))}
       </SimpleGrid>
     );
@@ -99,7 +99,7 @@ export function ExpenseStrip({
           value={formatRupiah(strip.total)}
           line={t("expenses.shape.totalHint")}
           emphasis
-          wide={isMobile}
+          tall={tallWhenOdd(strip.showsCapital ? 4 : 3, isMobile)}
           testId="expenses-card-total"
         />
         <SummaryCard label={t("expenses.types.spending")} value={formatRupiah(strip.spending)} testId="expenses-card-spending" />

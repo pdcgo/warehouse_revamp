@@ -1,35 +1,34 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Badge, Box, Button, Card, Flex, Heading, HStack, Icon, IconButton, Span, Spinner, Stack, Table, Text } from "@chakra-ui/react";
-import { ArrowLeft, Flag } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Alert, Box, Button, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { ArrowLeftRight, CircleCheck, ClipboardCheck, Flag, HandCoins, Info, Package, PackagePlus, TriangleAlert } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import {
-  OpnameFinalizeBlock,
-  type OpnameFinalizeProduct,
-  OpnamePostType,
-  OpnameSessionStatus,
-} from "../../gen/warehouse/inventory/v1/opname_pb";
+import type { CompactAction } from "../../components/chrome/CompactActions";
+import { FootActions } from "../../components/chrome/FootActions";
+import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { toaster } from "../../components/feedback/Toaster";
+import { ParcelStatusChange } from "../../features/customShipment/ParcelStatusChange";
+import { OpnamePlanBadge, OpnameSessionStatusBadge } from "../../features/opname/OpnameBadges";
+import { OpnameIdentityCard } from "../../features/opname/OpnameIdentityCard";
+import { OpnameTitleRow } from "../../features/opname/OpnameTitleRow";
+import { useFinalizeOpnameSession, useOpnameFinalizePreview, useOpnameSession } from "../../features/opname/queries";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../features/orders/SummaryCard";
+import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
+import { useProductsByIds } from "../../features/products/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
-import { OpnameDifference, OpnamePlanBadge } from "../../features/opname/OpnameBadges";
-import { useFinalizeOpnameSession, useOpnameFinalizePreview, useOpnameSession } from "../../features/opname/queries";
-import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
-import { toaster } from "../../components/feedback/Toaster";
-import { useIsMobile } from "../../layouts/shell";
+import { OpnameFinalizeBlock, OpnameSessionStatus } from "../../gen/warehouse/inventory/v1/opname_pb";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
+import { cameFrom } from "../../lib/cameFrom";
 import { formatRupiahNumber } from "../../lib/money";
 import { canManageOpname } from "../../lib/roles";
-
-const POST: Record<OpnamePostType, { key: string; color: string }> = {
-  [OpnamePostType.UNSPECIFIED]: { key: "opnameSession.finalize.post.unspecified", color: "gray" },
-  [OpnamePostType.BROKEN]: { key: "opnameSession.finalize.post.broken", color: "warning" },
-  [OpnamePostType.LOST]: { key: "opnameSession.finalize.post.lost", color: "error" },
-  [OpnamePostType.CLAIM]: { key: "opnameSession.finalize.post.claim", color: "success" },
-  [OpnamePostType.MINT]: { key: "opnameSession.finalize.post.mint", color: "info" },
-};
+import { useStickyTitle } from "../../lib/useStickyTitle";
+import { SettlementRows } from "./components/SettlementRows";
 
 const BLOCK_KEY: Record<OpnameFinalizeBlock, string> = {
   [OpnameFinalizeBlock.UNSPECIFIED]: "",
@@ -38,33 +37,25 @@ const BLOCK_KEY: Record<OpnameFinalizeBlock, string> = {
   [OpnameFinalizeBlock.OWN_COUNT]: "opnameSession.finalize.block.ownCount",
 };
 
-// The transactions a team's share posts in (problem-and-found-replace-opname), in their order, each in its one colour:
-// PROBLEM — broken and lost, what the warehouse owes; FOUND — claims back and new stock; MOVE — units only on the wrong
-// rack, no money.
-type Tx = "problem" | "found" | "move";
-
-const TX_COLOR: Record<Tx, string> = { problem: "error", found: "success", move: "gray" };
-
-function transactionsOf(p: OpnameFinalizeProduct): Tx[] {
-  const out: Tx[] = [];
-  if (p.lines.some((l) => l.type === OpnamePostType.BROKEN || l.type === OpnamePostType.LOST)) out.push("problem");
-  if (p.lines.some((l) => l.type === OpnamePostType.CLAIM || l.type === OpnamePostType.MINT)) out.push("found");
-  if (p.movedCount > 0n) out.push("move");
-
-  return out;
-}
-
 // OpnameFinalizePage — WHAT FINALIZE WILL POST, before it does (opname.md §How We Manage Stock Problem In Warehouses).
 // Each product is settled over all its racks: broken is posted as written, and only the rest is netted — short is lost,
 // over claims an old loss back and then mints, 0 is a move (broken-posts-as-written-the-rest-nets). Each line is a batch,
-// oldest first, broken before lost (broken-takes-its-batch-before-lost). The summary reads in the three transactions a
-// team's share posts in, and each product names the ones it posts in.
+// oldest first, broken before lost (broken-takes-its-batch-before-lost). One table: the product and its difference once,
+// and a row for each kind that difference is made of.
+//
+//   ← Finalisasi Opname #21 [Satu rak]                                     [⚑ Finalisasi]
+//   ░ ⓘ Di bawah ini ringkasan temuan dan selisih barang, batch yang dikurangi dipilih otomatis … ░
+//   [Utang gudang Rp 154.000] [Klaim kembali] [Stok baru] [Pindah rak] [Produk]
+//   Produk          Tim          Sistem Hitungan Selisih  Jenis        Batch Unit     Harga     Jumlah
+//   Minyak Goreng   Toko Anggrek     10       7      −3   [Hilang]     #31     2  Rp 30.000  Rp 60.000
+//                                                         [Hilang]     #34     1  Rp 32.000  Rp 32.000
 //
 // Finalizing IS the agreement (finalizing-is-the-agreement), so the second person reads this and confirms — and is never
 // one of the session's counters (nobody-finalizes-their-own-count).
 export function OpnameFinalizePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const params = useParams();
@@ -75,7 +66,10 @@ export function OpnameFinalizePage() {
   const detail = useOpnameSession({ teamId, sessionId });
   const preview = useOpnameFinalizePreview({ teamId, sessionId });
   const finalize = useFinalizeOpnameSession();
-  const teams = useTeamsByIds({ ids: (preview.data?.products ?? []).map((p) => p.teamId) });
+  const settled = preview.data?.products ?? [];
+  const teams = useTeamsByIds({ ids: settled.map((p) => p.teamId) });
+  // The cover pictures, in one batch, as on the counting page.
+  const products = useProductsByIds({ teamId, productIds: settled.map((p) => p.productId) });
   // THE TAB NAMES THE COUNT (the-browser-tab-names-the-page-and-its-record) — this sub-page's own heading, its words
   // without the number (Finalisasi Opname), from the first render; the count's number, as the heading reads it, once the
   // page is drawn — nothing while it loads, fails, is not found or is not this person's to read (the branches below).
@@ -84,6 +78,7 @@ export function OpnameFinalizePage() {
     heading: t("opnameSession.finalize.heading"),
     record: current && drawn ? `#${sessionId.toString()}` : undefined,
   });
+  const stick = useStickyTitle(Boolean(drawn), isMobile);
 
   if (!current || teamId === undefined) return <Text color="fg.muted">{t("opnameSession.selectTeam")}</Text>;
   if (!canManageOpname(current.role)) {
@@ -93,240 +88,204 @@ export function OpnameFinalizePage() {
       </Text>
     );
   }
-  if (detail.isPending || preview.isPending) return <Spinner colorPalette="brand" />;
+  // The first load shows the page's shape (motion-is-small-quick-and-shared).
+  if (detail.isPending || preview.isPending) return <ListSkeleton heading rows={3} testId="opname-finalize-loading" />;
 
+  const toDetail = `/inventories/opname/sessions/${sessionId}`;
+  // Back is where the page was opened (a-form-returns-where-it-was-opened); once finalized, the count itself.
+  const back = () => navigate(cameFrom(location) ?? toDetail);
   const session = detail.data?.session ?? null;
   const data = preview.data;
   if (!session || !data) {
     return (
-      <Text color="error.fg" data-testid="opname-finalize-error">
-        {detail.isError ? rpcError(detail.error) : preview.isError ? rpcError(preview.error) : t("opnameSession.detail.notFound")}
-      </Text>
+      <Stack gap="section">
+        <OpnameTitleRow prefix="opname-finalize" stuck={false} title={t("opnameSession.finalize.heading")} onBack={back} />
+        <Text color="error.fg" data-testid="opname-finalize-error">
+          {detail.isError ? rpcError(detail.error) : preview.isError ? rpcError(preview.error) : t("opnameSession.detail.notFound")}
+        </Text>
+      </Stack>
     );
   }
 
-  const teamName = (id: bigint) => teams.data?.[id.toString()]?.name ?? `#${id}`;
   const blocked = data.block !== OpnameFinalizeBlock.UNSPECIFIED;
   const active = session.status === OpnameSessionStatus.ACTIVE;
   const finished = session.status === OpnameSessionStatus.FINISH;
   const moved = data.products.reduce((sum, p) => sum + p.movedCount, 0n);
+  const card = { large: true, small: isMobile } as const;
 
   async function confirmFinalize() {
     try {
       await finalize.mutateAsync({ teamId: teamId!, sessionId });
       toaster.create({ type: "success", title: t("opnameSession.finalize.done", { id: sessionId.toString() }) });
-      navigate(`/inventories/opname/sessions/${sessionId}`);
+      navigate(toDetail);
     } catch (err) {
       toaster.create({ type: "error", title: rpcError(err) });
     }
   }
 
-  return (
-    <Stack gap="section" data-testid="opname-finalize-page">
-      <Flex align="flex-start" gap="card" wrap="wrap">
-        <Stack gap="1" flex="1 1 16rem" minW="0">
-          <HStack gap="2" wrap="wrap">
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={t("opnameSession.back")}
-              onClick={() => navigate(`/inventories/opname/sessions/${sessionId}`)}
-              data-testid="opname-finalize-back"
-            >
-              <Icon as={ArrowLeft} boxSize="4" />
-            </IconButton>
-            <Heading size="md" data-testid="opname-finalize-heading">
-              {t("opnameSession.finalize.title", { id: sessionId.toString() })}
-            </Heading>
-            <OpnamePlanBadge plan={session.plan} />
-          </HStack>
-          <Text fontSize="sm" color="fg.muted">
-            {t("opnameSession.finalize.subtitle")}
-          </Text>
-        </Stack>
-        {active && (
-          <Button size="xs" colorPalette="brand" disabled={blocked} onClick={() => setConfirming(true)} data-testid="opname-finalize-submit">
+  const act = (suffix = ""): CompactAction | false =>
+    active && {
+      id: "finalize",
+      label: t("opnameSession.detail.finalize"),
+      icon: Flag,
+      primary: true,
+      disabled: blocked,
+      testId: `opname-finalize-submit${suffix}`,
+      onClick: () => setConfirming(true),
+    };
+
+  const titleRow = (stuck: boolean) => (
+    <OpnameTitleRow
+      prefix="opname-finalize"
+      stuck={stuck}
+      title={t("opnameSession.finalize.title", { id: sessionId.toString() })}
+      badges={!stuck && !isMobile && <OpnamePlanBadge plan={session.plan} />}
+      onBack={back}
+      actions={
+        !isMobile &&
+        active && (
+          <Button
+            size={stuck ? "xs" : undefined}
+            colorPalette="brand"
+            flexShrink={0}
+            disabled={blocked}
+            onClick={() => setConfirming(true)}
+            data-testid={stuck ? "opname-finalize-submit-sticky" : "opname-finalize-submit"}
+          >
             <Icon as={Flag} boxSize="4" />
             {t("opnameSession.detail.finalize")}
           </Button>
+        )
+      }
+    />
+  );
+
+  return (
+    <Flex
+      {...(isMobile ? { ...FILLS_PHONE, flex: "1", layerStyle: "phoneText" } : {})}
+      direction="column"
+      minW="0"
+      data-testid="opname-finalize-page"
+    >
+      <ProductStickyStrip prefix="opname-finalize" stripRef={stick.strip} barRef={stick.bar} shown={stick.past} isMobile={isMobile}>
+        {titleRow(true)}
+      </ProductStickyStrip>
+
+      <Stack gap="section" flex="1" minW="0">
+        <Box ref={stick.title}>{titleRow(false)}</Box>
+
+        {!active ? (
+          <EmptyHint
+            icon={ClipboardCheck}
+            title={finished ? t("opnameSession.finalize.finished") : t("opnameSession.finalize.block.notActive")}
+            testId="opname-finalize-finished"
+          />
+        ) : (
+          <>
+            {blocked && (
+              <Alert.Root status="warning" data-testid={`opname-finalize-block-${data.block}`}>
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>
+                    {t(BLOCK_KEY[data.block], { left: (session.rowCount - session.countedRowCount).toString() })}
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert.Root>
+            )}
+
+            {/* What the figures under it are, while there is something to check. */}
+            {data.products.length > 0 && (
+              <Alert.Root status="neutral" bg="bg.muted" color="fg" data-testid="opname-finalize-notice">
+                <Alert.Indicator color="warning.solid">
+                  <Icon as={Info} />
+                </Alert.Indicator>
+                <Alert.Content>
+                  <Alert.Description color="fg">{t("opnameSession.finalize.notice")}</Alert.Description>
+                </Alert.Content>
+              </Alert.Root>
+            )}
+
+            <SummaryStrip testId="opname-finalize-summary">
+              <SummaryCard
+                {...card}
+                emphasis
+                double
+                tall={tallWhenOdd(5, isMobile)}
+                icon={TriangleAlert}
+                label={t("opnameSession.finalize.summary.owed")}
+                value={formatRupiahNumber(data.owedAmount)}
+                note={t("opnameSession.finalize.summary.owedLine")}
+                testId="opname-finalize-owed"
+              />
+              <SummaryCard
+                {...card}
+                icon={HandCoins}
+                label={t("opnameSession.finalize.summary.claimed")}
+                value={formatRupiahNumber(data.claimedAmount)}
+                note={t("opnameSession.finalize.summary.claimedLine")}
+                testId="opname-finalize-claimed"
+              />
+              <SummaryCard
+                {...card}
+                icon={PackagePlus}
+                label={t("opnameSession.finalize.summary.minted")}
+                value={formatRupiahNumber(data.mintedAmount)}
+                note={t("opnameSession.finalize.summary.mintedLine")}
+                testId="opname-finalize-minted"
+              />
+              <SummaryCard
+                {...card}
+                icon={ArrowLeftRight}
+                label={t("opnameSession.finalize.summary.moved")}
+                value={t("opnameSession.finalize.summary.movedValue", { count: Number(moved) })}
+                note={t("opnameSession.finalize.summary.movedLine")}
+                testId="opname-finalize-moved"
+              />
+              <SummaryCard
+                {...card}
+                icon={Package}
+                label={t("opnameSession.finalize.summary.products")}
+                value={data.products.length.toString()}
+                note={t("opnameSession.finalize.summary.productsLine")}
+                testId="opname-finalize-products"
+              />
+            </SummaryStrip>
+
+            {data.products.length === 0 ? (
+              <EmptyHint
+                icon={CircleCheck}
+                title={t("opnameSession.finalize.nothing")}
+                description={t("opnameSession.finalize.nothingHint")}
+                testId="opname-finalize-nothing"
+              />
+            ) : (
+              <SettlementRows settled={data.products} products={products.data} teams={teams.data} />
+            )}
+          </>
         )}
-      </Flex>
 
-      {!active ? (
-        <Text color="fg.muted" data-testid="opname-finalize-finished">
-          {finished ? t("opnameSession.finalize.finished") : t("opnameSession.finalize.block.notActive")}
-        </Text>
-      ) : (
-        <>
-          {blocked && (
-            <Alert.Root status="warning" data-testid={`opname-finalize-block-${data.block}`}>
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>
-                  {t(BLOCK_KEY[data.block], { left: (session.rowCount - session.countedRowCount).toString() })}
-                </Alert.Description>
-              </Alert.Content>
-            </Alert.Root>
-          )}
+        {isMobile && <FootActions menuLabel={t("opnameSession.detail.actions")} testId="opname-finalize-foot" actions={[act()]} />}
+      </Stack>
 
-          <SummaryStrip testId="opname-finalize-summary">
-            <SummaryCard
-              label={t("opnameSession.finalize.summary.owed")}
-              value={formatRupiahNumber(data.owedAmount)}
-              line={t("opnameSession.finalize.summary.owedLine")}
-              emphasis
-              testId="opname-finalize-owed"
-            />
-            <SummaryCard
-              label={t("opnameSession.finalize.summary.claimed")}
-              value={formatRupiahNumber(data.claimedAmount)}
-              line={t("opnameSession.finalize.summary.claimedLine")}
-              testId="opname-finalize-claimed"
-            />
-            <SummaryCard
-              label={t("opnameSession.finalize.summary.minted")}
-              value={formatRupiahNumber(data.mintedAmount)}
-              line={t("opnameSession.finalize.summary.mintedLine")}
-              testId="opname-finalize-minted"
-            />
-            <SummaryCard
-              label={t("opnameSession.finalize.summary.moved")}
-              value={t("opnameSession.finalize.summary.movedValue", { count: Number(moved) })}
-              line={t("opnameSession.finalize.summary.movedLine")}
-              testId="opname-finalize-moved"
-            />
-            <SummaryCard
-              label={t("opnameSession.finalize.summary.products")}
-              value={data.products.length.toString()}
-              line={t("opnameSession.finalize.summary.productsLine")}
-              testId="opname-finalize-products"
-            />
-          </SummaryStrip>
-
-          {data.products.length === 0 ? (
-            <Text color="fg.muted" data-testid="opname-finalize-nothing">
-              {t("opnameSession.finalize.nothing")}
-            </Text>
-          ) : (
-            <Stack gap="card">
-              {data.products.map((p) => (
-                <ProductSettlement key={`${p.teamId}:${p.productId}`} product={p} teamName={teamName(p.teamId)} compact={isMobile} />
-              ))}
-            </Stack>
-          )}
-        </>
-      )}
-
+      {/* Which count, and what happens to it (an-act-names-its-record-and-its-status-move); a drawer on a phone. */}
       <ConfirmDialog
         open={confirming}
+        sheetOnPhone
         onOpenChange={setConfirming}
         destructive={false}
-        title={t("opnameSession.finalize.confirmTitle", { id: sessionId.toString() })}
-        message={t("opnameSession.finalize.confirmMessage", { owed: formatRupiahNumber(data.owedAmount) })}
+        title={t("opnameSession.finalize.heading")}
         confirmLabel={t("opnameSession.detail.finalize")}
         dismissLabel={t("opnameSession.create.dismiss")}
         onConfirm={confirmFinalize}
-      />
-    </Stack>
-  );
-}
-
-// One product, settled over all its racks: the transactions it posts in, the arithmetic in one line, what posts per
-// batch, and what only moves.
-function ProductSettlement({ product, teamName, compact }: { product: OpnameFinalizeProduct; teamName: string; compact: boolean }) {
-  const { t } = useTranslation();
-  const p = product;
-
-  return (
-    <Card.Root variant="outline" size="sm" data-testid={`opname-finalize-product-${p.productId}`}>
-      <Card.Body gap="3">
-        <HStack justify="space-between" align="flex-start" gap="2" wrap="wrap">
-          <Stack gap="0" minW="0">
-            <Span fontWeight="bold">{p.productName}</Span>
-            <Span fontSize="xs" color="fg.muted">
-              {p.productCode} · {teamName}
-            </Span>
-          </Stack>
-          <HStack gap="1" data-testid={`opname-finalize-tx-${p.productId}`}>
-            {transactionsOf(p).map((tx) => (
-              <Badge key={tx} variant="subtle" colorPalette={TX_COLOR[tx]}>
-                {t(`opnameSession.finalize.tx.${tx}`)}
-              </Badge>
-            ))}
-          </HStack>
-        </HStack>
-
-        <Text fontSize="sm" data-testid={`opname-finalize-arithmetic-${p.productId}`}>
-          {t("opnameSession.finalize.arithmetic", {
-            book: p.bookCount.toString(),
-            sellable: p.sellableCount.toString(),
-            broken: p.brokenCount.toString(),
-          })}{" "}
-          <OpnameDifference value={p.restCount} testId={`opname-finalize-rest-${p.productId}`} />
-          {p.rackChangeCount > 0n && (
-            <Span color="fg.muted"> · {t("opnameSession.finalize.racksChanged", { count: Number(p.rackChangeCount) })}</Span>
-          )}
-        </Text>
-
-        {p.lines.length > 0 &&
-          (compact ? (
-            <Stack gap="1">
-              {p.lines.map((l, i) => (
-                <HStack key={i} gap="2" fontSize="sm" wrap="wrap">
-                  <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
-                  <Span>
-                    {l.stockCount.toString()} × {formatRupiahNumber(l.priceUnit)}
-                  </Span>
-                  <Span fontWeight="bold">{formatRupiahNumber(l.amount)}</Span>
-                </HStack>
-              ))}
-            </Stack>
-          ) : (
-            <Box overflowX="auto">
-              <Table.Root size="sm" data-testid={`opname-finalize-lines-${p.productId}`}>
-                <Table.Header>
-                  <Table.Row>
-                    <Table.ColumnHeader>{t("opnameSession.finalize.lines.type")}</Table.ColumnHeader>
-                    <Table.ColumnHeader>{t("opnameSession.finalize.lines.batch")}</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">{t("opnameSession.finalize.lines.units")}</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">{t("opnameSession.finalize.lines.price")}</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">{t("opnameSession.finalize.lines.amount")}</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {p.lines.map((l, i) => (
-                    <Table.Row key={i}>
-                      <Table.Cell>
-                        <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
-                      </Table.Cell>
-                      <Table.Cell color="fg.muted">
-                        {l.type === OpnamePostType.MINT
-                          ? t("opnameSession.finalize.lines.newBatch")
-                          : `#${l.batchId.toString()}`}
-                        {l.problemId > 0n && ` · ${t("opnameSession.finalize.lines.claims", { id: l.problemId.toString() })}`}
-                      </Table.Cell>
-                      <Table.Cell textAlign="end" fontVariantNumeric="tabular-nums">
-                        {l.stockCount.toString()}
-                      </Table.Cell>
-                      <Table.Cell textAlign="end" fontVariantNumeric="tabular-nums">
-                        {formatRupiahNumber(l.priceUnit)}
-                      </Table.Cell>
-                      <Table.Cell textAlign="end" fontWeight="bold" fontVariantNumeric="tabular-nums">
-                        {formatRupiahNumber(l.amount)}
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            </Box>
-          ))}
-
-        {p.movedCount > 0n && (
-          <Text fontSize="sm" color="fg.muted" data-testid={`opname-finalize-move-${p.productId}`}>
-            {t("opnameSession.finalize.move", { count: Number(p.movedCount) })}
-          </Text>
-        )}
-      </Card.Body>
-    </Card.Root>
+      >
+        <OpnameIdentityCard session={session} testId="opname-finalize-identity" />
+        <ParcelStatusChange
+          from={<OpnameSessionStatusBadge status={session.status} />}
+          to={<OpnameSessionStatusBadge status={OpnameSessionStatus.FINISH} />}
+          testId="opname-finalize-status"
+        />
+        <Text>{t("opnameSession.finalize.confirmMessage", { owed: formatRupiahNumber(data.owedAmount).replace(" ", "\u00a0") })}</Text>
+      </ConfirmDialog>
+    </Flex>
   );
 }

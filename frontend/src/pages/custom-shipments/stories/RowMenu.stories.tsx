@@ -6,8 +6,6 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import {
   dialogGivesTheFocusBack,
-  layerTakesTheFocus,
-  menuHearsOutside,
   openRowSheet,
   pickRowMenuItem,
   rightClickRow,
@@ -16,7 +14,7 @@ import {
 import { PHONE, SELLING_META, WAREHOUSE_META, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { DESKTOP, SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSellingAt } from "../../../features/restockResolution/storyKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
-import { holdCard } from "../../../lib/holdStory";
+import { holdCard, holdForActs } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S ACTS ARE ITS MENU (backlog #207,
@@ -194,16 +192,6 @@ export const InboundRightClick: Story = {
     ]);
   },
 };
-
-/** The team's card held — its acts' sheet, once it holds the focus and hears a click outside. */
-async function holdForActs(card: HTMLElement, menuTestId: string): Promise<HTMLElement> {
-  await holdCard(card);
-  const sheet = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
-  await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
-  await layerTakesTheFocus(sheet);
-  await menuHearsOutside();
-  return sheet;
-}
 
 /**
  * ON A PHONE — a HELD card opens the row's menu as a bottom sheet named *Parcel #801*: Ubah Tag, Ubah Ongkir, a rule,

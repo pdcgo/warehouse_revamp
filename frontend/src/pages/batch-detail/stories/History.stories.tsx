@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { productLeftItsRacksForStory } from "../../../../.storybook/batchStub";
+import { withHistoryRecords } from "../../../../.storybook/historyRecords";
 import { MovementKind } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
@@ -115,4 +116,17 @@ export const HistoryNamesEachRack: Story = {
     await expect(placed).toHaveTextContent("B-02-1");
     await expect(placed).not.toHaveTextContent(/#\d/);
   },
+};
+
+// A MOVEMENT NAMES ITS RECORD — what Riwayat looks like the day its rows carry one (historyRecords.tsx; pending.ts
+// `record`).
+export const NamesItsRecord: Story = {
+  name: "Restock, order, transfer",
+  decorators: [withHistoryRecords()],
+};
+
+export const NamesItsRecordOnAPhone: Story = {
+  ...NamesItsRecord,
+  name: "Restock, order, transfer on a phone",
+  globals: { viewport: { value: "mobile1" } },
 };

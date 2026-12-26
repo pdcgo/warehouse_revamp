@@ -4,7 +4,8 @@ import { ChevronRight } from "lucide-react";
 
 import type { Metric } from "../../../features/financialAccount/analytics";
 import { ProviderBadge } from "../../../features/financialAccount/badges";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
+import { useIsMobile } from "../../../layouts/shell";
 import { dateInputToUnix, formatUnixDate } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { signed } from "./MetricColumns";
@@ -64,6 +65,7 @@ export function ReportSummary({
   onMovers: (kind: "account" | "provider") => void;
 }) {
   const { t, i18n } = useTranslation();
+  const phone = useIsMobile();
 
   const day = (d: string) => formatUnixDate(dateInputToUnix(d, false));
   // Against the opening balance — nothing to measure against when it opened at zero or below.
@@ -127,6 +129,7 @@ export function ReportSummary({
         line={to ? t("financialAccounts.report.closeAt", { date: day(to) }) : undefined}
         note={t("financialAccounts.report.closeIs")}
         emphasis
+        tall={tallWhenOdd(movers ? 5 : 3, phone)}
         testId="account-report-close"
       />
       {movers && moverCard("account", movers.account)}

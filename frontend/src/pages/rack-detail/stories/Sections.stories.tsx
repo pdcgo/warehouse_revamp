@@ -23,8 +23,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// THREE SECTIONS ON ONE PAGE, IN THE NAV'S ORDER — what is on the shelf first, then the rack's record, then what has
-// happened to it; none behind a tab, and no pair reading twice: Produk carries the price and the value (this staff member
+// THREE SECTIONS ON ONE PAGE, IN THE NAV'S ORDER — what is on the shelf first, then what has happened to it, the rack's
+// record last; none behind a tab, and no pair reading twice: Produk carries the price and the value (this staff member
 // reads them too — the 🔄 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units), Riwayat the Penempatan
 // chip. Produk is lit as the page opens.
 export const OnePageOfSections: Story = {
@@ -35,11 +35,11 @@ export const OnePageOfSections: Story = {
 
     await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
       "products",
-      "info",
       "history",
+      "info",
     ]);
     await expect(canvas.getByTestId("section-nav-products")).toHaveAttribute("aria-current", "location");
-    for (const panel of ["products", "info", "history"]) {
+    for (const panel of ["products", "history", "info"]) {
       await expect(canvas.getByTestId(`rack-${panel}-panel`)).toBeInTheDocument();
     }
     await expect(canvas.queryByRole("tablist")).toBeNull();
@@ -58,7 +58,7 @@ export const OnePageOfSections: Story = {
   },
 };
 
-// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands) — Riwayat, the last section.
+// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands) — Riwayat, under Produk.
 export const TheNavJumps: Story = {
   name: "Nav jumps",
   play: async ({ canvasElement }) => {

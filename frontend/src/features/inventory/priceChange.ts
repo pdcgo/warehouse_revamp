@@ -5,6 +5,7 @@ import { personName } from "../../lib/users";
 import { canWrite, type CurrentTeam } from "../team/TeamContext";
 import { fetchActors } from "../users/queries";
 import type { CountCorrection, PriceChange } from "./MovementTable";
+import type { MovementRecord } from "./RecordLink";
 import { type CountedRow, countCorrectionOf } from "../receivedCount/corrections";
 
 // KOREKSI HARGA's shared rules on the screen side (the-owning-team-revalues-with-a-reason,
@@ -69,7 +70,7 @@ export function priceChangeOf(row: PricedRow, actors: Map<string, PublicUser>): 
  */
 export async function withCorrections<R extends PricedRow & CountedRow>(
   rows: R[],
-): Promise<(R & { priceChange?: PriceChange; countCorrection?: CountCorrection })[]> {
+): Promise<(R & { priceChange?: PriceChange; countCorrection?: CountCorrection; record?: MovementRecord })[]> {
   const corrections = rows.filter((r) => r.kind === MovementKind.REVALUATION || r.receivedCountCorrection !== undefined);
   if (corrections.length === 0) return rows;
 

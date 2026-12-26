@@ -21,19 +21,19 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [info-batch-comes-last](#info-batch-comes-last) | Info Batch is the lowest priority, so it is the last section — under Riwayat on a narrow screen, last in the nav — 🔄 2026-12-24: on a phone it is the last tab |
 | [tiba-keeps-its-date-in-info](#tiba-keeps-its-date-in-info) | the price stays the small line under each count; Tiba's arrival date leaves its card for Info's *Tiba pada* |
 | [the-adjust-dialog-picks-with-chakra-controls](#the-adjust-dialog-picks-with-chakra-controls) | Koreksi's note is a two-row `Textarea`, and its reason a Chakra control — [chakra-first-whenever-it-has-the-component](context_decision.md#chakra-first-whenever-it-has-the-component) applied |
-| [the-adjust-reason-is-a-radio-pill](#the-adjust-reason-is-a-radio-pill) | Koreksi's four reasons are radio pills, all on screen — the list is bounded by the code, so it stays few |
+| [the-adjust-reason-is-a-radio-pill](#the-adjust-reason-is-a-radio-pill) | Koreksi's four reasons are radio pills, all on screen — the list is bounded by the code, so it stays few — 🔄 2026-12-26 Damaged and Lost start at 1 too, [a-reason-starts-at-one-unit](#a-reason-starts-at-one-unit) |
 | [a-batch-is-picked-by-its-own-number](#a-batch-is-picked-by-its-own-number) | Koreksi's batch is a search select (`BatchSelect`) — each option the batch's own number and ready count, where it came from under it; typed by the batch's or the restock's number — 🔄 not on a batch's own page, which gives its batch, [the-batch-page-adjusts-its-own-batch](#the-batch-page-adjusts-its-own-batch) |
 | [the-expiry-prototypes-are-accepted](#the-expiry-prototypes-are-accepted) | the expiry prototypes are accepted — the accept line's optional expiry date, the Batch list's Rak column, the product page's Kedaluwarsa column · 🔄 2026-12-16: on Terima the date moves under the line's outcome, its picker across the column, how long is left in a badge under it ([the-terima-expiry-sits-under-the-detail](restock_decision.md#the-terima-expiry-sits-under-the-detail)) |
 | [a-returns-batch-opens-its-order](#a-returns-batch-opens-its-order) | a batch a return made shows *Retur · order #<id>* and opens the order's warehouse page, `/warehouse-orders/:orderId` — the return half of a-batch-opens-where-it-came-from — 🔄 `/outbound/warehouse-orders/:orderId/detail` (the order's own page; the bare address is the pick page) since [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) — 🔄 2026-12-11 `/warehouse-orders/:orderId/detail`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) |
 | [the-batch-product-is-one-full-card](#the-batch-product-is-one-full-card) | on a batch's page the product — picture, name, code, owner — is one card the width of the figures under it, not a loose line under the title |
 | [what-a-batch-is-said-on-the-list-only](#what-a-batch-is-said-on-the-list-only) | *Apa itu batch?* is on the batch list only — a batch's own page carries none |
 | [placement-is-one-word-its-meaning-a-line](#placement-is-one-word-its-meaning-a-line) | *Ditaruh Saat Diterima* is **Penempatan** — on the section and in the nav — and what it means is a line under the title; its rack search spans the section |
-| [a-placement-names-its-rack](#a-placement-names-its-rack) | each rack in Penempatan is its code with its name under it, and the search finds it by either — 🔄 a pill, its name beside the code, since [the-batch-pages-racks-are-pills](#the-batch-pages-racks-are-pills) |
+| [a-placement-names-its-rack](#a-placement-names-its-rack) | each rack in Penempatan is its code with its name under it, and the search finds it by either — 🔄 a pill, its name beside the code, since [the-batch-pages-racks-are-pills](#the-batch-pages-racks-are-pills) — 🔄 2026-12-26: a line of a list, no table — [a-placement-is-a-line-of-a-list](#a-placement-is-a-line-of-a-list) |
 | [the-batch-info-reads-label-over-value](#the-batch-info-reads-label-over-value) | Info Batch is a quiet label over its value in bold, the facts parted by a thin line — the owner's drawing — 🔄 2026-12-24: the shared `Fact` as every detail page's; on a phone a list by icons |
 | [riwayat-reads-as-penempatan](#riwayat-reads-as-penempatan) | Riwayat is drawn as Penempatan is: a line under its title, its date filter the section's width, each rack its code with its name under it — 🔄 the width shared with Kegiatan since, [riwayat-filters-by-one-kind](#riwayat-filters-by-one-kind) |
 | [a-movement-kind-is-a-badge](#a-movement-kind-is-a-badge) | Riwayat's *Kegiatan* is a badge in the kind's colour — in green, out orange, a move blue, a correction grey; an opt-in of the shared ledger |
 | [last-count-is-a-badge](#last-count-is-a-badge) | Penempatan's *Opname terakhir* is a badge — the date in green within two weeks, in amber past them, *Belum pernah* in grey when never counted |
-| [ready-leads-and-each-figure-says-what-it-counts](#ready-leads-and-each-figure-says-what-it-counts) | on a batch's page *Siap* is the first card of the lifecycle strip, and every card carries a note saying what its units are — 🔄 2026-12-24: Rusak red and Hilang amber above 0; a phone's Siap spans the row |
+| [ready-leads-and-each-figure-says-what-it-counts](#ready-leads-and-each-figure-says-what-it-counts) | on a batch's page *Siap* is the first card of the lifecycle strip, and every card carries a note saying what its units are — 🔄 2026-12-24: Rusak red and Hilang amber above 0; a phone's Siap spans the row — 🔄 2026-12-26: it stands tall at the left instead |
 | [the-owner-weighs-the-same-as-its-product](#the-owner-weighs-the-same-as-its-product) | in the product card the owner is drawn at the product's size — its avatar and name as large, *Pemilik* under it, a thin line between the two; under the product on a phone — 🔄 2026-12-24: no *Pemilik* — the team's code in its place |
 | [the-expiry-left-is-a-badge](#the-expiry-left-is-a-badge) | Info's *Kedaluwarsa* is its day at the size of the facts above it, how long is left a badge beside it — amber within 30 days, red once past, grey beyond; the list keeps its coloured words |
 | [the-batch-page-arrives-in-order](#the-batch-page-arrives-in-order) | a batch's page arrives one block after another, 50ms apart — the heading and the nav, the figures, Penempatan (Info beside it), Riwayat — each with the page's own `enter`; the root no longer rises as one |
@@ -50,16 +50,20 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [the-batch-search-fills-and-reset-ends-the-strip](#the-batch-search-fills-and-reset-ends-the-strip) | on the batch list the search takes all the room the strip leaves, and Reset ends it alone at the right — there from the start, off until a filter narrows; the batch list applying [a-list-search-fills-the-strip-and-reset-ends-it](context_decision.md#a-list-search-fills-the-strip-and-reset-ends-it) |
 | [the-batch-lists-racks-are-pills](#the-batch-lists-racks-are-pills) | on the batch list each rack in *Rak* is the pick page's pill — the racks menu's icon, the code bold, no units; a row's first two and +N on one line, a phone's block every one — 🔄 a phone's block shows no racks since, [a-phone-batch-block-is-short](#a-phone-batch-block-is-short) — 🔄 2026-12-24: the rack the search found is marked, and leads the row's two |
 | [the-batch-pages-racks-are-pills](#the-batch-pages-racks-are-pills) | on a batch's page each rack in Penempatan and Riwayat is the same pill, its name beside the code — on a phone too |
-| [a-batchs-row-adjusts-by-its-four-reasons](#a-batchs-row-adjusts-by-its-four-reasons) | each batch list row has a ⋯ holding Sesuaikan Stok's four reasons — a pick opens the dialog on that batch and that reason; Rusak and Hilang greyed on a Habis batch; no ⋯ while monitored |
+| [a-batchs-row-adjusts-by-its-four-reasons](#a-batchs-row-adjusts-by-its-four-reasons) | each batch list row has a ⋯ holding Sesuaikan Stok's four reasons — a pick opens the dialog on that batch and that reason; Rusak and Hilang greyed on a Habis batch; no ⋯ while monitored — 🔄 2026-12-26 the dialog opens at 1 for Rusak and Hilang too, [a-reason-starts-at-one-unit](#a-reason-starts-at-one-unit) — 🔄 2026-12-26: a phone's card is held for them |
 | [a-batch-row-lights-up](#a-batch-row-lights-up) | on the batch list a row lights up under the pointer — every cell in `bg.muted`; against context's *no hover* (see # Contradiction) — 🔄 2026-12-24: by `ROW_OPENS`, on the selling team's list too |
 | [the-batch-expiry-is-an-icon-under-tiba](#the-batch-expiry-is-an-icon-under-tiba) | the batch list has no Kedaluwarsa column: under Tiba an hourglass and the day, *Kedaluwarsa* and how long is left in its tooltip — quiet far off, an amber badge within 30 days, a red one once past; a phone's block adds the days left — 🔄 a phone's block shows the days left alone, no day, since [a-phone-batch-block-is-short](#a-phone-batch-block-is-short) — 🔄 2026-12-24: always a badge, on every row — grey far off, *Tanpa kedaluwarsa* when it never expires |
-| [a-phone-batch-block-is-short](#a-phone-batch-block-is-short) | on a phone a batch's block is its number, Habis/Tersedia and date, whose goods, *Siap 7 · Rp 463.169*, its source and how long until it expires — no product name, no SKU, no racks, no price × count, no expiry day — 🔄 2026-12-24: a card, its place and what is left on one line; *Tanpa kedaluwarsa* is said |
+| [a-phone-batch-block-is-short](#a-phone-batch-block-is-short) | on a phone a batch's block is its number, Habis/Tersedia and date, whose goods, *Siap 7 · Rp 463.169*, its source and how long until it expires — no product name, no SKU, no racks, no price × count, no expiry day — 🔄 2026-12-24: a card, its place and what is left on one line; *Tanpa kedaluwarsa* is said — 🔄 2026-12-26: no ⋯, what is left a badge under the money — [a-phones-batch-card-is-held-for-its-acts](#a-phones-batch-card-is-held-for-its-acts) |
 | [the-batch-source-is-a-badge](#the-batch-source-is-a-badge) | on the batch list where a batch came from is a badge under its number — a restock blue with a truck, a return purple with the undo arrow — still opening it; a batch's page keeps its link — 🔄 2026-12-24: a column of its own beside the number, the record's name over its kind — [a-batchs-source-is-its-own-column](#a-batchs-source-is-its-own-column) |
-| [habis-is-red-and-tersedia-green](#habis-is-red-and-tersedia-green) | every batch list row says whether anything is left — *Habis* in red at 0 Siap, *Tersedia* in green otherwise; under Siap on a desktop, beside the number on a phone |
+| [habis-is-red-and-tersedia-green](#habis-is-red-and-tersedia-green) | every batch list row says whether anything is left — *Habis* in red at 0 Siap, *Tersedia* in green otherwise; under Siap on a desktop, beside the number on a phone — 🔄 2026-12-26: on a phone *Siap n* in green, or *Habis*, under the money |
 | [the-selling-team-has-a-batch-list](#the-selling-team-has-a-batch-list) | a selling team has a Batch list too — under Produk, after Bundel, at `/products/batches`: the warehouse list drawn for the team that owns the goods — Gudang where it had Tim, no Rak, Koreksi Harga in the ⋯, a row opens [its own page](#a-selling-teams-batch-has-its-own-page); the search, the expiry and the dates held and marked — 🔄 2026-12-24: it lights up its row, and its Gudang is the name over the code |
 | [a-selling-teams-batch-has-its-own-page](#a-selling-teams-batch-has-its-own-page) | the selling team's Batch row opens a page of its own, `/products/batches/:batchId?product=` — the warehouse's batch page without Penempatan or Sesuaikan Stok, Koreksi Harga in the heading, the warehouse in the product card; read through its product, marked |
 | [a-batchs-source-is-its-own-column](#a-batchs-source-is-its-own-column) | on both batch lists *Asal* stands beside the number — the restock or the order by name, opening it, over a Restok / Retur badge; on a batch's page it is a pill under the title |
 | [the-phone-batch-page-is-in-tabs](#the-phone-batch-page-is-in-tabs) | on a phone a batch's page is three tabs, Stok · Riwayat · Info, its act an outlined button at the first one's foot |
+| [a-reason-starts-at-one-unit](#a-reason-starts-at-one-unit) | Sesuaikan Stok opens Rusak and Hilang at **1** unit, as Ditemukan — only Hitung Ulang opens at the stock on hand |
+| [a-phones-batch-card-is-held-for-its-acts](#a-phones-batch-card-is-held-for-its-acts) | on a phone a batch's card draws no ⋯ — a hold opens its acts; the money stands alone, what is left a badge under it |
+| [a-phones-expiry-card-stands-tall](#a-phones-expiry-card-stands-tall) | on a phone the batch list's Kedaluwarsa figure stands two rows high at the right |
+| [a-placement-is-a-line-of-a-list](#a-placement-is-a-line-of-a-list) | on a batch's page Penempatan is a list, not a table — the rack's pill, its last count, how many |
 
 ## the-batches-follow-the-screen-rules
 
@@ -317,7 +321,7 @@ Alasan *   ( ◉ Hitung ulang )  ( ○ Rusak )  ( ○ Hilang )  ( ○ Ditemukan 
 | --- | --- |
 | why it stays few | the list is `StockAdjustReason` (Recount, Damaged, Lost) and Found — each with its own ledger rule on the server (a whole-shelf count, a batch's write-off, a request that waits). A fifth reason is a proto and server change, never data that grows — bounded forever, not only today |
 | the control | `RadioPills` ([a-dialog-choice-is-a-radio-pill](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill)) — every reason on screen, one click to change it, the chosen one rose; Recount as it opens. A list to open was a click to see four words |
-| what follows a pick | unchanged — Damaged and Lost ask for their batch, Found shows its waiting line and starts the count at 1 |
+| what follows a pick | unchanged — Damaged and Lost ask for their batch, Found shows its waiting line and starts the count at 1. 🔄 2026-12-26 so do Damaged and Lost ([a-reason-starts-at-one-unit](#a-reason-starts-at-one-unit)) |
 | the rule it applies | [chakra-first-whenever-it-has-the-component](context_decision.md#chakra-first-whenever-it-has-the-component): one of a few choices is a radio; a `Select` is for a longer list, a `Combobox` for one that grows |
 | pinned by | AdjustStockDialog `Reason and note` (four radios, Recount checked, no combobox, Lost then asks for its batch) · `FoundWaitsForApproval`, `DamagedStillNamesItsBatch` pick through it · e2e `found_requests.spec.ts` |
 
@@ -1086,7 +1090,7 @@ a pick → Sesuaikan Stok on THAT batch, its reason already picked
 | --- | --- |
 | the menu | `RowMenu` — the ⋯ in the row's last cell (`RowMenuDots`), a sheet from the block's ⋯ on a phone (`RowMenuButton`); titled *Batch #<id>*; four items, each with its icon: *Hitung Ulang* · *Rusak* · *Hilang* · *Ditemukan* — the dialog's own four reasons, in its order |
 | no step button | all four in the ⋯, as asked — none is the row's one next step ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)) |
-| a pick | opens `AdjustStockDialog` as a batch's page does ([the-batch-page-adjusts-its-own-batch](#the-batch-page-adjusts-its-own-batch), [the-adjust-dialog-leads-with-what-it-adjusts](#the-adjust-dialog-leads-with-what-it-adjusts)) — that batch said at the top, its racks the only ones offered, Rusak and Hilang taking it — on the reason picked (the dialog's new `initialReason`; Ditemukan starts at 1 unit, the rest at the stock on hand). The reason can still be changed in the dialog |
+| a pick | opens `AdjustStockDialog` as a batch's page does ([the-batch-page-adjusts-its-own-batch](#the-batch-page-adjusts-its-own-batch), [the-adjust-dialog-leads-with-what-it-adjusts](#the-adjust-dialog-leads-with-what-it-adjusts)) — that batch said at the top, its racks the only ones offered, Rusak and Hilang taking it — on the reason picked (the dialog's new `initialReason`; Ditemukan starts at 1 unit, the rest at the stock on hand — 🔄 2026-12-26 only Hitung Ulang does, [a-reason-starts-at-one-unit](#a-reason-starts-at-one-unit)). The reason can still be changed in the dialog |
 | what it reads | the row does not carry the product, its places or the batch's racks; `pages/batches/components/BatchAdjust` reads them for the ONE batch picked — the batch page's own two reads — and opens the dialog once they land |
 | a Habis batch | *Rusak* and *Hilang* greyed, *Habis* beside them — they take units the batch no longer has; *Hitung Ulang* and *Ditemukan* stay, they are the shelf's and the found units' |
 | monitored | no ⋯ and no column for it while the admin team monitors the warehouse (`canWrite`) |
@@ -1421,6 +1425,80 @@ flowchart LR
 | the selling team's page | the same three tabs, no Penempatan, Koreksi Harga at the foot |
 | the dates and Kegiatan | drawers from the bottom, as [a-phones-date-filter-is-a-drawer](context_decision.md#a-phones-date-filter-is-a-drawer) |
 | pinned by | *…/Batches/Detail* › *Mobile*, *Mobile · History*, *Mobile · Info*; *Pages/Selling/Products/Batches/Detail* › *Mobile* |
+
+## a-reason-starts-at-one-unit
+
+> Owner, 2026-12-26 — as understood: yes to starting Rusak and Hilang at 1; they opened at the whole stock.
+
+```
+Hitung Ulang   [ −   8   + ]    what is counted, so it opens at what is there — Tetap until typed
+Rusak          [ −   1   + ]  ┐
+Hilang         [ −   1   + ]  ├ how many units the act takes or adds, so it opens at one
+Ditemukan      [ −   1   + ]  ┘
+```
+
+| | |
+| --- | --- |
+| why | at the whole stock, a pick and one careless press wrote the batch's every unit off |
+| changing the reason | between Rusak, Hilang and Ditemukan what was typed stays — it means the same. To or from Hitung Ulang the figure starts again |
+| where | `features/inventory/AdjustStockDialog`, so every way in: a product's page, a batch's page, the batch list's ⋯, a rack's page |
+| amends | [the-adjust-reason-is-a-radio-pill](#the-adjust-reason-is-a-radio-pill), [a-batchs-row-adjusts-by-its-four-reasons](#a-batchs-row-adjusts-by-its-four-reasons) |
+| pinned by | *AdjustStockDialog*: `Damaged and Lost start at one`, `FoundWaitsForApproval` · *List/Row Menu*: `Four reasons in the ⋯` |
+
+## a-phones-batch-card-is-held-for-its-acts
+
+> Owner, 2026-12-26 — as understood: the batch lists as the rack list — no ⋯ on a phone's card, a hold opens the acts; what
+> is left is a badge under the money.
+
+```
+👆 Ketuk kartu untuk membuka, tahan untuk aksi
+#5031                              9 Jun 10:00
+👥 Toko Melati                      Rp 463.169
+(🚚 Restok #503) (⧗ 20 hari lagi)     [Siap 7]     green; [Habis] in red at 0
+```
+
+| | |
+| --- | --- |
+| the acts | the desktop row's ⋯, as a bottom sheet — [a-phone-card-with-acts-is-held-for-them](context_decision.md#a-phone-card-with-acts-is-held-for-them) |
+| what is left | the badge says the count, so no *Tersedia* beside the number; the money stands alone |
+| the expiry | beside the source, on its line |
+| the selling team's list | the same card, its product on a line of its own; the acts are Koreksi Harga's |
+| pinned by | *Pages/Warehouse/Inventories/Batches/List*: `Mobile` · *…/List/Row Menu* · *Pages/Selling/Products/Batches/List* |
+
+## a-phones-expiry-card-stands-tall
+
+> Owner, 2026-12-26 — as understood: the batch list's figures on a phone — the expiry at the right, larger.
+
+```
+┌ Batch        ┐ ┌ Kedaluwarsa  ┐
+│ 6            │ │ ≤ 30 hari    │
+├ Nilai siap   ┤ │              │
+└ Rp 1.630.008 ┘ └ 3            ┘
+```
+
+| | |
+| --- | --- |
+| why at the right | it is not the lead: the count is, and it stays the first read. Its name is the longest, so the tall card is the one that has room for it |
+| both lists | one strip, `features/inventory/BatchSummary` |
+| a batch's own page | Siap is the tall one, at the left — [an-odd-strip-stands-its-lead-tall](context_decision.md#an-odd-strip-stands-its-lead-tall) |
+| pinned by | *…/Batches/List*: `Mobile` · *…/Batches/Detail*: `Mobile` |
+
+## a-placement-is-a-line-of-a-list
+
+> Owner, 2026-12-26 — as understood: Penempatan on the warehouse's batch page becomes a list.
+
+```
+desktop                                                         phone
+(▦ A-01-1 Aisle A bawah)   Opname terakhir [20 Nov]    5 pcs    (▦ A-01-1 Aisle A bawah)   5 pcs
+─────────────────────────────────────────────────────────       Opname terakhir [20 Nov]
+(▦ B-02-1 Aisle B)         Opname terakhir [Belum …]   2 pcs    ─────────────────────────────────
+```
+
+| | |
+| --- | --- |
+| why no table | three facts a line, and the rack's pill already names its own column |
+| kept | the search over the racks, its marks, the count's badge by its age ([last-count-is-a-badge](#last-count-is-a-badge)), the pager that steps aside |
+| pinned by | *…/Batches/Detail/Sections* |
 
 # Contradiction
 

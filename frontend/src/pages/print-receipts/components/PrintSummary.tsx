@@ -1,7 +1,8 @@
 import { Span } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
+import { useIsMobile } from "../../../layouts/shell";
 import { PRINTED_HOURS } from "../printedStore";
 
 // THE PRINT AT A GLANCE, AT THE TOP (owner: *"summary di atas saja"*, *"akan dicetak di atas tidak perlu"*,
@@ -29,12 +30,14 @@ export function PrintSummary({
   invalid: number;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const k = (key: string) => t(`printReceipts.summary.${key}`);
 
   return (
     <SummaryStrip testId="print-receipts-summary">
       <SummaryCard
         emphasis
+        tall={tallWhenOdd(5, phone)}
         label={k("total")}
         value={<Span data-testid="print-receipts-summary-total">{total}</Span>}
         note={k("totalNote")}

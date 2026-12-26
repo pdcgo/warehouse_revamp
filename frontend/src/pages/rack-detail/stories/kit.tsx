@@ -1,7 +1,11 @@
+import { Text } from "@chakra-ui/react";
+import { useLocation, useParams } from "react-router-dom";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import type { RackHistoryRow } from "../../../features/racks/queries";
+import { MovementKind } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { RackDetailPage } from "../index";
@@ -17,11 +21,27 @@ import { RackDetailPage } from "../index";
 // Beras 74 ×8 (Melati, 12). A-01-2 (42) holds Kopi ×6 and Teh Melati 72 ×3, which a count is holding. B-02-1 (43) is
 // empty.
 
+/** The product's page, a stub that says which product it was opened on and from where. */
+function AtProduct() {
+  const { productId } = useParams();
+  const { state } = useLocation();
+
+  return (
+    <Text data-testid="at-product" data-product-id={productId} data-from={(state as { from?: string } | null)?.from}>
+      product {productId}
+    </Text>
+  );
+}
+
 export function routedAt(rackId: bigint) {
   return routedPage(
     [
       { path: "/inventories/racks/:rackId", element: <RackDetailPage /> },
       marker("/inventories/racks", "at-rack-list"),
+      { path: "/inventories/products/:productId", element: <AtProduct /> },
+      marker("/inventories/restock/503", "at-restock"),
+      marker("/inventories/transfer/27", "at-transfer"),
+      marker("/warehouse-orders/106/detail", "at-order"),
     ],
     `/inventories/racks/${rackId}`,
   );
@@ -38,6 +58,21 @@ export const FromTheList = routedPage(
   ],
   { pathname: "/inventories/racks/41", state: { from: "/inventories/racks?q=a-01" } },
 );
+
+// A DAY AT A-01-1, one row of each kind a record can be behind, ending at what the shelf holds: Kopi 12, Gula 5, Beras 8
+// (withHistoryRecords). A move between racks has no record.
+const DAY: [MovementKind, bigint, bigint, bigint][] = [
+  [MovementKind.PICK, 71n, -3n, 12n],
+  [MovementKind.MOVE, 74n, -4n, 8n],
+  [MovementKind.TRANSFER_OUT, 73n, -10n, 5n],
+  [MovementKind.RETURN, 71n, 1n, 15n],
+  [MovementKind.TRANSFER_IN, 73n, 15n, 15n],
+  [MovementKind.RECEIVE, 74n, 12n, 12n],
+];
+
+/** Riwayat's rows, that day. */
+export const dayOf = (like: RackHistoryRow): RackHistoryRow[] =>
+  DAY.map(([kind, productId, delta, balance], i) => ({ ...like, id: BigInt(900 - i), kind, productId, delta, balance }));
 
 /** Everything in a file's meta but its title. */
 export const RACK_DETAIL_META = {

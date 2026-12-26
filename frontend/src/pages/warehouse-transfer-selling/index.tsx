@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Badge, Box, Button, Collapsible, Flex, HStack, Heading, Icon, Skeleton, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeftRight, ArrowRight, Info, List, Plus, Pointer, SearchX, Warehouse } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Info, List, Plus, SearchX, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
@@ -30,6 +30,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
+import { HoldHint } from "../../components/chrome/HoldHint";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { ALL_DATES, DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
@@ -285,12 +286,7 @@ export function WarehouseTransferSellingPage() {
       // the transfer; a HOLD opens its acts, and the line over the cards says so.
       return (
         <Stack gap="3" data-testid="transfers-table" data-layout="phone">
-          {writable && (
-            <HStack gap="1.5" color="fg.muted" data-testid="transfers-hold-hint">
-              <Icon as={Pointer} boxSize="3.5" flexShrink={0} />
-              <Text fontSize="xs">{t("warehouseTransfer.sellingHoldHint")}</Text>
-            </HStack>
-          )}
+          {writable && <HoldHint testId="transfers-hold-hint" />}
           {transfers.map((transfer) => (
             <SellingTransferBlock
               key={transfer.id.toString()}

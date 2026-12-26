@@ -3,8 +3,9 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario, customShipmentWrites } from "../../../../.storybook/customShipmentScenario";
 import { layerHasTheFocus } from "../../../components/chrome/layerStory";
+import { isABottomDrawer } from "../../../components/chrome/phoneFootStory";
 import { toastSays } from "../../../components/feedback/toastStory";
-import { clearToasts, moneySent, typeInto } from "../../../features/customShipment/storyKit";
+import { PHONE, clearToasts, moneySent, typeInto } from "../../../features/customShipment/storyKit";
 import { userEvent } from "../../../lib/userEventStory";
 import { DETAIL_META, opened, parcelAt, writes } from "./kit";
 
@@ -33,7 +34,8 @@ async function openDialog(canvasElement: HTMLElement) {
 }
 
 // THE DIALOG — titled without the courier, the parcel's identity card in place of a courier field, then the alert: the
-// freight is not paid yet, and what the warehouse pays is billed to the team. Nothing is sent until Serahkan.
+// freight is not paid yet, and what the warehouse pays is billed to the team; then what the act does to the status
+// (an-act-names-its-record-and-its-status-move). Nothing is sent until Serahkan.
 export const TheDialog: Story = {
   name: "The dialog",
   play: async ({ canvasElement }) => {
@@ -51,7 +53,23 @@ export const TheDialog: Story = {
     const pay = dialog.getByTestId("custom-shipment-handover-pay");
     const cost = dialog.getByTestId("custom-shipment-handover-cost");
     await expect(pay.compareDocumentPosition(cost) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Picked → handed over.
+    await expect(dialog.getByTestId("custom-shipment-handover-status-from")).toHaveTextContent("Picked");
+    await expect(dialog.getByTestId("custom-shipment-handover-status-to")).toHaveTextContent("Handed over");
     await expect(customShipmentWrites()).toEqual([]);
+  },
+};
+
+// ON A PHONE IT IS A DRAWER FROM THE BOTTOM, as every other act's (a-phones-dialog-is-a-drawer).
+export const PhoneHandover: Story = {
+  name: "Phone · in a drawer",
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const { dialog } = await openDialog(canvasElement);
+
+    await isABottomDrawer(screen.getByRole("alertdialog", { name: "Hand Over #808" }));
+    await expect(dialog.getByTestId("custom-shipment-handover-status")).toBeVisible();
+    await expect(dialog.getByTestId("custom-shipment-handover-cost")).toBeVisible();
   },
 };
 

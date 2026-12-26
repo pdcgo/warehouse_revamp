@@ -29,7 +29,6 @@ import {
   useImportStream,
 } from "../../../features/settlementImport/useImportStream";
 import { LogLevel } from "../../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
-import { formatFileSize } from "../../../lib/fileSize";
 
 // A statement is the .xlsx the platform exports — both readers take nothing else.
 const ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -146,7 +145,7 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
                   </Field.Root>
 
                   {/* The drop box of the other uploads. The file stays here until the import starts, so the box shows its
-                      size where theirs show a link. Off until the shop says whose statement this is. */}
+                      size alone — nothing to open yet. Off until the shop says whose statement this is. */}
                   <Field.Root required>
                     <Field.Label>{t("settlementImports.dialog.file")}</Field.Label>
                     <FileDropField
@@ -156,7 +155,7 @@ export function ImportFileDialog({ teamId }: { teamId: bigint }) {
                       maxBytes={MAX_FILE_BYTES}
                       tooLargeText={t("settlementImports.dialog.tooLarge")}
                       wrongTypeText={t("settlementImports.dialog.notXlsx")}
-                      attached={file ? { name: file.name, mimeType: file.type, url: "", note: formatFileSize(file.size) } : undefined}
+                      attached={file ? { name: file.name, mimeType: file.type, url: "", sizeBytes: file.size } : undefined}
                       onFile={setFile}
                       onRemove={() => setFile(null)}
                       disabled={!importable}

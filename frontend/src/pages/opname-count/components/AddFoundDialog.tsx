@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Dialog, Field, Portal, Stack, Text } from "@chakra-ui/react";
+import { Alert, Button, Field, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { PackagePlus } from "lucide-react";
 
 import { rpcError } from "../../../api/clients";
+import { DialogSheet } from "../../../components/chrome/DialogSheet";
 import { ProductSelect } from "../../../components/products/ProductSelect";
 import { toaster } from "../../../components/feedback/Toaster";
 import { useAddFoundOpnameRow } from "../../../features/opname/queries";
@@ -30,8 +32,6 @@ export function AddFoundDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  // FULL SCREEN ONLY ON A PHONE — by the JS breakpoint, never a responsive `size`: Chakra merges a responsive variant, so
-  // `{ base: "full", md: ... }` kept full's min-height on desktop and stretched the dialog to the window's height.
   const isMobile = useIsMobile();
   const add = useAddFoundOpnameRow();
 
@@ -70,72 +70,79 @@ export function AddFoundDialog({
     );
   }
 
+  const half = isMobile ? "1" : undefined;
+
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => close(e.open)} size={isMobile ? "full" : "md"}>
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="opname-found-dialog">
-            <Dialog.Header>
-              <Dialog.Title>{t("opnameSession.found.title", { code: rackCode })}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <Stack gap="card">
-                <Text fontSize="sm" color="fg.muted">
-                  {t("opnameSession.found.help")}
-                </Text>
-                <Field.Root required>
-                  <Field.Label>
-                    {t("opnameSession.found.product")}
-                    <Field.RequiredIndicator />
-                  </Field.Label>
-                  {/* What this warehouse holds or has held (a-warehouse-picks-only-what-it-has-held) — a product its team
-                      never had here is not stock here yet, so it is not offered; the refusal below stays as the backstop. */}
-                  <ProductSelect
-                    teamId={warehouseId}
-                    scope="warehouse"
-                    portalled={false}
-                    value={product?.id ?? 0n}
-                    placeholder={t("opnameSession.found.productPlaceholder")}
-                    onChange={(p) => {
-                      setProduct(p ? { id: p.id, name: p.name } : null);
-                      setNeverHere(false);
-                    }}
-                  />
-                  <Field.HelperText>{t("inventory.pickHeldHelp")}</Field.HelperText>
-                </Field.Root>
-                {neverHere && (
-                  <Alert.Root status="warning" data-testid="opname-found-never-here">
-                    <Alert.Indicator />
-                    <Alert.Content>
-                      <Alert.Title>{t("opnameSession.found.neverHereTitle")}</Alert.Title>
-                      <Alert.Description>{t("opnameSession.found.neverHereBody")}</Alert.Description>
-                    </Alert.Content>
-                  </Alert.Root>
-                )}
-                {error && (
-                  <Alert.Root status="error" data-testid="opname-found-error">
-                    <Alert.Indicator />
-                    <Alert.Content>
-                      <Alert.Description>{error}</Alert.Description>
-                    </Alert.Content>
-                  </Alert.Root>
-                )}
-              </Stack>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Dialog.ActionTrigger asChild>
-                <Button variant="outline" data-testid="opname-found-cancel">
-                  {t("opnameSession.create.dismiss")}
-                </Button>
-              </Dialog.ActionTrigger>
-              <Button colorPalette="brand" disabled={!product || neverHere} loading={add.isPending} onClick={submit} data-testid="opname-found-submit">
-                {t("opnameSession.found.submit")}
-              </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+    <DialogSheet
+      sheet={isMobile}
+      open={open}
+      onOpenChange={close}
+      size="md"
+      title={t("opnameSession.found.title", { code: rackCode })}
+      contentTestId="opname-found-dialog"
+      body={
+        <Stack gap="card">
+          <Text fontSize="sm" color="fg.muted">
+            {t("opnameSession.found.help")}
+          </Text>
+          <Field.Root required>
+            <Field.Label>
+              {t("opnameSession.found.product")}
+              <Field.RequiredIndicator />
+            </Field.Label>
+            {/* What this warehouse holds or has held (a-warehouse-picks-only-what-it-has-held) — a product its team
+                never had here is not stock here yet, so it is not offered; the refusal below stays as the backstop. */}
+            <ProductSelect
+              teamId={warehouseId}
+              scope="warehouse"
+              portalled={false}
+              sheetTitle={t("opnameSession.found.product")}
+              value={product?.id ?? 0n}
+              placeholder={t("opnameSession.found.productPlaceholder")}
+              onChange={(p) => {
+                setProduct(p ? { id: p.id, name: p.name } : null);
+                setNeverHere(false);
+              }}
+            />
+            <Field.HelperText>{t("inventory.pickHeldHelp")}</Field.HelperText>
+          </Field.Root>
+          {neverHere && (
+            <Alert.Root status="warning" data-testid="opname-found-never-here">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>{t("opnameSession.found.neverHereTitle")}</Alert.Title>
+                <Alert.Description>{t("opnameSession.found.neverHereBody")}</Alert.Description>
+              </Alert.Content>
+            </Alert.Root>
+          )}
+          {error && (
+            <Alert.Root status="error" data-testid="opname-found-error">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{error}</Alert.Description>
+              </Alert.Content>
+            </Alert.Root>
+          )}
+        </Stack>
+      }
+      footer={
+        <HStack gap="2" w={isMobile ? "full" : undefined}>
+          <Button variant="outline" flex={half} onClick={() => close(false)} data-testid="opname-found-cancel">
+            {t("opnameSession.create.dismiss")}
+          </Button>
+          <Button
+            colorPalette="brand"
+            flex={half}
+            disabled={!product || neverHere}
+            loading={add.isPending}
+            onClick={submit}
+            data-testid="opname-found-submit"
+          >
+            <Icon as={PackagePlus} boxSize="4" />
+            {t("opnameSession.found.submit")}
+          </Button>
+        </HStack>
+      }
+    />
   );
 }

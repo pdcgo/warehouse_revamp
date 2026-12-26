@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Badge, Box, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
-import { ArrowRightLeft, Boxes, Pencil, SearchX } from "lucide-react";
+import { ArrowRightLeft, Boxes, Package, Pencil, SearchX, Wallet } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -20,7 +20,7 @@ import { formatRupiah } from "../../lib/money";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../team/TeamContext";
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
 import { AdjustStockDialog } from "./AdjustStockDialog";
 import { LastCountBadge } from "./LastCountBadge";
 import { MoveStockDialog } from "./MoveStockDialog";
@@ -377,6 +377,10 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
       <SummaryStrip testId="inventory-summary">
         <SummaryCard
           emphasis
+          large
+          small={isMobile}
+          tall={tallWhenOdd(3, isMobile)}
+          icon={Package}
           label={t("inventory.shape.products")}
           value={totals ? totals.products.toLocaleString("id-ID") : "—"}
           line={totals && totals.atZero > 0 ? t("inventory.shape.atZero", { count: totals.atZero }) : undefined}
@@ -384,12 +388,18 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
           testId="inventory-stat-products"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Boxes}
           label={t("inventory.shape.units")}
           value={totals ? t("products.stat.pcs", { n: totals.units.toLocaleString("id-ID") }) : "—"}
           note={t("inventory.shape.unitsNote")}
           testId="inventory-stat-units"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Wallet}
           label={t("inventory.shape.value")}
           value={totals ? formatRupiah(totals.value) : "—"}
           note={t("inventory.shape.valueNote")}

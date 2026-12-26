@@ -30,6 +30,7 @@ const TEXTS = {
   tooLargeText: "That file is larger than 1 KB",
   wrongTypeText: "Only a picture or a PDF",
   removeLabel: "Remove resi",
+  openText: "Open",
   openLabel: "Open in a new tab",
   dropText: "Let go to upload",
   testId: "resi",
@@ -50,7 +51,7 @@ function Field(props: Partial<FileDropFieldProps> & { onFileSpy?: (file: File) =
         attached={attached}
         onFile={(file) => {
           onFileSpy?.(file);
-          setAttached({ name: file.name, mimeType: file.type, url: "" });
+          setAttached({ name: file.name, mimeType: file.type, url: "", sizeBytes: file.size });
         }}
         onRemove={() => setAttached(undefined)}
       />
@@ -71,7 +72,7 @@ export const Empty: Story = {
   },
 };
 
-/** A FILE PICKED — the same box shows it (its name, a link to open it), and the × takes it off again. */
+/** A FILE PICKED — the same box shows it (its name, its size, a link to open it), and the × takes it off again. */
 export const PickedThenRemoved: Story = {
   render: () => <Field onFileSpy={fn()} />,
   play: async ({ canvasElement }) => {
@@ -81,6 +82,7 @@ export const PickedThenRemoved: Story = {
     await userEvent.upload(input(canvasElement), new File(["%PDF"], "resi-jne.pdf", { type: "application/pdf" }));
     await waitFor(() => expect(canvas.getByTestId("resi-name")).toHaveTextContent("resi-jne.pdf"));
     await expect(canvas.getByTestId("resi")).toHaveAttribute("data-attached");
+    await expect(canvas.getByTestId("resi-size")).toHaveTextContent("1 KB");
     // One height in both states, so the form does not move when a file arrives.
     await expect(Math.abs(canvas.getByTestId("resi").getBoundingClientRect().height - height)).toBeLessThan(1);
 
@@ -90,7 +92,8 @@ export const PickedThenRemoved: Story = {
   },
 };
 
-/** ATTACHED — the name and the preview open the file in a new tab. */
+/** ATTACHED — *Open* and the preview open the file in a new tab. Its size stands before *Open* only when it is known: the
+ * server says none of a file kept before. */
 export const Attached: Story = {
   render: () => <Field attached={ATTACHED} />,
   play: async ({ canvasElement }) => {
@@ -98,6 +101,28 @@ export const Attached: Story = {
     await expect(canvas.getByTestId("resi-open")).toHaveAttribute("href", ATTACHED.url);
     await expect(canvas.getByTestId("resi-open")).toHaveAttribute("target", "_blank");
     await expect(canvas.getByTestId("resi-preview")).toHaveAttribute("href", ATTACHED.url);
+    await expect(canvas.getByTestId("resi-open")).toHaveTextContent(/^Open$/);
+    await expect(canvas.getByTestId("resi-open")).toHaveAccessibleName("Open in a new tab");
+    await expect(canvas.queryByTestId("resi-size")).toBeNull();
+  },
+};
+
+/** ITS SIZE BEFORE THE LINK — `1.2 MB · Open`, on one line. */
+export const SizeThenOpen: Story = {
+  render: () => <Field attached={{ ...ATTACHED, sizeBytes: 1.2 * 1024 * 1024 }} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("resi-size").parentElement).toHaveTextContent(/^1\.2 MB·Open$/);
+  },
+};
+
+/** UPLOADING — the × is gone meanwhile: the upload would land after it and put the file back. */
+export const Uploading: Story = {
+  render: () => <Field attached={{ ...ATTACHED, sizeBytes: 1.2 * 1024 * 1024 }} busy />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("resi-name")).toHaveTextContent("resi-jne.pdf");
+    await expect(canvas.queryByTestId("resi-remove")).toBeNull();
   },
 };
 
@@ -176,17 +201,18 @@ export const TheSameFileTwice: Story = {
 export const NotSentYet: Story = {
   render: () => (
     <Field
+      openText={undefined}
       attached={{
         name: "statement.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         url: "",
-        note: "1.2 MB",
+        sizeBytes: 1.2 * 1024 * 1024,
       }}
     />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId("resi-note")).toHaveTextContent("1.2 MB");
+    await expect(canvas.getByTestId("resi-size")).toHaveTextContent("1.2 MB");
     await expect(within(canvas.getByTestId("resi")).queryByRole("link")).toBeNull();
   },
 };

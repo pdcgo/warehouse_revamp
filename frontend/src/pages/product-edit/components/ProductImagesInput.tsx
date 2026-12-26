@@ -1,11 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, FileUpload, Flex, Icon, IconButton, Image, SimpleGrid, Spinner, Stack, Text } from "@chakra-ui/react";
-import { ImagePlus, Plus, Star, TriangleAlert, X } from "lucide-react";
+import {
+  Badge,
+  Box,
+  Button,
+  Center,
+  FileUpload,
+  Flex,
+  Icon,
+  IconButton,
+  Image,
+  SimpleGrid,
+  Spinner,
+  Stack,
+  Text,
+  useFileUpload,
+} from "@chakra-ui/react";
+import { Crop, ImagePlus, Plus, Star, TriangleAlert, X } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import { DocumentResourceType } from "../../../gen/warehouse/document/v1/document_pb";
 import { useDocumentUpload } from "../../../features/documents/useDocumentUpload";
+import { IconHint } from "../../../components/feedback/IconHint";
 import { toaster } from "../../../components/feedback/Toaster";
+import { SquareCropDialog } from "./SquareCropDialog";
+import { closePhoto, isSquare, middleSquare, openPhoto, sameSquare } from "./squarePhoto";
+import type { Cut, Photo, Square } from "./squarePhoto";
 
 // One product image, as the product RPCs carry it: the full public URL plus its (best-effort)
 // thumbnail. Both come from the two-phase document_service upload.
@@ -35,10 +54,10 @@ function droppedImageUrl(data: DataTransfer): string {
 
 // The picture at an address, as a File the upload already knows how to send — or why it could not be had. A site that
 // sends no CORS header cannot be read from a page at all: the browser refuses, and that is "blocked", not a bug here.
-async function fileFromUrl(url: string): Promise<File | "blocked" | "not-image"> {
+async function fileFromUrl(url: string, init?: RequestInit): Promise<File | "blocked" | "not-image"> {
   let blob: Blob;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, init);
     if (!res.ok) return "blocked";
     blob = await res.blob();
   } catch {
@@ -83,11 +102,15 @@ async function fileFromUrl(url: string): Promise<File | "blocked" | "not-image">
 // that will not hand its picture over is answered with how to copy it instead. The COVER CHANGES BY ★, not by dragging a box onto the big one: a reorder by drag does not work
 // under a finger, and this form is used from a phone at the shelf too.
 //
+// EVERY PICTURE IS SQUARE (a-product-picture-is-cut-square): each file is opened before it is sent, and one that is not 1:1 is cut to a
+// square first (SquareCropDialog), one at a time. A square one goes straight in. THE COVER IS CROPPED AGAIN by the icon beside
+// its ✕: from the whole photo when it was picked on this form, from the stored picture otherwise.
+//
 // `value` (the uploaded URLs) is our single source of truth for how many images exist. Chakra's
 // FileUpload keeps its OWN cumulative list of picked File objects, which would drift from `value`
-// (it accumulates across picks and is not touched by our Remove) — so we REMOUNT it after every
-// commit (a bumped `pickerKey`) to reset that internal list. That way each pick's `acceptedFiles` is exactly the
-// newly-chosen files, never a stale sum. `maxFiles` is NOT capped to the remaining room: past its cap the picker refuses
+// (it accumulates across picks and is not touched by our Remove) — so its list is HELD EMPTY (NO_FILES), and each pick's
+// `acceptedFiles` is exactly the newly-chosen files, never a stale sum. ⚠ Never empty it by remounting the picker: the
+// gallery is inside it, and every picture would load and settle again at each upload. `maxFiles` is NOT capped to the remaining room: past its cap the picker refuses
 // the whole drop without a word, where `onFiles` keeps the first ones that fit and says so.
 // How the gallery looks while something is dragged over it — a file, or a web page's picture.
 const LIFTED = { color: "brand.fg", translate: "0 -2px" } as const;
@@ -104,6 +127,16 @@ const DROP_ICON = { transitionProperty: "color, translate", transitionDuration: 
 const MAX_IMAGE_MB = 15;
 // More than any one drop — see `maxFiles` above.
 const ANY_NUMBER = 1000;
+const NO_FILES: File[] = [];
+
+/** The picture at an address, in the browser and ready to show — or not to be had; either way the wait is over. */
+function pictureReady(url: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.onload = img.onerror = () => resolve();
+    img.src = url;
+  });
+}
 
 export function ProductImagesInput({
   teamId,
@@ -119,12 +152,9 @@ export function ProductImagesInput({
   const { t } = useTranslation();
   // How many files are uploading — the boxes they will fill spin in place meanwhile.
   const [pending, setPending] = useState(0);
-  const [pickerKey, setPickerKey] = useState(0);
-  // A synchronous guard: FileUpload can fire onFileChange more than once per pick (accept + reject
-  // events), and React state updates lag — a ref prevents the second fire from re-uploading.
+  // A synchronous guard: one round of files at a time — React state lags, a ref does not.
   const uploadingRef = useRef(false);
 
-  const busy = pending > 0;
   const full = value.length >= max;
 
   // A picture dragged from a web page over the gallery — the dropzone lights only for FILES, so this lights it for a
@@ -132,11 +162,34 @@ export function ProductImagesInput({
   const [webDrag, setWebDrag] = useState(false);
   // A picture refused before it was sent — too large, or not a picture — said under the gallery until the next one.
   const [refused, setRefused] = useState("");
+  // The pictures waiting to be cut square, and who is waiting for the cuts.
+  const [toCrop, setToCrop] = useState<{ photos: Photo[]; onDone: (cut: (Cut | null)[]) => void } | null>(null);
+  // The photo behind each picture picked on this form, and the square taken from it — cropping it again starts from the
+  // whole photo, so a part cut away before can come back.
+  const sources = useRef(new Map<string, Cut>());
+  // The picture being cropped again — it spins while it is read and while its new cut goes up.
+  const [recropping, setRecropping] = useState("");
+  const busy = pending > 0 || recropping !== "";
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
-  // commit updates the images AND resets the picker so its internal file list can't accumulate.
+  const picker = useFileUpload({
+    accept: "image/*",
+    acceptedFiles: NO_FILES,
+    maxFiles: ANY_NUMBER,
+    disabled: busy || full,
+    onFileChange: (details) => {
+      if (details.acceptedFiles.length > 0) void onFiles(details.acceptedFiles);
+    },
+    onFileReject: ({ files }) => {
+      if (files.some((file) => file.errors.includes("FILE_INVALID_TYPE"))) setRefused(t("products.imageWrongType"));
+    },
+  });
+
+  // commit updates the images, and the picker forgets what it refused — the same file refused again is said again.
   function commit(next: ProductImageValue[]) {
     onChange(next);
-    setPickerKey((k) => k + 1);
+    picker.clearRejectedFiles();
   }
 
   // RequestUpload → PUT the bytes → ConfirmUpload — every document's one hook (#244).
@@ -146,16 +199,75 @@ export function ProductImagesInput({
     try {
       // A product image is public, so it comes back with a stable URL + thumb.
       const doc = await uploadDocument(file);
+      const thumbnailUrl = doc.thumbnailUrl || doc.publicUrl;
+      // Its box spins until the picture itself is here, so the spinner never gives way to an empty box.
+      await pictureReady(thumbnailUrl);
 
-      return {
-        url: doc.publicUrl || doc.thumbnailUrl,
-        thumbnailUrl: doc.thumbnailUrl || doc.publicUrl,
-      };
+      return { url: doc.publicUrl || doc.thumbnailUrl, thumbnailUrl };
     } catch (err) {
       toaster.create({ type: "error", title: t("products.toast.uploadFailed"), description: rpcError(err) });
 
       return null;
     }
+  }
+
+  // The dialog, and what the person answers in it — one answer per photo.
+  async function cropped(photos: Photo[]): Promise<(Cut | null)[]> {
+    if (photos.length === 0) return [];
+
+    const cuts = await new Promise<(Cut | null)[]>((resolve) => setToCrop({ photos, onDone: resolve }));
+    setToCrop(null);
+    return cuts;
+  }
+
+  // EACH FILE AS A SQUARE, in the order it came — cut by the person when it is not one — with the photo it is from. One that
+  // cannot be opened is said under the gallery; one left out in the dialog is simply not there.
+  async function asSquares(files: File[]): Promise<{ file: File; source: Cut }[]> {
+    const opened = await Promise.all(files.map(openPhoto));
+    const photos = opened.filter((photo) => photo !== null);
+    if (photos.length < files.length) setRefused(t("products.imageUnreadable"));
+
+    const oblong = photos.filter((photo) => !isSquare(photo));
+    const cuts = await cropped(oblong);
+    photos.forEach((photo) => closePhoto(photo.img));
+
+    return photos.flatMap((photo) => {
+      const cut = isSquare(photo) ? { file: photo.file, square: middleSquare(photo) } : cuts[oblong.indexOf(photo)];
+      return cut ? [{ file: cut.file, source: { file: photo.file, square: cut.square } }] : [];
+    });
+  }
+
+  // THE COVER, CROPPED AGAIN — its new cut takes its place. Where it was cut before is where the frame starts; the same
+  // square again uploads nothing.
+  async function cropAgain(image: ProductImageValue) {
+    if (uploadingRef.current) return;
+
+    uploadingRef.current = true;
+    setRecropping(image.url);
+    const next = await recut(image);
+    if (next) commit(valueRef.current.map((v) => (v.url === image.url ? next : v)));
+    setRecropping("");
+    uploadingRef.current = false;
+  }
+
+  async function recut(image: ProductImageValue): Promise<ProductImageValue | null> {
+    const source = sources.current.get(image.url);
+    // `reload`: the picture on screen was kept by the browser without leave to read its pixels.
+    const file = source?.file ?? (await fileFromUrl(image.url, { cache: "reload" }));
+    const photo = file instanceof File ? await openPhoto(file) : null;
+    if (!photo) {
+      toaster.create({ type: "error", title: t("products.toast.cropFailed"), description: t("products.toast.cropFailedHow") });
+      return null;
+    }
+
+    const now: Square | undefined = source?.square ?? (isSquare(photo) ? middleSquare(photo) : undefined);
+    const [cut] = await cropped([{ ...photo, start: now }]);
+    closePhoto(photo.img);
+    if (!cut || (now && sameSquare(cut.square, now))) return null;
+
+    const saved = await uploadOne(cut.file);
+    if (saved) sources.current.set(saved.url, { file: photo.file, square: cut.square });
+    return saved;
   }
 
   async function onFiles(files: File[]) {
@@ -170,11 +282,7 @@ export function ProductImagesInput({
     const room = max - value.length;
     const take = small.slice(0, room);
 
-    if (take.length === 0) {
-      // Nothing to send — the picker still forgets the file, so the same one picked again is refused again.
-      setPickerKey((k) => k + 1);
-      return;
-    }
+    if (take.length === 0) return;
 
     if (small.length > room) {
       toaster.create({
@@ -185,13 +293,15 @@ export function ProductImagesInput({
     }
 
     uploadingRef.current = true;
-    setPending(take.length);
+    const squares = await asSquares(take);
+    setPending(squares.length);
 
     const added: ProductImageValue[] = [];
-    for (const file of take) {
+    for (const { file, source } of squares) {
       const img = await uploadOne(file);
 
       if (img) {
+        sources.current.set(img.url, source);
         added.push(img);
       }
     }
@@ -199,8 +309,8 @@ export function ProductImagesInput({
     setPending(0);
     uploadingRef.current = false;
 
-    // commit even when nothing uploaded successfully, to reset the picker for the next attempt.
-    commit(added.length > 0 ? [...value, ...added] : value);
+    // The gallery as it is NOW — one may have been removed, or made the cover, while these went up.
+    if (added.length > 0) commit([...valueRef.current, ...added]);
   }
 
   // A PICTURE FROM A WEB PAGE: fetched, then sent as a file. Its box spins while it is fetched.
@@ -264,7 +374,8 @@ export function ProductImagesInput({
     if (image) {
       return (
         <Box
-          key={`${image.url}-${index}`}
+          // By its picture, not its place: removing one leaves the others as they are.
+          key={image.url}
           position="relative"
           borderWidth="1px"
           borderRadius="l2"
@@ -286,9 +397,27 @@ export function ProductImagesInput({
           />
 
           {cover ? (
-            <Badge position="absolute" top="2" left="2" size="sm" colorPalette="brand">
-              {t("products.cover")}
-            </Badge>
+            <>
+              <Badge position="absolute" top="2" left="2" size="sm" colorPalette="brand">
+                {t("products.cover")}
+              </Badge>
+              {/* Beside the ✕, a button's width and a gap in from it. */}
+              <Box position="absolute" top="2" right="9">
+                <IconHint hint={t("products.cropCover")}>
+                  <IconButton
+                    size="2xs"
+                    variant="solid"
+                    colorPalette="gray"
+                    aria-label={t("products.cropCover")}
+                    disabled={busy}
+                    data-testid="crop-product-image"
+                    onClick={() => void cropAgain(image)}
+                  >
+                    <Icon as={Crop} boxSize="3" />
+                  </IconButton>
+                </IconHint>
+              </Box>
+            </>
           ) : (
             <IconButton
               position="absolute"
@@ -319,6 +448,12 @@ export function ProductImagesInput({
           >
             <Icon as={X} boxSize="3" />
           </IconButton>
+
+          {image.url === recropping && (
+            <Center position="absolute" inset="0" bg="bg/70" data-testid="product-image-recropping">
+              <Spinner size="md" colorPalette="brand" />
+            </Center>
+          )}
         </Box>
       );
     }
@@ -394,21 +529,7 @@ export function ProductImagesInput({
       {/* FULL WIDTH, both the root and the dropzone — FileUpload's root lays its children out at their own width, so
           the gallery shrank to its content: one size empty, another while uploading, a third once filled, and all of
           it pushed to the card's left edge (owner: *"tengahkan, ukurannya tidak konsisten"*). */}
-      <FileUpload.Root
-        key={pickerKey}
-        w="full"
-        accept="image/*"
-        maxFiles={ANY_NUMBER}
-        disabled={busy || full}
-        onFileChange={(details) => {
-          if (details.acceptedFiles.length > 0) {
-            void onFiles(details.acceptedFiles);
-          }
-        }}
-        onFileReject={({ files }) => {
-          if (files.some((file) => file.errors.includes("FILE_INVALID_TYPE"))) setRefused(t("products.imageWrongType"));
-        }}
-      >
+      <FileUpload.RootProvider value={picker} w="full">
         <FileUpload.HiddenInput />
         {/* THE WHOLE GALLERY TAKES A DROP — the big box, the small ones, the gaps between. A click does not open the
             picker here (`disableClick`): the ★ and ✕ sit inside it, and only an EMPTY box picks files. While a file is
@@ -457,7 +578,7 @@ export function ProductImagesInput({
             </SimpleGrid>
           </Stack>
         </FileUpload.Dropzone>
-      </FileUpload.Root>
+      </FileUpload.RootProvider>
 
       {refused && (
         <Flex align="center" gap="1.5" color="fg.error" fontSize="xs" data-testid="product-images-refused">
@@ -469,6 +590,8 @@ export function ProductImagesInput({
       <Text color="fg.muted" fontSize="xs" data-testid="product-images-help">
         {t("products.imagesHelp", { used: value.length, max })}
       </Text>
+
+      {toCrop && <SquareCropDialog photos={toCrop.photos} onDone={toCrop.onDone} />}
     </Stack>
   );
 }

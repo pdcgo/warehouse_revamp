@@ -1,8 +1,9 @@
+import { Children } from "react";
 import type { ElementType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Package, PackageCheck, PackageMinus, PackageOpen, PackageX } from "lucide-react";
 
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
 import { useIsMobile } from "../../layouts/shell";
 import { formatMarginPct } from "../orders/margin";
 
@@ -98,6 +99,9 @@ export function BoxStatCards({
       : (shareLine?.(share, Number(ordered)) ?? t("restock.detail.stat.shareOfOrdered", { share, count: Number(ordered) }));
   };
 
+  // The five, and the page's own after them.
+  const count = 5 + Children.toArray(children).length;
+
   return (
     <SummaryStrip testId={`${prefix}-stats`}>
       <SummaryCard
@@ -105,7 +109,7 @@ export function BoxStatCards({
         large
         small={small}
         icon={Package}
-        wide={isMobile}
+        tall={tallWhenOdd(count, isMobile)}
         label={t("restock.detail.stat.products")}
         value={products.toString()}
         line={orderedLine ?? t("restock.detail.stat.ordered", { count: Number(ordered) })}

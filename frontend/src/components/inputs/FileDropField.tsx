@@ -2,20 +2,19 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { Box, Flex, FileUpload, HStack, Icon, IconButton, Image, Link, Spinner, Stack, StackSeparator, Text } from "@chakra-ui/react";
 import { CloudUpload, ExternalLink, FileSpreadsheet, FileText, TriangleAlert, X } from "lucide-react";
 
+import { formatFileSize } from "../../lib/fileSize";
+
 export const description =
-  "One file as a FIELD — a dashed box across the form at a set height, a file dropped on it or picked by a click. Empty, it shows a cloud-upload icon, a title and a line saying what to upload. Attached, the same box shows the file instead: a preview (the picture, or a document icon for a PDF) and its name, both opening the file in a new tab, and an × to take it off — never a card of its own under the box. Dropping or picking another file replaces it. Under the pointer the ground darkens a step and the edge and cloud take the hover colours; with a file dragged over it the whole box turns the main tone, its edge solid, saying to let go. A file too large (`maxBytes`) or of another kind (`accept`) is refused on the field — a red edge and a line under it saying which — before any upload. `FilesDropField` is the same box for SEVERAL files (a payment's transfer slips): the files stand inside it as rows, and its last line takes another.";
+  "One file as a FIELD — a dashed box across the form at a set height, a file dropped on it or picked by a click. Empty, it shows a cloud-upload icon, a title and a line saying what to upload. Attached, the same box shows the file instead: a preview (the picture, or a document icon for a PDF) and its name over its size and *Open* — the preview and *Open* open the file in a new tab — and an × to take it off — never a card of its own under the box. Dropping or picking another file replaces it. Under the pointer the ground darkens a step and the edge and cloud take the hover colours; with a file dragged over it the whole box turns the main tone, its edge solid, saying to let go. A file too large (`maxBytes`) or of another kind (`accept`) is refused on the field — a red edge and a line under it saying which — before any upload. `FilesDropField` is the same box for SEVERAL files (a payment's transfer slips): the files stand inside it as rows, and its last line takes another.";
 
 /** The file in the field — its name and kind, and where it opens once that is known. */
 export interface DroppedFile {
   name: string;
   mimeType: string;
-  /** Where it opens — empty while the link is still being read. */
+  /** Where it opens — empty while the link is still being read, or for a file not sent yet. */
   url: string;
-  /**
-   * A file NOT SENT YET, held by the form until its own button sends it (a statement to import) — there is nothing to open,
-   * so this stands in the link's place: its size.
-   */
-  note?: string;
+  /** Its size, as the picked file itself says it — nothing is loaded to know it. Not given, none is shown. */
+  sizeBytes?: number;
 }
 
 export interface FileDropFieldProps {
@@ -25,6 +24,8 @@ export interface FileDropFieldProps {
   description: string;
   /** The input's `accept` — a file of another kind is refused on the field. */
   accept: string;
+  /** On a phone the picker opens the CAMERA, not the files — a photo taken where the person stands (`environment`). */
+  capture?: "user" | "environment";
   /** The largest file taken, in bytes — a larger one is refused ON THE FIELD, before any upload. */
   maxBytes: number;
   /** What the field says of a file over `maxBytes` — *Berkas itu lebih besar dari 15 MB*. */
@@ -42,13 +43,18 @@ export interface FileDropFieldProps {
   pickerKey?: number;
   /** The × — *Lepas resi*. */
   removeLabel: string;
-  /** The link to the file — *Buka di tab baru*. Not needed where the file is one not sent yet (`note`). */
+  /**
+   * The link to the file — *Buka*, its icon saying the new tab. Not given where the file is one NOT SENT YET, held by the
+   * form until its own button sends it (a statement to import): there is nothing to open, its size stands alone.
+   */
+  openText?: string;
+  /** What the link is called to a screen reader and on hover — *Buka di tab baru*. */
   openLabel?: string;
   /** What the box says while a file is dragged over it — *Lepaskan untuk mengunggah*. */
   dropText: string;
   /** `lg` where the file is the form's source and is read from while typing — the order form's resi. */
   size?: "md" | "lg";
-  /** `<testId>` the box, `-name`, `-open` (or `-note`), `-remove`, `-preview`. */
+  /** `<testId>` the box, `-name`, `-size`, `-open`, `-remove`, `-preview`. */
   testId: string;
 }
 
@@ -56,7 +62,7 @@ export interface FileDropFieldProps {
 //
 //   ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐        ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
 //               ☁ upload                         [img]  resi-jne.jpg               ✕
-//             Upload resi                               Buka di tab baru ↗
+//             Upload resi                               1,2 MB · Buka ↗
 //          Unggah file resi
 //   └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘        └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
 //
@@ -69,11 +75,12 @@ export function FileDropField({
   onFile,
   onRemove,
   removeLabel,
+  openText,
   openLabel,
   size = "md",
   ...box
 }: FileDropFieldProps) {
-  const { disabled = false, testId } = box;
+  const { disabled = false, busy = false, testId } = box;
 
   return (
     <DropBox {...box} maxFiles={1} onFiles={(files) => onFile(files[0]!)} h={size === "lg" ? "40" : "28"} attached={attached !== undefined}>
@@ -83,11 +90,13 @@ export function FileDropField({
             file={attached}
             preview={size === "lg" ? "32" : "20"}
             icon={size === "lg" ? "9" : "7"}
+            openText={openText}
             openLabel={openLabel}
             removeLabel={removeLabel}
             testIdOf={(part) => `${testId}-${part}`}
+            // Not while it uploads: the upload would land after and put the file back.
             onRemove={
-              disabled
+              disabled || busy
                 ? undefined
                 : () => {
                     settle();
@@ -121,6 +130,7 @@ export interface FilesDropFieldProps
     | "disabled"
     | "pickerKey"
     | "removeLabel"
+    | "openText"
     | "openLabel"
     | "dropText"
     | "testId"
@@ -144,10 +154,10 @@ export interface FilesDropFieldProps
 //
 //   ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
 //     [img]  transfer-bca.jpg          ✕
-//            Buka di tab baru ↗
+//            1,2 MB · Buka ↗
 //    ───────────────────────────────────
 //     [doc]  bukti-2.pdf               ✕
-//            Buka di tab baru ↗
+//            1,2 MB · Buka ↗
 //    ───────────────────────────────────
 //             ☁ Tambah bukti lain
 //   └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
@@ -162,6 +172,7 @@ export function FilesDropField({
   onRemove,
   maxFiles,
   removeLabel,
+  openText,
   openLabel,
   addText,
   ...box
@@ -183,6 +194,7 @@ export function FilesDropField({
                   file={file}
                   preview="12"
                   icon="5"
+                  openText={openText}
                   openLabel={openLabel}
                   removeLabel={removeLabel}
                   testIdOf={(part) => `${testId}-${part}-${file.id}`}
@@ -246,6 +258,7 @@ function FileLine({
   file,
   preview,
   icon,
+  openText,
   openLabel,
   removeLabel,
   testIdOf,
@@ -256,9 +269,10 @@ function FileLine({
   preview: string;
   /** The document icon in it, for a file that is not a picture. */
   icon: string;
+  openText?: string;
   openLabel?: string;
   removeLabel: string;
-  testIdOf: (part: "preview" | "name" | "open" | "note" | "remove") => string;
+  testIdOf: (part: "preview" | "name" | "size" | "open" | "remove") => string;
   /** Not given — no ×: a disabled field. */
   onRemove?: () => void;
 }) {
@@ -266,7 +280,15 @@ function FileLine({
   // A picture that will not draw is shown as a document, never as the browser's broken image.
   const [broken, setBroken] = useState("");
   const mark = /spreadsheet|excel|csv/.test(file.mimeType) ? FileSpreadsheet : FileText;
-  const link = { href: file.url || undefined, target: "_blank", rel: "noreferrer", onClick: own } as const;
+  const opens = openText !== undefined;
+  const link = {
+    href: file.url || undefined,
+    target: "_blank",
+    rel: "noreferrer",
+    onClick: own,
+    title: openLabel,
+    "aria-label": openLabel,
+  } as const;
 
   const picture = (
     <Flex boxSize={preview} align="center" justify="center" borderRadius="l2" bg="bg.muted" color="fg.muted" overflow="hidden">
@@ -280,8 +302,8 @@ function FileLine({
 
   return (
     <Flex w="full" h="full" align="center" gap="3" px="1">
-      {file.note === undefined ? (
-        <Link {...link} flexShrink={0} aria-label={openLabel} data-testid={testIdOf("preview")}>
+      {opens ? (
+        <Link {...link} flexShrink={0} data-testid={testIdOf("preview")}>
           {picture}
         </Link>
       ) : (
@@ -292,16 +314,21 @@ function FileLine({
         <Text fontSize="sm" fontWeight="bold" lineClamp={1} wordBreak="break-all" data-testid={testIdOf("name")}>
           {file.name}
         </Text>
-        {file.note === undefined ? (
-          <Link {...link} fontSize="xs" color="brand.fg" data-testid={testIdOf("open")}>
-            {openLabel}
-            <Icon as={ExternalLink} boxSize="3" />
-          </Link>
-        ) : (
-          <Text fontSize="xs" color="fg.muted" data-testid={testIdOf("note")}>
-            {file.note}
-          </Text>
-        )}
+        {/* 1,2 MB · Buka ↗ */}
+        <HStack gap="1.5" fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+          {file.sizeBytes !== undefined && (
+            <Text as="span" data-testid={testIdOf("size")}>
+              {formatFileSize(file.sizeBytes)}
+            </Text>
+          )}
+          {file.sizeBytes !== undefined && opens && <span aria-hidden>·</span>}
+          {opens && (
+            <Link {...link} fontSize="xs" color="brand.fg" data-testid={testIdOf("open")}>
+              {openText}
+              <Icon as={ExternalLink} boxSize="3" />
+            </Link>
+          )}
+        </HStack>
       </Stack>
 
       {onRemove && (
@@ -327,6 +354,7 @@ function FileLine({
 // several. What stands in it is its caller's.
 function DropBox({
   accept,
+  capture,
   maxBytes,
   maxFiles,
   tooLargeText,
@@ -344,7 +372,7 @@ function DropBox({
   error,
   testId,
   children,
-}: Pick<FileDropFieldProps, "accept" | "maxBytes" | "tooLargeText" | "wrongTypeText" | "busy" | "disabled" | "pickerKey" | "dropText" | "testId"> & {
+}: Pick<FileDropFieldProps, "accept" | "capture" | "maxBytes" | "tooLargeText" | "wrongTypeText" | "busy" | "disabled" | "pickerKey" | "dropText" | "testId"> & {
   maxFiles: number;
   tooManyText?: string;
   onFiles: (files: File[]) => void;
@@ -375,6 +403,7 @@ function DropBox({
     <FileUpload.Root
       key={`${pickerKey ?? 0}-${forgotten}`}
       accept={accept}
+      capture={capture}
       maxFiles={maxFiles}
       disabled={still}
       w="full"

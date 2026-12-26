@@ -40,6 +40,12 @@ export const ThePlacement: Story = {
     const name = canvas.getByTestId("batch-detail-shelf-rack-41-name").getBoundingClientRect();
     await expect(Math.abs(name.top - (pill.querySelector("span") as HTMLElement).getBoundingClientRect().top)).toBeLessThan(4);
 
+    // A LINE OF A LIST (a-placement-is-a-line-of-a-list) — no table: the rack, its last count, its units at the right.
+    await expect(panel.querySelector("table")).toBeNull();
+    const line = canvas.getByTestId("batch-detail-shelf-41");
+    await expect(line).toHaveTextContent(/A-01-1.*Last opname.*5 pcs$/);
+    await expect(canvas.getByTestId("batch-detail-shelf-opname-41").getBoundingClientRect().left).toBeGreaterThan(pill.getBoundingClientRect().right);
+
     // THE LAST COUNT IS A BADGE (last-count-is-a-badge) — A-01-1 counted 3 days ago (success), B-02-1 30 days ago, past the
     // two weeks (warning); the colour is the state, the date its words, the whole date its hover.
     const fresh = canvas.getByTestId("batch-detail-shelf-opname-41");

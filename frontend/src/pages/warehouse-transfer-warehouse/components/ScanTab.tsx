@@ -27,7 +27,7 @@ import { CopyText } from "../../../components/chrome/CopyText";
 import { FilterChips } from "../../../components/chrome/FilterChips";
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
 import { toaster } from "../../../components/feedback/Toaster";
-import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../../features/orders/SummaryCard";
 import { NotImplemented } from "../../../features/pending/NotImplemented";
 import { BULK_PICK_MAX } from "../../../features/picking/bulkPick";
 import { ScanHint } from "../../../features/picking/ScanHint";
@@ -312,7 +312,7 @@ export function ScanTab({
           emphasis
           large
           small={phone}
-          wide={phone}
+          tall={tallWhenOdd(1 + SIDES.length, phone)}
           icon={ListChecks}
           label={t("warehouseTransfer.scanTab.total")}
           value={rows.length}

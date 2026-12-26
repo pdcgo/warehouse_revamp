@@ -1,42 +1,71 @@
 import { useState } from "react";
-import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
-import { Box, Button, Card, Flex, Heading, HStack, Icon, Span, Spinner, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { ClipboardList, Eye, Plus } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Box, Flex, Heading, HStack, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { CircleCheck, CircleX, ClipboardCheck, ClipboardList, List, type LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { type OpnameSession, OpnameSessionStatus } from "../../gen/warehouse/inventory/v1/opname_pb";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
-import { canWrite, useTeam } from "../../features/team/TeamContext";
-import { useActiveOpnameSession, useOpnameSessions } from "../../features/opname/queries";
-import { OpnamePlanBadge, OpnameSessionStatusBadge } from "../../features/opname/OpnameBadges";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { SectionNav } from "../../components/chrome/SectionNav";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
+import { OpnameDifferenceBadge, OpnamePlanBadge, OpnameScopeBadges, OpnameSessionStatusBadge } from "../../features/opname/OpnameBadges";
+import { OpnameProgress } from "../../features/opname/OpnameProgress";
+import { useActiveOpnameSession, useOpnameSessions } from "../../features/opname/queries";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
+import { fromHere } from "../../lib/cameFrom";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
+import { ROW_OPENS } from "../../lib/motion";
 import { canManageOpname } from "../../lib/roles";
+import { oneOfCodec, useUrlState } from "../../lib/urlState";
+import { personName } from "../../lib/users";
+import { ActiveOpnameCard } from "./components/ActiveOpnameCard";
+import { NewOpnameButton } from "./components/NewOpnameButton";
 import { NewSessionDialog } from "./components/NewSessionDialog";
+import { OpnamePhoneBlock } from "./components/OpnamePhoneBlock";
 
-const TABS = [
-  { value: "all", status: OpnameSessionStatus.UNSPECIFIED, labelKey: "opnameSession.tabs.all" },
-  { value: "active", status: OpnameSessionStatus.ACTIVE, labelKey: "opnameSession.status.active" },
-  { value: "finish", status: OpnameSessionStatus.FINISH, labelKey: "opnameSession.status.finish" },
-  { value: "cancel", status: OpnameSessionStatus.CANCEL, labelKey: "opnameSession.status.cancel" },
-] as const;
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+const TABS: { value: string; status: OpnameSessionStatus; labelKey: string; icon: LucideIcon }[] = [
+  { value: "all", status: OpnameSessionStatus.UNSPECIFIED, labelKey: "opnameSession.tabs.all", icon: List },
+  { value: "active", status: OpnameSessionStatus.ACTIVE, labelKey: "opnameSession.status.active", icon: ClipboardList },
+  { value: "finish", status: OpnameSessionStatus.FINISH, labelKey: "opnameSession.status.finish", icon: CircleCheck },
+  { value: "cancel", status: OpnameSessionStatus.CANCEL, labelKey: "opnameSession.status.cancel", icon: CircleX },
+];
+const STATUS_CODEC = oneOfCodec(TABS.map((item) => item.value));
 
 // OpnameSessionsPage — A WAREHOUSE'S STOCK COUNTS (docs/business/inventory/opname.md). The admin plans a count here; staff
 // come here to find the ONE active count and start counting (one-active-count-per-warehouse), so that count stands at the
 // top, above the history, with its own Count button.
 //
-// Built on OpnameService (inventory_v1/opname_*.go, accepted 2026-11-02 — the-count-prototype-is-accepted). It replaced the one-rack count page; /inventories/opname redirects here.
+//   Stok Opname                                                                  [+ Opname Baru]
+//   Hitung stok di tiap rak, lalu samakan catatan sistem dengan yang benar-benar ada.
+//   ┌ Opname #15                                                           [Buka] [Hitung] ┐
+//   │ [Semua rak] [3 rak] [5 produk]                                                       │
+//   │ 3 / 6 baris ▓▓▓▓▓▓▓░░░░░░░                                                      50%  │
+//   Semua · Aktif · Selesai · Dibatalkan
+//         Rencana        Dihitung             Selisih       Status        Dibuat         Difinalisasi
+//   #12   [Satu produk]  2 / 2 baris ▓▓▓▓     [1 selisih]   [Selesai]     6 Des 13:50    6 Des 18:50
+//         [2 rak] [1 …]                                                   oleh Dewi      oleh Dewi
+//                                                                  ‹ [1] ›
+//
+// On a phone the header's action is its icon, the statuses are pills, and each count is a block.
+//
+// Built on OpnameService (inventory_v1/opname_*.go, accepted 2026-11-02 — the-count-prototype-is-accepted). It replaced the
+// one-rack count page; /inventories/opname redirects here.
 export function OpnameSessionsPage() {
   const { current } = useTeam();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
 
-  const [tab, setTab] = useState<(typeof TABS)[number]["value"]>("all");
+  // The status lives in the URL (a-lists-filters-live-in-the-url) — Back from a count opens the same tab.
+  const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [creating, setCreating] = useState(false);
@@ -64,233 +93,191 @@ export function OpnameSessionsPage() {
   const nameOf = (id: bigint) => (id > 0n ? personName(actors.get(id.toString()), `#${id}`) : "");
   const error = list.isError ? rpcError(list.error) : active.isError ? rpcError(active.error) : "";
   const activeSession = active.data ?? null;
+  const plans = manager && writable;
 
-  // A manager opens the watch page; staff can only count, and only the active one.
-  const open = (s: OpnameSession) => {
-    if (manager) navigate(`/inventories/opname/sessions/${s.id}`);
-    else if (s.status === OpnameSessionStatus.ACTIVE) navigate(`/inventories/opname/sessions/${s.id}/count`);
+  const pickTab = (value: string) => {
+    setTab(value);
+    setPage(1);
   };
+  // Each carries this list, so its back returns to the same tab (a-form-returns-where-it-was-opened).
+  const toCount = (s: OpnameSession) => navigate(`/inventories/opname/sessions/${s.id}/count`, { state: fromHere(location) });
+  const toDetail = (s: OpnameSession) => navigate(`/inventories/opname/sessions/${s.id}`, { state: fromHere(location) });
+  // A manager opens the watch page; staff can only count, and only the active one.
+  const opens = (s: OpnameSession) =>
+    manager ? () => toDetail(s) : s.status === OpnameSessionStatus.ACTIVE ? () => toCount(s) : undefined;
+
+  // When, and who under it — a dash until it happens.
+  function whenCell(unix: bigint, userId: bigint, testId: string) {
+    if (unix <= 0n) return <Span color="fg.muted">—</Span>;
+
+    return (
+      <Stack gap="0">
+        <Span fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
+          {formatUnixDateTimeShort(unix)}
+        </Span>
+        {userId > 0n && (
+          <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`${testId}-by`}>
+            {t("opnameSession.table.by", { name: nameOf(userId) })}
+          </Span>
+        )}
+      </Stack>
+    );
+  }
+
+  function rows() {
+    if (sessions.length === 0 && !error) {
+      // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — plan the first, for whoever plans them.
+      return (
+        <EmptyHint
+          icon={ClipboardCheck}
+          title={t(tab === "all" ? "opnameSession.empty" : "opnameSession.emptyTab")}
+          description={tab === "all" && plans ? t("opnameSession.emptyHint") : undefined}
+          testId="opname-sessions-empty"
+        />
+      );
+    }
+
+    if (isMobile) {
+      return (
+        <Stack gap="3" data-testid="opname-sessions-blocks">
+          {sessions.map((s) => (
+            <OpnamePhoneBlock key={s.id.toString()} session={s} by={nameOf(s.createdById)} showDifferences={manager} onOpen={opens(s)} />
+          ))}
+        </Stack>
+      );
+    }
+
+    return (
+      // The table scrolls inside its own box, never the page.
+      <Box overflowX="auto" w="full" maxW="full" minW="0">
+        <Table.Root size="sm" data-testid="opname-sessions-table">
+          <Table.Header>
+            <Table.Row>
+              <Table.ColumnHeader w="1" aria-label={t("opnameSession.table.session")} />
+              <Table.ColumnHeader>{t("opnameSession.table.plan")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("opnameSession.table.progress")}</Table.ColumnHeader>
+              {manager && <Table.ColumnHeader>{t("opnameSession.table.difference")}</Table.ColumnHeader>}
+              <Table.ColumnHeader>{t("opnameSession.table.status")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("opnameSession.table.created")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("opnameSession.table.finalized")}</Table.ColumnHeader>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {sessions.map((s) => {
+              const open = opens(s);
+
+              return (
+                <Table.Row key={s.id.toString()} {...(open ? ROW_OPENS : {})} onClick={open} data-testid={`opname-session-row-${s.id}`}>
+                  <Table.Cell fontWeight="bold" whiteSpace="nowrap">
+                    #{s.id.toString()}
+                  </Table.Cell>
+                  <Table.Cell>
+                    <Stack gap="1" align="start">
+                      <OpnamePlanBadge plan={s.plan} />
+                      <HStack gap="1">
+                        <OpnameScopeBadges session={s} />
+                      </HStack>
+                    </Stack>
+                  </Table.Cell>
+                  <Table.Cell w="12rem">
+                    <OpnameProgress counted={s.countedRowCount} rows={s.rowCount} testId={`opname-session-progress-${s.id}`} />
+                  </Table.Cell>
+                  {manager && (
+                    <Table.Cell>
+                      <OpnameDifferenceBadge session={s} />
+                    </Table.Cell>
+                  )}
+                  <Table.Cell>
+                    <OpnameSessionStatusBadge status={s.status} />
+                  </Table.Cell>
+                  <Table.Cell>{whenCell(s.createdAtUnix, s.createdById, `opname-session-when-${s.id}`)}</Table.Cell>
+                  <Table.Cell>{whenCell(s.finalizedAtUnix, s.finalizedById, `opname-session-finalized-${s.id}`)}</Table.Cell>
+                </Table.Row>
+              );
+            })}
+          </Table.Body>
+        </Table.Root>
+      </Box>
+    );
+  }
 
   return (
-    <Stack gap="section" data-testid="opname-sessions-page">
-      <Flex align="flex-start" gap="card" wrap="wrap">
-        <Stack gap="1" flex="1 1 16rem" minW="0">
+    // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
+    <Stack gap="section" animationStyle="enter" data-testid="opname-sessions-page">
+      <Flex align="flex-start" gap="card">
+        <Stack gap="0" flex="1" minW="0">
           <Heading size="md" data-testid="opname-sessions-heading">
             {t("opnameSession.title")}
           </Heading>
           <Text fontSize="sm" color="fg.muted">
-            {t("opnameSession.subtitle")}
+            {/* On a phone one line (a-phone-subtitle-is-one-short-line). */}
+            {t(isMobile ? "opnameSession.subtitleShort" : "opnameSession.subtitle")}
           </Text>
         </Stack>
-        {manager && writable && (
-          <Button
-            size="xs"
-            colorPalette="brand"
-            disabled={!!activeSession}
-            onClick={() => setCreating(true)}
-            data-testid="opname-new-session"
-          >
-            <Icon as={Plus} boxSize="4" />
-            {t("opnameSession.create.open")}
-          </Button>
-        )}
+        {plans && <NewOpnameButton phone={isMobile} waitsFor={activeSession?.id} onNew={() => setCreating(true)} />}
       </Flex>
 
-      {error && (
-        <Text color="error.fg" data-testid="opname-sessions-error">
-          {error}
-        </Text>
-      )}
-
       {activeSession && (
-        <Card.Root variant="outline" borderColor="blue.muted" bg="blue.subtle" data-testid="opname-active-session">
-          <Card.Body gap="2">
-            <HStack gap="2" wrap="wrap">
-              <Text fontWeight="bold">{t("opnameSession.active.title", { id: activeSession.id.toString() })}</Text>
-              <OpnamePlanBadge plan={activeSession.plan} />
-            </HStack>
-            <Text fontSize="sm" color="fg.muted" data-testid="opname-active-progress">
-              {t("opnameSession.active.progress", {
-                counted: activeSession.countedRowCount.toString(),
-                rows: activeSession.rowCount.toString(),
-                racks: activeSession.rackCount.toString(),
-              })}
-            </Text>
-            {manager && (
-              <Text fontSize="sm" color="fg.muted">
-                {t("opnameSession.active.oneAtATime")}
-              </Text>
-            )}
-            <HStack gap="2" pt="1" wrap="wrap">
-              {writable && (
-                <Button
-                  size="xs"
-                  colorPalette="brand"
-                  onClick={() => navigate(`/inventories/opname/sessions/${activeSession.id}/count`)}
-                  data-testid="opname-active-count"
-                >
-                  <Icon as={ClipboardList} boxSize="4" />
-                  {t("opnameSession.active.count")}
-                </Button>
-              )}
-              {manager && (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => navigate(`/inventories/opname/sessions/${activeSession.id}`)}
-                  data-testid="opname-active-open"
-                >
-                  <Icon as={Eye} boxSize="4" />
-                  {t("opnameSession.active.open")}
-                </Button>
-              )}
-            </HStack>
-          </Card.Body>
-        </Card.Root>
+        <ActiveOpnameCard
+          session={activeSession}
+          phone={isMobile}
+          onCount={writable ? () => toCount(activeSession) : undefined}
+          onOpen={manager ? () => toDetail(activeSession) : undefined}
+        />
       )}
 
-      <Tabs.Root
-        value={tab}
-        onValueChange={(e) => {
-          setTab(e.value as typeof tab);
-          setPage(1);
-        }}
-      >
-        <Tabs.List overflowX="auto">
-          {TABS.map((item) => (
-            <Tabs.Trigger key={item.value} value={item.value} data-testid={`opname-tab-${item.value}`}>
-              {t(item.labelKey)}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
+      <Tabs.Root value={tab} onValueChange={(e) => pickTab(e.value)}>
+        {isMobile ? (
+          <SectionNav
+            compact
+            wrap
+            select
+            sections={TABS.map((item) => ({ key: item.value, label: t(item.labelKey), icon: item.icon }))}
+            ariaLabel={t("opnameSession.table.status")}
+            active={tab}
+            onSelect={pickTab}
+            testIdOf={(value) => `opname-tab-${value}`}
+          />
+        ) : (
+          <Tabs.List flexWrap="nowrap" overflowX="auto" overflowY="hidden">
+            {TABS.map((item) => (
+              <Tabs.Trigger key={item.value} value={item.value} flexShrink={0} data-testid={`opname-tab-${item.value}`}>
+                {t(item.labelKey)}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        )}
 
         <Tabs.Content value={tab}>
-          <RefreshOverlay busy={list.isFetching && !list.isPending}>
-            <Stack gap="section">
-              {list.isPending ? (
-                <Spinner colorPalette="brand" />
-              ) : sessions.length === 0 ? (
-                <Text color="fg.muted" data-testid="opname-sessions-empty">
-                  {t("opnameSession.empty")}
-                </Text>
-              ) : isMobile ? (
-                <Stack gap="2" data-testid="opname-sessions-blocks">
-                  {sessions.map((s) => (
-                    <Card.Root
-                      key={s.id.toString()}
-                      variant="outline"
-                      size="sm"
-                      cursor="pointer"
-                      onClick={() => open(s)}
-                      data-testid={`opname-session-row-${s.id}`}
-                    >
-                      <Card.Body gap="1">
-                        <HStack justify="space-between" gap="2">
-                          <Span fontWeight="bold">#{s.id.toString()}</Span>
-                          <OpnameSessionStatusBadge status={s.status} />
-                        </HStack>
-                        <HStack gap="2" wrap="wrap">
-                          <OpnamePlanBadge plan={s.plan} />
-                          <Span fontSize="sm" color="fg.muted">
-                            {t("opnameSession.table.progressValue", {
-                              counted: s.countedRowCount.toString(),
-                              rows: s.rowCount.toString(),
-                            })}
-                          </Span>
-                        </HStack>
-                        <Span fontSize="xs" color="fg.muted" title={formatUnixDateTimeShortHover(s.createdAtUnix)}>
-                          {formatUnixDateTimeShort(s.createdAtUnix)} · {nameOf(s.createdById)}
-                        </Span>
-                      </Card.Body>
-                    </Card.Root>
-                  ))}
-                </Stack>
-              ) : (
-                <Box overflowX="auto">
-                  <Table.Root size="sm" data-testid="opname-sessions-table">
-                    <Table.Header>
-                      <Table.Row>
-                        <Table.ColumnHeader>{t("opnameSession.table.session")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("opnameSession.table.plan")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("opnameSession.table.status")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("opnameSession.table.progress")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("opnameSession.table.createdBy")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("opnameSession.table.finalized")}</Table.ColumnHeader>
-                      </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                      {sessions.map((s) => (
-                        <Table.Row
-                          key={s.id.toString()}
-                          cursor={manager || s.status === OpnameSessionStatus.ACTIVE ? "pointer" : undefined}
-                          onClick={() => open(s)}
-                          data-testid={`opname-session-row-${s.id}`}
-                        >
-                          <Table.Cell>
-                            <Stack gap="0">
-                              <Span fontWeight="medium">#{s.id.toString()}</Span>
-                              <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.createdAtUnix)} data-testid={`opname-session-when-${s.id}`}>
-                                {formatUnixDateTimeShort(s.createdAtUnix)}
-                              </Span>
-                            </Stack>
-                          </Table.Cell>
-                          <Table.Cell>
-                            <OpnamePlanBadge plan={s.plan} />
-                          </Table.Cell>
-                          <Table.Cell>
-                            <OpnameSessionStatusBadge status={s.status} />
-                          </Table.Cell>
-                          <Table.Cell data-testid={`opname-session-progress-${s.id}`}>
-                            <Stack gap="0">
-                              <Span>
-                                {t("opnameSession.table.progressValue", {
-                                  counted: s.countedRowCount.toString(),
-                                  rows: s.rowCount.toString(),
-                                })}
-                              </Span>
-                              <Span fontSize="xs" color="fg.muted">
-                                {t("opnameSession.table.scope", {
-                                  racks: s.rackCount.toString(),
-                                  products: s.productCount.toString(),
-                                })}
-                              </Span>
-                            </Stack>
-                          </Table.Cell>
-                          <Table.Cell>{nameOf(s.createdById)}</Table.Cell>
-                          <Table.Cell>
-                            {s.finalizedById > 0n ? (
-                              <Stack gap="0">
-                                <Span>{nameOf(s.finalizedById)}</Span>
-                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(s.finalizedAtUnix)}>
-                                  {formatUnixDateTimeShort(s.finalizedAtUnix)}
-                                </Span>
-                              </Stack>
-                            ) : (
-                              <Span color="fg.muted">—</Span>
-                            )}
-                          </Table.Cell>
-                        </Table.Row>
-                      ))}
-                    </Table.Body>
-                  </Table.Root>
-                </Box>
-              )}
+          <Stack gap="section">
+            {error && (
+              <Text color="error.fg" data-testid="opname-sessions-error">
+                {error}
+              </Text>
+            )}
 
-              <GrowingPager
-                page={page}
-                onPageChange={setPage}
-                hasNext={list.data?.hasNext}
-                resetKey={`${tab}:${pageSize}`}
-                pageSize={pageSize}
-                pageSizeOptions={[10, 20, 50]}
-                onPageSizeChange={(n) => {
-                  setPageSize(n);
-                  setPage(1);
-                }}
-                testId="opname-sessions-pager"
-              />
-            </Stack>
-          </RefreshOverlay>
+            {list.isPending ? (
+              <ListSkeleton testId="opname-sessions-loading" />
+            ) : (
+              <Box animationStyle="swap">
+                <RefreshOverlay busy={list.isFetching && !list.isPending}>{rows()}</RefreshOverlay>
+              </Box>
+            )}
+
+            <GrowingPager
+              page={page}
+              onPageChange={setPage}
+              hasNext={list.data?.hasNext}
+              resetKey={`${tab}:${pageSize}`}
+              pageSize={pageSize}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+              testId="opname-sessions-pager"
+            />
+          </Stack>
         </Tabs.Content>
       </Tabs.Root>
 
@@ -299,7 +286,7 @@ export function OpnameSessionsPage() {
           warehouseId={teamId}
           open={creating}
           onOpenChange={setCreating}
-          onCreated={(id) => navigate(`/inventories/opname/sessions/${id}`)}
+          onCreated={(id) => navigate(`/inventories/opname/sessions/${id}`, { state: fromHere(location) })}
         />
       )}
     </Stack>

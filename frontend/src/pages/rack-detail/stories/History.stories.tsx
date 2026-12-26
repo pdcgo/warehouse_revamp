@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
+import { withHistoryRecords } from "../../../../.storybook/historyRecords";
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { rackHistoryByForStory, rackSampleForStory } from "../../../../.storybook/rackStub";
 import { rackClient } from "../../../api/clients";
 import { userEvent } from "../../../lib/userEventStory";
-import { RACK_DETAIL_META, loaded, openMove, openSample, pickRack, type } from "./kit";
+import { RACK_DETAIL_META, dayOf, loaded, openMove, openSample, pickRack, type } from "./kit";
 
 // RACK DETAIL — Riwayat, one ledger with two lenses: every movement, or Penempatan — what decided goods live here. Who
 // moved it, a former user, and who received a sample. The page's stories are grouped by the part of the screen they are about
@@ -19,6 +20,41 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+// A MOVEMENT NAMES ITS RECORD — what Riwayat looks like the day its rows carry one (historyRecords.tsx; pending.ts
+// `record`). A move between racks has none: its badge stands alone.
+export const NamesItsRecord: Story = {
+  name: "Restock, order, transfer",
+  decorators: [withHistoryRecords({ rows: dayOf })],
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("rack-history-row-895-record")).toHaveTextContent(/^Restock #503$/));
+    await expect(canvas.getByTestId("rack-history-row-898-record")).toHaveTextContent(/^Transfer #27$/);
+    await expect(canvas.queryByTestId("rack-history-row-899-record")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("rack-history-row-900-record"));
+    await expect(await canvas.findByTestId("at-order")).toBeInTheDocument();
+  },
+};
+
+export const NamesItsRecordOnAPhone: Story = {
+  ...NamesItsRecord,
+  name: "Restock, order, transfer on a phone",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("rack-detail-tab-history"));
+
+    // A card each, the product first; the whole card opens the record.
+    const card = await canvas.findByTestId("rack-history-row-895", {}, { timeout: 4000 });
+    await waitFor(() => expect(card).toHaveTextContent("Restock #503"));
+    await expect(parseFloat(getComputedStyle(card).borderTopWidth)).toBeGreaterThan(0);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.click(card);
+    await expect(await canvas.findByTestId("at-restock")).toBeInTheDocument();
+  },
+};
 
 // PENEMPATAN IS A LENS, NOT A SECOND LEDGER (the Riwayat Penempatan tab, folded in): after a move and a sample, Semua
 // shows both; Penempatan keeps the move — it decided where goods live — and drops the sample, which only changed a count.
@@ -112,13 +148,14 @@ export const ASampleNamesWhoReceivedIt: Story = {
   },
 };
 
-// …and on a phone: the block's own line under *Sampel · Kopi Arabika 250g · …*, nothing past the screen's edge.
+// …and on a phone, in Riwayat's tab: a line of the sample's card, nothing past the screen's edge.
 export const ASampleNamesWhoReceivedItOnAPhone: Story = {
   name: "A sample names who received it, phone",
   globals: { viewport: { value: "mobile1" } },
   beforeEach: () => rackSampleForStory(41n, 71n, 2n, "Pak Budi", "for the product photos"),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("rack-detail-tab-history"));
     const ledger = await canvas.findByTestId("rack-history-table", {}, { timeout: 4000 });
 
     await waitFor(() => expect(ledger).toHaveTextContent(/sample/i));

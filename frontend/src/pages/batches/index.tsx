@@ -3,14 +3,14 @@ import type { ElementType } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Box, Button, Flex, HStack, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
-import { Hourglass, Layers, ListChecks, PackageMinus, PackagePlus, PackageX, SearchX, Users, Wallet } from "lucide-react";
+import { Layers, ListChecks, PackageMinus, PackagePlus, PackageX, SearchX, Users } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { BatchDateField, BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import type { AdjustReason } from "../../features/inventory/AdjustStockDialog";
-import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { BatchAdjust } from "./components/BatchAdjust";
 import { useWarehouseBatches } from "../../features/inventory/queries";
 import { BatchExplainer } from "../../features/inventory/BatchExplainer";
@@ -23,11 +23,12 @@ import {
   BatchReadyCell,
   useBatchMoney,
 } from "../../features/inventory/BatchRowCells";
+import { BatchSummary } from "../../features/inventory/BatchSummary";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HoldHint } from "../../components/chrome/HoldHint";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { IconHint } from "../../components/feedback/IconHint";
@@ -261,6 +262,7 @@ export function BatchesPage() {
       // page.
       return (
         <Stack gap="3" data-testid="batches-table">
+          {writes && <HoldHint testId="batches-hold-hint" />}
           {batches.map((b) => (
             <BatchPhoneBlock
               key={b.id.toString()}
@@ -268,16 +270,8 @@ export function BatchesPage() {
               list="batches"
               term={term}
               place={{ icon: Users, name: ownerOf(b)?.name, testId: `batches-team-${b.id}` }}
-              // Its ⋯ — the four reasons as a sheet from the bottom.
-              menu={
-                <RowMenuButton
-                  title={menuTitle(b)}
-                  items={menuItems(b)}
-                  label={t("batches.rowActions")}
-                  testId={`batches-actions-${b.id}`}
-                  menuTestId={`batches-row-menu-${b.id}`}
-                />
-              }
+              // The four reasons, from holding the card.
+              menu={{ title: menuTitle(b), items: menuItems(b) }}
               onOpen={() => open(b)}
             />
           ))}
@@ -375,39 +369,13 @@ export function BatchesPage() {
       {/* THE FIGURES, the order list's card strip (a-list-summary-is-the-order-lists-card-strip) — over the whole
           filtered set, not the page: how many batches, what their ready units are worth, how many expire within 30
           days. */}
-      <SummaryStrip testId="batches-summary">
-        <SummaryCard
-          emphasis
-          large
-          small={isMobile}
-          icon={Layers}
-          // On a phone the lead card takes the first row whole, the other two share the one under it.
-          wide={isMobile}
-          label={t("batches.statBatches")}
-          value={<Span data-testid="batches-stat-count">{loading ? "—" : total.toString()}</Span>}
-          note={t("batches.statBatchesNote")}
-          testId="batches-stat-batches"
-        />
-        <SummaryCard
-          large
-          small={isMobile}
-          icon={Wallet}
-          label={t("batches.statReadyValue")}
-          value={<Span data-testid="batches-stat-value">{loading ? "—" : formatRupiah(res?.readyValueTotal ?? 0)}</Span>}
-          note={t("batches.statReadyValueNote")}
-          testId="batches-stat-ready-value"
-        />
-        <SummaryCard
-          large
-          small={isMobile}
-          icon={Hourglass}
-          tone={expiring > 0n ? "warning" : undefined}
-          label={t("batches.statExpiring")}
-          value={<Span data-testid="batches-stat-expiring">{loading ? "—" : expiring.toString()}</Span>}
-          note={t("batches.statExpiringNote")}
-          testId="batches-stat-expiring-card"
-        />
-      </SummaryStrip>
+      <BatchSummary
+        list="batches"
+        count={loading ? "—" : total.toString()}
+        readyValue={loading ? "—" : formatRupiah(res?.readyValueTotal ?? 0)}
+        expiring={loading ? "—" : expiring.toString()}
+        expiringTone={expiring > 0n ? "warning" : undefined}
+      />
 
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, every-filter-clears-from-its-own-x) — the search stays in
           the row on a phone; the expiry and the dates are in the sheet. On a desktop the search takes all the room the

@@ -7,10 +7,10 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { RACKS_META, typeInto } from "./kit";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
-import { toastSays } from "../../../components/feedback/toastStory";
+import { holdForActs } from "../../../lib/holdStory";
 
 // RACKS — a row — it opens the rack; its Edit and Delete, in the row's menu (a-rows-crucial-actions-sit-at-its-right-the-
-// rest-open-on-right-click, #208): the row's ⋯ — a dropdown on a desktop, a sheet on a phone — Ubah, a rule, Hapus in red.
+// rest-open-on-right-click, #208): the row's ⋯ — a dropdown on a desktop — or, on a phone, the card held: Ubah, a rule, Hapus in red.
 // Grouped by the part of the screen (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -83,18 +83,22 @@ export const DeleteAnEmptyRack: Story = {
   },
 };
 
-// A rack holding stock is refused — move the goods off it first, which is what Move Goods on Rack detail is for.
-export const DeleteRefusedWhileItHoldsStock: Story = {
-  name: "Delete refused, holds stock",
+// A rack holding stock offers no delete — the item is off and says why; move the goods off it first, which is what Move
+// Goods on Rack detail is for.
+export const NoDeleteWhileItHoldsStock: Story = {
+  name: "Delete off, holds stock",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("rack-row-A-01-1");
 
     const menu = await openRowSheet(within(canvas.getByTestId("rack-row-A-01-1")).getByTestId("rack-actions-A-01-1"), "rack-row-menu-A-01-1");
-    await pickRowMenuItem(menu, "delete-rack-A-01-1");
-    await userEvent.click(await screen.findByTestId("confirm-action"));
+    const item = within(menu).getByTestId("delete-rack-A-01-1");
+    await expect(item).toHaveAttribute("data-disabled");
+    await expect(within(menu).getByTestId("delete-rack-A-01-1-hint")).toHaveTextContent("Holding stock");
 
-    await toastSays(/still holds stock/i);
+    await userEvent.click(item);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect(screen.queryByTestId("confirm-action")).toBeNull();
     await expect(canvas.getByTestId("rack-row-A-01-1")).toBeInTheDocument();
   },
 };
@@ -106,7 +110,7 @@ const isRed = (el: HTMLElement) => {
 };
 
 /**
- * THE ROW'S ⋯ (the Actions column — no ✎ or 🗑 icon on the row any more) opens its menu under itself, named for the
+ * THE ROW'S ⋯ (the last column, unnamed on screen) opens its menu under itself, named for the
  * rack: Ubah, a rule, Hapus last in red. A right-click on the row opens nothing of ours (owner "B"); nothing opens the rack.
  */
 export const TheRowsDotsOpenTheMenu: Story = {
@@ -115,14 +119,14 @@ export const TheRowsDotsOpenTheMenu: Story = {
     const canvas = within(canvasElement);
     await canvas.findByTestId("rack-row-A-01-2");
     const headers = [...canvasElement.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
-    await expect(headers).toEqual(["Code", "Name", "Description", "Products", "Stock", "Actions"]);
+    await expect(headers).toEqual(["Code", "Name", "Description", "Products", "Stock", ""]);
     await expect(canvasElement.querySelectorAll("[data-testid^='edit-rack-'], [data-testid^='delete-rack-']")).toHaveLength(0);
 
     // A right-click on the row opens nothing of ours — the browser's own menu (owner "B", 2026-12-01).
     await rightClickOpensNothing(canvas.getByTestId("rack-row-A-01-2"), "rack-row-menu-A-01-2");
     const menu = await openRowSheet(within(canvas.getByTestId("rack-row-A-01-2")).getByTestId("rack-actions-A-01-2"), "rack-row-menu-A-01-2");
     await expect(within(menu).getByTestId("rack-row-menu-A-01-2-title")).toHaveTextContent("Rack A-01-2");
-    await expect(rowMenuOrder(menu)).toEqual(["rack-row-menu-A-01-2-title", "edit-rack-A-01-2", "rack-row-menu-A-01-2-rule", "delete-rack-A-01-2"]);
+    await expect(rowMenuOrder(menu)).toEqual(["rack-row-menu-A-01-2-title", "edit-rack-A-01-2", "rack-row-menu-A-01-2-rule", "delete-rack-A-01-2", "delete-rack-A-01-2-hint"]);
     await expect(isRed(within(menu).getByTestId("delete-rack-A-01-2"))).toBe(true);
     await expect(isRed(within(menu).getByTestId("edit-rack-A-01-2"))).toBe(false);
     // The menu stands under the ⋯.
@@ -135,14 +139,16 @@ export const TheRowsDotsOpenTheMenu: Story = {
   },
 };
 
-/** ON A PHONE the block's ⋯ opens the same items as a bottom sheet; Hapus opens its confirm and the rack never opened. */
+/** ON A PHONE a held card opens the same items as a bottom sheet; Hapus opens its confirm, the rack never opened. */
 export const PhoneSheet: Story = {
-  name: "Phone — the block's ⋯",
+  name: "Phone — a held card opens its acts",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const block = await canvas.findByTestId("rack-row-B-02-1", {}, { timeout: 4000 });
-    const sheet = await openRowSheet(within(block).getByTestId("rack-actions-B-02-1"), "rack-row-menu-B-02-1");
+    await expect(canvas.getByTestId("racks-hold-hint")).toBeVisible();
+    await expect(within(block).queryByRole("button")).toBeNull();
+    const sheet = await holdForActs(block, "rack-row-menu-B-02-1");
     await expect(within(sheet).getByTestId("rack-row-menu-B-02-1-title")).toHaveTextContent("Rack B-02-1");
     await expect(rowMenuOrder(sheet)).toEqual(["rack-row-menu-B-02-1-title", "edit-rack-B-02-1", "rack-row-menu-B-02-1-rule", "delete-rack-B-02-1"]);
 

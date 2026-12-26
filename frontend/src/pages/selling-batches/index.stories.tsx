@@ -11,6 +11,7 @@ import { marksIn } from "../../components/chrome/searchMarkStory";
 import { fillIn } from "../../components/inputs/fillInStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { cameFrom } from "../../lib/cameFrom";
+import { holdForActs } from "../../lib/holdStory";
 import { userEvent } from "../../lib/userEventStory";
 import { SellingBatchesPage } from "./index";
 
@@ -103,9 +104,9 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — each batch a short block: its number, its badge and date, the product and
-// its warehouse, *Ready 24 · Rp 1.116.000*, where it came from and how long is left; no SKU, no price × count; the
-// filters in a sheet; nothing runs past the screen's edge.
+// A PHONE (a-phones-batch-card-is-held-for-its-acts) — each batch a card: its number and date, the product, its warehouse and
+// the money, where it came from, how long is left and *Ready 24*; no SKU, no price × count, no ⋯; the filters in a sheet;
+// nothing runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
@@ -114,7 +115,9 @@ export const Mobile: Story = {
 
     await expect(canvas.queryAllByRole("columnheader")).toHaveLength(0);
     const block = canvas.getByTestId("selling-batches-row-7003");
-    await expect(block).toHaveTextContent("Ready 24 · Rp 1.116.000");
+    await expect(canvas.getByTestId("selling-batches-ready-value-7003")).toHaveTextContent(/^Rp 1\.116\.000$/);
+    await expect(canvas.getByTestId("selling-batches-ready-7003")).toHaveTextContent(/^Ready 24$/);
+    await expect(canvas.queryByTestId("selling-batches-actions-7003")).toBeNull();
     await expect(canvas.getByTestId("selling-batches-what-7003")).toHaveTextContent("Minyak Goreng Sawit 2L — Satuan");
     await waitFor(() => expect(within(block).getByTestId("selling-batches-warehouse-7003")).toHaveTextContent("Gudang Pusat"));
     await expect(within(block).queryByTestId("selling-batches-sku-7003")).toBeNull();
@@ -210,6 +213,22 @@ export const CorrectPriceFromTheRow: Story = {
     const item = await screen.findByTestId("selling-batches-correct-7002");
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
+
+    const form = within(await screen.findByTestId("correct-price-dialog"));
+    await waitFor(() => expect(form.getByTestId("correct-price-batch")).toHaveTextContent("Batch #7002 · Gudang Cabang"));
+  },
+};
+
+/** ON A PHONE the card is held for it — the same act, from the bottom. */
+export const CorrectPriceFromAHeldCard: Story = {
+  name: "Row Menu · Correct Price, phone",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("selling-batches-hold-hint")).toBeVisible();
+
+    const sheet = await holdForActs(canvas.getByTestId("selling-batches-row-7002"), "selling-batches-row-menu-7002");
+    await userEvent.click(within(sheet).getByTestId("selling-batches-correct-7002"));
 
     const form = within(await screen.findByTestId("correct-price-dialog"));
     await waitFor(() => expect(form.getByTestId("correct-price-batch")).toHaveTextContent("Batch #7002 · Gudang Cabang"));

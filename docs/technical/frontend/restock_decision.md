@@ -185,7 +185,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-number-has-no-heading](#the-restock-number-has-no-heading) | on the warehouse's restock list the number's column draws no heading — the word is only spoken |
 | [the-restock-list-product-dialog-shows-pictures](#the-restock-list-product-dialog-shows-pictures) | the warehouse's restock list's products dialog draws each product as the restock's page does: its picture, opening big, its name, its SKU to copy, its quantity |
 | [the-phones-restock-card-is-held-to-select](#the-phones-restock-card-is-held-to-select) | on a phone a restock's card has no box, no button and no ⋯: a tap opens the restock, where its acts are; holding it selects it for printing, and the card's colour says so · 🔄 2026-12-21: a tap picks and a hold opens — [a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open) |
-| [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need |
+| [the-phones-restock-list-is-compact](#the-phones-restock-list-is-compact) | on a phone the warehouse's restock list has small summary cards, *Restok belum selesai* on a row of its own, and its statuses as pills on as many rows as they need — 🔄 2026-12-26: *Restok belum selesai* stands tall at the left of the other two, not on a row of its own ([an-odd-strip-stands-its-lead-tall](context_decision.md#an-odd-strip-stands-its-lead-tall)) |
 | [the-phones-restock-filters-say-what-is-set](#the-phones-restock-filters-say-what-is-set) | on a phone the filters set in the sheet are chips under the search; the date opens a drawer of its own; the people list is as wide as the whole *Dibuat oleh* control |
 | [the-door-charge-is-a-grey-cod-badge-under-the-status](#the-door-charge-is-a-grey-cod-badge-under-the-status) | on the warehouse's list a restock whose door charge the warehouse paid shows a grey *COD {amount}* under its status, *Dibayar oleh gudang* on hover; nothing otherwise |
 | [the-restock-product-dialog-names-its-restock](#the-restock-product-dialog-names-its-restock) | both restock lists' product dialog is headed by the restock's identity card · 🔄 2026-12-21: titled *Produk Restok #501*, no card — [a-product-dialog-is-titled-by-its-record](context_decision.md#a-product-dialog-is-titled-by-its-record) |
@@ -1605,6 +1605,8 @@ Foto nota   [▣] nota.jpg ✕   [📷 Ganti Foto]   ⚠1 (at Terima)
 What it replaces: *"no photo — the courier's slip is not photographed"* in [the-cod-can-be-noted-when-the-box-arrives](#the-cod-can-be-noted-when-the-box-arrives).
 
 ✅ Built 2026-11-16 (backlog #66), at **Terima**: the slip is uploaded the moment it is picked, under the receiving warehouse (the label photo's way), and Terima sends its document id with the charge (`warehouse_additional_cost_file`); the accept keeps it on the restock beside the charge, only with a charge above 0 — with none it is dropped. The accept page's mark and Terima's *not kept* words for it are gone; Terima waits only for a slip still uploading (*foto nota masih diunggah*). **Tandai Tiba unchanged**: it keeps no charge yet, so its photo is still not uploaded and the dialog's one mark still covers it. Pinned by `TheCouriersSlipTakesAPhoto`, `AcceptingKeepsTheDoorsPhotos`, `AcceptingSaysWhatWasNotKept` (a slip without a charge is not sent).
+
+🔄 2026-12-24 the control is a drop box, `features/restock/PhotoDrop`: [the-cod-form-is-drawn-after-the-mock](#the-cod-form-is-drawn-after-the-mock).
 
 ## the-rest-of-thonis-restock-stays-ours
 
@@ -3905,6 +3907,11 @@ flowchart TB
   P -->|"empty"| E["the camera and Tambah Foto, the whole box a button"]
   P -->|"picked"| K["the photo, its name, the remove and Ganti, framed"]
 ```
+
+🔄 2026-12-24 — as understood: the slip takes the drop box the other uploads take, its words *Upload nota* over *Unggah foto
+nota dari kurir* ([an-upload-the-owner-names-is-a-drop-box](context_decision.md#an-upload-the-owner-names-is-a-drop-box)). Another
+photo dropped or picked replaces it — no *Ganti*. The control is `features/restock/PhotoDrop`; `PhotoPick` keeps the broken units'
+photo and a problem note's.
 
 ## the-tandai-tiba-cod-choice-is-two-cards
 

@@ -8,6 +8,7 @@ import {
   OpnameDraftType,
   OpnamePlan,
   OpnameRowStatus,
+  OpnameSessionSchema,
   OpnameSessionStatus,
 } from "../../gen/warehouse/inventory/v1/opname_pb";
 import {
@@ -15,6 +16,7 @@ import {
   OpnameDrafts,
   OpnamePlanBadge,
   OpnameRowStateBadge,
+  OpnameScopeBadges,
   OpnameSessionStatusBadge,
   description,
 } from "./OpnameBadges";
@@ -27,11 +29,14 @@ function Vocabulary() {
         <OpnameSessionStatusBadge status={OpnameSessionStatus.FINISH} />
         <OpnameSessionStatusBadge status={OpnameSessionStatus.CANCEL} />
       </HStack>
-      <HStack gap="2">
+      <HStack gap="2" data-testid="plans">
         <OpnamePlanBadge plan={OpnamePlan.ALL} />
         <OpnamePlanBadge plan={OpnamePlan.TEAM} />
         <OpnamePlanBadge plan={OpnamePlan.PRODUCT} />
         <OpnamePlanBadge plan={OpnamePlan.PLACEMENT} />
+      </HStack>
+      <HStack gap="2" data-testid="scope">
+        <OpnameScopeBadges session={create(OpnameSessionSchema, { rackCount: 3n, productCount: 5n })} />
       </HStack>
       <HStack gap="2">
         <OpnameRowStateBadge row={{ status: OpnameRowStatus.CREATED, revealed: false }} />
@@ -66,6 +71,11 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+
+    // EACH KIND OF COUNT HAS ITS COLOUR (each-kind-of-count-has-its-colour), and what it covers is beside it.
+    const grounds = [...canvas.getByTestId("plans").children].map((el) => getComputedStyle(el).backgroundColor);
+    await expect(new Set(grounds).size).toBe(4);
+    await expect(canvas.getByTestId("scope")).toHaveTextContent(/3 racks.*5 products/);
 
     // A difference is signed with a real minus, never a hyphen.
     await expect(canvas.getByTestId("difference-short")).toHaveTextContent("−2");
