@@ -60,6 +60,8 @@ export const FourReasons: Story = {
 
     await pickRowMenuItem(menu, "batches-adjust-damaged-5031");
     await adjustOpenOn("damaged", "5031");
+    // One unit, not the batch's whole stock (a-reason-starts-at-one-unit).
+    await expect(screen.getByTestId("adjust-amount")).toHaveValue("1");
     await expect(screen.queryByTestId("location-search")).toBeNull();
   },
 };
