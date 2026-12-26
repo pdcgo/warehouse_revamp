@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Select, createListCollection } from "@chakra-ui/react";
+import { HStack, Icon, Select, createListCollection } from "@chakra-ui/react";
+import { Hourglass } from "lucide-react";
 
 import { BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
 
@@ -42,7 +43,11 @@ export function ExpirySelect({
       <Select.HiddenSelect />
       <Select.Control>
         <Select.Trigger aria-label={t("batches.expiryLabel")} data-testid="batches-expiry-trigger">
-          <Select.ValueText placeholder={t("batches.expiryAll")} />
+          {/* A filter is known by its look before its words are read (a-restock-filter-carries-its-icon). */}
+          <HStack gap="2.5" minW="0">
+            <Icon as={Hourglass} boxSize="4" color="fg.muted" flexShrink={0} />
+            <Select.ValueText maxW="none" placeholder={t("batches.expiryAll")} />
+          </HStack>
         </Select.Trigger>
         <Select.IndicatorGroup>
           <Select.ClearTrigger data-testid="batches-expiry-clear" />

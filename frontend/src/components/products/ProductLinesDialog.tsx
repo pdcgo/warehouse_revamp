@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
+import { Badge, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Span, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
 import { Boxes, Package } from "lucide-react";
 import { useProductsByIds } from "../../features/products/queries";
 import { formatRupiahNumber } from "../../lib/money";
+import { SearchMark } from "../chrome/SearchMark";
 import { ImagePreview, type PreviewTarget } from "../feedback/ImagePreview";
 import { ProductListItem } from "./ProductListItem";
 
@@ -53,6 +54,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 export function ProductLinesDialog({
   lines,
   label,
+  found,
   title,
   showPrices = true,
   picturesFor,
@@ -62,6 +64,11 @@ export function ProductLinesDialog({
   lines: ProductLine[];
   /** The trigger's text — usually "SKU +N more". Already localised; this does not translate it. */
   label: string;
+  /**
+   * The product a list's search found this row by, as `label` names it — drawn with the matched piece marked, and cut when
+   * long; the count after it never is.
+   */
+  found?: { text: string; term: string };
   /**
    * The dialog's title, naming whose products these are — *Produk Restok #501* (owner, 2026-12-21: the product dialog
    * says which record). Already localised. Omitted, it is *Produk* alone.
@@ -127,7 +134,16 @@ export function ProductLinesDialog({
           data-testid={`${testId}-more`}
           onClick={stop}
         >
-          {label}
+          {found ? (
+            <>
+              <Span truncate maxW="14rem">
+                <SearchMark text={found.text} term={found.term} />
+              </Span>
+              {label.replace(found.text, "").trim()}
+            </>
+          ) : (
+            label
+          )}
         </Button>
       </Dialog.Trigger>
 

@@ -68,10 +68,10 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 //   Paket di luar pesanan yang diminta tim ini: …
 //   [⌕ Cari …                               ] [⌂ Semua gudang ⌄] [◇ Semua jenis ⌄] [🏷 Semua tag ⌄] [↺ Reset]
 //   Semua · Diminta · Diambil · Diserahkan · Dibatalkan                                                  [▥ Statistik ⌄]
-//   #801  [⌂] Gudang Pusat → Rina Kusuma  3 produk · 5 pcs  195.000  Rp -  [JNE]  [Sampel]  [Diminta]  [Fragile]  10 Nov 08:47  ⋯
+//   #801  Gudang Pusat  [JNE]  Rina Kusuma  3 produk · 5 pcs  195.000  Rp -  [Sampel]  [Diminta]  [Fragile]  10 Nov 08:47  ⋯
 //
 // TWO WAYS IN ONE LIST (#101): the parcels the warehouse sends for the team, and a supplier's reshipping coming in for a
-// problem restock. The ROUTE says which way each goes — ./components/ParcelEntry draws both. The inbound ones sit under
+// problem restock. The KIND says which way each goes — ./components/ParcelEntry draws both. The inbound ones sit under
 // Semua: their steps are a restock box's, not the outbound tabs'.
 //
 // A ROW'S ACTS ARE ITS ⋯ (a phone card HELD): none is the team's next step — picking and the handover are the warehouse's.
@@ -234,6 +234,7 @@ export function CustomShipmentSellingPage() {
           warehouse={teams.data?.[parcel.warehouseId.toString()]}
           createdBy={createdBy(parcel.createdByUserId)}
           courier={couriers.data?.get(parcel.shipmentChannelId.toString())}
+          term={search}
           onOpen={() => open(inboundParcelPath(parcel.id))}
         />
       ))}
@@ -246,6 +247,7 @@ export function CustomShipmentSellingPage() {
           warehouse={teams.data?.[shipment.warehouseId.toString()]}
           createdBy={createdBy(shipment.createdByUserId)}
           courier={couriers.data?.get(shipment.shipmentChannelId.toString())}
+          term={search}
           onOpen={() => open(customShipmentPath(shipment.id))}
         />
       ))}
@@ -278,11 +280,11 @@ export function CustomShipmentSellingPage() {
               {/* The number leads; its heading is only spoken (the-id-column-has-no-heading). */}
               <Table.ColumnHeader aria-label={t("customShipment.table.parcel")} />
               <Table.ColumnHeader>{t("customShipment.table.warehouse")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("customShipment.table.recipient")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("customShipment.table.products")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("customShipment.table.value")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("customShipment.table.freight")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("customShipment.table.shipping")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("customShipment.table.kind")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("customShipment.table.status")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("customShipment.tags.column")}</Table.ColumnHeader>

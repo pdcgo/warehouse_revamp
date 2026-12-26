@@ -1,21 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Box, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 
-import type { Order, OrderAddress } from "../../../gen/warehouse/selling/v1/order_pb";
+import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { InfoFact } from "../../../components/chrome/InfoFact";
 import { formatUnixDateTime } from "../../../lib/datetime";
+import { addressLines } from "../../../features/orders/addressLines";
 import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
 import { ReceiptFile } from "../../../features/orders/ReceiptCard";
-
-/** The frozen address as lines — street, region narrowest first, kode pos — or nothing at all. */
-function addressLines(address: OrderAddress | undefined): string[] {
-  const region = [address?.desaName, address?.kecamatanName, address?.kabupatenName, address?.provinsiName]
-    .filter((part) => part)
-    .join(", ");
-
-  return [address?.addressLine ?? "", region, address?.kodePos ?? ""].filter((line) => line !== "");
-}
 
 // WHERE THE PARCEL IS GOING — what the crew writes on it and hands over: the courier, the tracking number (copies), the
 // label file (opens it), the ship-by, who it goes to, the phone (copies) and the whole address, street to kode pos —

@@ -60,14 +60,16 @@ export const OnlyTheJustOpened: Story = {
   },
 };
 
-/** Batalkan Pilihan lets them all go; so does moving to the other direction. */
+/** Its box lets a row go — no Clear Selection on a desktop; so does moving to the other direction. */
 export const LetGo: Story = {
   name: "Let go",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("transfer-pick-601"));
-    await userEvent.click(await canvas.findByTestId("transfer-bulk-clear"));
+    await waitFor(() => expect(boxOf(canvas, "transfer-pick-601")).toBeChecked());
+    await expect(canvas.queryByTestId("transfer-bulk-clear")).toBeNull();
+    await userEvent.click(canvas.getByTestId("transfer-pick-601"));
     await waitFor(() => expect(boxOf(canvas, "transfer-pick-601")).not.toBeChecked());
 
     await userEvent.click(canvas.getByTestId("transfer-pick-601"));

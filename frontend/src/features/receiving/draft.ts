@@ -38,6 +38,11 @@ export interface BoxItem {
   count: bigint;
   /** The selling team's word on this line; a transfer's lines carry none. */
   note?: string;
+  /**
+   * A borrowed line of a return: the selling team's OWN product its units come back as — the label to print, and the
+   * product they are put away as (a-returned-borrowed-unit-is-relabelled-at-the-accept).
+   */
+  relabel?: { productId: bigint; productCode: string; name: string };
 }
 
 /** One placement row: where some of the good units go. `place` is a placement id string, "" = not chosen yet. */
@@ -91,6 +96,11 @@ export function emptyLine(): LineDraft {
     placements: [{ key: "first", place: "", quantity: "" }],
     firstFollows: true,
   };
+}
+
+/** A line of a box that opens whole (source.ts `startsWhole`) — all of it received, until something is typed. */
+export function wholeLine(count: bigint): LineDraft {
+  return { ...emptyLine(), received: count.toString() };
 }
 
 export interface PlacementRow extends PlacementDraft {
@@ -199,6 +209,50 @@ export function lineState(item: BoxItem, draft: LineDraft, landed: number | unde
     duplicate,
     ready,
   };
+}
+
+/** THE WHOLE BOX, SUMMED — what a page's own cards and its confirm read. */
+export interface BoxTotals {
+  /** How many lines. */
+  products: number;
+  expected: bigint;
+  received: bigint;
+  good: bigint;
+  broken: bigint;
+  missing: bigint;
+  /** The good units of the lines that are relabelled — a label each. */
+  relabelled: bigint;
+  /** Good units by placement id — what goes where. */
+  byPlace: ReadonlyMap<string, bigint>;
+}
+
+export function boxTotals(lines: { item: BoxItem; st: LineState }[]): BoxTotals {
+  const byPlace = new Map<string, bigint>();
+  const out = { products: lines.length, expected: 0n, received: 0n, good: 0n, broken: 0n, missing: 0n, relabelled: 0n };
+
+  for (const { item, st } of lines) {
+    out.expected += item.count;
+    out.received += st.received;
+    out.good += st.good;
+    out.broken += st.broken;
+    out.missing += st.missing;
+    if (item.relabel) out.relabelled += st.good;
+    if (st.good === 0n) continue;
+    for (const row of st.rows) {
+      if (row.place !== "" && row.effective > 0n) byPlace.set(row.place, (byPlace.get(row.place) ?? 0n) + row.effective);
+    }
+  }
+
+  return { ...out, byPlace };
+}
+
+/** The same figures and the same placements in the same order — a key that moves none of them. */
+export function sameTotals(a: BoxTotals, b: BoxTotals): boolean {
+  const figures = ["products", "expected", "received", "good", "broken", "missing", "relabelled"] as const;
+  if (figures.some((f) => a[f] !== b[f]) || a.byPlace.size !== b.byPlace.size) return false;
+  const right = [...b.byPlace];
+
+  return [...a.byPlace].every(([place, n], i) => right[i]![0] === place && right[i]![1] === n);
 }
 
 /** A LINE AS IT WAS COUNTED — what each page turns into its own request. */

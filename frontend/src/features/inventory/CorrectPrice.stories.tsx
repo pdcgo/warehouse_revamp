@@ -507,9 +507,10 @@ export const OnAPhoneTheRowIsABlock: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("batch-detail-page", {}, { timeout: 5000 });
-    // A phone's header action is an icon — Koreksi alone: the warehouse never corrects a price.
+    // The foot holds Sesuaikan alone: the warehouse never corrects a price.
     await expect(canvas.queryByTestId("batch-detail-correct-price")).toBeNull();
 
+    await userEvent.click(canvas.getByTestId("batch-detail-tab-history"));
     const row = await correctionRow(canvas.getByTestId("batch-history-panel"), "batch-detail-history");
     await expect(row.getByTestId(/-value$/)).toHaveTextContent("−Rp 111.000");
     await expect(row.getByTestId(/-price$/)).toHaveTextContent("Rp 45.700 → Rp 42.000");

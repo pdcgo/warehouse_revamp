@@ -1191,12 +1191,12 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
  * (the-bulk-actions-are-always-on-screen), in two states (owner, drawn: *"Tidak perlu menampilkan empat tombol disabled.
  * Cukup berikan instruksi."*, the-bulk-bar-instructs-until-a-tick):
  *
- *   nothing ticked                                   3 ticked — 1 Perlu konfirmasi, 2 Dikemas
- *   ╭──────────────────────────────────────────╮     ╭──────────────────────────────────────────────╮
- *   │ ☑ Pilih order untuk aksi massal          │     │ (3 dipilih) dari 9 order    ✕ Batalkan Pilihan│
- *   ├──────────────────────────────────────────┤     ├──────────────────────────────────────────────┤
- *   │ Centang order yang ingin diproses …      │     │ [→ Ubah Status] [Ambil Pesanan 2] [Cetak Resi]│
- *   ╰──────────────────────────────────────────╯     ╰──────────────────────────────────────────────╯
+ *   nothing ticked
+ *   │ ☑ Pilih order untuk aksi massal                                                        │
+ *   │   Centang order yang ingin diproses …                                                  │
+ *   3 ticked — 1 Perlu konfirmasi, 2 Dikemas
+ *   │ ☑ Pilih order untuk aksi massal        [→ Ubah Status] [Ambil Pesanan 2] [Cetak Resi]  │
+ *   │   (3 dipilih) dari 9 order                                                             │
  *
  * No disabled buttons while nothing is ticked — the instruction says what to do. A tick brings the actions THAT TAKE ONE
  * OF THE TICKED ORDERS, each with its number when it does not take them all (owner: *"keluarkan juga action yang relevan
@@ -1204,8 +1204,7 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
  * a-bulk-action-counts-the-orders-it-takes): Ubah Status the one solid (a move per line of its menu, each counted the same
  * way), Ambil Pesanan (the Dikemas) and Cetak Resi (all of them — the print page says which label is not valid). Handing
  * over is a line of Ubah Status, *Pindah ke Sudah diserahkan* with the courier's truck — never a second button for the same
- * move (hand-over-is-a-line-of-ubah-status). No ⋯ (owner: *"ellipsisnya tidak perlu"*). On a wide screen each state is ONE
- * line (owner: *"mungkin kalau layar lebar bisa jadi 1 line"*). Both states are the same height, so the list under the
+ * move (hand-over-is-a-line-of-ubah-status). No ⋯. Both states are the same height, so the list under the
  * card never moves when the first row is ticked. A monitoring team gets the two that only read: Ambil Pesanan and Cetak
  * Resi.
  *
@@ -1251,7 +1250,7 @@ function BulkBar({
   // Closing, the Change Step menu lets go of the focus — a confirm an item opens gives it back to the button (#246).
   const letGo = useClosingMenuLetsGoOfTheFocus();
 
-  // The card — its two states, the count, Batalkan Pilihan — is the shared one (components/chrome/BulkBar); what is
+  // The card — its two states, the count — is the shared one (components/chrome/BulkBar); what is
   // the order list's own is its words and the actions that take one of the ticked orders.
   return (
     <SharedBulkBar

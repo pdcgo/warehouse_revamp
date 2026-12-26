@@ -32,15 +32,9 @@ export const WAREHOUSE_ORDER_SECTIONS: { key: WarehouseOrderSectionKey; titleKey
 /** Every key, in order — the stable list `useScrollSpy` reads. */
 export const WAREHOUSE_ORDER_SECTION_KEYS: WarehouseOrderSectionKey[] = WAREHOUSE_ORDER_SECTIONS.map((s) => s.key);
 
-/**
- * The keys THIS order's page has, in order — Retur only on a return, and FIRST on the return's own address
- * (`/inventories/returns/:orderId`, a-return-has-its-own-address): there the page is about the return.
- */
-export function warehouseOrderSectionKeys(isReturn: boolean, returnLeads = false): WarehouseOrderSectionKey[] {
-  const rest = WAREHOUSE_ORDER_SECTION_KEYS.filter((key) => key !== "return");
-  if (!isReturn) return rest;
-
-  return returnLeads ? ["return", ...rest] : WAREHOUSE_ORDER_SECTION_KEYS;
+/** The keys THIS order's page has, in order — Retur only on a return. */
+export function warehouseOrderSectionKeys(isReturn: boolean): WarehouseOrderSectionKey[] {
+  return isReturn ? WAREHOUSE_ORDER_SECTION_KEYS : WAREHOUSE_ORDER_SECTION_KEYS.filter((key) => key !== "return");
 }
 
 /**

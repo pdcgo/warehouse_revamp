@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
-import { Button, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
-import { Lock, Plus, Settings2 } from "lucide-react";
+import { Button, Card, Combobox, Flex, HStack, Icon, Portal, Span, Stack, Text, createListCollection } from "@chakra-ui/react";
+import { Lock, Plus, Settings2, Tags } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { SectionEmpty } from "../../../components/chrome/DetailSection";
+import { PhoneFoot } from "../../../components/chrome/PhoneFoot";
+import { EmptyHint } from "../../../components/feedback/EmptyHint";
+import { TagAddSheet } from "../../restock/RestockTagAdder";
 import { RestockTagChip } from "../../restock/RestockTagChips";
 import { RowTagsCard, SystemTagNote } from "../../restock/RowTagsParts";
 import type { OrderTag, OrderTagType } from "./orderTags";
@@ -39,10 +42,17 @@ export function OrderTagsBox({
   tags,
   api,
   compact = false,
+  fill = false,
 }: {
   orderId: bigint;
   tags: OrderTag[];
   api: OrderTagsApi;
+  /**
+   * A PHONE'S TAG TAB, as the restock page's (RestockTagsBox `fill`): the chips and the hint in a card, and the actions
+   * full-width buttons held at the foot of the screen — *Tambah Tag*, which opens the restock's own add sheet
+   * (TagAddSheet), and the admins' *Kelola Tag* under it.
+   */
+  fill?: boolean;
   /**
    * In a list row's popup (#233 — ubah-tag-is-in-every-tagged-lists-row-menu: Pesanan and the warehouse's order list open
    * this box from the row's *Ubah Tag*): the same chips, × and add box, without the hint line and *Kelola tag pesanan* —
@@ -62,6 +72,63 @@ export function OrderTagsBox({
     : hasSystem
       ? `${t("orders.tags.shared")} ${t("orders.tags.lockedHint")}`
       : t("orders.tags.shared");
+
+  if (fill) {
+    return (
+      <Stack gap="card" flex="1" minW="0" data-testid="order-tags-box">
+        <Card.Root data-testid="order-tags-card">
+          <Card.Body>
+            <Stack gap="3">
+              {tags.length === 0 ? (
+                <EmptyHint icon={Tags} title={t("orders.tags.none")} size="sm" testId="order-tags-empty" />
+              ) : (
+                <HStack gap="2" wrap="wrap" data-testid="order-tags">
+                  {tags.map((tag) => (
+                    <RestockTagChip
+                      key={tag.id.toString()}
+                      tag={tag}
+                      maxW="full"
+                      size="lg"
+                      onRemove={removable(tag) ? () => void api.remove(orderId, tag) : undefined}
+                      testId={`order-tag-${tag.id}`}
+                    />
+                  ))}
+                </HStack>
+              )}
+              <Text fontSize="xs" color="fg.muted" data-testid="order-tags-hint">
+                {hint}
+              </Text>
+            </Stack>
+          </Card.Body>
+        </Card.Root>
+
+        {(api.writable || api.admin) && (
+          <PhoneFoot testId="order-tags-foot">
+            <Stack gap="2">
+              {api.writable && (
+                <TagAddSheet
+                  requestId={orderId}
+                  on={tags}
+                  // The orders' api reads as the restocks': an admin makes a system tag here as in the add box.
+                  api={{ ...api, createSystem: api.admin }}
+                  big
+                  prefix="order-tag"
+                />
+              )}
+              {api.admin && (
+                <Button variant="outline" w="full" size="md" onClick={() => setManaging(true)} data-testid="order-tag-manage">
+                  <Icon as={Settings2} boxSize="4" />
+                  {t("orders.tags.manage.open")}
+                </Button>
+              )}
+            </Stack>
+          </PhoneFoot>
+        )}
+
+        {api.admin && <OrderTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+      </Stack>
+    );
+  }
 
   const chips =
     tags.length === 0 ? (

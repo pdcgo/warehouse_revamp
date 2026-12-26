@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -122,11 +122,8 @@ function parseId(raw: string | undefined): bigint {
 // ⚠ The old warehouse detail at `/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
 // warehouse's screens links to it any more, but tests still read it. Retiring it is the owner's call.
 //
-// A RETURN HAS ITS OWN ADDRESS (owner: *"buat routenya sendiri di /inventories/returns/:id"*, a-return-has-its-own-address):
-// `/inventories/returns/:orderId` mounts this page `as="return"` — the same order read and the same sections, but titled
-// *Retur #101*, Retur LEADING the sections, Back to Retur's list, and the menu still on Retur. An order that is not a
-// return, asked at that address, is sent to its order page.
-export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "return" } = {}) {
+// A RETURN HAS ITS OWN PAGE AND ADDRESS too (a-return-has-its-own-address, pages/return-detail).
+export function WarehouseOrderDetailPage() {
   const { current } = useTeam();
   const navigate = useNavigate();
   const location = useLocation();
@@ -136,10 +133,8 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   const orderId = parseId(raw);
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its tab and filters,
   // or the pick page; by a link, the list.
-  const asReturn = as === "return";
-  const backTo = cameFrom(location) ?? (asReturn ? "/inventories/returns" : "/warehouse-orders");
-  // The page's name — *Pesanan #101*, or on the return's own address *Retur #101*.
-  const titleOf = (id: string) => t(asReturn ? "warehouseOrderDetail.returnTitle" : "orders.orderTitle", { id });
+  const backTo = cameFrom(location) ?? "/warehouse-orders";
+  const titleOf = (id: string) => t("orders.orderTitle", { id });
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
@@ -186,7 +181,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   const stick = useStickyTitle(order !== null, isMobile);
   // Retur is a section of a return only — so the nav and the scroll spy read THIS order's keys.
   const isReturn = order !== null && A_RETURN.has(order.status);
-  const sectionKeys = useMemo(() => warehouseOrderSectionKeys(isReturn, asReturn), [isReturn, asReturn]);
+  const sectionKeys = useMemo(() => warehouseOrderSectionKeys(isReturn), [isReturn]);
   const { active, scrollTo } = useScrollSpy(
     order !== null,
     stick.bar,
@@ -205,12 +200,11 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   );
 
   // THE TAB NAMES THE ORDER (the-browser-tab-names-the-page-and-its-record) — its number, as its title reads it, once
-  // loaded; the section alone while it loads, fails, is not found, or is no return at a return's address. At /detail
-  // a sub-page, so its title's own word leads (*Pesanan #101*); at a return's own address (/inventories/returns/:orderId)
-  // the menu's Retur does. Never the buyer: a tab title lands in the history.
+  // loaded; the section alone while it loads, fails or is not found. At /detail a sub-page, so its title's own word leads
+  // (*Pesanan #101*). Never the buyer: a tab title lands in the history.
   usePageTitle({
-    heading: asReturn ? undefined : t("orders.orderTitleLabel"),
-    record: isWarehouse && !query.isError && order && !(asReturn && !isReturn) ? `#${order.id.toString()}` : undefined,
+    heading: t("orders.orderTitleLabel"),
+    record: isWarehouse && !query.isError && order ? `#${order.id.toString()}` : undefined,
   });
 
   const back = () => navigate(backTo);
@@ -261,11 +255,6 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
         </Text>
       </Stack>
     );
-  }
-
-  // NOT A RETURN, AT A RETURN'S ADDRESS — its order page says what it is.
-  if (asReturn && !isReturn) {
-    return <Navigate to={`/warehouse-orders/${order.id}/detail`} replace state={location.state} />;
   }
 
   const writer = canWrite(current);
@@ -322,7 +311,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
         danger: true,
         disabled: forceReturn.busy,
         testId: `warehouse-order-force-return${suffix}`,
-        onClick: () => forceReturn.ask({ id: order.id, status: order.status }),
+        onClick: () => forceReturn.ask(order),
       },
       reportable && {
         id: "reportFound",
@@ -363,7 +352,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   const title = (copy: boolean) =>
     copy ? (
       <Flex gap="1.5" align="center" as="span">
-        {t(asReturn ? "warehouseOrderDetail.returnTitleLabel" : "orders.orderTitleLabel")}
+        {t("orders.orderTitleLabel")}
         <CopyText value={`#${order.id.toString()}`} fontSize="inherit" />
       </Flex>
     ) : (
@@ -658,7 +647,7 @@ export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "ret
   );
 
   // EACH SECTION BY ITS KEY, laid out in THIS page's order (sections.ts) — the main column's and the side column's where
-  // there is room, the nav's otherwise; Retur leads on the return's own address.
+  // there is room, the nav's otherwise.
   const blocks: Record<WarehouseOrderSectionKey, ReactNode> = {
     items,
     return: returned,

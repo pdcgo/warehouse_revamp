@@ -6,6 +6,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { emptyBatchForStory } from "../../../.storybook/batchPriceStub";
 import { LocationProbe, asTeam, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { layerHears } from "../../components/chrome/layerStory";
+import { marksIn } from "../../components/chrome/searchMarkStory";
 import { fillIn } from "../../components/inputs/fillInStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { cameFrom } from "../../lib/cameFrom";
@@ -70,8 +72,8 @@ async function loaded(canvasElement: HTMLElement) {
 
 /**
  * THE WAREHOUSE'S BATCH LIST, FOR THE TEAM THAT OWNS THE GOODS — the title with the ?, a line on what a batch is here, the
- * card strip over the whole set, the filter strip, a row per batch: its number with the restock under it, the product,
- * the WAREHOUSE holding it (no Tim, no Rak), when it arrived with its expiry, what is left, its cost and value.
+ * card strip over the whole set, the filter strip, a row per batch: its number, where it came from, the WAREHOUSE holding it
+ * (no Tim, no Rak), the product, when it arrived with its expiry, what is left, its cost and value.
  */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -165,10 +167,14 @@ export const TheHeldFiltersAreMarked: Story = {
     // Held and marked — the list is the same 82.
     await expect(canvas.getByTestId("selling-batches-stat-count")).toHaveTextContent("82");
     await expect(canvas.getByTestId("selling-batches-row-7003")).toBeVisible();
+    // Nothing was found, so nothing is marked as found (a-search-marks-what-it-found).
+    await fillIn(canvas.getByTestId("selling-batches-search"), "goreng");
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("q=goreng"));
+    await expect(marksIn(canvas.getByTestId("selling-batches-row-7003"))).toEqual([]);
   },
 };
 
-/** THE SOURCE BADGE OPENS ITS RESTOCK (a-batch-opens-where-it-came-from) — never the row's own way. */
+/** THE SOURCE OPENS ITS RESTOCK (a-batch-opens-where-it-came-from) — never the row's own way. */
 export const TheSourceOpensItsRestock: Story = {
   name: "Rows · the source opens its restock",
   play: async ({ canvasElement }) => {
@@ -251,5 +257,31 @@ export const NoBatchesYet: Story = {
     const empty = await canvas.findByTestId("selling-batches-empty", {}, { timeout: 5000 });
     await expect(empty).toHaveTextContent("No batches yet");
     await expect(empty).toHaveTextContent("accepts your restock");
+  },
+};
+
+/**
+ * ON A PHONE THE DATES OPEN IN A DRAWER (a-phones-date-filter-is-a-drawer) — from the filter sheet, over it, at the screen's
+ * foot and its width; a quick window picked closes it.
+ */
+export const OnAPhoneTheDatesAreADrawer: Story = {
+  name: "Filter · on a phone the dates are a drawer",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("selling-batches-filter-open"));
+    const trigger = await screen.findByTestId("selling-batches-date-range");
+    await layerHears(trigger);
+    await userEvent.click(trigger);
+    const panel = await screen.findByTestId("selling-batches-date-range-panel");
+    await waitFor(() => expect(panel).toBeVisible());
+    await expect(panel).toHaveAttribute("role", "dialog");
+    await waitFor(() => expect(Math.round(panel.getBoundingClientRect().bottom)).toBe(window.innerHeight));
+    await expect(Math.round(panel.getBoundingClientRect().width)).toBe(window.innerWidth);
+
+    await userEvent.click(screen.getByTestId("selling-batches-date-range-quick-7"));
+    await waitFor(() => expect(screen.queryByTestId("selling-batches-date-range-panel")).toBeNull());
+    await expect(screen.getByTestId("selling-batches-date-range")).toHaveTextContent("Last 7 days");
   },
 };

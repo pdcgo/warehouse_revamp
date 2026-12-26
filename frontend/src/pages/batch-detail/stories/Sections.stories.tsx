@@ -3,6 +3,7 @@ import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { inventoryClient, productClient, supplierClient, teamClient, userClient } from "../../../api/clients";
+import { nextFrame } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
 
@@ -19,8 +20,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // ONE PAGE OF SECTIONS, IN THE NAV'S ORDER (a-batch-page-is-one-page-of-sections) — where it was put, the batch's own
-// record, what has happened to it; none behind a tab. Info holds the record the heading used to: where it came from, who
-// took it in, what a unit cost, when it expires.
+// record, what has happened to it; none behind a tab. Info holds the batch's own record: who took it in and when, what a
+// unit cost, when it expires.
 export const OnePageOfSections: Story = {
   name: "One page of sections",
   play: async ({ canvasElement }) => {
@@ -40,7 +41,7 @@ export const OnePageOfSections: Story = {
     await expect(canvas.queryByRole("tablist")).toBeNull();
 
     const info = canvas.getByTestId("batch-info-panel");
-    for (const label of ["From", "Accepted by", "Unit cost", "Expiry"]) {
+    for (const label of ["Accepted by", "Arrived at", "Unit cost", "Expiry"]) {
       await expect(info).toHaveTextContent(label);
     }
     await expect(info).not.toHaveTextContent("batchDetail.");
@@ -76,8 +77,7 @@ export const APagerThatFitsStepsAside: Story = {
     await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
     await expect(canvas.queryByTestId("batch-detail-placements-pager")).toBeNull();
     await expect(canvas.queryByTestId("batch-detail-history-pager")).toBeNull();
-    // …and with no pager under them, the tables end bare — no line under the last row (owner: *"tabel yang tidak ada
-    // paginasi, border line paling bawah tidak perlu ada"*).
+    // …and with no pager under them, the tables end bare — no line under the last row.
     for (const table of ["batch-detail-placements-table", "batch-detail-history-table"]) {
       const rows = canvas.getByTestId(table).querySelectorAll("tbody tr");
       const last = rows[rows.length - 1]!.querySelector("td")!;
@@ -90,31 +90,12 @@ export const APagerThatFitsStepsAside: Story = {
 };
 
 /**
- * How far the page can still scroll past the place a jump puts Riwayat — its top at the header's height + 1rem
- * (DetailSection's `scrollMarginTop`). Below zero, the page ends before Riwayat reaches the reading line.
+ * A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands). With Info BESIDE the rest, Riwayat is the last
+ * section the page scrolls through, so it stays lit where the page ends before Riwayat reaches the reading line — Info,
+ * on screen the whole time, never takes it over.
  */
-function roomPastRiwayat(canvasElement: HTMLElement): number {
-  const page = document.scrollingElement ?? document.documentElement;
-  const header = parseFloat(within(canvasElement).getByTestId("batch-detail-page").style.getPropertyValue("--detail-header-h"));
-  const riwayat = document.getElementById("batch-section-history")!.getBoundingClientRect().top + page.scrollTop;
-
-  return page.scrollHeight - page.clientHeight - (riwayat - header - 16);
-}
-
-// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands).
-//
-// ⚠ ON A PAGE THAT CAN BRING RIWAYAT TO THE READING LINE. At the runner's 1200×900 the page ended 52 px short: the jump
-// stopped at the page's end, Riwayat stayed lit only for the spy's click lock (100 ms under reduced motion), and the
-// first scroll frame after it — late under a full run's load — lit Info, the last section, by the page-end rule
-// (useScrollSpy). 720 px tall, the jump lands Riwayat on the line and the spy's own reading agrees with the click.
 export const ANavClickLightsItsSection: Story = {
   name: "Nav click lights",
-  parameters: {
-    viewport: {
-      options: { desktop1200short: { name: "Desktop 1200×720", styles: { width: "1200px", height: "720px" }, type: "desktop" } },
-    },
-  },
-  globals: { viewport: { value: "desktop1200short" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -122,13 +103,22 @@ export const ANavClickLightsItsSection: Story = {
     // page; when the rows arrive the page grows, the scroll moves, and the spy rightly lights the section now under the line.
     await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toBeInTheDocument());
     await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
-    // …and Riwayat measurable and reachable: the header measured (what the jump clears) and room to scroll it to the line.
-    await waitFor(() => expect(roomPastRiwayat(canvasElement)).toBeGreaterThan(0), { timeout: 4000 });
+    // Info is beside Penempatan, not under Riwayat.
+    await waitFor(() =>
+      expect(canvas.getByTestId("batch-info-panel").getBoundingClientRect().left).toBeGreaterThan(
+        canvas.getByTestId("batch-placements-panel").getBoundingClientRect().right,
+      ),
+    );
     await userEvent.click(canvas.getByTestId("section-nav-history"));
     await waitFor(
       () => expect(canvas.getByTestId("section-nav-history")).toHaveAttribute("aria-current", "location"),
       { timeout: 4000 },
     );
+    // …and still, once the page has come to rest.
+    await nextFrame();
+    window.scrollBy(0, 1);
+    await nextFrame();
+    await expect(canvas.getByTestId("section-nav-history")).toHaveAttribute("aria-current", "location");
   },
 };
 

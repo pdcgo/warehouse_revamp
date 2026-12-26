@@ -83,3 +83,15 @@ export const None: Story = {
     await expect(within(canvasElement).queryByTestId("foot")).toBeNull();
   },
 };
+
+/** AN OCCASIONAL ACT — on a page that is read, not worked through (a batch), the big button is bordered, never the main tone. */
+export const Outlined: Story = {
+  args: { outlined: true, actions: [print] },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByTestId("act-print");
+    await atThePhonesFoot(button);
+    await expect(getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    await expect(parseFloat(getComputedStyle(button).borderTopWidth)).toBeGreaterThan(0);
+    await expect(Math.round(button.getBoundingClientRect().width)).toBe(window.innerWidth - 24);
+  },
+};

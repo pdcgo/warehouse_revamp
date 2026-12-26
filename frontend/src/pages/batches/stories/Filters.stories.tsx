@@ -3,6 +3,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { batchListScenario } from "../../../../.storybook/batchStub";
 import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { inventoryClient } from "../../../api/clients";
 import { userEvent } from "../../../lib/userEventStory";
@@ -21,8 +22,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// THE SEARCH FILLS, RESET ENDS THE STRIP (owner: *"filter search full, reset button di kanan sendiri"*,
-// a-list-search-fills-the-strip-and-reset-ends-it) — 1440 beside the open sidebar: the search runs up to Semua tim, and
+// THE SEARCH FILLS, RESET ENDS THE STRIP (a-list-search-fills-the-strip-and-reset-ends-it) — 1440 beside the open sidebar: the search runs up to Semua tim, and
 // Reset sits alone at the strip's right end, there from the start and off until a filter narrows the list.
 export const SearchFillsResetEnds: Story = {
   name: "Search fills · Reset at the right",
@@ -40,7 +40,10 @@ export const SearchFillsResetEnds: Story = {
     // One row: Reset on the search's line.
     const search = canvas.getByTestId("batches-search").getBoundingClientRect();
     await expect(Math.abs(reset.getBoundingClientRect().top - search.top)).toBeLessThan(8);
-    await expect(canvas.getByTestId("batches-team-filter").getBoundingClientRect().left - search.right).toBeLessThan(24);
+    // The search fills the strip up to its pending mark (../pending.ts), which sits before the first filter.
+    const mark = canvas.getAllByTestId("not-implemented-search").at(-1)!.getBoundingClientRect();
+    await expect(mark.left - search.right).toBeLessThan(24);
+    await expect(canvas.getByTestId("batches-team-filter").getBoundingClientRect().left - mark.right).toBeLessThan(24);
 
     const before = reset.getBoundingClientRect().left;
     await userEvent.type(canvas.getByTestId("batches-search"), "teh", { delay: 30 });
@@ -66,12 +69,13 @@ export const Search: Story = {
   },
 };
 
-// EXPIRING WITHIN 30 DAYS — the plain list's pick, cleared from its own ×.
+// EXPIRING WITHIN 30 DAYS — the plain list's pick, its hourglass before its words, cleared from its own ×.
 export const ExpiringSoon: Story = {
   name: "Expiring soon",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
+    await expect(canvas.getByTestId("batches-expiry-trigger").querySelector("svg.lucide-hourglass")).not.toBeNull();
     await userEvent.click(canvas.getByTestId("batches-expiry-trigger"));
     const option = await canvas.findByTestId("batches-expiry-option-1");
     await waitFor(() => expect(option).toBeVisible());
@@ -148,5 +152,31 @@ export const ATypedWordIsOneRead: Story = {
       word: "retu",
       reads: [[inventoryClient, "batchList"]],
     });
+  },
+};
+
+/**
+ * ON A PHONE THE DATES OPEN IN A DRAWER (a-phones-date-filter-is-a-drawer) — from the filter sheet, over it, at the screen's
+ * foot and its width; a quick window picked closes it.
+ */
+export const OnAPhoneTheDatesAreADrawer: Story = {
+  name: "Phone · the dates are a drawer",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("batches-filter-open"));
+    const trigger = await screen.findByTestId("batches-date-range");
+    await layerHears(trigger);
+    await userEvent.click(trigger);
+    const panel = await screen.findByTestId("batches-date-range-panel");
+    await waitFor(() => expect(panel).toBeVisible());
+    await expect(panel).toHaveAttribute("role", "dialog");
+    await waitFor(() => expect(Math.round(panel.getBoundingClientRect().bottom)).toBe(window.innerHeight));
+    await expect(Math.round(panel.getBoundingClientRect().width)).toBe(window.innerWidth);
+
+    await userEvent.click(screen.getByTestId("batches-date-range-quick-7"));
+    await waitFor(() => expect(screen.queryByTestId("batches-date-range-panel")).toBeNull());
+    await expect(screen.getByTestId("batches-date-range")).toHaveTextContent("Last 7 days");
   },
 };

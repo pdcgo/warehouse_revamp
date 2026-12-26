@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Box, Button, Flex, Icon, Popover, Portal, Text } from "@chakra-ui/react";
 import { UserRound } from "lucide-react";
 
@@ -44,13 +45,15 @@ export interface TimelineHeadProps {
   name?: string;
   /** The record's `is_override` — the "by Root team" badge after the name. */
   isOverride?: boolean;
+  /** After the person — which team's side they did it for, where two teams move one record (a return: Penjual / Gudang). */
+  side?: ReactNode;
   /** From `useWideTimeline`. */
   wide: boolean;
   /** `<testId>-at` on the date, `<testId>-by` on the person, `<testId>-by-card` on the popover's card. */
   testId: string;
 }
 
-export function TimelineHead({ at, noDate = "—", user, name, isOverride = false, wide, testId }: TimelineHeadProps) {
+export function TimelineHead({ at, noDate = "—", user, name, isOverride = false, side, wide, testId }: TimelineHeadProps) {
   const shown = user ? personName(user) : name;
   const date = at > 0n ? (wide ? formatUnixDateTimeLong(at) : formatUnixDateTimeShort(at)) : noDate;
 
@@ -119,6 +122,7 @@ export function TimelineHead({ at, noDate = "—", user, name, isOverride = fals
               <RootTeamBadge size="xs" />
             </Box>
           )}
+          {side && <Box flexShrink={0}>{side}</Box>}
         </Flex>
       )}
     </Flex>

@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Span, Stack } from "@chakra-ui/react";
 import type { WarehouseTransferItem } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { ProductLinesDialog } from "../../components/products/ProductLinesDialog";
 import type { ProductLine } from "../../components/products/ProductLinesDialog";
+import { searchedLine } from "../../lib/searchHit";
 import { unitsSent } from "./summary";
 
 // The "what is in this transfer" cell, shared by both transfer lists. It leads with the size of the box — how many
@@ -13,6 +15,7 @@ export function TransferItemsCell({
   transferId,
   showPrices = true,
   picturesFor,
+  term,
 }: {
   items: WarehouseTransferItem[];
   /** The transfer's number — the product dialog's title says it. */
@@ -21,6 +24,8 @@ export function TransferItemsCell({
   showPrices?: boolean;
   /** The team reading the products — given, the dialog draws each with its picture, as the restock lists' do. */
   picturesFor?: bigint;
+  /** The list's search term — a row found BY A PRODUCT names that product instead of its first, the matched piece marked. */
+  term?: string;
 }) {
   const { t } = useTranslation();
   const [first, ...rest] = items;
@@ -42,6 +47,9 @@ export function TransferItemsCell({
     totalPrice: item.total,
   }));
 
+  const found = searchedLine(items, term);
+  const named = found ?? first.productCode;
+
   return (
     <Stack gap="0" minW="0">
       <Span fontWeight="medium">
@@ -53,7 +61,7 @@ export function TransferItemsCell({
 
       {rest.length === 0 ? (
         <Span fontSize="xs" color="fg.muted" lineClamp={1}>
-          {first.productCode}
+          <SearchMark text={named} term={term} />
         </Span>
       ) : (
         <ProductLinesDialog
@@ -61,7 +69,8 @@ export function TransferItemsCell({
           showPrices={showPrices}
           picturesFor={picturesFor}
           title={transferId !== undefined ? t("warehouseTransfer.table.itemsTitle", { id: transferId.toString() }) : undefined}
-          label={t("warehouseTransfer.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
+          label={t("warehouseTransfer.table.firstAndMore", { productCode: named, count: rest.length })}
+          found={found && term ? { text: found, term } : undefined}
           testId="transfer-items"
         />
       )}

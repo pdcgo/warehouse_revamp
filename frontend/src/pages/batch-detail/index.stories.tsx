@@ -3,6 +3,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { escapeFrom } from "../../components/chrome/layerStory";
+import { marksIn } from "../../components/chrome/searchMarkStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { userEvent } from "../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 
@@ -13,7 +15,7 @@ import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 //   Adjust     Sesuaikan from this batch — the batch and its racks given, the product's places read once
 //   Header     the title that sticks, the product as one card, back to the list, not found
 //   History    Riwayat — its filters, the kinds as badges, every rack named
-//   Info       Dari — a return and its order, a restock
+//   Info       where it came from, under the title — a return and its order, a restock; Info Batch beside the rest
 //   Placement  Penempatan — the racks named, the last count a badge, never counted
 //   Sections   one page of sections under a nav, how it arrives, its reads side by side
 
@@ -26,8 +28,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * THE SCREEN RULES (the-batches-follow-the-screen-rules) — the title is the batch's OWN number, where it came from and
- * that it expires soon beside it, Koreksi with its icon; the product and whose it is; the lifecycle as the card strip,
+ * THE SCREEN RULES (the-batches-follow-the-screen-rules) — the title is the batch's OWN number, whether any of it is left
+ * and that it expires soon beside it, where it came from under it; the product and whose it is; the lifecycle as the card strip,
  * Tiba = Rusak + Hilang + Terpakai + Siap; the racks it was put on. The browser tab names the batch by its number
  * (the-browser-tab-names-the-page-and-its-record).
  */
@@ -38,11 +40,16 @@ export const Default: Story = {
 
     await expect(canvas.getByTestId("batch-detail-name")).toHaveTextContent("Batch #5031");
     await tabTitleIs("#5031 · PDC Warehouse");
-    await expect(canvas.getByTestId("batch-detail-origin")).toHaveTextContent("Restock");
+    await expect(canvas.getByTestId("batch-detail-available-5031")).toHaveTextContent("Available");
     await expect(canvas.getByTestId("batch-detail-expiring")).toBeVisible();
-    // Where it came from is Info's *From*, as a way there, no resi (a-batch-opens-where-it-came-from).
-    await expect(canvas.getByTestId("batch-detail-order")).toHaveTextContent(/^Restock #503$/);
-    await expect(canvas.getByTestId("batch-info-panel")).not.toHaveTextContent("SCP5544332211");
+    // Where it came from is a way there under the title, no resi (a-batch-opens-where-it-came-from) — Info does not say it
+    // again.
+    const source = canvas.getByTestId("batch-detail-order");
+    await expect(source).toHaveTextContent(/^Restock #503$/);
+    await expect(source.getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByTestId("batch-detail-name").getBoundingClientRect().bottom - 1,
+    );
+    await expect(canvas.getByTestId("batch-info-panel")).not.toHaveTextContent(/Restock|From|SCP5544332211/);
     await expect(canvas.getByTestId("batch-detail-back")).toHaveTextContent("");
     await expect(canvas.getByTestId("batch-detail-adjust").querySelector("svg")).not.toBeNull();
 
@@ -69,9 +76,9 @@ export const Default: Story = {
     await expect(canvas.getByTestId("batch-detail-arrived-amount")).toHaveTextContent(/^Rp [\d.]+$/);
     await expect(canvas.getByTestId("batch-detail-arrived-card")).not.toHaveTextContent(/\d{1,2} \w{3} \d{2}:\d{2}/);
     await expect(canvas.getByTestId("batch-info-panel")).toHaveTextContent("Arrived at");
-    await expect(canvas.getByTestId("batch-detail-arrived-date")).toHaveTextContent(/\d{1,2} \w{3} \d{2}:\d{2}/);
+    await expect(canvas.getByTestId("batch-detail-arrived-date")).toHaveTextContent("Jun 9, 2026, 10:00 AM");
 
-    // The owner's words for each (*"Siap, stok di rak, bisa untuk transaksi …"*), two lines where a fifth of the row cuts one.
+    // What each one counts, two lines where a fifth of the row cuts one.
     await expect(canvas.getByTestId("batch-detail-ready-card-note")).toHaveTextContent("Stock on the shelf, available for transactions");
     await expect(canvas.getByTestId("batch-detail-arrived-card-note")).toHaveTextContent("Stock received in this batch");
     await expect(canvas.getByTestId("batch-detail-broken-card-note")).toHaveTextContent("Stock that was damaged");
@@ -84,30 +91,78 @@ export const Default: Story = {
     // THE SKU COPIES (sku-is-copyable).
     await expect(canvas.getByTestId("product-list-item-sku-74")).toHaveTextContent("SKU-BERAS-5K");
 
-    // Whose goods: the small avatar and the name, no type badge (a-team-of-a-known-type-shows-no-badge).
+    // Whose goods: the avatar and the name over the team's code, no type badge (a-team-of-a-known-type-shows-no-badge).
     const owner = await canvas.findByTestId("batch-detail-owner");
     await expect(owner).toHaveTextContent("Toko Melati");
+    await expect(canvas.getByTestId("batch-detail-owner-code")).toHaveTextContent("SL-01");
     await expect(owner).not.toHaveTextContent("Selling");
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the title's row is one row, Koreksi its icon (a-phone-header-action-is-an-
-// icon); the sections' chips stick at the top in place of the nav; nothing runs past the screen's edge.
+/**
+ * A PHONE (every-page-has-a-mobile-story, the-phone-batch-page-is-in-tabs) — the title and where it came from, then *Stok*,
+ * *Riwayat* and *Info*, one shown at a time; Sesuaikan the bordered button at the foot of the first; nothing runs past the
+ * screen's edge.
+ */
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("batch-detail-adjust")).toHaveAccessibleName("Adjust");
-    await expect(canvas.getByTestId("batch-detail-adjust")).toHaveTextContent("");
-    // Penempatan's last count is one word over its badge on a phone.
-    await expect(canvas.getByTestId("batch-detail-opname-header")).toHaveTextContent(/^Opname$/);
+    await expect(canvas.getByTestId("batch-detail-order")).toHaveTextContent(/^Restock #503$/);
+    // How long is left, beside its number — no day on a phone.
+    await expect(canvas.getByTestId("batch-detail-expiring-line")).toHaveTextContent(/^in 20 days$|^20 days left$/);
+    const nav = canvas.getByRole("navigation", { name: "Batch sections" });
+    await expect([...nav.querySelectorAll("[data-section]")].map((el) => el.getAttribute("data-section"))).toEqual([
+      "stock",
+      "history",
+      "info",
+    ]);
 
-    // RIWAYAT'S TWO FILTERS OPEN AS DRAWERS FROM THE BOTTOM on a phone (a-phone-filter-opens-from-the-bottom): Kegiatan is a
-    // button over a sheet, not a field to type into; the date's panel is a dialog at the screen's foot.
-    await expect(canvas.getByTestId("batch-detail-kind").tagName).toBe("BUTTON");
-    await userEvent.click(canvas.getByTestId("batch-detail-date"));
+    // STOK — the product, its five cards, its racks, and the act at the foot, bordered: an occasional one, not the page's
+    // next step.
+    const foot = within(canvas.getByTestId("batch-detail-foot"));
+    await expect(foot.getByTestId("batch-detail-adjust")).toHaveTextContent("Adjust");
+    await expect(getComputedStyle(foot.getByTestId("batch-detail-adjust")).borderTopWidth).toBe("1px");
+    await expect(canvas.getByTestId("batch-detail-product-card")).toBeVisible();
+    await expect(canvas.getByTestId("batch-detail-lifecycle")).toBeVisible();
+    // Penempatan's last count is one word over its badge on a phone, and its pills keep their names.
+    await waitFor(() => expect(canvas.getByTestId("batch-detail-opname-header")).toHaveTextContent(/^Opname$/));
+    await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah"));
+    await expect(canvas.queryByTestId("batch-history-panel")).toBeNull();
+    await expect(canvas.queryByTestId("batch-info-panel")).toBeNull();
+
+    // The title bar alone sticks, at the very top — the tabs scroll away with the title.
+    window.scrollTo(0, 600);
+    const bar = canvas.getByTestId("batch-detail-name-bar");
+    await waitFor(() => expect(bar).toHaveAttribute("data-shown", "true"));
+    await expect(Math.round(bar.getBoundingClientRect().top)).toBe(0);
+    window.scrollTo(0, 0);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/**
+ * RIWAYAT ON A PHONE — its two filters one under the other, each opening a drawer from the bottom
+ * (a-phone-filter-opens-from-the-bottom): Kegiatan is a button over a sheet, not a field to type into; the date's panel is a
+ * dialog at the screen's foot. Each block leads with the rack (riwayat-on-a-phone-leads-with-the-rack), its pill on top, the
+ * kind's badge and the day under it. The act is Stok's: no foot here.
+ */
+export const MobileHistory: Story = {
+  name: "Mobile · History",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("batch-detail-tab-history"));
+
+    const panel = within(await canvas.findByTestId("batch-history-panel"));
+    await expect(canvas.queryByTestId("batch-detail-foot")).toBeNull();
+    await expect(panel.getByTestId("batch-detail-kind").tagName).toBe("BUTTON");
+    await expect(panel.getByTestId("batch-detail-date").getBoundingClientRect().top).toBeGreaterThan(
+      panel.getByTestId("batch-detail-kind").getBoundingClientRect().bottom,
+    );
+    await userEvent.click(panel.getByTestId("batch-detail-date"));
     const datePanel = await screen.findByTestId("batch-detail-date-panel");
     await waitFor(() => expect(datePanel).toBeVisible());
     await expect(datePanel).toHaveAttribute("role", "dialog");
@@ -116,36 +171,48 @@ export const Mobile: Story = {
     await escapeFrom(datePanel);
     await waitFor(() => expect(screen.queryByTestId("batch-detail-date-panel")).toBeNull());
 
-    // RIWAYAT'S BLOCK LEADS WITH THE RACK (riwayat-on-a-phone-leads-with-the-rack) — its pill on top, the code bold and
-    // the name in it on a phone too (the-batch-pages-racks-are-pills), the kind's badge and the day under them.
-    const block = (
-      await within(canvas.getByTestId("batch-history-panel")).findAllByTestId(/^batch-detail-history-row-\d+$/, {}, { timeout: 4000 })
-    )[0]!;
+    const block = (await panel.findAllByTestId(/^batch-detail-history-row-\d+$/, {}, { timeout: 4000 }))[0]!;
     const place = within(block).getByTestId(/-place$/);
     const pill = within(place).getByTestId(/-rack$/);
     await expect(pill).toHaveTextContent(/^[AB]-0\d-1Aisle [AB] bawah$/);
     await expect(pill).toHaveAttribute("data-rack-code", expect.stringMatching(/^[AB]-0\d-1$/));
     await expect(getComputedStyle(pill.querySelector("span") as HTMLElement).fontWeight).toBe("700");
-    // Penempatan's pills keep their names on a phone too.
-    await expect(canvas.getByTestId("batch-detail-shelf-rack-41-name")).toHaveTextContent("Aisle A bawah");
     const kind = within(block).getByTestId(/-kind$/);
     await expect(kind).toHaveTextContent("Received");
     await expect(kind.getBoundingClientRect().top).toBeGreaterThan(place.getBoundingClientRect().bottom - 1);
-
-    // NO SECTION NAV ON A PHONE — neither chips nor the column; the title bar alone sticks, at the very top
-    // (the-phone-batch-page-has-no-section-chips).
-    await expect(canvas.queryByTestId("section-nav-strip")).toBeNull();
-    await expect(canvas.queryByTestId("section-nav")).toBeNull();
-    window.scrollTo(0, 600);
-    const bar = canvas.getByTestId("batch-detail-name-bar");
-    await waitFor(() => expect(bar).toHaveAttribute("data-shown", "true"));
-    await expect(Math.round(bar.getBoundingClientRect().top)).toBe(0);
-    window.scrollTo(0, 0);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
 
-    // Info is the lowest priority, so on a narrow screen it is the LAST section, under Riwayat (info-batch-comes-last).
-    const history = canvas.getByTestId("batch-history-panel");
-    const info = canvas.getByTestId("batch-info-panel");
-    await expect(history.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+/** INFO ON A PHONE — the batch's own record as a list by icons, a tab of its own. */
+export const MobileInfo: Story = {
+  name: "Mobile · Info",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("batch-detail-tab-info"));
+
+    const info = within(await canvas.findByTestId("batch-info-panel"));
+    await waitFor(() => expect(info.getByTestId("batch-detail-received-by")).not.toHaveTextContent(/^$/));
+    await expect(info.getByTestId("batch-detail-arrived-date")).toHaveTextContent("Jun 9, 2026, 10:00 AM");
+    await expect(info.getByTestId("batch-detail-unit-cost")).toHaveTextContent(/^Rp/);
+    await expect(info.getByTestId("batch-detail-expiry-left")).toHaveAttribute("data-band", "soon");
+    await expect(canvas.queryByTestId("batch-detail-foot")).toBeNull();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** PENEMPATAN'S SEARCH — by the code on the shelf or the rack's name, and what it found is marked (a-search-marks-what-it-found). */
+export const TheRackSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toHaveTextContent("Aisle A bawah"));
+
+    await fillIn(canvas.getByTestId("batch-detail-rack-search"), "aisle a");
+    await waitFor(() => expect(marksIn(canvas.getByTestId("batch-detail-shelf-41"))).toEqual(["Aisle A"]));
+    await expect(canvas.queryByTestId("batch-detail-shelf-43")).toBeNull();
+    await fillIn(canvas.getByTestId("batch-detail-rack-search"), "b-02");
+    await waitFor(() => expect(marksIn(canvas.getByTestId("batch-detail-shelf-43"))).toEqual(["B-02"]));
   },
 };

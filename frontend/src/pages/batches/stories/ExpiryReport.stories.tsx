@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Text } from "@chakra-ui/react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { LocationProbe, asTeam, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { BatchesPage } from "../index";
 
 // THE EXPIRY REPORT IS THE BATCH LIST (owner: *"A"*, the-expiry-report-is-the-batch-list; accepted as shown,
@@ -116,7 +117,10 @@ export const ExpiringWithRacks: Story = {
     const kopi = canvas.getByTestId("batches-racks-3982");
     await expect(pillCodes(kopi)).toEqual(["A-01-1", "A-01-2"]);
     await expect(kopi).toHaveTextContent(/\+1$/);
-    await expect(kopi).toHaveAttribute("title", "A-01-1, A-01-2, B-02-1");
+    await userEvent.hover(within(kopi).getByText("+1"));
+    const rest = await screen.findByTestId("batches-racks-3982-hint");
+    await waitFor(() => expect(rest).toHaveTextContent("A-01-1, A-01-2, B-02-1"));
+    await userEvent.unhover(within(kopi).getByText("+1"));
     await expect(pillCodes(canvas.getByTestId("batches-racks-3981"))).toEqual(["B-02-1"]);
     // A PILL (the-batch-lists-racks-are-pills) — the racks menu's icon and the code bold, rounded at both ends, no units.
     const pill = canvas.getByTestId("batches-rack-3982-A-01-1");

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ElementType, ReactNode } from "react";
-import { Button, CloseButton, Dialog, Field, Flex, HStack, Icon, Portal, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Button, Field, Flex, HStack, Icon, Spacer, Stack, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
+import { Pencil, Plus, StickyNote } from "lucide-react";
 
 import { PcsMark } from "../../components/badges/PcsMark";
 import { PhotoPick } from "../restock/PhotoPick";
@@ -10,6 +10,7 @@ import { PhotoView } from "../restock/PhotoView";
 import type { DoorPhoto } from "../restock/doorPhoto";
 import { photoUploading } from "../restock/doorPhoto";
 import { INFO_ACTION } from "./infoAction";
+import { InfoFormDialog } from "./InfoFormDialog";
 
 /** The longest a problem row's note may be — the contract's `max_len` (`broken_note`, `missing_note`). */
 const MAX_PROBLEM_NOTE = 200;
@@ -26,7 +27,7 @@ const MAX_PROBLEM_NOTE = 200;
 //   ▌ ⊟ Kurang [1 pc]                                    + Tambah
 //   ▌ Belum ada catatan.
 //
-// The button opens a DIALOG with the form alone: the note (a textarea with its count) and, for the broken units, the
+// The button opens a DIALOG (a drawer on a phone — InfoFormDialog) with the form alone: the note (a textarea with its count) and, for the broken units, the
 // photo. It edits a copy — Simpan writes it to the line, Batal leaves the line's as it was, Hapus Catatan (once there is
 // one) takes the note and the photo off. Both stay optional (a-broken-reason-is-optional): an empty note is saved as
 // none. A photo still uploading holds Simpan.
@@ -41,6 +42,7 @@ export function ProblemNoteInfo({
   dialogTitle,
   noteLabel,
   notePlaceholder,
+  noteHint,
   photoAlt,
   photoUploadTo,
   photoMark,
@@ -59,6 +61,8 @@ export function ProblemNoteInfo({
   dialogTitle: string;
   noteLabel: string;
   notePlaceholder: string;
+  /** What becomes of the note, under its field. */
+  noteHint?: string;
   photoAlt?: string;
   /** The team a photo is kept under — the warehouse counting the box in. Absent, it is only shown. */
   photoUploadTo?: bigint;
@@ -79,7 +83,6 @@ export function ProblemNoteInfo({
   const [open, setOpen] = useState(false);
   const [draftNote, setDraftNote] = useState("");
   const [draftPhoto, setDraftPhoto] = useState<DoorPhoto | null>(null);
-  const body = useRef<HTMLDivElement>(null);
 
   const start = () => {
     setDraftNote(note);
@@ -148,96 +151,66 @@ export function ProblemNoteInfo({
         </Text>
       )}
 
-      <Dialog.Root
+      <InfoFormDialog
         open={open}
-        onOpenChange={(e) => setOpen(e.open)}
-        size="md"
-        lazyMount
-        unmountOnExit
-        // Typing is not thrown away by a stray click outside — Batal or × do.
-        closeOnInteractOutside={false}
-        initialFocusEl={() => body.current?.querySelector<HTMLTextAreaElement>("textarea") ?? null}
+        onClose={() => setOpen(false)}
+        title={dialogTitle}
+        saveLabel={t("restock.accept.problemNote.save")}
+        // A photo still uploading holds Simpan: once the dialog closes nothing hears its upload finish.
+        saveDisabled={photoUploadTo !== undefined && photoUploading(draftPhoto)}
+        onSave={save}
+        removeLabel={t("restock.accept.problemNote.remove")}
+        onRemove={has ? remove : undefined}
+        focus="textarea"
+        testId={testId}
       >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content data-testid={`${testId}-dialog`}>
-              <Dialog.Header>
-                <Dialog.Title>{dialogTitle}</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Dialog.CloseTrigger>
-
-              <Dialog.Body ref={body}>
-                <Stack gap="field">
-                  {/* A LABEL over it and an EXAMPLE in it (every-form-field-shows-an-example); how much of the limit is
-                      used under it (a-limited-field-shows-its-count). */}
-                  <Field.Root>
-                    <Field.Label>
-                      {noteLabel}{" "}
-                      <Text as="span" color="fg.subtle" fontWeight="normal">
-                        {t("restock.accept.courier.optional")}
-                      </Text>
-                    </Field.Label>
-                    <Textarea
-                      value={draftNote}
-                      maxLength={MAX_PROBLEM_NOTE}
-                      rows={2}
-                      autoresize
-                      placeholder={notePlaceholder}
-                      data-testid={noteTestId}
-                      onChange={(e) => setDraftNote(e.target.value)}
-                    />
-                    <Field.HelperText alignSelf="end" data-testid={`${noteTestId}-count`}>
-                      {draftNote.length}/{MAX_PROBLEM_NOTE}
-                    </Field.HelperText>
-                  </Field.Root>
-                  {takesPhoto && (
-                    // What the broken units look like (a-broken-product-carries-a-photo) — kept under this warehouse as
-                    // it is picked, sent with the count on the line's broken row.
-                    <Field.Root>
-                      <Field.Label>
-                        {t("restock.accept.problemNote.photo")}{" "}
-                        <Text as="span" color="fg.subtle" fontWeight="normal">
-                          {t("restock.accept.courier.optional")}
-                        </Text>
-                        {photoMark}
-                      </Field.Label>
-                      <PhotoPick
-                        value={draftPhoto}
-                        onChange={setDraftPhoto}
-                        uploadTo={photoUploadTo}
-                        alt={photoAlt ?? title}
-                        box
-                        testId={photoTestId ?? `${testId}-photo-pick`}
-                      />
-                    </Field.Root>
-                  )}
-                </Stack>
-              </Dialog.Body>
-
-              <Dialog.Footer>
-                {has && (
-                  <Button variant="ghost" colorPalette="error" me="auto" data-testid={`${testId}-remove`} onClick={remove}>
-                    <Icon as={Trash2} boxSize="4" />
-                    {t("restock.accept.problemNote.remove")}
-                  </Button>
-                )}
-                <Dialog.ActionTrigger asChild>
-                  <Button variant="outline" data-testid={`${testId}-cancel`}>
-                    {t("common.cancel")}
-                  </Button>
-                </Dialog.ActionTrigger>
-                {/* A photo still uploading holds Simpan: once the dialog closes nothing hears its upload finish. */}
-                <Button colorPalette="brand" disabled={photoUploadTo !== undefined && photoUploading(draftPhoto)} data-testid={`${testId}-save`} onClick={save}>
-                  {t("restock.accept.problemNote.save")}
-                </Button>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+        {/* A LABEL over it and an EXAMPLE in it (every-form-field-shows-an-example); how much of the limit is used under
+            it (a-limited-field-shows-its-count). */}
+        <Field.Root>
+          <Field.Label>
+            {noteLabel}{" "}
+            <Text as="span" color="fg.subtle" fontWeight="normal">
+              {t("restock.accept.courier.optional")}
+            </Text>
+          </Field.Label>
+          <Textarea
+            value={draftNote}
+            maxLength={MAX_PROBLEM_NOTE}
+            rows={2}
+            autoresize
+            placeholder={notePlaceholder}
+            data-testid={noteTestId}
+            onChange={(e) => setDraftNote(e.target.value)}
+          />
+          <Flex w="full" gap="3" justify="space-between" align="flex-start">
+            <Field.HelperText>{noteHint}</Field.HelperText>
+            <Field.HelperText flexShrink={0} data-testid={`${noteTestId}-count`}>
+              {draftNote.length}/{MAX_PROBLEM_NOTE}
+            </Field.HelperText>
+          </Flex>
+        </Field.Root>
+        {takesPhoto && (
+          // What the broken units look like (a-broken-product-carries-a-photo) — kept under this warehouse as it is
+          // picked, sent with the count on the line's broken row.
+          <Field.Root>
+            <Field.Label>
+              {t("restock.accept.problemNote.photo")}{" "}
+              <Text as="span" color="fg.subtle" fontWeight="normal">
+                {t("restock.accept.courier.optional")}
+              </Text>
+              {photoMark}
+            </Field.Label>
+            <PhotoPick
+              value={draftPhoto}
+              onChange={setDraftPhoto}
+              uploadTo={photoUploadTo}
+              alt={photoAlt ?? title}
+              box
+              testId={photoTestId ?? `${testId}-photo-pick`}
+            />
+          </Field.Root>
+        )}
+      </InfoFormDialog>
     </Stack>
   );
 }

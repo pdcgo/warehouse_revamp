@@ -109,9 +109,9 @@ function sidebarPlus(canvasElement: HTMLElement, extra: number) {
 }
 
 /**
- * AT 1440 BESIDE THE OPEN SIDEBAR, IN INDONESIAN (#223) — the table does not scroll sideways; 501's Tag cell is its first
- * chip + `+2` within 6rem; on every row the step button (*Tandai Tiba*, *Terima*) and its ⋯ share one line — still so when
- * the window is 80px narrower (the cell never wraps; the table scrolls in its box instead).
+ * AT 1440 BESIDE THE OPEN SIDEBAR, IN INDONESIAN (#223) — the table slides inside its box, never the page; 501's Tag cell is
+ * its first chip + `+2` within 6rem; on every row the step button (*Tandai Tiba*, *Terima*) and its ⋯ share one line — still
+ * so when the window is 80px narrower (the cell never wraps).
  */
 export const At1440TheStepAndItsDotsShareALine: Story = {
   name: "1440 beside the sidebar — the step and its ⋯ on one line",
@@ -123,7 +123,8 @@ export const At1440TheStepAndItsDotsShareALine: Story = {
 
     const table = canvas.getByTestId("restock-inbound-table");
     const box = table.parentElement!;
-    await waitFor(() => expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth));
+    await expect(getComputedStyle(box).overflowX).toBe("auto");
+    await waitFor(() => expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth));
 
     const tags501 = canvas.getByTestId("restock-tags-501");
     await expect(tags501.querySelectorAll("[data-tag-type]")).toHaveLength(1);

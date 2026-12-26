@@ -6,12 +6,13 @@ import { Check, Printer } from "lucide-react";
 
 import type { OrderReturnLabel } from "../../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatusBadge } from "../../../components/badges/OrderStatusBadge";
-import { CompactActions } from "../../../components/chrome/CompactActions";
+import { FootActions } from "../../../components/chrome/FootActions";
 import type { PrintLabel } from "../../../features/labels/LabelPaper";
 import { LabelPaper, LabelSticker } from "../../../features/labels/LabelPaper";
 import { PrintStyles } from "../../../features/labels/PrintStyles";
 import { PX_PER_MM, labelBox, loadSettings, papersOf } from "../../../features/labels/settings";
+import { ReturnStateBadge } from "../../../features/orders/ReturnBadges";
+import { useIsMobile } from "../../../layouts/shell";
 import { formatUnixDate } from "../../../lib/datetime";
 
 /** A returned borrowed unit's new label — the selling team's OWN product, no placement. */
@@ -34,18 +35,17 @@ export function RelabelPrintStep({
   orderId,
   title,
   back,
-  mobile,
   labels,
   onDone,
 }: {
   orderId: bigint;
   title: string;
   back: ReactNode;
-  mobile: boolean;
   labels: OrderReturnLabel[];
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const mobile = useIsMobile();
   // The paper Cetak Label set up on this device, read once — this page has no settings of its own.
   const [settings] = useState(loadSettings);
   const today = formatUnixDate(BigInt(Math.floor(Date.now() / 1000)));
@@ -62,28 +62,7 @@ export function RelabelPrintStep({
 
   const print = () => window.print();
 
-  const actions = mobile ? (
-    <CompactActions
-      menuLabel={t("picking.returnAccept.actions")}
-      actions={[
-        {
-          id: "print",
-          label: t("picking.returnAccept.relabelPrint.print"),
-          icon: Printer,
-          primary: true,
-          testId: "return-accept-relabel-print",
-          onClick: print,
-        },
-        {
-          id: "done",
-          label: t("picking.returnAccept.relabelPrint.done"),
-          icon: Check,
-          testId: "return-accept-relabels-done",
-          onClick: onDone,
-        },
-      ]}
-    />
-  ) : (
+  const actions = (
     <>
       <Button variant="outline" onClick={onDone} data-testid="return-accept-relabels-done">
         <Icon as={Check} boxSize="4" />
@@ -105,9 +84,9 @@ export function RelabelPrintStep({
         <Heading size="md" truncate data-testid="return-accept-title">
           {title}
         </Heading>
-        <OrderStatusBadge status={OrderStatus.RETURN_COMPLETED} />
+        <ReturnStateBadge order={{ id: orderId, status: OrderStatus.RETURN_COMPLETED }} />
         <Spacer />
-        {actions}
+        {!mobile && actions}
       </Flex>
 
       <Alert.Root status="success" maxW="3xl" data-testid="return-accept-relabels-accepted">
@@ -166,6 +145,34 @@ export function RelabelPrintStep({
           </Grid>
         </Card.Body>
       </Card.Root>
+
+      {/* On a phone the two are at the foot of the screen, Cetak Label the big one
+          (a-phone-pages-main-act-is-the-big-button-at-the-foot). */}
+      {mobile && (
+        <Box className="no-print" display="contents">
+          <FootActions
+            menuLabel={t("picking.returnAccept.actions")}
+            testId="return-accept-relabels-foot"
+            actions={[
+              {
+                id: "print",
+                label: t("picking.returnAccept.relabelPrint.print"),
+                icon: Printer,
+                primary: true,
+                testId: "return-accept-relabel-print",
+                onClick: print,
+              },
+              {
+                id: "done",
+                label: t("picking.returnAccept.relabelPrint.done"),
+                icon: Check,
+                testId: "return-accept-relabels-done",
+                onClick: onDone,
+              },
+            ]}
+          />
+        </Box>
+      )}
 
       {/* WHAT PRINTS — every label of the return at its true size, one paper a page. Hidden on screen; outside the app's
           root, so the print drops everything else whole (PrintStyles). */}

@@ -14,7 +14,7 @@ import {
   Text,
   useListCollection,
 } from "@chakra-ui/react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Activity, Check, ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -111,11 +111,14 @@ export function MovementKindSelect({
       }}
     >
       <Combobox.Control>
-        <Combobox.Input
-          data-testid={testId}
-          placeholder={t("warehouseProduct.kind.all")}
-          aria-label={t("inventory.movement.what")}
-        />
+        {/* Its icon, as every filter's (a-strip-filter-carries-its-icon). */}
+        <InputGroup startElement={<Icon as={Activity} boxSize="4" color="fg.muted" />}>
+          <Combobox.Input
+            data-testid={testId}
+            placeholder={t("warehouseProduct.kind.all")}
+            aria-label={t("inventory.movement.what")}
+          />
+        </InputGroup>
         <Combobox.IndicatorGroup>
           <Combobox.ClearTrigger data-testid={`${testId}-clear`} />
           <Combobox.Trigger />
@@ -187,6 +190,7 @@ function KindSheet({
             setOpen(true);
           }}
         >
+          <Icon as={Activity} boxSize="4" color="fg.muted" />
           {picked ? (
             <Badge colorPalette={kindPalette(picked.kind)} variant="subtle" data-testid={`${testId}-picked`}>
               {picked.label}

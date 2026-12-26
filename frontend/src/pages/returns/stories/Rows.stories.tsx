@@ -17,9 +17,8 @@ import {
 
 // INVENTARIS › RETUR — what a ROW opens, and who may act on it (the-retur-list-prototype-is-accepted):
 //
-//   a row     → the return's own page, `/inventories/returns/:id`, waiting or accepted (owner: *"klik di tabel buka detail,
-//               terima cuma dari button"*, *"buat routenya sendiri di /inventories/returns/:id"* —
-//               a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
+//   a row     → the return's own page, `/inventories/returns/:id`, waiting or accepted
+//               (a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
 //   Terima    → the accept page, carrying the list's address back — the only way there from a row; only on a return
 //               addressed HERE (only-the-return-warehouse-accepts-a-return), a return going elsewhere carries a badge
 //   a monitor → the return's page — no Terima, no Receive a Return (the-admin-team-monitors-read-only)
@@ -34,8 +33,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A WAITING ROW OPENS ITS RETURN PAGE, NOT THE ACCEPT PAGE (owner: *"klik di tabel buka detail, terima cuma dari button"*,
- * *"buat routenya sendiri di /inventories/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+ * A WAITING ROW OPENS ITS RETURN PAGE, NOT THE ACCEPT PAGE (a-retur-row-opens-the-order-terima-is-its-button,
  * a-return-has-its-own-address) — `/inventories/returns/:id`, the list's address riding along. Terima, its button, is what
  * opens the accept page.
  */
@@ -83,14 +81,15 @@ export const OnlyAReturnAddressedHereHasTerima: Story = {
     for (const id of GOING_ELSEWHERE) {
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
       // A BADGE, so it is seen (another-warehouses-return-is-a-badge) — a truck and the warehouse's name alone, no
-      // *Returns to* (another-warehouses-return-explains-in-a-popover), under the state.
+      // *Returns to* (another-warehouses-return-explains-in-a-popover), under the order id.
       await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
       const badge = canvas.getByTestId(`return-list-goes-to-${id}`);
       await expect(badge.className).toMatch(/badge/);
       await expect(badge.querySelector("svg")).not.toBeNull();
       await expect(badge).toHaveAccessibleName("Sent to Gudang Cabang");
-      const state = canvas.getByTestId(`return-list-state-${id}`).firstElementChild!.getBoundingClientRect();
-      await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(state.bottom);
+      const ref = canvas.getByTestId(`return-list-ref-${id}`);
+      await expect(badge.closest("td")).toContainElement(ref);
+      await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(ref.getBoundingClientRect().bottom - 1);
     }
 
     await userEvent.click(canvas.getByTestId("return-list-accept-109"));
@@ -100,8 +99,7 @@ export const OnlyAReturnAddressedHereHasTerima: Story = {
 };
 
 /**
- * THE BADGE EXPLAINS ITSELF IN A POPOVER (owner: *"Kembali kenya tidak perlu, kasih aja icon dikirim ke gudang ini, lalu
- * detailnnya pakai modal atau popover untuk kasih tahu"*, another-warehouses-return-explains-in-a-popover) — a click on
+ * THE BADGE EXPLAINS ITSELF IN A POPOVER (another-warehouses-return-explains-in-a-popover) — a click on
  * the badge says where it is sent, that only that warehouse accepts it, and why it is on this list; the row does not open.
  */
 export const TheBadgeExplainsInAPopover: Story = {
@@ -258,5 +256,68 @@ export const TheReturnWarehouseHasTerima: Story = {
     await expect(canvas.getByTestId("return-list-accept-110")).toBeVisible();
     await expect(canvas.queryByTestId("return-list-goes-to-110")).toBeNull();
     await waitFor(() => expect(canvas.getByTestId("return-list-seller-110")).toHaveTextContent("Toko Kenanga"));
+  },
+};
+
+/**
+ * THE COLUMNS (the-retur-lists-columns) — the number with no heading, whose it is, how it comes back, its order id, who bought
+ * it, what is in it, its state and since when it waits; when it was accepted only where an accepted return can be listed, and
+ * the step only where one can be taken. No storefront and no bare count of pieces.
+ */
+export const Columns: Story = {
+  name: "Columns",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 101n);
+    const heads = () =>
+      within(canvas.getByTestId("return-list-table"))
+        .getAllByRole("columnheader")
+        // A pending mark's number is not the heading's.
+        .map((head) => (head.textContent ?? "").replace(/\d+$/, "").trim());
+
+    const shared = ["", "Seller", "Shipping", "Order ID", "Customer", "Products", "Status", "Waiting"];
+    await expect(heads()).toEqual([...shared, "Actions"]);
+    await expect(within(canvas.getByTestId("return-list-seller-101")).getByTestId("return-list-seller-code-101")).toBeVisible();
+
+    await userEvent.click(canvas.getByTestId("return-list-tab-accepted"));
+    await rowOf(canvasElement, 103n);
+    await expect(heads()).toEqual([...shared, "Accepted"]);
+    await userEvent.click(canvas.getByTestId("return-list-tab-all"));
+    await rowOf(canvasElement, 101n);
+    await expect(heads()).toEqual([...shared, "Accepted", "Actions"]);
+  },
+};
+
+/**
+ * WHAT IS COMING BACK opens in a dialog titled by its return, no price in it — a return another warehouse shipped has its
+ * products too, read on their own.
+ */
+export const TheProductsOpenTheirDialog: Story = {
+  name: "The products open their dialog",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 101n);
+    await waitFor(() => expect(canvas.getByTestId("return-list-items-109")).toHaveTextContent(/product/));
+
+    await userEvent.click(await canvas.findByTestId("return-list-items-101-lines-more"));
+    const dialog = await screen.findByTestId("return-list-items-101-lines-dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(within(dialog).getByTestId("return-list-items-101-lines-title")).toHaveTextContent(/^Products of Return #101$/);
+    await expect(dialog).not.toHaveTextContent("Rp");
+    await expect(canvas.queryByTestId("at-return")).toBeNull();
+  },
+};
+
+/** PAST A WEEK OF WAITING IS LATE — its age red, and the second card counts it; a fresh one stays quiet. */
+export const PastAWeekIsLate: Story = {
+  name: "Past a week is late",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 108n);
+
+    const late = canvas.getByTestId("return-list-asked-108-ago");
+    await expect(late).toHaveAttribute("data-late", "true");
+    const ages = [...canvasElement.querySelectorAll("[data-testid^='return-list-asked-'][data-late]")];
+    await waitFor(() => expect(canvas.getByTestId("return-list-stat-late")).toHaveTextContent(String(ages.length)));
   },
 };

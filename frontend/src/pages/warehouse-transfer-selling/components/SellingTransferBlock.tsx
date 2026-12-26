@@ -12,10 +12,13 @@ import { TransferProblemBadges } from "../../../features/warehouseTransfer/Trans
 import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { CopyText } from "../../../components/chrome/CopyText";
+import { SearchMark } from "../../../components/chrome/SearchMark";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
+import { FoundProduct } from "../../../components/products/FoundProduct";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
+import { isRecordNumber } from "../../../lib/searchHit";
 import { useHold } from "../../../lib/useHold";
 
 /**
@@ -37,6 +40,7 @@ export function SellingTransferBlock({
   warehouseName,
   createdBy,
   courier,
+  term,
   onOpen,
 }: {
   transfer: WarehouseTransfer;
@@ -45,6 +49,8 @@ export function SellingTransferBlock({
   /** Who opened it, as the page names them — empty when not recorded. */
   createdBy: string;
   courier: ShipmentChannel | undefined;
+  /** The list's search term — the piece it matched is marked; a card found by a product names that product too. */
+  term?: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -72,7 +78,9 @@ export function SellingTransferBlock({
       >
         {/* THE NUMBER AND THE STATUS LEAD, the date at the right — as on the restock cards. */}
         <Flex align="center" gap="2" wrap="wrap">
-          <Text fontWeight="bold">#{id}</Text>
+          <Text fontWeight="bold">
+            <SearchMark text={`#${id}`} term={isRecordNumber(transfer.id, term) ? `#${id}` : undefined} />
+          </Text>
           <WarehouseTransferStatusBadge status={transfer.status} />
           <TransferProblemBadges transfer={transfer} />
           <Text
@@ -131,7 +139,7 @@ export function SellingTransferBlock({
               {courierName}
             </Text>
             {receipt !== "" ? (
-              <CopyText value={receipt} mono maxW="full" testId={`transfer-receipt-${id}`} />
+              <CopyText value={receipt} mono maxW="full" highlight={term} testId={`transfer-receipt-${id}`} />
             ) : (
               <Text fontSize="sm" color="fg.muted">
                 —
@@ -154,6 +162,8 @@ export function SellingTransferBlock({
             </Badge>
           </Stack>
         </Flex>
+
+        <FoundProduct items={transfer.items} term={term} testId={`transfer-found-product-${id}`} />
       </Stack>
 
       {/* Beside the card, never in it: a click in the sheet or a dialog behind it must not open the transfer. */}

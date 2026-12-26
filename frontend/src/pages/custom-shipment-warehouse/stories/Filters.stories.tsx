@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
+import { searchMarks } from "../../../components/chrome/searchMarkStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { customShipmentClient } from "../../../api/clients";
 import { userEvent } from "../../../lib/userEventStory";
@@ -99,5 +100,18 @@ export const ATypedWordIsOneRead: Story = {
       word: "toko",
       reads: [[customShipmentClient, "customShipmentList"]],
     });
+  },
+};
+
+// THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the recipient's name, in the product's, and the parcel's
+// own number only when it is the whole term, as the server matches it.
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const search = "custom-shipment-search";
+
+    await searchMarks(canvasElement, { search, term: "rina", row: "custom-shipment-row-801", marks: ["Rina"] });
+    await searchMarks(canvasElement, { search, term: "#801", row: "custom-shipment-row-801", marks: ["#801"] });
   },
 };

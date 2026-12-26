@@ -78,6 +78,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { BulkBar } from "../../components/chrome/BulkBar";
 import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { IconHint } from "../../components/feedback/IconHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -94,6 +95,7 @@ import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
 import { daysSinceUnix, formatUnixDate, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { ROW_OPENS } from "../../lib/motion";
+import { isRecordNumber } from "../../lib/searchHit";
 import { personName } from "../../lib/users";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 // Backlog #101 — the inbound reshipping parcels in the incoming list (a-suppliers-reshipping-comes-in-as-a-custom-shipment).
@@ -159,9 +161,9 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 //   [⌕ Cari restok, resi, order ID, atau SKU      ] [Dari semua tim ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [Dibuat · 7 hari terakhir] [↺ Reset]
 //                                                    ← the search fills the strip, Reset ends it (a-list-search-fills-the-strip-and-reset-ends-it)
 //   Semua Status · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan
-//   Restok  Dari          Produk   Pengiriman     Status         Dibuat        Sampai          Aksi
-//   #501    Toko Melati   …        [JNE]          [Dalam Perj.]  2 Nov 14:47   3 Nov 09:10     [Tandai Tiba] [Terima]
-//           oleh Ani               JNE012… ⧉                                   oleh Budi      ← two lines, never three
+//           Dari          Pengiriman     Order ID     Produk   Status         Tag   Dibuat        Sampai        Aksi
+//   #501    Toko Melati   [JNE]          INV/2026… ⧉  …        [Dalam Perj.]  …     2 Nov 14:47   3 Nov 09:10   [Tandai Tiba] ⋯
+//           [SL-01]       JNE012… ⧉                                                 oleh Ani      oleh Budi    ← two lines, never three
 //                                                  ‹ [1] ›    ← the growing pager, always on screen
 //
 // On a phone the filters are a sheet, the statuses pills, and each restock a card: a tap opens it, where its acts are, and
@@ -264,6 +266,12 @@ export function RestockWarehousePage() {
   // Every team type, not just SELLING: a root team can raise a restock too, and a "From" column that silently failed to
   // name one would read as a missing team rather than an unfiltered lookup.
   const teams = useTeams({ page: 1, pageSize: NAME_LOOKUP_SIZE, reference: true });
+
+  const teamCodes = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const team of teams.data?.teams ?? []) out[team.id.toString()] = team.teamCode;
+    return out;
+  }, [teams.data]);
 
   const teamNames = useMemo(() => {
     const out: Record<string, string> = {};
@@ -395,21 +403,17 @@ export function RestockWarehousePage() {
     return user ? user.name || user.username : t("restock.table.userRef", { id: id.toString() });
   }
 
-  // FROM: THE TEAM, THEN WHO RAISED IT, SMALL UNDER IT (owner, the-inbound-row-says-who-and-when) — one context, two
-  // lines: which team sent it, and the person there to ask.
+  // FROM: THE TEAM OVER ITS CODE (owner, 2026-12-24) — who raised it is under the date it was raised.
   function fromCell(request: RestockRequest) {
-    const by = actorLabel(request.createdByUserId);
+    const code = teamCodes[request.requestingTeamId.toString()];
 
     return (
-      <Stack gap="0" minW="0">
+      <Stack gap="1" align="start" minW="0">
         <Span lineClamp={1}>{teamLabel(request.requestingTeamId)}</Span>
-        {by && (
-          <Span fontSize="xs" color="fg.muted" lineClamp={1} data-testid={`restock-created-by-${request.id}`}>
-            {t("restock.table.by", { name: by })}
-            {/* The "by Root team" badge when Root raised it from outside the team (an-override-shows-a-platform-badge) —
-                after the name, on its line. */}
-            {request.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
-          </Span>
+        {code && (
+          <Badge colorPalette="gray" variant="subtle" data-testid={`restock-from-code-${request.id}`}>
+            {code}
+          </Badge>
         )}
       </Stack>
     );
@@ -418,7 +422,7 @@ export function RestockWarehousePage() {
   // A DATE CELL — short, with its time, Jakarta's (a-table-date-is-short-and-every-time-is-wib); who did it small under
   // it when it is worth saying, with the "by Root team" badge after the name when Root did it from outside the team
   // (an-override-shows-a-platform-badge) — on the same line. A dash until it happens.
-  function whenCell(unix: bigint, userId: bigint, testId: string, isOverride = false) {
+  function whenCell(unix: bigint, userId: bigint, testId: string, isOverride = false, byTestId = `${testId}-by`) {
     if (unix <= 0n)
       return (
         <Span color="fg.muted" data-testid={testId}>
@@ -433,7 +437,7 @@ export function RestockWarehousePage() {
           {formatUnixDateTimeShort(unix)}
         </Span>
         {by && (
-          <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={`${testId}-by`}>
+          <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={byTestId}>
             {t("restock.table.by", { name: by })}
             {isOverride && <RootTeamBadge size="xs" ms="1.5" />}
           </Span>
@@ -495,7 +499,7 @@ export function RestockWarehousePage() {
           channel={couriers.data?.get(request.shipmentId.toString())}
         />
         {receipt !== "" && (
-          <CopyText value={receipt} mono maxW="10rem" testId={`restock-receipt-${request.id}`} />
+          <CopyText value={receipt} mono maxW="10rem" highlight={term} testId={`restock-receipt-${request.id}`} />
         )}
       </Stack>
     );
@@ -667,7 +671,7 @@ export function RestockWarehousePage() {
               hintTestId="restock-hold-hint"
             />
           )}
-          <WarehouseInboundRows parcels={parcels} phone picturesFor={teamId} {...inboundPick} />
+          <WarehouseInboundRows parcels={parcels} phone picturesFor={teamId} term={term} {...inboundPick} />
           {requests.map((request) => (
             <RestockPhoneBlock
               key={request.id.toString()}
@@ -675,6 +679,7 @@ export function RestockWarehousePage() {
               teamName={teamLabel(request.requestingTeamId)}
               byName={actorLabel(request.createdByUserId)}
               channel={couriers.data?.get(request.shipmentId.toString())}
+              term={term}
               badges={
                 <>
                   {missingBadge(request)}
@@ -691,7 +696,7 @@ export function RestockWarehousePage() {
     }
 
     return (
-      // Six columns may not fit every window — the table scrolls inside its own box, never the page.
+      // Eleven columns may not fit every window — the table scrolls inside its own box, never the page.
       <Box overflowX="auto" w="full" maxW="full" minW="0">
         <Table.Root size="sm" data-testid="restock-inbound-table">
           <Table.Header>
@@ -713,8 +718,9 @@ export function RestockWarehousePage() {
               {/* The number says what it is; its heading is only spoken (the-restock-number-has-no-heading). */}
               <Table.ColumnHeader aria-label={t("restock.table.restock")} />
               <Table.ColumnHeader>{t("restock.table.from")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("restock.table.product")}</Table.ColumnHeader>
               <Table.ColumnHeader>{t("restock.table.shipment")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.invoiceLabel")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.product")}</Table.ColumnHeader>
               {/* THE STATUS BEFORE THE DATES (owner, the-inbound-status-sits-before-its-dates) — where it has got to,
                   then when it got there; the selling list's order. */}
               <Table.ColumnHeader>{t("restock.table.status")}</Table.ColumnHeader>
@@ -727,7 +733,7 @@ export function RestockWarehousePage() {
           </Table.Header>
 
           <Table.Body>
-            <WarehouseInboundRows parcels={parcels} phone={false} picturesFor={teamId} {...inboundPick} />
+            <WarehouseInboundRows parcels={parcels} phone={false} picturesFor={teamId} term={term} {...inboundPick} />
             {requests.map((request) => (
               <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
                 {(acts) => (
@@ -742,7 +748,9 @@ export function RestockWarehousePage() {
                 <Table.Cell>{pickBox(request.id.toString(), printable(request), t("restock.inbound.pickOne", { id: request.id.toString() }))}</Table.Cell>
                 {/* The number alone — when it was raised has its own column now (the-inbound-row-says-who-and-when). */}
                 <Table.Cell data-testid={`restock-open-${request.id}`}>
-                  <Span fontWeight="medium">#{request.id.toString()}</Span>
+                  <Span fontWeight="medium">
+                    <SearchMark text={`#${request.id}`} term={isRecordNumber(request.id, term) ? `#${request.id}` : undefined} />
+                  </Span>
                 </Table.Cell>
                 <Table.Cell minW="36" data-testid={`restock-from-${request.id}`}>
                   {fromCell(request)}
@@ -750,6 +758,21 @@ export function RestockWarehousePage() {
                 {/* PRODUK AND PENGIRIMAN OPEN THE RESTOCK — only Aksi and a Tag cell with its popup do not (owner,
                     every-cell-but-aksi-and-tag-opens-the-restock). Their own controls keep their click — +n lainnya
                     opens the product list, the resi copies — each stopping the row's itself. */}
+                <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
+                {/* The order number at the store it was bought from — its invoice (a-restock-has-one-invoice). */}
+                <Table.Cell data-testid={`restock-order-cell-${request.id}`}>
+                  {request.invoiceRefId.trim() !== "" ? (
+                    <CopyText
+                      value={request.invoiceRefId.trim()}
+                      fontSize="0.8125rem"
+                      maxW="10rem"
+                      highlight={term}
+                      testId={`restock-invoice-${request.id}`}
+                    />
+                  ) : (
+                    <Span color="fg.muted">—</Span>
+                  )}
+                </Table.Cell>
                 <Table.Cell data-testid={`restock-items-cell-${request.id}`}>
                   {/* Unpriced here, deliberately — see the money note in this page's header comment. The warehouse's
                       DETAIL page still prices the same lines. */}
@@ -757,10 +780,10 @@ export function RestockWarehousePage() {
                     items={request.items}
                     showPrices={false}
                     picturesFor={teamId}
+                    term={term}
                     title={t("restock.table.itemsTitle", { id: request.id.toString() })}
                   />
                 </Table.Cell>
-                <Table.Cell data-testid={`restock-shipment-cell-${request.id}`}>{shipment(request)}</Table.Cell>
                 <Table.Cell>
                   <Stack gap="1" align="start">
                     <RestockStatusBadge status={request.status} />
@@ -813,9 +836,17 @@ export function RestockWarehousePage() {
                     <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
                   )}
                 </Table.Cell>
-                {/* CREATED AND ARRIVED (owner) — when it was raised (who raised it is under the team), and when the box
-                    reached the door with who signed for it. */}
-                <Table.Cell>{whenCell(request.createdAtUnix, 0n, `restock-created-${request.id}`)}</Table.Cell>
+                {/* CREATED AND ARRIVED (owner) — when it was raised and who raised it, and when the box reached the door
+                    with who signed for it. */}
+                <Table.Cell>
+                  {whenCell(
+                    request.createdAtUnix,
+                    request.createdByUserId,
+                    `restock-created-${request.id}`,
+                    request.createdByIsOverride,
+                    `restock-created-by-${request.id}`,
+                  )}
+                </Table.Cell>
                 <Table.Cell>
                   {whenCell(
                     request.arrivedAtUnix,
@@ -854,7 +885,7 @@ export function RestockWarehousePage() {
 
   // THE TICKED RESTOCKS, PRINTED AT ONCE (owner, the-warehouse-restock-prints-from-the-bulk-card) — on a desktop the order
   // list's card above the table: on screen from the start with an instruction and no button; a tick brings the count, Cetak
-  // Label and Batalkan Pilihan. On a phone the bar is at the foot of the screen, from the first pick on. The count is read
+  // Label. On a phone the bar is at the foot of the screen, from the first pick on. The count is read
   // against the limit, not the list — the ticks outlast a tab and a filter, so "dari N restok" could read 12 of 9.
   const bulkBar = (
     <BulkBar
@@ -1014,6 +1045,7 @@ export function RestockWarehousePage() {
             value={requesterFilter > 0n ? requesterFilter : undefined}
             teamType={TeamType.SELLING}
             showType={false}
+            optionCode
             placeholder={t("restock.inbound.fromAll")}
             onChange={(id) => refilter(() => setRequesterFilter(id))}
           />

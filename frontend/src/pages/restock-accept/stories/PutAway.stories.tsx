@@ -124,8 +124,10 @@ export const PlacedBeforeAndTheRowAtMd: Story = {
     const card = await line.findByTestId(`accept-recs-${pid}`, {}, { timeout: 4000 });
     await expect(card).toHaveTextContent("Placed here before");
     await expect(card).not.toHaveTextContent("here ·");
-    await expect(getComputedStyle(card).borderTopWidth).toBe("1px");
-    await expect(getComputedStyle(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    // The bordered card holds the suggestions — a return's own racks stand over these in it.
+    await expect(getComputedStyle(card.parentElement!).borderTopWidth).toBe("1px");
+    await expect(getComputedStyle(card.parentElement!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    await expect(line.queryByTestId(`accept-origins-${pid}`)).toBeNull();
     const chip = within(card).getByTestId(`accept-rec-${pid}-${A_01_1}`);
     // Darker than the panel it sits on: a lower sum of the three channels.
     const ink = (el: Element) => {
@@ -157,7 +159,7 @@ export const PlacedBeforeAndTheRowAtMd: Story = {
     // …its words and edge in the primary tone (*"teks dan border ganti buat berwarna"*), not the body's ink.
     await expect(getComputedStyle(add).color).not.toBe(getComputedStyle(line.getByTestId(`accept-putaway-${pid}`)).color);
     await expect(getComputedStyle(add).borderTopColor).not.toBe(getComputedStyle(line.getByTestId(`accept-putaway-${pid}`)).borderTopColor);
-    await expect(Math.abs(add.getBoundingClientRect().width - card.getBoundingClientRect().width)).toBeLessThan(1);
+    await expect(Math.abs(add.getBoundingClientRect().width - card.parentElement!.getBoundingClientRect().width)).toBeLessThan(1);
   },
 };
 

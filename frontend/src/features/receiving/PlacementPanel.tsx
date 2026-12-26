@@ -1,12 +1,19 @@
+import type { ElementType, ReactNode } from "react";
 import { Badge, Box, Button, Flex, Icon, IconButton, Spacer, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { History, LayoutGrid, Plus, Trash2 } from "lucide-react";
+import { History, LayoutGrid, Plus, Trash2, Undo2 } from "lucide-react";
 
 import type { ProductPlace } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import type { LineDraft, LineState } from "./draft";
 import { nextKey } from "./draft";
 import { PlacementSelect } from "./PlacementSelect";
+
+/** A rack a line's units were taken from when they were shipped — a return's, by the order's own take. */
+export interface TakenRack {
+  rackId: bigint;
+  rackCode: string;
+}
 
 // WHERE THE UNITS GO — the good units onto placements of this warehouse, adding up to exactly received − broken
 // (there-is-no-unplaced-pile). The broken units go on no rack: they are just broken
@@ -25,6 +32,7 @@ export function PlacementPanel({
   draft,
   st,
   recommendations,
+  takenFrom,
   update,
   stacked = false,
 }: {
@@ -33,6 +41,8 @@ export function PlacementPanel({
   draft: LineDraft;
   st: LineState;
   recommendations: ProductPlace[];
+  /** Where the units were taken from when they left — a return's; none elsewhere. */
+  takenFrom?: TakenRack[];
   update: (fn: (d: LineDraft) => LineDraft) => void;
   /** The last section of a stacked line card: its ground across the card and down to its foot, no frame of its own. */
   stacked?: boolean;
@@ -89,6 +99,13 @@ export function PlacementPanel({
     });
   }
 
+  // A rack that is both where the units came from and where the product still sits is said once, with its count.
+  const origins = (takenFrom ?? []).map((rack) => ({
+    ...rack,
+    onHand: recommendations.find((rec) => rec.rackId === rack.rackId)?.onHand,
+  }));
+  const before = recommendations.filter((rec) => !origins.some((rack) => rack.rackId === rec.rackId));
+
   return (
     <Box
       borderColor="border"
@@ -128,42 +145,35 @@ export function PlacementPanel({
                 same day, after a darker grey, an indigo and a pale indigo card, placed-before-is-a-bordered-card): the
                 card is its hairline alone on the panel's grey; each option a grey chip a step darker than that ground,
                 its count in a dark round pill. */}
-            {recommendations.length > 0 && (
-              <Stack gap="2" borderWidth="1px" borderColor="border" rounded="l2" p="3" data-testid={`accept-recs-${productId}`}>
-                <Flex align="center" gap="1.5" color="fg.muted">
-                  <Icon as={History} boxSize="3.5" />
-                  <Text fontSize="xs" fontWeight="bold">
-                    {t("restock.accept.placedBefore")}
-                  </Text>
-                </Flex>
-                <Flex align="center" gap="2" wrap="wrap">
-                  {recommendations.map((rec) => (
-                    <Button
-                      key={rec.rackId.toString()}
-                      size="sm"
-                      variant="subtle"
-                      colorPalette="gray"
-                      gap="1.5"
-                      disabled={locked || chosen.includes(rec.rackId.toString())}
-                      aria-label={t("restock.accept.hereCount", { count: rec.onHand.toString(), rack: rec.rackCode })}
-                      data-testid={`accept-rec-${productId}-${rec.rackId}`}
-                      onClick={() => recommend(rec.rackId)}
-                    >
-                      {rec.rackCode}
-                      {/* Dark, never white (owner). */}
-                      <Badge
-                        colorPalette="gray"
-                        variant="solid"
-                        rounded="full"
-                        minW="5"
-                        justifyContent="center"
-                        data-testid={`accept-rec-${productId}-${rec.rackId}-count`}
-                      >
-                        {rec.onHand.toString()}
-                      </Badge>
-                    </Button>
-                  ))}
-                </Flex>
+            {(origins.length > 0 || before.length > 0) && (
+              <Stack gap="3" borderWidth="1px" borderColor="border" rounded="l2" p="3">
+                {/* THE RACKS THE RETURNED UNITS WERE TAKEN FROM, FIRST — where they go back to, more often than not. */}
+                {origins.length > 0 && (
+                  <RackChips icon={Undo2} title={t("restock.accept.takenFrom")} testId={`accept-origins-${productId}`}>
+                    {origins.map((rack) => (
+                      <RackChip
+                        key={rack.rackId.toString()}
+                        rack={rack}
+                        disabled={locked || chosen.includes(rack.rackId.toString())}
+                        testId={`accept-origin-${productId}-${rack.rackId}`}
+                        onClick={() => recommend(rack.rackId)}
+                      />
+                    ))}
+                  </RackChips>
+                )}
+                {before.length > 0 && (
+                  <RackChips icon={History} title={t("restock.accept.placedBefore")} testId={`accept-recs-${productId}`}>
+                    {before.map((rec) => (
+                      <RackChip
+                        key={rec.rackId.toString()}
+                        rack={rec}
+                        disabled={locked || chosen.includes(rec.rackId.toString())}
+                        testId={`accept-rec-${productId}-${rec.rackId}`}
+                        onClick={() => recommend(rec.rackId)}
+                      />
+                    ))}
+                  </RackChips>
+                )}
               </Stack>
             )}
 
@@ -236,6 +246,62 @@ export function PlacementPanel({
         )}
       </Stack>
     </Box>
+  );
+}
+
+function RackChips({ icon, title, testId, children }: { icon: ElementType; title: string; testId: string; children: ReactNode }) {
+  return (
+    <Stack gap="2" data-testid={testId}>
+      <Flex align="center" gap="1.5" color="fg.muted">
+        <Icon as={icon} boxSize="3.5" />
+        <Text fontSize="xs" fontWeight="bold">
+          {title}
+        </Text>
+      </Flex>
+      <Flex align="center" gap="2" wrap="wrap">
+        {children}
+      </Flex>
+    </Stack>
+  );
+}
+
+function RackChip({
+  rack,
+  disabled,
+  testId,
+  onClick,
+}: {
+  /** `onHand` — what it already holds of the product; none, no count. */
+  rack: { rackCode: string; onHand?: bigint };
+  disabled: boolean;
+  testId: string;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <Button
+      size="sm"
+      variant="subtle"
+      colorPalette="gray"
+      gap="1.5"
+      disabled={disabled}
+      aria-label={
+        rack.onHand === undefined
+          ? rack.rackCode
+          : t("restock.accept.hereCount", { count: rack.onHand.toString(), rack: rack.rackCode })
+      }
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {rack.rackCode}
+      {/* Dark, never white (owner). */}
+      {rack.onHand !== undefined && (
+        <Badge colorPalette="gray" variant="solid" rounded="full" minW="5" justifyContent="center" data-testid={`${testId}-count`}>
+          {rack.onHand.toString()}
+        </Badge>
+      )}
+    </Button>
   );
 }
 

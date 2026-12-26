@@ -360,23 +360,58 @@
     "selectTeam": "Pilih tim untuk melihat retur-nya.",
     "warehouseOnly": "Retur adalah antrean tim gudang."
   },
+  "returnDetail": {
+    "title": "Retur #{{id}}",
+    "back": "Kembali ke Retur",
+    "navLabel": "Bagian retur",
+    "notRead": "Belum terbaca",
+    "acceptedIn": "Diterima di",
+    "buyer": "Pembeli",
+    "notesHint": "Tulis yang perlu diketahui tentang retur ini. Tim penjual dan gudang sama-sama membacanya.",
+    "notePlaceholder": "Contoh: Kardus penyok, isi masih utuh",
+    "pending": {
+      "count": {
+        "label": "Hitungan retur",
+        "reason": "Yang dicatat saat Terima Retur — baik, rusak dan kurang per produk, raknya, label yang dicetak dan ongkir kurir — belum bisa dibaca kembali, jadi kartu dan kolomnya menampilkan —."
+      }
+    }
+  },
   "returnList": {
     "pending": {
       "acceptedDate": {
         "label": "Tanggal diterima",
         "reason": "Memilih Diterima belum menyaring daftar — rentang tanggalnya diabaikan, karena daftar belum bisa dibaca menurut tanggal retur diterima."
+      },
+      "lines": {
+        "label": "Produk retur dari gudang lain",
+        "reason": "Produk retur yang dulu dikirim gudang lain dibaca satu per satu, karena pembacaan produk banyak pesanan sekaligus hanya memuat pesanan yang dikirim gudang ini."
+      },
+      "count": {
+        "label": "Kurang dan rusak",
+        "reason": "Barang yang kurang atau rusak saat retur diterima sudah tersimpan, tapi belum bisa dibaca kembali, jadi belum tampil di bawah status Diterima."
       }
     },
     "title": "Retur",
-    "searchPlaceholder": "Cari no. pesanan, ref, resi atau pelanggan",
+    "itemsTitle": "Produk Retur #{{id}}",
+    "subtitle": "Paket yang kembali ke gudang ini: diterima, dihitung, lalu ditaruh di rak.",
+    "subtitleShort": "Paket yang kembali ke gudang ini.",
+    "stat": {
+      "unit": "paket",
+      "waiting": "Retur menunggu",
+      "waitingNote": "belum diterima gudang",
+      "late": "Lewat 7 hari",
+      "lateNote": "menunggu lebih dari seminggu"
+    },
+    "searchPlaceholder": "Cari Order ID, resi atau pelanggan",
     "tab": {
-      "waiting": "Menunggu diterima",
-      "accepted": "Sudah diterima",
+      "waiting": "Menunggu",
+      "accepted": "Diterima",
       "all": "Semua"
     },
     "col": {
       "order": "Pesanan",
       "seller": "Penjual",
+      "orderId": "Order ID",
       "asked": "Menunggu",
       "accepted": "Diterima"
     },
@@ -2078,6 +2113,7 @@
       "pcs": "{{n}} pcs",
       "toPlace": "{{count}} belum ditempatkan",
       "placedBefore": "Pernah ditaruh di sini",
+      "takenFrom": "Rak asal barang ini",
       "hereCount": "{{rack}} · {{count}} di sini",
       "addPlacement": "Pisah ke Penempatan Lain",
       "removePlacement": "Hapus penempatan ini",
@@ -3605,31 +3641,19 @@
     },
     "acceptReturn": {
       "title": "Terima Retur #{{id}}",
-      "courierTitle": "Biaya kurir di pintu",
-      "courierHint": "Hanya jika kurir meminta sesuatu saat menyerahkan paket. Gudang membayarnya dan tim penjual menggantinya.",
-      "courierAmount": "Jumlah",
-      "courierNote": "Untuk apa",
-      "courierNotePlaceholder": "Contoh: ongkir retur yang diminta J&T",
-      "courierNoteRequired": "Tulis untuk apa biaya kurir ini.",
       "accepted": "Retur diterima"
     },
     "returnAccept": {
       "back": "Kembali",
       "openOrder": "Buka Pesanan",
+      "openReturn": "Buka Retur",
       "actions": "Aksi",
       "failed": "Retur tidak bisa diterima",
-      "countPcs": "{{placed}} dari {{sound}} pcs",
-      "countOnRacks": "sudah di rak",
-      "blocker": {
-        "count": "hitungan yang pas · {{name}}",
-        "rack": "rak · {{name}}"
-      },
-      "ready": "Semua unit layak sudah punya rak",
-      "ordered": "Dipesan",
-      "pcs": "{{n}} pcs",
-      "relabelTitle": "Ganti label — kembali sebagai produk tim penjual sendiri",
+      "countPlaced": "Ditempatkan",
+      "overHint": "Hitung ulang paketnya — yang kembali tidak bisa lebih dari pesanan.",
+      "relabelTitle": "Ganti label",
       "relabelCount_other": "Cetak {{count}} label dan tempel di atas {{code}}",
-      "relabelNone": "Tidak ada unit layak yang kembali — tidak ada label dicetak",
+      "relabelNone": "Tidak ada barang baik — tidak ada label dicetak",
       "relabelPrint": {
         "title": "Cetak Label",
         "accepted": "Retur #{{id}} diterima — cetak labelnya sekarang",
@@ -3639,39 +3663,18 @@
         "print": "Cetak Label",
         "done": "Selesai"
       },
-      "cameBack": "Yang kembali",
-      "missing": "Kurang",
-      "missingOf": "Unit {{name}} yang kurang",
-      "missingHint": "Tidak ada di paket",
-      "broken": "Rusak",
-      "brokenOf": "Unit {{name}} yang rusak",
-      "brokenHint": "Terlalu rusak untuk dijual",
-      "note": "Catatan (opsional)",
-      "noteOf": "Catatan tentang yang rusak atau hilang pada {{name}}",
-      "notePlaceholder": "mis. sobek di jahitan",
+      "notePlaceholder": "Contoh: sobek di jahitan",
       "noteHint": "Disimpan bersama unit rusak dan hilang, lalu disalin ke catatan pesanan untuk klaim ke platform.",
-      "over_other": "Rusak dan kurang lebih banyak dari {{count}} yang dipesan.",
-      "sound": "Layak — masuk rak",
-      "thrownAway": "Dibuang (rusak)",
-      "missingOut": "Kurang",
-      "putaway": "Taruh ke rak",
-      "rackPlaceholder": "Pilih rak",
-      "rackQty": "Jumlah di rak ini",
-      "removeRack": "Hapus rak ini",
-      "addRack": "Pisah ke Rak Lain",
-      "fixCountFirst": "Perbaiki hitungan dulu",
-      "nothingToPlace": "Tidak ada yang ditaruh",
-      "nothingToPlaceHint": "Tidak ada unit layak di baris ini — tidak ada yang masuk rak.",
-      "chooseRack": "Pilih rak",
-      "duplicateRack": "Rak dipakai dua kali",
-      "toPlace_other": "{{count}} belum ditaruh",
-      "tooMany_other": "Kelebihan {{count}}",
-      "placed_other": "{{count}} ditaruh",
+      "problemNote": {
+        "both": "Rusak dan Kurang",
+        "title": "Catatan Barang Rusak dan Kurang",
+        "label": "Catatan"
+      },
       "summaryLabels": "Label dicetak",
       "summaryLabelsHint": "Unit pinjaman, diganti label",
       "statThrown": "dibuang",
       "borneBy_other": "{{count}} unit ditanggung {{team}}, bukan gudang ini — dicatat di catatan pesanan agar customer service bisa mengklaimnya ke platform.",
-      "allSound": "Semua unit layak dan kembali ke rak.",
+      "allSound": "Semua barang baik dan kembali ke stok.",
       "elsewhere": {
         "title": "Retur ini ke {{warehouse}}",
         "description": "Hanya gudang retur {{team}} yang menerimanya dan menaruh unitnya di raknya sendiri. Simpan paket ini sampai dibawa ke {{warehouse}}.",
@@ -3684,16 +3687,9 @@
       "alreadyAccepted": "Retur #{{id}} sudah diterima.",
       "notInReturn": "Pesanan #{{id}} berstatus \"{{status}}\" — tandai retur dari pesanan dulu.",
       "confirm": {
-        "title": "Terima Retur #{{id}}",
-        "sound": "Layak",
-        "thrown": "Dibuang",
-        "missing": "Kurang",
         "racks": "Masuk rak",
         "labels": "Label dicetak",
-        "charge": "Biaya kurir dibayar gudang",
-        "noCharge": "Tidak ada biaya kurir.",
-        "message": "Unit layak masuk ke rak yang Anda pilih. Ini tidak dapat dibatalkan.",
-        "keepCounting": "Lanjut Menghitung"
+        "message": "Barang baik masuk ke penempatan yang Anda pilih. Ini tidak dapat dibatalkan."
       },
       "info": {
         "return": "Retur",
@@ -3708,7 +3704,7 @@
     },
     "forceReturn": {
       "title": "Paksa Retur",
-      "message": "Pesanan #{{id}} berstatus \"{{status}}\". Jadikan retur agar bisa diterima?",
+      "message": "Jadikan pesanan #{{id}} retur agar bisa diterima?",
       "done": "Pesanan dijadikan retur",
       "failed": "Pesanan tidak bisa dijadikan retur"
     },
@@ -3767,7 +3763,7 @@
     "statBatches": "Batch",
     "statReadyValue": "Nilai siap",
     "statExpiring": "Kedaluwarsa ≤ 30 hari",
-    "searchPlaceholder": "Cari batch, resi, atau produk…",
+    "searchPlaceholder": "Cari batch, restok, resi, produk",
     "expiryAll": "Semua kedaluwarsa",
     "teamAll": "Semua tim",
     "expirySoon": "Kedaluwarsa ≤ 30 hari",
@@ -3796,7 +3792,17 @@
     "empty": "Tidak ada batch yang cocok.",
     "backToList": "Kembali ke Batch",
     "subtitle": "Stok yang masuk bersamaan dengan harga yang sama — satu per produk di tiap restok yang diterima.",
+    "subtitleShort": "Stok yang masuk bersamaan, satu harga.",
+    "pending": {
+      "search": {
+        "label": "Cari nomor batch dan produk",
+        "reason": "Baru nomor restok dan resinya yang bisa dicari — mengetik nomor batch, kode atau nama produk belum menemukan apa pun."
+      }
+    },
     "fromRestock": "Restok #{{id}}",
+    "colSource": "Asal",
+    "sourceOrder": "Order #{{id}}",
+    "sourceRestock": "Restok",
     "fromReturn": "Retur",
     "fromReturnOrder": "Retur · order #{{id}}",
     "none": "Belum ada batch",
@@ -3829,6 +3835,7 @@
   "sellingBatches": {
     "selectTeam": "Pilih tim untuk melihat batch-nya.",
     "subtitle": "Stok tim ini yang masuk bersamaan dengan harga yang sama — satu per produk di tiap restok yang diterima, di gudang mana pun.",
+    "subtitleShort": "Stok tim ini yang masuk bersamaan, satu harga.",
     "warehouseAll": "Semua gudang",
     "colWarehouse": "Gudang",
     "noneHint": "Batch dibuat saat gudang menerima restok tim ini — satu untuk tiap produk yang ada unit bagusnya.",
@@ -3852,7 +3859,6 @@
     }
   },
   "sellingBatchDetail": {
-    "warehouse": "Gudang",
     "pending": {
       "batchRead": {
         "label": "Bacaan batch",
@@ -3873,8 +3879,6 @@
     "back": "Batch",
     "batchNo": "Batch #{{id}}",
     "order": "Order #{{id}}",
-    "originRestock": "Restok",
-    "originReturn": "Retur",
     "expiring": "Kedaluwarsa {{date}}",
     "openProduct": "Buka Produk",
     "move": "Pindah",
@@ -3882,7 +3886,6 @@
     "printReceipt": "Cetak Resi",
     "notFound": "Batch ini tidak ditemukan.",
     "product": "Produk",
-    "owner": "Pemilik",
     "delivery": "Pengiriman · resi",
     "unitCost": "Harga satuan",
     "restockInfo": "Restok",
@@ -3910,9 +3913,10 @@
     "placementsLine": "Rak tempat batch ini ditaruh saat diterima.",
     "historyLine": "Setiap pergerakan stok batch ini, dari diterima sampai keluar.",
     "tabInfo": "Info Batch",
+    "tabStock": "Stok",
+    "tabInfoShort": "Info",
     "tabHistory": "Riwayat",
     "navLabel": "Bagian batch",
-    "source": "Dari",
     "expiry": "Kedaluwarsa",
     "place": "Tempat",
     "readyHere": "Ditaruh",
@@ -8419,9 +8423,7 @@
         "label": "Hitungan retur",
         "reason": "Yang dicatat saat Terima Retur — baik, rusak dan kurang per produk, raknya, label yang dicetak dan ongkir kurir — belum bisa dibaca kembali, jadi kartu retur yang sudah diterima menampilkan —."
       }
-    },
-    "returnTitle": "Retur #{{id}}",
-    "returnTitleLabel": "Retur"
+    }
   },
   "warehousePick": {
     "progress": {
@@ -8754,11 +8756,6 @@
     "owes": "berutang {{amount}}",
     "rowActions": "Aksi batas",
     "empty": "Anda belum menetapkan batas — semua tim tanpa batas."
-  },
-  "fromCard": {
-    "open": "Lihat tim dan pembuatnya",
-    "team": "Tim",
-    "by": "Dibuat oleh"
   },
   "teamPill": {
     "open": "Lihat detail tim"

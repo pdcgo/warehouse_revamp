@@ -1,63 +1,59 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Badge, Icon, Link, Text } from "@chakra-ui/react";
-import { Truck, Undo2 } from "lucide-react";
+import { Badge, Button, Flex, HStack, Icon, Link, Span, Stack, Text } from "@chakra-ui/react";
+import { ChevronRight, Truck, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { SearchMark } from "../../components/chrome/SearchMark";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { BatchOrigin } from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
+import { isFoundIn } from "../../lib/searchHit";
 
 export const description =
-  "Where a batch came from, as a way there — \"Restok #503\" opens that restock's page (no resi: the restock carries it); a return's \"Retur · order #106\" opens that order's warehouse page, where the return was accepted. A click on it never reaches the row it sits in. `asBadge` draws it as a badge — the batch list's: a restock blue with a truck, a return purple with the undo arrow.";
+  "Where a batch came from, as a way there: a restock opens its page (no resi: the restock carries it); a return opens its order's warehouse page, where the return was accepted. A click on it never reaches the row it sits in. A phone's card draws it as ONE BADGE — a restock blue with a truck, a return purple with the undo arrow; a table's cell as the record's name over what kind it is; a batch's own page as the pill under its title.";
 
-// WHERE A BATCH CAME FROM, AS A WAY THERE (owner: *"batch restoknya tidak resi, tapi bisa redirect ke detailnya, retur
-// juga"*, a-batch-opens-where-it-came-from) — the Batch list's row and block, and a batch's page.
+// WHERE A BATCH CAME FROM, AS A WAY THERE (a-batch-opens-where-it-came-from, the-batch-source-is-a-badge) — here as a phone
+// card's badge; `BatchSourceCell` is a table's cell and `BatchSourcePill` the pill under a batch page's title.
 //
-//   Restok #503            a link to /inventories/restock/503, carrying where it was opened, so Back returns here
-//   Retur · order #106     a link to /warehouse-orders/106/detail — the order whose return minted the batch, on the
-//                          warehouse's page of it, where the return was accepted (a-returns-batch-opens-its-order; the
-//                          bare /warehouse-orders/106 is the pick page since the-pick-page-takes-any-number-of-orders);
-//                          the batch read names the order (StockBatch.return_order_id, one read of the order side per page)
-//   Retur                  a return no order names yet (its stock went in, the order's move has not landed): plain text
+//   (🚚 Restok #503)          blue    — opens the restock, carrying where it was opened, so Back returns here
+//   (↶ Retur · order #106)    purple  — opens /warehouse-orders/106/detail: the order whose return minted the batch, on the
+//                                       warehouse's page of it (a-returns-batch-opens-its-order)
+//   (↶ Retur)                 purple  — a return no order names yet (its stock went in, the order's move has not landed):
+//                                       opens nothing
 //
-// No resi: it is the restock's, one click away on its page, and on a batch's row it was a third fact in a two-line cell.
-// The click stops at the link, so the row under it — which opens the batch — does not fire too.
-// The same words everywhere — *Restok #503* — since a batch's page now reads it under Info's own *Dari* label
-// (a-batch-page-is-one-page-of-sections); its *Dari Restok #503* prefix went with the heading line it sat in.
-//
-// AS A BADGE (owner: *"batch tx di bawah id jadi badge"*, the-batch-source-is-a-badge) — the batch list's row and block:
-// the same words and the same way there, in a badge whose colour and icon say which kind. CATEGORICAL colour — it tells a
-// restock from a return, it says nothing good or bad — so a hue, not a status role; a hue the row's other badges do not
-// use (Tersedia green, Habis red, the expiry amber).
-//
-//   (🚚 Restok #503)          blue    — opens the restock
-//   (↶ Retur · order #106)    purple  — opens the order's warehouse page
-//   (↶ Retur)                 purple  — a return no order names yet: opens nothing
-export function BatchSource({ batch, testId, asBadge = false }: { batch: StockBatch; testId?: string; asBadge?: boolean }) {
+// CATEGORICAL colour — it tells a restock from a return, it says nothing good or bad — so a hue, not a status role; a hue
+// the row's other badges do not use (Tersedia green, Habis red, the expiry amber). No resi: it is the restock's, one click
+// away on its page. The click stops at the badge, so the row under it — which opens the batch — does not fire too.
+export function BatchSource({
+  batch,
+  testId,
+  term,
+}: {
+  batch: StockBatch;
+  testId?: string;
+  /**
+   * The list's search term. A restock's number is found by any part of it, so that part is marked yellow; a row found by
+   * the restock's resi — which no row draws — says the resi beside the number, only then.
+   */
+  term?: string;
+}) {
   const { t } = useTranslation();
 
   if (batch.origin === BatchOrigin.RETURN) {
-    if (batch.returnOrderId === 0n) {
-      return asBadge ? (
-        <SourceBadge kind="return" label={t("batches.fromReturn")} testId={testId} />
-      ) : (
-        <Text as="span" data-testid={testId}>
-          {t("batches.fromReturn")}
-        </Text>
-      );
-    }
+    if (batch.returnOrderId === 0n) return <SourceBadge kind="return" label={t("batches.fromReturn")} testId={testId} />;
 
     const orderId = batch.returnOrderId.toString();
 
     return (
-      <SourceLink
+      <SourceBadge
+        kind="return"
         to={`/warehouse-orders/${orderId}/detail`}
         label={t("batches.fromReturnOrder", { id: orderId })}
         testId={testId}
         orderId={orderId}
-        badge={asBadge ? "return" : undefined}
       />
     );
   }
@@ -72,14 +68,142 @@ export function BatchSource({ batch, testId, asBadge = false }: { batch: StockBa
   }
 
   const id = batch.deliveryId.toString();
+  const number = (term ?? "").trim().replace(/^#/, "");
+  const label = t("batches.fromRestock", { id });
 
   return (
-    <SourceLink
+    <SourceBadge
+      kind="restock"
       to={`/inventories/restock/${id}`}
-      label={t("batches.fromRestock", { id })}
+      // One span — the badge spaces its children apart, and a marked piece would drift off its word.
+      label={
+        <Span>
+          {isFoundIn(id, number) ? <SearchMark text={label} term={number} /> : label}
+          {isFoundIn(batch.receiptNo, term) && (
+            <>
+              {" · "}
+              <SearchMark text={batch.receiptNo} term={term} />
+            </>
+          )}
+        </Span>
+      }
       testId={testId}
-      badge={asBadge ? "restock" : undefined}
     />
+  );
+}
+
+/**
+ * WHERE A BATCH CAME FROM, AS A TABLE'S CELL — the record's name, which opens it, over what kind it is:
+ *
+ *   Restok #503        Order #106        —            ← a return no order names yet
+ *   (🚚 Restok)        (↶ Retur)         (↶ Retur)
+ *
+ * `<testId>` is the name, `<testId>-kind` the badge, `<testId>-resi` the resi while the search found the row by it.
+ */
+export function BatchSourceCell({ batch, testId, term }: { batch: StockBatch; testId: string; term?: string }) {
+  const { t } = useTranslation();
+  const isReturn = batch.origin === BatchOrigin.RETURN;
+  const recordId = isReturn ? batch.returnOrderId : batch.deliveryId;
+  const nothing = (
+    <Text as="span" color="fg.muted" data-testid={testId}>
+      —
+    </Text>
+  );
+
+  // From anything else with no restock number (a transfer in, a count) — nothing to open and no kind to say.
+  if (!isReturn && recordId === 0n) return nothing;
+
+  const id = recordId.toString();
+  // The search reads a restock's number, never an order's.
+  const number = isReturn ? "" : (term ?? "").trim().replace(/^#/, "");
+  const label = t(isReturn ? "batches.sourceOrder" : "batches.fromRestock", { id });
+
+  return (
+    <Stack gap="1" align="start" minW="0">
+      {recordId === 0n ? (
+        nothing
+      ) : (
+        <SourceLink
+          to={isReturn ? `/warehouse-orders/${id}/detail` : `/inventories/restock/${id}`}
+          label={<Span>{isFoundIn(id, number) ? <SearchMark text={label} term={number} /> : label}</Span>}
+          testId={testId}
+          orderId={isReturn ? id : undefined}
+        />
+      )}
+      <HStack gap="1.5" minW="0">
+        <SourceBadge
+          kind={isReturn ? "return" : "restock"}
+          label={t(isReturn ? "batches.fromReturn" : "batches.sourceRestock")}
+          testId={`${testId}-kind`}
+        />
+        {isFoundIn(batch.receiptNo, term) && (
+          <Span fontFamily="mono" fontSize="xs" truncate maxW="10rem" title={batch.receiptNo} data-testid={`${testId}-resi`}>
+            <SearchMark text={batch.receiptNo} term={term} />
+          </Span>
+        )}
+      </HStack>
+    </Stack>
+  );
+}
+
+/**
+ * WHERE A BATCH CAME FROM, UNDER ITS PAGE'S TITLE — where the other detail pages have their order id and resi
+ * (a-detail-shows-its-references-as-pills), in the same outlined pill. It opens the record, so it ends in a chevron:
+ *
+ *   (🚚 Restok #503 ›)      (↶ Retur · order #106 ›)      (↶ Retur)   ← a return no order names yet opens nothing
+ *
+ * Nothing for a batch neither a restock nor a return brought (a transfer in, a found unit).
+ */
+export function BatchSourcePill({ batch, testId }: { batch: StockBatch; testId: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const phone = useIsMobile();
+  const isReturn = batch.origin === BatchOrigin.RETURN;
+  const recordId = isReturn ? batch.returnOrderId : batch.deliveryId;
+  if (!isReturn && recordId === 0n) return null;
+
+  const id = recordId.toString();
+  const { color, icon } = KIND[isReturn ? "return" : "restock"];
+  const look = {
+    colorPalette: color,
+    alignSelf: "flex-start",
+    h: phone ? "9" : "7",
+    px: phone ? "3" : "2.5",
+    gap: phone ? "2" : "1.5",
+    rounded: "full",
+    borderWidth: "1px",
+    borderColor: "colorPalette.emphasized",
+    color: "colorPalette.fg",
+    fontSize: phone ? "md" : "sm",
+    fontWeight: "normal",
+    "data-testid": testId,
+    "data-kind": isReturn ? "return" : "restock",
+  } as const;
+  const iconSize = phone ? "4" : "3.5";
+
+  if (recordId === 0n) {
+    return (
+      <Flex {...look} align="center">
+        <Icon as={icon} boxSize={iconSize} />
+        {t("batches.fromReturn")}
+      </Flex>
+    );
+  }
+
+  return (
+    <Button
+      {...look}
+      variant="outline"
+      data-order-id={isReturn ? id : undefined}
+      onClick={() =>
+        navigate(isReturn ? `/warehouse-orders/${id}/detail` : `/inventories/restock/${id}`, { state: fromHere(location) })
+      }
+    >
+      <Icon as={icon} boxSize={iconSize} />
+      {t(isReturn ? "batches.fromReturnOrder" : "batches.fromRestock", { id })}
+      <Icon as={ChevronRight} boxSize={iconSize} me="-1" />
+    </Button>
   );
 }
 
@@ -91,31 +215,42 @@ const KIND: Record<SourceKind, { color: string; icon: LucideIcon }> = {
   return: { color: "purple", icon: Undo2 },
 };
 
+/** The way to a batch's record — it carries where it was opened (so Back returns here) and stops the row under it. */
+function useOpens() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  return (to: string) => (e: MouseEvent) => {
+    e.stopPropagation();
+    navigate(to, { state: fromHere(location) });
+  };
+}
+
 // The badge itself — a button when it opens something, its tone a step stronger under the pointer.
 function SourceBadge({
   kind,
   label,
   testId,
   orderId,
-  onOpen,
+  to,
 }: {
   kind: SourceKind;
-  label: string;
+  label: ReactNode;
   testId?: string;
   orderId?: string;
-  onOpen?: (e: MouseEvent) => void;
+  to?: string;
 }) {
+  const opens = useOpens();
   const { color, icon } = KIND[kind];
-  const opens = onOpen !== undefined;
 
   return (
     <Badge
-      as={opens ? "button" : undefined}
+      as={to ? "button" : undefined}
       colorPalette={color}
       whiteSpace="nowrap"
-      cursor={opens ? "pointer" : undefined}
-      _hover={opens ? { bg: "colorPalette.muted" } : undefined}
-      onClick={onOpen}
+      cursor={to ? "pointer" : undefined}
+      _hover={to ? { bg: "colorPalette.muted" } : undefined}
+      onClick={to ? opens(to) : undefined}
       data-testid={testId}
       data-kind={kind}
       data-order-id={orderId}
@@ -126,48 +261,18 @@ function SourceBadge({
   );
 }
 
-// One way there, the same for a restock and a return: it carries where it was opened (so Back returns here) and stops
-// at the link, so the row under it — which opens the batch — does not fire too.
-function SourceLink({
-  to,
-  label,
-  testId,
-  orderId,
-  badge,
-}: {
-  to: string;
-  label: string;
-  testId?: string;
-  orderId?: string;
-  /** Drawn as the kind's badge (the batch list) rather than a link. */
-  badge?: SourceKind;
-}) {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  if (badge) {
-    return (
-      <SourceBadge
-        kind={badge}
-        label={label}
-        testId={testId}
-        orderId={orderId}
-        onOpen={(e) => {
-          e.stopPropagation();
-          navigate(to, { state: fromHere(location) });
-        }}
-      />
-    );
-  }
+// The record's name — the row's own ink with a dotted line under it, as the lists' other words that open something.
+function SourceLink({ to, label, testId, orderId }: { to: string; label: ReactNode; testId?: string; orderId?: string }) {
+  const opens = useOpens();
 
   return (
     <Link
-      color="brand.fg"
+      color="inherit"
       whiteSpace="nowrap"
-      onClick={(e) => {
-        e.stopPropagation();
-        navigate(to, { state: fromHere(location) });
-      }}
+      textDecoration="underline dotted"
+      textUnderlineOffset="3px"
+      _hover={{ color: "brand.fg", textDecoration: "underline" }}
+      onClick={opens(to)}
       data-testid={testId}
       data-order-id={orderId}
     >

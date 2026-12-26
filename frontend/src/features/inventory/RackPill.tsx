@@ -1,6 +1,7 @@
 import { Badge, Icon, Span } from "@chakra-ui/react";
 import { Grid3x3 } from "lucide-react";
 
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { useIsMobile } from "../../layouts/shell";
 
 export const description =
@@ -28,6 +29,7 @@ export function RackPill({
   tone = "gray",
   keepName = false,
   small = false,
+  term,
   testId,
 }: {
   /** What the pill reads — the rack's code, or the unplaced pile's name. */
@@ -45,6 +47,8 @@ export function RackPill({
   keepName?: boolean;
   /** A size down, level with a card's small badges beside it (a goods-missing card's SKU). */
   small?: boolean;
+  /** What a search over the racks was given — the piece of the code or the name it matched is marked yellow. */
+  term?: string;
   /** The pill's test id; its name is `<testId>-name`, its units `<testId>-count`. */
   testId?: string;
 }) {
@@ -67,10 +71,12 @@ export function RackPill({
       data-quantity={quantity?.toString()}
     >
       <Icon as={Grid3x3} boxSize={small ? "3" : "3.5"} />
-      <Span fontWeight="bold">{label}</Span>
+      <Span fontWeight="bold">
+        <SearchMark text={label} term={term} />
+      </Span>
       {showName && (
         <Span fontSize="xs" color="fg.muted" truncate data-testid={testId ? `${testId}-name` : undefined}>
-          {name}
+          <SearchMark text={name} term={term} />
         </Span>
       )}
       {quantity !== undefined && (

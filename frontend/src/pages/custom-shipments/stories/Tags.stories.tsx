@@ -204,7 +204,7 @@ export const OpensFilteredFromTheAddress: Story = {
 };
 
 /**
- * THE WAREHOUSE'S QUEUE — the same Tags column right before Created, after the freight; Toko Kenanga's 807 shows its *Kirim Pagi*; the Tag filter after the kind's narrows the queue
+ * THE WAREHOUSE'S QUEUE — the same Tags column right before Created, after the status; Toko Kenanga's 807 shows its *Kirim Pagi*; the Tag filter after the kind's narrows the queue
  * (Bungkus Ulang → 801, 805). Tags carry no money: the warehouse reads them whole.
  */
 export const WarehouseChipsAndFilter: Story = {
@@ -214,7 +214,7 @@ export const WarehouseChipsAndFilter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const cols = headers(canvasElement);
-    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Freight") + 1);
+    await expect(cols.indexOf("Tags")).toBe(cols.indexOf("Status") + 1);
     await expect(cols[cols.indexOf("Tags") + 1]).toBe("Created");
     await expect(chipNames(canvas.getByTestId("custom-shipment-list-tags-807"))).toEqual(["Kirim Pagi"]);
 
@@ -281,14 +281,6 @@ export const WarehouseOnAPhone: Story = {
   },
 };
 
-/** The list's table box and the table in it — the table must not be wider than the box it scrolls in. */
-function tableFits(canvasElement: HTMLElement) {
-  const table = within(canvasElement).getByTestId("custom-shipments-table");
-  const box = table.parentElement!;
-
-  return { table: table.scrollWidth, box: box.clientWidth };
-}
-
 /**
  * BESIDE THE OPEN SIDEBAR AT 1440 — the selling list's twelve columns are wider than their box, so the table slides inside
  * it: the page itself never scrolls sideways (every column kept, the-selling-list-keeps-twelve-columns).
@@ -305,21 +297,16 @@ export const SellingFitsBesideTheOpenSidebar: Story = {
   },
 };
 
-/**
- * The warehouse's queue at 1440 beside the open sidebar fits its box: From, Kind, Status and Freight are columns of their
- * own, and the recipient is not in the warehouse's table (the-warehouses-table-has-no-recipient) — it is on the parcel's
- * page.
- */
+/** The warehouse's queue at 1440 beside the open sidebar slides in its own box too, never the page. */
 export const WarehouseFitsBesideTheOpenSidebar: Story = {
-  name: "1440 beside the open sidebar — the warehouse's queue fits",
+  name: "1440 beside the open sidebar — the warehouse's queue slides in its box",
   decorators: [besideTheOpenSidebar],
   beforeEach: asWarehouse,
   render: () => <Warehouse />,
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    const { table, box } = tableFits(canvasElement);
-    await expect(table).toBeLessThanOrEqual(box);
-    await expect(within(canvasElement).queryByTestId("custom-shipment-recipient-801")).toBeNull();
+    const box = within(canvasElement).getByTestId("custom-shipments-table").parentElement!;
+    await expect(getComputedStyle(box).overflowX).toBe("auto");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };

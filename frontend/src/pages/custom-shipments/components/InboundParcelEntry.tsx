@@ -19,6 +19,7 @@ export function InboundParcelEntry({
   warehouse,
   createdBy,
   courier,
+  term,
   onOpen,
 }: {
   parcel: InboundParcel;
@@ -27,6 +28,8 @@ export function InboundParcelEntry({
   warehouse: Team | undefined;
   createdBy: string;
   courier: ShipmentChannel | undefined;
+  /** The list's search term — what it matched is marked yellow. */
+  term?: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -39,15 +42,15 @@ export function InboundParcelEntry({
     <ParcelEntry
       phone={phone}
       picturesFor={p.teamId}
+      term={term}
       onOpen={onOpen}
       facts={{
         id: p.id,
         testId: `custom-shipment-row-in-${id}`,
         status: <InboundStatusBadge status={p.status} />,
         kind: <InboundKindBadge />,
-        warehouseId: p.warehouseId,
         warehouseName,
-        warehouse,
+        warehouseCode: warehouse?.teamCode,
         warehouseTestId: `inbound-to-${id}`,
         party: p.supplierName || t("restockResolution.inbound.supplierUnknown"),
         partySends: true,

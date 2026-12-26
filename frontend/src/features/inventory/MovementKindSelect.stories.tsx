@@ -9,8 +9,7 @@ import { LEDGER_KINDS, MovementKindSelect, description } from "./MovementKindSel
 
 // THE LEDGER'S KEGIATAN FILTER (riwayat-filters-by-one-kind) — every kind, or one: StockHistory's filter takes one kind at
 // a time, so this is a single choice, never a set of checkboxes the read cannot answer. A search select whose options are
-// the kinds' badges, with an × back to every kind (owner: *"selectnya pakai badge seperti sebelumnya, ada search juga,
-// lalu ada closeable"*).
+// the kinds' badges, with an × back to every kind, and its own icon before its words (a-strip-filter-carries-its-icon).
 
 function Controlled({ onChange, sheetOnPhone }: { onChange: (kind: MovementKind) => void; sheetOnPhone?: boolean }) {
   const [kind, setKind] = useState<MovementKind>(MovementKind.UNSPECIFIED);
@@ -57,6 +56,7 @@ export const Default: Story = {
     await expect(input).toHaveAttribute("placeholder", "All activities");
     // Named as the ledger's column it narrows (*Kegiatan* / *What*).
     await expect(input).toHaveAccessibleName("What");
+    await expect(canvasElement.querySelector("svg.lucide-activity")).not.toBeNull();
 
     await open(input);
     for (const kind of LEDGER_KINDS) {
@@ -111,6 +111,7 @@ export const OnAPhoneASheetFromTheBottom: Story = {
     const canvas = within(canvasElement);
     const trigger = canvas.getByTestId("movement-kind-select");
     await expect(trigger).toHaveTextContent("All activities");
+    await expect(trigger.querySelector("svg.lucide-activity")).not.toBeNull();
 
     await userEvent.click(trigger);
     const sheet = await screen.findByTestId("movement-kind-select-sheet");

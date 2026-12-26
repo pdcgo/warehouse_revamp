@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ElementType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Combobox, Flex, Icon, Portal, Spinner, Stack, Text, useListCollection } from "@chakra-ui/react";
+import { Avatar, Badge, Box, Combobox, Flex, Icon, Portal, Spinner, Stack, Text, useListCollection } from "@chakra-ui/react";
 import { Warehouse } from "lucide-react";
 import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { TeamTypeBadge } from "../badges/TeamTypeBadge";
+import { TeamTypeBadge, teamTypeAvatar } from "../badges/TeamTypeBadge";
 import { TeamItem } from "../entity/TeamItem";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { ComboboxTextOnFill } from "../pickers/ComboboxTextOnFill";
@@ -47,6 +47,12 @@ export interface TeamSelectProps {
    * (owner: *"select gudang tidak perlu badge di select activenya"*).
    */
   showType?: boolean;
+  /**
+   * An OPTION says the team's code where it says its type, its picture a small circle beside the name — for a picker that
+   * offers one type, where the badge would say the same word on every row (owner, 2026-12-24, on the warehouse's restock
+   * list). A warehouse keeps its own option.
+   */
+  optionCode?: boolean;
   /**
    * Render the list in a portal (the default) or inline. Pass `false` inside a modal Dialog: a portalled listbox
    * renders OUTSIDE the dialog, where the modal makes it inert and aria-hidden — unclickable, and absent from the a11y
@@ -134,6 +140,7 @@ export function TeamSelect({
   leadingTeams,
   excludeTeamIds,
   showType = true,
+  optionCode = false,
   portalled = true,
   optionNote,
   loadOnOpen = false,
@@ -269,6 +276,12 @@ export function TeamSelect({
 
   const search = searchOnlyWhatIsTyped(filter);
 
+  const option = (team: Team) => {
+    if (team.type === TeamType.WAREHOUSE) return <WarehouseOption team={team} />;
+
+    return optionCode ? <CodeOption team={team} /> : <TeamItem team={teamItemProps(team)} />;
+  };
+
   if (phone && sheetTitle !== undefined) {
     return (
       <SelectSheet<Team>
@@ -278,7 +291,7 @@ export function TeamSelect({
         matches={teamMatches}
         renderOption={(team) => (
           <Flex align="center" gap="2" minW="0">
-            {team.type === TeamType.WAREHOUSE ? <WarehouseOption team={team} /> : <TeamItem team={teamItemProps(team)} />}
+            {option(team)}
             {optionNote?.(team.id)}
           </Flex>
         )}
@@ -450,7 +463,7 @@ export function TeamSelect({
                     key={team.id.toString()}
                     data-testid={`team-select-option-${team.teamCode}`}
                   >
-                    {team.type === TeamType.WAREHOUSE ? <WarehouseOption team={team} /> : <TeamItem team={teamItemProps(team)} />}
+                    {option(team)}
                     {optionNote?.(team.id)}
                     <Combobox.ItemIndicator />
                   </Combobox.Item>
@@ -461,6 +474,26 @@ export function TeamSelect({
         </Combobox.Positioner>
       </Portal>
     </Combobox.Root>
+  );
+}
+
+/** A TEAM BY ITS CODE (`optionCode`): a small round picture, centred beside the name and its code — the code a badge under the name. */
+function CodeOption({ team }: { team: Team }) {
+  return (
+    <Flex align="center" gap="2.5" minW="0" flex="1">
+      <Avatar.Root shape="full" size="2xs" boxSize="7" {...teamTypeAvatar(team.type)} flexShrink={0}>
+        <Avatar.Fallback name={team.name} />
+        <Avatar.Image src={team.imageUrl || undefined} alt="" />
+      </Avatar.Root>
+      <Stack gap="0.5" minW="0" align="start">
+        <Text lineClamp={1}>{team.name}</Text>
+        {team.teamCode && (
+          <Badge size="sm" variant="subtle" colorPalette="gray" data-testid={`team-select-code-${team.teamCode}`}>
+            {team.teamCode}
+          </Badge>
+        )}
+      </Stack>
+    </Flex>
   );
 }
 

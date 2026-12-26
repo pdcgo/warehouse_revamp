@@ -6,14 +6,17 @@ import { Truck, UserRound, Users, Warehouse } from "lucide-react";
 import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { CopyText } from "../../../components/chrome/CopyText";
+import { SearchMark } from "../../../components/chrome/SearchMark";
 import { toaster } from "../../../components/feedback/Toaster";
 import { useHold } from "../../../lib/useHold";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
+import { FoundProduct } from "../../../components/products/FoundProduct";
 import { unitsSent } from "../../../features/warehouseTransfer/summary";
 import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { PRESSABLE } from "../../../lib/motion";
+import { isRecordNumber } from "../../../lib/searchHit";
 
 // ONE TRANSFER ON A WAREHOUSE'S PHONE — the restock card's shape (RestockPhoneBlock), NO values (the goods are a selling
 // team's). A TAP picks it for the bulk card — pale rose with a rose edge — or lets it go; one that cannot be picked says why.
@@ -35,6 +38,7 @@ export function WarehouseTransferBlock({
   createdBy,
   courier,
   badges,
+  term,
   holds,
   picked,
   onPick,
@@ -50,6 +54,8 @@ export function WarehouseTransferBlock({
   courier: ShipmentChannel | undefined;
   /** What the count found wrong, after the status. */
   badges?: ReactNode;
+  /** The list's search term — what it matched is marked yellow. */
+  term?: string;
   /** Cards are picked here at all — a monitor picks none on Keluar. */
   holds: boolean;
   /** Picked for the bulk card. */
@@ -87,7 +93,9 @@ export function WarehouseTransferBlock({
       onClick={holds ? pick : onOpen}
     >
       <Flex align="center" gap="2" wrap="wrap">
-        <Text fontWeight="bold">#{id}</Text>
+        <Text fontWeight="bold">
+          <SearchMark text={`#${id}`} term={isRecordNumber(transfer.id, term) ? `#${id}` : undefined} />
+        </Text>
         <WarehouseTransferStatusBadge status={transfer.status} />
         {badges}
         <Text fontSize="xs" color="fg.muted" ms="auto" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(transfer.createdAtUnix)}>
@@ -134,7 +142,7 @@ export function WarehouseTransferBlock({
             <Text fontWeight="bold" truncate>
               {courierName}
             </Text>
-            {receipt !== "" && <CopyText value={receipt} mono maxW="full" testId={`transfer-receipt-${id}`} />}
+            {receipt !== "" && <CopyText value={receipt} mono maxW="full" highlight={term} testId={`transfer-receipt-${id}`} />}
           </Box>
         ) : (
           // Not shipped yet: no courier to name, so the slot names the other warehouse.
@@ -154,6 +162,8 @@ export function WarehouseTransferBlock({
           </Badge>
         </Stack>
       </Flex>
+
+      <FoundProduct items={transfer.items} term={term} testId={`transfer-found-product-${id}`} />
     </Stack>
   );
 }

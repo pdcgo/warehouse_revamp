@@ -46,6 +46,8 @@ export function BoxPhoneBlock({
   products,
   units,
   tags,
+  resiTerm,
+  found,
   picked,
   onPick,
   onOpen,
@@ -69,6 +71,10 @@ export function BoxPhoneBlock({
   products: number;
   units: bigint;
   tags: RestockTag[];
+  /** The list's search term, where that search reads the resi — the matched piece is marked. */
+  resiTerm?: string;
+  /** What a search found it by that the card does not draw — its product, its order id. */
+  found?: ReactNode;
   picked: boolean;
   /** A tap: picks it, or lets it go — or says why it cannot be picked. */
   onPick: () => void;
@@ -129,7 +135,7 @@ export function BoxPhoneBlock({
           <Text fontWeight="bold" truncate textDecoration={channel?.isDeleted ? "line-through" : undefined}>
             {courierName}
           </Text>
-          {resi !== "" && <CopyText value={resi} mono maxW="full" testId={id("receipt")} />}
+          {resi !== "" && <CopyText value={resi} mono maxW="full" highlight={resiTerm} testId={id("receipt")} />}
         </Box>
         <Stack gap="1" align="flex-end" flexShrink={0}>
           <Badge colorPalette="gray" data-testid={id("products")}>
@@ -140,6 +146,8 @@ export function BoxPhoneBlock({
           </Badge>
         </Stack>
       </Flex>
+
+      {found}
 
       <RestockTagChips tags={tags} line testId={id("tags")} />
     </Stack>

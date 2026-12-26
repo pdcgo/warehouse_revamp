@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, within } from "storybook/test";
 
 import { userEvent } from "../../../lib/userEventStory";
 import { At9101, BATCH_DETAIL_META, loaded } from "./kit";
 
-// BATCH DETAIL — Info Batch's *Dari*: a return and its order, a restock — each a way there.
+// BATCH DETAIL — where it came from, the pill under the title: a return and its order, a restock — each a way there; and
+// Info Batch, which does not say it again.
 // The page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);
 // what they share is ./kit.tsx.
 
@@ -16,17 +17,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A RETURN — its origin says so, there is no restock to open, and Info's *Dari* names the order whose return it is
-// (a-returns-batch-opens-its-order) — nothing marked unbuilt any more.
+// A RETURN — there is no restock to open, and the pill names the order whose return it is (a-returns-batch-opens-its-order).
+// It never expires, and Info says so in the lists' own badge.
 export const AReturn: Story = {
   name: "A return",
   render: () => <At9101 />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("batch-detail-origin")).toHaveTextContent("Return");
     await expect(canvas.queryByTestId("batch-detail-order")).toBeNull();
     await expect(canvas.getByTestId("batch-detail-return")).toHaveTextContent(/^Return · order #106$/);
+    await expect(canvas.getByTestId("batch-detail-return")).toHaveAttribute("data-kind", "return");
+    const info = canvas.getByTestId("batch-info-panel");
+    await expect(info).not.toHaveTextContent(/Return|#106/);
+    await expect(within(info).getByTestId("batch-detail-expiry-mark")).toHaveTextContent(/^No expiry$/);
     await expect(canvas.queryByTestId("not-implemented-returnLink")).toBeNull();
     await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await expect(canvas.queryByTestId("batch-detail-expiring")).toBeNull();

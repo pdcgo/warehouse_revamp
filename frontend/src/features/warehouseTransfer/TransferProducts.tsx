@@ -7,6 +7,8 @@ import type { WarehouseTransfer, WarehouseTransferItem } from "../../gen/warehou
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ProductListItem } from "../../components/products/ProductListItem";
+import { SearchMark } from "../../components/chrome/SearchMark";
+import { searchedLine } from "../../lib/searchHit";
 import { CountPill } from "../inventory/LineOutcome";
 import { RackPill } from "../inventory/RackPill";
 import { useProductsByIds } from "../products/queries";
@@ -177,9 +179,10 @@ export function TransferProductsDialog({
 
 /**
  * THE WAREHOUSE LIST'S PRODUCT CELL — the size of the box, then its first SKU as the way into the dialog. Always a way
- * in, one product too: the racks are in there.
+ * in, one product too: the racks are in there. While the list's search (`term`) found the transfer BY A PRODUCT, it names
+ * that product instead of its first, the matched piece marked.
  */
-export function TransferProductsCell({ transfer, teamId }: { transfer: WarehouseTransfer; teamId: bigint }) {
+export function TransferProductsCell({ transfer, teamId, term }: { transfer: WarehouseTransfer; teamId: bigint; term?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [first, ...rest] = transfer.items;
@@ -193,6 +196,8 @@ export function TransferProductsCell({ transfer, teamId }: { transfer: Warehouse
     );
   }
 
+  const named = searchedLine(transfer.items, term) ?? first.productCode;
+
   return (
     <Stack gap="0" minW="0">
       <Span fontWeight="medium">
@@ -203,6 +208,7 @@ export function TransferProductsCell({ transfer, teamId }: { transfer: Warehouse
         size="xs"
         h="auto"
         px="0"
+        gap="1"
         alignSelf="flex-start"
         justifyContent="flex-start"
         fontWeight="normal"
@@ -215,9 +221,11 @@ export function TransferProductsCell({ transfer, teamId }: { transfer: Warehouse
           setOpen(true);
         }}
       >
-        {rest.length === 0
-          ? first.productCode
-          : t("warehouseTransfer.table.firstAndMore", { productCode: first.productCode, count: rest.length })}
+        {/* The product is cut when it is long, the count after it never is. */}
+        <Span truncate maxW="14rem">
+          <SearchMark text={named} term={term} />
+        </Span>
+        {rest.length > 0 && t("warehouseTransfer.table.firstAndMore", { productCode: "", count: rest.length }).trim()}
       </Button>
       <TransferProductsDialog transfer={transfer} teamId={teamId} open={open} onOpenChange={setOpen} testId={`transfer-products-${id}`} />
     </Stack>

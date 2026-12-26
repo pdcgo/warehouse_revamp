@@ -38,7 +38,8 @@ export interface LineSupplierProps {
   after?: ReactNode;
   /**
    * A LIST ROW's reading (owner, 2026-12-21, on the selling restock list): a deleted supplier or store is a warning icon
-   * whose words are its tooltip, not a badge, and a line connected to nothing reads *Supplier belum diset*.
+   * whose words are its tooltip, not a badge, and a line connected to nothing reads *Supplier belum diset*. The store is
+   * its marketplace alone, its name left to the detail page (owner, 2026-12-24).
    */
   inList?: boolean;
   testId?: string;
@@ -78,9 +79,11 @@ export function LineSupplier({ supplierId, supplierChannelId, suppliers, channel
       {supplierChannelId > 0n ? (
         <HStack gap="1.5" minW="0">
           {channel && <MarketplaceBadge marketplace={channel.channelType} />}
-          <Span fontSize="xs" color="fg.muted" lineClamp={1}>
-            {channel?.name ?? t("restock.lineSupplier.unknownStore", { id: supplierChannelId.toString() })}
-          </Span>
+          {!inList && (
+            <Span fontSize="xs" color="fg.muted" lineClamp={1}>
+              {channel?.name ?? t("restock.lineSupplier.unknownStore", { id: supplierChannelId.toString() })}
+            </Span>
+          )}
           {channel?.deleted && deleted(t("restock.lineSupplier.storeDeleted"), "store-deleted")}
         </HStack>
       ) : (

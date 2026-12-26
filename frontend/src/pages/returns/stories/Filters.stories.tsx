@@ -3,6 +3,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { searchMarks } from "../../../components/chrome/searchMarkStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { orderClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -26,7 +27,7 @@ import {
 // marketplace, courier; tabs and filters kept in the URL, a-lists-filters-live-in-the-url). Each narrows the rows AND the
 // tab counts — the list and the stat are sent one filter — and an address carrying them opens the same narrowed list: a
 // reload, a bookmark, Back from a row. Laid out as the warehouse order list's (retur-filters-are-the-order-lists): the
-// search fills the strip, marketplace and courier sit in the Filter panel, Reset is there from the start.
+// search fills the strip, marketplace and courier sit in the Filter panel after the date, Reset is there from the start.
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Returns/List/Filters",
@@ -192,9 +193,8 @@ export const TheDateIsWaitingOrAccepted: Story = {
 const EveryReturn = routedAt("?state=all");
 
 /**
- * MARKETPLACE AND COURIER ARE IN THE FILTER PANEL, as on the order list (owner: *"marketplace dan jasa kirim kaya order,
- * masuk filter panel, tombol resetnya ada, dan searchnya panjang"*, retur-filters-are-the-order-lists). The strip is the
- * search — taking the room up to the date — the date, the team, Filter and Reset, there from the start and off. The panel's
+ * MARKETPLACE AND COURIER ARE IN THE FILTER PANEL, as on the order list (retur-filters-are-the-order-lists). The strip is the
+ * search — taking the room up to the team — the team, the date, Filter and Reset, there from the start and off. The panel's
  * chips are a draft until Terapkan; applied, they are named under the strip, each with its ×; Reset clears them all.
  */
 export const MarketplaceAndCourierAreInThePanel: Story = {
@@ -207,15 +207,20 @@ export const MarketplaceAndCourierAreInThePanel: Story = {
     // The runner's canvas decides the shell: a phone keeps its sheet of pickers (a-phone-filters-from-a-sheet).
     if (!within(strip).queryByTestId("return-list-date")) return;
 
-    // The strip: no marketplace or courier picker in it; Reset there, off; the search runs up to the date.
+    // The strip: no marketplace or courier picker in it; Reset there, off; the search runs up to the team, the date
+    // after it and the panel's button after the date.
     await expect(within(strip).queryByTestId("return-list-marketplace-filter")).toBeNull();
     await expect(within(strip).queryByTestId("return-list-courier-filter")).toBeNull();
     const resetButton = within(strip).getByTestId("return-list-filters-clear");
     await expect(resetButton).toBeDisabled();
     await expect(resetButton).toHaveTextContent(/^Reset$/);
     const search = within(strip).getByTestId("return-list-search").parentElement!.getBoundingClientRect();
-    const date = within(strip).getByTestId("return-list-date").getBoundingClientRect();
-    await expect(date.left - search.right).toBeLessThan(24);
+    const team = within(strip).getByTestId("return-list-team-filter").getBoundingClientRect();
+    await expect(team.left - search.right).toBeLessThan(24);
+    const order = ["return-list-team-filter", "return-list-date", "return-list-filters-open"].map((id) => within(strip).getByTestId(id));
+    for (const [i, el] of order.slice(1).entries()) {
+      await expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     await expect(search.width).toBeGreaterThan(300);
 
     // The panel: chips, a draft until Terapkan.
@@ -284,5 +289,21 @@ export const ATypedWordIsOneRead: Story = {
       word: "joko",
       reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
     });
+  },
+};
+
+/**
+ * THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — in the resi, in the buyer's name, and the order's own number
+ * only when it is the whole term, as the server matches it.
+ */
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  play: async ({ canvasElement }) => {
+    const row = await rowOf(canvasElement, 101n);
+    const [search, id] = ["return-list-search", row.getAttribute("data-testid")!];
+    const { customerName, receiptCode } = orderById(101n);
+
+    await searchMarks(canvasElement, { search, term: receiptCode.toLowerCase(), row: id, marks: [receiptCode] });
+    await searchMarks(canvasElement, { search, term: customerName.toLowerCase(), row: id, marks: [customerName] });
   },
 };

@@ -14,18 +14,19 @@ courier and its statuses are the business record,
 | [the-warehouses-parcels-follow-the-restock-screens](#the-warehouses-parcels-follow-the-restock-screens) | four screens, each in the shape of the warehouse's restock / transfer screen of the same job |
 | [the-open-parcels-are-counted-and-marked](#the-open-parcels-are-counted-and-marked) | three cards — to process, waiting to be picked, waiting to be handed over — counted a call each, and marked |
 | [the-parcel-list-filters-by-team-kind-and-tag](#the-parcel-list-filters-by-team-kind-and-tag) | the restock list's strip; the team filter narrows nothing yet, and says so |
-| [kind-status-and-freight-are-their-own-columns](#kind-status-and-freight-are-their-own-columns) | the column order; each of the three its own cell |
+| [kind-status-and-freight-are-their-own-columns](#kind-status-and-freight-are-their-own-columns) | the column order; each of the three its own cell — 🔄 2026-12-24: the order is [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) |
 | [freight-is-the-amount-over-who-pays](#freight-is-the-amount-over-who-pays) | the amount, *Rp -* when there is none, over a grey badge naming the payer |
 | [a-reship-reads-retur-supplier](#a-reship-reads-retur-supplier) | the reship kind's word |
 | [a-parcels-step-is-ambil-then-serahkan](#a-parcels-step-is-ambil-then-serahkan) | the row's one step, in the main tone |
 | [several-parcels-are-picked-in-one-walk](#several-parcels-are-picked-in-one-walk) | Ambil opens the orders' pick list for one parcel or the ticked ones |
 | [serahkan-names-the-parcel-and-who-pays](#serahkan-names-the-parcel-and-who-pays) | the handover dialog: the identity card, a who-pays alert before the form, the cost optional ⚠ |
-| [the-parcels-phone-card](#the-parcels-phone-card) | the phone's card: no products, no recipient; the shipment's identity, team and maker, date and payer |
+| [the-parcels-phone-card](#the-parcels-phone-card) | the phone's card: no products, no recipient; the shipment's identity, team and maker, date and payer — 🔄 2026-12-24: the recipient shows while the search found the parcel by it |
 | [an-incoming-parcel-is-counted-in-on-its-own-page](#an-incoming-parcel-is-counted-in-on-its-own-page) | Terima of an incoming parcel is the restock's accept body on a page; three parts are not kept yet |
-| [the-warehouses-table-has-no-recipient](#the-warehouses-table-has-no-recipient) | the warehouse's table drops *Penerima*, and fits 1440 beside the open sidebar |
+| [the-warehouses-table-has-no-recipient](#the-warehouses-table-has-no-recipient) | the warehouse's table drops *Penerima*, and fits 1440 beside the open sidebar — 🔄 2026-12-24 REVERSED: *Penerima* is back, before the goods — [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) |
 | [the-handover-cost-is-optional-on-screen](#the-handover-cost-is-optional-on-screen) | the cost reads optional; an empty one is sent as 0 |
 | [the-warehouses-parcel-page-is-in-sections](#the-warehouses-parcel-page-is-in-sections) | the parcel's page is the restock's and the transfer's: Barang, Paket, Info, Tag, Catatan, Riwayat, each its own section; four tabs on a phone |
 | [goods-missing-is-a-dated-line-and-a-count-on-the-row](#goods-missing-is-a-dated-line-and-a-count-on-the-row) | the warehouse's notice is one line with its date, the count a badge on the product; the dialog asks for numbers only |
+| [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) | the table's order: who asked, the courier, the recipient, the goods, then the freight and the badges; the recipient is back |
 
 ---
 
@@ -112,6 +113,9 @@ flowchart LR
 | Aksi | the step, then ⋯ | [a-parcels-step-is-ambil-then-serahkan](#a-parcels-step-is-ambil-then-serahkan) |
 
 Pinned by *…/Custom Shipments/List/Columns*.
+
+🔄 **2026-12-24** — each still its own cell; the order they stand in, and *Dari*, are
+[the-warehouses-parcel-columns](#the-warehouses-parcel-columns).
 
 ## freight-is-the-amount-over-who-pays
 
@@ -229,6 +233,9 @@ on it says so (`handoverCost`, `conflict: true`).
 
 🔄 *(2026-12-21)* **A tap picks the card and a hold opens the parcel** ([a-phones-selectable-card-is-tapped-to-pick-and-held-to-open](context_decision.md#a-phones-selectable-card-is-tapped-to-pick-and-held-to-open)).
 
+🔄 **2026-12-24** — while the search found the parcel by its recipient, the card says the recipient, marked
+([a-search-marks-what-it-found](context_decision.md#a-search-marks-what-it-found)); at any other time it does not.
+
 ## an-incoming-parcel-is-counted-in-on-its-own-page
 
 > Owner, 2026-12-19 — as understood: start the warehouse's accept screen for a custom shipment.
@@ -257,6 +264,9 @@ on it says so (`handoverCost`, `conflict: true`).
 | where the recipient is | the parcel's page, and the selling team's own list, unchanged |
 | this replaces | the column order in [kind-status-and-freight-are-their-own-columns](#kind-status-and-freight-are-their-own-columns), which still shows *Penerima* |
 | pinned by | *…/Custom Shipments/List/Columns*: `Their order`; *Pages/Selling/Inventories/Custom Shipments/List/Tags*: the 1440 story — the table within its box |
+
+🔄 **2026-12-24 — reversed**: the recipient is a column again, and the table slides in its own box at 1440 beside the open
+sidebar, as the selling team's does ([the-warehouses-parcel-columns](#the-warehouses-parcel-columns)).
 
 ## the-handover-cost-is-optional-on-screen
 
@@ -335,3 +345,23 @@ flowchart LR
   D --> H["a step in Riwayat: lines, racks, the note"]
   N --> T["the team cancels, or waits"]
 ```
+
+## the-warehouses-parcel-columns
+
+> Owner, 2026-12-24 — as understood: the custom shipment lists in the restock list's order, the recipient before the goods;
+> on the warehouse's list the recipient shows again.
+
+```
+ ☐ │ #   │ Dari        │ Kurir     │ Penerima    │ Produk         │ Ongkir           │ Jenis │ Status │ Tag │ Dibuat       │ Aksi
+   │ 801 │ Toko Melati │ [JNE]     │ Rina Kusuma │ 3 produk · 5   │ Rp 12.000        │       │        │     │ 24 Des 09:12 │
+   │     │ [SL-01]     │ JNE01… ⧉  │ 0812-7777-… │ SKU-… +2       │ [Dibayar gudang] │       │        │     │ oleh Eko     │
+```
+
+| | |
+| --- | --- |
+| Dari | [a-lists-team-is-its-name-over-its-code](context_decision.md#a-lists-team-is-its-name-over-its-code) |
+| Penerima | the name over the phone; a supplier return says its supplier |
+| the width | wider than 1440 beside the open sidebar: the table slides in its own box, never the page |
+| this replaces | [the-warehouses-table-has-no-recipient](#the-warehouses-table-has-no-recipient) and the order in [kind-status-and-freight-are-their-own-columns](#kind-status-and-freight-are-their-own-columns) |
+| the family | [the-restock-lists-columns](restock_decision.md#the-restock-lists-columns) |
+| pinned by | *…/Custom Shipments/List/Columns* |

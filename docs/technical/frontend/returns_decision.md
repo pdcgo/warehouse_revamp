@@ -1,7 +1,7 @@
 # Decisions — Retur
 
-The owner's decisions about the **Retur** screen — the warehouse's list of returns (`/inbound/returns`, `pages/returns`),
-under Barang Masuk. **Append-only** (RULE 12): a reversed decision is renamed and its references grepped.
+The owner's decisions about the **Retur** screens — the warehouse's list of returns (`/inventories/returns`,
+`pages/returns`), a return's own page (`pages/return-detail`) and Terima Retur (`pages/order-return-accept`). **Append-only** (RULE 12): a reversed decision is renamed and its references grepped.
 
 The rules every screen follows are in [context_decision.md](context_decision.md). What a return is, who accepts it and
 the list as accepted are the business record: [return_decision.md](../../business/inventory/return_decision.md)
@@ -12,15 +12,19 @@ and not on the warehouse order list, is
 | decision | what it settles |
 | --- | --- |
 | [retur-header-actions-are-full-size](#retur-header-actions-are-full-size) | Retur's header action — *Terima Retur* — is a full-size button through `HeaderActions`, not a small `xs` one; an icon on a phone as before |
-| [retur-filters-are-the-order-lists](#retur-filters-are-the-order-lists) | Retur's filter strip is laid out as the warehouse order list's: the search fills the strip, the date and the team stay, marketplace and courier fold behind one Filter button (chips, Terapkan, named under the strip), Reset there from the start |
+| [retur-filters-are-the-order-lists](#retur-filters-are-the-order-lists) | Retur's filter strip is laid out as the warehouse order list's: the search fills the strip, the date and the team stay, marketplace and courier fold behind one Filter button (chips, Terapkan, named under the strip), Reset there from the start — 🔄 2026-12-24: the strip ends team · date · Filter, and the search's example is an order id |
 | [retur-dates-follow-the-tabs](#retur-dates-follow-the-tabs) | the date filter reads one of two dates, named as the tabs: **Menunggu** (the day the order first entered `return` — it was *Diminta*), the default, or **Diterima** (the day it was accepted) — ⚠ Diterima not read yet, its window left out; the row's and the block's *Diminta* read *Menunggu* too |
 | [another-warehouses-return-is-a-badge](#another-warehouses-return-is-a-badge) | a return this warehouse cannot accept says where it goes as a **badge** — *Kembali ke Gudang Cabang* / *Belum ada gudang retur*, warning tone, a warehouse icon — under the state on a row, beside it on a phone; it was small orange text — 🔄 2026-12-10: no *Kembali ke*, a truck and the name alone, why in a popover ([another-warehouses-return-explains-in-a-popover](#another-warehouses-return-explains-in-a-popover)) |
 | [another-warehouses-return-explains-in-a-popover](#another-warehouses-return-explains-in-a-popover) | the badge is a truck and the return warehouse's name alone — no *Kembali ke*; a click opens a popover: *Dikirim ke …*, that only that warehouse accepts it, and why it is on this list; with none set, an alert, *Belum ada gudang retur*, and whose |
-| [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) | Terima Retur (`/inbound/returns/:orderId/accept` — 🔄 2026-12-11 `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories)) is drawn as Terima Restok: Back its icon, the header's *0 dari 4 pcs sudah di rak* + ready line that jumps to a line, the lines left and a 20rem info column right from `xl` (whose it is, the parcel, the courier's ask), *Dipesan [2 pcs]* with sound · dibuang · kurang under it, the confirm says the count; the page's own summary card and intro line are gone — against the business record's *summary* row, [the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept) — 🔄 2026-12-10: the summary is back on top, in the app's summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)) |
-| [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) | Terima Retur's summary is back at the top — under the header, over the lines and the info — as the app's summary cards (`SummaryStrip`, as a restock page's `BoxStats`): *Masuk rak* (the lead, with its racks), *Dibuang*, *Kurang*, *Label dicetak* with a borrowed line; no sentence under them — whose the loss is stays in the confirm · 🔄 the cards are now Terima Restok's five ([the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards)) |
-| [the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards) | Terima Retur's summary is Terima Restok's five cards — the same component (`BoxStatCards`), words and colouring: *Produk* (the lead), *Datang*, *Baik* with its racks, *Rusak* · *dibuang*, *Kurang* — then *Label dicetak* with a borrowed line · 🔄 2026-12-16: Baik, Rusak and Kurang's figures in their tone when above 0 ([a-box-cards-figure-is-coloured-when-there-is-one](restock_decision.md#a-box-cards-figure-is-coloured-when-there-is-one)) |
+| [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) | Terima Retur (`/inbound/returns/:orderId/accept` — 🔄 2026-12-11 `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories)) is drawn as Terima Restok: Back its icon, the header's *0 dari 4 pcs sudah di rak* + ready line that jumps to a line, the lines left and a 20rem info column right from `xl` (whose it is, the parcel, the courier's ask), *Dipesan [2 pcs]* with sound · dibuang · kurang under it, the confirm says the count; the page's own summary card and intro line are gone — against the business record's *summary* row, [the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept) — 🔄 2026-12-10: the summary is back on top, in the app's summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)) — 🔄 2026-12-24: [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) |
+| [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) | Terima Retur's summary is back at the top — under the header, over the lines and the info — as the app's summary cards (`SummaryStrip`, as a restock page's `BoxStats`): *Masuk rak* (the lead, with its racks), *Dibuang*, *Kurang*, *Label dicetak* with a borrowed line; no sentence under them — whose the loss is stays in the confirm · 🔄 the cards are now Terima Restok's five ([the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards)) — 🔄 2026-12-24: [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) |
+| [the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards) | Terima Retur's summary is Terima Restok's five cards — the same component (`BoxStatCards`), words and colouring: *Produk* (the lead), *Datang*, *Baik* with its racks, *Rusak* · *dibuang*, *Kurang* — then *Label dicetak* with a borrowed line · 🔄 2026-12-16: Baik, Rusak and Kurang's figures in their tone when above 0 ([a-box-cards-figure-is-coloured-when-there-is-one](restock_decision.md#a-box-cards-figure-is-coloured-when-there-is-one)) — 🔄 2026-12-24: [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) |
 | [a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button) | every Retur row opens the order's page — a waiting one too — where its Retur section reads it ([the-warehouse-order-page-has-a-retur-section](warehouse_order_detail_decision.md#the-warehouse-order-page-has-a-retur-section)); the accept page opens only from a button: the row's *Terima*, the order page's *Terima Retur*, the header's *Terima Retur* · 🔄 the row opens the return's own address now ([a-return-has-its-own-address](#a-return-has-its-own-address)) |
-| [a-return-has-its-own-address](#a-return-has-its-own-address) | a return is read at its own address, `/inbound/returns/:id` — the warehouse order page mounted as the return's: *Retur #101*, Retur leading the sections, Back to Retur's list, the menu on Retur; what every Retur row opens. An order that is not a return, asked there, lands on its order page — 🔄 2026-12-11 `/inventories/returns/:id`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) |
+| [a-return-has-its-own-address](#a-return-has-its-own-address) | a return is read at its own address, `/inbound/returns/:id` — the warehouse order page mounted as the return's: *Retur #101*, Retur leading the sections, Back to Retur's list, the menu on Retur; what every Retur row opens. An order that is not a return, asked there, lands on its order page — 🔄 2026-12-11 `/inventories/returns/:id`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) — 🔄 2026-12-24: the address holds a page of its own now, not the order's — [a-return-page-folds-what-the-door-does-not-read](#a-return-page-folds-what-the-door-does-not-read) |
+| [the-retur-lists-columns](#the-retur-lists-columns) | Retur's table in the restock list's order — the seller, the parcel, the order id, the customer, the goods as the restock's; no shop, no *Jumlah*; two cards over it |
+| [a-return-page-folds-what-the-door-does-not-read](#a-return-page-folds-what-the-door-does-not-read) | a return's own page: the restock's table of goods; Kiriman and Info show what the door looks at and fold the rest — nothing folded on a phone |
+| [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) | Terima Retur is the accept page the restocks, transfers and parcels share, with a return's own cards, labels and confirm lines |
+| [a-returned-line-offers-its-old-racks](#a-returned-line-offers-its-old-racks) | a returned line's put-away offers the racks its units were taken from, before any other |
 
 ## retur-header-actions-are-full-size
 
@@ -95,6 +99,9 @@ flowchart LR
   M -->|"Terapkan"| L["named under the strip, each with its ×"]
   C -->|"Terapkan"| L
 ```
+
+🔄 **2026-12-24** — the strip reads search · team · date · Filter: the date after the team, the panel last. The search's
+example is an order id.
 
 ## retur-dates-follow-the-tabs
 
@@ -265,6 +272,10 @@ flowchart LR
   R -.->|"not copied"| X["the asked-first charge and its slip photo"]
 ```
 
+🔄 **2026-12-24** — no longer *drawn as* Terima Restok: it is that page's own body
+([terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body)). What this table lists as the return's own (its copy
+of the header count, the lines, the confirm) is gone with the page's own components.
+
 ## the-return-accept-keeps-its-summary-on-top
 
 > Owner, in chat (2026-12-10), after [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys):
@@ -422,6 +433,113 @@ flowchart LR
   R -->|"Terima Retur"| A
   R -->|"not a return"| O["/outbound/warehouse-orders/:id/detail"]
 ```
+
+🔄 **2026-12-24** — `/inventories/returns/:id` is `pages/return-detail`, a page of its own in the shape of the warehouse's
+restock, transfer and parcel pages; the order's page no longer takes `as="return"`. The address, Back to Retur's list, and
+an order that is no return being sent to its order page all stand. What is on it:
+[a-return-page-folds-what-the-door-does-not-read](#a-return-page-folds-what-the-door-does-not-read).
+
+## the-retur-lists-columns
+
+> Owner, 2026-12-24 — as understood: the date filter goes last before the panel; the shop is not needed; the search's
+> example is an order id; *Jumlah* goes and the goods are said as the restock list says them; the status is *Menunggu* or
+> *Diterima*; a return bound for another warehouse says so under its order id.
+
+```
+ [Retur menunggu 7]  [Lewat 7 hari 2]
+ [⌕ mis. SP-2409-…                ] [Semua tim ⌄] [Menunggu · semua tanggal ⌄] [≡ Filter]
+
+ #    Penjual      Pengiriman   Order ID           Pelanggan    Produk          Status      Menunggu       Aksi
+ 101  Toko Melati  [JNE]        SP-2409-… ⧉        Rina Kusuma  2 produk · 4    [Menunggu]  2 Des 14:47    [Terima]
+      [SL-01]      JNE0123… ⧉   (🚚 Gudang Cabang) 0812-…       SKU-… +1                    22 hari lalu
+```
+
+| | |
+| --- | --- |
+| two cards | *Retur menunggu* leads; *Lewat 7 hari*, red once there is one — the returns the warehouse is late with. Its age on the row is red too |
+| Produk | how many products and pieces over the first SKU, the rest in the dialog — [a-list-product-cell-is-the-restock-lists](context_decision.md#a-list-product-cell-is-the-restock-lists). A return another warehouse shipped is read one call each, marked `interim` (`lines`) |
+| Diterima | a column on Diterima and Semua only; Aksi leaves on Diterima and for a monitor |
+| short or broken | an accepted return should say *kurang N* / *rusak N* under its status, as a restock does. What the accept recorded has no read, so it is marked `missing` (`count`) |
+| the family | [the-restock-lists-columns](restock_decision.md#the-restock-lists-columns) |
+| pinned by | *Pages/Warehouse/Inventories/Returns/List/Rows*: `Columns`, `Past a week is late`, `The products open their dialog` |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Menunggu: the order goes to return
+  Menunggu --> Diterima: Terima Retur, in the return warehouse
+  Menunggu --> Hilang: it never arrives, and it leaves this list
+```
+
+## a-return-page-folds-what-the-door-does-not-read
+
+> Owner, 2026-12-24 — as understood, over three passes: the goods as the restock page's table, what is broken or short said
+> under its line; the courier and the resi at the top, under the waiting time; the team in Info; dates first in Info; the
+> rest folded, with no lines between the facts; on a phone nothing is folded.
+
+```
+ Produk    ←  Retur #101  [Menunggu]                                       [✓ Terima Retur]
+ Kiriman      (🧾 SP-2409-… ⧉) (▥ JNE0123… ⧉)
+ Info      ┌ Produk ─────────────────────────────┐ ┌ Kiriman ──────────────────┐
+ Tag       │ [Produk][Datang][Baik][Rusak][Kurang]│ │ Menunggu sejak · Kurir     │
+ Catatan   │ Produk · Dipesan · Datang · Baik …   │ │ Label pengiriman           │
+ Riwayat   │   ▌ Rusak 1 — the crew's note        │ │ ⌄ Lihat Selengkapnya       │  the customer, the address
+           └──────────────────────────────────────┘ └────────────────────────────┘
+           ┌ Catatan ─────────────────────────────┐ ┌ Info ── the dates          ┐
+           ┌ Riwayat ─────────────────────────────┐ │ ⌄ Lihat Selengkapnya       │  team, shop, who, the buyer
+                                                    ┌ Tag ───────────────────────┐
+```
+
+| | |
+| --- | --- |
+| Produk | the restock page's cards and table; a line with a problem has its note under it. Until the accept's count can be read, the figures are a dash, never a 0 (`count`, `missing`) |
+| the order id and the resi | pills under the title |
+| Riwayat | which side moved it — *Penjual* or *Gudang* — after the person ([a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person)) |
+| a phone | five tabs, Info inside Kiriman; Terima Retur the button at Produk's foot, Tambah Tag at Tag's |
+| the order's page | keeps its own Retur section ([the-warehouse-order-page-has-a-retur-section](warehouse_order_detail_decision.md#the-warehouse-order-page-has-a-retur-section)) |
+| test ids | the order page's (`warehouse-order-…`), which the e2e specs read at this address |
+| pinned by | *Pages/Warehouse/Inventories/Returns/Detail* |
+
+## terima-retur-is-terimas-own-body
+
+> Owner, 2026-12-24 — as understood: start Terima Retur, as the other accept pages.
+
+```mermaid
+flowchart LR
+  B["ReceiveBoxView — the lines, the racks, the notes, the charge, the confirm"]
+  R["Terima Restok"] --> B
+  T["Terima Transfer"] --> B
+  P["Terima Paket"] --> B
+  X["Terima Retur"] --> B
+  X --> O["its own: who may be here, its cards, the label to stick, the print step"]
+```
+
+| | |
+| --- | --- |
+| the body | `features/receiving/ReceiveBoxView`, `source="return"`. A rule learned on one accept page reaches the return's |
+| opens whole | every unit back and good, so a whole parcel asks only for its racks; what is broken or short is typed |
+| a problem's note | one note a line, optional; no photo — a return's request carries none |
+| the courier's charge | added only if one was asked, in the shared form without a slip ([a-return-may-carry-the-couriers-ask](../../business/balance/context_decision.md#a-return-may-carry-the-couriers-ask)) |
+| a borrowed line | says the code to stick and how many, on its card; the labels print once accepted |
+| the confirm | the order's identity card, *Status berubah*, the count, the racks, the labels, whose the loss is ([an-act-names-its-record-and-its-status-move](context_decision.md#an-act-names-its-record-and-its-status-move)) |
+| no expiry, no price | a return keeps the batch's own |
+| pinned by | *Pages/Warehouse/Inventories/Returns/Accept*; *Features/Receiving/InfoFormDialog*, `RelabelInfo` |
+
+## a-returned-line-offers-its-old-racks
+
+> Owner, 2026-12-24 — as understood: the rack a product was taken from belongs in the accept, not on the return's page.
+
+```
+ Penempatan
+ ↶ Diambil dari      (▦ A-01-2) (▦ B-02-1)      ← a tap puts the line there
+   Pernah ditaruh di (▦ C-01-1)
+```
+
+| | |
+| --- | --- |
+| which racks | the ones the order's own picking took this product from, read by this warehouse |
+| before the others | a rack on both lists is said once, under *Diambil dari* |
+| another warehouse shipped it | nothing to offer: those racks are not here |
+| pinned by | *…/Returns/Accept/PutAway*: `Taken-from racks first` |
 
 # Contradiction
 

@@ -86,9 +86,10 @@ export const NothingTicked: Story = {
   },
 };
 
-/** A TICK — the count as a badge, what it is read against, the actions, and Batalkan Pilihan with its ✕, which lets every tick go. */
+/** A TICK — the title stays; the count as a badge and what it is read against take the instruction's place; the actions at the
+ *  right. No Clear Selection on a desktop: the boxes let their rows go. */
 export const ATickBringsTheActions: Story = {
-  name: "A tick — the count, the actions, Clear Selection",
+  name: "A tick — the count for the instruction, the actions right",
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
 
@@ -97,30 +98,35 @@ export const ATickBringsTheActions: Story = {
     await waitFor(() => expect(canvas.getByTestId("demo-bulk-count")).toHaveTextContent(/^2 selected$/));
     await expect(canvas.getByTestId("demo-bulk-of")).toHaveTextContent("of 3 restocks");
     await expect(canvas.queryByTestId("demo-bulk-hint")).toBeNull();
+    await expect(canvas.getByTestId("demo-bulk-title")).toBeVisible();
+    await expect(canvas.queryByTestId("demo-bulk-clear")).toBeNull();
 
-    await userEvent.click(canvas.getByTestId("demo-print"));
+    const print = canvas.getByTestId("demo-print");
+    await expect(print.getBoundingClientRect().left).toBeGreaterThan(canvas.getByTestId("demo-bulk-of").getBoundingClientRect().right);
+    await userEvent.click(print);
     await expect(args.onPrint).toHaveBeenCalledTimes(1);
 
-    const clear = canvas.getByTestId("demo-bulk-clear");
-    await expect(clear).toHaveTextContent("Clear Selection");
-    await expect(clear.querySelector("svg")).not.toBeNull();
-    await userEvent.click(clear);
+    // Every box let go: the instruction is back.
+    await tick(canvas, "501");
+    await tick(canvas, "503");
     await waitFor(() => expect(canvas.getByTestId("demo-bulk-hint")).toBeVisible());
-    await expect(canvas.getByTestId("row-501").querySelector("input")).not.toBeChecked();
+    await expect(canvas.queryByTestId("demo-print")).toBeNull();
   },
 };
 
-/** THE CARD KEEPS ITS HEIGHT — on a wide screen it is one line in both states, so the rows under it do not move. */
-export const OneLineOnAWideScreen: Story = {
-  name: "Wide — one line, the same height",
+/** THE CARD KEEPS ITS HEIGHT — the instruction under the title, its icon in the middle of the two; a tick changes neither, so
+ *  the rows under the card do not move. */
+export const TheSameHeightOnATick: Story = {
+  name: "Wide — a tick moves nothing",
   globals: { viewport: { value: "desktop1440" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const bar = canvas.getByTestId("demo-bulk-bar");
     const title = canvas.getByTestId("demo-bulk-title").getBoundingClientRect();
     const hint = canvas.getByTestId("demo-bulk-hint").getBoundingClientRect();
-    // The title and the instruction share a line.
-    await expect(Math.abs(title.top + title.height / 2 - (hint.top + hint.height / 2))).toBeLessThan(4);
+    const icon = bar.querySelector("svg")!.getBoundingClientRect();
+    await expect(hint.top).toBeGreaterThanOrEqual(title.bottom - 1);
+    await expect(Math.abs(icon.top + icon.height / 2 - (title.top + hint.bottom) / 2)).toBeLessThan(3);
 
     const before = bar.getBoundingClientRect().height;
     const rowTop = canvas.getByTestId("row-501").getBoundingClientRect().top;

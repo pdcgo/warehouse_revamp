@@ -26,7 +26,7 @@ import {
 // Default and Mobile lead; the rules are grouped by the part of the screen they are about, one file each in ./stories
 // (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   Rows      what a row opens — every row → its return page, Terima → the accept page, Kembali ke …, the monitor,
+//   Rows      its columns, what a row opens — every row → its return page, Terima → the accept page, Kembali ke …, the monitor,
 //             Receive a Return
 //   Filters   the tabs and filters in the URL, an address reopening the same list, the filters narrowing rows and counts
 //   States    the empty tab, nothing matching, the pager, a selling team
@@ -41,8 +41,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * THE WAITING RETURNS — Gudang Pusat's own and the one its seller sends back to it — newest order first, each with its
- * order and buyer, seller, storefront + ref, courier + resi, units, state and when it was asked. The tabs count the two
- * states; an order that is no return is not here; no money is shown.
+ * number, seller, courier + resi, order id, buyer, products, state and since when it waits. Two cards count the waiting ones
+ * and those past a week; the tabs count the two states; an order that is no return is not here; no money is shown.
  */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -60,12 +60,13 @@ export const Default: Story = {
     await expect(canvas.getByTestId("return-list-order-101")).toHaveTextContent("#101");
     await expect(row.getByText(o.customerName)).toBeInTheDocument();
     await waitFor(() => expect(canvas.getByTestId("return-list-seller-101")).toHaveTextContent("Toko Melati"));
-    await waitFor(() => expect(row.getByText("Melati Official")).toBeInTheDocument());
     await expect(row.getByText(o.orderExternalRefId!)).toBeInTheDocument();
     await expect(row.getByText(o.receiptCode)).toBeInTheDocument();
-    // The units over the order's lines (2 + 1 + 1).
-    await expect(canvas.getByTestId("return-list-qty-101")).toHaveTextContent(/^4$/);
-    await expect(canvas.getByTestId("return-list-state-101")).toHaveTextContent("Awaiting acceptance");
+    // What is in it — the order's three lines, 2 + 1 + 1 pieces.
+    await waitFor(() => expect(canvas.getByTestId("return-list-items-101")).toHaveTextContent("3 products · 4 pcs"));
+    await expect(canvas.getByTestId("return-list-state-101")).toHaveTextContent(/^Waiting$/);
+    await expect(canvas.getByTestId("return-list-stat-waiting")).toHaveTextContent(String(WAITING_HERE.length));
+    await expect(canvas.getByTestId("return-list-stat-late")).toBeVisible();
     // WHEN IT WAS ASKED — the date the read's date_field (ENTERED_RETURN) fills; never the "—" of a row without it.
     await expect(canvas.getByTestId("return-list-asked-101")).toBeInTheDocument();
     await expect(canvas.queryByTestId("return-list-asked-101-none")).toBeNull();
@@ -81,8 +82,9 @@ export const Default: Story = {
 };
 
 /**
- * ON A PHONE a return is a block — its state and Terima first, where it goes, the storefront, the resi, whose it is, when
- * it was asked (and accepted) — Receive a Return is the header's icon, and nothing runs past the 390 px screen.
+ * ON A PHONE a return is a block, as a restock's — its number and state, whose it is and who bought it, the courier and its
+ * resi with what is in it, the order id, where it goes when not here, since when it waits, and Terima at its foot. Receive a
+ * Return is the header's icon, and nothing runs past the 390 px screen.
  */
 export const Mobile: Story = {
   globals: PHONE,
@@ -95,7 +97,9 @@ export const Mobile: Story = {
     await expect(canvas.getByTestId("return-list-blocks")).toBeInTheDocument();
     await expect(within(block).getByTestId("return-list-accept-101")).toBeVisible();
     await expect(within(block).getByTestId("return-list-asked-101")).toHaveTextContent("Waiting since");
-    await waitFor(() => expect(within(block).getByTestId("return-list-order-101")).toHaveTextContent("#101 · Toko Melati · Bu Ani"));
+    await expect(within(block).getByTestId("return-list-order-101")).toHaveTextContent(/^#101$/);
+    await waitFor(() => expect(within(block).getByTestId("return-list-seller-101")).toHaveTextContent(/^Toko Melati$/));
+    await expect(within(block).getByTestId("return-list-customer-101")).toHaveTextContent(orderById(101n).customerName);
     for (const id of GOING_ELSEWHERE) {
       await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
@@ -163,12 +167,12 @@ export const AnOldReturnGivesItsClockOnHover: Story = {
     const canvas = within(canvasElement);
 
     const old = within(await canvas.findByTestId("return-list-block-101", {}, { timeout: 4000 })).getByTestId("return-list-asked-101");
-    await expect(old).toHaveTextContent(/Waiting since 14 Jun 2026 \(/);
+    await expect(old).toHaveTextContent(/^Waiting since 14 Jun 2026$/);
     await expect(old).toHaveAttribute("title", formatUnixDateTime(RETURN_ASKED_IN_JUNE));
     await expect(formatUnixDateTime(RETURN_ASKED_IN_JUNE)).toMatch(/09:10/);
 
     const recent = within(canvas.getByTestId("return-list-block-102")).getByTestId("return-list-asked-102");
-    await expect(recent).toHaveTextContent(/Waiting since 30 Dec 10:00 \(/);
+    await expect(recent).toHaveTextContent(/^Waiting since 30 Dec 10:00$/);
     await expect(recent).not.toHaveAttribute("title");
   },
 };

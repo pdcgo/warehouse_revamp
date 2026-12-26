@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 
 import { writeClipboard } from "../../lib/clipboard";
+import { SearchMark } from "./SearchMark";
 
 // A VALUE SOMEBODY HAS TO PASTE SOMEWHERE ELSE (owner: *"resi dan orderid copyable"*).
 //
@@ -39,6 +40,7 @@ export function CopyText({
   mono = false,
   fontSize,
   maxW,
+  highlight,
   testId,
 }: {
   /** What lands on the clipboard. */
@@ -54,6 +56,8 @@ export function CopyText({
   fontSize?: string;
   /** The widest the shown text may be — longer is cut with an ellipsis, and a tooltip shows it whole. */
   maxW?: string;
+  /** The list's search term — every place it sits in the value is marked yellow (SearchMark). Not used with `display`. */
+  highlight?: string;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -83,6 +87,13 @@ export function CopyText({
 
   const label =
     state === "copied" ? t("common.copied") : state === "failed" ? t("common.copyFailed") : t("common.copy");
+
+  // One span — the button spaces its children apart, and a marked piece would drift off its word.
+  const text = display ?? (
+    <chakra.span>
+      <SearchMark text={value} term={highlight} />
+    </chakra.span>
+  );
 
   const button = (
     <chakra.button
@@ -114,10 +125,10 @@ export function CopyText({
     >
       {maxW ? (
         <chakra.span ref={shown} truncate minW="0" maxW={maxW} data-testid={testId ? `${testId}-shown` : undefined}>
-          {display ?? value}
+          {text}
         </chakra.span>
       ) : (
-        (display ?? value)
+        text
       )}
       {state === "copied" ? (
         <Icon as={Check} boxSize="3" color="success.fg" />
