@@ -21,6 +21,8 @@ What the owner decided about [context.md](./context.md), recorded before it was 
 | [a-tracked-query-has-a-several-column-identifier](#a-tracked-query-has-a-several-column-identifier) | a tracked query's identifier is one or more columns of any type; its changes carry Key []any; tables keep their one integer key |
 | [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh) | a tracked query whose hash differs is dropped and made again (view and track table); every row comes new on the next run |
 | [the-caller-keeps-a-query-identifier-unique](#the-caller-keeps-a-query-identifier-unique) | the package does not check a tracked query's identifier for repeats; the query's author keeps it unique |
+| [a-tracked-query-is-read-once-per-run](#a-tracked-query-is-read-once-per-run) | a run over a tracked query reads it once, in identifier order, through a cursor; tables keep their pages by key |
+| [the-tracked-list-is-read-with-tracktablelist](#the-tracked-list-is-read-with-tracktablelist) | TrackTableList lists a schema's tracked tables and queries with type, hash, rows tracked and last ack |
 
 ---
 
@@ -427,6 +429,12 @@ tracked query by name. The identifier may be several columns (`identifierField [
 
 🔄 *(2026-12-22)* **Point 4 settled by [the-caller-keeps-a-query-identifier-unique](#the-caller-keeps-a-query-identifier-unique)**: no check; the query's author keeps the identifier unique.
 
+🔄 *(2026-12-22)* **Point 5 settled by [a-tracked-query-is-read-once-per-run](#a-tracked-query-is-read-once-per-run)**: one pass per run through a cursor, not pages. All five points are settled; the build defaults go to the owner as one list.
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+
+🔄 *(2026-12-22)* **Built with it: [the-tracked-list-is-read-with-tracktablelist](#the-tracked-list-is-read-with-tracktablelist)**, `TrackTableList`, which reads the reshaped `tracked_tables`.
+
 ---
 
 ## a-tracked-query-is-a-stored-view
@@ -458,6 +466,8 @@ Operations says to call `TrackWithQueryDrop` before such a migration.)*
 
 🔄 *(2026-12-22)* **When the hash differs, the track table goes too**: [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh) drops and makes again both the view and the query's track table.
 
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+
 ---
 
 ## a-tracked-query-has-a-several-column-identifier
@@ -484,6 +494,8 @@ query returns them as. Its track table is keyed on those columns, and each chang
 `TrackWithQueryDrop` find the query's track table, from the change itself, as for tables.)*
 
 ⛔ Not built.
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
 
 ---
 
@@ -514,6 +526,8 @@ happens under a running run.)*
 
 ⛔ Not built.
 
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+
 ---
 
 ## the-caller-keeps-a-query-identifier-unique
@@ -534,3 +548,65 @@ makes sure each identifier appears once in its result (the owner does so in his 
 | If a query repeats one anyway | the repeated rows share one track row: that identifier is sent as `modified` on every run, and the caller's copy alternates between the rows. Paging by identifier can also skip a repeated row that falls on a page edge |
 
 ⛔ Not built.
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+
+---
+
+## a-tracked-query-is-read-once-per-run
+
+> Owner (2026-12-22), asked as *"Q5 of 5: how a run reads a tracked query — A: read each query once per run, in
+> identifier order, through a cursor 1,000 rows at a time, with one more statement for the deleted; any query shape
+> costs about one run of itself, and Postgres's clean-up (vacuum) of rows changed meanwhile waits until the run ends;
+> B: read in pages by identifier like tables, so a query the identifier cannot narrow (window functions,
+> `DISTINCT ON`, `UNION`, `LIMIT`) is recomputed for every page; C: B, and refuse such a query"* — after *"whats the
+> problem ?"* was answered, **"A"**, as recommended.
+
+**The verdict.** A run over a tracked query reads the query ONCE: one statement over the view, in identifier order,
+joined to the query's track table, fetched through a cursor 1,000 rows at a time, and one more statement for the
+identifiers that are tracked but no longer returned. Tables keep their pages by key
+([the-mirror-runs-on-a-schedule](#the-mirror-runs-on-a-schedule)).
+
+**Measured before asking (local Docker Postgres 17, throwaway schemas, 2026-12-22).** Paged = one page from the middle
+times the pages.
+
+| Query | Rows | Paged by identifier | Whole query once |
+| --- | --- | --- | --- |
+| one table + `WHERE` | 49,000 | ≈0.17 s (3.5 ms × 49) | 0.02 s |
+| join table, two-column identifier | 200,000 | ≈0.47 s (2.3 ms × 200) | 0.06 s |
+| `GROUP BY shop_id` over 1,000,000 orders | 40,000 | ≈1.0 s (24 ms × 40) | 0.75 s |
+| window function (`rank() over …`) | 50,000 | ≈3.7 s (75 ms × 50): the filter cannot go inside, the plan is `WindowAgg` over a `Seq Scan` on every page | 0.10 s |
+
+| | |
+| --- | --- |
+| Cost of a run | about one run of the query, whatever its shape |
+| What is given up | the open cursor holds its snapshot for the whole run, so vacuum on the old database cannot remove row versions changed meanwhile until the run ends: seconds normally, minutes on a first run |
+
+⛔ Not built.
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+
+---
+
+## the-tracked-list-is-read-with-tracktablelist
+
+> Owner (2026-12-22), asked *"is san_table_mirroring have TrackTableList ?"* — it had none (`tracked_tables` was
+> written and read by nothing) — then *"A: `TrackTableList(ctx, db, "public") ([]TrackedTable, error)`, each entry
+> `Name`, `Type` (`table` / `view`), `QueryHash`, `Rows` (how many rows are tracked) and `LastAck` (the newest
+> acknowledgement); a schema never tracked returns an empty list; B: the same with only the `tracked_tables` columns;
+> C: no function, the README shows the SQL"* — **"A"**, as recommended, built with #533 (which reshapes
+> `tracked_tables`).
+
+**The verdict.** The package lists what it tracks in a schema.
+
+| | |
+| --- | --- |
+| Call | `TrackTableList(ctx, db, "public") ([]TrackedTable, error)` |
+| Each entry | `Name`, `Type` (`table` / `view`), `QueryHash`, `Rows` (the rows in its track table), `LastAck` (the newest `last_change`) |
+| A schema never tracked | an empty list, no error; nothing is created |
+| Built with | the tracked queries ([a-query-is-tracked-like-a-table](#a-query-is-tracked-like-a-table)), card #533 |
+
+*(Not asked — the build's defaults: the list is ordered by `Name`; `LastAck` is zero for an entry with no acknowledged
+row; it takes no lock, so it may show a run half-way.)*
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), held until the owner's ok on the build defaults.

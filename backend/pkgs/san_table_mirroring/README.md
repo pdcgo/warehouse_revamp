@@ -43,6 +43,34 @@ and a run with nothing changed sends nothing. [examples/basic](examples/basic/ma
 
 ---
 
+## What it does in each schema
+
+The package works in two schemas of the same (tracked) database: the **watched schema**, which holds your tables
+(`public`), and its **track schema**, the package's own bookkeeping (`public_track`).
+
+| | Watched schema (`public`) | Track schema (`public_track`) |
+| --- | --- | --- |
+| What it is | your tables, the ones being mirrored | the package's own tables ([what it creates](#what-it-creates-in-the-tracked-database)) |
+| Reads | `SELECT` only: each run hashes every row and reads the changed ones | `SELECT`: each run reads `configurations` and the `_track` rows |
+| Writes | **none**: no `INSERT`, `UPDATE` or `DELETE` | `INSERT … ON CONFLICT` and `DELETE` on `<table>_track` (`Ack`, `AckAll`); `DELETE` of every row (`TrackTableReset`) |
+| Schema changes | **none**: no `ALTER`, trigger, function, index or column. The old app sees nothing new | the first call creates the schema and its tables (`CREATE … IF NOT EXISTS`) and seeds `max_delete_percent` |
+| Locks | the lock every `SELECT` takes (`ACCESS SHARE`), on each table it read, until the run ends | the rows an ack writes |
+| Grants | `USAGE` on the schema, `SELECT` on its tables | `CREATE` on the database, for the first call ([Operations](#operations)) |
+
+The overlap lock is a Postgres **advisory** lock: a named lock that is not on any table, so it waits for nothing and
+nothing waits for it except another run or reset of the same table. To find a table's key the package also reads
+the system catalog (`pg_index`, `pg_attribute`), as any client does.
+
+**What the `SELECT` lock means for the watched tables.** It blocks none of the old app's reads or writes. A run is one
+transaction and your handler runs inside it, so the lock lasts the whole run, handler time included. A schema change
+on that table (`ALTER TABLE`, `DROP`, `TRUNCATE`, `VACUUM FULL`, `CLUSTER`, plain `REINDEX`), such as the old
+system's own migration adding a column, waits until the run ends. While it waits, the app's queries on that table
+queue behind it. That is kept on purpose: you handle it with your own transactions around the run (decision
+[a-run-stays-one-transaction](../../../docs/technical/packages/table_mirroring/context_decision.md#a-run-stays-one-transaction),
+with the figures measured).
+
+---
+
 ## How it finds changes
 
 Every row is hashed with `hashtext(row::text)`. That hash is compared with the one stored when the row was last

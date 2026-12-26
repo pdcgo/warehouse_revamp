@@ -13,3 +13,6 @@
 [submodule "backend/pkgs/san_remote"]
 	path = backend/pkgs/san_remote
 	url = https://github.com/wargasipil/san_remote.git
+[submodule "backend/pkgs/san_materialized"]
+	path = backend/pkgs/san_materialized
+	url = https://github.com/pdcgo/san_materialized.git
