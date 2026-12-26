@@ -3571,7 +3571,7 @@
   },
   "restock-accept": {
     "screen": "restock-accept",
-    "date": "2026-12-12",
+    "date": "2026-12-27",
     "role": "wh_owner",
     "url": "http://localhost:5251/inventories/restock/31/accept",
     "requests_shell": 4,
@@ -3593,7 +3593,7 @@
     "chain_depth": 2,
     "chain": [
       "RestockRequestService/RestockRequestDetail",
-      "ProductService/ProductByIds"
+      "RestockRequestService/RestockRequestNoteList"
     ],
     "chains": [
       [
@@ -3634,8 +3634,6 @@
       2,
       2
     ],
-    "slow_reruns": 10,
-    "links_dropped": 68,
     "waves": {
       "InventoryService/ProductPlaces": [
         2
@@ -3675,12 +3673,12 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 1482.8,
-      "min": 1459.4,
-      "max": 1509.4,
+      "median": 978.4,
+      "min": 935.9,
+      "max": 1020.9,
       "n": 5
     },
-    "cold_usable_ms": 2095.9,
+    "cold_usable_ms": 1617.8,
     "cold_requests": 14,
     "cold_preflights": 14,
     "warm_loads": 5,
@@ -3692,80 +3690,76 @@
         "testid": "accept-received-{product}",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 835,
+        "components_per_key": 951,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 835,
+            "components_per_key": 951,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 835,
+            "components_per_key": 951,
             "trailing": 0
           }
         ],
         "starts": [
           {
-            "name": "RestockAcceptPage",
+            "name": "ReceiveBoxView",
             "starts": 9,
-            "renders": 7515
+            "renders": 8559
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 1881
+            "renders": 2151
           },
           {
             "name": "(anonymous)",
-            "renders": 855
+            "renders": 999
           },
           {
             "name": "chakra(div)",
-            "renders": 405
+            "renders": 531
           },
           {
             "name": "Text",
-            "renders": 342
+            "renders": 297
           },
           {
             "name": "chakra(p)",
-            "renders": 342
-          },
-          {
-            "name": "Button",
-            "renders": 198
-          },
-          {
-            "name": "chakra(button)",
-            "renders": 198
+            "renders": 297
           },
           {
             "name": "Flex",
-            "renders": 180
+            "renders": 243
+          },
+          {
+            "name": "Button",
+            "renders": 207
+          },
+          {
+            "name": "Icon2",
+            "renders": 207
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 198
+            "renders": 207
           },
           {
             "name": "SummaryCard",
             "renders": 45
           },
           {
-            "name": "Group",
-            "renders": 27
+            "name": "QuantityInput",
+            "renders": 36
           },
           {
             "name": "Outcome",
-            "renders": 27
-          },
-          {
-            "name": "QuantityInput",
             "renders": 27
           },
           {
@@ -3779,6 +3773,10 @@
           {
             "name": "BoxStatCards",
             "renders": 9
+          },
+          {
+            "name": "ConfirmDialog",
+            "renders": 9
           }
         ]
       },
@@ -3787,92 +3785,84 @@
         "testid": "accept-missing-note-{product}",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 803,
+        "components_per_key": 129,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 803,
+            "components_per_key": 129,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 803,
+            "components_per_key": 129,
             "trailing": 0
           }
         ],
         "starts": [
           {
-            "name": "RestockAcceptPage",
+            "name": "ProblemNoteInfo",
             "starts": 10,
-            "renders": 8030
+            "renders": 1290
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 1940
+            "renders": 300
           },
           {
             "name": "(anonymous)",
-            "renders": 1030
+            "renders": 180
           },
           {
             "name": "chakra(div)",
-            "renders": 410
-          },
-          {
-            "name": "Text",
-            "renders": 270
-          },
-          {
-            "name": "chakra(p)",
-            "renders": 270
+            "renders": 80
           },
           {
             "name": "Button",
-            "renders": 220
+            "renders": 40
+          },
+          {
+            "name": "FieldHelperText",
+            "renders": 40
           },
           {
             "name": "chakra(button)",
-            "renders": 220
+            "renders": 40
           },
           {
-            "name": "SelectItem",
-            "renders": 200
+            "name": "Stack",
+            "renders": 30
+          },
+          {
+            "name": "Text",
+            "renders": 30
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 220
+            "renders": 40
           },
           {
-            "name": "Group",
-            "renders": 30
+            "name": "DialogSheet",
+            "renders": 10
           },
           {
-            "name": "Outcome",
-            "renders": 30
+            "name": "InfoFormDialog",
+            "renders": 10
           },
           {
             "name": "PcsMark",
-            "renders": 30
-          },
-          {
-            "name": "QuantityInput",
-            "renders": 30
-          },
-          {
-            "name": "BalanceBadge",
             "renders": 10
           },
           {
-            "name": "ConfirmDialog",
+            "name": "ProblemNoteInfo",
             "renders": 10
           },
           {
-            "name": "PlacementPanel",
+            "name": "Textarea",
             "renders": 10
           }
         ]
@@ -3926,6 +3916,16 @@
         "after_save": -1,
         "typing": "line count 1 · line note 1",
         "change": "usable 1017 ms→1483 ms; typing first measured (P2)"
+      },
+      {
+        "date": "2026-12-27",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 978.4,
+        "after_save": -1,
+        "typing": "line count 1 · line note 1",
+        "change": "no change past a threshold"
       }
     ]
   },
@@ -4966,12 +4966,14 @@
   },
   "return-accept": {
     "screen": "return-accept",
-    "date": "2026-12-13",
+    "date": "2026-12-27",
     "role": "wh_owner",
     "url": "http://localhost:5251/inventories/returns/26/accept",
     "requests_shell": 4,
-    "requests_screen": 7,
+    "requests_screen": 9,
     "by_method": {
+      "InventoryService/ProductPlaces": 1,
+      "InventoryService/StockPickLocations": 1,
       "NotificationService/NotificationUnreadCount": 1,
       "OrderService/OrderDetail": 1,
       "ProductService/ProductByIds": 1,
@@ -4981,13 +4983,21 @@
       "TeamService/TeamByIds": 1
     },
     "duplicates": 0,
-    "preflights": 2,
+    "preflights": 1,
     "chain_depth": 2,
     "chain": [
       "OrderService/OrderDetail",
-      "TeamService/TeamByIds"
+      "InventoryService/StockPickLocations"
     ],
     "chains": [
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/ProductPlaces"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations"
+      ],
       [
         "OrderService/OrderDetail",
         "ProductService/ProductByIds"
@@ -5015,6 +5025,12 @@
       2
     ],
     "waves": {
+      "InventoryService/ProductPlaces": [
+        2
+      ],
+      "InventoryService/StockPickLocations": [
+        2
+      ],
       "NotificationService/NotificationUnreadCount": [
         1
       ],
@@ -5044,97 +5060,97 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 864.4,
-      "min": 847.5,
-      "max": 948.5,
+      "median": 844,
+      "min": 662.2,
+      "max": 935.9,
       "n": 5
     },
-    "cold_usable_ms": 1449.9,
-    "cold_requests": 11,
-    "cold_preflights": 11,
+    "cold_usable_ms": 1451.3,
+    "cold_requests": 13,
+    "cold_preflights": 13,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
     "typing": [
       {
         "field": "line broken",
-        "testid": "return-accept-broken-{return_item}",
+        "testid": "accept-broken-{return_product}",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 491,
+        "components_per_key": 661,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 491,
+            "components_per_key": 661,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 491,
+            "components_per_key": 661,
             "trailing": 0
           }
         ],
         "starts": [
           {
-            "name": "OrderReturnAcceptPage",
+            "name": "ReceiveBoxView",
             "starts": 9,
-            "renders": 4419
+            "renders": 5949
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 1134
+            "renders": 1566
           },
           {
             "name": "(anonymous)",
-            "renders": 459
+            "renders": 594
           },
           {
             "name": "chakra(div)",
-            "renders": 279
+            "renders": 432
           },
           {
             "name": "Text",
-            "renders": 225
+            "renders": 315
           },
           {
             "name": "chakra(p)",
-            "renders": 225
+            "renders": 315
+          },
+          {
+            "name": "Flex",
+            "renders": 207
           },
           {
             "name": "Button",
-            "renders": 144
+            "renders": 162
           },
           {
-            "name": "chakra(button)",
-            "renders": 144
-          },
-          {
-            "name": "Stack",
-            "renders": 117
+            "name": "Icon2",
+            "renders": 162
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 144
+            "renders": 162
+          },
+          {
+            "name": "SummaryCard",
+            "renders": 45
           },
           {
             "name": "Outcome",
             "renders": 27
           },
           {
-            "name": "Group",
-            "renders": 18
+            "name": "QuantityInput",
+            "renders": 27
           },
           {
             "name": "PcsMark",
-            "renders": 18
-          },
-          {
-            "name": "QuantityInput",
             "renders": 18
           },
           {
@@ -5142,7 +5158,7 @@
             "renders": 9
           },
           {
-            "name": "CharCount",
+            "name": "BoxStatCards",
             "renders": 9
           },
           {
@@ -5153,170 +5169,158 @@
       },
       {
         "field": "line note",
-        "testid": "return-accept-note-{return_item}",
+        "testid": "accept-problem-note-{return_product}",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 733,
+        "components_per_key": 129,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 733,
+            "components_per_key": 129,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 733,
+            "components_per_key": 129,
             "trailing": 0
           }
         ],
         "starts": [
           {
-            "name": "OrderReturnAcceptPage",
+            "name": "ProblemNoteInfo",
             "starts": 10,
-            "renders": 7330
+            "renders": 1290
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 1760
+            "renders": 300
           },
           {
             "name": "(anonymous)",
-            "renders": 940
+            "renders": 180
           },
           {
             "name": "chakra(div)",
-            "renders": 340
-          },
-          {
-            "name": "Text",
-            "renders": 230
-          },
-          {
-            "name": "chakra(p)",
-            "renders": 230
+            "renders": 80
           },
           {
             "name": "Button",
-            "renders": 200
+            "renders": 40
           },
           {
-            "name": "SelectItem",
-            "renders": 200
+            "name": "FieldHelperText",
+            "renders": 40
           },
           {
-            "name": "SelectItemIndicator",
-            "renders": 200
+            "name": "chakra(button)",
+            "renders": 40
+          },
+          {
+            "name": "Stack",
+            "renders": 30
+          },
+          {
+            "name": "Text",
+            "renders": 30
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 200
+            "renders": 40
           },
           {
-            "name": "Group",
-            "renders": 30
+            "name": "DialogSheet",
+            "renders": 10
           },
           {
-            "name": "Outcome",
-            "renders": 30
-          },
-          {
-            "name": "QuantityInput",
-            "renders": 30
+            "name": "InfoFormDialog",
+            "renders": 10
           },
           {
             "name": "PcsMark",
-            "renders": 20
-          },
-          {
-            "name": "BalanceBadge",
             "renders": 10
           },
           {
-            "name": "CharCount",
+            "name": "ProblemNoteInfo",
             "renders": 10
           },
           {
-            "name": "ConfirmDialog",
+            "name": "Textarea",
             "renders": 10
           }
         ]
       },
       {
         "field": "courier note",
-        "testid": "return-accept-charge-note",
+        "testid": "accept-courier-note",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 245,
+        "components_per_key": 141,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 245,
+            "components_per_key": 141,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 245,
+            "components_per_key": 141,
             "trailing": 0
           }
         ],
         "starts": [
           {
-            "name": "OrderReturnAcceptPage",
+            "name": "ChargeSection$1",
             "starts": 10,
-            "renders": 2450
+            "renders": 1410
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 660
+            "renders": 320
           },
           {
             "name": "(anonymous)",
-            "renders": 210
+            "renders": 240
           },
           {
             "name": "chakra(div)",
-            "renders": 150
-          },
-          {
-            "name": "Text",
-            "renders": 140
-          },
-          {
-            "name": "chakra(p)",
-            "renders": 140
+            "renders": 60
           },
           {
             "name": "Button",
-            "renders": 120
+            "renders": 40
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 40
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 40
           },
           {
             "name": "chakra(button)",
-            "renders": 120
+            "renders": 40
           },
           {
-            "name": "Stack",
-            "renders": 80
+            "name": "chakra(svg)",
+            "renders": 30
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 120
+            "renders": 40
           },
           {
-            "name": "CharCount",
-            "renders": 10
-          },
-          {
-            "name": "ConfirmDialog",
+            "name": "CourierChargeFields",
             "renders": 10
           },
           {
@@ -5324,19 +5328,15 @@
             "renders": 10
           },
           {
-            "name": "OrderReturnAcceptPage",
+            "name": "DialogSheet",
             "renders": 10
           },
           {
-            "name": "OrderStatusBadge",
+            "name": "InfoFormDialog",
             "renders": 10
           },
           {
-            "name": "PcsMark",
-            "renders": 10
-          },
-          {
-            "name": "ReadyLine",
+            "name": "Textarea",
             "renders": 10
           }
         ]
@@ -5353,6 +5353,16 @@
         "after_save": -1,
         "typing": "line broken 1 · line note 1 · courier note 1",
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-27",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 844,
+        "after_save": -1,
+        "typing": "line broken 1 · line note 1 · courier note 1",
+        "change": "requests 7→9; typing line broken · components/key 491→661"
       }
     ]
   },
