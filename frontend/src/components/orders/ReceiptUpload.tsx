@@ -11,11 +11,13 @@ import { FileDropField } from "../inputs/FileDropField";
 import type { FileDropFieldProps } from "../inputs/FileDropField";
 
 // What the order carries: a REFERENCE to the uploaded document, not the file. Matches
-// warehouse.selling.v1.OrderReceipt exactly.
+// warehouse.selling.v1.OrderReceipt — but `sizeBytes`, which is the screen's own and never sent.
 export interface ReceiptValue {
   documentId: string;
   filename: string;
   mimeType: string;
+  /** The picked file's size. Not known for one the record already held: nothing the server answers says it. */
+  sizeBytes?: number;
 }
 
 export const emptyReceipt: ReceiptValue = { documentId: "", filename: "", mimeType: "" };
@@ -35,7 +37,7 @@ const ACCEPT = "image/*,application/pdf";
 // earlier.
 //
 // ⚠ NOT the label check's cap. A PDF over LABEL_MAX_BYTES (2 MB) still uploads; it is only never read.
-const MAX_BYTES = 15 * 1024 * 1024;
+export const MAX_BYTES = 15 * 1024 * 1024;
 
 function isPdf(mimeType: string): boolean {
   return mimeType === "application/pdf";
@@ -117,6 +119,7 @@ export function useReceiptUpload({
         documentId: doc.id,
         filename: doc.filename,
         mimeType: doc.mimeType || file.type,
+        sizeBytes: file.size,
       });
     } catch (err) {
       // A file that never arrived is not one to read numbers from.
@@ -253,7 +256,7 @@ export function ReceiptDropField({
       maxBytes={MAX_BYTES}
       tooLargeText={t("orders.receiptTooLarge", { max: MAX_BYTES / (1024 * 1024) })}
       wrongTypeText={t("orders.receiptWrongType")}
-      attached={hasReceipt(value) ? { name: value.filename, mimeType: value.mimeType, url } : undefined}
+      attached={hasReceipt(value) ? { name: value.filename, mimeType: value.mimeType, url, sizeBytes: value.sizeBytes } : undefined}
       onFile={(file) => void upload(file)}
       // Detaches it from the form only — the uploaded document stays where it is (ReceiptUpload's ×, above).
       onRemove={() => onChange(emptyReceipt)}
@@ -261,6 +264,7 @@ export function ReceiptDropField({
       disabled={disabled}
       pickerKey={pickerKey}
       removeLabel={t("orders.receiptRemove")}
+      openText={t("common.open")}
       openLabel={t("orders.receiptOpen")}
       dropText={t("orders.receiptDropRelease")}
       size={size}

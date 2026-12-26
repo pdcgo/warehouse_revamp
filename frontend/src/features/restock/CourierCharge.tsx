@@ -3,7 +3,7 @@ import { Field, Text, Textarea } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
-import { PhotoPick } from "./PhotoPick";
+import { PhotoDrop } from "./PhotoDrop";
 import type { DoorPhoto } from "./doorPhoto";
 
 /** The longest the charge's note may be — the contract's `max_len` (`warehouse_additional_cost_note`). */
@@ -21,7 +21,7 @@ const MAX_CHARGE_NOTE = 200;
 // owed by the selling team. It IS in the unit price, so every HPP on the accept page moves as it is typed.
 //
 // A PHOTO OF THE COURIER'S SLIP, optional (the-courier-slip-has-an-optional-photo) — under the amount and the note, at
-// both acts, and kept at both: uploaded as it is picked (`photoUploadTo`, PhotoPick), under the warehouse.
+// both acts, and kept at both: uploaded as it is picked (`photoUploadTo`, PhotoDrop), under the warehouse.
 
 /**
  * THE CHARGE'S FIELDS — the amount (required), what it was for and the slip's photo (both optional). Tandai Tiba's dialog
@@ -30,7 +30,7 @@ const MAX_CHARGE_NOTE = 200;
  * `-photo`.
  *
  * One field a row, full width (the-cod-form-is-drawn-after-the-mock): the amount (its figure left, after the *Rp*); the
- * note with its count under it; the slip as a box across the form, the whole box the button.
+ * note with its count under it; the slip in a drop box across the form (an-upload-the-owner-names-is-a-drop-box).
  */
 export function CourierChargeFields({
   amount,
@@ -98,12 +98,12 @@ export function CourierChargeFields({
             </Text>
             {photoMark}
           </Field.Label>
-          <PhotoPick
+          <PhotoDrop
             value={photo}
             onChange={onPhoto}
             uploadTo={photoUploadTo}
-            alt={t("restock.accept.courier.photoAlt")}
-            box
+            title={t("restock.accept.courier.photoDropTitle")}
+            description={t("restock.accept.courier.photoDropHint")}
             testId={`${testId}-photo`}
           />
         </Field.Root>

@@ -209,9 +209,8 @@ export const AcceptingKeepsTheDoorsPhotos: Story = {
     const charge = await askCharge(canvasElement);
     await fillIn(charge.getByTestId("accept-courier-charge"), "5000");
     await fillIn(charge.getByTestId("accept-courier-note"), "Biaya COD");
-    const slip = within(charge.getByTestId("accept-courier-photo"));
-    await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
-    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    await userEvent.upload(charge.getByTestId("accept-courier-photo-input"), PHOTO());
+    await waitFor(() => expect(charge.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
     await saveCharge();
     await count(canvasElement, pid, "12", "1");
     const note = await openProblemNote(canvasElement, "broken", pid);
@@ -262,9 +261,8 @@ export const AcceptingSaysWhatWasNotKept: Story = {
     const pid = COFFEE.productId;
 
     const charge = await askCharge(canvasElement);
-    const slip = within(charge.getByTestId("accept-courier-photo"));
-    await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
-    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    await userEvent.upload(charge.getByTestId("accept-courier-photo-input"), PHOTO());
+    await waitFor(() => expect(charge.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
     await userEvent.click(charge.getByTestId("accept-courier-cancel"));
     await waitFor(() => expect(screen.queryByTestId("accept-courier-dialog")).toBeNull());
     await count(canvasElement, pid, "12", "1");

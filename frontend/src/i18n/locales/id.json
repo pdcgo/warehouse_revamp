@@ -257,6 +257,7 @@
     "perPage": "Per halaman",
     "cancel": "Batal",
     "confirm": "Konfirmasi",
+    "open": "Buka",
     "searchPlaceholder": "Cari",
     "clearFilters": "Hapus Filter",
     "selectedCount": "{{count}} dipilih",
@@ -591,6 +592,8 @@
       "keptFirst": "Menyimpan {{room}} yang pertama.",
       "webImageBlocked": "Situs itu tidak mengizinkan gambarnya diambil",
       "webImageBlockedHow": "Klik kanan gambarnya, pilih Salin gambar, lalu tempel di sini dengan Ctrl+V.",
+      "cropFailed": "Gambar ini tidak bisa dibuka untuk dipotong",
+      "cropFailedHow": "Hapus gambarnya, lalu unggah lagi fotonya.",
       "webNotImage": "Yang diseret bukan gambar",
       "archived": "Produk \"{{productCode}}\" diarsipkan",
       "archiveFailed": "Gagal mengarsipkan",
@@ -676,8 +679,17 @@
     "addImages": "Tambah Gambar",
     "imagesHelp": "{{used}}/{{max}} gambar. Seret ke kotak atau klik kotak kosong — kotak besar adalah sampul. JPG atau PNG.",
     "imageWrongType": "Hanya file gambar.",
+    "imageUnreadable": "Gambar ini tidak bisa dibuka. Pakai JPG, PNG, atau WebP.",
+    "crop": {
+      "title": "Potong Gambar",
+      "hint": "Gambar produk harus persegi (1:1). Geser kotaknya ke bagian yang dipakai, atau tarik sudutnya.",
+      "frame": "Bagian gambar yang dipakai, geser dengan tombol panah",
+      "skip": "Lewati",
+      "take": "Potong"
+    },
     "imageDrop": "Seret atau tempel (Ctrl+V) gambar ke sini, atau klik untuk memilih",
     "makeCover": "Jadikan sampul",
+    "cropCover": "Potong sampul",
     "removeImage": "Hapus gambar",
     "imageAlt": "Gambar {{n}}",
     "table": {
@@ -2206,6 +2218,8 @@
         "noteRequired": "Tulis untuk apa biaya kurir ini.",
         "photo": "Foto nota",
         "photoAlt": "Foto nota kurir",
+        "photoDropTitle": "Upload nota",
+        "photoDropHint": "Unggah foto nota dari kurir",
         "optional": "(opsional)",
         "edit": "Ubah",
         "add": "Tambah",
@@ -2329,6 +2343,7 @@
       "replace": "Ganti Foto",
       "remove": "Hapus foto",
       "uploadFailed": "Foto gagal diunggah",
+      "wrongType": "Hanya foto.",
       "kept": "Foto tersimpan"
     },
     "tags": {

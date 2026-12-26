@@ -257,6 +257,7 @@
     "perPage": "Per page",
     "cancel": "Cancel",
     "confirm": "Confirm",
+    "open": "Open",
     "searchPlaceholder": "Search",
     "clearFilters": "Clear Filters",
     "selectedCount": "{{count}} selected",
@@ -598,6 +599,8 @@
       "keptFirst": "Kept the first {{room}}.",
       "webImageBlocked": "That site does not let its picture be taken",
       "webImageBlockedHow": "Right-click the picture, choose Copy image, then paste it here with Ctrl+V.",
+      "cropFailed": "This image could not be opened to crop",
+      "cropFailedHow": "Remove it, then upload the photo again.",
       "webNotImage": "What was dropped is not a picture",
       "archived": "Product \"{{productCode}}\" archived",
       "archiveFailed": "Archive failed",
@@ -683,8 +686,17 @@
     "addImages": "Add Images",
     "imagesHelp": "{{used}}/{{max}} images. Drop them on the boxes or click an empty one — the big box is the cover. JPG or PNG.",
     "imageWrongType": "Only a picture.",
+    "imageUnreadable": "This image cannot be opened. Use a JPG, PNG or WebP.",
+    "crop": {
+      "title": "Crop Image",
+      "hint": "A product image must be square (1:1). Move the box over the part to use, or pull its corners.",
+      "frame": "The part of the image to use, moved with the arrow keys",
+      "skip": "Skip",
+      "take": "Crop"
+    },
     "imageDrop": "Drop or paste (Ctrl+V) images here, or click to choose",
     "makeCover": "Make cover",
+    "cropCover": "Crop the cover",
     "removeImage": "Remove image",
     "imageAlt": "Image {{n}}",
     "table": {
@@ -2226,6 +2238,8 @@
         "noteRequired": "Say what the courier's charge was for.",
         "photo": "Courier's slip photo",
         "photoAlt": "Photo of the courier's slip",
+        "photoDropTitle": "Upload slip",
+        "photoDropHint": "Upload the photo of the courier's slip",
         "optional": "(optional)",
         "edit": "Change",
         "add": "Add",
@@ -2350,6 +2364,7 @@
       "replace": "Replace Photo",
       "remove": "Remove photo",
       "uploadFailed": "The photo could not be uploaded",
+      "wrongType": "Only a photo.",
       "kept": "Saved photo"
     },
     "tags": {

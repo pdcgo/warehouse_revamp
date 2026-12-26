@@ -27,7 +27,8 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [a-taken-sku-is-said-under-the-sku](#a-taken-sku-is-said-under-the-sku) | the form shows its limits as counts (5/64), sends its text trimmed, and a SKU another live product holds is said under the SKU field, holding Save until it changes |
 | [the-product-form-leaves-from-its-foot](#the-product-form-leaves-from-its-foot) | the form's foot carries **Kembali** with its arrow right beside **Buat** (a plus) or **Simpan** (a disk), at the right |
 | [the-gallery-is-a-cover-and-four](#the-gallery-is-a-cover-and-four) | the form's gallery is five boxes — the cover big, four small under it; files are dropped anywhere on it or picked from an empty box; ★ makes a small one the cover |
-| [the-gallery-moves-counts-and-refuses](#the-gallery-moves-counts-and-refuses) | the gallery stays its own shape: it moves a little, an empty box says which of the five it is, and a wrong or too large file is refused on it |
+| [the-gallery-moves-counts-and-refuses](#the-gallery-moves-counts-and-refuses) | the gallery stays its own shape: it moves a little, an empty box says which of the five it is, and a wrong or too large file is refused on it — 🔄 2026-12-24 its dimensions are read too, and one that is not square is cut: [a-product-picture-is-cut-square](#a-product-picture-is-cut-square) |
+| [a-product-picture-is-cut-square](#a-product-picture-is-cut-square) | a product's picture is square: one that is not 1:1 is cut in a dialog before it is uploaded, one at a time; the cover is cut again by an icon beside its ✕; adding a picture never redraws the others |
 | [the-form-returns-where-it-was-opened](#the-form-returns-where-it-was-opened) | Back and Save both return to the screen the form was opened from — the product's page, or the list as it was; anything else (a pasted link) to the list |
 | [the-product-page-is-one-page-of-sections](#the-product-page-is-one-page-of-sections) | a product's page takes the order detail's shape — a sticky header, ONE warehouse lens, four figures, a nav beside one page of sections (Info, Harga, Batch, Riwayat stok; Penjualan Tim Lain and Aktivitas beside them) — the tabs are gone |
 | [a-short-section-hides-its-pager](#a-short-section-hides-its-pager) | on the product's page, Harga Modal and Batch show no pager on page 1 when everything fits — an exception to the-pager-is-always-on-screen — ⚠ widened by [no-list-on-the-product-page-pages-when-it-fits](#no-list-on-the-product-page-pages-when-it-fits) |
@@ -2022,6 +2023,49 @@ It refines [a-warehouses-products-is-what-it-holds](../../business/inventory/con
 | moves | an empty box's icon lifts into the main tone under the pointer, every one at once while a file is dragged over; a picture settles as it lands — the app's own two beats ([motion-is-small-quick-and-shared](context_decision.md#motion-is-small-quick-and-shared)) |
 | refuses | more than 15 MB, or not a picture: a red line under the gallery, before any upload ([a-file-is-refused-on-the-field](context_decision.md#a-file-is-refused-on-the-field)). The good files of the same drop are still taken |
 | six dropped | the first five are kept and a toast says so, whichever way they came |
-| a picture's dimensions | can be read from the file's own header, before it is loaded — asked, not built: no minimum has been given |
+| a picture's dimensions | can be read from the file's own header, before it is loaded — asked, not built: no minimum has been given. 🔄 2026-12-24 its SHAPE is: [a-product-picture-is-cut-square](#a-product-picture-is-cut-square); still no minimum size |
 | amends | [the-gallery-is-a-cover-and-four](#the-gallery-is-a-cover-and-four) |
 | pinned by | *…/My Product/Form/Gallery*: `Six dropped, five kept`, `Not a picture` |
+
+## a-product-picture-is-cut-square
+
+> Owner, 2026-12-24 — as understood: a product's picture is checked for its shape as it is picked, and cropped when it is not
+> 1:1; the cover can be cropped again, by an icon beside its close; and adding a picture must not make the others load, or
+> blink, again.
+
+```
+┌ Potong Gambar 1/3 ───────────────────── × ┐       ┌──────────────────────┐
+│ Gambar produk harus persegi (1:1). …      │       │ Sampul          ✂  ✕ │   ✂ the cover, cut again
+│ ┌─────┏━━━━━━━━━┓─────┐                   │       └──────────────────────┘
+│ │░░░░░┃         ┃░░░░░│  drag the frame,  │       [ ★ ✕ ] [ ★ ✕ ] [ 4/5 ] [ 5/5 ]
+│ │░░░░░┃         ┃░░░░░│  pull a corner    │
+│ └─────┗━━━━━━━━━┛─────┘                   │
+│                    [ Lewati ] [ Potong ]  │   Lewati leaves this one out, × every one still to come
+└───────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| when it asks | the picture is not 1:1 — within 1% is square enough and goes straight in, as it is |
+| the frame | the largest square, in the middle; moved by a drag or the arrows, sized by its corners or + and −; never off the photo |
+| several at once | one at a time, *1/3* beside the title. One alone says *Batal* for *Lewati* |
+| what is uploaded | the square, cut from the photo's own pixels, at most 2048 px a side — larger only weighs the upload |
+| the cover again | a photo picked on this form comes back WHOLE, the frame where it was; a cover saved before is cut from the picture kept. The same square again uploads nothing |
+| a file that will not open | a red line under the gallery — an iPhone's HEIC in Chrome, a broken file ([a-file-is-refused-on-the-field](context_decision.md#a-file-is-refused-on-the-field)) |
+| no blink | the picker is no longer drawn afresh at each upload, so the pictures already there stay as they are; a new one's box spins until the picture itself is here |
+| on a phone | a drawer ([a-phones-dialog-is-a-drawer](context_decision.md#a-phones-dialog-is-a-drawer)) |
+| how | `pages/product-edit/components/SquareCropDialog.tsx` and `squarePhoto.ts` — our own, no cropper library |
+| ⚠ needs the store's leave | cutting a cover SAVED before reads its bytes, so the picture store must allow a GET from the app's address (CORS). Without it a toast says to upload the photo again |
+| amends | [the-gallery-is-a-cover-and-four](#the-gallery-is-a-cover-and-four), [the-gallery-moves-counts-and-refuses](#the-gallery-moves-counts-and-refuses) |
+| pinned by | *…/My Product/Form/Crop*; *…/Form/Gallery*: `Holds five` (the cover is not redrawn) |
+
+```mermaid
+flowchart LR
+  F["files picked, dropped or pasted"] --> O{"opens as a picture?"}
+  O -->|"no"| R["refused on the gallery"]
+  O -->|"yes"| S{"1:1?"}
+  S -->|"yes"| U["uploaded"]
+  S -->|"no"| C["Potong Gambar, one at a time"]
+  C -->|"Potong"| U
+  C -->|"Lewati"| X["left out"]
+```

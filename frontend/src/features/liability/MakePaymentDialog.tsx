@@ -285,7 +285,7 @@ export function MakePaymentDialog({
           wrongTypeText={t("orders.receiptWrongType")}
           maxFiles={MAX_PROOFS}
           tooManyText={t("liabilityDetail.recordProofTooMany", { max: MAX_PROOFS })}
-          files={proofs.map((p) => ({ id: p.id, name: p.filename, mimeType: p.mimeType, url: links[p.id] ?? "" }))}
+          files={proofs.map((p) => ({ id: p.id, name: p.filename, mimeType: p.mimeType, url: links[p.id] ?? "", sizeBytes: p.sizeBytes }))}
           onFiles={(files) => void pick(files)}
           onRemove={(id) => {
             proof.setError("");
@@ -295,6 +295,7 @@ export function MakePaymentDialog({
           disabled={record.isPending || to === undefined}
           pickerKey={pickerKey}
           removeLabel={t("liabilityDetail.recordProofRemove")}
+          openText={t("common.open")}
           openLabel={t("orders.receiptOpen")}
           dropText={t("orders.receiptDropRelease")}
           addText={t("liabilityDetail.recordProofAttachAnother")}

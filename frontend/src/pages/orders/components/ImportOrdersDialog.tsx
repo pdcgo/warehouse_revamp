@@ -23,7 +23,6 @@ import { TeamSelect } from "../../../components/teams/TeamSelect";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { NotImplemented } from "../../../features/pending/NotImplemented";
-import { formatFileSize } from "../../../lib/fileSize";
 import { ORDERS_LIST_PENDING } from "../pending";
 import { OrderImportLog } from "./OrderImportLog";
 import { MAX_ORDER_FILE_BYTES, canImportOrdersFrom, useOrderImport } from "./useOrderImport";
@@ -231,7 +230,7 @@ export function ImportOrdersDialog({
                   </Field.Root>
 
                   {/* The drop box of the other uploads. The file stays here until Import sends it, so the box shows its
-                      size where theirs show a link. */}
+                      size alone — nothing to open yet. */}
                   <Field.Root required>
                     <Field.Label>
                       {t("orders.import.file")}
@@ -244,7 +243,7 @@ export function ImportOrdersDialog({
                       maxBytes={MAX_ORDER_FILE_BYTES}
                       tooLargeText={t("orders.import.tooLarge")}
                       wrongTypeText={t("orders.import.wrongType")}
-                      attached={file ? { name: file.name, mimeType: file.type, url: "", note: formatFileSize(file.size) } : undefined}
+                      attached={file ? { name: file.name, mimeType: file.type, url: "", sizeBytes: file.size } : undefined}
                       onFile={setFile}
                       onRemove={() => setFile(undefined)}
                       removeLabel={t("orders.import.removeFile")}

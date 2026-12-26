@@ -1606,6 +1606,8 @@ What it replaces: *"no photo — the courier's slip is not photographed"* in [th
 
 ✅ Built 2026-11-16 (backlog #66), at **Terima**: the slip is uploaded the moment it is picked, under the receiving warehouse (the label photo's way), and Terima sends its document id with the charge (`warehouse_additional_cost_file`); the accept keeps it on the restock beside the charge, only with a charge above 0 — with none it is dropped. The accept page's mark and Terima's *not kept* words for it are gone; Terima waits only for a slip still uploading (*foto nota masih diunggah*). **Tandai Tiba unchanged**: it keeps no charge yet, so its photo is still not uploaded and the dialog's one mark still covers it. Pinned by `TheCouriersSlipTakesAPhoto`, `AcceptingKeepsTheDoorsPhotos`, `AcceptingSaysWhatWasNotKept` (a slip without a charge is not sent).
 
+🔄 2026-12-24 the control is a drop box, `features/restock/PhotoDrop`: [the-cod-form-is-drawn-after-the-mock](#the-cod-form-is-drawn-after-the-mock).
+
 ## the-rest-of-thonis-restock-stays-ours
 
 > Owner, in chat (2026-11-05), on the differences still open: *"1. kita"*, *"3. belum tahu kondisi lapangan, tidak pernah
@@ -3905,6 +3907,11 @@ flowchart TB
   P -->|"empty"| E["the camera and Tambah Foto, the whole box a button"]
   P -->|"picked"| K["the photo, its name, the remove and Ganti, framed"]
 ```
+
+🔄 2026-12-24 — as understood: the slip takes the drop box the other uploads take, its words *Upload nota* over *Unggah foto
+nota dari kurir* ([an-upload-the-owner-names-is-a-drop-box](context_decision.md#an-upload-the-owner-names-is-a-drop-box)). Another
+photo dropped or picked replaces it — no *Ganti*. The control is `features/restock/PhotoDrop`; `PhotoPick` keeps the broken units'
+photo and a problem note's.
 
 ## the-tandai-tiba-cod-choice-is-two-cards
 

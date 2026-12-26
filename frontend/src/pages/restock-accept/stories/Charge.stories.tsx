@@ -135,18 +135,39 @@ export const TheOngkirTheWarehousePaid: Story = {
 
 // A PHOTO OF THE COURIER'S SLIP (owner: *"kurasa masuk akal kalau opsional"*, the-courier-slip-has-an-optional-photo) —
 // under the charge's amount and note, optional. KEPT: picked, it is uploaded at once under this warehouse, and Terima
-// sends it with the charge — no pending mark beside it any more.
+// sends it with the charge — no pending mark beside it any more. In the drop box (an-upload-the-owner-names-is-a-drop-box):
+// its name, its size from the file itself, and the way to open it.
 export const TheCouriersSlipTakesAPhoto: Story = {
   name: "Slip photo",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const dialog = await askCharge(canvasElement);
-    const slip = within(dialog.getByTestId("accept-courier-photo"));
 
     await expect(canvas.queryByTestId("not-implemented-courierPhoto")).toBeNull();
-    await userEvent.upload(slip.getByTestId("accept-courier-photo-input"), PHOTO());
-    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveTextContent("rusak.png"));
-    await waitFor(() => expect(slip.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    // On a phone the box opens the camera, never the files.
+    await expect(dialog.getByTestId("accept-courier-photo-input")).toHaveAttribute("capture", "environment");
+    await userEvent.upload(dialog.getByTestId("accept-courier-photo-input"), PHOTO());
+    await waitFor(() => expect(dialog.getByTestId("accept-courier-photo-shown")).toHaveTextContent("rusak.png"));
+    await waitFor(() => expect(dialog.getByTestId("accept-courier-photo-shown")).toHaveAttribute("data-state", "kept"));
+    await expect(dialog.getByTestId("accept-courier-photo-size")).toHaveTextContent(/KB/);
+    await expect(dialog.getByTestId("accept-courier-photo-open")).toHaveTextContent("Open");
+  },
+};
+
+/** A slip that is no photo is refused on its box, in red, and nothing is uploaded (a-file-is-refused-on-the-field). */
+export const TheSlipIsAPhoto: Story = {
+  name: "Slip, only a photo",
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const dialog = await askCharge(canvasElement);
+
+    await userEvent.upload(
+      dialog.getByTestId("accept-courier-photo-input"),
+      new File(["%PDF"], "nota.pdf", { type: "application/pdf" }),
+      { applyAccept: false },
+    );
+    await waitFor(() => expect(dialog.getByTestId("accept-courier-photo-refused")).toHaveTextContent("Only a photo."));
+    await expect(dialog.queryByTestId("accept-courier-photo-shown")).toBeNull();
   },
 };
 
@@ -245,7 +266,8 @@ export const TibasChargeCanBeChanged: Story = {
 
 // TIBA'S SLIP OPENS IN THE FORM, KEPT (the-courier-slip-has-an-optional-photo,
 // the-courier-charge-is-noted-at-tiba-and-final-at-terima): Ubah shows the photo Tandai Tiba kept with the charge — from its
-// own link, named as saved, not uploading — open to replace or remove, like one picked here.
+// own link, named as saved, not uploading — open to replace or remove, like one picked here. No size: the server does
+// not say it.
 export const TibasSlipOpensKept: Story = {
   name: "Tiba's slip, kept",
   beforeEach: arrivedWithACharge,
@@ -254,12 +276,13 @@ export const TibasSlipOpensKept: Story = {
     await waitFor(() => expect(canvas.getByTestId("accept-courier-owed")).toHaveTextContent("Rp 15.000"), { timeout: 4000 });
 
     const dialog = await openCharge(canvasElement);
-    const slip = within(dialog.getByTestId("accept-courier-photo"));
-    const shown = slip.getByTestId("accept-courier-photo-shown");
+    const shown = dialog.getByTestId("accept-courier-photo-shown");
     await expect(shown).toHaveAttribute("data-state", "kept");
     await expect(shown).toHaveTextContent("Saved photo");
-    await waitFor(() => expect(within(shown).getByRole("img")).toHaveAttribute("src", slipPhotoLink(TIBA_SLIP)));
-    await expect(slip.getByTestId("accept-courier-photo-pick")).toHaveTextContent("Replace Photo");
+    await waitFor(() => expect(shown.querySelector("img")).toHaveAttribute("src", slipPhotoLink(TIBA_SLIP)));
+    await expect(dialog.getByTestId("accept-courier-photo-open")).toHaveAttribute("href", slipPhotoLink(TIBA_SLIP));
+    await expect(dialog.queryByTestId("accept-courier-photo-size")).toBeNull();
+    await expect(dialog.getByTestId("accept-courier-photo-remove")).toBeVisible();
   },
 };
 
@@ -272,7 +295,7 @@ export const TibasSlipCanBeRemoved: Story = {
     await waitFor(() => expect(canvas.getByTestId("accept-courier-owed")).toHaveTextContent("Rp 15.000"), { timeout: 4000 });
 
     const dialog = await openCharge(canvasElement);
-    await userEvent.click(within(dialog.getByTestId("accept-courier-photo")).getByTestId("accept-courier-photo-remove"));
+    await userEvent.click(dialog.getByTestId("accept-courier-photo-remove"));
     await expect(dialog.queryByTestId("accept-courier-photo-shown")).toBeNull();
     await saveCharge();
 

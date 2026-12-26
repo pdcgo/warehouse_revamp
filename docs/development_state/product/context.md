@@ -3,6 +3,15 @@
 Decisions: [context_decision.md](../../business/product/context_decision.md). Bundles and discovery have their own
 reports ([bundle.md](bundle.md), [discover.md](discover.md)).
 
+## 2026-12-26 — a product's picture is cut square before it is uploaded
+
+| | |
+| --- | --- |
+| [a-product-picture-is-cut-square](../../technical/frontend/products_decision.md#a-product-picture-is-cut-square) | **built**, frontend only — `pages/product-edit/components/ProductImagesInput.tsx` opens every picked file first; `SquareCropDialog.tsx` asks about each one that is not 1:1, `squarePhoto.ts` holds the arithmetic and the cut |
+| ⚠ not checked | cutting a cover SAVED before fetches it from the picture store: the real store's CORS answer to a GET from the app's address is untested — without it the screen says to upload the photo again |
+| tests | stories *…/My Product/Form/Crop* (10), *…/Form/Gallery*; no e2e of its own. The e2e that upload a product picture send square ones, which go straight in |
+| testids | new `product-crop` and its `-photo`, `-frame`, `-corner-nw` … `-se`, `-position`, `-skip`, `-take`; `crop-product-image`, `product-image-recropping`; the gallery is no longer remounted at an upload |
+
 ## 2026-11-21 — the Kategori page's product count is real (backlog #115, Statistics P5)
 
 | | |

@@ -207,6 +207,12 @@ stateDiagram-v2
 has the warehouse type the real cost at handover — 0 allowed, an empty field refused. The field is optional now; the mark
 on it says so (`handoverCost`, `conflict: true`).
 
+🔄 2026-12-24 — as understood: Serahkan was the one act of the parcel still in the old frame. It says what it does to the
+status, *Status berubah [Diambil] → [Diserahkan]*, under the alert
+([an-act-names-its-record-and-its-status-move](context_decision.md#an-act-names-its-record-and-its-status-move)), and on a phone
+it is a drawer ([a-phones-dialog-is-a-drawer](context_decision.md#a-phones-dialog-is-a-drawer)). Pinned by *Handover*:
+`The dialog`, `Phone · in a drawer`.
+
 ## the-parcels-phone-card
 
 > Owner, 2026-12-19 — as understood, over two passes: no products and no recipient; an identity like the restock's, using

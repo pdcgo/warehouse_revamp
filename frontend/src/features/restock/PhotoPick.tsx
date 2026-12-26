@@ -1,27 +1,21 @@
-import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Box, Button, FileUpload, Flex, HStack, Icon, IconButton, Image, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Camera, X } from "lucide-react";
 
-import { useReceiptUpload } from "../../components/orders/ReceiptUpload";
 import type { DoorPhoto } from "./doorPhoto";
+import { useDoorPhoto } from "./useDoorPhoto";
 
-// ONE PHOTO TAKEN AT THE DOOR — the broken units' (a-broken-product-carries-a-photo) and the courier's slip
-// (the-courier-slip-has-an-optional-photo). One per thing, replaced rather than added to, as the restock's Foto resi is.
+// ONE PHOTO TAKEN AT THE DOOR — the broken units' (a-broken-product-carries-a-photo); the courier's slip is the drop box
+// beside it (PhotoDrop). One per thing, replaced rather than added to, as the restock's Foto resi is.
 // Optional wherever it sits: it never holds an act up — only an upload still running does, for the seconds it runs.
 //
 // On a phone the picker opens the CAMERA (`capture`): the person is standing over the box, and a gallery is one more step
 // between them and the picture.
 //
-// KEPT, the way the restock's label photo is (`uploadTo` — the warehouse's team): the moment a photo is picked it goes up
-// through document_service's two-phase upload, an order receipt as the label photo's ReceiptUpload stores it
-// (useReceiptUpload: the same 15 MB ceiling, the same refusal), and the act — Terima, or Tandai Tiba for the slip
-// (the-courier-charge-is-noted-at-tiba-and-final-at-terima) — sends its document id. A failed upload is said in a toast
-// and the photo goes back to what it was. WITHOUT `uploadTo` the file is only shown, never uploaded: an upload nothing
-// points at is a file nobody can find again.
+// KEPT, the way the restock's label photo is — see useDoorPhoto.
 //
-// `box` — A BOX ACROSS THE FORM, the whole box the button (the courier's slip, the-cod-form-is-drawn-after-the-mock): the
+// `box` — A BOX ACROSS THE FORM, the whole box the button (the-cod-form-is-drawn-after-the-mock): the
 // camera and *Tambah Foto* in it while empty; the photo, its name, ✕ and Ganti in it once picked. Without it, the small
 // button beside the photo it always was (the broken units).
 //
@@ -52,46 +46,7 @@ export function PhotoPick({
   testId: string;
 }) {
   const { t } = useTranslation();
-  const file = value?.file ?? null;
-  // A local preview of the picked file, released when it is replaced or the control goes.
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
-  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
-  // What is shown: the picked file, or — for a photo the restock already keeps — its signed link ("" until read).
-  const shown = url || (value?.link ?? "");
-
-  // What was there before the pick — put back if its upload fails — and the file being sent.
-  const before = useRef<DoorPhoto | null>(null);
-  const sending = useRef<File | null>(null);
-
-  const { upload, busy, pickerKey } = useReceiptUpload({
-    teamId: uploadTo ?? 0n,
-    failedTitle: t("restock.photo.uploadFailed"),
-    // The upload has started (past the size check): show the photo at once, still uploading.
-    onFile: (started) => {
-      if (started) {
-        sending.current = started;
-        onChange({ file: started, documentId: "" });
-        return;
-      }
-      // It failed — said in the hook's toast — so the photo goes back to what it was.
-      onChange(before.current);
-    },
-    onChange: (receipt) => {
-      if (sending.current) onChange({ file: sending.current, documentId: receipt.documentId });
-    },
-  });
-
-  function pick(picked: File) {
-    if (uploadTo === undefined) {
-      onChange({ file: picked, documentId: "" });
-      return;
-    }
-
-    before.current = value;
-    void upload(picked);
-  }
-
-  const state = !value ? "" : uploadTo === undefined ? "shown" : value.documentId ? "kept" : "uploading";
+  const { file, shown, busy, pickerKey, pick, state } = useDoorPhoto({ value, onChange, uploadTo });
 
   // The empty box IS the picker's button.
   const wholeBox = box && !value;

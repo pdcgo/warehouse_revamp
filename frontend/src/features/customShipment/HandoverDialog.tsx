@@ -8,10 +8,12 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { useTeamsByIds } from "../teams/queries";
+import { CustomShipmentStatusBadge } from "./CustomShipmentBadges";
 import { CustomShipmentIdentityCard } from "./CustomShipmentIdentityCard";
 import { NotImplemented } from "../pending/NotImplemented";
 import type { CustomShipment } from "./customShipments";
 import { HANDOVER_PENDING } from "./handoverPending";
+import { ParcelStatusChange } from "./ParcelStatusChange";
 import { useHandOverCustomShipment } from "./queries";
 
 // SERAHKAN KE KURIR — the warehouse's last step, picked → handed over (the parcel is done).
@@ -56,6 +58,8 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
     <ConfirmDialog
       open
       onOpenChange={(open) => !open && onClose()}
+      // On a phone a drawer from the bottom, as every other act's (a-phones-dialog-is-a-drawer).
+      sheetOnPhone
       destructive={false}
       title={t("customShipment.handover.title", { id: shipment.id.toString() })}
       confirmLabel={t("customShipment.handover.confirm")}
@@ -81,6 +85,11 @@ export function HandoverDialog({ shipment, onClose }: { shipment: CustomShipment
             </Alert.Description>
           </Alert.Content>
         </Alert.Root>
+        <ParcelStatusChange
+          from={<CustomShipmentStatusBadge status={shipment.status} />}
+          to={<CustomShipmentStatusBadge status="HANDED_OVER" />}
+          testId="custom-shipment-handover-status"
+        />
         {warehousePays && (
           <Field.Root>
             <Field.Label>

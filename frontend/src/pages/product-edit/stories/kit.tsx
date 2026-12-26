@@ -71,6 +71,23 @@ export async function picture(name: string, colour: string): Promise<File> {
   return new File([blob], name, { type: "image/png" });
 }
 
+/**
+ * A picture that is NOT square, 300 × 200 — its left third red, its middle green, its right third blue, so what a crop
+ * kept can be read from the picture it made.
+ */
+export async function oblong(name: string): Promise<File> {
+  const board = document.createElement("canvas");
+  board.width = 300;
+  board.height = 200;
+  const pen = board.getContext("2d")!;
+  ["#dc2626", "#16a34a", "#2563eb"].forEach((colour, i) => {
+    pen.fillStyle = colour;
+    pen.fillRect(i * 100, 0, 100, 200);
+  });
+  const blob = await new Promise<Blob>((resolve) => board.toBlob((b) => resolve(b!), "image/png"));
+  return new File([blob], name, { type: "image/png" });
+}
+
 export async function attach(canvasElement: HTMLElement, files: File[]) {
   const input = canvasElement.querySelector<HTMLInputElement>('[data-testid="product-images-input"] input[type="file"]');
   await expect(input).not.toBeNull();

@@ -83,7 +83,7 @@ export const SetArrivedNotesTheChargeWithNoNote: Story = {
 
     // Ticked, the amount is required — the dialog waits for it; the note and the slip's photo are optional.
     await userEvent.click(screen.getByTestId("sign-courier-asked-yes"));
-    await waitFor(() => expect(screen.getByTestId("sign-courier-photo-pick")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByTestId("sign-courier-photo")).toBeVisible(), { timeout: 5000 });
     await expect(confirm).toBeDisabled();
 
     await userEvent.type(screen.getByTestId("sign-courier-charge"), "15000", { delay: 20 });
@@ -283,15 +283,15 @@ export const TheCodChoiceIsTwoCards: Story = {
     // THE FORM AFTER THE MOCK — one field a row, each as wide as the form.
     const charge = dialog.getByTestId("sign-courier-charge");
     const note = dialog.getByTestId("sign-courier-note");
-    const slip = dialog.getByTestId("sign-courier-photo-pick");
+    const slip = dialog.getByTestId("sign-courier-photo");
     // The figure is NOT at the right (owner: *"jumlah di form tidak rata kanan"*).
     await expect(["start", "left"]).toContain(getComputedStyle(charge).textAlign);
     await expect(charge.getBoundingClientRect().bottom).toBeLessThanOrEqual(note.getBoundingClientRect().top);
     await expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(slip.getBoundingClientRect().top);
     const formWidth = dialog.getByTestId("sign-courier-asked").getBoundingClientRect().width;
     for (const el of [charge, note, slip]) await expect(Math.round(el.getBoundingClientRect().width)).toBe(Math.round(formWidth));
-    // The slip, a box across the form — the camera and its words in it.
-    await expect(slip).toHaveTextContent(/^Add Photo$/);
+    // The slip, a drop box across the form (an-upload-the-owner-names-is-a-drop-box).
+    await expect(slip).toHaveTextContent(/^Upload slipUpload the photo of the courier's slip$/);
     await expect(slip.querySelector("svg")).not.toBeNull();
   },
 };

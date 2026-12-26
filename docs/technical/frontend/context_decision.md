@@ -4969,7 +4969,7 @@ flowchart LR
 | a confirm | `ConfirmDialog sheetOnPhone` — already Tandai Tiba's and Koreksi Jumlah Terima's |
 | a form | Chakra's `Drawer` with `placement="bottom"`, the same body as the desktop's dialog — one body, two frames, never two forms |
 | a field's focus | not given on opening: the phone's keyboard would cover the sheet |
-| applied | the confirm of Terima on the three accept pages · 2026-12-23: the selling team's custom shipment acts (Ubah Ongkir, Batalkan) and a reshipping's · 2026-12-24: the courier's charge and a line's problem note on the accept pages (`InfoFormDialog`), Terima Retur's scan dialog, Paksa Retur's confirm, Koreksi Harga's confirm · not yet: Serahkan, and Ubah Resi Pesanan, which the owner leaves a dialog for now |
+| applied | the confirm of Terima on the three accept pages · 2026-12-23: the selling team's custom shipment acts (Ubah Ongkir, Batalkan) and a reshipping's · 2026-12-24: the courier's charge and a line's problem note on the accept pages (`InfoFormDialog`), Terima Retur's scan dialog, Paksa Retur's confirm, Koreksi Harga's confirm, the parcel's Serahkan, a product picture's crop · not yet: Ubah Resi Pesanan, which the owner leaves a dialog for now |
 | pinned by | *…/Custom Shipments/Accept*: `Mobile`; *…/Custom Shipments/Detail/GoodsMissing*: `Mobile · the dialog` |
 | with | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) — the shell's own panels; this is the same answer for a page's dialogs |
 
@@ -5372,7 +5372,7 @@ flowchart LR
 | the move | *Status berubah*, the badge now → the badge it will have ([a-status-move-says-from-what-to-what](restock_decision.md#a-status-move-says-from-what-to-what)); an act that moves no status (Ubah Biaya) has the card alone |
 | a phone | the same card and fields in a drawer ([a-phones-dialog-is-a-drawer](#a-phones-dialog-is-a-drawer)) |
 | from now on | every act dialog on one record; one built before takes it when its screen is next worked on |
-| applied | the restock's acts (2026-12-21), the selling team's transfer acts · 2026-12-23: the custom shipments' acts and a reshipping's |
+| applied | the restock's acts (2026-12-21), the selling team's transfer acts · 2026-12-23: the custom shipments' acts and a reshipping's · 2026-12-24: the parcel's Serahkan |
 | how | `components/chrome/IdentityCard` is the frame, each domain's card fills it: `RestockIdentityCard`, `TransferIdentityCard`, `CustomShipmentIdentityCard`, `InboundIdentityCard`, `OrderIdentityCard`, `ProductIdentityCard` |
 | pinned by | *Features/WarehouseTransfer/SellingTransferActions*: `An act names its transfer`, `On a phone a drawer` |
 
@@ -5452,13 +5452,14 @@ stateDiagram-v2
 | Ubah Resi Pesanan | the same field, in its dialog |
 | Kirim, a transfer | the resi's photo |
 | Bayar, a debt | `FilesDropField` — several transfer slips in one box, a line each, *Tambah bukti lain* at its foot |
-| Impor File Penyelesaian · Impor Pesanan | the statement — not sent until the button is pressed, so its size stands where the link would |
+| Impor File Penyelesaian · Impor Pesanan | the statement — not sent until the button is pressed, so its size stands alone, with no link |
+| 🔄 Terima's ongkir · Tandai Tiba's COD (2026-12-24) | the courier's slip — one photo, and on a phone the box opens the camera |
 
 ```
  several files                              a file not sent yet
 ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐      ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
   [img]  transfer-bca.jpg       ✕           [▦]  Income.xlsx            ✕
-         Buka di tab baru ↗                      1,2 MB
+         1,2 MB · Buka ↗                         1,2 MB
  ─────────────────────────────────        └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
          ☁ Tambah bukti lain
 └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
@@ -5468,7 +5469,9 @@ stateDiagram-v2
 | --- | --- |
 | never | a box per file, or a card under the box |
 | refused | on the field ([a-file-is-refused-on-the-field](#a-file-is-refused-on-the-field)) |
-| 📝 not yet, waiting to be named | Terima's broken photos and its ongkir slip · Tandai Tiba's COD slip · a person's picture · a team's picture · the extension's label file |
+| 🔄 under the name (2026-12-24) | the size, then *Buka ↗* — the icon says the new tab, so the words do not. The size is the picked file's own, nothing is loaded for it; a file kept before shows *Buka* alone, the server does not say its size |
+| while it uploads | no × — the upload would land after it and put the file back |
+| 📝 not yet, waiting to be named | Terima's broken photos · a person's picture · a team's picture · the extension's label file |
 | pinned by | *Components/Inputs/FileDropField*; each form's own stories |
 
 ## the-tag-filter-stays-on-one-line
