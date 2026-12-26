@@ -28,6 +28,7 @@ import { RoleSelect } from "../../components/pickers/RoleSelect";
 import { canManageMember, defaultGrant, grantableRoles, isGlobalAdmin, roleLabel } from "../../lib/roles";
 import { useDebounced } from "../../lib/useDebounced";
 import { useAddTeamMember, useCreateUser, useMemberSearch } from "./queries";
+import { isUsername } from "./username";
 
 const NEW_USER = { username: "", password: "", name: "", email: "", phone: "" };
 
@@ -125,7 +126,7 @@ export function AddMemberDialog({
 
   function startCreate() {
     // What was typed is most often the username they were meant to have.
-    setDraft({ ...NEW_USER, username: /^[a-z0-9]+$/.test(term) ? term : "" });
+    setDraft({ ...NEW_USER, username: isUsername(term) ? term : "" });
     setRole(defaultGrant(targetTeamType, roles));
     setCreating(true);
     setError("");
@@ -161,8 +162,9 @@ export function AddMemberDialog({
     }
 
     if (step === "create") {
-      // Username is lowercase alphanumeric only (#87) — the backend enforces the same rule.
-      if (!/^[a-z0-9]+$/.test(draft.username)) {
+      // Username is lowercase letters, digits and _ (a-username-may-hold-an-underscore) — the backend enforces the
+      // same rule.
+      if (!isUsername(draft.username)) {
         setError(t("users.create.usernameError"));
         return;
       }

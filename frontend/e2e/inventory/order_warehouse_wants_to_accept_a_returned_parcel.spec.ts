@@ -59,7 +59,8 @@ test("Return: the warehouse accepts a returned parcel and the courier's charge l
   await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId(`return-list-order-${orderId}`).click();
   // The row opens the return's own page (a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
-  // — the warehouse order page drawn as the return's — which carries Terima Retur.
+  // — since #552 a page of its own, pages/return-detail (a-return-page-folds-what-the-door-does-not-read), which keeps the
+  // warehouse order page's test ids — and it carries Terima Retur.
   await expect(page).toHaveURL(new RegExp(`/inventories/returns/${orderId}$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 
@@ -69,27 +70,51 @@ test("Return: the warehouse accepts a returned parcel and the courier's charge l
   await page.getByTestId("warehouse-order-accept-return").click();
   await expect(page).toHaveURL(new RegExp(`/inventories/returns/${orderId}/accept$`));
 
-  const lines = page.locator('[data-testid^="return-accept-line-"]');
+  // terima-retur-is-terimas-own-body: the accept page is the shared accept body (ReceiveBoxView, source="return"), a line per
+  // PRODUCT — accept-line-<pid>, its *Ordered [N pcs]* mark accept-ordered-<pid>-pcs. The parcel opens whole, so every unit
+  // is typed short in the line's Missing box, which leaves the line nothing to place.
+  const lines = page.locator('[data-testid^="accept-line-"]');
   await expect(lines.first()).toBeVisible();
-  for (const testId of await lines.evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""))) {
-    const itemId = testId.replace("return-accept-line-", "");
-    const ordered = (await page.getByTestId(`return-accept-ordered-${itemId}`).innerText()).replace(/\D/g, "");
-    await page.getByTestId(`return-accept-missing-${itemId}`).fill(ordered);
-    await expect(page.getByTestId(`return-accept-nothing-to-place-${itemId}`)).toBeVisible();
+  const lineIds = (await lines.evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""))).filter((id) =>
+    /^accept-line-\d+$/.test(id),
+  );
+  expect(lineIds.length, "the accept's lines").toBeGreaterThan(0);
+  for (const testId of lineIds) {
+    const pid = testId.replace("accept-line-", "");
+    const ordered = (await page.getByTestId(`accept-ordered-${pid}-pcs`).innerText()).replace(/\D/g, "");
+    await page.getByTestId(`accept-missing-input-${pid}`).fill(ordered);
+    await expect(page.getByTestId(`accept-nothing-to-place-${pid}`)).toBeVisible();
   }
 
-  await page.getByTestId("return-accept-charge").fill("12000");
+  // the-accept-cod-is-its-info-and-a-button (terima-retur-is-terimas-own-body: the courier's charge in the shared form,
+  // added only if one was asked): Add opens the COD dialog — portalled, read from the page — and the amount alone saves.
+  await page.getByTestId("accept-courier-add").click();
+  const charge = page.getByTestId("accept-courier-dialog");
+  await expect(charge).toBeVisible();
+  await page.getByTestId("accept-courier-charge").fill("12000");
   // With the charge typed and NO note there is no error and Accept is enabled (the-couriers-charge-note-is-optional —
   // the note error and its *note missing* message are gone). A note given is still kept (return.md #11), so the test
   // goes on with one.
-  await expect(page.getByTestId("return-accept-charge-note")).toHaveValue("");
-  await expect(page.getByTestId("return-accept-charge-note-error")).toHaveCount(0);
-  await expect(page.getByTestId("return-accept-progress")).toHaveCount(0);
-  await expect(page.getByTestId("return-accept-ready")).toBeVisible();
-  await expect(page.getByTestId("return-accept-submit")).toBeEnabled();
+  await expect(page.getByTestId("accept-courier-note")).toHaveValue("");
+  await expect(page.getByTestId("accept-courier-note-error")).toHaveCount(0);
+  await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+  await page.getByTestId("accept-courier-save").click();
+  await expect(charge).toHaveCount(0);
+  await expect(page.getByTestId("accept-courier-owed")).toHaveText(/^Rp\s?12\.000$/);
+  await expect(page.getByTestId("accept-courier-paid-note")).toHaveCount(0);
+  // The shared ready line: nothing waited for (it was the page's own progress / ready boxes).
+  await expect(page.getByTestId("accept-ready-line-missing")).toHaveCount(0);
+  await expect(page.getByTestId("accept-ready-line-ready")).toBeVisible();
+  await expect(page.getByTestId("accept-submit")).toBeEnabled();
 
-  await page.getByTestId("return-accept-charge-note").fill("ongkir retur");
-  await page.getByTestId("return-accept-submit").click();
+  // The note goes in through the same dialog, opened again by Change.
+  await page.getByTestId("accept-courier-edit").click();
+  await expect(charge).toBeVisible();
+  await page.getByTestId("accept-courier-note").fill("ongkir retur");
+  await page.getByTestId("accept-courier-save").click();
+  await expect(charge).toHaveCount(0);
+  await expect(page.getByTestId("accept-courier-paid-note")).toHaveText("ongkir retur");
+  await page.getByTestId("accept-submit").click();
   await page.getByTestId("confirm-action").click();
 
   // Accepted, the page goes back to where it was opened — the return's own page, whose one return step is gone.

@@ -108,9 +108,11 @@ type auditDailyIDs struct {
 	// AppVersions is how many versions the uploaded app holds.
 	AppVersions int `json:"app_versions"`
 	// ReturnOrder is the order claimed back (returnOrder) — the return-accept screen's address; ReturnItems its lines'
-	// ids, first line first (the typed line's test ids).
-	ReturnOrder uint64   `json:"return_order"`
-	ReturnItems []uint64 `json:"return_items"`
+	// ids, first line first; ReturnProducts each line's product, in the same order — Terima Retur's body keys a
+	// line's test ids by its product (#554, terima-retur-is-terimas-own-body), so the typed line's ids are these.
+	ReturnOrder    uint64   `json:"return_order"`
+	ReturnItems    []uint64 `json:"return_items"`
+	ReturnProducts []uint64 `json:"return_products"`
 }
 
 // placed is how many orders the daily ground placed — the list's and the return's: each opens a settlement account
@@ -327,6 +329,7 @@ func (s *auditSeeder) returnOrder(ctx context.Context, c auditDailyClients, ids 
 
 	for _, item := range order.GetItems() {
 		d.ReturnItems = append(d.ReturnItems, item.GetId())
+		d.ReturnProducts = append(d.ReturnProducts, item.GetProductId())
 	}
 
 	if len(d.ReturnItems) != auditReturnLines {

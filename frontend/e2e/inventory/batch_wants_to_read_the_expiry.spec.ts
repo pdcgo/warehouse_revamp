@@ -190,8 +190,12 @@ test("The warehouse's Batch list, Kedaluwarsa ≤ 30 hari: Susu's batch with its
   await page.goto("/inventories/batches");
   const sabun = page.getByTestId(`batches-row-${state.sabunBatch}`);
   await expect(sabun).toBeVisible();
-  // No expiry draws nothing under Tiba — no mark, no dash.
-  await expect(sabun.getByTestId(`batches-expiry-${state.sabunBatch}-mark`)).toHaveCount(0);
+  // No expiry says so under Tiba — the-batch-expiry-is-an-icon-under-tiba 🔄 2026-12-24: always a badge, *Tanpa
+  // kedaluwarsa* in grey (band "none") with no day — never an empty line.
+  const none = sabun.getByTestId(`batches-expiry-${state.sabunBatch}-mark`);
+  await expect(none).toHaveAttribute("data-band", "none");
+  await expect(none).toHaveText("Tanpa kedaluwarsa");
+  await expect(sabun.getByTestId(`batches-expiry-${state.sabunBatch}`)).toHaveCount(0);
   // Sabun sits on the rack too — the Rak column names it on every row, not only under the filter.
   await expect(sabun.getByTestId(`batches-racks-${state.sabunBatch}`)).toHaveText(RACK_CODE);
 });

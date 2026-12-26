@@ -401,7 +401,11 @@ test.describe(`selling:owner wants to see its batches (${C24})`, () => {
       await expect.soft(page.getByTestId("selling-batches-stat-count")).toHaveText("2");
       await expect.soft(table.getByRole("columnheader", { name: "Warehouse", exact: true })).toBeVisible();
       for (const s of SIDES) {
-        await expect.soft(page.getByTestId(`selling-batches-warehouse-${team24.batch[s]}`)).toHaveText(STOCK[s].name);
+        // a-lists-team-is-its-name-over-its-code (2026-12-24; the-selling-team-has-a-batch-list 🔄): the warehouse's name
+        // over its code in a badge.
+        const where = page.getByTestId(`selling-batches-warehouse-${team24.batch[s]}`);
+        await expect.soft(where.locator("span").first()).toHaveText(STOCK[s].name);
+        await expect.soft(page.getByTestId(`selling-batches-warehouse-${team24.batch[s]}-code`)).toHaveText(STOCK[s].code);
       }
     });
 
@@ -423,7 +427,8 @@ test.describe(`selling:owner wants to see its batches (${C24})`, () => {
       for (const s of SIDES) {
         const source = row(s).getByTestId(`selling-batches-source-${team24.batch[s]}`);
         await expect.soft(source).toHaveText(`Restock #${team24.restock[s]}`);
-        await expect.soft(source).toHaveAttribute("data-kind", "restock");
+        // a-batchs-source-is-its-own-column: Asal is the record's name over its kind's badge — the kind on the badge.
+        await expect.soft(row(s).getByTestId(`selling-batches-source-${team24.batch[s]}-kind`)).toHaveAttribute("data-kind", "restock");
       }
     });
 

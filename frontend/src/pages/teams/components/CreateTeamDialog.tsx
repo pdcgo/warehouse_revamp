@@ -22,6 +22,7 @@ import { UserSelect } from "../../../components/pickers/UserSelect";
 import { useCreateTeam } from "../../../features/teams/queries";
 import { useTeam } from "../../../features/team/TeamContext";
 import { useCreateUser } from "../../../features/users/queries";
+import { isUsername } from "../../../features/users/username";
 
 const NEW_OWNER = { username: "", password: "", name: "", phone: "" };
 
@@ -77,9 +78,9 @@ export function CreateTeamDialog({
       return ownerId;
     }
 
-    // Username is lowercase alphanumeric only (#87), and a name is required
+    // Username is lowercase letters, digits and _ (a-username-may-hold-an-underscore), and a name is required
     // (only-name-and-username-are-required) — the same rules as Add Member's Create.
-    if (!/^[a-z0-9]+$/.test(newOwner.username)) {
+    if (!isUsername(newOwner.username)) {
       setError(t("users.create.usernameError"));
       return undefined;
     }

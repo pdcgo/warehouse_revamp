@@ -181,6 +181,46 @@ export const ANameIsRequired: Story = {
   },
 };
 
+// a-username-may-hold-an-underscore — `_` is a username's character too: what was typed fills the username, and the
+// account is made.
+export const AnUnderscoreUsernameIsCreated: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await search(canvasElement, "hendra_s");
+    await userEvent.click(await within(dialog).findByTestId("add-member-create", {}, { timeout: 4000 }));
+
+    await expect(within(dialog).getByTestId("add-member-new-username")).toHaveValue("hendra_s");
+    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "hendra123", { delay: 20 });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "Hendra", { delay: 20 });
+
+    await userEvent.click(within(dialog).getByTestId("submit-add-member"));
+    await toastSays("hendra_s created");
+  },
+};
+
+// …while a capital, a dot, a dash or a space stays refused before anything is sent, and the popup stays on Create.
+export const ACapitalDotDashOrSpaceIsRefused: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await search(canvasElement, "hendra");
+    await userEvent.click(await within(dialog).findByTestId("add-member-create", {}, { timeout: 4000 }));
+
+    await userEvent.type(within(dialog).getByTestId("add-member-new-password"), "hendra123", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("add-member-new-name"), "Hendra", { delay: null });
+
+    const field = within(dialog).getByTestId("add-member-new-username");
+    for (const bad of ["Hendra", "hendra.s", "hendra-s", "hendra s"]) {
+      await userEvent.clear(field);
+      await userEvent.click(field);
+      await userEvent.paste(bad);
+      await userEvent.click(within(dialog).getByTestId("submit-add-member"));
+
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("add-member-error")).toHaveTextContent("Username may only contain lowercase letters, numbers and _."),
+      );
+      await expect(within(dialog).getByTestId("add-member-new-username")).toHaveValue(bad);
+    }
+  },
+};
+
 // a-phone-or-email-belongs-to-one-account — a phone already on Dewi's account, written another way, is refused, and
 // the popup offers to add HER instead: back to the search with the number typed in.
 export const APhoneAlreadyTakenOffersThatPerson: Story = {

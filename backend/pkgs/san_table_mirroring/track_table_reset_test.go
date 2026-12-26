@@ -35,7 +35,7 @@ func TestAResetSendsEveryRowNewAndTheGuardDoesNotTrip(t *testing.T) {
 		t.Fatalf("users_track rows after the reset = %d, want 0", n)
 	}
 
-	if n := scalar[int64](t, db, `SELECT count(*) FROM `+schema+`_track.tracked_tables WHERE table_name = 'users'`); n != 1 {
+	if n := scalar[int64](t, db, `SELECT count(*) FROM `+schema+`_track.tracked_tables WHERE name = 'users'`); n != 1 {
 		t.Fatalf("tracked_tables rows for users after the reset = %d, want the row kept", n)
 	}
 

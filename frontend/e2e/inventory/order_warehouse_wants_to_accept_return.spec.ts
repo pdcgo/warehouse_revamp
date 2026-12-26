@@ -4,6 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 import { readyAt } from "../shared/restock_helpers";
+import { pickRack } from "../shared/pickers";
 
 // ── accept return — the checks behind docs/acceptances/inventory/order.md (## return) ─────────────────────────────────────
 //
@@ -106,6 +107,8 @@ const ground = {
   // slot → order id; order id → its one item's id
   orders: {} as Record<string, string>,
   items: {} as Record<string, string>,
+  // order id → its one item's product — Terima Retur's line is keyed by the PRODUCT (terima-retur-is-terimas-own-body)
+  lineProducts: {} as Record<string, string>,
   // user key → user id
   users: {} as Record<string, string>,
 };
@@ -182,33 +185,59 @@ async function orderOf(page: Page, orderId: string, teamId: string): Promise<Ord
 type Count = { missing?: number; broken?: number; rack: string; charge?: number; chargeNote?: string };
 
 // THE CREW OPENS THE ACCEPT — the order's page, Accept Return — and the accept page is on the order's line.
+// terima-retur-is-terimas-own-body: the accept page is the shared accept body (ReceiveBoxView, source="return"), its line
+// keyed by the PRODUCT — accept-line-<pid> (the page's own line, by the order's item, is gone).
 async function openAccept(page: Page, orderId: string) {
   await page.goto(`/warehouse-orders/${orderId}/detail`);
   const accept = page.getByTestId("warehouse-order-accept-return");
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
   await expect(page).toHaveURL(new RegExp(`/inventories/returns/${orderId}/accept$`));
-  await expect(page.getByTestId(`return-accept-line-${ground.items[orderId]!}`)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId(`accept-line-${ground.lineProducts[orderId]!}`)).toBeVisible({ timeout: 15_000 });
+}
+
+// THE LINE'S ONE NOTE (terima-retur-is-terimas-own-body: one optional note a line, for its broken and its missing units
+// together) — info on the line with one button (the-problem-notes-are-info-that-opens-a-dialog): Add opens the block's
+// dialog (portalled, so read from the page), the note is typed there, and Save writes it to the line, which then says it.
+// It was one field on the line, in the page's own components (gone).
+async function writeLineNote(page: Page, productId: string, note: string) {
+  const block = `accept-problem-block-${productId}`;
+  await page.getByTestId(`${block}-edit`).click();
+  const dialog = page.getByTestId(`${block}-dialog`);
+  await expect(dialog).toBeVisible();
+  await page.getByTestId(`accept-problem-note-${productId}`).fill(note);
+  await page.getByTestId(`${block}-save`).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`${block}-note`)).toHaveText(note);
 }
 
 // …counts the parcel, puts the sound units on `rack`, Accept Return, confirmed. Returns the OrderReturnAccept answer.
+// terima-retur-is-terimas-own-body: the parcel opens WHOLE, so a whole one asks only for its rack; what is short or broken
+// is typed in the shared line's Missing / Broken boxes (Missing first: it sets Received to the rest,
+// received-and-missing-set-each-other; Broken is among those received), and the courier's charge goes in the shared COD
+// dialog (the-accept-cod-is-its-info-and-a-button) — in place of the page's own fields, rack row, ready box and Accept,
+// gone with its components.
 async function countAndAccept(page: Page, orderId: string, c: Count): Promise<Response> {
-  const itemId = ground.items[orderId]!;
-  if (c.missing) await page.getByTestId(`return-accept-missing-${itemId}`).fill(String(c.missing));
-  if (c.broken) await page.getByTestId(`return-accept-broken-${itemId}`).fill(String(c.broken));
-  if (c.missing || c.broken) await page.getByTestId(`return-accept-note-${itemId}`).fill(DOOR_NOTE);
+  const pid = ground.lineProducts[orderId]!;
+  if (c.missing) await page.getByTestId(`accept-missing-input-${pid}`).fill(String(c.missing));
+  if (c.broken) await page.getByTestId(`accept-broken-${pid}`).fill(String(c.broken));
+  if (c.missing || c.broken) await writeLineNote(page, pid, DOOR_NOTE);
 
-  const rackRow = page.getByTestId(`return-accept-rack-${itemId}-0`);
-  await rackRow.getByTestId("rack-select").click();
-  await rackRow.getByTestId(`rack-select-option-${c.rack}`).click();
+  // The first rack row follows the good units — only the rack is asked (a checked pick: pickRack).
+  await pickRack(page.getByTestId(`accept-placement-${pid}-0`), c.rack);
 
   if (c.charge) {
-    await page.getByTestId("return-accept-charge").fill(String(c.charge));
-    await page.getByTestId("return-accept-charge-note").fill(c.chargeNote ?? "");
+    await page.getByTestId("accept-courier-add").click();
+    const dialog = page.getByTestId("accept-courier-dialog");
+    await expect(dialog).toBeVisible();
+    await page.getByTestId("accept-courier-charge").fill(String(c.charge));
+    await page.getByTestId("accept-courier-note").fill(c.chargeNote ?? "");
+    await page.getByTestId("accept-courier-save").click();
+    await expect(dialog).toHaveCount(0);
   }
-  await expect(page.getByTestId("return-accept-ready")).toBeVisible();
+  await expect(page.getByTestId("accept-ready-line-ready")).toBeVisible();
 
-  await page.getByTestId("return-accept-submit").click();
+  await page.getByTestId("accept-submit").click();
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderReturnAccept`)),
     page.getByTestId("confirm-action").click(),
@@ -387,6 +416,7 @@ async function seed(browser: Browser) {
     const id = String(placed.order.id);
     ground.orders[slot] = id;
     ground.items[id] = String(placed.order.items[0].id);
+    ground.lineProducts[id] = String(ground.products[code]);
     for (const s of ["PROCESSED", "PACKED", "SHIPPING"]) await move(page, warehouse, id, s);
     await move(page, seller, id, "RETURN");
   };
@@ -510,20 +540,23 @@ test(`warehouse:owner accept return (status: return · Product 1 own product · 
   );
 
   const orderId = ground.orders.g3!;
-  const itemId = ground.items[orderId]!;
+  const pid = ground.lineProducts[orderId]!;
   await signIn(page, userOf("whown"), PASSWORD);
   await useTeam(page, ground.ret);
   await openAccept(page, orderId);
-  await page.getByTestId(`return-accept-broken-${itemId}`).fill("1");
-  await expect(page.getByTestId(`return-accept-thrown-${itemId}`)).toHaveText("1");
+  await page.getByTestId(`accept-broken-${pid}`).fill("1");
+  // terima-retur-is-terimas-own-body: the broken units are the shared line's Broken figure — on a return thrown away
+  // (a-broken-returned-unit-is-thrown-away-at-the-door); it was the page's own thrown-away count.
+  await expect(page.getByTestId(`accept-broken-count-${pid}`)).toHaveText("1");
 
   // The page offers a rack for the broken unit — field-agnostic: any rack control named for the broken units. The day one
-  // is offered, this turns red — ask the owner.
+  // is offered, this turns red — ask the owner. terima-retur-is-terimas-own-body: the controls are the shared body's
+  // (`accept-…-<pid>`), so the names looked for are its own, as restock's brokens-on-rack test looks for them.
   await test.step("then: brokens on rack", async () => {
     await expect(
       page
         .locator(
-          `[data-testid^="return-accept-broken-rack-${itemId}"], [data-testid^="return-accept-broken-to-rack-${itemId}"], [data-testid^="return-accept-broken-place-${itemId}"]`,
+          `[data-testid^="accept-broken-rack-${pid}"], [data-testid^="accept-broken-to-rack-${pid}"], [data-testid^="accept-broken-place-${pid}"], [data-testid^="accept-placement-broken-${pid}"]`,
         )
         .first(),
     ).toBeVisible({ timeout: 5_000 });

@@ -311,7 +311,9 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   await expect(page.getByTestId("pick-queue-bulk-count")).toHaveText("1 selected");
   await expect(card.getByTestId("pick-queue-bulk-of")).toHaveText("of 2 orders");
   await expect(card.getByTestId("pick-queue-bulk-hint")).toHaveCount(0);
-  await expect(card.getByTestId("pick-queue-bulk-clear")).toHaveText("Clear Selection");
+  // a-lists-ticked-rows-act-from-the-bulk-card (2026-12-24): on a desktop the card has no Clear Selection — ticks are let
+  // go by their boxes; the phone's foot bar keeps it.
+  await expect(card.getByTestId("pick-queue-bulk-clear")).toHaveCount(0);
   await expect(card.getByTestId("pick-queue-bulk-pick-list")).toHaveText("Pick Orders");
   await expect(card.getByTestId("pick-queue-bulk-print")).toHaveText("Print Labels");
   await expect(card.getByTestId("pick-queue-bulk-move")).toHaveText("Change Status");
@@ -466,7 +468,8 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await expect(page.getByTestId("pick-queue-bulk-handover")).toHaveCount(0);
   await expect(page.getByTestId(`pick-queue-row-${state.stillConfirmed}`).getByTestId("order-status-2")).toBeVisible();
   await expect(page.getByTestId(`pick-queue-status-${state.stillConfirmed}`)).toHaveCount(0);
-  await card.getByTestId("pick-queue-bulk-clear").click();
+  // a-lists-ticked-rows-act-from-the-bulk-card (2026-12-24): no Clear Selection on a desktop — the tick is let go by its box.
+  await page.getByTestId(`pick-queue-select-${state.stillConfirmed}`).click();
   await expect(card.getByTestId("pick-queue-bulk-hint")).toBeVisible();
 
   // The row's ⋯ offers only what reads — the label, and Ambil Pesanan (Pick Order: the pick page, to read; #238

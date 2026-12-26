@@ -7,6 +7,14 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-26 · the table-mirroring package follows a query, not only a table
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **The table-mirroring package can follow the rows of a query, not only a table — `TrackWithQuery`, `TrackWithQueryDrop` and `TrackTableList` (#533)** | Nothing on any screen changes. The package that copies the old system's tables into revamp, sending only the rows that changed since its last run, can now follow a query the owner writes instead of a whole table: a join table such as a user's team memberships (keyed on two columns), only the rows a filter keeps (a row that stops matching it arrives as deleted), or a ranking computed over many rows. Changing the query starts it over: every row is sent again as new. `TrackTableList` lists everything a schema follows, with how many rows each holds and when it last acknowledged one. Built today — Tested. |
+| **The speed check's Terima Retur screen follows the page's new shared body — the check that its screen list matches the app is green again (#554)** | Nothing on any screen changes. The frontend speed check opens Terima Retur, waits for its lines and types into the first one. Since hfrada's rework of 24 Dec, Terima Retur draws the same body as Terima Restok, but the speed check still looked for the old page's names — so its own check that every audited screen matches the app turned the full test run red, holding #552 and #553 back from their commit. It now waits for the shared body's lines and types the first line's broken count, then the line's note and the courier's note in the dialogs they open in. Built today; Tested. |
+| **A username may hold `_` — when an account is made, when a new team's Owner is made, and when a username is edited (#553)** | People moved from the old system whose login has an underscore (`heri_s`) keep signing in with it, and a new or edited username may use `_` too. Capitals, dots, dashes and spaces are still refused; the hint under the field and the error now say *letters, numbers and _*. Built today; Tested. |
+
 ## 2026-12-23 · a parcel-list check proves its folded list opens · Koreksi Harga's stale form names the batch's new price again · page checks click with fewer waits · hfrada's restock and transfer screens are merged
 
 | What shipped | What it means for a person |

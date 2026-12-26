@@ -494,7 +494,10 @@ test.describe(`warehouse:all wants to see a batch (${C10})`, () => {
         const from = page.getByTestId("batch-detail-order");
         await expect.soft(from).toHaveText(`Restock #${ground.g10Restock}`);
         await expect.soft(page.getByTestId("batch-detail-received-by")).toHaveText(`Rudi (${username("rudi")})`);
-        await expect.soft(page.getByTestId("batch-detail-origin")).toHaveText("Restock");
+        // Its kind is the pill under the title — no Restock/Return badge beside the number since hfrada's e2c30970
+        // (a-batchs-source-is-its-own-column: on a batch's page the source is a pill under the title).
+        await expect.soft(from).toHaveAttribute("data-kind", "restock");
+        await expect.soft(page.getByTestId("batch-detail-origin")).toHaveCount(0);
 
         // The page's own BatchDetail answer, under the role's token: that restock, accepted by Rudi.
         expect.soft(n(detail.batch?.deliveryId)).toBe(ground.g10Restock);
@@ -539,8 +542,10 @@ test.describe(`warehouse:all wants to see a batch (${C12})`, () => {
       const { detail } = await openBatch(page, ground.g12);
 
       await test.step("then: from a return", async () => {
-        await expect.soft(page.getByTestId("batch-detail-origin")).toHaveText("Return");
+        // a-batchs-source-is-its-own-column: the kind is the pill under the title (its data-kind), no badge of its own.
         const from = page.getByTestId("batch-detail-return");
+        await expect.soft(from).toHaveAttribute("data-kind", "return");
+        await expect.soft(page.getByTestId("batch-detail-origin")).toHaveCount(0);
         await expect.soft(from).toHaveText(`Return · order #${ground.g12Order}`);
 
         // The page's own BatchDetail answer, under the role's token: minted by that order's return.
@@ -556,7 +561,7 @@ test.describe(`warehouse:all wants to see a batch (${C12})`, () => {
 
       await test.step("regression: the same product's restock batch reads Restock", async () => {
         await openBatch(page, ground.g12RestockBatch);
-        await expect.soft(page.getByTestId("batch-detail-origin")).toHaveText("Restock");
+        await expect.soft(page.getByTestId("batch-detail-order")).toHaveAttribute("data-kind", "restock");
         await expect.soft(page.getByTestId("batch-detail-order")).toHaveText(`Restock #${ground.g12Restock}`);
       });
     });

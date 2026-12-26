@@ -104,6 +104,33 @@ export const CreatesAnOwner: Story = {
   },
 };
 
+// a-username-may-hold-an-underscore — a new Owner's username may hold `_`; a dot stays refused, and then nothing is
+// sent.
+export const ANewOwnersUsernameMayHoldAnUnderscore: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await openAndFill(canvasElement);
+
+    await userEvent.click(within(dialog).getByTestId("new-owner-create"));
+    const username = within(dialog).getByTestId("new-owner-username");
+    await userEvent.type(username, "hendra.s", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("new-owner-password"), "hendra123", { delay: null });
+    await userEvent.type(within(dialog).getByTestId("new-owner-name"), "Hendra", { delay: null });
+
+    await userEvent.click(within(dialog).getByTestId("submit-create-team"));
+    await expect(await within(dialog).findByTestId("create-team-error")).toHaveTextContent(
+      "Username may only contain lowercase letters, numbers and _.",
+    );
+    await expect(teamCreateScenario.last).toBeUndefined();
+
+    await userEvent.clear(username);
+    await userEvent.type(username, "hendra_s", { delay: null });
+    await userEvent.click(within(dialog).getByTestId("submit-create-team"));
+
+    await waitFor(() => expect(teamCreateScenario.last?.ownerUserId).toBeGreaterThan(0n));
+    await expect(Object.values(users).some((u) => u.id === teamCreateScenario.last?.ownerUserId)).toBe(false);
+  },
+};
+
 // A new Owner still needs a name (only-name-and-username-are-required): an empty one is refused by the form,
 // and one of only spaces by the dialog. Nothing is sent either way.
 export const ANewOwnerNeedsAName: Story = {

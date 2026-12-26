@@ -91,7 +91,7 @@ func run[T any](
 	idOf func(T) (int64, error),
 	handler func(ctx context.Context, change Change[T]) error,
 ) error {
-	err := tryRunLock(tx, tb)
+	err := tryRunLock(tx, tb.label)
 	if err != nil {
 		return err
 	}
@@ -120,23 +120,25 @@ func run[T any](
 	return sendDeleted(ctx, tx, tb, handler)
 }
 
-// tryRunLock takes the per-table run lock in tx's transaction, without waiting
+// tryRunLock takes the per-name run lock in tx's transaction, without waiting
 // (an-overlapping-run-skips-the-table): held by another transaction → ErrStillRunning, wrapped with the
-// table. The lock goes with the transaction. TrackTable and TrackTableReset both take it, so a reset
-// never empties a track table under a running run.
-func tryRunLock(tx *gorm.DB, tb *table) error {
+// label. The lock goes with the transaction. TrackTable and TrackTableReset take it for a table
+// ("schema.table"), TrackWithQuery and TrackWithQueryDrop for a query ("schema.name") — the same lock, so
+// a reset or a drop never empties a track table under a running run. A table and a query never share a
+// name in one schema (tracked_tables.name is unique), so they never share a lock.
+func tryRunLock(tx *gorm.DB, label string) error {
 	var locked bool
 
 	err := tx.
-		Raw(`SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))`, lockSpaceRun, tb.label).
+		Raw(`SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext(?))`, lockSpaceRun, label).
 		Scan(&locked).
 		Error
 	if err != nil {
-		return fmt.Errorf("san_table_mirroring: lock %s: %w", tb.label, err)
+		return fmt.Errorf("san_table_mirroring: lock %s: %w", label, err)
 	}
 
 	if !locked {
-		return fmt.Errorf("%w: %s", ErrStillRunning, tb.label)
+		return fmt.Errorf("%w: %s", ErrStillRunning, label)
 	}
 
 	return nil
@@ -154,7 +156,7 @@ type deleteCount struct {
 // The limit is read and checked on EVERY run, not only when it is needed: a typo in it then fails the
 // next run, instead of waiting for the one mass delete it was meant to stop.
 func guardDeletes(tx *gorm.DB, tb *table) (int64, error) {
-	limit, err := maxDeletePercent(tx, tb)
+	limit, err := maxDeletePercent(tx, tb.configs)
 	if err != nil {
 		return 0, err
 	}
@@ -174,30 +176,41 @@ func guardDeletes(tx *gorm.DB, tb *table) (int64, error) {
 		return 0, fmt.Errorf("san_table_mirroring: count the deletions of %s: %w", tb.label, err)
 	}
 
-	if count.Deleted <= deleteFloor {
-		return count.Deleted, nil
-	}
-
-	if float64(count.Deleted)*100 > limit*float64(count.Tracked) {
-		return 0, &TooManyDeletesError{
-			Table:        tb.label,
-			Deletions:    count.Deleted,
-			Tracked:      count.Tracked,
-			LimitPercent: limit,
-			ConfigTable:  tb.configs,
-		}
+	err = checkDeletes(tb.label, tb.configs, count, limit)
+	if err != nil {
+		return 0, err
 	}
 
 	return count.Deleted, nil
 }
 
+// checkDeletes stops a run whose deletions are more than deleteFloor AND more than limit percent of the
+// tracked rows (the-delete-guard-is-ten-percent-over-fifty); label names the table or query.
+func checkDeletes(label, configs string, count deleteCount, limit float64) error {
+	if count.Deleted <= deleteFloor {
+		return nil
+	}
+
+	if float64(count.Deleted)*100 > limit*float64(count.Tracked) {
+		return &TooManyDeletesError{
+			Table:        label,
+			Deletions:    count.Deleted,
+			Tracked:      count.Tracked,
+			LimitPercent: limit,
+			ConfigTable:  configs,
+		}
+	}
+
+	return nil
+}
+
 // maxDeletePercent reads max_delete_percent from the track schema's configurations: 10 when the row is
 // absent, an error when it is not a number from 0 up — a typo must not silently switch the guard off.
-func maxDeletePercent(tx *gorm.DB, tb *table) (float64, error) {
+func maxDeletePercent(tx *gorm.DB, configs string) (float64, error) {
 	var values []string
 
 	err := tx.
-		Raw(`SELECT value FROM `+tb.configs+` WHERE name = ?`, maxDeletePercentName).
+		Raw(`SELECT value FROM `+configs+` WHERE name = ?`, maxDeletePercentName).
 		Scan(&values).
 		Error
 	if err != nil {
@@ -210,7 +223,7 @@ func maxDeletePercent(tx *gorm.DB, tb *table) (float64, error) {
 
 	limit, err := strconv.ParseFloat(strings.TrimSpace(values[0]), 64)
 	if err != nil || math.IsNaN(limit) || math.IsInf(limit, 0) || limit < 0 {
-		return 0, fmt.Errorf("san_table_mirroring: %s %s = %q is not a percentage", tb.configs, maxDeletePercentName, values[0])
+		return 0, fmt.Errorf("san_table_mirroring: %s %s = %q is not a percentage", configs, maxDeletePercentName, values[0])
 	}
 
 	return limit, nil

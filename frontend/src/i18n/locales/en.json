@@ -3202,7 +3202,7 @@
       "noTeams": "Not a member of any team."
     },
     "create": {
-      "usernameError": "Username may only contain lowercase letters and numbers.",
+      "usernameError": "Username may only contain lowercase letters, numbers and _.",
       "nameRequired": "Name is required."
     },
     "field": {
@@ -3215,7 +3215,7 @@
       "phonePlaceholder": "0812-3456-7890 or +62 812…"
     },
     "helper": {
-      "usernameRule": "Lowercase letters and numbers only.",
+      "usernameRule": "Lowercase letters, numbers and _ only.",
       "min8": "At least 8 characters.",
       "rootUsername": "The first Root always keeps the username root."
     },

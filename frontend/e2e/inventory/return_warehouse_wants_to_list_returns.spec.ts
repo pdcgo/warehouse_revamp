@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
-import { pickTeam } from "../shared/pickers";
+import { pickRack, pickTeam } from "../shared/pickers";
 
 // INVENTARIS › RETUR — THE WAREHOUSE'S REAL LIST OF RETURNS (#110), END TO END on the real server. Regression only: no
 // acceptance then names the Retur list (docs/acceptances/inventory/return.md), so there is no `then:` step here.
@@ -31,6 +31,13 @@ import { pickTeam } from "../shared/pickers";
 //   return's own page /inventories/returns/:id — and on the older warehouse order page /orders/:id — is offered by
 //   the same test as Retur's row: a writer of the order's RETURN warehouse. The warehouse that shipped a return bound
 //   elsewhere (S, on B) reads it with none; the return warehouse keeps it, also on a return it never shipped (R, on B).
+// - hfrada's e2c309702 merge (#552, docs/technical/frontend/returns_decision.md): the-retur-lists-columns — no shop, no
+//   *Jumlah*: the goods are the restock list's product cell (`return-list-items-<id>`, *1 product · 2 pcs*), the resi a
+//   copy pill in the Shipping column (`return-list-receipt-<id>`), the status *Waiting* / *Accepted*, a return bound
+//   elsewhere badged under its order id; a-return-page-folds-what-the-door-does-not-read — /inventories/returns/:id is
+//   its own page (pages/return-detail) that keeps the order page's `warehouse-order-…` ids; terima-retur-is-terimas-own-body
+//   — the accept page is the shared accept body (ReceiveBoxView): its lines keyed by the PRODUCT (`accept-line-<pid>`,
+//   `accept-ordered-<pid>`, `accept-placement-<pid>-<n>`), `accept-ready-line-ready`, `accept-submit`.
 //
 // WHO WRITES (pages/returns: `canWrite`): every warehouse role — Owner, Admin, Staff — accepts and receives; only a
 // MONITOR (the admin team reading a warehouse it is not in) reads without Accept or Receive a Return.
@@ -64,8 +71,9 @@ const state = {
   r: "",
   s: "",
   rRack: "",
+  // The one product every order carries — the accept page keys its lines by it (terima-retur-is-terimas-own-body).
+  product: "",
   a: "",
-  aItem: "",
   b: "",
   c: "",
 };
@@ -177,6 +185,7 @@ test("setup: a seller returning to warehouse R, a second warehouse S, the crew, 
       categoryId: category,
     })
   ).product;
+  state.product = String(product.id);
   const account = (
     await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
       teamId: state.seller,
@@ -246,7 +255,6 @@ test("setup: a seller returning to warehouse R, a second warehouse S, the crew, 
       items: [{ productId: product.id, productCode: product.productCode, name: "Kaos Daftar Retur", quantity }],
     });
     const id = String(placed.order.id);
-    if (key === "A") state.aItem = String(placed.order.items[0].id);
     state[key === "A" ? "a" : key === "B" ? "b" : "c"] = id;
 
     for (const to of ["ORDER_STATUS_PROCESSED", "ORDER_STATUS_PACKED", "ORDER_STATUS_SHIPPING"]) {
@@ -284,10 +292,14 @@ test("R's owner: both returns addressed here wait under Awaiting acceptance — 
     [state.b, RESI.B, "3"],
   ] as const) {
     await expect(page.getByTestId(`return-list-order-${id}`)).toHaveText(`#${id}`);
-    await expect(row(page, id).getByTestId("order-receipt")).toContainText(resi);
-    await expect(page.getByTestId(`return-list-qty-${id}`)).toHaveText(units);
+    // the-retur-lists-columns: the resi is a copy pill in the Shipping column, and *Jumlah* is gone — the unit count is
+    // the product cell's pieces, as the restock list says them (one product here).
+    await expect(page.getByTestId(`return-list-receipt-${id}`)).toContainText(resi);
+    await expect(page.getByTestId(`return-list-items-${id}`)).toContainText(`1 product · ${units} pcs`);
+    await expect(page.getByTestId(`return-list-qty-${id}`)).toHaveCount(0);
     await expect(page.getByTestId(`return-list-seller-${id}`)).toContainText(SELLER_NAME);
-    await expect(page.getByTestId(`return-list-state-${id}`)).toContainText("Awaiting acceptance");
+    // the-retur-lists-columns: the status is *Waiting* or *Accepted* (was *Awaiting acceptance*).
+    await expect(page.getByTestId(`return-list-state-${id}`)).toHaveText("Waiting");
     // When the return was asked is filled (date_field ENTERED_RETURN), not the "—" of an empty date.
     await expect(page.getByTestId(`return-list-asked-${id}`)).toBeVisible();
     // Addressed here: no "Returns to …", and the Accept is offered.
@@ -337,15 +349,14 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await page.getByTestId(`return-list-accept-${state.a}`).click();
   await expect(page).toHaveURL(new RegExp(`/inventories/returns/${state.a}/accept$`));
 
-  // A whole parcel: both units sound, onto R's rack. The line reads Ordered and its pcs mark
-  // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*).
-  await expect(page.getByTestId(`return-accept-ordered-${state.aItem}`)).toContainText("Ordered");
-  await expect(page.getByTestId(`return-accept-ordered-${state.aItem}-pcs`)).toHaveText("2 pcs");
-  const rackRow = page.getByTestId(`return-accept-rack-${state.aItem}-0`);
-  await rackRow.getByTestId("rack-select").click();
-  await rackRow.getByTestId(`rack-select-option-${state.rRack}`).click();
-  await expect(page.getByTestId("return-accept-ready")).toBeVisible();
-  await page.getByTestId("return-accept-submit").click();
+  // A whole parcel: both units good, onto R's rack. The line reads Ordered and its pcs mark
+  // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*). terima-retur-is-terimas-own-body: the shared accept
+  // body's line, keyed by the PRODUCT — it opens whole, so only the rack is asked; ready = the body's ready line.
+  await expect(page.getByTestId(`accept-ordered-${state.product}`)).toContainText("Ordered");
+  await expect(page.getByTestId(`accept-ordered-${state.product}-pcs`)).toHaveText("2 pcs");
+  await pickRack(page.getByTestId(`accept-placement-${state.product}-0`), state.rRack);
+  await expect(page.getByTestId("accept-ready-line-ready")).toBeVisible();
+  await page.getByTestId("accept-submit").click();
   await page.getByTestId("confirm-action").click();
 
   // The accept comes back to the list it was opened from — the same narrowed address.
@@ -383,8 +394,9 @@ test("S's crew: the return it shipped back to R carries R's badge with no Accept
   // Only B is S's (it shipped it); A and C never were.
   await counts(page, "1", "0", "1");
   await expect.poll(() => rowIds(page)).toEqual([state.b]);
-  await expect(row(page, state.b).getByTestId("order-receipt")).toContainText(RESI.B);
-  await expect(page.getByTestId(`return-list-qty-${state.b}`)).toHaveText("3");
+  // the-retur-lists-columns: the resi in the Shipping column's copy pill; the units in the product cell (no *Jumlah*).
+  await expect(page.getByTestId(`return-list-receipt-${state.b}`)).toContainText(RESI.B);
+  await expect(page.getByTestId(`return-list-items-${state.b}`)).toContainText("1 product · 3 pcs");
   await expect(page.getByTestId(`return-list-accept-${state.b}`)).toHaveCount(0);
 
   // The badge: the return warehouse's name alone, its accessible name *Sent to R* (another-warehouses-return-is-a-badge,
@@ -426,7 +438,8 @@ test("S's crew: the return it shipped back to R carries R's badge with no Accept
   // (only-the-return-warehouse-accepts-a-return).
   await page.goto(`/inventories/returns/${state.b}/accept`);
   await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${R_NAME}`);
-  await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
+  // terima-retur-is-terimas-own-body: Terima is the shared body's `accept-submit` — and the refusal draws no body.
+  await expect(page.getByTestId("accept-submit")).toHaveCount(0);
 });
 
 test("R's staff: a writer — Accept on the return waiting here, and Receive a Return", async ({ page }) => {

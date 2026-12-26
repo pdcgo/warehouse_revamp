@@ -3,7 +3,6 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { asRoot, call, login, root, rupiah, signInAs, today } from "../shared/metric_ground";
-import { pastHalfYear } from "../shared/table_date";
 import { pickRack } from "../shared/pickers";
 
 // warehouse:all wants to count a transfer in — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
@@ -569,15 +568,14 @@ async function batchPage(page: Page, batchId: string): Promise<Batch> {
 
 const EXPIRY_TEXT: Record<string, RegExp[]> = { [OLD.expires]: [/31/, /Mar/], [NEW.expires]: [/30/, /Jun/] };
 
-// The batch page's expiry as the app writes it (formatUnixDateShort): "31 Mar", the YEAR only past the 6-month line —
-// more than 183 Jakarta days from today, either way (shared/table_date.ts, #397): 31 Mar 2027 reads "31 Mar" from
-// October 2026 on, 30 Jun 2027 "30 Jun 2027" until the end of December.
+// The batch page's expiry as the app writes it: Info's *Kedaluwarsa* is the shared `Fact` since hfrada's e2c30970
+// (the-batch-info-reads-label-over-value 🔄 2026-12-24), so it reads the detail page's FULL date (formatUnixDate) —
+// "Mar 31, 2027", the year always — as a-table-date-is-short-and-every-time-is-wib keeps it off a table only (a
+// detail page keeps the full form). Was the short form, its year only past the 6-month line (#397).
 async function expectExpiry(page: Page, iso: string) {
   const cell = page.getByTestId("batch-detail-expiry");
   for (const part of EXPIRY_TEXT[iso]!) await expect(cell).toContainText(part);
-  const year = iso.slice(0, 4);
-  if (pastHalfYear(iso)) await expect(cell).toContainText(year);
-  else await expect(cell).not.toContainText(year);
+  await expect(cell).toContainText(iso.slice(0, 4));
 }
 
 // The minted batches: the role's BatchList of the product at B, minus what B held before the accept.

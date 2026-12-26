@@ -168,9 +168,11 @@ async function openBatches(page: Page) {
 }
 
 const row = (page: Page, id: string) => page.getByTestId(`batches-row-${id}`);
-// The desktop row's cells: Batch · Product · Team · Arrived · Ready · Cost/pc · Ready value · Racks — no Expiring column
-// since hfrada's 85946fe4 (the-batch-expiry-is-an-icon-under-tiba): the expiry is an hourglass and its day under the
-// Arrived date, the words and the days left in Chakra's tooltip on its hover.
+// The desktop row's cells: Batch · Source · Team · Product · Arrived · Ready · Cost/pc · Ready value · Racks — Asal is a
+// column of its own beside the number and the team comes before the product since hfrada's e2c30970
+// (a-batchs-source-is-its-own-column, 2026-12-24); no Expiring column since 85946fe4
+// (the-batch-expiry-is-an-icon-under-tiba): the expiry is an hourglass and its day under the Arrived date, the words and
+// the days left in Chakra's tooltip on its hover.
 const cell = (page: Page, id: string, n: number) => row(page, id).locator("td").nth(n);
 
 // The BatchList the screen sends once a filter is set, waited for by the pieces its JSON body must carry — so a narrowed
@@ -458,8 +460,8 @@ test.describe(`warehouse:all wants to find a batch (${C1})`, () => {
 
       await test.step("then: ready 10 · Rp 10.000 a pc · ready value Rp 100.000", async () => {
         await expect.soft(page.getByTestId(`batches-ready-${id}`)).toHaveText("10");
-        await expect.soft(cell(page, id, 5)).toHaveText("Rp 10.000");
-        await expect.soft(cell(page, id, 6)).toHaveText("Rp 100.000");
+        await expect.soft(cell(page, id, 6)).toHaveText("Rp 10.000");
+        await expect.soft(cell(page, id, 7)).toHaveText("Rp 100.000");
         // The same figures under the role's own token.
         const res = await send(page, "inventory.v1.InventoryService/BatchList", {
           teamId: ground.w,
@@ -480,7 +482,7 @@ test.describe(`warehouse:all wants to find a batch (${C1})`, () => {
         await mark.hover();
         await expect.soft(page.getByTestId(`batches-expiry-${id}-hint`)).toContainText(`${left} day${left === 1 ? "" : "s"} left`);
         // The day under the Arrived date of the batch's own row.
-        await expect.soft(cell(page, id, 3).getByTestId(`batches-expiry-${id}`)).toHaveCount(1);
+        await expect.soft(cell(page, id, 4).getByTestId(`batches-expiry-${id}`)).toHaveCount(1);
       });
     });
   }
@@ -523,12 +525,14 @@ test.describe(`warehouse:all wants to find a batch (${C3})`, () => {
         await expect.soft(page.getByTestId("batches-stat-expiring-card")).toContainText("Expiring ≤ 30 days");
         await expect.soft(page.getByTestId("batches-stat-expiring")).toHaveText("2");
 
-        // Which two: the 10- and 25-day ones in the soon band; the 60-day one later; the undated one draws no mark at all
-        // (the-batch-expiry-is-an-icon-under-tiba: no expiry draws nothing).
+        // Which two: the 10- and 25-day ones in the soon band; the 60-day one later; the undated one says it never expires
+        // (the-batch-expiry-is-an-icon-under-tiba 🔄 2026-12-24: always a badge — *No expiry* in grey, band "none", no day).
         await expect.soft(page.getByTestId(`batches-expiry-${g.soon10}-mark`)).toHaveAttribute("data-band", "soon");
         await expect.soft(page.getByTestId(`batches-expiry-${g.soon25}-mark`)).toHaveAttribute("data-band", "soon");
         await expect.soft(page.getByTestId(`batches-expiry-${g.later60}-mark`)).toHaveAttribute("data-band", "later");
-        await expect.soft(page.getByTestId(`batches-expiry-${g.none}-mark`)).toHaveCount(0);
+        await expect.soft(page.getByTestId(`batches-expiry-${g.none}-mark`)).toHaveAttribute("data-band", "none");
+        await expect.soft(page.getByTestId(`batches-expiry-${g.none}-mark`)).toHaveText("No expiry");
+        await expect.soft(page.getByTestId(`batches-expiry-${g.none}`)).toHaveCount(0);
 
         // The contract, under the role's own token.
         const res = await send(page, "inventory.v1.InventoryService/BatchList", {
@@ -554,9 +558,16 @@ test.describe(`warehouse:all wants to find a batch (${C4})`, () => {
         await expect(racks).toBeVisible();
         await expect.soft(racks).toContainText("rak-a");
         await expect.soft(racks).toContainText("rak-b");
-        // Every rack is named on its hover too, and no third one.
-        const title = (await racks.getAttribute("title")) ?? "";
-        expect.soft(title.split(", ").sort()).toEqual(["rak-a", "rak-b"]);
+        // Both are pills on the row, and no third one: two racks fit the row's two, so no +N and no hint
+        // (the-batch-lists-racks-are-pills; the browser's `title` left for Chakra's tooltip on +N since hfrada's e2c30970 —
+        // an-icons-words-are-chakras-tooltip).
+        const pills = racks.locator(`[data-testid^="batches-rack-${ground.g4}-"]`);
+        await expect.soft(pills).toHaveCount(2);
+        const codes = (await pills.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid") ?? ""))).map((t) =>
+          t.replace(`batches-rack-${ground.g4}-`, ""),
+        );
+        expect.soft(codes.sort()).toEqual(["rak-a", "rak-b"]);
+        await expect.soft(page.getByTestId(`batches-racks-${ground.g4}-hint`)).toHaveCount(0);
         // A batch whose product sits on RAK-A alone names only that one.
         await expect.soft(page.getByTestId(`batches-racks-${ground.g1}`)).toHaveText("rak-a");
 

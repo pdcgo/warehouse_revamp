@@ -305,6 +305,30 @@ export const TheUsernameIsEditable: Story = {
   },
 };
 
+// a-username-may-hold-an-underscore — an edited username may hold `_`; a capital or a dot stays refused, and the
+// username is kept until a good one is saved.
+export const AnEditedUsernameMayHoldAnUnderscore: Story = {
+  beforeEach: asRole(Role.ROOT),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await pickRowMenuItem((await openRowSheet(within(canvas.getByTestId("user-row-budi")).getByTestId("row-actions-budi"), "user-row-menu-budi")), "edit-budi");
+    const field = await screen.findByTestId("edit-username");
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "Budi.S", { delay: 40 });
+    await userEvent.click(screen.getByTestId("submit-edit-user"));
+    await expect(await screen.findByTestId("edit-user-error")).toHaveTextContent("Username may only contain lowercase letters, numbers and _.");
+    await expect(canvas.getByTestId("user-row-budi")).toBeInTheDocument();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "budi_s", { delay: 40 });
+    await userEvent.click(screen.getByTestId("submit-edit-user"));
+
+    await waitFor(() => expect(canvas.getByTestId("user-row-budi_s")).toBeInTheDocument());
+  },
+};
+
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the search is its; a change is
 // written back.
 const AtFilteredUrl = routedPage([{ path: "/users", element: <><UsersPage /><LocationProbe /></> }], "/users?q=budi");

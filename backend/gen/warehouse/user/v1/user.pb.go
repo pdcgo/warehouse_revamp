@@ -736,7 +736,8 @@ type UpdateUserRequest struct {
 	Email       *string `protobuf:"bytes,3,opt,name=email,proto3,oneof" json:"email,omitempty"`
 	PhoneNumber *string `protobuf:"bytes,4,opt,name=phone_number,json=phoneNumber,proto3,oneof" json:"phone_number,omitempty"`
 	// A typo in a username is fixed in place (the-username-is-editable): the same rule as at create,
-	// and still unique. User 1 keeps `root`.
+	// and still unique: lowercase letters, digits and `_` (a-username-may-hold-an-underscore). User 1
+	// keeps `root`.
 	Username      *string `protobuf:"bytes,5,opt,name=username,proto3,oneof" json:"username,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2567,8 +2568,9 @@ type CreateUserRequest struct {
 	//
 	// Both tables belong to user_service, so this is ONE real transaction, not a saga.
 	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	// Username is lowercase alphanumeric only (#87) — a stable, URL/login-safe handle. The frontend
-	// enforces the same rule; this is the real gate.
+	// Username is lowercase letters, digits and `_` (#87, widened by a-username-may-hold-an-underscore
+	// so accounts moved from warehouse_infra keep their login) — a stable, URL/login-safe handle. The
+	// frontend enforces the same rule; this is the real gate.
 	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
 	Password string `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
 	// Required, and never only spaces (only-name-and-username-are-required).
@@ -4418,13 +4420,13 @@ const file_warehouse_user_v1_user_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x17.warehouse.user.v1.UserR\x04user\"\x1e\n" +
 	"\x14ProfileDetailRequest:\x06\x92\xb5\x18\x02 \x01\"D\n" +
 	"\x15ProfileDetailResponse\x12+\n" +
-	"\x04user\x18\x01 \x01(\v2\x17.warehouse.user.v1.UserR\x04user\"\xa8\x02\n" +
+	"\x04user\x18\x01 \x01(\v2\x17.warehouse.user.v1.UserR\x04user\"\xa9\x02\n" +
 	"\x11UpdateUserRequest\x12 \n" +
 	"\auser_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06userId\x12'\n" +
 	"\x04name\x18\x02 \x01(\tB\x0e\xbaH\vr\t\x10\x01\x18\x80\x012\x02\\SH\x00R\x04name\x88\x01\x01\x12#\n" +
 	"\x05email\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01H\x01R\x05email\x88\x01\x01\x12/\n" +
-	"\fphone_number\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18(H\x02R\vphoneNumber\x88\x01\x01\x127\n" +
-	"\busername\x18\x05 \x01(\tB\x16\xbaH\x13r\x11\x10\x03\x18d2\v^[a-z0-9]+$H\x03R\busername\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
+	"\fphone_number\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18(H\x02R\vphoneNumber\x88\x01\x01\x128\n" +
+	"\busername\x18\x05 \x01(\tB\x17\xbaH\x14r\x12\x10\x03\x18d2\f^[a-z0-9_]+$H\x03R\busername\x88\x01\x01:\b\x92\xb5\x18\x04\n" +
 	"\x02\x01\x02B\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_emailB\x0f\n" +
@@ -4564,10 +4566,10 @@ const file_warehouse_user_v1_user_proto_rawDesc = "" +
 	"\fphone_number\x18\x05 \x01(\tR\vphoneNumber\x12!\n" +
 	"\fis_suspended\x18\x06 \x01(\bR\visSuspended\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\a \x01(\tR\tavatarUrl\"\xcc\x02\n" +
+	"avatar_url\x18\a \x01(\tR\tavatarUrl\"\xcd\x02\n" +
 	"\x11CreateUserRequest\x12\x1d\n" +
-	"\ateam_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\x06teamId\x122\n" +
-	"\busername\x18\x02 \x01(\tB\x16\xbaH\x13r\x11\x10\x03\x18d2\v^[a-z0-9]+$R\busername\x12&\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\x06teamId\x123\n" +
+	"\busername\x18\x02 \x01(\tB\x17\xbaH\x14r\x12\x10\x03\x18d2\f^[a-z0-9_]+$R\busername\x12&\n" +
 	"\bpassword\x18\x03 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\b\x18\xc8\x01R\bpassword\x12\"\n" +
 	"\x04name\x18\x04 \x01(\tB\x0e\xbaH\vr\t\x10\x01\x18\x80\x012\x02\\SR\x04name\x12\x1e\n" +

@@ -79,6 +79,7 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [an-override-shows-a-platform-badge](#an-override-shows-a-platform-badge) | a platform write inside a team carries a shared "by Platform" badge beside the person's name | owner, as recommended, 2026-11-09 |
 | [the-override-badge-is-accepted-as-by-root-team](#the-override-badge-is-accepted-as-by-root-team) | the override badge prototype is accepted, named "by Root team" / "oleh tim Root" | owner, as recommended, 2026-11-11 |
 | ~~[superseded-an-override-shows-as-the-person](#superseded-an-override-shows-as-the-person)~~ ⛔ withdrawn | a platform write inside a team is shown by the person who did it — no separate override badge | owner | — |
+| [a-username-may-hold-an-underscore](#a-username-may-hold-an-underscore) | a username is lowercase letters, digits and `_`, so accounts moved from warehouse_infra keep their login | owner, 2026-12-26 |
 
 ## warehouse-staff-is-the-whole-floor-job
 
@@ -307,6 +308,9 @@ stateDiagram-v2
 
 > 🔄 *(2026-10-06, built)* `UpdateUser` takes the optional `username`: lowercased like create, a taken name is `already_exists`,
 > user 1 keeps `root` (`failed_precondition`). The Edit dialog's *thrown away* mark is retired.
+
+> 🔄 *(2026-12-26)* The rule this entry's table states — lowercase letters and digits — is widened: `_` is allowed too,
+> at create and at edit ([a-username-may-hold-an-underscore](#a-username-may-hold-an-underscore)).
 
 **The verdict.** Editing a user may change their username. A typo is fixed in place, never by deleting and making the
 account again.
@@ -2159,3 +2163,27 @@ test asserts the two agree on every case. Development held `0811` (left) and `+1
 The rest of [an-override-shows-a-platform-badge](#an-override-shows-a-platform-badge) stands. ⚠ Not built — each read must return `is_override` first.
 
 ✅ **Built 2026-11-11** — the badge reads *by Root team* / *oleh tim Root* (`override.byRootTeam`), the component is `RootTeamBadge` (`components/entity/ActorName.tsx`) in the `rootTeamBadge` theme colour, the tooltip / tap sentence unchanged; the Storybook switch is deleted and `Pages/RootTeamBadge` shows the live screens. e2e `the_root_team_badge.spec.ts`: root records an expense inside a team it is not in, and the team's owner sees root's name with the badge.
+
+## a-username-may-hold-an-underscore
+
+> Owner, in chat *(2026-12-26, revamp_dev desktop)*: while writing `tools/data_migrate` he asked *"check on proto
+> validation, is username can contain '_'"*. It could not (`^[a-z0-9]+$`, backlog #87), and warehouse_infra has no
+> username pattern, so old accounts with `_` would be refused. Asked: **A** allow `_` in revamp (recommended); **B**
+> data_migrate drops the `_` and those people log in with a new name; **C** data_migrate skips them and logs each for a
+> rename by hand. He picked **A**.
+
+**The verdict.** A username is **lowercase letters, digits and `_`**. Accounts moved from warehouse_infra keep the login
+they know. It widens #87's rule; nothing else about a username changes.
+
+| | |
+| --- | --- |
+| the rule | `^[a-z0-9_]+$`, 3–100 characters, unique — `CreateUserRequest.username` and `UpdateUserRequest.username` (`user.proto`) |
+| the screens | the same rule where a username is typed: Add Member's create, Create Team's new owner, Edit User; the hint and the error say *letters, numbers and _* |
+| unchanged | capitals, `.`, `-` and spaces stay refused; user 1 keeps `root`; `erased` + digits stays reserved ([erased-usernames-are-reserved](#erased-usernames-are-reserved)); sign-in is unchanged (it lowercases what is typed, so `_` simply matches) |
+
+⚠ my spec: no shape rule beyond the characters — a `_` may lead, trail or repeat (`_heri`, `heri__s`), as a letter
+may; he named only the character.
+
+⚠ Not built — backlog #553.
+
+✅ **Built 2026-12-26 (#553; the tester tests it next).** `CreateUserRequest.username` and `UpdateUserRequest.username` take `^[a-z0-9_]+$` (`proto/warehouse/user/v1/user.proto`, regenerated). The three dialogs that type a username check it with one shared `isUsername` (`frontend/src/features/users/username.ts`): Add Member's create (and its fill from what was searched), Create Team's new Owner, Edit User. en/id `users.create.usernameError` and `users.helper.usernameRule` say *letters, numbers and _* (*huruf kecil, angka dan _*). Proven by `create_user_validation_test.go` (create and update: a `_` leading, trailing or repeated is taken; capitals, `.`, `-` and spaces are refused — red on the old pattern), `username.test.ts`, and the stories `AnUnderscoreUsernameIsCreated` / `ACapitalDotDashOrSpaceIsRefused` (AddMemberDialog), `ANewOwnersUsernameMayHoldAnUnderscore` (CreateTeamDialog), `AnEditedUsernameMayHoldAnUnderscore` (the Users page).

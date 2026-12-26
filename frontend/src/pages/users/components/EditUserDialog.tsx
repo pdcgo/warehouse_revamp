@@ -19,6 +19,7 @@ import type { User } from "../../../gen/warehouse/user/v1/user_pb";
 import { useAuth } from "../../../features/auth/AuthContext";
 import { toaster } from "../../../components/feedback/Toaster";
 import { useSaveUser } from "../../../features/users/queries";
+import { isUsername } from "../../../features/users/username";
 
 // User 1 is the system's first Root and keeps the name `root` (the-username-is-editable).
 const ROOT_USER_ID = 1n;
@@ -79,8 +80,8 @@ export function EditUserDialog({
   function submit(event: FormEvent) {
     event.preventDefault();
 
-    // The same rule as create (#87) — the server enforces it too.
-    if (!isSelf && !/^[a-z0-9]+$/.test(username)) {
+    // The same rule as create (a-username-may-hold-an-underscore) — the server enforces it too.
+    if (!isSelf && !isUsername(username)) {
       setError(t("users.create.usernameError"));
       return;
     }

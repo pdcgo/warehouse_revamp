@@ -208,7 +208,9 @@ test.describe(`${ROLE.given} wants to see a batch (${C28})`, () => {
       await expect.soft(card.getByTestId("selling-batch-detail-product-name")).toContainText(PRODUCT_NAME);
       const holder = card.getByTestId("selling-batch-detail-warehouse");
       await expect.soft(holder).toContainText(WAREHOUSE_NAME);
-      await expect.soft(holder).toContainText("Warehouse");
+      // Under its name the warehouse's code in a badge, no caption naming its kind — the-owner-weighs-the-same-as-its-product
+      // 🔄 2026-12-24 (the selling team's page the same with the warehouse).
+      await expect.soft(holder.getByTestId("selling-batch-detail-warehouse-code")).toHaveText(`BKW${SUFFIX}`);
     });
   });
 });

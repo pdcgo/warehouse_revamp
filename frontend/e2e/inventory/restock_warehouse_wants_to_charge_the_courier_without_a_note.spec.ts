@@ -616,7 +616,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     page,
   }) => {
     const orderId = ground.order;
-    const itemId = ground.orderItem;
+    const pid = ground.product;
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: the unit onto W's rack, the charge typed, the note left empty — no error, ready, Accept enabled", async () => {
@@ -627,22 +627,37 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       await expect(open).toBeVisible({ timeout: 15_000 });
       await open.click();
       await expect(page).toHaveURL(new RegExp(`/inventories/returns/${orderId}/accept$`));
-      await expect(page.getByTestId(`return-accept-line-${itemId}`)).toBeVisible({ timeout: 15_000 });
-      await pickRack(page.getByTestId(`return-accept-rack-${itemId}-0`), ground.rack);
+      // terima-retur-is-terimas-own-body: Terima Retur is the shared accept body (ReceiveBoxView) — its line keyed by the
+      // PRODUCT, opened whole (the unit back and good), so only the rack is asked; no charge until one is added.
+      await expect(page.getByTestId(`accept-line-${pid}`)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("accept-courier-none")).toBeVisible();
+      await pickRack(page.getByTestId(`accept-placement-${pid}-0`), ground.rack);
+      await expect(page.getByTestId(`accept-balanced-${pid}`)).toBeVisible();
 
-      await page.getByTestId("return-accept-charge").fill(String(RETURN_CHARGE));
-      const note = page.getByTestId("return-accept-charge-note");
-      await expect(note).toHaveValue("");
-      await expect(note).not.toHaveAttribute("aria-invalid", "true");
-      await expect(page.getByTestId("return-accept-charge-note-error")).toHaveCount(0);
-      // The unfinished-lines message is gone and nothing else holds it: the note no longer does.
-      await expect(page.getByTestId("return-accept-progress")).toHaveCount(0);
-      await expect(page.getByTestId("return-accept-ready")).toBeVisible();
-      await expect(page.getByTestId("return-accept-submit")).toBeEnabled();
+      // terima-retur-is-terimas-own-body: the courier's charge is added only if one was asked, in the shared courier form
+      // — its COD card's Tambah → the portalled dialog (the-accept-cod-is-its-info-and-a-button), the note left empty.
+      await page.getByTestId("accept-courier-add").click();
+      const dialog = page.getByTestId("accept-courier-dialog");
+      await expect(dialog).toBeVisible();
+      await page.getByTestId("accept-courier-charge").fill(String(RETURN_CHARGE));
+      await noteLeftEmpty(page, "accept-courier");
+      await expect(page.getByTestId("accept-courier-note")).not.toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByTestId("accept-courier-save")).toBeEnabled();
+      await page.getByTestId("accept-courier-save").click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("accept-courier-owed")).toHaveText(new RegExp(`^${rpText(RETURN_CHARGE)}$`));
+      await expect(page.getByTestId("accept-courier-paid-note")).toHaveCount(0);
+      // The unfinished-lines message is gone and nothing else holds it: the note no longer does (the shared body's ready
+      // line names nothing missing).
+      await expect(page.getByTestId("accept-ready-line-missing")).toHaveCount(0);
+      await expect(page.getByTestId("accept-ready-line-ready")).toBeVisible();
+      await expect(page.getByTestId("accept-submit")).toBeEnabled();
     });
 
     await test.step("regression: it saves — the return completed, the charge sent with no note", async () => {
-      await page.getByTestId("return-accept-submit").click();
+      await page.getByTestId("accept-submit").click();
+      // The confirm says the charge the warehouse paid (the-confirm-says-the-count).
+      await expect(page.getByTestId("accept-confirm-charge")).toContainText(rp(RETURN_CHARGE));
       const res = await saved(page, `${ORDERS}/OrderReturnAccept`, () => page.getByTestId("confirm-action").click());
       const sent = sentOf(res);
       expect(Number(sent.courierCharge)).toBe(RETURN_CHARGE);

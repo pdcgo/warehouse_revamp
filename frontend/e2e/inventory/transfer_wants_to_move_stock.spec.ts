@@ -454,12 +454,14 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
   });
   const transfer = created.transfer.id;
 
-  // The desktop row says who opened it, small under the owning team (the-inbound-row-says-who-and-when).
+  // The desktop row says who opened it, small under the date it was opened — the-transfer-lists-columns (2026-12-24: the
+  // owner is its name over its code, *oleh Ani* under Dibuat; was under the owning team, the-inbound-row-says-who-and-when).
   await useTeam(page, state.whA);
   await page.goto("/inventories/transfer");
   await expect(page.getByTestId("transfers-table")).toBeVisible();
-  const createdBy = page.getByTestId(`transfer-owner-${transfer}`).getByTestId(`transfer-created-by-${transfer}`);
+  const createdBy = page.getByTestId(`transfer-row-${transfer}`).getByTestId(`transfer-created-by-${transfer}`);
   await expect(createdBy).toHaveText(/^by \S/);
+  await expect(page.getByTestId(`transfer-owner-${transfer}`).getByTestId(`transfer-created-by-${transfer}`)).toHaveCount(0);
   const opener = (await createdBy.locator("span").first().innerText()).trim().replace(/^by /, "");
   expect(opener, "the desktop row names who opened it").not.toBe("");
 

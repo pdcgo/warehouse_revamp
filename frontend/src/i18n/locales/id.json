@@ -3181,7 +3181,7 @@
       "noTeams": "Bukan anggota tim mana pun."
     },
     "create": {
-      "usernameError": "Nama pengguna hanya boleh berisi huruf kecil dan angka.",
+      "usernameError": "Nama pengguna hanya boleh berisi huruf kecil, angka dan _.",
       "nameRequired": "Nama wajib diisi."
     },
     "field": {
@@ -3194,7 +3194,7 @@
       "phonePlaceholder": "0812-3456-7890 atau +62 812…"
     },
     "helper": {
-      "usernameRule": "Hanya huruf kecil dan angka.",
+      "usernameRule": "Hanya huruf kecil, angka dan _.",
       "min8": "Minimal 8 karakter.",
       "rootUsername": "Root pertama selalu memakai nama pengguna root."
     },

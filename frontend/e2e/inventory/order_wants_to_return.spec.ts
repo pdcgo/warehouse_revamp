@@ -4,6 +4,7 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
 import { readyAt } from "../shared/restock_helpers";
+import { pickRack } from "../shared/pickers";
 
 // ── return order — the checks behind docs/acceptances/inventory/order.md (## return) ─────────────────────────────────────
 //
@@ -130,6 +131,9 @@ const ground = {
   // slot → order id / its one item's id
   orders: {} as Record<string, string>,
   items: {} as Record<string, string>,
+  // order id → its one line's product id — Terima Retur's shared accept body keys its lines by the product
+  // (terima-retur-is-terimas-own-body)
+  products: {} as Record<string, string>,
   // user key → user id
   users: {} as Record<string, string>,
 };
@@ -263,15 +267,15 @@ async function acceptReturn(p: Page, orderId: string, warehouse: string, rack: s
   await accept.click();
   await expect(p).toHaveURL(new RegExp(`/inventories/returns/${orderId}/accept$`));
 
-  const itemId = ground.items[orderId]!;
-  await expect(p.getByTestId(`return-accept-line-${itemId}`)).toBeVisible({ timeout: 15_000 });
+  const pid = ground.products[orderId]!;
+  // terima-retur-is-terimas-own-body: Terima Retur is the shared accept body — its line keyed by the PRODUCT; it opens
+  // whole (the one unit back and good), so only the rack is asked, and the body's ready line says it is done.
+  await expect(p.getByTestId(`accept-line-${pid}`)).toBeVisible({ timeout: 15_000 });
   await expect.soft(p.getByTestId("return-accept-refused")).toHaveCount(0);
-  const rackRow = p.getByTestId(`return-accept-rack-${itemId}-0`);
-  await rackRow.getByTestId("rack-select").click();
-  await rackRow.getByTestId(`rack-select-option-${rack}`).click();
-  await expect(p.getByTestId("return-accept-ready")).toBeVisible();
+  await pickRack(p.getByTestId(`accept-placement-${pid}-0`), rack);
+  await expect(p.getByTestId("accept-ready-line-ready")).toBeVisible();
 
-  await p.getByTestId("return-accept-submit").click();
+  await p.getByTestId("accept-submit").click();
   const [answer] = await Promise.all([
     p.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderReturnAccept`)),
     p.getByTestId("confirm-action").click(),
@@ -423,6 +427,7 @@ async function seed(browser: Browser) {
     const id = String(placed.order.id);
     ground.orders[slot] = id;
     ground.items[id] = String(placed.order.items[0].id);
+    ground.products[id] = String(product.id);
     for (const s of PATHS[to]!.warehouse) await move(page, ground.ship, id, s);
     for (const s of PATHS[to]!.seller) await move(page, seller, id, s);
   };

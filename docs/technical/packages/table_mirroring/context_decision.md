@@ -23,6 +23,7 @@ What the owner decided about [context.md](./context.md), recorded before it was 
 | [the-caller-keeps-a-query-identifier-unique](#the-caller-keeps-a-query-identifier-unique) | the package does not check a tracked query's identifier for repeats; the query's author keeps it unique |
 | [a-tracked-query-is-read-once-per-run](#a-tracked-query-is-read-once-per-run) | a run over a tracked query reads it once, in identifier order, through a cursor; tables keep their pages by key |
 | [the-tracked-list-is-read-with-tracktablelist](#the-tracked-list-is-read-with-tracktablelist) | TrackTableList lists a schema's tracked tables and queries with type, hash, rows tracked and last ack |
+| [the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed) | the owner confirmed #533's eleven build defaults as sent; the card is released |
 
 ---
 
@@ -431,9 +432,11 @@ tracked query by name. The identifier may be several columns (`identifierField [
 
 🔄 *(2026-12-22)* **Point 5 settled by [a-tracked-query-is-read-once-per-run](#a-tracked-query-is-read-once-per-run)**: one pass per run through a cursor, not pages. All five points are settled; the build defaults go to the owner as one list.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
 
 🔄 *(2026-12-22)* **Built with it: [the-tracked-list-is-read-with-tracktablelist](#the-tracked-list-is-read-with-tracktablelist)**, `TrackTableList`, which reads the reshaped `tracked_tables`.
+
+✅ **Built 2026-12-26** (#533). `tracked_tables` is `id`, `name` (unique), `type` (`table` / `view`, a CHECK), `query_hash` (`''` for a table); `TrackTable` registers `table` with an empty hash, and a track schema made by an earlier version (`table_name`) is brought up to it by the next call that sets anything up (`ensureTrackSchema`, setup.go: the column renamed, `type` added as `table`, `query_hash` as `''`, the unique constraint renamed — every ack kept; `TestAnEarlierTrackSchemaIsBroughtUpToToday` compares it with a schema made today). `TrackedQuery{Name, Query string; IdentifierField []string}`, `TrackWithQuery[T]` (track_query.go) and `TrackWithQueryDrop` (track_query_drop.go): the query's hash is sha256 over the query as given and `IdentifierField`; its row absent or the hash different → the view `<schema>_track.<name>_view` and its track table are dropped and made again in one transaction under the schema's setup lock and the query's run lock, then the view's rows are tracked. ⚠ *my spec*: a table and a query never share a name in one schema, nor a track table (a table `x_view` against a query `x`): the second is refused (`ErrUnsupportedTable` / `ErrUnsupportedQuery`), so the two never share a run lock either; `TrackWithQueryDrop` of a name tracked as a table is refused with `ErrUnsupportedQuery`. README *Tracking a query*; `ExampleTrackWithQuery`, `ExampleTrackWithQueryDrop`.
 
 ---
 
@@ -466,7 +469,9 @@ Operations says to call `TrackWithQueryDrop` before such a migration.)*
 
 🔄 *(2026-12-22)* **When the hash differs, the track table goes too**: [a-changed-query-starts-over-fresh](#a-changed-query-starts-over-fresh) drops and makes again both the view and the query's track table.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). The view is `<schema>_track.<name>_view`, made again with `DROP VIEW` + `CREATE VIEW` in one transaction when the hash differs. The README's *Operations* says to call `TrackWithQueryDrop` before the old system retypes or drops a column the view reads or drops a table it reads, and *What it does in each schema* names the dependency; `TestTrackWithQueryDropRemovesTheQuery` shows the old system's `DROP COLUMN` failing while the view exists and going through after the drop.
 
 ---
 
@@ -495,7 +500,9 @@ query returns them as. Its track table is keyed on those columns, and each chang
 
 ⛔ Not built.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). The track table `<name>_view_track` is keyed on the `IdentifierField` columns, each with its type in the view (`format_type` of the view's column), plus `last_hash`, `last_change`. `Change.Key []any` carries their values in `IdentifierField` order as the driver returns them (`int64`, `string`, `time.Time`, …), `ID` is 0; `Ack` and `AckAll` find the track table and its key columns from the change itself (`AckAll` mixes tables and queries, the later of a repeated row wins, and a statement stays under Postgres's 65,535 parameters). `TestAQueryWithATwoColumnIdentifierOverAJoinTable` (a join table keyed `user_id, team_id`), `TestAQueryIdentifierCanBeTextTimeAndUUID`.
 
 ---
 
@@ -526,7 +533,9 @@ happens under a running run.)*
 
 ⛔ Not built.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). A hash that differs (the query's text, spacing included, or `IdentifierField`) drops and makes again the view and the track table under the query's run lock (`ErrStillRunning` while a run holds it); the next run sends every row `new`, and rows only the old query returned are not sent `deleted`. A changed query that is refused rolls back: its view, hash and acks stay as they were. `TestAChangedQueryStartsOverFresh`, `TestARefusedQueryCreatesAndChangesNothing`.
 
 ---
 
@@ -549,7 +558,9 @@ makes sure each identifier appears once in its result (the owner does so in his 
 
 ⛔ Not built.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). No uniqueness check. ⚠ *my spec*: a `NULL` in an identifier column stops the run with an error naming the column (a `NULL` can never be acknowledged into the track table's primary key); what was sent before it stays sent (`TestANullIdentifierStopsTheRun`). README *Tracking a query*.
 
 ---
 
@@ -584,7 +595,9 @@ times the pages.
 
 ⛔ Not built.
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until #532's green and the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). Two cursors per run, in its one transaction: the deleted identifiers (`NOT EXISTS` over the view, planned as an anti-join; its first fetch also carries the delete guard's two counts, so the guard is checked before anything is sent), then every new or changed row (the view hashed and `LEFT JOIN`ed to the track table by the identifier — a join, never a lookup per row), in identifier order, `FETCH 1000` at a time. `TestPerf_TrackWithQuery` (`-tags perfaudit`), a `rank() OVER (PARTITION BY …)` query over 50,000 orders on the local Docker Postgres 17: first run 3.7 s with fetches of 1,000 and 4.0 s with fetches of 100 (ten times the fetches, no per-fetch cost), nothing changed 0.09 s (paged: ≈3.7 s, above), 1% changed 0.45 s, 1% deleted 1.9 s; the plans compute the window once and run no subquery per row.
 
 ---
 
@@ -609,4 +622,34 @@ times the pages.
 *(Not asked — the build's defaults: the list is ordered by `Name`; `LastAck` is zero for an entry with no acknowledged
 row; it takes no lock, so it may show a run half-way.)*
 
-⛔ Not built — backlog #533 (card `t_e99506fe`), held until the owner's ok on the build defaults.
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26 ([the-tracked-query-build-defaults-are-confirmed](#the-tracked-query-build-defaults-are-confirmed)).
+
+✅ **Built 2026-12-26** (#533). `TrackTableList(ctx, db, schema) ([]TrackedTable, error)` (track_table_list.go): `Name`, `Type`, `QueryHash`, `Rows` (its track table's count), `LastAck` (its newest `last_change`, zero when none), ordered by `Name`; a schema never tracked → an empty list, nothing created; no lock. ⚠ *my spec*: a track table dropped by hand lists with 0 rows; a track schema of the earlier shape lists its tables as it is, unchanged. `TestTrackTableListShowsTablesAndQueries`; README *Operations*; `ExampleTrackTableList`.
+
+---
+
+## the-tracked-query-build-defaults-are-confirmed
+
+> Owner (2026-12-26), asked *"need my decission?"* and shown #533's build defaults (1–10 as sent on 2026-12-22, plus
+> 11, `TrackTableList`) — *"A: ok all 11, #533 starts now; B: change some; C: keep #533 on hold"* — **"A"**, as
+> recommended.
+
+**The verdict.** Backlog #533 is built on these defaults, as sent:
+
+| # | Default |
+| --- | --- |
+| 1 | `tracked_tables` becomes `id`, `name` (was `table_name`), `type` (`table` / `view`), `query_hash`; `TrackTable` registers `table` with an empty hash; a track schema made before is brought up to it by the package |
+| 2 | `TrackedQuery{Name, Query string; IdentifierField []string}`, exported fields; `Name` is `schema.name` or bare (the search_path, as tables); the view is `<schema>_track.<name>_view`, its track table `<schema>_track.<name>_view_track`, keyed on the identifier columns with their types in the view |
+| 3 | `TrackWithQuery[T any](ctx, db, q, handler) error`, like `TrackTable`; `T` maps the query's columns and needs no `ID` |
+| 4 | `TrackWithQueryDrop(ctx, db, name) error`: under the query's lock (`ErrStillRunning` while a run holds it) drops the view, the track table and the `tracked_tables` row; an unknown name returns nil |
+| 5 | the same per-name lock, pinned settings and delete guard as tables |
+| 6 | a query's change carries `Key []any` and `ID` 0; `Ack` / `AckAll` work for both kinds |
+| 7 | an `IdentifierField` column missing from the query's result: an error naming it, before anything is created |
+| 8 | a row that stops matching the query's `WHERE` arrives `deleted` (`Key` only, zero `Data`) |
+| 9 | `TrackTableReset` stays for tables; a query starts over through `TrackWithQueryDrop` + `TrackWithQuery` |
+| 10 | a README section and an `Example` func per new export; the README's Operations rule to call `TrackWithQueryDrop` before the old system alters or drops a column or table the view reads; the perf probe gains a window-function query at volume |
+| 11 | `TrackTableList`, per [the-tracked-list-is-read-with-tracktablelist](#the-tracked-list-is-read-with-tracktablelist) |
+
+⛔ Not built — backlog #533 (card `t_e99506fe`), released 2026-12-26.
+
+✅ **Built 2026-12-26** (#533), all eleven, with these build notes: (7) the identifier columns are checked on the view once it is made, inside the transaction that makes it, which rolls back on a refusal — nothing remains, as the default asks (a `LIMIT 0` run of the query beforehand was dropped: the driver caches a statement's result columns by its text, and the same probe over a table that had gained a column failed with *cached plan must not change result type*); ⚠ *my spec* refusals beside it: a column returned twice, a column named `san_tm_…` (the package's own), a schema that does not exist. (5) a run re-reads the query's row under its lock and stops with an error, nothing sent, if another caller changed or dropped it in between. Checks: `go build ./... && go vet ./...`, gofmt, the package's 35 tests on real Postgres (each in its own `stm_` schema), the perf probe, and a mutation check — 23 of 23 killed. The lock itself is pinned by `TestAQueryRunHoldsItsLockAgainstARunADropAndAChange` and has no mutant: without it a drop or a change waits on the run's lock on the view instead of failing, so the mutant hangs rather than goes red.

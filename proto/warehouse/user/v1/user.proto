@@ -186,11 +186,12 @@ message UpdateUserRequest {
   optional string phone_number = 4 [(buf.validate.field).string.max_len = 40];
 
   // A typo in a username is fixed in place (the-username-is-editable): the same rule as at create,
-  // and still unique. User 1 keeps `root`.
+  // and still unique: lowercase letters, digits and `_` (a-username-may-hold-an-underscore). User 1
+  // keeps `root`.
   optional string username = 5 [(buf.validate.field).string = {
     min_len: 3
     max_len: 100
-    pattern: "^[a-z0-9]+$"
+    pattern: "^[a-z0-9_]+$"
   }];
 }
 
@@ -550,12 +551,13 @@ message CreateUserRequest {
   // Both tables belong to user_service, so this is ONE real transaction, not a saga.
   uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
 
-  // Username is lowercase alphanumeric only (#87) — a stable, URL/login-safe handle. The frontend
-  // enforces the same rule; this is the real gate.
+  // Username is lowercase letters, digits and `_` (#87, widened by a-username-may-hold-an-underscore
+  // so accounts moved from warehouse_infra keep their login) — a stable, URL/login-safe handle. The
+  // frontend enforces the same rule; this is the real gate.
   string username = 2 [(buf.validate.field).string = {
     min_len: 3
     max_len: 100
-    pattern: "^[a-z0-9]+$"
+    pattern: "^[a-z0-9_]+$"
   }];
   string password = 3 [(buf.validate.field).string = {
     min_len: 8

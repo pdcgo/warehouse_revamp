@@ -101,7 +101,9 @@ async function openCreate(page: Page, term: string) {
   await page.getByTestId("add-member-create").click();
 }
 
-test("CreateUser rejects an invalid username — lowercase alphanumeric only (#87)", async ({ page }) => {
+// A username is lowercase letters, digits and `_` (#87, widened by a-username-may-hold-an-underscore,
+// docs/business/user/context_decision.md, #553): `Bad_Name` is refused for its CAPITALS — its `_` alone is allowed now.
+test("CreateUser rejects an invalid username — lowercase letters, digits and _ only (#87)", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await gotoUsers(page);
 
@@ -115,6 +117,51 @@ test("CreateUser rejects an invalid username — lowercase alphanumeric only (#8
   // The frontend blocks it with a validation error; no account is created.
   await expect(page.getByTestId("add-member-error")).toBeVisible();
   await expect(page.getByTestId("submit-add-member")).toBeVisible(); // dialog stays open
+});
+
+// a-username-may-hold-an-underscore (docs/business/user/context_decision.md, owner A 2026-12-26, #553): a username is
+// lowercase letters, digits and `_`, so the accounts tools/data_migrate moves from the old system keep their login. End to
+// end: a searched handle holding a `_` is offered as the new username, CreateUser takes it and that account signs in; then
+// Edit User renames it to a handle whose `_` leads, repeats and trails (no shape rule beyond the characters — the
+// decision's ⚠ spec), UpdateUser takes that too, and the account signs in under its new name.
+const UNDERSCORE_USER = `e2e_u${SUFFIX}`;
+const UNDERSCORE_RENAMED = `_e2e__${SUFFIX}_`;
+
+test("CreateUser + UpdateUser: a username may hold _, and that account signs in", async ({ page }) => {
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+  await gotoUsers(page);
+  await narrowTo(page, UNDERSCORE_USER);
+
+  await openCreate(page, UNDERSCORE_USER);
+  await expect(page.getByTestId("add-member-new-username")).toHaveValue(UNDERSCORE_USER);
+  await page.getByTestId("add-member-new-password").fill(NEW_PASSWORD);
+  await page.getByTestId("add-member-new-name").fill("E2E Underscore");
+  await pickRole(page, ROLE_ADMINISTRATOR, "Administrator");
+  const created = page.waitForResponse((r) => r.url().endsWith("/warehouse.user.v1.UserService/CreateUser"));
+  await page.getByTestId("submit-add-member").click();
+  expect((await created).status()).toBe(200);
+  await expect(page.getByTestId(`user-row-${UNDERSCORE_USER}`)).toBeVisible();
+
+  await login(page, UNDERSCORE_USER, NEW_PASSWORD);
+  await expect(page.getByTestId("home-user")).toContainText(UNDERSCORE_USER);
+
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+  await gotoUsers(page);
+  await narrowTo(page, UNDERSCORE_USER);
+  await page.getByTestId(`row-actions-${UNDERSCORE_USER}`).click();
+  await page.getByTestId(`edit-${UNDERSCORE_USER}`).click();
+  await page.getByTestId("edit-username").fill(UNDERSCORE_RENAMED);
+  const updated = page.waitForResponse((r) => r.url().endsWith("/warehouse.user.v1.UserService/UpdateUser"));
+  await page.getByTestId("submit-edit-user").click();
+  expect((await updated).status()).toBe(200);
+  await expect(page.getByTestId("submit-edit-user")).toHaveCount(0); // the dialog closed on the save
+  await expect(page.getByTestId("edit-user-error")).toHaveCount(0);
+
+  await narrowTo(page, UNDERSCORE_RENAMED);
+  await expect(page.getByTestId(`user-row-${UNDERSCORE_RENAMED}`)).toBeVisible();
+
+  await login(page, UNDERSCORE_RENAMED, NEW_PASSWORD);
+  await expect(page.getByTestId("home-user")).toContainText(UNDERSCORE_RENAMED);
 });
 
 test("CreateUser: a new user appears, and can immediately sign in", async ({ page }) => {

@@ -31,7 +31,7 @@ func TrackTableReset(ctx context.Context, db *gorm.DB, tablename string) error {
 	}
 
 	return db.Transaction(func(tx *gorm.DB) error {
-		err := tryRunLock(tx, tb)
+		err := tryRunLock(tx, tb.label)
 		if err != nil {
 			return err
 		}

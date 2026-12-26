@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
+import { pickRack } from "../shared/pickers";
 
 // A RETURN GOES BACK ON THE SHELF (docs/business/inventory/return_decision.md), END TO END on the real server:
 //
@@ -80,6 +81,22 @@ async function move(page: Page, teamId: string, orderId: string, to: string) {
 
 async function useTeam(page: Page, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
+}
+
+// THE LINE'S ONE NOTE on Terima Retur (terima-retur-is-terimas-own-body: one optional note a line, for its broken and its
+// missing units together) — info on the line with one button (the-problem-notes-are-info-that-opens-a-dialog): Add opens
+// the block's dialog (portalled, so read from the page), the note is typed there, and Save writes it to the line, which
+// then says it. It was one field on the line, in the page's own components (gone).
+async function writeLineNote(page: Page, productId: string, note: string) {
+  const block = `accept-problem-block-${productId}`;
+  await expect(page.getByTestId(`${block}-empty`)).toBeVisible();
+  await page.getByTestId(`${block}-edit`).click();
+  const dialog = page.getByTestId(`${block}-dialog`);
+  await expect(dialog).toBeVisible();
+  await page.getByTestId(`accept-problem-note-${productId}`).fill(note);
+  await page.getByTestId(`${block}-save`).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`${block}-note`)).toHaveText(note);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -200,7 +217,9 @@ test("Wrong warehouse: the shipping warehouse is told where the parcel goes, and
   await page.goto(`/warehouse-orders/${state.order}/accept-return?from=old`);
   await expect(page).toHaveURL(new RegExp(`/inventories/returns/${state.order}/accept\\?from=old$`));
   await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${RETURN_WAREHOUSE_NAME}`);
-  await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
+  // terima-retur-is-terimas-own-body: Accept is the shared body's (accept-submit — the page's own button is gone); a refusal
+  // draws no body, so none.
+  await expect(page.getByTestId("accept-submit")).toHaveCount(0);
 
   // The server is the gate, not the screen.
   const refused = await call(page, "selling.v1.OrderService/OrderReturnAccept", {
@@ -219,28 +238,38 @@ test("Accept: 1 broken with a note, 1 missing, the 2 sound back on the return wa
 
   // Retur's accept page (/inventories/returns/:id/accept since hfrada's 3a8d1755) — the line reads Ordered and its pcs mark
   // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*).
+  // terima-retur-is-terimas-own-body: the page is the shared accept body (ReceiveBoxView, source="return"), its line keyed by
+  // the PRODUCT — accept-line-<pid>, accept-ordered-<pid>(-pcs); the page's own line, by the order's item, is gone.
   await page.goto(`/inventories/returns/${state.order}/accept`);
-  const line = page.getByTestId(`return-accept-line-${state.item}`);
+  const pid = state.product;
+  const line = page.getByTestId(`accept-line-${pid}`);
   await expect(line).toBeVisible();
-  await expect(page.getByTestId(`return-accept-ordered-${state.item}`)).toContainText("Ordered");
-  await expect(page.getByTestId(`return-accept-ordered-${state.item}-pcs`)).toHaveText("4 pcs");
+  await expect(page.getByTestId(`accept-ordered-${pid}`)).toContainText("Ordered");
+  await expect(page.getByTestId(`accept-ordered-${pid}-pcs`)).toHaveText("4 pcs");
 
-  await page.getByTestId(`return-accept-broken-${state.item}`).fill("1");
-  await page.getByTestId(`return-accept-missing-${state.item}`).fill("1");
-  await expect(page.getByTestId(`return-accept-sound-${state.item}`)).toHaveText("2");
-  await page.getByTestId(`return-accept-note-${state.item}`).fill(NOTE);
+  // terima-retur-is-terimas-own-body: the parcel opens WHOLE (Received 4) and what is short or broken is typed in the shared
+  // line's two boxes — Missing sets Received to the rest (received-and-missing-set-each-other), Broken is among those
+  // received. Good (accept-good-<pid>, the line's *sound*) is worked out, never typed: 4 − 1 missing − 1 broken = 2.
+  await page.getByTestId(`accept-missing-input-${pid}`).fill("1");
+  await expect(page.getByTestId(`accept-received-${pid}`)).toHaveValue("3");
+  await page.getByTestId(`accept-broken-${pid}`).fill("1");
+  await expect(page.getByTestId(`accept-good-${pid}`)).toHaveText("2");
+  await expect(page.getByTestId(`accept-broken-count-${pid}`)).toHaveText("1");
+  await expect(page.getByTestId(`accept-missing-${pid}`)).toHaveText("1");
+  await writeLineNote(page, pid, NOTE);
 
-  // The first rack row follows the sound units — only the rack is asked.
-  const rackRow = page.getByTestId(`return-accept-rack-${state.item}-0`);
-  await rackRow.getByTestId("rack-select").click();
-  await rackRow.getByTestId(`rack-select-option-${state.returnRack}`).click();
-  await expect(page.getByTestId("return-accept-ready")).toBeVisible();
+  // The first rack row follows the good units — only the rack is asked (a checked pick: pickRack).
+  await pickRack(page.getByTestId(`accept-placement-${pid}-0`), state.returnRack);
+  await expect(page.getByTestId(`accept-placement-qty-${pid}-0`)).toHaveValue("2");
+  // terima-retur-is-terimas-own-body: the shared ready line says it is ready (the page's own ready box is gone).
+  await expect(page.getByTestId("accept-ready-line-ready")).toBeVisible();
 
-  await page.getByTestId("return-accept-submit").click();
+  await page.getByTestId("accept-submit").click();
   await page.getByTestId("confirm-action").click();
-  // Opened by its address, the accept goes back to the order's page — since #238 /warehouse-orders/<id>/detail
-  // (warehouse_order_detail_decision.md: Accept Return's way back lands on the order's page).
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
+  // Opened by its address, the accept goes back to the return's own page (#552, hfrada 2026-12-24 —
+  // a-return-page-folds-what-the-door-does-not-read: /inventories/returns/<id> is the return's page now, and Terima Retur's
+  // way back and *open the order* lead there; until #552 it was the order's page, /warehouse-orders/<id>/detail).
+  await expect(page).toHaveURL(new RegExp(`/inventories/returns/${state.order}$`));
 
   // THE SOUND UNITS ARE ON THE RACK — 2 of the 4; the broken one thrown away, the missing one never here.
   await page.goto(`/inventories/racks/${state.returnRack}`);
@@ -302,9 +331,12 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   expect(read?.returnOrderId).toBe(state.order);
 
   // THE LIST: the row's source names the order; a click opens the order's warehouse page — not the batch the row opens.
+  // a-batchs-source-is-its-own-column (batches_decision.md): the cell is the record's name, *Order #<id>*, over a badge of
+  // its kind, *Return* — it read *Return · order #<id>* in one badge; the name is what opens the order.
   await page.goto("/inventories/batches");
   const source = page.getByTestId(`batches-source-${batch}`);
-  await expect(source).toHaveText(`Return · order #${state.order}`);
+  await expect(source).toHaveText(`Order #${state.order}`);
+  await expect(page.getByTestId(`batches-source-${batch}-kind`)).toHaveText("Return");
   await expect(source).toHaveAttribute("data-order-id", state.order);
   await source.click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
@@ -315,7 +347,8 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   await expect(page).toHaveURL(/\/inventories\/batches(\?.*)?$/);
   await expect(page.getByTestId(`batches-source-${batch}`)).toBeVisible();
 
-  // THE BATCH'S PAGE: its Dari reads the same, and opens the same order.
+  // THE BATCH'S PAGE: the pill under its title names the return and its order (a-batchs-source-is-its-own-column: *a batch's
+  // page — one pill under the title*), and opens the same order.
   await page.goto(`/inventories/batches/${batch}`);
   const from = page.getByTestId("batch-detail-return");
   await expect(from).toHaveText(`Return · order #${state.order}`);

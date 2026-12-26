@@ -210,9 +210,14 @@ var auditDailyScreens = []auditScreenDef{
 		Role: "wh_owner", Rows: "#126", Phase: "P4",
 		Typing: []auditTypingField{
 			{Name: "line count", TestID: "accept-received-{product}", Keys: auditQtyKeys},
-			// The missing units' note shows once the line is counted short: 3 of the 10 ordered.
+			// The missing units' note shows once the line is counted short — 3 of the 10 ordered — and is typed in the
+			// dialog its block's Tambah opens (the-problem-notes-are-info-that-opens-a-dialog; #554: until then this
+			// field timed out, its textarea never on screen).
 			{Name: "line note", TestID: "accept-missing-note-{product}", Keys: auditTextKeys,
-				Setup: []auditStep{stepFill("accept-received-{product}", "3")}},
+				Setup: []auditStep{
+					stepFill("accept-received-{product}", "3"), stepClick("accept-missing-block-{product}-edit"),
+					stepWait("accept-missing-note-{product}"),
+				}},
 		},
 		Note: "An open restock's accept form — the 8-line one restock-edit also opens (#421: typing is measured on a " +
 			"box of several lines; its first line is the seed's first product). No write measured: the accept is the " +
@@ -250,20 +255,33 @@ var auditDailyScreens = []auditScreenDef{
 			"selling team's return warehouse) — until #431 no return was seeded and the list was measured empty.",
 	},
 	{
-		// Since #431: Terima Retur, typed on the seed's 8-line returned parcel — the restock-accept pattern (#421).
+		// Since #431: Terima Retur, typed on the seed's 8-line returned parcel — the restock-accept pattern (#421). Since
+		// #554 on Terima's own body (terima-retur-is-terimas-own-body, features/receiving/ReceiveBoxView): a line's
+		// controls are restock-accept's accept-* ids keyed by the line's PRODUCT, and its note and the courier's are
+		// typed in the dialog their block's button opens (the-problem-notes-are-info-that-opens-a-dialog).
 		Name: "return-accept", Page: "order-return-accept", Route: "/inventories/returns/{return_order}/accept",
-		Role: "wh_owner", Ready: `[data-testid="return-accept-lines"]`, Rows: "#126", Phase: "P4",
+		Role: "wh_owner", Ready: `[data-testid="accept-lines"]`, Rows: "#126", Phase: "P4",
 		Typing: []auditTypingField{
-			{Name: "line broken", TestID: "return-accept-broken-{return_item}", Keys: auditQtyKeys},
-			// The line's note shows once something on it is broken or missing: 1 broken of the 6.
-			{Name: "line note", TestID: "return-accept-note-{return_item}", Keys: auditTextKeys,
-				Setup: []auditStep{stepFill("return-accept-broken-{return_item}", "1")}},
-			{Name: "courier note", TestID: "return-accept-charge-note", Keys: auditTextKeys},
+			// The parcel opens whole (a-return-is-never-partial), so Rusak is typeable at once: 2 to 6 of the 6.
+			{Name: "line broken", TestID: "accept-broken-{return_product}", Keys: auditQtyKeys},
+			// The line's one note (a-return-door-row-carries-an-optional-note) shows once something on it is broken
+			// or missing — 1 broken of the 6 — and is typed in the dialog its block's Tambah opens.
+			{Name: "line note", TestID: "accept-problem-note-{return_product}", Keys: auditTextKeys,
+				Setup: []auditStep{
+					stepFill("accept-broken-{return_product}", "1"), stepClick("accept-problem-block-{return_product}-edit"),
+					stepWait("accept-problem-note-{return_product}"),
+				}},
+			// The courier's note, in the dialog the charge's Tambah opens (the-accept-cod-is-its-info-and-a-button).
+			{Name: "courier note", TestID: "accept-courier-note", Keys: auditTextKeys,
+				Setup: []auditStep{stepClick("accept-courier-add"), stepWait("accept-courier-note")}},
 		},
 		Note: "The seed's returned parcel (#431): 8 lines of 6 units, this warehouse the selling team's return " +
-			"warehouse, so every line is typeable; its first line is typed in. Usable waits on the lines' column " +
-			"(`return-accept-lines`) — the page's root test id is drawn by its refused and already-accepted states too. " +
-			"No write measured: the accept is the return's one-way step.",
+			"warehouse, so every line is typeable; its first line is typed in. Since #554 on Terima's own body " +
+			"(terima-retur-is-terimas-own-body): usable waits on the body's lines column (`accept-lines`) — the page's " +
+			"root test id (`return-accept-page`) is drawn by its refused and already-accepted states too; a line's " +
+			"controls are keyed by its product (`{return_product}`, the parcel's first line's), and the line's note and " +
+			"the courier's are typed in the dialogs their Tambah opens. No write measured: the accept is the return's " +
+			"one-way step.",
 	},
 	{
 		Name: "statement", Page: "daily-statement", Route: "/statement", Role: "wh_owner", Ready: auditMainReady,

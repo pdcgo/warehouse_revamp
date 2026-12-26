@@ -143,8 +143,8 @@ func TestFirstRunSendsEveryRowNewThenNothing(t *testing.T) {
 		t.Fatalf("max_delete_percent = %q, want the seeded 10", v)
 	}
 
-	if n := scalar[int64](t, db, `SELECT count(*) FROM `+schema+`_track.tracked_tables WHERE table_name = 'users'`); n != 1 {
-		t.Fatalf("tracked_tables rows for users = %d, want 1", n)
+	if n := scalar[int64](t, db, `SELECT count(*) FROM `+schema+`_track.tracked_tables WHERE name = 'users' AND type = 'table' AND query_hash = ''`); n != 1 {
+		t.Fatalf("tracked_tables rows for users (type table, no query hash) = %d, want 1", n)
 	}
 
 	if n := scalar[int64](t, db, `SELECT count(*) FROM `+schema+`_track.users_track`); n != 3 {
