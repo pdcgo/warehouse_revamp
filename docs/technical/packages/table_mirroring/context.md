@@ -21,6 +21,11 @@
         - `id`
         - `table_name`, its unique
 
+        🔄 *(2026-12-26, owner A, revamp_dev Telegram)* Since #533 the column is `name`, beside `type` (table / view)
+        and `query_hash` — renamed by the owner's later
+        [a-query-is-tracked-like-a-table](context_decision.md#a-query-is-tracked-like-a-table); the package brings an
+        older track schema up to it. A tracked query's track table is `[name]_view_track`.
+
     - `[table_name]_track`
         - `id`, primary key, not autoincrement but use primary key source table primary key.
         - `last_hash`, hash of row source table
