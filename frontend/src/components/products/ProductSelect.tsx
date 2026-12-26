@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Avatar, Badge, Combobox, HStack, Icon, Portal, Span, Stack, useListCollection } from "@chakra-ui/react";
+import { Avatar, Badge, Combobox, HStack, Icon, Portal, Span, Stack, Text, useListCollection } from "@chakra-ui/react";
 import { Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type ProductSearchScope, type SearchedProduct, useProductSearch } from "../../features/products/queries";
+import { useIsMobile } from "../../layouts/shell";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { useDebounced } from "../../lib/useDebounced";
+import { SelectSheet } from "../pickers/SelectSheet";
 
 // What a picked product contributes to an order line — a SNAPSHOT (#67): the opaque product id plus
 // the sku/name frozen at order time. Price is not here: a product has no catalogue price, so the CS
@@ -47,6 +49,8 @@ export interface ProductSelectProps {
    * tree (the reason RackSelect and ShopSelect never portal). Kept on by default so every page-level use is unchanged.
    */
   portalled?: boolean;
+  /** ON A PHONE, A DRAWER with this title in place of the list (a-phones-pickers-are-drawers) — the field's own name. */
+  sheetTitle?: string;
 }
 
 // ProductSelect is the shared catalogue picker for an order line (#90). Unlike the bounded ShopSelect,
@@ -59,7 +63,7 @@ export interface ProductSelectProps {
 // satu"*, a-search-select-reopens-whole). The picked label the machine writes into the field used to be sent as the
 // search, so the list opened again held the one product picked. A catalogue cannot be loaded whole, so "everything" is
 // its first page — and the picked product stays on the list, so its label never goes blank.
-export const description = "Searchable product picker (Chakra Combobox, server-side). Opened with nothing typed it lists the first page; typing searches it from one letter, and only what is typed — a warehouse's too — opened again after a pick it shows the list, not the one picked. Each option shows its picture (the cover, or the package placeholder). Emits the picked product's id + product code + name snapshot, and `null` when the × empties it (a caller holding `value` clears it, so the × goes). `scope`: \"team\" (default, this team's catalogue), \"all\" (cross-team discovery, #110 — selling roles only) or \"warehouse\" (only what this warehouse holds or has held, each with its owner — a-warehouse-picks-only-what-it-has-held).";
+export const description = "Searchable product picker (Chakra Combobox, server-side). Opened with nothing typed it lists the first page; typing searches it from one letter, and only what is typed — a warehouse's too — opened again after a pick it shows the list, not the one picked. Each option shows its picture (the cover, or the package placeholder). Emits the picked product's id + product code + name snapshot, and `null` when the × empties it (a caller holding `value` clears it, so the × goes). `scope`: \"team\" (default, this team's catalogue), \"all\" (cross-team discovery, #110 — selling roles only) or \"warehouse\" (only what this warehouse holds or has held, each with its owner — a-warehouse-picks-only-what-it-has-held). `sheetTitle`: on a phone the field opens a drawer instead (SelectSheet), its search the server's.";
 
 export function ProductSelect({
   teamId,
@@ -69,8 +73,10 @@ export function ProductSelect({
   placeholder = "Search products by name or product code",
   disabled,
   portalled = true,
+  sheetTitle,
 }: ProductSelectProps) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
   const [input, setInput] = useState("");
   // The product picked here — kept on the list, so the field can always name it.
   const [picked, setPicked] = useState<SearchedProduct | null>(null);
@@ -95,6 +101,68 @@ export function ProductSelect({
     set(picked && !found.some((p) => p.id === picked.id) ? [picked, ...found] : found);
   }, [teamId, results.data, picked, set]);
 
+  const pick = (product: SearchedProduct) => {
+    setPicked(product);
+    onChange?.({ id: product.id, productCode: product.productCode, name: product.name });
+  };
+  const clear = () => {
+    setPicked(null);
+    onChange?.(null);
+  };
+
+  // ONE OPTION, the same in the list and in a phone's drawer.
+  const option = (p: SearchedProduct) => (
+    <>
+      {/* ITS PICTURE (owner: *"select product ada gambarnya"*, a-product-option-shows-its-picture) — the cover as
+          ProductListItem draws it, smaller for an option row; the package icon when it has none. */}
+      <Avatar.Root shape="rounded" size="sm" colorPalette="gray" flexShrink={0}>
+        <Avatar.Fallback>
+          <Icon as={Package} boxSize="3.5" />
+        </Avatar.Fallback>
+        <Avatar.Image src={p.imageUrl || undefined} alt={p.name} data-testid={`product-select-image-${p.productCode}`} />
+      </Avatar.Root>
+      <Stack gap="0" flex="1" minW="0">
+        <HStack gap="2">
+          <Span fontWeight="medium">{p.productCode}</Span>
+          {/* Archived by its seller, still on this warehouse's shelf (an-archived-product-held-here-can-be-picked). */}
+          {p.archived && (
+            <Badge size="sm" variant="subtle" data-testid={`product-select-archived-${p.productCode}`}>
+              {t("products.picker.archived")}
+            </Badge>
+          )}
+        </HStack>
+        <Span fontSize="xs" color="fg.muted">
+          {/* The warehouse scope names the OWNER beside the product: a warehouse holds several teams'
+              goods, and two teams' "Kaos Polos" are two products. */}
+          {p.ownerName ? `${p.name} · ${p.ownerName}` : p.name}
+        </Span>
+      </Stack>
+    </>
+  );
+
+  if (phone && sheetTitle !== undefined) {
+    return (
+      <SelectSheet<SearchedProduct>
+        title={sheetTitle}
+        items={results.data === undefined ? undefined : collection.items}
+        valueOf={(p) => p.id.toString()}
+        onSearch={setInput}
+        renderOption={(p) => <HStack gap="3">{option(p)}</HStack>}
+        renderValue={(p) => <Text lineClamp={1}>{p.name}</Text>}
+        value={value !== undefined && value > 0n ? value.toString() : null}
+        onPick={pick}
+        onClear={clear}
+        placeholder={placeholder}
+        searchPlaceholder={t("products.picker.search")}
+        emptyText={t("products.picker.none")}
+        noMatchText={t("products.picker.none")}
+        disabled={disabled}
+        testId="product-select"
+        optionTestId={(p) => `product-select-option-${p.productCode}`}
+      />
+    );
+  }
+
   return (
     <Combobox.Root
       collection={collection}
@@ -106,15 +174,11 @@ export function ProductSelect({
         // produknya sudah close"*). Swallowed, a caller holding `value` kept the old product, so the field was put back,
         // the × stayed, and the dialog still sent the product that was cleared.
         if (picked === undefined) {
-          setPicked(null);
-          onChange?.(null);
+          clear();
           return;
         }
         const product = collection.items.find((p) => p.id.toString() === picked);
-        if (product) {
-          setPicked(product);
-          onChange?.({ id: product.id, productCode: product.productCode, name: product.name });
-        }
+        if (product) pick(product);
       }}
       // Opens on a click too — it has a first page to show now.
       openOnClick
@@ -135,34 +199,7 @@ export function ProductSelect({
             <Combobox.Empty data-testid="product-select-none">{t("products.picker.none")}</Combobox.Empty>
             {collection.items.map((p) => (
               <Combobox.Item item={p} key={p.id.toString()} data-testid={`product-select-option-${p.productCode}`}>
-                {/* ITS PICTURE (owner: *"select product ada gambarnya"*, a-product-option-shows-its-picture) — the cover as
-                    ProductListItem draws it, smaller for an option row; the package icon when it has none. */}
-                <Avatar.Root shape="rounded" size="sm" colorPalette="gray" flexShrink={0}>
-                  <Avatar.Fallback>
-                    <Icon as={Package} boxSize="3.5" />
-                  </Avatar.Fallback>
-                  <Avatar.Image
-                    src={p.imageUrl || undefined}
-                    alt={p.name}
-                    data-testid={`product-select-image-${p.productCode}`}
-                  />
-                </Avatar.Root>
-                <Stack gap="0" flex="1" minW="0">
-                  <HStack gap="2">
-                    <Span fontWeight="medium">{p.productCode}</Span>
-                    {/* Archived by its seller, still on this warehouse's shelf (an-archived-product-held-here-can-be-picked). */}
-                    {p.archived && (
-                      <Badge size="sm" variant="subtle" data-testid={`product-select-archived-${p.productCode}`}>
-                        {t("products.picker.archived")}
-                      </Badge>
-                    )}
-                  </HStack>
-                  <Span fontSize="xs" color="fg.muted">
-                    {/* The warehouse scope names the OWNER beside the product: a warehouse holds several teams'
-                        goods, and two teams' "Kaos Polos" are two products. */}
-                    {p.ownerName ? `${p.name} · ${p.ownerName}` : p.name}
-                  </Span>
-                </Stack>
+                {option(p)}
                 <Combobox.ItemIndicator />
               </Combobox.Item>
             ))}

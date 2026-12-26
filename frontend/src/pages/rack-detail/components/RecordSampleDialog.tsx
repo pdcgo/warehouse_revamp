@@ -1,32 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Dialog,
-  Field,
-  HStack,
-  Icon,
-  Input,
-  Portal,
-  Spinner,
-  Stack,
-  Text,
-  Textarea,
-} from "@chakra-ui/react";
-import { Gift, Lock } from "lucide-react";
+import { Alert, Box, Button, Field, HStack, Icon, Input, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Gift } from "lucide-react";
 
 import { rpcError } from "../../../api/clients";
+import { DialogSheet } from "../../../components/chrome/DialogSheet";
+import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { toaster } from "../../../components/feedback/Toaster";
 import { CharCount } from "../../../components/inputs/CharCount";
 import { QuantityInput } from "../../../components/inputs/QuantityInput";
-import { ProductListItem } from "../../../components/products/ProductListItem";
+import { RackIdentityCard } from "../../../features/racks/RackIdentityCard";
 import { useRackContents, useRackSample } from "../../../features/racks/queries";
 import type { Rack, RackStockLine } from "../../../gen/warehouse/inventory/v1/rack_pb";
 import { useIsMobile } from "../../../layouts/shell";
+import { ShelfLine } from "./ShelfLine";
 
 const units = (raw: string | undefined) => {
   const n = Number(raw ?? "");
@@ -57,9 +45,9 @@ export function RecordSampleDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  // FULL SCREEN ONLY ON A PHONE — by the JS breakpoint, never a responsive `size`: Chakra merges a responsive variant, so
-  // `{ base: "full", md: ... }` kept full's min-height on desktop and stretched the dialog to the window's height.
   const isMobile = useIsMobile();
+  const formId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
 
   const contents = useRackContents({ warehouseId, rackId: rack.id, enabled: open });
   const lines = contents.data?.lines ?? [];
@@ -129,163 +117,140 @@ export function RecordSampleDialog({
     );
   }
 
+  const goods = contents.isPending ? (
+    <ListSkeleton rows={3} testId="sample-loading" />
+  ) : contents.isError ? (
+    <Text color="error.fg" data-testid="sample-contents-error">
+      {rpcError(contents.error)}
+    </Text>
+  ) : lines.length === 0 ? (
+    <Text color="fg.muted" data-testid="sample-empty">
+      {t("racks.sample.empty")}
+    </Text>
+  ) : (
+    <Stack gap="field">
+      {lines.map((line) => {
+        const product = products.get(line.productId.toString());
+        const pid = line.productId.toString();
+
+        return (
+          <ShelfLine
+            key={pid}
+            line={line}
+            product={product}
+            name={nameOf(line)}
+            teamName={product ? teamNames.get(product.teamId.toString()) : undefined}
+            testId="sample"
+            beside={
+              <QuantityInput
+                boxed
+                size="sm"
+                value={quantities[pid] ?? ""}
+                onChange={(quantity) => setQuantities((prev) => ({ ...prev, [pid]: quantity }))}
+                min={0}
+                max={Number(line.onHand)}
+                aria-label={t("racks.sample.quantity", { name: nameOf(line) })}
+                testId={`sample-qty-${pid}`}
+              />
+            }
+          />
+        );
+      })}
+    </Stack>
+  );
+  const half = isMobile ? "1" : undefined;
+
   return (
-    <Dialog.Root
+    <DialogSheet
+      sheet={isMobile}
       open={open}
-      onOpenChange={(e) => onOpenChange(e.open)}
-      size={isMobile ? "full" : "md"}
-      scrollBehavior="inside"
-    >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="record-sample-dialog">
-            <form onSubmit={submit} style={{ display: "contents" }}>
-              <Dialog.Header>
-                <Dialog.Title>{t("racks.sample.title", { code: rack.code })}</Dialog.Title>
-              </Dialog.Header>
+      onOpenChange={onOpenChange}
+      size="lg"
+      title={t("racks.sample.title")}
+      contentTestId="record-sample-dialog"
+      closeOnInteractOutside={false}
+      // A phone starts on Batal: its keyboard would cover the sheet.
+      initialFocusEl={isMobile ? () => cancel.current : undefined}
+      body={
+        <form id={formId} onSubmit={submit}>
+          <Stack gap="card">
+            <RackIdentityCard rack={rack} testId="sample-identity" />
 
-              <Dialog.Body>
-                <Stack gap="card">
-                  {error && (
-                    <Alert.Root status="error" data-testid="sample-error">
-                      <Alert.Indicator />
-                      <Alert.Content>
-                        <Alert.Title>{t("racks.sample.refused")}</Alert.Title>
-                        <Alert.Description>{error}</Alert.Description>
-                      </Alert.Content>
-                    </Alert.Root>
-                  )}
+            {error && (
+              <Alert.Root status="error" data-testid="sample-error">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Title>{t("racks.sample.refused")}</Alert.Title>
+                  <Alert.Description>{error}</Alert.Description>
+                </Alert.Content>
+              </Alert.Root>
+            )}
 
-                  {/* FINAL, said before it is sent: a sample is never rolled back (a-handed-over-sample-is-final). */}
-                  <Text fontSize="sm" color="fg.muted" data-testid="sample-final">
-                    {t("racks.sample.intro")}
-                  </Text>
+            {/* FINAL, said before it is sent: a sample is never rolled back (a-handed-over-sample-is-final). */}
+            <Text fontSize="sm" color="fg.muted" data-testid="sample-final">
+              {t("racks.sample.intro")}
+            </Text>
 
-                  {contents.isPending ? (
-                    <Spinner colorPalette="brand" />
-                  ) : contents.isError ? (
-                    <Text color="error.fg" data-testid="sample-contents-error">
-                      {rpcError(contents.error)}
-                    </Text>
-                  ) : lines.length === 0 ? (
-                    <Text color="fg.muted" data-testid="sample-empty">
-                      {t("racks.sample.empty")}
-                    </Text>
-                  ) : (
-                    <Stack gap="field">
-                      {lines.map((line) => {
-                        const product = products.get(line.productId.toString());
-                        const pid = line.productId.toString();
+            {goods}
 
-                        return (
-                          <Box
-                            key={pid}
-                            borderWidth="1px"
-                            borderColor="border"
-                            borderRadius="md"
-                            p="3"
-                            data-testid={`sample-line-${pid}`}
-                          >
-                            <Stack gap="2">
-                              <HStack justify="space-between" align="start" gap="3">
-                                <ProductListItem
-                                  product={product ?? { id: line.productId, name: nameOf(line) }}
-                                  teamName={product ? teamNames.get(product.teamId.toString()) : undefined}
-                                />
-                                <Text fontSize="sm" color="fg.muted" flexShrink={0}>
-                                  {t("racks.move.onRack", { count: Number(line.onHand) })}
-                                </Text>
-                              </HStack>
+            <Field.Root required invalid={plan.total > 0 && recipientMissing}>
+              <Field.Label>{t("racks.sample.recipient")}</Field.Label>
+              <Input
+                value={recipient}
+                maxLength={200}
+                placeholder={t("racks.sample.recipientPlaceholder")}
+                data-testid="sample-recipient"
+                onChange={(e) => setRecipient(e.target.value)}
+              />
+              <Field.HelperText>{t("racks.sample.recipientHelp")}</Field.HelperText>
+              <CharCount value={recipient} max={200} testId="sample-recipient-count" />
+            </Field.Root>
 
-                              {line.counting ? (
-                                <HStack gap="2" data-testid={`sample-counting-${pid}`}>
-                                  <Badge colorPalette="warning" variant="subtle">
-                                    <Icon as={Lock} boxSize="3" />
-                                    {t("racks.move.counting")}
-                                  </Badge>
-                                  <Text fontSize="xs" color="fg.muted">
-                                    {t("racks.move.countingHelp")}
-                                  </Text>
-                                </HStack>
-                              ) : (
-                                <HStack gap="2">
-                                  <QuantityInput
-                                    value={quantities[pid] ?? ""}
-                                    onChange={(quantity) => setQuantities((prev) => ({ ...prev, [pid]: quantity }))}
-                                    min={0}
-                                    max={Number(line.onHand)}
-                                    aria-label={t("racks.sample.quantity", { name: nameOf(line) })}
-                                    testId={`sample-qty-${pid}`}
-                                  />
-                                  <Text fontSize="sm" color="fg.muted">
-                                    {t("racks.sample.given")}
-                                  </Text>
-                                </HStack>
-                              )}
-                            </Stack>
-                          </Box>
-                        );
-                      })}
-                    </Stack>
-                  )}
-
-                  <Field.Root required invalid={plan.total > 0 && recipientMissing}>
-                    <Field.Label>{t("racks.sample.recipient")}</Field.Label>
-                    <Input
-                      value={recipient}
-                      maxLength={200}
-                      placeholder={t("racks.sample.recipientPlaceholder")}
-                      data-testid="sample-recipient"
-                      onChange={(e) => setRecipient(e.target.value)}
-                    />
-                    <Field.HelperText>{t("racks.sample.recipientHelp")}</Field.HelperText>
-                    <CharCount value={recipient} max={200} testId="sample-recipient-count" />
-                  </Field.Root>
-
-                  <Field.Root>
-                    <Field.Label>{t("racks.move.note")}</Field.Label>
-                    {/* A note is a two-row box, its count against the limit (a-limited-field-shows-its-count). */}
-                    <Textarea
-                      rows={2}
-                      value={note}
-                      maxLength={500}
-                      placeholder={t("racks.sample.notePlaceholder")}
-                      data-testid="sample-note"
-                      onChange={(e) => setNote(e.target.value)}
-                    />
-                    <CharCount value={note} max={500} testId="sample-note-count" />
-                  </Field.Root>
-
-                  {plan.total > 0 && (
-                    <Text fontSize="sm" data-testid="sample-summary">
-                      {t("racks.sample.summary", { units: plan.total, products: plan.lines.length })}
-                    </Text>
-                  )}
-                </Stack>
-              </Dialog.Body>
-
-              <Dialog.Footer>
-                <Dialog.ActionTrigger asChild>
-                  <Button variant="outline" data-testid="sample-cancel">
-                    {t("racks.move.cancel")}
-                  </Button>
-                </Dialog.ActionTrigger>
-                <Button
-                  type="submit"
-                  colorPalette="brand"
-                  disabled={!canSubmit}
-                  loading={sample.isPending}
-                  data-testid="sample-submit"
-                >
-                  <Icon as={Gift} boxSize="4" />
-                  {t("racks.sample.submit")}
-                </Button>
-              </Dialog.Footer>
-            </form>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+            <Field.Root>
+              <Field.Label>{t("racks.move.note")}</Field.Label>
+              {/* A note is a two-row box, its count against the limit (a-limited-field-shows-its-count). */}
+              <Textarea
+                rows={2}
+                value={note}
+                maxLength={500}
+                placeholder={t("racks.sample.notePlaceholder")}
+                data-testid="sample-note"
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <CharCount value={note} max={500} testId="sample-note-count" />
+            </Field.Root>
+          </Stack>
+        </form>
+      }
+      footer={
+        // How much is about to go, over the buttons — in sight however long the rack's list is.
+        <Stack gap="2" w="full" direction={{ base: "column", md: "row" }} align={{ md: "center" }}>
+          <Box flex="1" minW="0">
+            {plan.total > 0 && (
+              <Text fontSize="sm" color="fg.muted" data-testid="sample-summary">
+                {t("racks.sample.summary", { units: plan.total, products: plan.lines.length })}
+              </Text>
+            )}
+          </Box>
+          <HStack gap="2">
+            <Button ref={cancel} variant="outline" flex={half} data-testid="sample-cancel" onClick={() => onOpenChange(false)}>
+              {t("racks.move.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              colorPalette="brand"
+              flex={half}
+              disabled={!canSubmit}
+              loading={sample.isPending}
+              data-testid="sample-submit"
+            >
+              <Icon as={Gift} boxSize="4" />
+              {t("racks.sample.submit")}
+            </Button>
+          </HStack>
+        </Stack>
+      }
+    />
   );
 }

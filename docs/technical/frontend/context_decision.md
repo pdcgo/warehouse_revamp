@@ -156,14 +156,14 @@ when it applies one of these.
 | [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects — 🔄 2026-12-05: the return accept page is Retur's, `/inbound/returns/:orderId/accept` ([returns-are-handled-by-retur-not-the-order-list](warehouse_order_list_decision.md#returns-are-handled-by-retur-not-the-order-list)) — 🔄 2026-12-11 reversed — `/orders`, `/order-drafts`, `/warehouse-orders` and `/products` again, the return accept page `/inventories/returns/:orderId/accept`, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
 | [a-file-picker-says-it-is-reading-the-file](#a-file-picker-says-it-is-reading-the-file) | ⛔ withdrawn by the owner (his antivirus was the cause) · a picker on the shared receipt upload shows *Membaca file…* from the file dialog closing until Chrome hands the file over (owner B against A, 2026-12-11) — the wait is Chrome's, made visible, not shorter | owner, against my recommendation, 2026-12-11 |
 | [the-browser-tab-names-the-page-and-its-record](#the-browser-tab-names-the-page-and-its-record) | the browser tab reads `<section> · PDC Warehouse`, and on a detail page `<section> <record> · PDC Warehouse` once it loads — the record by its code or name, never a buyer's (owner B against A, 2026-12-11) | owner, against my recommendation, 2026-12-11 |
-| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right | the warehouse order list, 2026-12-03; the batch list, 2026-12-11; the warehouse restock list, 2026-12-15 — every other list as it is next worked on |
+| [a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it) | on a desktop a list's search takes all the room the strip leaves, and Reset — outlined with its icon, there from the start, off while nothing narrows — ends the strip alone at its right — 🔄 2026-12-26: not where the search stands alone — [a-search-alone-has-no-reset](#a-search-alone-has-no-reset) | the warehouse order list, 2026-12-03; the batch list, 2026-12-11; the warehouse restock list, 2026-12-15 — every other list as it is next worked on |
 | [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | the menu is as it was before Barang Masuk and Barang Keluar — a warehouse's Operasional **Produk · Pesanan · Inventaris ▸** (every stock job, Stok Opname and Stok Ditemukan last), a selling team's **Produk ▸ · Inventaris ▸ Restok · Transfer Stok · Kirim Paket · Pemasok ▸ · Toko · Pesanan ▸ Daftar · Draf**; the paths went back too, [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | the desktop sidebar and the More sheet, 2026-12-11 |
 | [the-warehouses-transfers-are-one-line-with-two-tabs](#the-warehouses-transfers-are-one-line-with-two-tabs) | a warehouse's transfers are ONE menu line, **Transfer Stok**, and its two directions are tabs at the top of the page — **Keluar** · **Masuk**, both at `/inventories/transfer`, Masuk with `?direction=incoming`; the line is lit on both | the warehouse transfer list, 2026-12-11 |
 | [the-routes-are-back-under-inventories](#the-routes-are-back-under-inventories) | every path is back where it was before 2026-12-05 — the stock jobs under `/inventories` (restock, transfer, custom-shipments, returns, opname, found-stock, suppliers), the orders at `/orders`, `/order-drafts`, `/warehouse-orders`, every team's Produk at `/products`; a transfer has one path whichever side reads it; every address of 12-05 … 12-11 redirects | every screen of the menu, 2026-12-11 |
 | [a-lists-ticked-rows-act-from-the-bulk-card](#a-lists-ticked-rows-act-from-the-bulk-card) | a list whose rows tick acts on them from ONE card above its table — the order list's: an instruction and no button until a tick, then the count, the actions and Batalkan Pilihan; never an action in the title's row. `components/chrome/BulkBar` · 🔄 2026-12-23: on a phone it is at the foot — [a-phones-bulk-bar-is-at-the-foot](#a-phones-bulk-bar-is-at-the-foot) — 🔄 2026-12-24: on a desktop the title and its icon stay, the count takes the instruction's line, the acts are at the right and there is no Batalkan Pilihan | the warehouse order list, 2026-12-03; the warehouse restock list, 2026-12-15 |
 | [biaya-is-a-menu-of-its-own](#biaya-is-a-menu-of-its-own) | Biaya is a top-level line in Keuangan, right after Akun Keuangan, no longer its child (owner, his own instruction, 2026-12-15) | owner, his own instruction, 2026-12-15 |
 | [a-summary-card-carries-an-icon-and-a-bold-figure](#a-summary-card-carries-an-icon-and-a-bold-figure) | every summary card carries an icon at its top-right and the large figure — 20px, Lato Black — on every card of its strip; a strip drawn before takes it when its screen is reworked | the restock pages and Terima, 2026-12-16 |
-| [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked | the warehouse restock list, 2026-12-16 |
+| [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | a table row that opens its record lights up under the pointer — every cell in `bg.muted` (`ROW_OPENS`, `lib/motion.ts`); a row that opens nothing does not; a table drawn before takes it when its screen is reworked — 🔄 2026-12-26: a record drawn over several rows lights up whole (`ROWS_OPEN` on its `Table.Body`) | the warehouse restock list, 2026-12-16 |
 | [a-timeline-step-is-headed-by-its-date-and-person](#a-timeline-step-is-headed-by-its-date-and-person) | a timeline step is headed by its date and who did it — wide: *16 Desember 2026 11:11* and the person right after it; narrow (a phone, a side column, a popup): *16 Des 11:11* and the person at the far right — an icon and the name, cut with an ellipsis, their card in a popover; what was done under them, then a small note. `components/chrome/TimelineHead` | the restock's Riwayat and Catatan, 2026-12-16 |
 | [a-phone-detail-pages-sections-are-not-cards](#a-phone-detail-pages-sections-are-not-cards) | on a phone a detail page's sections lie on the page, with no card around them; what has a shape of its own inside one — a product line — keeps its card, and **Tag, Catatan and Riwayat** keep theirs. A page drawn before takes it when it is next worked on | the warehouse's restock page, 2026-12-17 |
 | [a-sku-copies-on-a-click](#a-sku-copies-on-a-click) | a product's SKU copies on a click wherever a list or a detail page shows it (`ProductListItem productCodeCopyable`), without opening the row; a screen drawn before takes it when it is next worked on | products, batches, Koreksi Jumlah Terima; the warehouse's restock page, 2026-12-17 |
@@ -171,7 +171,7 @@ when it applies one of these.
 | [every-tab-answers-the-pointer](#every-tab-answers-the-pointer) | a tab under the pointer shows it — an underlined tab a pale underline, a segmented one a ground; set once in the theme | every `Tabs`, from the warehouse's [transfer list](../../../frontend/src/pages/warehouse-transfer-warehouse/) |
 | [a-phones-card-holds-no-cards](#a-phones-card-holds-no-cards) | on a phone the parts of a card are not cards in it: a line from one edge of the card to the other parts them; a part with a ground of its own keeps it, edge to edge | Terima's product card (restock and stock transfer), *Yang Dicetak* on both label pages, 2026-12-19 |
 | [the-steppers-sit-at-the-ends-on-a-phone](#the-steppers-sit-at-the-ends-on-a-phone) | a quantity box across its field keeps its − and + beside the figure on a desktop; on a phone they sit at the box's two ends — `QuantityInput fill` does it everywhere | Terima's counts, 2026-12-19 |
-| [a-list-counts-the-statuses-still-open](#a-list-counts-the-statuses-still-open) | a list over statuses carries summary cards for the statuses that are not final — what is still owed — and their sum first | the warehouse's custom shipment list, 2026-12-19 |
+| [a-list-counts-the-statuses-still-open](#a-list-counts-the-statuses-still-open) | a list over statuses carries summary cards for the statuses that are not final — what is still owed — and their sum first — 🔄 2026-12-26: the custom shipments' cards read *Diminta* and *Diambil*, and the sum stands tall on a phone | the warehouse's custom shipment list, 2026-12-19 |
 | [a-strip-filter-carries-its-icon](#a-strip-filter-carries-its-icon) | every filter on a strip but the search carries a small icon at its start — the restock list's rule, for every list | the warehouse's custom shipment list, 2026-12-19 |
 | [a-kind-filter-is-drawn-as-its-badge](#a-kind-filter-is-drawn-as-its-badge) | a filter over a kind that the rows draw as a badge shows that badge — in its list of choices and, picked, in the field | the warehouse's custom shipment list, 2026-12-19 |
 | [the-id-column-has-no-heading](#the-id-column-has-no-heading) | a table's number column has no visible heading; it is named for a screen reader | the warehouse's custom shipment list, 2026-12-19 |
@@ -195,7 +195,7 @@ when it applies one of these.
 | [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the product dialog's title names the record — *Produk Restok #501* — and carries no identity card; two badges say how much | the restock, transfer and custom shipment lists, 2026-12-21 |
 | [a-phone-subtitle-is-one-short-line](#a-phone-subtitle-is-one-short-line) | on a phone the line under a page's title is a shorter sentence on one line | the selling restock list, 2026-12-21 |
 | [a-picker-option-leads-with-its-kind](#a-picker-option-leads-with-its-kind) | an account or a warehouse option is an identity: its kind's icon in a tile, the name on its own line, and under it the account's provider and last four, or the warehouse's code as a badge; the account picker is a search select | the restock form, 2026-12-22 |
-| [a-phones-pickers-are-drawers](#a-phones-pickers-are-drawers) | on a phone every picker of a form opens a drawer from the bottom — a select's field opens its options there (`SelectSheet`), the product and supplier popups rise as drawers (`DialogSheet`); the product picker is a list a tap picks | the restock form, 2026-12-22 |
+| [a-phones-pickers-are-drawers](#a-phones-pickers-are-drawers) | on a phone every picker of a form opens a drawer from the bottom — a select's field opens its options there (`SelectSheet`), the product and supplier popups rise as drawers (`DialogSheet`); the product picker is a list a tap picks — 🔄 2026-12-26: a rack's and a product's select take `sheetTitle`, so the drawer says what is being picked | the restock form, 2026-12-22 |
 | [a-pager-with-a-total-numbers-every-page](#a-pager-with-a-total-numbers-every-page) | a pager whose list gives its total numbers every page at once, 1 2 3 … n; a short list in a popup that is only stepped through has the arrows alone | the restock form's popups, 2026-12-22 |
 | [own-pickers-carry-no-team-badge](#own-pickers-carry-no-team-badge) | a product picker that lists only the caller's own products draws no team badge on its rows | the restock and transfer forms, 2026-12-22 |
 | [an-act-names-its-record-and-its-status-move](#an-act-names-its-record-and-its-status-move) | a dialog acting on one record carries its identity card at the top and, when the act moves a status, *Status berubah* from → to | the restock list, then the transfer list, 2026-12-22 |
@@ -206,10 +206,14 @@ when it applies one of these.
 | [the-tag-filter-stays-on-one-line](#the-tag-filter-stays-on-one-line) | a tag filter shows its first pick and *+N*, never a second line; open, the picks leave the field to the search | every tagged list, 2026-12-23 |
 | [every-ubah-tag-opens-with-its-records-card](#every-ubah-tag-opens-with-its-records-card) | every *Ubah Tag* popup leads with its record's identity card — an order's, a product's, a parcel's, as the restock's | every tagged list, 2026-12-23 |
 | [who-pays-the-courier-reads-dibayar](#who-pays-the-courier-reads-dibayar) | who pays a courier is *Dibayar gudang* or *Dibayar tim* on every screen, never *Gudang bayar* / *Kami bayar* | custom shipments, transfers, 2026-12-23 |
-| [a-search-marks-what-it-found](#a-search-marks-what-it-found) | on a searched list the matched text is marked yellow — only in what that list's search really reads; a phone card says the match it does not draw | restocks, transfers, custom shipments, returns, batches, 2026-12-24 |
+| [a-search-marks-what-it-found](#a-search-marks-what-it-found) | on a searched list the matched text is marked yellow — only in what that list's search really reads; a phone card says the match it does not draw — 🔄 2026-12-26: the racks too (code and name), and a count's racks and rows | restocks, transfers, custom shipments, returns, batches, 2026-12-24 |
 | [a-phones-date-filter-is-a-drawer](#a-phones-date-filter-is-a-drawer) | on a phone a date filter opens its panel as a drawer from the bottom, never a panel hanging from the field — a list page's too, over the filter sheet | every Inventaris list and page with a date filter, 2026-12-24 |
 | [a-lists-team-is-its-name-over-its-code](#a-lists-team-is-its-name-over-its-code) | a list's team or warehouse is its name in the row's own type over a small badge of its code — no icon, no picture, nothing to click or copy; who made the record is under its date | the restock, transfer, custom shipment, return and batch lists, 2026-12-24 |
 | [a-picker-of-one-kind-of-team-shows-its-code](#a-picker-of-one-kind-of-team-shows-its-code) | a team filter that offers one kind of team shows a small round picture, the name and the code — not the kind on every row | the warehouse's Inventaris lists, 2026-12-24 |
+| [an-odd-strip-stands-its-lead-tall](#an-odd-strip-stands-its-lead-tall) | on a phone a summary of an odd number of cards stands its lead at the left over two rows; an even number pairs up two by two | the warehouse's restock list, 2026-12-26 |
+| [a-phone-card-with-acts-is-held-for-them](#a-phone-card-with-acts-is-held-for-them) | a phone card draws no ⋯ — a tap opens its record, a hold its acts, and a line over the list says so | the selling restocks, 2026-12-26 |
+| [a-movement-names-and-opens-its-record](#a-movement-names-and-opens-its-record) | a stock history's line names the record behind it — *Restok #503* — and opens it | a rack's page, 2026-12-26 |
+| [a-search-alone-has-no-reset](#a-search-alone-has-no-reset) | a strip that is its search alone has no Reset — the search's own × empties it | the rack list, 2026-12-26 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -5630,3 +5634,84 @@ stateDiagram-v2
 | how | `TeamSelect`'s `optionCode` |
 | applied | the team filter of the warehouse's restock, transfer, custom shipment, return and batch lists. ⚠ The other selling-only pickers keep the kind until the owner says |
 | pinned by | *Components/Teams/TeamSelect*: `Options say the code, not the type` |
+
+## an-odd-strip-stands-its-lead-tall
+
+> Owner, 2026-12-26 — as understood: on a phone, a summary of an odd number of cards stands its lead at the left over two
+> rows, so no card is left alone; every summary of an odd count, on every page.
+
+```
+three                                  five                                   four — even, two by two
+┌ Diminta      ┐ ┌ Diambil    ┐        ┌ Utang gudang ┐ ┌ Klaim      ┐        ┌ Total      ┐ ┌ Belum lunas ┐
+│              │ │ 2          │        │              │ │ 0          │        │ 12         │ │ 3           │
+│              │ ├ Selesai    ┤        │              │ ├ Stok baru  ┤        ├ Lunas      ┤ ├ Batal       ┤
+│ 3            │ │ 9          │        │ Rp 154.000   │ │ 1          │        │ 8          │ │ 1           │
+└ menunggu …   ┘ └            ┘        └ barang hil…  ┘ └            ┘        └            ┘ └             ┘
+                                       ┌ Pindah rak   ┐ ┌ Produk     ┐
+                                       └ 2            ┘ └ 4          ┘
+```
+
+| | |
+| --- | --- |
+| how | `SummaryCard`'s `tall`, given by `tallWhenOdd(count, phone)`: `"left"` on an odd count, nothing on an even one — then no card spans the row either |
+| the figure | larger than the other cards', and sized to what it says: *3* at its largest, a long rupiah smaller, never cut |
+| its line | may take two lines on a phone — the card has the height |
+| a count that varies | is counted as drawn: a card the page leaves out for this reader is not one |
+| the right instead | the batch list's expiry only — [a-phones-expiry-card-stands-tall](batches_decision.md#a-phones-expiry-card-stands-tall) |
+| not | the account types' totals and Analytic's headline: their highlight moves to the card picked |
+| applied | restocks, transfers, custom shipments, returns, reshipping, opname, racks, batches, printing, expenses, suppliers, Utang Piutang, an order's ledger, the accounts' report |
+| pinned by | *Features/Orders/SummaryCard*: `Odd — the lead stands tall`, `Even — two by two` · each page's `Mobile` |
+
+## a-phone-card-with-acts-is-held-for-them
+
+> Owner, 2026-12-26 — as understood: on a phone the acts of a card open by holding it, said first on the selling lists, then
+> on the racks and the batches.
+
+```
+👆 Ketuk kartu untuk membuka, tahan untuk aksi      ← only for whoever has an act
+┌ A-01-1  Aisle A bawah               ┐
+│ [3 produk] [25 pcs]                 │        a tap opens the rack
+└─────────────────────────────────────┘        a hold opens  Ubah · Hapus  from the bottom
+```
+
+| | |
+| --- | --- |
+| a desktop | unchanged: the row's ⋯ |
+| how | `useHold` on the card, `RowMenuSheet` beside it, `HoldHint` over the list |
+| no act | no hold and no line — staff, a monitor |
+| a list whose cards are picked | keeps `PickAllLine`, whose tap is the pick |
+| applied | the selling restocks, transfers and custom shipments; the racks, a rack's goods; both batch lists |
+| not yet | a phone block that still draws ⋯ (`RowMenuButton`) takes this when its screen is next worked on |
+| pinned by | *Components/Chrome/HoldHint* · each list's `Mobile` or `Row Menu` |
+
+## a-movement-names-and-opens-its-record
+
+> Owner, 2026-12-26 — as understood: a line of a stock history reads *Restok #503*, *Order #88*, *Transfer #12*, and opens it.
+
+```
+Tanggal        Kegiatan                       Tim        Perubahan
+9 Jun 10:00    [Terima]  Restok #503 ›        Melati           +12
+8 Jun 16:20    [Pesanan] Order #88 ›          Melati            −2
+```
+
+| | |
+| --- | --- |
+| how | `features/inventory/RecordLink`, drawn by `MovementTable` from a row's `record` |
+| ⚠ today | the ledger's read does not carry the record yet, so no line names one — said by each page's mark `record` |
+| applied | a rack's page, a batch's page, the selling team's batch page |
+| pinned by | *Pages/Warehouse/Inventories/Racks/Detail/History*, *…/Batches/Detail/History* |
+
+## a-search-alone-has-no-reset
+
+> Owner, 2026-12-26 — as understood: a strip whose only filter is its search needs no Reset.
+
+```
+[⌕ Cari kode atau nama                                            ×]      its own × empties it
+```
+
+| | |
+| --- | --- |
+| why | Reset would do what the × in the box does, beside it |
+| with a second filter | Reset is back, at the strip's end ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) |
+| applied | the racks; the racks of a count |
+| pinned by | *Pages/Warehouse/Inventories/Racks/List*: `Default` |

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, Button, Collapsible, Flex, HStack, Heading, Icon, Stack, Table, Tabs, Text } from "@chakra-ui/react";
-import { Info, PackageOpen, Plus, Pointer, SearchX, Shapes, Tags, Warehouse } from "lucide-react";
+import { Box, Button, Collapsible, Flex, Heading, Icon, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Info, PackageOpen, Plus, SearchX, Shapes, Tags, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { personName } from "../../lib/users";
@@ -34,6 +34,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
+import { HoldHint } from "../../components/chrome/HoldHint";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -260,12 +261,7 @@ export function CustomShipmentSellingPage() {
     if (phone) {
       return (
         <Stack gap="3" data-testid="custom-shipments-table" data-layout="phone">
-          {writable && (
-            <HStack gap="1.5" color="fg.muted" data-testid="custom-shipments-hold-hint">
-              <Icon as={Pointer} boxSize="3.5" flexShrink={0} />
-              <Text fontSize="xs">{t("customShipment.sellingHoldHint")}</Text>
-            </HStack>
-          )}
+          {writable && <HoldHint testId="custom-shipments-hold-hint" />}
           {entries()}
         </Stack>
       );

@@ -9,14 +9,16 @@ off it is the business record: [placement_decision.md](../../business/inventory/
 
 | decision | what it settles |
 | --- | --- |
-| [the-racks-follow-the-screen-rules](#the-racks-follow-the-screen-rules) | the rack list and a rack's page follow the rules every screen does — a titled header with its icon actions, the filter strip, skeletons, hints, the growing pager, a block per row on a phone, the card strip, Mobile stories — 🔄 a rack page's tabs REPLACED by [a-rack-page-is-one-page-of-sections](#a-rack-page-is-one-page-of-sections) |
-| [an-empty-rack-says-so](#an-empty-rack-says-so) | a rack holding nothing carries **Kosong** on its row — under its code on a desktop, beside it on a phone, in the plain tone |
+| [the-racks-follow-the-screen-rules](#the-racks-follow-the-screen-rules) | the rack list and a rack's page follow the rules every screen does — a titled header with its icon actions, the filter strip, skeletons, hints, the growing pager, a block per row on a phone, the card strip, Mobile stories — 🔄 a rack page's tabs REPLACED by [a-rack-page-is-one-page-of-sections](#a-rack-page-is-one-page-of-sections) — 🔄 2026-12-26: the row's two icons are its ⋯, a phone's card is held for them ([a-racks-name-has-its-column](#a-racks-name-has-its-column)) |
+| [an-empty-rack-says-so](#an-empty-rack-says-so) | a rack holding nothing carries **Kosong** on its row — under its code on a desktop, beside it on a phone, in the plain tone — 🔄 2026-12-26: under its 0 in Stok on a desktop, in place of the two figures on a phone |
 | [the-rack-list-leads-with-its-figures](#the-rack-list-leads-with-its-figures) | the rack list leads with the card strip — Rak, Terisi, Kosong, Stok di rak; the three past *Rak* are the page's, and say so once the racks run past one page |
-| [a-rack-page-is-one-page-of-sections](#a-rack-page-is-one-page-of-sections) | a rack's page is the other detail pages' shape — three sections under a nav (Produk priced, Info, Riwayat with a *Hanya penempatan* chip), the title that sticks, Info beside the rest on a wide screen; its five vertical tabs (#197) are gone |
-| [temuan-and-sampel-are-one-word](#temuan-and-sampel-are-one-word) | on a rack's page the two acts read **Temuan** and **Sampel** — on the button, in ⋯ and in the sticky bar; their dialogs keep the verb |
-| [the-found-dialog-fits-its-fields](#the-found-dialog-fits-its-fields) | Temuan's dialog: the count is a short box (10rem; a phone's full width), the note a two-row box as the rack's other dialogs' |
+| [a-rack-page-is-one-page-of-sections](#a-rack-page-is-one-page-of-sections) | a rack's page is the other detail pages' shape — three sections under a nav (Produk priced, Info, Riwayat with a *Hanya penempatan* chip), the title that sticks, Info beside the rest on a wide screen; its five vertical tabs (#197) are gone — 🔄 2026-12-26: Info is last, and a phone reads it in tabs ([a-rack-page-leads-with-its-goods](#a-rack-page-leads-with-its-goods)) |
+| [temuan-and-sampel-are-one-word](#temuan-and-sampel-are-one-word) | on a rack's page the two acts read **Temuan** and **Sampel** — on the button, in ⋯ and in the sticky bar; their dialogs keep the verb — 🔄 2026-12-26: the dialogs' titles carry no rack code; the rack is on a card under them |
+| [the-found-dialog-fits-its-fields](#the-found-dialog-fits-its-fields) | Temuan's dialog: the count is a short box (10rem; a phone's full width), the note a two-row box as the rack's other dialogs' — 🔄 2026-12-26: a drawer on a phone, its submit *Kirim* |
 | [a-found-waits-in-one-line](#a-found-waits-in-one-line) | a found's waiting notice is one line — *Stok berubah setelah disetujui Owner atau Admin gudang lain.* — on Temuan and on Koreksi stok's Found |
 | [the-move-reads-pindah-rak](#the-move-reads-pindah-rak) | the move off a rack reads **Pindah Rak** (en *Move*) — on the act and its dialog's title; the submit keeps *Pindahkan* |
+| [a-racks-name-has-its-column](#a-racks-name-has-its-column) | on the rack list the name has its own column, an empty description is a dash, the search stands alone with no Reset, a row's acts are in its ⋯ and a phone's card is held for them |
+| [a-rack-page-leads-with-its-goods](#a-rack-page-leads-with-its-goods) | a rack's page reads Produk · Riwayat · Info — three tabs on a phone, its acts at the foot; its dialogs carry the rack on a card and are drawers on a phone |
 
 ## the-racks-follow-the-screen-rules
 
@@ -236,3 +238,57 @@ dialog  Pindahkan Barang dari A-01-1                 dialog  Pindah Rak dari A-0
 | pinned by | RackDetail `Mobile` reads the act in ⋯ (`rack-action-move`, now *Move*) |
 
 What it replaces: *Pindahkan Barang* on the act and the dialog's title.
+
+## a-racks-name-has-its-column
+
+> Owner, 2026-12-26 — as understood: the name is a field of its own, an empty description shows a dash, and a filter strip
+> that is the search alone needs no Reset.
+
+```
+Rak                                                                        [+ Rak Baru]
+[⌕ Cari kode atau nama                                                               ]   ← no Reset
+Kode      Nama            Deskripsi                            Produk    Stok
+A-01-1    Aisle A bawah   Lorong depan, rak setinggi pinggang       3      25     ⋯
+A-01-2    Aisle A tengah  –                                         1      40     ⋯
+C-03-1    Aisle C atas    Butuh tangga                              0       0     ⋯
+                                                                    [Kosong]
+
+phone     A-01-1  Aisle A bawah          held: Ubah · Hapus (HoldHint over the cards)
+          Lorong depan, rak setinggi pinggang
+          [3 produk] [25 pcs]
+```
+
+| | |
+| --- | --- |
+| a row | opens the rack; its ⋯ at the end holds *Ubah* and *Hapus* — Hapus off, *Terisi* beside it, while the rack holds stock |
+| the search | marks the code and the name ([a-search-marks-what-it-found](context_decision.md#a-search-marks-what-it-found)), alone on its strip ([a-search-alone-has-no-reset](context_decision.md#a-search-alone-has-no-reset)) |
+| a phone | a card per rack, its two figures as badges, held for its acts ([a-phone-card-with-acts-is-held-for-them](context_decision.md#a-phone-card-with-acts-is-held-for-them)) |
+| the form | a drawer on a phone, titled with the rack's code: *Ubah Rak A-01-1* |
+| pinned by | *Pages/Warehouse/Inventories/Racks/List*: `Default`, `Mobile` · *…/Rows* |
+
+## a-rack-page-leads-with-its-goods
+
+> Owner, 2026-12-26 — as understood: the rack's page reworked as the batch's is, the history on a phone as its own cards,
+> each change bold with who made it; *Laporkan Temuan* sends with one word on a phone; Pindah Rak's note is bigger.
+
+```
+← A-01-1                                              [⊕ Temuan] [🎁 Sampel] [⇄ Pindah Rak]
+  Aisle A bawah
+[Di rak ini 25 unit · Rp 812.000] [Produk 3] [Opname terakhir  3 Nov 2026]
+Produk · Riwayat · Info                                            ┌ Info ──────────┐
+Produk          Tim         Di rak ini  Harga satuan     Nilai     │ …              │
+Tepung Terigu   Melati              12     Rp 32.000  Rp 384.000 ⋯ └────────────────┘
+
+phone  ← A-01-1        Produk │ Riwayat │ Info        at the foot of Produk:  [⋯] [      ⇄ Pindah Rak      ]
+                                                                               ⋯ opens Temuan · Sampel
+```
+
+| | |
+| --- | --- |
+| the order | Produk, Riwayat, Info — each with a line under its title; Info beside them where the page is wide |
+| the figures | what is here with its worth under it, the products, the last count — amber once it is overdue |
+| Produk | a row opens the product; its ⋯ holds *Sesuaikan Stok*, a phone's card is held for it |
+| Riwayat | names and opens its record ([a-movement-names-and-opens-its-record](context_decision.md#a-movement-names-and-opens-its-record)); a card each on a phone |
+| a phone | three tabs, the acts outlined at the first one's foot — Pindah Rak the wide one, the others behind its ⋯ (`StockDetailPhone`, shared with a batch's page) |
+| the dialogs | Pindah Rak, Catat Sampel, Laporkan Temuan — the rack on a card at the top (`RackIdentityCard`), its code no longer in the title; drawers on a phone, where Temuan's submit is *Kirim* so Batal keeps its size |
+| pinned by | *Pages/Warehouse/Inventories/Racks/Detail*: `Default`, `Mobile` · *…/Shelf* · *…/Move* |

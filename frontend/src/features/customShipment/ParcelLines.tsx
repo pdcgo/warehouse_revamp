@@ -11,7 +11,7 @@ import { unitsOf } from "./customShipments";
 import { useOpenGoodsMissing } from "./GoodsMissing";
 import { CountPill } from "../inventory/LineOutcome";
 import { RackPill } from "../inventory/RackPill";
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
 import { useProductsByIds } from "../products/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { formatRupiahNumber } from "../../lib/money";
@@ -132,7 +132,7 @@ export function ParcelLines({
           emphasis
           large
           small={isMobile}
-          wide={isMobile && (racks || value)}
+          tall={tallWhenOdd(2 + Number(racks) + Number(value), isMobile)}
           icon={Package}
           label={t("customShipment.detail.statProducts")}
           value={items.length.toString()}

@@ -2,17 +2,16 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 
 // What Rack detail admits it cannot do yet.
 //
-// ⚠ THE LIST IS EMPTY (2026-11-04). Its last entry, the count lock, went when it was found built: the server marks a
-// product being counted on the rack's stock (RackStockLine.counting) and RackMove / RackSample refuse it as "being
-// counted" (a-lock-stops-sales-and-cancels-too), so the dialogs' locked-at-0 line is the real rule, not a guess.
-// `NotImplementedSummary` renders nothing for an empty list; the file and the summary mount stay so the next part built
-// ahead of the system is one entry here (the order form's list is the precedent, features/orders/form/pending.ts).
+// The number on a badge is the position in this list. The count lock left it on 2026-11-04, when it was found built
+// (RackStockLine.counting, a-lock-stops-sales-and-cancels-too).
 
-/** `never` while the list is empty: no control can mark itself against an id nobody declared. */
-export type RackDetailPendingId = never;
+/** One unwired part of the page. The id is also its i18n key (`racks.detail.pending.<id>`). */
+export type RackDetailPendingId = "record";
 
 const PARTS: PendingPart<RackDetailPendingId>[] = [
-  // (The count lock's mark is gone: the count lock is built and enforced — see above.)
+  // ⚠ NOT ON SCREEN. A movement comes with no word of the restock, order or transfer behind it, so Riwayat says what
+  // happened and not which record did it. The rows name and open it the day they carry one (MovementRow.record).
+  { id: "record", kind: "missing" },
 ];
 
 export const RACK_DETAIL_PENDING: PendingList<RackDetailPendingId> = {

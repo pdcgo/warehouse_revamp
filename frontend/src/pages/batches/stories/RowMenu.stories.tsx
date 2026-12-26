@@ -6,10 +6,10 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import {
   dialogGivesTheFocusBack,
   openRowMenu,
-  openRowSheet,
   pickRowMenuItem,
   rowMenuOrder,
 } from "../../../components/chrome/rowMenuStory";
+import { holdForActs } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { BATCHES_META, loaded } from "./kit";
 
@@ -112,15 +112,16 @@ export const FocusComesBack: Story = {
   },
 };
 
-/** A PHONE — the block's ⋯ opens the four as a sheet from the bottom; Lost opens Sesuaikan Stok on Lost. */
+/** A PHONE — a held card opens the four as a sheet from the bottom; Lost opens Sesuaikan Stok on Lost. */
 export const OnAPhone: Story = {
-  name: "Phone · a sheet",
+  name: "Phone · a held card opens a sheet",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const dots = within(canvas.getByTestId("batches-row-5031")).getByTestId("batches-actions-5031");
+    await expect(canvas.getByTestId("batches-hold-hint")).toBeVisible();
+    await expect(canvas.queryByTestId("batches-actions-5031")).toBeNull();
 
-    const sheet = await openRowSheet(dots, "batches-row-menu-5031");
+    const sheet = await holdForActs(canvas.getByTestId("batches-row-5031"), "batches-row-menu-5031");
     await expect(within(sheet).getByTestId("batches-row-menu-5031-title")).toHaveTextContent("Batch #5031");
     await expect(within(sheet).getAllByRole("button").map((b) => b.dataset.testid).filter((id) => id?.startsWith("batches-adjust"))).toEqual([
       "batches-adjust-recount-5031",

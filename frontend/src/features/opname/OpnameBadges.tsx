@@ -7,6 +7,7 @@ import {
   OpnamePlan,
   type OpnameRow,
   OpnameRowStatus,
+  type OpnameSession,
   OpnameSessionStatus,
 } from "../../gen/warehouse/inventory/v1/opname_pb";
 
@@ -14,7 +15,7 @@ import {
 // the counting screen on a phone, and the finalize review (docs/business/inventory/opname.md).
 
 export const description =
-  "The stock count's vocabulary — a session's status (active blue, finished green, cancelled gray), its plan, a row's state (not counted gray, revealed orange, counted green), a difference as a signed figure (short in red, over in blue, 0 muted), and a row's drafts with their reasons. One file so every opname screen says it the same way.";
+  "The stock count's vocabulary — a session's status (active blue, finished green, cancelled gray), its plan (each kind its colour), the racks and products it covers, a row's state (not counted gray, revealed orange, counted green), a difference as a signed figure (short in red, over in blue, 0 muted), and a row's drafts with their reasons. One file so every opname screen says it the same way.";
 
 const SESSION_STATUS: Record<OpnameSessionStatus, { key: string; color: string }> = {
   [OpnameSessionStatus.UNSPECIFIED]: { key: "opnameSession.status.unspecified", color: "gray" },
@@ -43,14 +44,80 @@ export const PLAN_KEY: Record<OpnamePlan, string> = {
   [OpnamePlan.PLACEMENT]: "opnameSession.plan.placement",
 };
 
-/** A session's plan — the kind only; its target was a filter at create (the-plan-target-is-only-a-filter). */
+// Which kind of count, told apart at a glance — hues no status of a count takes (active blue, finished green).
+const PLAN_COLOR: Record<OpnamePlan, string> = {
+  [OpnamePlan.UNSPECIFIED]: "gray",
+  [OpnamePlan.ALL]: "purple",
+  [OpnamePlan.TEAM]: "teal",
+  [OpnamePlan.PRODUCT]: "orange",
+  [OpnamePlan.PLACEMENT]: "pink",
+};
+
+/** A session's plan — the kind only, each its colour; its target was a filter at create (the-plan-target-is-only-a-filter). */
 export function OpnamePlanBadge({ plan }: { plan: OpnamePlan }) {
   const { t } = useTranslation();
 
   return (
-    <Badge variant="outline" colorPalette="gray" data-testid={`opname-plan-${plan}`}>
+    <Badge colorPalette={PLAN_COLOR[plan]} flexShrink={0} data-testid={`opname-plan-${plan}`}>
       {t(PLAN_KEY[plan])}
     </Badge>
+  );
+}
+
+/**
+ * How much a count covers — its racks and its products, a badge each: gray, and in the main tone on the active count's card,
+ * whose ground is that tone's palest and swallows a gray one.
+ */
+export function OpnameScopeBadges({
+  session,
+  tone = "gray",
+}: {
+  session: Pick<OpnameSession, "id" | "rackCount" | "productCount">;
+  tone?: "gray" | "brand";
+}) {
+  const { t } = useTranslation();
+  // A step under the card's own ground, or the badge is the card's colour and only its words show.
+  const ground = tone === "brand" ? "brand.muted" : undefined;
+
+  return (
+    <>
+      <Badge colorPalette={tone} bg={ground} flexShrink={0} data-testid={`opname-session-racks-${session.id}`}>
+        {t("opnameSession.table.racks", { count: Number(session.rackCount) })}
+      </Badge>
+      <Badge colorPalette={tone} bg={ground} flexShrink={0} data-testid={`opname-session-products-${session.id}`}>
+        {t("opnameSession.table.products", { count: Number(session.productCount) })}
+      </Badge>
+    </>
+  );
+}
+
+/**
+ * How many of a count's rows differ from the book — amber when some do; *Cocok* in green once the count is finished with
+ * none; nothing to say yet, a dash. The managers' alone: it leaks the book to a counter (a-count-is-blind-then-revealed).
+ */
+export function OpnameDifferenceBadge({ session }: { session: Pick<OpnameSession, "id" | "status" | "differenceRowCount"> }) {
+  const { t } = useTranslation();
+  const testId = `opname-session-difference-${session.id}`;
+
+  if (session.differenceRowCount > 0n) {
+    return (
+      <Badge colorPalette="warning" data-testid={testId}>
+        {t("opnameSession.table.differenceValue", { count: Number(session.differenceRowCount) })}
+      </Badge>
+    );
+  }
+  if (session.status === OpnameSessionStatus.FINISH) {
+    return (
+      <Badge colorPalette="success" data-testid={testId}>
+        {t("opnameSession.table.matches")}
+      </Badge>
+    );
+  }
+
+  return (
+    <Span color="fg.muted" data-testid={testId}>
+      —
+    </Span>
   );
 }
 
@@ -59,9 +126,9 @@ export function OpnameRowStateBadge({ row }: { row: Pick<OpnameRow, "status" | "
   const { t } = useTranslation();
   const counted = row.status === OpnameRowStatus.COUNTED;
   const meta = counted
-    ? { key: "opnameSession.rowState.counted", color: "green", id: "counted" }
+    ? { key: "opnameSession.rowState.counted", color: "success", id: "counted" }
     : row.revealed
-      ? { key: "opnameSession.rowState.revealed", color: "orange", id: "revealed" }
+      ? { key: "opnameSession.rowState.revealed", color: "warning", id: "revealed" }
       : { key: "opnameSession.rowState.created", color: "gray", id: "created" };
 
   return (
@@ -71,14 +138,18 @@ export function OpnameRowStateBadge({ row }: { row: Pick<OpnameRow, "status" | "
   );
 }
 
+/** *−2*, *+1*, *0* — with the true minus sign. */
+export function signedCount(value: bigint): string {
+  return value < 0n ? `−${(-value).toString()}` : value > 0n ? `+${value.toString()}` : "0";
+}
+
 /** count − book as a signed figure: −2 short (it costs), +1 over, 0 a match. */
 export function OpnameDifference({ value, testId }: { value: bigint; testId?: string }) {
   const color = value < 0n ? "error.fg" : value > 0n ? "info.fg" : "fg.muted";
-  const text = value < 0n ? `−${(-value).toString()}` : value > 0n ? `+${value.toString()}` : "0";
 
   return (
     <Span color={color} fontWeight={value === 0n ? "normal" : "bold"} fontVariantNumeric="tabular-nums" data-testid={testId}>
-      {text}
+      {signedCount(value)}
     </Span>
   );
 }

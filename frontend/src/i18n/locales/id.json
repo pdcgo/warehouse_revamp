@@ -298,7 +298,8 @@
       "label": "Urutan tanggal"
     },
     "pickAll": "Pilih semua",
-    "pickHoldHint": "Ketuk kartu untuk memilih, tahan untuk membuka"
+    "pickHoldHint": "Ketuk kartu untuk memilih, tahan untuk membuka",
+    "holdHint": "Ketuk kartu untuk membuka, tahan untuk aksi"
   },
   "readyLine": {
     "missing": "Belum diisi:",
@@ -907,7 +908,8 @@
     },
     "picker": {
       "archived": "Arsip",
-      "none": "Produk tidak ditemukan"
+      "none": "Produk tidak ditemukan",
+      "search": "Cari nama atau kode produk"
     },
     "tags": {
       "column": "Tag",
@@ -1669,7 +1671,6 @@
       "export": "Ekspor",
       "courierAll": "Semua kurir",
       "subtitle": "Restok yang dibeli tim ini dari supplier, dikirim ke gudang untuk diterima.",
-      "holdHint": "Ketuk kartu untuk membuka, tahan untuk aksi",
       "suppliersBadge": "{{count}} supplier",
       "subtitleShort": "Pembelian dari supplier ke gudang."
     },
@@ -2597,7 +2598,7 @@
     "deleted": "Rak \"{{code}}\" dihapus",
     "deleteFailed": "Gagal menghapus",
     "deleteRack": "Hapus Rak",
-    "deleteConfirm": "Hapus \"{{code}}\"? Tindakan ini tidak dapat dibatalkan.",
+    "deleteConfirm": "Rak ini dihapus dari daftar. Tindakan ini tidak dapat dibatalkan.",
     "delete": "Hapus",
     "empty": "Tidak ada rak ditemukan.",
     "table": {
@@ -2613,7 +2614,7 @@
       "created": "Rak \"{{code}}\" dibuat",
       "duplicateCode": "Rak dengan kode \"{{code}}\" sudah ada di gudang ini.",
       "newRack": "Rak Baru",
-      "editTitle": "Ubah Rak",
+      "editTitle": "Ubah Rak {{code}}",
       "createTitle": "Rak Baru",
       "code": "Kode",
       "codeHelp": "Kode yang tertulis pada rak, misalnya \"A-01-3\". Unik dalam gudang.",
@@ -2630,7 +2631,10 @@
     "select": {
       "placeholder": "Pilih tempat",
       "unplaced": "Belum ditempatkan (belum masuk rak)",
-      "unavailable": "Rak tidak tersedia"
+      "unavailable": "Rak tidak tersedia",
+      "search": "Cari kode rak",
+      "none": "Belum ada rak",
+      "noMatch": "Rak tidak ditemukan"
     },
     "detail": {
       "title": "Rak",
@@ -2644,15 +2648,20 @@
       "empty": "Tidak ada apa pun di rak ini.",
       "productUnknown": "Produk tidak diketahui #{{id}}",
       "countAndValue": "Di rak ini",
-      "unitsOnShelf": "{{count}} unit",
-      "unknownCost": "{{count}} produk belum punya catatan harga — nilainya baru batas bawah",
+      "pcs": "pcs",
+      "productsHere": "Produk",
+      "productsHereNote": "Macam produk di rak ini",
+      "lastCountedNote": "Kapan rak ini terakhir dihitung",
+      "productsLine": "Barang yang sekarang ada di rak ini, milik tim mana pun.",
+      "historyLine": "Setiap barang yang masuk ke dan keluar dari rak ini.",
+      "perPiece": "{{price}} / pcs",
+      "unknownCost": "{{count}} produk tanpa harga",
+      "unknownCostWhy": "Produk tanpa catatan harga tidak ikut dihitung — nilainya baru batas bawah",
       "lastCounted": "Opname terakhir",
-      "neverCounted": "Belum pernah diopname",
+      "neverCounted": "Belum pernah",
       "code": "Kode",
       "name": "Nama",
       "description": "Deskripsi",
-      "noName": "(tanpa nama)",
-      "noDescription": "(tanpa deskripsi)",
       "unitCost": "Harga satuan",
       "lineValue": "Nilai",
       "costUnknown": "Tidak diketahui",
@@ -2663,6 +2672,7 @@
       "after": "Sisa di rak",
       "tab": {
         "info": "Info Rak",
+        "infoShort": "Info",
         "products": "Produk",
         "prices": "Harga",
         "stockHistory": "Riwayat Stok",
@@ -2676,30 +2686,26 @@
       "historyPlacementTitle": "Hanya yang diterima dan pindah rak — yang menentukan barang ada di rak ini",
       "actions": "Aksi rak",
       "pending": {
-        "countLock": {
-          "label": "Kunci opname",
-          "reason": "Produk yang sedang diopname terkunci di 0 di sini — opname menghentikan perpindahan barang (sudah diputuskan), tetapi opname belum dibangun, jadi hanya prototipe yang mengisinya."
+        "record": {
+          "label": "Asal kegiatan",
+          "reason": "Riwayat belum membawa nomor restok, order, atau transfer yang menggerakkan barangnya, jadi barisnya belum menyebut dan belum bisa membuka asalnya."
         }
       },
       "emptyHint": "Barang masuk ke sini saat kiriman diterima ke rak ini, atau dipindah dari rak lain.",
       "noHistoryHint": "Setiap barang yang ditaruh, dipindah, atau diambil sebagai sampel di rak ini muncul di sini.",
       "adjustStock": "Sesuaikan Stok",
-      "rowActions": "Aksi produk",
-      "actionsColumn": "Aksi"
+      "rowActions": "Aksi produk"
     },
     "move": {
       "action": "Pindah Rak",
-      "title": "Pindah Rak dari {{code}}",
+      "title": "Pindah Rak",
       "defaultTo": "Ke rak",
       "defaultToHelp": "Semua baris ke sini kecuali Anda mengubahnya.",
-      "products": "Produk di {{code}}",
+      "products": "Produk",
       "everything": "Pindahkan Semua",
       "onRack": "{{count}} di rak ini",
       "quantity": "Jumlah {{name}} yang dipindahkan",
-      "to": "ke",
-      "defaultMark": "(bawaan)",
-      "noDefault": "rak di atas",
-      "changeRack": "Ganti Rak",
+      "noDefault": "Rak di atas",
       "useDefault": "Pakai rak bawaan",
       "split": "Bagi ke Rak Lain",
       "remove": "Hapus baris ini",
@@ -2709,6 +2715,8 @@
       "notePlaceholder": "Contoh: Merapikan lorong A untuk barang baru",
       "summary": "{{units}} unit dari {{products}} produk ke {{racks}} rak",
       "problem": {
+        "noDefault": "Pilih rak tujuannya dulu.",
+        "more": "(+{{count}} lainnya)",
         "noRack": "Pilih ke mana {{name}} dipindahkan.",
         "tooMany": "{{name}}: hanya {{count}} di rak ini.",
         "twice": "{{name}} ke {{code}} dua kali — jadikan satu baris.",
@@ -2722,10 +2730,9 @@
     },
     "sample": {
       "action": "Sampel",
-      "title": "Catat Sampel dari {{code}}",
+      "title": "Catat Sampel",
       "intro": "Unit yang diserahkan kepada seseorang di gudang. Sampel bersifat final: tidak bisa dibatalkan.",
       "quantity": "Jumlah {{name}} yang diberikan",
-      "given": "diberikan",
       "recipient": "Diberikan kepada",
       "recipientPlaceholder": "Contoh: Pak Budi, fotografer",
       "recipientHelp": "Sesuai yang disebutkan orangnya, agar sampel bisa dilacak nanti.",
@@ -2737,6 +2744,7 @@
       "done": "Sampel {{count}} unit dari {{code}} dicatat"
     },
     "subtitle": "Rak di gudang ini — kode yang tertempel di rak, dan apa isinya.",
+    "subtitleShort": "Rak di gudang ini, dan isinya.",
     "none": "Belum ada rak",
     "emptyHint": "Daftarkan rak yang ada di gudang ini, dengan kode yang tertempel di raknya.",
     "editOne": "Ubah rak {{code}}",
@@ -2758,9 +2766,10 @@
     },
     "reportFound": {
       "action": "Temuan",
-      "title": "Laporkan Temuan di {{code}}",
+      "title": "Laporkan Temuan",
       "product": "Produk yang ditemukan",
-      "productPlaceholder": "Cari produk yang Anda temukan"
+      "productPlaceholder": "Cari produk yang Anda temukan",
+      "send": "Kirim"
     },
     "editAction": "Ubah",
     "rowMenuTitle": "Rak {{code}}"
@@ -3361,7 +3370,12 @@
       "place": "Tempat",
       "product": "Produk",
       "warehouse": "Gudang",
-      "givenTo": "diberikan kepada {{name}}"
+      "givenTo": "diberikan kepada {{name}}",
+      "record": {
+        "restock": "Restok #{{id}}",
+        "order": "Order #{{id}}",
+        "transfer": "Transfer #{{id}}"
+      }
     },
     "transaction": {
       "restock": "Restok",
@@ -3777,7 +3791,7 @@
     "warehouseOnly": "Batch adalah stok milik gudang — hanya tim gudang yang memilikinya.",
     "statBatches": "Batch",
     "statReadyValue": "Nilai siap",
-    "statExpiring": "Kedaluwarsa ≤ 30 hari",
+    "statExpiring": "Kedaluwarsa ≤\u00a030\u00a0hari",
     "searchPlaceholder": "Cari batch, restok, resi, produk",
     "expiryAll": "Semua kedaluwarsa",
     "teamAll": "Semua tim",
@@ -3798,6 +3812,7 @@
     "costUnknown": "Tidak diketahui",
     "depleted": "Habis",
     "available": "Tersedia",
+    "readyBadge": "Siap {{count}}",
     "rowMenuTitle": "Batch #{{id}}",
     "rowActions": "Aksi batch",
     "adjustRecount": "Hitung Ulang",
@@ -3886,10 +3901,20 @@
       "historyRead": {
         "label": "Bacaan riwayat",
         "reason": "Riwayat membaca 200 pergerakan terbaru produk ini di gudangnya dan menyimpan milik batch ini — yang lebih lama dari itu tidak tampil."
+      },
+      "record": {
+        "label": "Asal kegiatan",
+        "reason": "Riwayat belum membawa nomor restok, order, atau transfer yang menggerakkan barangnya, jadi barisnya belum menyebut dan belum bisa membuka asalnya."
       }
     }
   },
   "batchDetail": {
+    "pending": {
+      "record": {
+        "label": "Asal kegiatan",
+        "reason": "Riwayat belum membawa nomor restok, order, atau transfer yang menggerakkan barangnya, jadi barisnya belum menyebut dan belum bisa membuka asalnya."
+      }
+    },
     "title": "Batch",
     "back": "Batch",
     "batchNo": "Batch #{{id}}",
@@ -3933,8 +3958,6 @@
     "tabHistory": "Riwayat",
     "navLabel": "Bagian batch",
     "expiry": "Kedaluwarsa",
-    "place": "Tempat",
-    "readyHere": "Ditaruh",
     "noPlacements": "Batch ini tidak ditaruh di rak saat masuk. Letak produk sekarang ada di tab Rak produknya.",
     "when": "Waktu",
     "what": "Jenis",
@@ -3947,7 +3970,6 @@
     "searchRack": "Cari rak…",
     "noRackMatch": "Tidak ada rak yang cocok.",
     "lastOpname": "Opname terakhir",
-    "lastOpnameShort": "Opname",
     "neverCounted": "Belum pernah",
     "actions": "Aksi batch",
     "noHistoryHint": "Setiap barang batch ini yang ditaruh, diambil, dipindah, atau dihitung muncul di sini."
@@ -6066,7 +6088,6 @@
     "subtitleShort": "Stok keluar dan masuk antar gudang.",
     "sellingSubtitle": "Stok tim ini yang dipindah antar gudang: dibuka di sini, lalu dikirim dan diterima oleh gudang.",
     "sellingSubtitleShort": "Stok tim ini yang pindah gudang.",
-    "sellingHoldHint": "Ketuk kartu untuk membuka, tahan untuk aksi",
     "statusChange": "Status berubah",
     "reasonHint": "Opsional — disimpan di riwayat transfer.",
     "summary": {
@@ -6090,10 +6111,13 @@
   },
   "opnameSession": {
     "title": "Stok Opname",
-    "subtitle": "Rencanakan opname, hitung tiap rak tanpa melihat stok sistem, lalu finalisasi selisihnya ke daftar masalah stok.",
+    "subtitle": "Hitung stok di tiap rak, lalu samakan catatan sistem dengan yang benar-benar ada.",
+    "subtitleShort": "Hitung dan samakan stok tiap rak.",
     "selectTeam": "Pilih tim gudang untuk melihat stok opname-nya.",
     "back": "Kembali",
     "empty": "Belum ada stok opname di sini.",
+    "emptyTab": "Tidak ada opname dengan status ini.",
+    "emptyHint": "Mulai dengan Opname Baru, lalu staf menghitung tiap rak.",
     "tabs": {
       "all": "Semua"
     },
@@ -6112,7 +6136,7 @@
     },
     "rowState": {
       "created": "Belum dihitung",
-      "revealed": "Terungkap",
+      "revealed": "Belum selesai",
       "counted": "Sudah dihitung"
     },
     "draft": {
@@ -6123,9 +6147,6 @@
       "noReason": "Alasan belum ditulis"
     },
     "active": {
-      "title": "Opname #{{id}} sedang aktif",
-      "progress": "{{counted}} dari {{rows}} baris sudah dihitung, di {{racks}} rak",
-      "oneAtATime": "Satu gudang hanya menjalankan satu opname — finalisasi atau batalkan yang ini sebelum merencanakan yang lain.",
       "count": "Hitung",
       "open": "Buka"
     },
@@ -6135,12 +6156,21 @@
       "status": "Status",
       "progress": "Dihitung",
       "progressValue": "{{counted}} / {{rows}} baris",
-      "scope": "{{racks}} rak · {{products}} produk",
-      "createdBy": "Direncanakan oleh",
-      "finalized": "Difinalisasi"
+      "racks_one": "{{count}} rak",
+      "racks_other": "{{count}} rak",
+      "products_one": "{{count}} produk",
+      "products_other": "{{count}} produk",
+      "difference": "Selisih",
+      "differenceValue_one": "{{count}} selisih",
+      "differenceValue_other": "{{count}} selisih",
+      "matches": "Cocok",
+      "created": "Dibuat",
+      "finalized": "Difinalisasi",
+      "by": "oleh {{name}}"
     },
     "create": {
       "open": "Opname Baru",
+      "waits": "Opname baru bisa dibuat setelah Opname #{{id}} difinalisasi atau dibatalkan.",
       "title": "Stok Opname Baru",
       "plan": "Apa yang dihitung",
       "team": "Tim",
@@ -6156,94 +6186,96 @@
         "product": "Setiap rak yang menyimpan produk itu dihitung.",
         "placement": "Rak itu dihitung, beserta setiap rak lain yang menyimpan produknya."
       },
-      "lock": "Baris-baris itu dikunci — barang tidak dipindah — sampai opname difinalisasi atau dibatalkan.",
+      "lock": "Barang di rak itu dikunci: tidak bisa dipindah sampai opname difinalisasi atau dibatalkan.",
       "submit": "Mulai Opname",
+      "submitShort": "Opname",
       "dismiss": "Batal",
       "done": "Opname #{{id}} dimulai"
     },
     "detail": {
       "title": "Opname #{{id}}",
-      "started": "Direncanakan oleh {{who}}, {{when}}",
-      "finalizedBy": "difinalisasi oleh {{who}}, {{when}}",
+      "started": "Oleh {{who}}, {{when}}",
+      "finalizedBy": "Difinalisasi oleh {{who}}, {{when}}",
       "notFound": "Opname ini tidak ditemukan.",
       "managersOnly": "Hanya Owner atau Admin gudang yang melihat angka opname — staf menghitung tanpa melihat stok sistem.",
       "finalize": "Finalisasi",
-      "finalizeWaits": "Finalisasi terbuka setelah semua baris dihitung — tinggal {{left}}.",
+      "finalizeWaits_one": "Belum bisa finalisasi: masih ada {{count}} baris yang belum dihitung.",
+      "finalizeWaits_other": "Belum bisa finalisasi: masih ada {{count}} baris yang belum dihitung.",
       "cancel": "Batalkan Opname",
-      "cancelTitle": "Batalkan Opname #{{id}}?",
-      "cancelMessage": "Baris-barisnya dilepas dan tidak ada yang diposting. Hitungan yang sudah dibuat dibuang.",
+      "cancelDismiss": "Kembali",
+      "cancelMessage": "Stok tidak berubah dan hitungan yang sudah masuk dibuang. Barang di raknya bisa dipindah lagi.",
       "cancelled": "Opname #{{id}} dibatalkan",
       "actions": "Aksi",
       "summary": {
         "counted": "Baris dihitung",
-        "countedLine": "ditandai dihitung oleh staf",
         "differences": "Selisih",
-        "differencesLine": "baris terhitung yang beda dari stok sistem",
+        "differencesLine": "beda dari stok sistem",
         "racks": "Rak",
-        "products": "Produk"
+        "racksLine": "yang ikut dihitung",
+        "products": "Produk",
+        "productsLine": "yang ikut dihitung"
       },
-      "search": "Cari produk berdasarkan nama atau kode produk",
+      "search": "Cari nama atau kode produk",
       "rackAll": "Semua rak",
-      "onlyDifferences": "Hanya yang selisih",
-      "tabs": {
-        "all": "Semua",
+      "lensAll": "Semua status",
+      "lens": {
         "created": "Belum dihitung",
-        "counted": "Sudah dihitung"
+        "counted": "Sudah dihitung",
+        "difference": "Selisih"
       },
       "empty": "Tidak ada baris yang cocok.",
       "table": {
         "rack": "Rak",
         "product": "Produk",
-        "state": "Keadaan",
+        "team": "Tim",
+        "state": "Status",
         "book": "Sistem",
         "count": "Hitungan",
         "difference": "Selisih",
-        "drafts": "Draf dan alasan",
+        "drafts": "Alasan",
         "actions": "Aksi"
       },
-      "bookCount": "Sistem {{book}} · dihitung {{count}}",
-      "countedBy": "Dihitung oleh {{who}}",
-      "sendBack": "Kembalikan untuk Dihitung",
-      "sendBackTitle": "Kembalikan untuk Dihitung?",
-      "sendBackMessage": "{{product}} di {{code}} kembali untuk dihitung: hitungan dan drafnya dihapus, dan staf menghitung ulang.",
-      "sentBack": "Dikembalikan untuk dihitung di {{code}}"
+      "sendBack": "Hitung Ulang",
+      "sendBackTitle": "Hitung Ulang",
+      "sendBackConfirm": "Hitung Ulang",
+      "sendBackMessage": "Hitungan dan alasannya di rak {{code}} dihapus, lalu staf menghitung dari awal.",
+      "sentBack": "Hitung ulang diminta di {{code}}"
     },
     "count": {
-      "title": "Opname #{{id}}",
-      "closed": "Opname ini sudah ditutup — tidak ada lagi yang dihitung.",
-      "pickRack": "Pilih rak tempat Anda berdiri",
-      "pickRackHelp": "Hitung rak demi rak. Rak kosong juga ditampilkan — tambahkan apa yang Anda temukan di sana.",
+      "title": "Hitung Opname #{{id}}",
+      "closed": "Opname ini sudah ditutup, tidak ada lagi yang dihitung.",
+      "pickRack": "Pilih Rak",
+      "pickRackHelp": "Pilih rak tempat Anda berdiri, lalu hitung isinya. Rak yang kosong di sistem juga dicek.",
       "rackSearch": "Cari kode rak",
-      "rackProgress": "{{counted}} dari {{rows}} dihitung",
-      "rackEmpty": "Tidak ada yang diharapkan",
+      "noRack": "Rak tidak ditemukan",
+      "rack": "Rak",
+      "rackProgress": "{{counted}} / {{rows}} produk",
+      "rackEmpty": "Kosong di sistem",
       "changeRack": "Ganti Rak",
-      "sellableOnly": "Hitung yang layak jual saja. Yang sobek diturunkan dari rak — catat sebagai rusak setelah angka sistem terungkap.",
-      "nothingExpected": "Sistem tidak mengharapkan apa pun di rak ini. Tambahkan apa yang Anda temukan.",
-      "countLabel": "Dihitung",
-      "recountLabel": "Hitung ulang",
+      "carefulTitle": "Hitung dengan teliti",
+      "careful": "Barang yang kurang dianggap hilang, dan setiap produk hanya bisa dihitung ulang sekali.",
+      "sellableOnly": "Hitung yang masih layak jual saja. Yang rusak diturunkan dari rak, lalu dicatat setelah hitungan dikirim.",
+      "nothingExpected": "Kalau ada barang di rak ini, tambahkan produknya.",
+      "onRack": "Jumlah di rak",
       "submit": "Kirim Hitungan",
       "submitRecount": "Kirim Hitung Ulang",
-      "expected": "Sistem",
-      "counted": "Dihitung",
-      "difference": "Selisih",
-      "recount": "Hitung Ulang Sekali",
+      "recount": "Hitung Ulang",
       "brokenLabel": "Dari yang kurang, berapa yang rusak?",
-      "brokenHelp": "Barang rusak diturunkan dari rak dan dibuang. Sisa kekurangannya hilang.",
+      "brokenHelp": "Yang rusak diturunkan dari rak dan dibuang. Sisanya dicatat hilang.",
       "why": "kenapa?",
       "brokenExample": "Contoh: karung sobek, dibuang",
       "lostExample": "Contoh: tidak ketemu, sudah cek bawah rak",
       "surplusExample": "Contoh: terselip di belakang Gula Pasir",
       "markCounted": "Tandai Dihitung",
-      "needsReason": "Tulis alasan untuk setiap draf agar bisa ditandai dihitung.",
-      "readOnly": "Sudah dihitung — admin bisa mengembalikannya untuk dihitung ulang",
+      "needsReason": "Isi alasannya dulu.",
+      "readOnly": "Terkunci. Admin bisa minta hitung ulang.",
       "foundHere": "ditemukan di sini",
-      "yourCount": "Hitungan Anda",
+      "yourCount": "Hitungan",
       "theDifference": "Selisih",
       "countFirst": "Hitung dulu",
-      "hidden": "tersembunyi",
-      "revealHint": "Angka sistem dan selisihnya muncul di sini setelah hitungan Anda masuk.",
-      "recounting": "Kirim hitung ulang — selisihnya mengikutinya.",
-      "matches": "Sesuai sistem — tidak ada yang perlu dijelaskan.",
+      "revealHint": "Stok sistem dan selisihnya muncul setelah hitungan dikirim.",
+      "recounting": "Hanya bisa sekali. Hasilnya menggantikan hitungan pertama.",
+      "matches": "Sama dengan sistem",
       "actions": "Aksi rak",
       "rackState": {
         "empty": "Kosong",
@@ -6253,70 +6285,61 @@
       }
     },
     "found": {
-      "open": "Tambah Produk yang Ditemukan di Sini",
-      "title": "Produk Ditemukan di {{code}}",
-      "help": "Produk di rak ini yang tidak ada di daftar. Masuk ke opname dengan angka sistem 0 di sini, dan rak lain yang menyimpannya ikut masuk.",
+      "open": "Tambah Produk",
+      "title": "Tambah Produk di {{code}}",
+      "help": "Untuk produk yang ada di rak ini tapi tidak ada di daftar. Rak lain yang menyimpannya ikut dihitung.",
       "product": "Produk",
       "productPlaceholder": "Contoh: Minyak Goreng Sawit 2L",
       "submit": "Tambah Produk",
       "done": "{{product}} ditambahkan ke {{code}}",
-      "neverHereTitle": "Tim pemiliknya belum pernah menyimpan produk ini di gudang ini",
-      "neverHereBody": "Barang ini belum menjadi stok di sini. Turunkan dari rak dan kabari tim penjualnya — mereka membuat restock untuk barang ini, lalu gudang menerimanya."
+      "neverHereTitle": "Produk ini belum pernah masuk ke gudang ini",
+      "neverHereBody": "Turunkan dari rak dan kabari tim penjualnya. Mereka membuat restok untuk barang ini, lalu gudang menerimanya."
     },
     "finalize": {
       "title": "Finalisasi Opname #{{id}}",
       "heading": "Finalisasi Opname",
-      "subtitle": "Yang diposting saat finalisasi, per produk, dalam transaksi masalah, ditemukan, dan pindah tiap tim. Finalisasi berarti menyetujui utang: gudang membayar tim untuk yang rusak atau hilang.",
+      "notice": "Di bawah ini ringkasan temuan dan selisih barang, batch yang dikurangi dipilih otomatis oleh sistem, cek dulu sebelum finalisasi.",
       "block": {
         "notActive": "Opname ini tidak aktif.",
         "rowsNotCounted": "{{left}} baris belum dihitung.",
-        "ownCount": "Anda ikut menghitung di opname ini — Owner atau Admin lain yang memfinalisasinya."
+        "ownCount": "Anda ikut menghitung di opname ini, jadi Owner atau Admin lain yang harus memfinalisasi."
       },
       "summary": {
-        "owed": "Masalah — utang gudang",
-        "owedLine": "rusak dan hilang, dengan harga batch-nya",
-        "claimed": "Ditemukan — diklaim kembali",
-        "claimedLine": "kehilangan lama yang ditemukan lagi — tim membayar kembali",
-        "minted": "Ditemukan — stok baru",
-        "mintedLine": "kelebihan tanpa kehilangan untuk diklaim — tanpa uang",
+        "owed": "Utang gudang",
+        "owedLine": "rusak dan hilang",
+        "claimed": "Klaim kembali",
+        "claimedLine": "hilang lama, ketemu",
+        "minted": "Stok baru",
+        "mintedLine": "lebih, tanpa bayar",
         "products": "Produk",
-        "productsLine": "dengan selisih atau perubahan rak",
-        "moved": "Pindah",
+        "productsLine": "yang berubah",
+        "moved": "Pindah rak",
         "movedValue_one": "{{count}} unit",
         "movedValue_other": "{{count}} unit",
-        "movedLine": "hanya di rak yang salah — tanpa uang"
+        "movedLine": "tanpa bayar"
       },
-      "nothing": "Semua produk cocok dengan sistem — finalisasi hanya melepas raknya.",
-      "arithmetic": "Sistem {{book}} · layak jual {{sellable}} · rusak {{broken}} · sisanya",
-      "racksChanged_one": "{{count}} rak dikoreksi",
-      "racksChanged_other": "{{count}} rak dikoreksi",
+      "nothing": "Semua produk cocok dengan sistem",
+      "nothingHint": "Finalisasi hanya membuka kunci rak, stok tidak berubah.",
       "lines": {
-        "type": "Diposting",
+        "type": "Jenis",
         "batch": "Batch",
         "units": "Unit",
         "price": "Harga",
         "amount": "Jumlah",
         "newBatch": "Batch baru",
-        "claims": "mengklaim kehilangan #{{id}}"
+        "claims": "dari hilang #{{id}}"
       },
       "post": {
         "unspecified": "—",
         "broken": "Rusak",
         "lost": "Hilang",
-        "claim": "Diklaim kembali",
-        "mint": "Batch baru"
+        "claim": "Klaim kembali",
+        "mint": "Stok baru",
+        "move": "Pindah rak"
       },
-      "confirmTitle": "Finalisasi Opname #{{id}}?",
-      "confirmMessage": "Ini memposting setiap baris di atas dan melepas raknya. Utang gudang {{owed}}. Tidak bisa dibatalkan.",
+      "confirmMessage": "Stok mengikuti hasil hitung dan gudang berutang {{owed}} ke tim. Tidak bisa dibatalkan.",
       "done": "Opname #{{id}} difinalisasi",
-      "tx": {
-        "problem": "Masalah",
-        "found": "Ditemukan",
-        "move": "Pindah"
-      },
-      "move_one": "Pindah: {{count}} unit antar rak, tanpa uang",
-      "move_other": "Pindah: {{count}} unit antar rak, tanpa uang",
-      "finished": "Opname ini sudah difinalisasi — transaksi masalah, ditemukan, dan pindahnya sudah diposting."
+      "finished": "Opname ini sudah difinalisasi"
     }
   },
   "analytic": {
@@ -8158,10 +8181,10 @@
     "subtitleWarehouse": "Paket di luar pesanan yang diminta tim: diambil dari rak, lalu diserahkan ke kurir.",
     "fromAll": "Dari semua tim",
     "stat": {
-      "toPick": "Menunggu diambil",
-      "toPickNote": "Paket berstatus Diminta",
-      "toHandOver": "Menunggu diserahkan",
-      "toHandOverNote": "Paket berstatus Diambil",
+      "toPick": "Diminta",
+      "toPickNote": "Paket menunggu untuk diambil",
+      "toHandOver": "Diambil",
+      "toHandOverNote": "Paket menunggu untuk diserahkan",
       "unit": "paket",
       "toProcess": "Paket untuk diproses",
       "toProcessNote": "Diminta dan Diambil"
@@ -8227,7 +8250,6 @@
     "subtitleWarehouseShort": "Paket di luar pesanan, dari rak ke kurir.",
     "sellingSubtitle": "Paket di luar pesanan yang diminta tim ini: diambil dan dikirim oleh gudang. Kiriman ulang dari supplier ikut tampil di sini.",
     "sellingSubtitleShort": "Paket tim ini di luar pesanan.",
-    "sellingHoldHint": "Ketuk kartu untuk membuka, tahan untuk aksi",
     "statusNav": "Status paket",
     "statusChange": "Status berubah",
     "summary": {

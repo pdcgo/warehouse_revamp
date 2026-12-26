@@ -298,7 +298,8 @@
       "label": "Date order"
     },
     "pickAll": "Select all",
-    "pickHoldHint": "Tap a card to select it, hold it to open it"
+    "pickHoldHint": "Tap a card to select it, hold it to open it",
+    "holdHint": "Tap a card to open it, hold it for actions"
   },
   "readyLine": {
     "missing": "Not filled in:",
@@ -916,7 +917,8 @@
     },
     "picker": {
       "archived": "Archived",
-      "none": "No products found"
+      "none": "No products found",
+      "search": "Search a product name or code"
     },
     "tags": {
       "column": "Tags",
@@ -1683,7 +1685,6 @@
       "export": "Export",
       "courierAll": "All couriers",
       "subtitle": "Restocks this team buys from suppliers, shipped to a warehouse to be received.",
-      "holdHint": "Tap a card to open it, hold it for actions",
       "suppliersBadge_one": "{{count}} supplier",
       "suppliersBadge_other": "{{count}} suppliers",
       "subtitleShort": "Purchases from suppliers to a warehouse."
@@ -2618,7 +2619,7 @@
     "deleted": "Rack \"{{code}}\" deleted",
     "deleteFailed": "Delete failed",
     "deleteRack": "Delete Rack",
-    "deleteConfirm": "Delete \"{{code}}\"? This cannot be undone.",
+    "deleteConfirm": "This rack is taken off the list. This cannot be undone.",
     "delete": "Delete",
     "empty": "No racks found.",
     "table": {
@@ -2634,7 +2635,7 @@
       "created": "Rack \"{{code}}\" created",
       "duplicateCode": "A rack with code \"{{code}}\" already exists in this warehouse.",
       "newRack": "New Rack",
-      "editTitle": "Edit Rack",
+      "editTitle": "Edit Rack {{code}}",
       "createTitle": "New Rack",
       "code": "Code",
       "codeHelp": "What is painted on the rack, like \"A-01-3\". Unique within the warehouse.",
@@ -2651,7 +2652,10 @@
     "select": {
       "placeholder": "Select a place",
       "unplaced": "Unplaced (not yet shelved)",
-      "unavailable": "Racks unavailable"
+      "unavailable": "Racks unavailable",
+      "search": "Search a rack code",
+      "none": "No racks yet",
+      "noMatch": "No rack found"
     },
     "detail": {
       "title": "Rack",
@@ -2665,15 +2669,20 @@
       "empty": "Nothing on this rack.",
       "productUnknown": "Unknown product #{{id}}",
       "countAndValue": "On this shelf",
-      "unitsOnShelf": "{{count}} units",
-      "unknownCost": "{{count}} product(s) have no recorded cost — the value is a floor",
+      "pcs": "pcs",
+      "productsHere": "Products",
+      "productsHereNote": "Kinds of product on this rack",
+      "lastCountedNote": "When this rack was last counted",
+      "productsLine": "What is on this rack now, whichever team owns it.",
+      "historyLine": "Everything that came onto this rack and left it.",
+      "perPiece": "{{price}} / pc",
+      "unknownCost": "{{count}} product(s) with no price",
+      "unknownCostWhy": "A product with no recorded cost is not counted in — the value is a floor",
       "lastCounted": "Last stock-take",
-      "neverCounted": "Never counted",
+      "neverCounted": "Never",
       "code": "Code",
       "name": "Name",
       "description": "Description",
-      "noName": "(no name)",
-      "noDescription": "(no description)",
       "unitCost": "Unit cost",
       "lineValue": "Value",
       "costUnknown": "Unknown",
@@ -2684,6 +2693,7 @@
       "after": "On shelf after",
       "tab": {
         "info": "Rack Info",
+        "infoShort": "Info",
         "products": "Products",
         "prices": "Prices",
         "stockHistory": "Stock History",
@@ -2697,30 +2707,26 @@
       "historyPlacementTitle": "Received and moved between racks only — what decided goods live here",
       "actions": "Rack actions",
       "pending": {
-        "countLock": {
-          "label": "Count lock",
-          "reason": "A product being counted is locked at 0 here — a count stops units moving (decided), but the stock count is not built, so only the prototype ever sets it."
+        "record": {
+          "label": "Where it came from",
+          "reason": "The history does not carry the number of the restock, order or transfer that moved the goods yet, so a row cannot name or open it."
         }
       },
       "emptyHint": "Goods land here when a delivery is accepted onto this rack, or moved to it from another.",
       "noHistoryHint": "Every delivery put away here, move and sample shows up in this list.",
       "adjustStock": "Adjust Stock",
-      "rowActions": "Product actions",
-      "actionsColumn": "Actions"
+      "rowActions": "Product actions"
     },
     "move": {
       "action": "Move",
-      "title": "Move from {{code}}",
+      "title": "Move to Another Rack",
       "defaultTo": "To rack",
       "defaultToHelp": "Every line goes here unless you change it.",
-      "products": "Products on {{code}}",
+      "products": "Products",
       "everything": "Move Everything",
       "onRack": "{{count}} on this rack",
       "quantity": "Quantity of {{name}} to move",
-      "to": "to",
-      "defaultMark": "(default)",
-      "noDefault": "the rack above",
-      "changeRack": "Change Rack",
+      "noDefault": "The rack above",
       "useDefault": "Use the default rack",
       "split": "Split to Another Rack",
       "remove": "Remove this line",
@@ -2730,6 +2736,8 @@
       "notePlaceholder": "e.g. Tidying aisle A for the new stock",
       "summary": "{{units}} units of {{products}} product(s) to {{racks}} rack(s)",
       "problem": {
+        "noDefault": "Choose the destination rack first.",
+        "more": "(+{{count}} more)",
         "noRack": "Choose where {{name}} goes.",
         "tooMany": "{{name}}: only {{count}} on this rack.",
         "twice": "{{name}} goes to {{code}} twice — put it on one line.",
@@ -2743,10 +2751,9 @@
     },
     "sample": {
       "action": "Sample",
-      "title": "Record Sample from {{code}}",
+      "title": "Record Sample",
       "intro": "Units handed to a person at the warehouse. A sample is final: it cannot be undone.",
       "quantity": "Quantity of {{name}} given",
-      "given": "given",
       "recipient": "Given to",
       "recipientPlaceholder": "e.g. Pak Budi, the photographer",
       "recipientHelp": "As the person gave it, so the sample can be traced later.",
@@ -2758,6 +2765,7 @@
       "done": "Recorded a sample of {{count}} units from {{code}}"
     },
     "subtitle": "This warehouse's racks — the code painted on each, and what it holds.",
+    "subtitleShort": "Racks here, and what is on them.",
     "none": "No racks yet",
     "emptyHint": "Register the racks this warehouse has, by the code painted on each.",
     "editOne": "Edit rack {{code}}",
@@ -2779,9 +2787,10 @@
     },
     "reportFound": {
       "action": "Found",
-      "title": "Report Found on {{code}}",
+      "title": "Report Found",
       "product": "Product found",
-      "productPlaceholder": "Search the product you found"
+      "productPlaceholder": "Search the product you found",
+      "send": "Send"
     },
     "editAction": "Edit",
     "rowMenuTitle": "Rack {{code}}"
@@ -3382,7 +3391,12 @@
       "place": "Place",
       "product": "Product",
       "warehouse": "Warehouse",
-      "givenTo": "given to {{name}}"
+      "givenTo": "given to {{name}}",
+      "record": {
+        "restock": "Restock #{{id}}",
+        "order": "Order #{{id}}",
+        "transfer": "Transfer #{{id}}"
+      }
     },
     "transaction": {
       "restock": "Restock",
@@ -3801,7 +3815,7 @@
     "warehouseOnly": "Batches are a warehouse's own stock — only a warehouse team has them.",
     "statBatches": "Batches",
     "statReadyValue": "Ready value",
-    "statExpiring": "Expiring ≤ 30 days",
+    "statExpiring": "Expiring ≤\u00a030\u00a0days",
     "searchPlaceholder": "Search batch, restock, resi, product",
     "expiryAll": "Any expiry",
     "teamAll": "All teams",
@@ -3822,6 +3836,7 @@
     "costUnknown": "Unknown",
     "depleted": "Depleted",
     "available": "Available",
+    "readyBadge": "Ready {{count}}",
     "rowMenuTitle": "Batch #{{id}}",
     "rowActions": "Batch actions",
     "adjustRecount": "Recount",
@@ -3910,10 +3925,20 @@
       "historyRead": {
         "label": "History read",
         "reason": "History reads the product's newest 200 movements in this warehouse and keeps this batch's — an older one past them is not shown."
+      },
+      "record": {
+        "label": "Where it came from",
+        "reason": "The history does not carry the number of the restock, order or transfer that moved the goods yet, so a row cannot name or open it."
       }
     }
   },
   "batchDetail": {
+    "pending": {
+      "record": {
+        "label": "Where it came from",
+        "reason": "The history does not carry the number of the restock, order or transfer that moved the goods yet, so a row cannot name or open it."
+      }
+    },
     "title": "Batch",
     "back": "Batches",
     "batchNo": "Batch #{{id}}",
@@ -3957,8 +3982,6 @@
     "tabHistory": "History",
     "navLabel": "Batch sections",
     "expiry": "Expiry",
-    "place": "Place",
-    "readyHere": "Put away",
     "noPlacements": "This batch was put on no rack when it came in. Where the product sits now is on its Racks tab.",
     "when": "At",
     "what": "Type",
@@ -3971,7 +3994,6 @@
     "searchRack": "Search rack…",
     "noRackMatch": "No rack matches your search.",
     "lastOpname": "Last opname",
-    "lastOpnameShort": "Opname",
     "neverCounted": "Never",
     "actions": "Batch actions",
     "noHistoryHint": "Every put-away, pick, move and count of this batch shows up here."
@@ -6102,7 +6124,6 @@
     "subtitleShort": "Stock moving between warehouses.",
     "sellingSubtitle": "This team's stock moving between warehouses: opened here, then shipped and received by the warehouses.",
     "sellingSubtitleShort": "This team's stock on the move.",
-    "sellingHoldHint": "Tap a card to open it, hold it for actions",
     "statusChange": "Status changes",
     "reasonHint": "Optional — kept in the transfer's history.",
     "summary": {
@@ -6126,10 +6147,13 @@
   },
   "opnameSession": {
     "title": "Stock Count",
-    "subtitle": "Plan a count, count each rack blind, and finalize the differences into the stock-problem register.",
+    "subtitle": "Count the stock on each rack, then bring the system in line with what is really there.",
+    "subtitleShort": "Count each rack and match the system.",
     "selectTeam": "Select a warehouse team to see its stock counts.",
     "back": "Back",
     "empty": "No stock count here yet.",
+    "emptyTab": "No count with this status.",
+    "emptyHint": "Start with New Count, then staff count each rack.",
     "tabs": {
       "all": "All"
     },
@@ -6148,7 +6172,7 @@
     },
     "rowState": {
       "created": "Not counted",
-      "revealed": "Revealed",
+      "revealed": "Not finished",
       "counted": "Counted"
     },
     "draft": {
@@ -6159,9 +6183,6 @@
       "noReason": "Reason not written yet"
     },
     "active": {
-      "title": "Count #{{id}} is active",
-      "progress": "{{counted}} of {{rows}} rows counted, on {{racks}} racks",
-      "oneAtATime": "A warehouse runs one count at a time — finalize or cancel this one before planning another.",
       "count": "Count",
       "open": "Open"
     },
@@ -6171,12 +6192,21 @@
       "status": "Status",
       "progress": "Counted",
       "progressValue": "{{counted}} / {{rows}} rows",
-      "scope": "{{racks}} racks · {{products}} products",
-      "createdBy": "Planned by",
-      "finalized": "Finalized"
+      "racks_one": "{{count}} rack",
+      "racks_other": "{{count}} racks",
+      "products_one": "{{count}} product",
+      "products_other": "{{count}} products",
+      "difference": "Difference",
+      "differenceValue_one": "{{count}} difference",
+      "differenceValue_other": "{{count}} differences",
+      "matches": "Matches",
+      "created": "Created",
+      "finalized": "Finalized",
+      "by": "by {{name}}"
     },
     "create": {
       "open": "New Count",
+      "waits": "A new count can start once Count #{{id}} is finalized or cancelled.",
       "title": "New Stock Count",
       "plan": "What to count",
       "team": "Team",
@@ -6192,94 +6222,96 @@
         "product": "Every rack holding the product is counted.",
         "placement": "The rack is counted, and every other rack holding its products."
       },
-      "lock": "Those rows are locked — goods do not move on them — until the count is finalized or cancelled.",
+      "lock": "Goods on those racks are locked: they cannot move until the count is finalized or cancelled.",
       "submit": "Start Count",
+      "submitShort": "Count",
       "dismiss": "Cancel",
       "done": "Count #{{id}} started"
     },
     "detail": {
       "title": "Count #{{id}}",
-      "started": "Planned by {{who}}, {{when}}",
-      "finalizedBy": "finalized by {{who}}, {{when}}",
+      "started": "By {{who}}, {{when}}",
+      "finalizedBy": "Finalized by {{who}}, {{when}}",
       "notFound": "This count was not found.",
       "managersOnly": "Only the warehouse's Owner or Admin sees a count's figures — staff count blind.",
       "finalize": "Finalize",
-      "finalizeWaits": "Finalize opens once every row is counted — {{left}} to go.",
+      "finalizeWaits_one": "Cannot finalize yet: {{count}} row is not counted.",
+      "finalizeWaits_other": "Cannot finalize yet: {{count}} rows are not counted.",
       "cancel": "Cancel Count",
-      "cancelTitle": "Cancel Count #{{id}}?",
-      "cancelMessage": "Its rows are released and nothing is posted. The counts already made are dropped.",
+      "cancelDismiss": "Back",
+      "cancelMessage": "The stock does not change and the counts already made are dropped. Goods on its racks can move again.",
       "cancelled": "Count #{{id}} cancelled",
       "actions": "Actions",
       "summary": {
         "counted": "Rows counted",
-        "countedLine": "marked counted by staff",
         "differences": "Differences",
-        "differencesLine": "counted rows apart from the book",
+        "differencesLine": "apart from the system",
         "racks": "Racks",
-        "products": "Products"
+        "racksLine": "in this count",
+        "products": "Products",
+        "productsLine": "in this count"
       },
-      "search": "Search a product by name or product code",
+      "search": "Search a product name or code",
       "rackAll": "Every rack",
-      "onlyDifferences": "Only differences",
-      "tabs": {
-        "all": "All",
+      "lensAll": "Every status",
+      "lens": {
         "created": "Not counted",
-        "counted": "Counted"
+        "counted": "Counted",
+        "difference": "Differences"
       },
       "empty": "No row matches.",
       "table": {
         "rack": "Rack",
         "product": "Product",
-        "state": "State",
+        "team": "Team",
+        "state": "Status",
         "book": "Book",
         "count": "Count",
         "difference": "Difference",
-        "drafts": "Drafts and reasons",
+        "drafts": "Reason",
         "actions": "Actions"
       },
-      "bookCount": "Book {{book}} · counted {{count}}",
-      "countedBy": "Counted by {{who}}",
-      "sendBack": "Send Back to Count",
-      "sendBackTitle": "Send Back to Count?",
-      "sendBackMessage": "{{product}} on {{code}} goes back to counting: its count and its drafts are cleared, and staff count it again.",
-      "sentBack": "Sent back to counting on {{code}}"
+      "sendBack": "Recount",
+      "sendBackTitle": "Recount",
+      "sendBackConfirm": "Recount",
+      "sendBackMessage": "Its count and its reasons on rack {{code}} are cleared, and staff count it from the start.",
+      "sentBack": "Recount asked for on {{code}}"
     },
     "count": {
       "title": "Count #{{id}}",
-      "closed": "This count is closed — nothing more is counted.",
-      "pickRack": "Pick the rack you are standing at",
-      "pickRackHelp": "Count rack by rack. An empty rack is listed too — add what you find on it.",
+      "closed": "This count is closed, nothing more is counted.",
+      "pickRack": "Pick a Rack",
+      "pickRackHelp": "Pick the rack you are standing at, then count what is on it. A rack the system has empty is checked too.",
       "rackSearch": "Search a rack code",
-      "rackProgress": "{{counted}} of {{rows}} counted",
-      "rackEmpty": "Nothing expected",
+      "noRack": "No rack found",
+      "rack": "Rack",
+      "rackProgress": "{{counted}} / {{rows}} products",
+      "rackEmpty": "Empty in the system",
       "changeRack": "Change Rack",
-      "sellableOnly": "Count sellable units only. A torn one comes off the rack — say so as broken after the reveal.",
-      "nothingExpected": "The book expects nothing on this rack. Add what you find.",
-      "countLabel": "Counted",
-      "recountLabel": "Recount",
+      "carefulTitle": "Count carefully",
+      "careful": "Anything short is taken as lost, and each product can be recounted only once.",
+      "sellableOnly": "Count sellable units only. A broken one comes off the rack, and is written down once the count is in.",
+      "nothingExpected": "If there is something on this rack, add its product.",
+      "onRack": "On the rack",
       "submit": "Submit Count",
       "submitRecount": "Submit Recount",
-      "expected": "Expected",
-      "counted": "Counted",
-      "difference": "Difference",
-      "recount": "Recount Once",
+      "recount": "Recount",
       "brokenLabel": "Of the missing, how many are broken?",
-      "brokenHelp": "Broken units are taken off the rack and thrown away. The rest of the shortage is lost.",
+      "brokenHelp": "Broken units come off the rack and are thrown away. The rest is written as lost.",
       "why": "why?",
       "brokenExample": "e.g. sack torn, thrown away",
       "lostExample": "e.g. not found, checked under the rack",
       "surplusExample": "e.g. tucked behind the Gula Pasir",
       "markCounted": "Mark Counted",
-      "needsReason": "Write a reason for every draft to mark it counted.",
-      "readOnly": "Counted — the admin can send it back to count again",
+      "needsReason": "Write the reason first.",
+      "readOnly": "Locked. The admin can ask for a recount.",
       "foundHere": "found here",
-      "yourCount": "Your Count",
+      "yourCount": "Count",
       "theDifference": "The Difference",
       "countFirst": "Count first",
-      "hidden": "hidden",
-      "revealHint": "The book figure and the difference show here once your count is in.",
-      "recounting": "Submit the recount — the difference follows it.",
-      "matches": "Matches the book — nothing to explain.",
+      "revealHint": "The system's stock and the difference show once your count is in.",
+      "recounting": "Only once. It replaces the first count.",
+      "matches": "Same as the system",
       "actions": "Rack actions",
       "rackState": {
         "empty": "Empty",
@@ -6289,70 +6321,61 @@
       }
     },
     "found": {
-      "open": "Add a Product Found Here",
-      "title": "Product Found on {{code}}",
-      "help": "A product on this rack that the list does not name. It joins the count at 0 here, and its other racks join too.",
+      "open": "Add Product",
+      "title": "Add a Product on {{code}}",
+      "help": "For a product on this rack that is not on the list. Its other racks join the count too.",
       "product": "Product",
       "productPlaceholder": "e.g. Minyak Goreng Sawit 2L",
       "submit": "Add Product",
       "done": "{{product}} added to {{code}}",
-      "neverHereTitle": "Its team never had this product in this warehouse",
-      "neverHereBody": "It is not stock here yet. Take it off the rack and tell the selling team — they create a restock for it, and the warehouse accepts it."
+      "neverHereTitle": "This product has never been in this warehouse",
+      "neverHereBody": "Take it off the rack and tell the selling team. They create a restock for it, then the warehouse accepts it."
     },
     "finalize": {
       "title": "Finalize Count #{{id}}",
       "heading": "Finalize Count",
-      "subtitle": "What finalizing posts, per product, in each team's problem, found and move transactions. Finalizing agrees the debt: the warehouse pays the teams for what is broken or lost.",
+      "notice": "Below is what was found and what differs. The system picks which batches are reduced. Check it before you finalize.",
       "block": {
         "notActive": "This count is not active.",
         "rowsNotCounted": "{{left}} rows are not counted yet.",
-        "ownCount": "You counted rows in this count — another Owner or Admin finalizes it."
+        "ownCount": "You counted in this count, so another Owner or Admin has to finalize it."
       },
       "summary": {
-        "owed": "Problem — the warehouse owes",
-        "owedLine": "broken and lost, at their batch prices",
-        "claimed": "Found — claimed back",
-        "claimedLine": "old losses found again — the team pays back",
-        "minted": "Found — new stock",
-        "mintedLine": "a surplus with nothing to claim — no money moves",
+        "owed": "Warehouse owes",
+        "owedLine": "broken and lost",
+        "claimed": "Claimed back",
+        "claimedLine": "old losses, found",
+        "minted": "New stock",
+        "mintedLine": "over, no payment",
         "products": "Products",
-        "productsLine": "with a difference or a rack change",
-        "moved": "Move",
+        "productsLine": "that change",
+        "moved": "Moved rack",
         "movedValue_one": "{{count}} unit",
         "movedValue_other": "{{count}} units",
-        "movedLine": "only on the wrong rack — no money"
+        "movedLine": "no payment"
       },
-      "nothing": "Every product matches its book — finalizing only releases the racks.",
-      "arithmetic": "Book {{book}} · sellable {{sellable}} · broken {{broken}} · the rest",
-      "racksChanged_one": "{{count}} rack corrected",
-      "racksChanged_other": "{{count}} racks corrected",
+      "nothing": "Every product matches the system",
+      "nothingHint": "Finalizing only releases the racks — no stock changes.",
       "lines": {
-        "type": "Posts",
+        "type": "Kind",
         "batch": "Batch",
         "units": "Units",
         "price": "Price",
         "amount": "Amount",
         "newBatch": "New batch",
-        "claims": "claims loss #{{id}}"
+        "claims": "from loss #{{id}}"
       },
       "post": {
         "unspecified": "—",
         "broken": "Broken",
         "lost": "Lost",
         "claim": "Claimed back",
-        "mint": "New batch"
+        "mint": "New stock",
+        "move": "Moved rack"
       },
-      "confirmTitle": "Finalize Count #{{id}}?",
-      "confirmMessage": "This posts every line above and releases the racks. The warehouse owes {{owed}}. It cannot be undone.",
+      "confirmMessage": "The stock follows the count and the warehouse owes the teams {{owed}}. It cannot be undone.",
       "done": "Count #{{id}} finalized",
-      "tx": {
-        "problem": "Problem",
-        "found": "Found",
-        "move": "Move"
-      },
-      "move_one": "Move: {{count}} unit between racks, no money",
-      "move_other": "Move: {{count}} units between racks, no money",
-      "finished": "This count is finalized — its problem, found and move transactions are posted."
+      "finished": "This count is finalized"
     }
   },
   "analytic": {
@@ -8200,10 +8223,10 @@
     "subtitleWarehouse": "Parcels outside orders that a team asked for: picked from the racks, then handed to the courier.",
     "fromAll": "From every team",
     "stat": {
-      "toPick": "Waiting to be picked",
-      "toPickNote": "Parcels in Requested",
-      "toHandOver": "Waiting for handover",
-      "toHandOverNote": "Parcels in Picked",
+      "toPick": "Requested",
+      "toPickNote": "Parcels waiting to be picked",
+      "toHandOver": "Picked",
+      "toHandOverNote": "Parcels waiting to be handed over",
       "unit": "parcels",
       "toProcess": "Parcels to process",
       "toProcessNote": "Requested and Picked"
@@ -8269,7 +8292,6 @@
     "subtitleWarehouseShort": "Parcels outside orders, rack to courier.",
     "sellingSubtitle": "Parcels outside orders that this team asked for: picked and shipped by the warehouse. A supplier's reshipping shows here too.",
     "sellingSubtitleShort": "This team's parcels outside orders.",
-    "sellingHoldHint": "Tap a card to open it, hold it for actions",
     "statusNav": "Parcel status",
     "statusChange": "Status changes",
     "summary": {

@@ -1,7 +1,7 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Badge, Button, Flex, HStack, Icon, Link, Span, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Flex, HStack, Icon, Span, Stack, Text } from "@chakra-ui/react";
 import { ChevronRight, Truck, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -11,6 +11,7 @@ import { BatchOrigin } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
 import { isFoundIn } from "../../lib/searchHit";
+import { RecordLink, useOpensRecord } from "./RecordLink";
 
 export const description =
   "Where a batch came from, as a way there: a restock opens its page (no resi: the restock carries it); a return opens its order's warehouse page, where the return was accepted. A click on it never reaches the row it sits in. A phone's card draws it as ONE BADGE — a restock blue with a truck, a return purple with the undo arrow; a table's cell as the record's name over what kind it is; a batch's own page as the pill under its title.";
@@ -123,7 +124,7 @@ export function BatchSourceCell({ batch, testId, term }: { batch: StockBatch; te
       {recordId === 0n ? (
         nothing
       ) : (
-        <SourceLink
+        <RecordLink
           to={isReturn ? `/warehouse-orders/${id}/detail` : `/inventories/restock/${id}`}
           label={<Span>{isFoundIn(id, number) ? <SearchMark text={label} term={number} /> : label}</Span>}
           testId={testId}
@@ -215,17 +216,6 @@ const KIND: Record<SourceKind, { color: string; icon: LucideIcon }> = {
   return: { color: "purple", icon: Undo2 },
 };
 
-/** The way to a batch's record — it carries where it was opened (so Back returns here) and stops the row under it. */
-function useOpens() {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  return (to: string) => (e: MouseEvent) => {
-    e.stopPropagation();
-    navigate(to, { state: fromHere(location) });
-  };
-}
-
 // The badge itself — a button when it opens something, its tone a step stronger under the pointer.
 function SourceBadge({
   kind,
@@ -240,7 +230,7 @@ function SourceBadge({
   orderId?: string;
   to?: string;
 }) {
-  const opens = useOpens();
+  const opens = useOpensRecord();
   const { color, icon } = KIND[kind];
 
   return (
@@ -258,25 +248,5 @@ function SourceBadge({
       <Icon as={icon} boxSize="3" />
       {label}
     </Badge>
-  );
-}
-
-// The record's name — the row's own ink with a dotted line under it, as the lists' other words that open something.
-function SourceLink({ to, label, testId, orderId }: { to: string; label: ReactNode; testId?: string; orderId?: string }) {
-  const opens = useOpens();
-
-  return (
-    <Link
-      color="inherit"
-      whiteSpace="nowrap"
-      textDecoration="underline dotted"
-      textUnderlineOffset="3px"
-      _hover={{ color: "brand.fg", textDecoration: "underline" }}
-      onClick={opens(to)}
-      data-testid={testId}
-      data-order-id={orderId}
-    >
-      {label}
-    </Link>
   );
 }

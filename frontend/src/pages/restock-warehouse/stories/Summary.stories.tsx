@@ -200,22 +200,24 @@ export const TheCardsWords: Story = {
   },
 };
 
-// ON A PHONE THE CARDS ARE SMALL, AND NOT FINISHED LEADS (the-phones-restock-list-is-compact) — it takes the first row
-// whole, the other four two by two under it, all of them no taller than a third of the screen.
+// ON A PHONE THE CARDS ARE SMALL, AND NOT FINISHED LEADS (the-phones-restock-list-is-compact,
+// an-odd-strip-stands-its-lead-tall) — it stands at the left over two rows, the products over the units at its right, the
+// other two side by side under it, all of them no taller than a third of the screen.
 export const OnAPhoneTheCardsAreSmall: Story = {
-  name: "Phone — small, the lead card a row of its own",
+  name: "Phone — small, the lead card tall at the left",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const at = (id: string) => canvas.getByTestId(`restock-stat-${id}`).getBoundingClientRect();
     const strip = canvas.getByTestId("restock-inbound-summary").getBoundingClientRect();
 
-    await waitFor(() => expect(Math.abs(at("restocks").width - strip.width)).toBeLessThan(2));
-    for (const [left, right] of [["products", "units"], ["oldest", "cod"]] as const) {
-      await expect(Math.abs(at(left).top - at(right).top)).toBeLessThan(2);
-      await expect(Math.abs(at(left).width - at(right).width)).toBeLessThan(2);
-    }
-    await expect(at("products").top).toBeGreaterThanOrEqual(at("restocks").bottom);
+    await waitFor(() => expect(Math.abs(at("restocks").top - at("products").top)).toBeLessThan(2));
+    await expect(at("restocks").right).toBeLessThan(at("products").left);
+    await expect(Math.abs(at("restocks").bottom - at("units").bottom)).toBeLessThan(2);
+    await expect(at("units").top).toBeGreaterThanOrEqual(at("products").bottom);
+    await expect(at("oldest").top).toBeGreaterThanOrEqual(at("restocks").bottom);
+    await expect(Math.abs(at("oldest").top - at("cod").top)).toBeLessThan(2);
+    await expect(Math.abs(at("oldest").width - at("cod").width)).toBeLessThan(2);
     await expect(strip.height).toBeLessThan(window.innerHeight / 3);
   },
 };

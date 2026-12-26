@@ -56,7 +56,7 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { CopyText } from "../../components/chrome/CopyText";
 import { SearchMark } from "../../components/chrome/SearchMark";
 import { SectionNav } from "../../components/chrome/SectionNav";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../features/orders/SummaryCard";
 import { ALL_DATES, DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -515,8 +515,7 @@ export function WarehouseTransferWarehousePage() {
             <TransferCountCard
               key={card.id}
               lead={i === 0}
-              // On a phone the cards pair up, two a row; an odd count gives the lead a row of its own.
-              alone={i === 0 && CARDS[direction].length % 2 === 1}
+              tall={i === 0 ? tallWhenOdd(CARDS[direction].length, phone) : undefined}
               phone={phone}
               icon={card.icon}
               label={t(`warehouseTransfer.stat.${card.label}`)}
@@ -853,7 +852,7 @@ function TransferRowActs({
 /** One step's count over the list — its own read, so a slow one holds up no other. */
 function TransferCountCard({
   lead,
-  alone,
+  tall,
   phone,
   icon,
   label,
@@ -864,7 +863,8 @@ function TransferCountCard({
 }: {
   tone?: Tone;
   lead: boolean;
-  alone: boolean;
+  /** On a phone the cards pair up, two a row; an odd count stands the lead over two rows. */
+  tall: "left" | undefined;
   phone: boolean;
   icon: LucideIcon;
   label: string;
@@ -880,7 +880,7 @@ function TransferCountCard({
       emphasis={lead}
       large
       small={phone}
-      wide={phone && alone}
+      tall={tall}
       icon={icon}
       label={label}
       value={query.data ?? "—"}

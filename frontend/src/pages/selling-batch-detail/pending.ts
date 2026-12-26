@@ -5,7 +5,7 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 // owns the batch reads its product's batches and its product's ledger, and keeps this batch's.
 
 /** One unwired part of the screen. The id is also its i18n key (`sellingBatchDetail.pending.<id>`). */
-export type PendingId = "batchRead" | "figureValues" | "historyRead";
+export type PendingId = "batchRead" | "figureValues" | "historyRead" | "record";
 
 const PARTS: PendingPart<PendingId>[] = [
   // True and working, read the long way: the product's batches in one page, this one picked out — the address carries
@@ -16,6 +16,9 @@ const PARTS: PendingPart<PendingId>[] = [
   { id: "figureValues", kind: "missing" },
   // The product's newest movements in the batch's warehouse, this batch's kept — an older one past them is not listed.
   { id: "historyRead", kind: "interim" },
+  // ⚠ NOT ON SCREEN. A movement comes with no word of the restock, order or transfer behind it, so Riwayat says what
+  // happened and not which record did it. The rows name and open it the day they carry one (MovementRow.record).
+  { id: "record", kind: "missing" },
 ];
 
 /** What the badges and the summary on a selling team's batch page read. */

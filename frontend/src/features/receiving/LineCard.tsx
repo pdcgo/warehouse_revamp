@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import type { ReactNode } from "react";
-import { Alert, Badge, Box, Button, Card, Field, Flex, Grid, Icon, SimpleGrid, Spacer, Stack, Text } from "@chakra-ui/react";
+import { Alert, Box, Button, Card, Field, Flex, Grid, Icon, SimpleGrid, Spacer, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { CheckCheck, ClipboardCheck, MessageSquareText, PackageMinus, PackageX, TriangleAlert } from "lucide-react";
 
@@ -9,8 +9,6 @@ import { ProductListItem } from "../../components/products/ProductListItem";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { toCount } from "../restock/counting";
 import { FLASH_ON_LANDING } from "../../lib/useScrollSpy";
-import { formatRupiahNumber } from "../../lib/money";
-import { IconHint } from "../../components/feedback/IconHint";
 import type { BoxItem, LineDraft, LineState } from "./draft";
 import type { BoxSource } from "./source";
 import { BOX } from "./source";
@@ -19,6 +17,7 @@ import { ExpiryField } from "./memoFields";
 import { PcsMark } from "../../components/badges/PcsMark";
 import type { LineLayout } from "../inventory/countedLineLayout";
 import { LINE_GRID } from "../inventory/countedLineLayout";
+import { Outcome } from "./Outcome";
 import type { TakenRack } from "./PlacementPanel";
 import { PlacementPanel } from "./PlacementPanel";
 import { ProblemNoteInfo } from "./ProblemNoteInfo";
@@ -421,62 +420,6 @@ export function LineCard({
 
 /** A section across the whole card: out through the card's own padding, and the same amount back as its own. */
 const EDGE_TO_EDGE = { mx: "calc(var(--card-padding) * -1)", px: "var(--card-padding)", pt: "section" } as const;
-
-// A worked-out figure: its name, then the count in a pill paler than its ink — in its tone once it is there (good,
-// broken, missing), grey while it is 0 or not counted — and, for a problem, what it cost in a grey badge under the
-// pill: *−Rp 25.000*, the words on hover (owner, 2026-12-16, the-line-outcomes-are-pills-and-the-loss-a-grey-badge).
-function Outcome({
-  label,
-  value,
-  worth,
-  worthHintKey,
-  tone,
-  testId,
-  worthTestId,
-}: {
-  label: string;
-  value: string;
-  worth?: number;
-  worthHintKey?: string;
-  tone?: "success" | "error" | "warning";
-  testId: string;
-  worthTestId?: string;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <Flex align="flex-start" gap="2">
-      <Text fontSize="sm" color={tone ? `${tone}.fg` : undefined} pt="0.5">
-        {label}
-      </Text>
-      <Spacer />
-      <Stack gap="1" align="flex-end">
-        <Badge
-          colorPalette={tone ?? "gray"}
-          variant="subtle"
-          rounded="full"
-          minW="7"
-          h="6"
-          px="2"
-          justifyContent="center"
-          fontSize="sm"
-          fontWeight="bold"
-          data-tone={tone}
-          data-testid={testId}
-        >
-          {value}
-        </Badge>
-        {worth !== undefined && worthHintKey && (
-          <IconHint hint={t(worthHintKey, { value: formatRupiahNumber(worth) })} testId={`${worthTestId}-hint`}>
-            <Badge colorPalette="gray" variant="subtle" tabIndex={0} whiteSpace="nowrap" data-testid={worthTestId}>
-              {formatRupiahNumber(-worth)}
-            </Badge>
-          </IconHint>
-        )}
-      </Stack>
-    </Flex>
-  );
-}
 
 function ErrorLine({ testId, children }: { testId: string; children: ReactNode }) {
   return (

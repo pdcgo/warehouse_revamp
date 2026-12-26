@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { withHistoryRecords } from "../../../.storybook/historyRecords";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -16,6 +17,7 @@ const routes = [
   { path: "/products/batches/:batchId", element: <SellingBatchDetailPage /> },
   marker("/products/batches", "at-selling-batches"),
   marker("/inventories/restock/:requestId", "at-restock-detail"),
+  marker("/orders/:orderId", "at-order"),
 ];
 const Routed = routedPage(routes, "/products/batches/7001?product=700");
 const WithoutItsProduct = routedPage(routes, "/products/batches/7001");
@@ -52,6 +54,7 @@ const historyRows = (canvasElement: HTMLElement) =>
  * warehouse's — and Koreksi Harga in the heading.
  */
 export const Default: Story = {
+  decorators: [withHistoryRecords({ restockId: 7001n })],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -91,6 +94,7 @@ export const Default: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
+  decorators: [withHistoryRecords({ restockId: 7001n })],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -174,4 +178,16 @@ export const WithoutItsProductItIsNotFound: Story = {
     );
     await expect(canvas.getByTestId("selling-batch-detail-back")).toBeVisible();
   },
+};
+
+/** A MOVEMENT NAMES ITS RECORD — what Riwayat looks like the day its rows carry one (historyRecords.tsx; pending `record`). */
+export const NamesItsRecord: Story = {
+  name: "History: restock, order, transfer",
+  decorators: [withHistoryRecords({ restockId: 7001n })],
+};
+
+export const NamesItsRecordOnAPhone: Story = {
+  ...NamesItsRecord,
+  name: "History: restock, order, transfer on a phone",
+  globals: { viewport: { value: "mobile1" } },
 };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button, Heading, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
@@ -10,6 +10,7 @@ import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_r
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
+import { cameFrom } from "../../lib/cameFrom";
 import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
 import {
   useCostLayers,
@@ -51,6 +52,9 @@ export function WarehouseProductPage() {
   const { productId: rawId } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — a rack, from its goods; by a link,
+  // the list.
+  const backTo = cameFrom(useLocation()) ?? "/products";
 
   const productId = parseId(rawId);
 
@@ -113,7 +117,7 @@ export function WarehouseProductPage() {
       size="xs"
       variant="ghost"
       alignSelf="flex-start"
-      onClick={() => navigate("/products")}
+      onClick={() => navigate(backTo)}
       data-testid="warehouse-product-back"
     >
       <Icon as={ArrowLeft} boxSize="4" />
@@ -193,7 +197,7 @@ export function WarehouseProductPage() {
         // the-admin-team-monitors-read-only). There is deliberately NO Receive here: stock enters through restock
         // ACCEPTANCE, which freezes a cost layer (#155/#208).
         writes={canWrite(current)}
-        onBack={() => navigate("/products")}
+        onBack={() => navigate(backTo)}
         onAdjust={() => setAdjusting(true)}
         onMove={() => setMoving(true)}
       />

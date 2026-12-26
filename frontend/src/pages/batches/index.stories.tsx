@@ -53,8 +53,9 @@ export const Default: Story = {
 };
 
 // A PHONE (every-page-has-a-mobile-story) — each batch is a short block (a-phone-reads-each-line-as-a-block,
-// a-phone-batch-block-is-short): its number, its badge and date, whose it is, *Siap 7 · Rp 463.169*, where it came from
-// and when it expires — no product name, no SKU, no racks, no price × count; the filters are in a sheet; nothing runs
+// a-phones-batch-card-is-held-for-its-acts): its number and date, whose it is and its money, where it came from and when it
+// expires, *Siap 7* a green badge under the money — no product name, no SKU, no racks, no price × count, no ⋯; the filters
+// are in a sheet; the expiry figure stands tall at the right of the strip (a-phones-expiry-card-stands-tall); nothing runs
 // past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
@@ -64,8 +65,17 @@ export const Mobile: Story = {
 
     await expect(canvas.queryAllByRole("columnheader")).toHaveLength(0);
     const block = canvas.getByTestId("batches-row-5031");
-    await expect(block).toHaveTextContent("Ready 7 · Rp 463.169");
-    await expect(canvas.getByTestId("batches-ready-value-5031")).toHaveTextContent("Rp 463.169");
+    const money = canvas.getByTestId("batches-ready-value-5031");
+    await expect(money).toHaveTextContent(/^Rp 463\.169$/);
+    const ready = canvas.getByTestId("batches-ready-5031");
+    await expect(ready).toHaveTextContent(/^Ready 7$/);
+    await expect(ready.getBoundingClientRect().top).toBeGreaterThanOrEqual(money.getBoundingClientRect().bottom);
+    await expect(canvas.getByTestId("batches-depleted-5071")).toHaveTextContent(/^Depleted$/);
+
+    const at = (id: string) => canvas.getByTestId(`batches-stat-${id}`).getBoundingClientRect();
+    await expect(at("expiring-card").left).toBeGreaterThan(at("batches").right);
+    await expect(at("expiring-card").height).toBeGreaterThan(at("batches").height * 1.8);
+    await expect(Math.abs(at("batches").left - at("ready-value").left)).toBeLessThan(2);
     await expect(block).not.toHaveTextContent("Beras Pandan Wangi");
     await expect(block).not.toHaveTextContent("SKU-BERAS-5K");
     await expect(block).not.toHaveTextContent("Rp 66.167");

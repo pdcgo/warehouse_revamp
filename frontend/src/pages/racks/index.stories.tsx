@@ -10,7 +10,7 @@ import { RACKS_META } from "./stories/kit";
 //   Search   the search — narrowing the list, kept in the URL, nothing matching
 //   Figures  the figures over the list — every page's, and narrowed by a search
 //   Form     New Rack and its form — create, a duplicate refused, examples and counts, the empty list's hint
-//   Rows     a row — it opens the rack; its Edit and Delete
+//   Rows     a row — it opens the rack; its Edit and Delete, a phone's card held for them
 //   Roles    who sets racks up — the owner and the admin are offered New Rack, Edit and Delete; staff none of them
 
 const meta = {
@@ -42,8 +42,13 @@ export const Default: Story = {
     await expect(canvas.getByTestId("open-create-rack").querySelector("svg")).not.toBeNull();
     await expect(canvas.getByTestId("racks-pager")).toBeVisible();
 
+    // THE NAME HAS ITS COLUMN, and a rack with no description a dash there (a-racks-name-has-its-column); the search is the
+    // strip's only filter, so it has no Reset (a-search-alone-has-no-reset).
+    await expect(within(canvas.getByTestId("rack-row-A-01-1")).getAllByRole("cell")[1]).toHaveTextContent(/^Aisle A bawah$/);
+    await expect(canvas.queryByTestId("racks-filter-clear")).toBeNull();
+
     // THE FIGURES OVER THE LIST (the-rack-list-leads-with-its-figures) — 3 racks, 2 holding stock, 1 empty, 34 pieces;
-    // every rack fits the page, so nothing is marked. KOSONG (an-empty-rack-says-so) on B-02-1 alone, under its code.
+    // every rack fits the page, so nothing is marked. KOSONG (an-empty-rack-says-so) on B-02-1 alone, under its 0.
     await expect(canvas.getByTestId("racks-stat-racks")).toHaveTextContent("3");
     await expect(canvas.getByTestId("racks-stat-filled")).toHaveTextContent("2");
     await expect(canvas.getByTestId("racks-stat-empty")).toHaveTextContent("1");
@@ -57,9 +62,9 @@ export const Default: Story = {
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — Rak Baru is its icon (a-phone-header-action-is-an-icon), each rack a block:
-// its code and name, then how many products and pieces (a-phone-reads-each-line-as-a-block); nothing runs past the
-// screen's edge (nothing-runs-past-a-phones-edge).
+// A PHONE (a-racks-name-has-its-column) — Rak Baru is its icon, each rack a card: its code with its two figures as badges
+// beside it, its name under; an empty one says so instead; the search stands alone in its row, with no Filter button; nothing
+// runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
@@ -67,7 +72,13 @@ export const Mobile: Story = {
     const canvas = within(canvasElement);
 
     const row = await canvas.findByTestId("rack-row-A-01-1", {}, { timeout: 4000 });
-    await waitFor(() => expect(row).toHaveTextContent("3 products · 25 pcs"));
+    await waitFor(() => expect(canvas.getByTestId("rack-products-A-01-1")).toHaveTextContent(/^3 products$/));
+    await expect(canvas.getByTestId("rack-stock-A-01-1")).toHaveTextContent(/^25 pcs$/);
+    await expect(row).toHaveTextContent("Aisle A bawah");
+    await expect(canvas.getByTestId("rack-empty-B-02-1")).toHaveTextContent("Empty");
+    await expect(canvas.queryByTestId("rack-stock-B-02-1")).toBeNull();
+    await expect(canvas.getByTestId("rack-search")).toBeVisible();
+    await expect(canvas.queryByTestId("racks-filter-open")).toBeNull();
     // Counts only, as on a desktop.
     await expect(canvasElement).not.toHaveTextContent("Rp");
     await expect(canvas.getByTestId("open-create-rack")).toHaveAccessibleName("New Rack");

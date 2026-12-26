@@ -316,18 +316,21 @@ export const TheShareIsShortAndWhole: Story = {
 };
 
 // THE SUMMARY IS SMALL ON A PHONE (a-phones-text-is-a-size-up) — the figures 16px, still Lato Black, their names and lines
-// 12, so the five cards take less of the screen than the products under them.
+// 12; the lead stands over two rows at the left, its figure larger (an-odd-strip-stands-its-lead-tall).
 export const TheSummaryIsSmall: Story = {
   name: "Products · the summary, small",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    for (const key of ["products", "received", "good", "broken", "missing"]) {
-      const card = canvas.getByTestId(`restock-detail-stat-${key}`);
-      const figure = getComputedStyle(within(card).getByTestId(`restock-detail-stat-${key}-value`));
-      await expect([figure.fontSize, figure.fontWeight]).toEqual(["16px", "900"]);
-      await expect(card.offsetHeight).toBeLessThanOrEqual(80);
+    const cardOf = (key: string) => canvas.getByTestId(`restock-detail-stat-${key}`);
+    const figureOf = (key: string) => getComputedStyle(within(cardOf(key)).getByTestId(`restock-detail-stat-${key}-value`));
+    for (const key of ["received", "good", "broken", "missing"]) {
+      await expect([figureOf(key).fontSize, figureOf(key).fontWeight]).toEqual(["16px", "900"]);
+      await expect(cardOf(key).offsetHeight).toBeLessThanOrEqual(80);
     }
+    await expect(parseFloat(figureOf("products").fontSize)).toBeGreaterThan(24);
+    await expect(cardOf("products").getBoundingClientRect().right).toBeLessThan(cardOf("received").getBoundingClientRect().left);
+    await expect(cardOf("products").getBoundingClientRect().bottom).toBeGreaterThan(cardOf("good").getBoundingClientRect().top);
     await expect(getComputedStyle(within(canvas.getByTestId("restock-detail-stat-good")).getByText("90% of 30")).fontSize).toBe("12px");
   },
 };

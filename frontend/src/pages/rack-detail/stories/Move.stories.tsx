@@ -36,7 +36,8 @@ export const MoveToOneRack: Story = {
     await type(screen.getByTestId("move-qty-71-0"), "4");
     await type(screen.getByTestId("move-qty-73-0"), "5");
 
-    await expect(screen.getByTestId("move-to-default-71-0")).toHaveTextContent("A-01-2");
+    // Each line's own rack reads the default until it is given another.
+    await expect(screen.getByTestId("move-to-71-0")).toHaveTextContent("A-01-2");
     await expect(screen.getByTestId("move-summary")).toHaveTextContent("9 units of 2 product(s) to 1 rack(s)");
     await userEvent.click(screen.getByTestId("move-submit"));
 
@@ -87,7 +88,7 @@ export const MoveEverythingNeedsARack: Story = {
     await expect(screen.getByTestId("move-qty-71-0")).toHaveValue("12");
     await expect(screen.getByTestId("move-qty-73-0")).toHaveValue("5");
     await expect(screen.getByTestId("move-qty-74-0")).toHaveValue("8");
-    await expect(screen.getAllByTestId("move-problem")[0]).toHaveTextContent(/choose where/i);
+    await expect(screen.getAllByTestId("move-problem")[0]).toHaveTextContent("Choose the destination rack first.");
     await expect(screen.getByTestId("move-submit")).toBeDisabled();
 
     await pickRack("move-default-to", 43n);

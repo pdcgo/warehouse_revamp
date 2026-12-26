@@ -22,7 +22,6 @@ import {
   Download,
   List,
   Plus,
-  Pointer,
   SearchX,
   Tags,
   Truck,
@@ -76,6 +75,7 @@ import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
 import type { AppliedFilter } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HoldHint } from "../../components/chrome/HoldHint";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -526,13 +526,7 @@ export function RestockSellingPage() {
       // tags last. A tap opens the restock; a HOLD opens its acts, and the line over the cards says so.
       return (
         <Stack gap="3" data-testid="restock-requests-table">
-          {teamId !== undefined && (
-            // At the left, after a finger icon (owner, 2026-12-21).
-            <HStack gap="1.5" color="fg.muted" data-testid="restock-hold-hint">
-              <Icon as={Pointer} boxSize="3.5" flexShrink={0} />
-              <Text fontSize="xs">{t("restock.selling.holdHint")}</Text>
-            </HStack>
-          )}
+          {teamId !== undefined && <HoldHint testId="restock-hold-hint" />}
           {requests.map((request) => {
             const warehouse = warehouseTeams[request.warehouseId.toString()];
 

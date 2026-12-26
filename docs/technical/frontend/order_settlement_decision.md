@@ -26,7 +26,7 @@ and moved here on 2026-10-02; each old heading there now points here.
 | [the-ledger-type-column-reads-sumber](#the-ledger-type-column-reads-sumber) | the type column is headed **Sumber**; **Detail** is the source badge then the note; a reversal names the amount and day it undoes |
 | [the-ledger-cards-count-their-entries](#the-ledger-cards-count-their-entries) | Diterima and Penyesuaian say how many entries make them — every row but the sale's own |
 | [the-ledger-margins-need-the-hosts-total-beli](#the-ledger-margins-need-the-hosts-total-beli) | the ledger shows Estimasi margin and Margin riil only when its host hands in `totalBeli`, taken as complete |
-| [the-ledger-is-blocks-on-a-phone](#the-ledger-is-blocks-on-a-phone) | on a phone each entry is a three-line block, and Margin riil spans the strip |
+| [the-ledger-is-blocks-on-a-phone](#the-ledger-is-blocks-on-a-phone) | on a phone each entry is a three-line block, and Margin riil spans the strip — 🔄 2026-12-26: Margin riil stands tall at the left over two rows ([an-odd-strip-stands-its-lead-tall](context_decision.md#an-odd-strip-stands-its-lead-tall)) |
 | [the-sale-reads-harga-jual-everywhere](#the-sale-reads-harga-jual-everywhere) | the sale is labelled **Harga jual** on the list, the ledger and the report — *Terjual* is gone |
 | [the-margin-breakdown-opens-from-rincian](#the-margin-breakdown-opens-from-rincian) | **Rincian ›** at the end of Margin riil's label opens how it adds up — a dialog, a bottom sheet on a phone |
 | [every-penjualan-reads-harga-jual](#every-penjualan-reads-harga-jual) | a share reads **dari harga jual**, never *dari penjualan*; in the breakdown it sits under the margin |

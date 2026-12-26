@@ -1,4 +1,4 @@
-import { Children } from "react";
+import { Children, isValidElement } from "react";
 import type { ElementType, ReactNode } from "react";
 import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
 
@@ -18,6 +18,57 @@ import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
  */
 const MAX_SHARE = { base: 2, md: 3, lg: 4, "2xl": 5 } as const;
 
+/** Under 600px three cards do not fit a row with their names on one line; five do not fit one on any phone. */
+const NARROW = "@media (max-width: 37.4375em)";
+const WIDE_PHONE = "@media (min-width: 37.5em) and (max-width: 47.9375em)";
+
+/** How wide a character of a figure is at most, in its own em — Lato Black's digits and its *Rp* (measured). */
+const CHAR_EM = 0.58;
+/** *Rp 128.450.000* — the characters a figure is given when it is drawn by a component and cannot be read. */
+const LONG_FIGURE = 14;
+
+/**
+ * A STRIP WITH A CARD MARKED `tall`, on a phone — that card at its side over two rows, the others two rows beside it and
+ * on under it. Three cards stand in one row from 600px; five keep the tall card there, over three columns.
+ */
+function tallCss(count: number) {
+  const over = (columns: number) => ({
+    "&:has(> [data-tall])": { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` },
+    "& > [data-tall=left]": { gridColumn: "1" },
+    "& > [data-tall=right]": { gridColumn: `${columns}` },
+    // Twice the height, so its words and icon are larger too, or the card stands half empty. A mark goes under the name
+    // when the two do not fit beside the icon.
+    "& > [data-tall] [data-part=head]": { flexWrap: "wrap" },
+    "& > [data-tall] [data-part=icon]": { boxSize: "7" },
+    "& > [data-tall] [data-part=label]": { fontSize: "sm" },
+    // As large as the card's width takes, up to 2.25rem: a short count fills it, a rupiah amount is smaller and never cut.
+    "& > [data-tall]": { gridRow: "1 / span 2", containerType: "inline-size" },
+    "& > [data-tall] [data-part=figure]": {
+      fontSize: `min(2.25rem, calc(100cqi / (var(--figure-chars, 1) * ${CHAR_EM})))`,
+      lineHeight: "1.2",
+      mt: "1",
+    },
+  });
+
+  return { [NARROW]: over(2), ...(count > 3 ? { [WIDE_PHONE]: over(3) } : {}) };
+}
+
+/**
+ * A PHONE'S STRIP WITH AN ODD NUMBER OF CARDS AND ONE THAT LEADS stands the lead at the left over two rows, so no card is
+ * left alone in half a row — the lead's `tall`. An even number pairs up by itself.
+ */
+export function tallWhenOdd(count: number, phone: boolean): "left" | undefined {
+  return phone && count > 1 && count % 2 === 1 ? "left" : undefined;
+}
+
+/** How many characters a figure draws, through the `Span`s that colour it; 0 where they cannot be read. */
+function charsOf(node: ReactNode): number {
+  if (typeof node === "string" || typeof node === "number" || typeof node === "bigint") return String(node).length;
+  if (Array.isArray(node)) return node.reduce<number>((sum, child: ReactNode) => sum + charsOf(child), 0);
+
+  return isValidElement<{ children?: ReactNode }>(node) ? charsOf(node.props.children) : 0;
+}
+
 /**
  * THE STRIP — the cards fill the row, but no card is wider than its share.
  *
@@ -36,6 +87,7 @@ export function SummaryStrip({ children, testId }: { children: ReactNode; testId
   const count = Children.toArray(children).length;
 
   const crowded = count > cap;
+  const double = crowded ? { "& > [data-double]": { gridColumn: "span 2" } } : {};
 
   return (
     <Box
@@ -45,7 +97,7 @@ export function SummaryStrip({ children, testId }: { children: ReactNode; testId
       // A crowded strip's cards are as narrow as 8.5rem: a card marked `double` takes two of them, so its figure — the
       // lead one, a size up — is never cut (a nine-digit Rp at 1440, the-finance-prototype-is-accepted). A strip with
       // room gives every card its full share already.
-      css={crowded ? { "& > [data-double]": { gridColumn: "span 2" } } : undefined}
+      css={{ ...double, ...tallCss(count) }}
       data-testid={testId}
     >
       {children}
@@ -67,6 +119,7 @@ export function SummaryCard({
   emphasis = false,
   wide = false,
   double = false,
+  tall,
   extra,
   tone,
   valueTone,
@@ -121,6 +174,11 @@ export function SummaryCard({
   /** Take two columns of a crowded strip, so a long figure is never cut — the lead card of a wide table's headline. */
   double?: boolean;
   /**
+   * Stand at the strip's left or right over two rows on a phone, its words larger, the others beside it — for the card a phone is
+   * read for first. In one row with the rest, at their size, once there is room (`tallCss`).
+   */
+  tall?: "left" | "right";
+  /**
    * A BLOCK UNDER THE QUIET LINES, for a figure that needs more than words — the team page's limit card draws its thin
    * bar, its usage and its badges there (the-team-page-links-its-payments-to-pembayaran: *the credit limit is a stat
    * card*). Nothing by default; a phone keeps it.
@@ -173,8 +231,8 @@ export function SummaryCard({
   // A compact card on a phone carries its icon on the figure's line, so the name has the card's width.
   const iconLow = compact && phone && icon !== undefined;
   const head = label ? (
-    <Flex gap="1" align="center" minW="0">
-      <Text fontSize={wordsSize} fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"}>
+    <Flex gap="1" align="center" minW="0" data-part="head">
+      <Text fontSize={wordsSize} fontWeight="bold" color={tone ? "colorPalette.fg" : "fg.label"} data-part="label">
         {label}
       </Text>
       {mark}
@@ -183,6 +241,9 @@ export function SummaryCard({
     badge
   );
 
+  // A tall card's figure is sized to its characters (`tallCss`); a unit after it is about two fifths as wide each. One
+  // drawn by a component of its own cannot be read: it gets the room of a nine-digit rupiah amount.
+  const chars = tall ? (charsOf(value) || LONG_FIGURE) + (unit === undefined ? 0 : (charsOf(unit) + 1) * 0.4) : 0;
   const figure = (
     <Text
       fontSize={figureSize}
@@ -193,6 +254,8 @@ export function SummaryCard({
       color={muted ? "fg.subtle" : tone ? "colorPalette.fg" : valueTone ? `${valueTone}.fg` : emphasis ? "lead.fg" : undefined}
       data-testid={testId ? `${testId}-value` : undefined}
       data-tone={valueTone}
+      data-part="figure"
+      css={chars > 0 ? { "--figure-chars": chars } : undefined}
     >
       {value}
     </Text>
@@ -205,6 +268,7 @@ export function SummaryCard({
       flexShrink={0}
       color={tone ? "colorPalette.fg" : emphasis ? "lead.fg" : "fg.subtle"}
       data-testid={testId ? `${testId}-icon` : undefined}
+      data-part="icon"
     />
   ) : null;
 
@@ -225,10 +289,12 @@ export function SummaryCard({
       data-compact={compact || undefined}
       data-emphasis={emphasis || undefined}
       data-double={double || undefined}
+      data-tall={tall}
       data-tone={tone}
     >
       {icon && !iconLow ? (
-        <Flex gap="2" align="start" justify="space-between">
+        // A small card is a phone's: the name keeps all the width it can beside the icon.
+        <Flex gap={small ? "1" : "2"} align="start" justify="space-between">
           {head}
           {iconOf}
         </Flex>
@@ -261,7 +327,8 @@ export function SummaryCard({
       )}
 
       {line !== undefined && (
-        <Text fontSize={wordsSize} color="fg.muted" lineClamp={1}>
+        // The lead card shares a phone's row now, so its line may take two — how a total is made is read whole.
+        <Text fontSize={wordsSize} color="fg.muted" lineClamp={emphasis && phone ? 2 : 1}>
           {line}
         </Text>
       )}

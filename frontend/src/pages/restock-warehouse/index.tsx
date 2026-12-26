@@ -940,9 +940,9 @@ export function RestockWarehousePage() {
             large
             small={isMobile}
             icon={ClipboardList}
-            // On a phone the lead card takes the first row whole, the other four two by two under it
-            // (the-phones-restock-list-is-compact).
-            wide={isMobile}
+            // On a phone the lead card stands at the left over two rows, its words larger, the other four beside and
+            // under it.
+            tall={isMobile ? "left" : undefined}
             label={t("restock.stat.inboundRestocks")}
             value={(inbound.data?.restockCount ?? 0n).toString()}
             note={t("restock.inbound.restocksHint")}

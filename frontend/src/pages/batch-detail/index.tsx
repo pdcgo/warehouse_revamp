@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Grid, Heading, Icon, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Button, Grid, Heading, HStack, Icon, Stack, StackSeparator, Text } from "@chakra-ui/react";
 import { History, Pencil, Tag, Warehouse } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -26,11 +26,13 @@ import { useRackCodes, useRacks } from "../../features/racks/queries";
 import { AdjustStockDialog } from "../../features/inventory/AdjustStockDialog";
 import { CorrectPriceDialog } from "../../features/inventory/CorrectPriceDialog";
 import { canCorrectPrice } from "../../features/inventory/priceChange";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { type CompactAction, CompactActions } from "../../components/chrome/CompactActions";
 import { Section } from "../../components/chrome/DetailSection";
 import { FilterSearch } from "../../components/chrome/FilterBar";
-import { ENDS_BARE, GrowingPager, pagerStepsAside } from "../../components/chrome/GrowingPager";
+import { GrowingPager, pagerStepsAside } from "../../components/chrome/GrowingPager";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { SIDE_COLUMN, useSideBySide } from "../../components/chrome/sideBySide";
 import { ALL_DATES, resolveRange } from "../../components/datetime/DateRangePicker";
@@ -54,6 +56,7 @@ import {
   batchSection,
   batchSectionDomId,
 } from "./sections";
+import { BATCH_DETAIL_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // Riwayat's card at its narrowest — its table's five columns.
@@ -184,12 +187,6 @@ export function BatchDetailPage() {
 
   // WHICH PAGER HAS NOTHING TO DO — page 1 holding the whole list at the smallest size — so it steps aside and its table
   // ends bare (the-batch-page-hides-a-pager-that-fits). The pager asks the same of itself; one rule, asked twice.
-  const placementsPagerAside = pagerStepsAside({
-    page: placementPage,
-    total: placementsTotal,
-    pageSize: placementPageSize,
-    pageSizeOptions: PAGE_SIZE_OPTIONS,
-  });
   const historyPagerAside = pagerStepsAside({
     page: historyPage,
     total: historyTotal,
@@ -332,11 +329,12 @@ export function BatchDetailPage() {
     />
   );
 
-  // The title row, and where the batch came from under it.
+  // The title row, where the batch came from under it, and what the page cannot show yet.
   const head = (
     <>
       {titleRow(false)}
       <BatchSourcePill batch={batch} testId={isReturn ? "batch-detail-return" : "batch-detail-order"} />
+      <NotImplementedSummary list={BATCH_DETAIL_PENDING} />
     </>
   );
   const subject = (
@@ -407,31 +405,26 @@ export function BatchDetailPage() {
           testId="batch-detail-placements-empty"
         />
       ) : (
-        <Box overflowX="auto" w="full" maxW="full" minW="0">
-          {/* With no pager under it, no line under its last row (the-batch-page-hides-a-pager-that-fits). */}
-          <Table.Root
-            size="sm"
-            css={placementsPagerAside ? ENDS_BARE : undefined}
-            data-testid="batch-detail-placements-table"
-            data-ends-bare={placementsPagerAside || undefined}
-          >
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeader>{t("batchDetail.place")}</Table.ColumnHeader>
-                <Table.ColumnHeader textAlign="end">{t("batchDetail.readyHere")}</Table.ColumnHeader>
-                {/* One word on a phone — the badge under it says the rest (owner: *"opname terakhir di mobile terlalu
-                    panjang"*, then *"ganti opname saja"*). */}
-                <Table.ColumnHeader textAlign="end" data-testid="batch-detail-opname-header">
-                  {isMobile ? t("batchDetail.lastOpnameShort") : t("batchDetail.lastOpname")}
-                </Table.ColumnHeader>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {filteredShelves.map((s) => (
-                <Table.Row key={s.rackId.toString()} data-testid={`batch-detail-shelf-${s.rackId}`}>
-                  {/* A RACK IS A PILL (owner: *"rak badge"*, then *"iya sekalian"*, the-batch-pages-racks-are-pills) — the code
-                      painted on the shelf and its name beside it, on a phone too (a-placement-names-its-rack). */}
-                  <Table.Cell data-testid={`batch-detail-shelf-place-${s.rackId}`}>
+        // A LIST, NOT A TABLE — a rack holds two facts, and the line under the section's title says what its units are:
+        //
+        //   (▦ A-01-1 Aisle A bawah)      Opname terakhir [12 Jun]      5 pcs
+        //
+        // On a phone the last count is a line of its own under the rack.
+        <Stack gap="0" separator={<StackSeparator />} data-testid="batch-detail-placements-table">
+          {filteredShelves.map((s) => {
+            const lastCount = (
+              <HStack gap="2" justify="space-between" fontSize="sm" color="fg.muted">
+                {t("batchDetail.lastOpname")}
+                <LastCountBadge unix={s.lastOpnameUnix} testId={`batch-detail-shelf-opname-${s.rackId}`} />
+              </HStack>
+            );
+
+            return (
+              <Stack key={s.rackId.toString()} gap="1" py="2.5" minW="0" data-testid={`batch-detail-shelf-${s.rackId}`}>
+                <HStack gap="4" justify="space-between">
+                  {/* A RACK IS A PILL (the-batch-pages-racks-are-pills) — the code painted on the shelf and its name beside
+                      it, on a phone too (a-placement-names-its-rack). */}
+                  <Box flex="1" minW="0" data-testid={`batch-detail-shelf-place-${s.rackId}`}>
                     <RackPill
                       label={placeLabel(s.rackId)}
                       name={placeName(s.rackId)}
@@ -439,16 +432,17 @@ export function BatchDetailPage() {
                       term={rackSearch}
                       testId={`batch-detail-shelf-rack-${s.rackId}`}
                     />
-                  </Table.Cell>
-                  <Table.Cell textAlign="end">{s.qty.toString()}</Table.Cell>
-                  <Table.Cell textAlign="end">
-                    <LastCountBadge unix={s.lastOpnameUnix} testId={`batch-detail-shelf-opname-${s.rackId}`} />
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Root>
-        </Box>
+                  </Box>
+                  {!isMobile && lastCount}
+                  <Text minW="16" textAlign="end" fontWeight="bold" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">
+                    {t("products.stat.pcs", { n: s.qty.toString() })}
+                  </Text>
+                </HStack>
+                {isMobile && lastCount}
+              </Stack>
+            );
+          })}
+        </Stack>
       )}
 
       {/* Out of the way while it has nothing to do — page 1 holding every rack at the smallest size, 10 (owner:
@@ -473,6 +467,8 @@ export function BatchDetailPage() {
 
   // RIWAYAT — this batch's ledger, its window and its kind narrowed on the server. A batch-less recount (batch_id 0) does
   // not appear here.
+  // The mark is beside *Kegiatan* in the table; on a phone, which has no headings, over the filters.
+  const recordMark = <NotImplemented list={BATCH_DETAIL_PENDING} id="record" />;
   const history = (
     <BatchHistory
       prefix="batch-detail"
@@ -504,6 +500,7 @@ export function BatchDetailPage() {
           rackName={placeName}
           rackPill
           kindBadge
+          kindMark={recordMark}
           // With no pager under it, no line under its last row (the-batch-page-hides-a-pager-that-fits).
           endsBare={historyPagerAside}
           // On a phone each block leads with the rack, the kind and the day under it (owner: *"atasnya kode dan nama rack,
@@ -616,7 +613,13 @@ export function BatchDetailPage() {
               </PhonePart>
             </Stack>
           ),
-          history: <Box data-testid="batch-history-panel">{history}</Box>,
+          history: (
+            <Stack gap="2" data-testid="batch-history-panel">
+              {/* Its own width, not the row's; no gap where the marks are switched off. */}
+              <Box _empty={{ display: "none" }}>{recordMark}</Box>
+              {history}
+            </Stack>
+          ),
           info: <Box data-testid="batch-info-panel">{facts}</Box>,
         }}
       >

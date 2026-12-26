@@ -32,7 +32,6 @@ export const AReturn: Story = {
     await expect(info).not.toHaveTextContent(/Return|#106/);
     await expect(within(info).getByTestId("batch-detail-expiry-mark")).toHaveTextContent(/^No expiry$/);
     await expect(canvas.queryByTestId("not-implemented-returnLink")).toBeNull();
-    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await expect(canvas.queryByTestId("batch-detail-expiring")).toBeNull();
   },
 };

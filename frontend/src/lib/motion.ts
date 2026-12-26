@@ -20,6 +20,13 @@ export const ROW_OPENS = {
   _hover: { "& > td": { bg: "bg.muted" } },
 } as const;
 
+// SEVERAL ROWS THAT ARE ONE RECORD, opening it together — a product standing once beside the lines it is made of (a count's
+// finalize table). Spread on their `Table.Body`: the pointer on any of them lights them all.
+export const ROWS_OPEN = {
+  cursor: "pointer",
+  _hover: { "& > tr > td": { bg: "bg.muted" } },
+} as const;
+
 // A card that opens something — it rises a little and casts a shadow under a pointer, then settles back under the
 // press. For a grid of cards, where lighting up alone does not say which one is about to open.
 export const LIFTS = {

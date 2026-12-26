@@ -12,7 +12,7 @@ courier and its statuses are the business record,
 | decision | what it settles |
 | --- | --- |
 | [the-warehouses-parcels-follow-the-restock-screens](#the-warehouses-parcels-follow-the-restock-screens) | four screens, each in the shape of the warehouse's restock / transfer screen of the same job |
-| [the-open-parcels-are-counted-and-marked](#the-open-parcels-are-counted-and-marked) | three cards — to process, waiting to be picked, waiting to be handed over — counted a call each, and marked |
+| [the-open-parcels-are-counted-and-marked](#the-open-parcels-are-counted-and-marked) | three cards — to process, waiting to be picked, waiting to be handed over — counted a call each, and marked — 🔄 2026-12-26: they read *Paket untuk diproses*, *Diminta* ("Paket menunggu untuk diambil") and *Diambil* ("Paket menunggu untuk diserahkan"); on a phone the first stands tall ([an-odd-strip-stands-its-lead-tall](context_decision.md#an-odd-strip-stands-its-lead-tall)) |
 | [the-parcel-list-filters-by-team-kind-and-tag](#the-parcel-list-filters-by-team-kind-and-tag) | the restock list's strip; the team filter narrows nothing yet, and says so |
 | [kind-status-and-freight-are-their-own-columns](#kind-status-and-freight-are-their-own-columns) | the column order; each of the three its own cell — 🔄 2026-12-24: the order is [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) |
 | [freight-is-the-amount-over-who-pays](#freight-is-the-amount-over-who-pays) | the amount, *Rp -* when there is none, over a grey badge naming the payer |

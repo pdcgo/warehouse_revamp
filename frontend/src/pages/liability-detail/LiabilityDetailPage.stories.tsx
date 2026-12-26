@@ -525,7 +525,7 @@ export const TheWarehouseAdminMayAskToPay: Story = {
 // ── MOBILE (every-page-has-a-mobile-story) — the phone's own arrangement (the-team-balance-phone-layout-is-accepted) ──
 //
 // Its own phone shell (the-phone-header-is-one-row, a-phone-reads-each-line-as-a-block, a-phone-filters-from-a-sheet):
-// the header one row, the cards with the position across the row, every ledger entry a block, the date range in the
+// the header one row, the cards two by two, every ledger entry a block, the date range in the
 // Filter sheet, and the four views on one row of chips.
 // Gudang Pusat is the creditor here, so its icon is Request Payment alone — never Make Payment
 // (the-debtor-claims-the-creditor-decides).
@@ -543,10 +543,10 @@ export const Mobile: Story = {
     await expect(request.getBoundingClientRect().top).toBeLessThan(canvas.getByTestId("liability-detail-back").getBoundingClientRect().bottom);
     await expect(header).toHaveTextContent("Toko Melati");
 
-    // The lead card takes the whole row.
+    // Four cards, two by two: the lead beside the next one, as wide (an-odd-strip-stands-its-lead-tall).
     const position = canvas.getByTestId("liability-detail-position").getBoundingClientRect();
     const receivable = canvas.getByTestId("liability-detail-receivable-card").getBoundingClientRect();
-    await expect(position.width).toBeGreaterThan(receivable.width * 1.5);
+    await expect(Math.abs(position.width - receivable.width)).toBeLessThan(2);
 
     // All first, as blocks, each with its balance after.
     const ledger = await within(canvas.getByTestId("liability-detail-all")).findByTestId("liability-ledger-table");

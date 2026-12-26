@@ -243,18 +243,16 @@ export const HabisRedTersediaGreen: Story = {
   },
 };
 
-// The phone's block carries the same badge beside its number.
+// The phone's card says how many are left in its place — *Ready 7* in green, under the money.
 export const HabisRedTersediaGreenOnAPhone: Story = {
-  name: "Phone · depleted red · available green",
+  name: "Phone · depleted red · ready green",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(toneOf(canvas.getByTestId("batches-depleted-5071"))).toBe(tone("error"));
-    await expect(toneOf(canvas.getByTestId("batches-available-5031"))).toBe(tone("success"));
-    await expect(canvas.getByTestId("batches-number-5031").parentElement).toContainElement(
-      canvas.getByTestId("batches-available-5031"),
-    );
+    await expect(toneOf(canvas.getByTestId("batches-ready-5031"))).toBe(tone("success"));
+    await expect(canvas.queryByTestId("batches-available-5031")).toBeNull();
   },
 };
 

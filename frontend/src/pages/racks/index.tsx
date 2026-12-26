@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, Heading, Icon, Span, Stack, Table, Text } from "@chakra-ui/react";
-import { Pencil, Plus, SearchX, Trash2, Warehouse } from "lucide-react";
+import { Badge, Box, Button, Flex, Heading, Icon, Stack, Table, Text } from "@chakra-ui/react";
+import { Boxes, Grid3x3, Package, PackageOpen, Pencil, Plus, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { Rack } from "../../gen/warehouse/inventory/v1/rack_pb";
 import type { RackTotals } from "../../features/racks/adapt";
+import { RackIdentityCard } from "../../features/racks/RackIdentityCard";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { canSetUpRacks } from "../../lib/roles";
 import { useDeleteRack, useRackStat, useRacks } from "./queries";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { FilterBar, SettledSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
+import { HoldHint } from "../../components/chrome/HoldHint";
+import { RowMenu, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
+import { SearchMark } from "../../components/chrome/SearchMark";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -20,9 +23,10 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
-import { PRESSABLE } from "../../lib/motion";
+import { ROW_OPENS } from "../../lib/motion";
 import { textCodec, useUrlState } from "../../lib/urlState";
 import { RackFormDialog } from "./components/RackFormDialog";
+import { RackPhoneBlock } from "./components/RackPhoneBlock";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -41,12 +45,16 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 //
 //   Rak                                                                   [+ Rak Baru]
 //   Rak di gudang ini — kode yang tertempel di rak, dan apa isinya.
-//   [⌕ Cari kode atau nama            ×]
-//   Kode     Nama            Deskripsi              Produk   Stok   Aksi
-//   A-01-1   Aisle A bawah   Dekat pintu bongkar         3     25   [⋯]   ⋯: Ubah · ── · Hapus (red)
+//   [Rak 3 ▦] [Terisi 2] [Kosong 1] [Stok di rak 34 pcs]
+//   [⌕ Cari kode atau nama                                                 ×]
+//   Kode     Nama             Deskripsi              Produk       Stok
+//   A-01-1   Aisle A bawah    Dekat pintu bongkar         3         25   ⋯    ⋯: Ubah · ── · Hapus (red, off while filled)
+//   B-02-1   Aisle B bawah    —                           0          0   ⋯
+//                                                              [Kosong]
 //                                                   ‹ [1] ›    ← the growing pager, always on screen
 //
-// On a phone the header's action is its icon, the search stays in the row, and each rack is a block.
+// On a phone the header's action is its icon, the search stays in the row, and each rack is a block: a tap opens it, a
+// hold opens its acts.
 export function RacksPage() {
   const { current } = useTeam();
   // WHO SETS RACKS UP — the warehouse's Owner and Admin (and Root, the Administrator); staff read the list and move goods
@@ -132,8 +140,8 @@ export function RacksPage() {
     );
   }
 
-  // KOSONG (owner: *"3, 4"*, an-empty-rack-says-so) — a rack holding nothing, said on its row in the plain tone: the one
-  // to put a delivery away into, and the only one that can be deleted.
+  // KOSONG (an-empty-rack-says-so) — a rack holding nothing, in the plain tone: the one to put a delivery away into, and
+  // the only one that can be deleted.
   function emptyBadge(rack: Rack) {
     return (
       <Badge colorPalette="gray" flexShrink={0} data-testid={`rack-empty-${rack.code}`}>
@@ -144,15 +152,14 @@ export function RacksPage() {
 
   // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208) — a rack has no
   // status step, so the row keeps no button: Edit, then Delete (risky: red, last, after a rule) open from the row's ⋯ (a
-  // right-click is the browser's own) and from the block's ⋯ on a phone. None for staff, nor while the admin team
-  // monitors the warehouse
-  // (`setsUp`) — no menu, no ⋯.
+  // right-click is the browser's own), and on a phone from holding the block. None for staff, nor while the admin team
+  // monitors the warehouse (`setsUp`) — no menu, no ⋯, no hold.
   //
-  //   ┌ Rak A-01-2 ┐
-  //   │ ✎ Ubah     │
-  //   │ ────────── │
-  //   │ 🗑 Hapus    │   its confirm, then RackDelete (refused while the rack holds stock)
-  //   └────────────┘
+  //   ┌ Rak A-01-2 ─────┐
+  //   │ ✎ Ubah          │
+  //   │ ─────────────── │
+  //   │ 🗑 Hapus  Terisi │   off, and why, while the rack holds stock — the server refuses that delete
+  //   └─────────────────┘
   function menuItems(rack: Rack): RowMenuItem[] {
     if (!setsUp) return [];
 
@@ -164,6 +171,8 @@ export function RacksPage() {
         icon: Trash2,
         testId: `delete-rack-${rack.code}`,
         danger: true,
+        disabled: !isEmpty(rack),
+        hint: isEmpty(rack) ? undefined : t("racks.stat.filled"),
         onSelect: () => setDeleting(rack),
       },
     ];
@@ -189,7 +198,7 @@ export function RacksPage() {
         />
       ) : (
         <EmptyHint
-          icon={Warehouse}
+          icon={Grid3x3}
           title={t("racks.none")}
           description={setsUp ? t("racks.emptyHint") : undefined}
           action={
@@ -206,61 +215,22 @@ export function RacksPage() {
     }
 
     if (isMobile) {
-      // A PHONE READS EACH RACK AS A BLOCK (a-phone-reads-each-line-as-a-block):
-      //
-      //   A-01-1  Aisle A bawah                             [⋯]   ← the row's menu as a bottom sheet
-      //   3 produk · 25 pcs
-      //   Dekat pintu bongkar
+      // A PHONE READS EACH RACK AS A BLOCK — a tap opens it, a hold opens its acts (RackPhoneBlock); a line over them says
+      // so, for whoever has acts.
       return (
         <Stack gap="3" data-testid="racks-table">
-          {racks.map((rack) => {
-            const totals = totalsOf(rack);
-
-            return (
-              <Stack
-                key={rack.id.toString()}
-                data-testid={`rack-row-${rack.code}`}
-                borderWidth="1px"
-                borderRadius="md"
-                p="4"
-                gap="1"
-                // It opens the rack, so it lights up and gives a little under a thumb (a-table-row-lights-up).
-                {...PRESSABLE}
-                onClick={() => open(rack)}
-              >
-                <Flex align="center" gap="2">
-                  <Text fontWeight="bold" flexShrink={0}>
-                    {rack.code}
-                  </Text>
-                  {isEmpty(rack) && emptyBadge(rack)}
-                  <Text fontSize="sm" color="fg.muted" truncate flex="1" minW="0">
-                    {rack.name}
-                  </Text>
-                  <RowMenuButton
-                    title={menuTitle(rack)}
-                    items={menuItems(rack)}
-                    label={t("racks.table.actions")}
-                    testId={`rack-actions-${rack.code}`}
-                    menuTestId={`rack-row-menu-${rack.code}`}
-                  />
-                </Flex>
-                <Text fontSize="sm">
-                  <Span data-testid={`rack-products-${rack.code}`}>
-                    {t("racks.productCount", { count: totals?.productCount ?? 0 })}
-                  </Span>
-                  {" · "}
-                  <Span fontWeight="bold" data-testid={`rack-stock-${rack.code}`}>
-                    {t("racks.stockCount", { count: Number(totals?.stockCount ?? 0n) })}
-                  </Span>
-                </Text>
-                {rack.description && (
-                  <Text fontSize="xs" color="fg.muted" lineClamp={2}>
-                    {rack.description}
-                  </Text>
-                )}
-              </Stack>
-            );
-          })}
+          {setsUp && <HoldHint testId="racks-hold-hint" />}
+          {racks.map((rack) => (
+            <RackPhoneBlock
+              key={rack.id.toString()}
+              rack={rack}
+              totals={totalsOf(rack)}
+              term={term}
+              menuTitle={menuTitle(rack)}
+              items={menuItems(rack)}
+              onOpen={() => open(rack)}
+            />
+          ))}
         </Stack>
       );
     }
@@ -277,7 +247,7 @@ export function RacksPage() {
               <Table.ColumnHeader textAlign="end">{t("racks.table.products")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("racks.table.stock")}</Table.ColumnHeader>
               {/* No act on a row for whoever does not set racks up — and so no column for them. */}
-              {setsUp && <Table.ColumnHeader textAlign="end">{t("racks.table.actions")}</Table.ColumnHeader>}
+              {setsUp && <Table.ColumnHeader w="1" aria-label={t("racks.table.actions")} />}
             </Table.Row>
           </Table.Header>
 
@@ -287,25 +257,27 @@ export function RacksPage() {
 
               return (
                 <RowMenu key={rack.id.toString()} title={menuTitle(rack)} items={menuItems(rack)} testId={`rack-row-menu-${rack.code}`}>
-                  <Table.Row data-testid={`rack-row-${rack.code}`} cursor="pointer" onClick={() => open(rack)}>
-                    {/* The code is what is painted on the shelf — it IS the rack's identity, so it carries the row. An
-                        empty rack says so UNDER it, where a row's status sits (one-context-per-column-and-never-three-
-                        lines). */}
-                    <Table.Cell whiteSpace="nowrap">
-                      <Stack gap="1" align="start">
-                        <Text fontWeight="bold">{rack.code}</Text>
-                        {isEmpty(rack) && emptyBadge(rack)}
-                      </Stack>
+                  {/* It opens its rack, so it lights up under the pointer (a-row-that-opens-its-record-lights-up). */}
+                  <Table.Row {...ROW_OPENS} data-testid={`rack-row-${rack.code}`} onClick={() => open(rack)}>
+                    {/* The code is what is painted on the shelf, its name beside it in a column of its own — the two the
+                        search reads, so the two it marks. */}
+                    <Table.Cell fontWeight="bold" whiteSpace="nowrap">
+                      <SearchMark text={rack.code} term={term} />
                     </Table.Cell>
-                    <Table.Cell maxW="56">
-                      <Text lineClamp={1} title={rack.name}>
-                        {rack.name}
-                      </Text>
+                    <Table.Cell maxW="64">
+                      {rack.name ? (
+                        <Text lineClamp={2} title={rack.name}>
+                          <SearchMark text={rack.name} term={term} />
+                        </Text>
+                      ) : (
+                        <Text color="fg.muted">—</Text>
+                      )}
                     </Table.Cell>
-                    {/* At most two lines, cut, the whole on its hover (one-context-per-column-and-never-three-lines). */}
+                    {/* At most two lines, cut, the whole on its hover (one-context-per-column-and-never-three-lines); none
+                        is a dash, never a blank cell. */}
                     <Table.Cell color="fg.muted" maxW="md">
-                      <Text lineClamp={2} title={rack.description}>
-                        {rack.description}
+                      <Text lineClamp={2} title={rack.description || undefined}>
+                        {rack.description || "—"}
                       </Text>
                     </Table.Cell>
                     {/* HOW MANY PRODUCTS, then the rack's STOCK COUNT, its products summed
@@ -314,8 +286,14 @@ export function RacksPage() {
                     <Table.Cell textAlign="end" data-testid={`rack-products-${rack.code}`}>
                       {totals?.productCount ?? 0}
                     </Table.Cell>
-                    <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-stock-${rack.code}`}>
-                      {(totals?.stockCount ?? 0n).toString()}
+                    {/* An empty rack says so under its 0, as a batch says Habis. */}
+                    <Table.Cell textAlign="end">
+                      <Stack gap="1" align="end">
+                        <Text fontWeight="bold" data-testid={`rack-stock-${rack.code}`}>
+                          {(totals?.stockCount ?? 0n).toString()}
+                        </Text>
+                        {isEmpty(rack) && emptyBadge(rack)}
+                      </Stack>
                     </Table.Cell>
                     {setsUp && (
                       <Table.Cell textAlign="end">
@@ -342,7 +320,8 @@ export function RacksPage() {
         <Stack gap="0" flex="1" minW="0">
           <Heading size="md">{t("racks.title")}</Heading>
           <Text fontSize="sm" color="fg.muted">
-            {t("racks.subtitle")}
+            {/* On a phone one line (a-phone-subtitle-is-one-short-line). */}
+            {t(isMobile ? "racks.subtitleShort" : "racks.subtitle")}
           </Text>
         </Stack>
         {/* Only who sets racks up — never staff, nor the admin team monitoring the warehouse (`setsUp`). */}
@@ -374,24 +353,36 @@ export function RacksPage() {
       <SummaryStrip testId="racks-summary">
         <SummaryCard
           emphasis
+          large
+          small={isMobile}
+          icon={Grid3x3}
           label={t("racks.stat.racks")}
           value={figure(totalItems)}
           note={t("racks.stat.racksNote")}
           testId="racks-stat-racks"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Package}
           label={t("racks.stat.filled")}
           value={statFigure(figures?.filled)}
           note={t("racks.stat.filledNote")}
           testId="racks-stat-filled"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={PackageOpen}
           label={t("racks.stat.empty")}
           value={statFigure(figures?.empty)}
           note={t("racks.stat.emptyNote")}
           testId="racks-stat-empty"
         />
         <SummaryCard
+          large
+          small={isMobile}
+          icon={Boxes}
           label={t("racks.stat.stock")}
           value={figures === undefined ? "—" : t("racks.stockCount", { count: figures.pieces })}
           note={t("racks.stat.stockNote")}
@@ -400,9 +391,10 @@ export function RacksPage() {
       </SummaryStrip>
 
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, clear-filters-is-red-and-bold, every-filter-clears-from-
-          its-own-x) — the search alone; it stays in the row on a phone. */}
-      <FilterBar testId="racks-filter" active={filtering} count={filtering ? 1 : 0} onClear={() => search("")}>
-        <SettledSearch word={q} onSearch={search} placeholder={t("racks.searchPlaceholder")} testId="rack-search" />
+          its-own-x) — the search ALONE, across the whole strip: its own × empties it, so there is no Reset beside it. On a
+          phone it is the row. */}
+      <FilterBar testId="racks-filter" active={filtering}>
+        <SettledSearch word={q} onSearch={search} placeholder={t("racks.searchPlaceholder")} testId="rack-search" fill />
       </FilterBar>
 
       {error && (
@@ -436,18 +428,22 @@ export function RacksPage() {
         testId="racks-pager"
       />
 
-      {/* DELETE confirms (destructive) — opened from a row's menu, mounted here beside the list. */}
+      {/* DELETE confirms (destructive) — opened from a row's menu, mounted here beside the list. It names the rack by its
+          card (an-act-names-its-record-and-its-status-move), and is a drawer on a phone. */}
       {deleting && (
         <ConfirmDialog
           open
+          sheetOnPhone
           onOpenChange={(o) => {
             if (!o) setDeleting(null);
           }}
           title={t("racks.deleteRack")}
-          message={t("racks.deleteConfirm", { code: deleting.code })}
           confirmLabel={t("racks.delete")}
           onConfirm={() => remove(deleting)}
-        />
+        >
+          <RackIdentityCard rack={deleting} testId="rack-delete-identity" />
+          <Text>{t("racks.deleteConfirm")}</Text>
+        </ConfirmDialog>
       )}
 
       {/* One form, a new rack or the row being edited. Keyed so it opens fresh each time. */}

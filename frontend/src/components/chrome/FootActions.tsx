@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, CloseButton, Drawer, HStack, Icon, IconButton, Portal, Stack } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
 import type { CompactAction } from "./CompactActions";
 import { PhoneFoot } from "./PhoneFoot";
+import { handTheFocusToTheDots } from "./RowMenu";
 
 export const description =
   "A phone detail page's actions, at the foot of the screen (a-phone-pages-main-act-is-the-big-button-at-the-foot): " +
@@ -35,6 +36,8 @@ export function FootActions({
   outlined?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const dots = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const shown = actions.filter((action): action is CompactAction => Boolean(action));
   if (shown.length === 0) return null;
 
@@ -64,6 +67,7 @@ export function FootActions({
         )}
         {others.length > 1 && (
           <IconButton
+            ref={dots}
             size="md"
             variant="outline"
             colorPalette="gray"
@@ -99,7 +103,7 @@ export function FootActions({
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
-            <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid={menuTestId ? `${menuTestId}-sheet` : undefined}>
+            <Drawer.Content ref={sheet} roundedTop="l3" maxH="90dvh" data-testid={menuTestId ? `${menuTestId}-sheet` : undefined}>
               <Drawer.Header>
                 <Drawer.Title>{menuLabel}</Drawer.Title>
               </Drawer.Header>
@@ -119,6 +123,8 @@ export function FootActions({
                       data-testid={action.testId}
                       onClick={() => {
                         setOpen(false);
+                        // The ⋯ takes the focus before the act's dialog records where it came from.
+                        queueMicrotask(() => handTheFocusToTheDots(dots.current, sheet.current));
                         action.onClick?.();
                       }}
                     >

@@ -66,9 +66,10 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  * So the moment an item is picked the ⋯ takes the focus itself, in the microtasks right after the pick — before any frame
  * — as soon as the closing sheet's trap and its `inert` over the page have let go (the sheet's machine does that in a
  * microtask too, so a try it bounces is retried in the next one). A focus something else took meanwhile (a dialog's own
- * field) is left where it is, as is a ⋯ that has gone (the item left the page).
+ * field) is left where it is, as is a ⋯ that has gone (the item left the page). A phone page's foot (FootActions) does
+ * the same for its own ⋯.
  */
-function handTheFocusToTheDots(dots: HTMLElement | null, sheet: HTMLElement | null, tries = 10) {
+export function handTheFocusToTheDots(dots: HTMLElement | null, sheet: HTMLElement | null, tries = 10) {
   if (!dots?.isConnected) return;
   const at = document.activeElement;
   if (at !== null && at !== document.body && !sheet?.contains(at)) return;

@@ -6,6 +6,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asPlatformOnly, asRole } from "../../../../.storybook/sessionScenario";
 import { teamClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { userEvent } from "../../../lib/userEventStory";
 import { At43, RACK_DETAIL_META, loaded, stock } from "./kit";
 
 // RACK DETAIL — the shelf, Produk: when there is nothing on it, and whose money it shows. The page's stories are grouped
@@ -46,24 +47,25 @@ export const AWarehouseReadsTheValue: Story = {
     await expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent("Rp 222.000");
     await expect(stock(canvas).getByTestId("rack-line-value-73")).toHaveTextContent("Rp 70.000");
     await expect(stock(canvas).getByTestId("rack-line-value-74")).toHaveTextContent("Rp 520.000");
-    // This reader may adjust (StockAdjust's policy), so an Actions column holds each row's ⋯ (#364).
+    // This reader may adjust (StockAdjust's policy), so the last column, unnamed on screen, holds each row's ⋯ (#364).
     const headers = within(canvas.getByTestId("rack-detail-stock")).getAllByRole("columnheader");
-    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", "Actions"]);
-    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
+    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", ""]);
+    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent(/^25$/);
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
   },
 };
 
-// …and on a phone — staff this time: each block is the product, whose it is, *Di rak ini 12*, and its price line
-// *Rp 18.500 × 12 … Rp 222.000*.
+// …and on a phone — staff this time: each card is the product, whose it is and its value, one unit's cost and *12 pcs*.
 export const AWarehouseReadsTheValueOnAPhone: Story = {
   name: "A warehouse reads the value, phone",
   globals: { viewport: { value: "mobile1" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await waitFor(() => expect(stock(canvas).getByTestId("rack-line-price-71")).toHaveTextContent("Rp 18.500 × 12 … Rp 222.000"));
-    await expect(stock(canvas).getByTestId("rack-line-price-73")).toHaveTextContent("Rp 14.000 × 5 … Rp 70.000");
+    await waitFor(() => expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent(/^Rp 222\.000$/));
+    await expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500 / pc");
+    await expect(stock(canvas).getByTestId("rack-stock-onhand-71")).toHaveTextContent(/^12 pcs$/);
+    await expect(stock(canvas).getByTestId("rack-line-value-73")).toHaveTextContent(/^Rp 70\.000$/);
     await expect(within(canvas.getByTestId("rack-detail-stock")).queryAllByRole("columnheader")).toHaveLength(0);
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -80,15 +82,15 @@ export const RootReadsTheValue: Story = {
     await waitFor(() => expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500"));
     await expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent("Rp 222.000");
     await expect(stock(canvas).getByTestId("rack-line-value-74")).toHaveTextContent("Rp 520.000");
-    // This reader may adjust (StockAdjust's policy), so an Actions column holds each row's ⋯ (#364).
+    // This reader may adjust (StockAdjust's policy), so the last column, unnamed on screen, holds each row's ⋯ (#364).
     const headers = within(canvas.getByTestId("rack-detail-stock")).getAllByRole("columnheader");
-    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", "Actions"]);
-    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
+    await expect(headers.map((h) => h.textContent)).toEqual(["Product", "Team", "On this rack", "Unit cost", "Value", ""]);
+    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent(/^25$/);
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
   },
 };
 
-// …and on a phone: the block's last line is *Rp 18.500 × 12 … Rp 222.000*.
+// …and on a phone, on the card's lines.
 export const RootReadsTheValueOnAPhone: Story = {
   name: "Root reads the value, phone",
   globals: { viewport: { value: "mobile1" } },
@@ -96,11 +98,31 @@ export const RootReadsTheValueOnAPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await waitFor(() => expect(stock(canvas).getByTestId("rack-line-price-71")).toHaveTextContent("Rp 18.500 × 12 … Rp 222.000"));
+    await waitFor(() => expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent(/^Rp 222\.000$/));
+    await expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500 / pc");
     await expect(within(canvas.getByTestId("rack-detail-stock")).queryAllByRole("columnheader")).toHaveLength(0);
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
+};
+
+// A PRODUCT OPENS ITS PAGE from its row, carrying this rack, so its back returns here.
+const opensTheProduct: Story["play"] = async ({ canvasElement }) => {
+  const canvas = await loaded(canvasElement);
+
+  await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-row-74")).toHaveTextContent("Beras"));
+  await userEvent.click(stock(canvas).getByTestId("rack-stock-onhand-74"));
+  const at = await canvas.findByTestId("at-product");
+  await expect(at).toHaveAttribute("data-product-id", "74");
+  await expect(at).toHaveAttribute("data-from", "/inventories/racks/41");
+};
+
+export const AProductOpens: Story = { name: "A product opens", play: opensTheProduct };
+
+export const AProductOpensOnAPhone: Story = {
+  name: "A product opens, phone",
+  globals: { viewport: { value: "mobile1" } },
+  play: opensTheProduct,
 };
 
 // AN EMPTY RACK SAYS SO, AND WHAT FILLS IT (an-empty-list-shows-a-hint) — B-02-1 holds nothing and has no history: Produk
@@ -113,7 +135,7 @@ export const AnEmptyRack: Story = {
 
     const empty = await canvas.findByTestId("rack-detail-empty", {}, { timeout: 4000 });
     await expect(empty).toHaveTextContent("moved to it from another");
-    await expect(canvas.getByTestId("rack-summary-last-counted")).toHaveTextContent("Never counted");
+    await expect(canvas.getByTestId("rack-summary-last-counted")).toHaveTextContent(/^Never$/);
     await waitFor(() => expect(canvas.getByTestId("rack-history-empty")).toBeVisible(), { timeout: 5000 });
   },
 };

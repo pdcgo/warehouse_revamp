@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Box, Flex, Span, Stack, Table, Text } from "@chakra-ui/react";
 
 import { formatRupiah } from "../../lib/money";
-import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../orders/SummaryCard";
+import { useIsMobile } from "../../layouts/shell";
 import { PRESSABLE } from "../../lib/motion";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -50,6 +51,7 @@ export function FiguresSummary({
   testId?: string;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
 
   // The units, on the card's quiet line — tagged, so a story can read them apart from the value.
   const unitLine = (count: number, id: string) =>
@@ -93,6 +95,7 @@ export function FiguresSummary({
         line={unitLine(received, "total")}
         note={note("supplierFigures.totalHint")}
         emphasis
+        tall={tallWhenOdd(5, phone)}
         testId={`${testId}-total`}
       />
       <SummaryCard

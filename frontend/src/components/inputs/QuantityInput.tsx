@@ -1,9 +1,10 @@
+import type { FocusEvent } from "react";
 import { Flex, Group, Icon, IconButton, NumberInput } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
 
 export const description =
-  "The shared whole-number field — a quantity, a count. Chakra's NumberInput for the behaviour (parsing, clamping, keyboard arrows, no scroll-wheel edits) with its cramped default steppers replaced by a − and a + FLANKING the box, which are reachable with a thumb and render the same in every browser. Holds a STRING, like every other field in a form draft, so a cleared box stays empty instead of collapsing to 0 — and an empty box SHOWS its minimum, 0 or 1, in the quiet placeholder ink. In an invalid field the whole control — the box and both buttons — takes the error edge. `boxed` draws it as ONE box instead — the −, the figure and the + inside one edge, the box as wide as they are; `fill` stretches that box across its field, the three together in its middle. Either at `size=\"sm\"` is a size down: the box 36px, a field's height at sm.";
+  "The shared whole-number field — a quantity, a count. Chakra's NumberInput for the behaviour (parsing, clamping, keyboard arrows, no scroll-wheel edits) with its cramped default steppers replaced by a − and a + FLANKING the box, which are reachable with a thumb and render the same in every browser. Holds a STRING, like every other field in a form draft, so a cleared box stays empty instead of collapsing to 0 — and an empty box SHOWS its minimum, 0 or 1, in the quiet placeholder ink. In an invalid field the whole control — the box and both buttons — takes the error edge. `boxed` draws it as ONE box instead — the −, the figure and the + inside one edge, the box as wide as they are; `fill` stretches that box across its field, the three together in its middle. Either at `size=\"sm\"` is a size down: the box 36px, a field's height at sm. `typeOver` is for a box that opens at a real figure: entering it selects its minimum, so the first key replaces it.";
 
 export interface QuantityInputProps {
   /** Kept as a STRING while editing: an empty input is not 0, and a form draft holds what was typed. */
@@ -33,6 +34,11 @@ export interface QuantityInputProps {
    * size down (36px).
    */
   boxed?: boolean;
+  /**
+   * For a box that OPENS at a real figure (a rack's count at 0): entering it while it still holds its minimum selects that
+   * figure, so the first key typed takes its place — 4, never 04 or 40.
+   */
+  typeOver?: boolean;
   testId?: string;
 }
 
@@ -71,11 +77,17 @@ export function QuantityInput({
   placeholder,
   fill = false,
   boxed = false,
+  typeOver = false,
   testId,
   ...rest
 }: QuantityInputProps) {
   const size = sizeProp ?? "xs";
   const { t } = useTranslation();
+  const onFocus = typeOver
+    ? (e: FocusEvent<HTMLInputElement>) => {
+        if (e.currentTarget.value === String(min)) e.currentTarget.select();
+      }
+    : undefined;
 
   if (fill || boxed) {
     // A SIZE DOWN WHEN ASKED (owner, on Koreksi Jumlah Terima, 2026-12-16) — the box a field's height at `sm` (36px),
@@ -165,6 +177,7 @@ export function QuantityInput({
             borderWidth="0"
             _focusVisible={{ borderWidth: "0", outline: "none" }}
             placeholder={placeholder ?? String(min)}
+            onFocus={onFocus}
             data-testid={testId}
             aria-label={rest["aria-label"]}
           />
@@ -234,6 +247,7 @@ export function QuantityInput({
           textAlign="center"
           px="1"
           placeholder={placeholder ?? String(min)}
+          onFocus={onFocus}
           data-testid={testId}
           aria-label={rest["aria-label"]}
         />

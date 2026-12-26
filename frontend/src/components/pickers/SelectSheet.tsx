@@ -3,7 +3,7 @@ import { Box, Button, CloseButton, Drawer, Flex, Icon, Input, InputGroup, Portal
 import { Check, ChevronDown, Search } from "lucide-react";
 
 export const description =
-  "A search select on a PHONE — the field is a button showing the pick (or its placeholder), and a tap opens a drawer from the bottom: its title, a search, and every option as a row a thumb can hit, the picked one ticked. A tap on a row picks it and closes the drawer; an × on the field (when it can be cleared) empties it. The drawer keeps one height while a search narrows it, and opens with the focus on its × — never on the search, which would throw the keyboard over the list. A select mounts it in place of its combobox on a phone (`sheetOnPhone`).";
+  "A search select on a PHONE — the field is a button showing the pick (or its placeholder), and a tap opens a drawer from the bottom: its title, a search, and every option as a row a thumb can hit, the picked one ticked. A tap on a row picks it and closes the drawer; an × on the field (when it can be cleared) empties it. The drawer keeps one height while a search narrows it, and opens with the focus on its × — never on the search, which would throw the keyboard over the list. A select mounts it in place of its combobox on a phone (`sheetOnPhone`, `sheetTitle`). Given `onSearch`, the search runs where the caller reads its options — a set too large to load whole.";
 
 export interface SelectSheetProps<T> {
   /** The drawer's title — the field's own name. */
@@ -11,8 +11,12 @@ export interface SelectSheetProps<T> {
   /** Every option — `undefined` while they are still being read. */
   items: T[] | undefined;
   valueOf: (item: T) => string;
-  /** Whether an option matches what is typed — lower-cased and trimmed, never empty. */
-  matches: (item: T, needle: string) => boolean;
+  /** Whether an option matches what is typed — lower-cased and trimmed, never empty. Not read beside `onSearch`. */
+  matches?: (item: T, needle: string) => boolean;
+  /** THE SERVER SEARCHES: told what is typed, and `""` as the drawer opens — `items` is then the answer, never narrowed here. */
+  onSearch?: (typed: string) => void;
+  /** Shown but not pickable — an answer a sibling picker already holds. */
+  disabledOf?: (item: T) => boolean;
   /** An option's row in the drawer. */
   renderOption: (item: T) => ReactNode;
   /** The field's face for the pick — its option row unless given. */
@@ -60,6 +64,8 @@ export function SelectSheet<T>({
   items,
   valueOf,
   matches,
+  onSearch,
+  disabledOf,
   renderOption,
   renderValue,
   value,
@@ -83,7 +89,12 @@ export function SelectSheet<T>({
 
   const picked = value === null ? undefined : items?.find((item) => valueOf(item) === value);
   const needle = search.trim().toLowerCase();
-  const shown = items && needle ? items.filter((item) => matches(item, needle)) : items;
+  const shown = items && needle && matches && !onSearch ? items.filter((item) => matches(item, needle)) : items;
+
+  function type(typed: string) {
+    setSearch(typed);
+    onSearch?.(typed);
+  }
 
   function list() {
     if (errorText) {
@@ -120,6 +131,7 @@ export function SelectSheet<T>({
               textAlign="start"
               whiteSpace="normal"
               fontWeight="normal"
+              disabled={disabledOf?.(item)}
               aria-pressed={on}
               data-testid={optionTestId(item)}
               onClick={() => {
@@ -153,7 +165,7 @@ export function SelectSheet<T>({
           aria-label={title}
           data-testid={testId}
           onClick={() => {
-            setSearch("");
+            type("");
             setOpen(true);
             onOpen?.();
           }}
@@ -211,7 +223,7 @@ export function SelectSheet<T>({
                   <InputGroup startElement={<Icon as={Search} boxSize="4" />}>
                     <Input
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => type(e.target.value)}
                       placeholder={searchPlaceholder}
                       aria-label={searchPlaceholder}
                       data-testid={`${testId}-search`}

@@ -8,6 +8,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient } from "../../../api/clients";
 import { escapeFrom, escapeList } from "../../../components/chrome/layerStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { holdForActs } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { RACK_DETAIL_META, loaded, stock, type } from "./kit";
 
@@ -167,7 +168,7 @@ export const ADamagedPostLowersTheRow: Story = {
 
     await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-onhand-74")).toHaveTextContent("6"));
     await expect(stock(canvas).getByTestId("rack-line-value-74")).toHaveTextContent("Rp 390.000");
-    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("23 units");
+    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent(/^23$/);
     await waitFor(() => expect(canvas.getByTestId("rack-history-row-9100")).toBeInTheDocument());
     await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -176,7 +177,7 @@ export const ADamagedPostLowersTheRow: Story = {
   },
 };
 
-// ON A PHONE the block's ⋯ opens the same item as a bottom sheet, and the dialog is the phone's sheet — on this rack.
+// ON A PHONE a held card opens the same item as a bottom sheet, and the dialog is the phone's sheet — on this rack.
 export const OnAPhone: Story = {
   name: "On a phone",
   globals: { viewport: { value: "mobile1" } },
@@ -184,8 +185,10 @@ export const OnAPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(await stock(canvas).findByTestId("rack-row-actions-74"));
-    const sheet = await screen.findByTestId("rack-row-menu-74");
+    await expect(canvas.getByTestId("rack-goods-hold-hint")).toBeVisible();
+    const card = await stock(canvas).findByTestId("rack-stock-row-74");
+    await waitFor(() => expect(card).toHaveTextContent("Beras"));
+    const sheet = await holdForActs(card, "rack-row-menu-74");
     await expect(within(sheet).getByTestId("rack-row-menu-74-title")).toHaveTextContent("Product SKU-BERAS-5K");
     await userEvent.click(within(sheet).getByTestId("rack-action-adjust-74"));
 

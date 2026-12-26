@@ -293,3 +293,29 @@ export const BoxedSmall: Story = {
     await waitFor(() => expect(input).toHaveValue("10"));
   },
 };
+
+/**
+ * A BOX THAT OPENS AT A REAL 0 (`typeOver` — a rack's count, counting-is-drawn-as-accepting): entering it selects the 0, so
+ * the first digit takes its place — 4, never 04 — while a figure already typed is left as it is.
+ */
+export const OpensAtAReal0: Story = {
+  name: "Opens at a real 0",
+  render: function Render(args) {
+    const [value, setValue] = useState("0");
+
+    return <QuantityInput {...args} value={value} onChange={setValue} min={0} fill typeOver />;
+  },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByTestId<HTMLInputElement>("qty");
+    await expect(box).toHaveValue("0");
+
+    box.focus();
+    await waitFor(() => expect([box.selectionStart, box.selectionEnd]).toEqual([0, 1]));
+    await userEvent.keyboard("4");
+    await waitFor(() => expect(box).toHaveValue("4"));
+
+    box.blur();
+    box.focus();
+    await expect(box.selectionStart).toBe(box.selectionEnd);
+  },
+};

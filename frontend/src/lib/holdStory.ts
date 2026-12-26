@@ -1,4 +1,6 @@
-import { fireEvent } from "storybook/test";
+import { expect, fireEvent, screen, waitFor } from "storybook/test";
+
+import { layerTakesTheFocus, menuHearsOutside } from "../components/chrome/rowMenuStory";
 
 // STORY-ONLY — imported by `*.stories.tsx` and story kits only.
 
@@ -13,4 +15,14 @@ export async function holdCard(card: HTMLElement) {
   await new Promise((r) => setTimeout(r, 600));
   fireEvent.pointerUp(card, at);
   fireEvent.click(card, at);
+}
+
+/** The card held — its acts' sheet, once it holds the focus and hears a click outside. */
+export async function holdForActs(card: HTMLElement, menuTestId: string): Promise<HTMLElement> {
+  await holdCard(card);
+  const sheet = await screen.findByTestId(menuTestId, {}, { timeout: 3000 });
+  await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+  await layerTakesTheFocus(sheet);
+  await menuHearsOutside();
+  return sheet;
 }

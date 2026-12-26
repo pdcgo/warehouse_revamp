@@ -170,7 +170,7 @@ team's, at 0 or not, searched by name or code on the server, paged ([rpc.md](../
 | --- | --- |
 | unit | `warehouse_product_search_test.go` — `FindsOnlyWhatThisWarehouseHasHeld` (held, held at 0, another warehouse's not, never-stocked not, owners), `ByCodeAndAtZero`, `Pages`, `NothingHeldAndTooShort`, `NoProductServiceIsUnavailable`, `PolicyIsTheWarehouses` (warehouse roles in, selling roles out, `ProductDiscover` not widened, scope, `NO_SIDE_EFFECTS`) · `product_search_among_test.go` — `SearchesOnlyTheGivenProducts` (name, code, locked in, archived out, outside the set out, LIKE wildcards, paging, past the end), `AnEmptySetFindsNothing` · `app_development/product_reader_test.go` — `TestInventoryProductReader_SearchesWhatTheWarehouseHasHeld`, the two halves through the real wiring |
 | perf (`-tags perfaudit`) | `app_development/warehouse_product_search_perf_test.go` — 2 statements; ≈ 19 ms at 10 000 held; 62 ms at 5 000 held of which ≈ 49 ms is this host's loopback carrying a 30 KB parameter (a control proves it) → [WarehouseProductSearch.md](../../../audits/services/inventory_service/performances/WarehouseProductSearch.md) |
-| stories | `Components/Products/ProductSelect` (5 new: the warehouse scope with the owner, never offers what was never here, finds what is held at 0, emits the snapshot, refuses a selling role) · `RackDetail` *ReportFoundOffersOnlyWhatWasHeldHere* (replaced *ReportFoundNeverStockedHereIsRefused*) · `Opname/Count` *FoundPicksOnlyWhatWasHeldHere* (replaced *FoundButNeverStockedHere*) · `Opname/Sessions` *PlanOneProduct* (new). With a stub that offered everything, these five fail |
+| stories | `Components/Products/ProductSelect` (5 new: the warehouse scope with the owner, never offers what was never here, finds what is held at 0, emits the snapshot, refuses a selling role) · `RackDetail` *ReportFoundOffersOnlyWhatWasHeldHere* (replaced *ReportFoundNeverStockedHereIsRefused*) · `Stock Opname/Count/Found` *PicksOnlyWhatWasHeldHere* (replaced *FoundButNeverStockedHere*) · `Stock Opname/List/NewCount` *OneProduct* (new). With a stub that offered everything, these five fail |
 | e2e | `found_requests.spec.ts` — the staff Report Found test passes; `opname_sessions.spec.ts` — new *the warehouse Admin plans a one-product count, picking from what the warehouse has held*: a warehouse **Admin** (not Root) sees Kaos A and Kaos B, never Kaos C (in the catalogue, never stocked), plans Kaos B, the count snapshots only Kaos B, then cancels it. Both specs green |
 
 ### Choices made in the build, where the decision is silent
@@ -277,3 +277,21 @@ Every `lost` row the register gets — a count's shortage (`PostCountFinalize`) 
 Read by `InventoryAnalyticService` as the Analytic metric *Lost stock* — see
 [analytic/rpc_provide.md](../analytic/rpc_provide.md) (2026-11-05, Lost stock served). In-process rather than an event:
 inventory owns both the register and the report. A broken row, a Found claim, a transfer or restock lost never touch it.
+
+## The four screens are reworked — 2026-12-26
+
+Screens only: no RPC, no proto, no migration. What was decided is
+[technical/frontend/opname_decision.md](../../technical/frontend/opname_decision.md).
+
+| screen | where it is now |
+| --- | --- |
+| the list | `pages/opname-sessions` — `ActiveOpnameCard`, `NewOpnameButton`, `OpnamePhoneBlock` |
+| a count's page | `pages/opname-session-detail/components/` — `OpnameFigures`, `OpnameRows`, `OpnameRowBlock` |
+| counting | `pages/opname-count/components/` — `RackTable` / `RackTile`; a row is `CountRowWide` or `CountRowCard`, both on `useCountRow` |
+| Finalisasi | `pages/opname-finalize/components/` — `SettlementRows` / `SettlementBlock` from `settlementLines` |
+| shared by the four | `features/opname/` — badges, `OpnameTitleRow`, `OpnameFigureStrip`, `OpnameProgress`, `OpnameIdentityCard`; `features/receiving/Outcome` with Terima Restok |
+
+- Stories are a directory per page (`stories/`, `kit.tsx`). The e2e specs were not run or changed for this pass; the ones that
+  read these screens: `opname_warehouse_wants_to_finalize`, `opname_warehouse_wants_to_run_a_count`, the other
+  `opname_warehouse_*`, `rack_warehouse_wants_to_manage`, `racks`, `found_requests`, `batch_warehouse_wants_to_see_a_batch`.
+- Not touched: Temuan's own list (`found_stock`).

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { withHistoryRecords } from "../../../.storybook/historyRecords";
 import { inTabTitleFrame, tabTitleIs } from "../../../.storybook/pageStory";
 import { userEvent } from "../../lib/userEventStory";
-import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
+import { RACK_DETAIL_META, dayOf, loaded, stock } from "./stories/kit";
 
 // RACK DETAIL — the screen as it opens: Default and Mobile sit FIRST, straight under RackDetail. The same title also holds
 // the folders below. Its rules are grouped by the part of the screen they are about, one file each in ./stories
@@ -15,7 +16,7 @@ import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 //   Move      Move Goods — one rack or two, everything, the refusals, a counted product
 //   Sample    Record Sample — what it takes, a counted product
 //   Sections  three sections on one page under a nav, and a click on it jumping there
-//   Shelf     an empty rack
+//   Shelf     whose money it shows, a product opened, an empty rack
 
 const meta = {
   title: "Pages/Warehouse/Inventories/Racks/Detail",
@@ -30,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 // nav (a-rack-page-is-one-page-of-sections). With the price and the value — a warehouse reads a rack's value too
 // (placement.md given 11, the 🔄 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units).
 export const Default: Story = {
-  decorators: [inTabTitleFrame],
+  decorators: [withHistoryRecords({ rows: dayOf }), inTabTitleFrame],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -48,41 +49,49 @@ export const Default: Story = {
     await expect(canvas.getByTestId("rack-action-move").querySelector("svg")).not.toBeNull();
     await expect(canvas.getByTestId("rack-action-sample").querySelector("svg")).not.toBeNull();
     await expect(canvas.getByTestId("rack-summary")).toBeVisible();
-    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent("25 units");
+    await expect(canvas.getByTestId("rack-summary-count")).toHaveTextContent(/^25$/);
     await expect(canvas.getByTestId("rack-summary-value")).toHaveTextContent("Rp 812.000");
     await expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500");
     await expect(canvas.getByTestId("section-nav")).toBeVisible();
   },
 };
 
-// A PHONE (every-page-has-a-mobile-story) — the title's row is one row and its acts fold into `⋯`: a staff member has
-// three — Report Found (staff-may-report-a-found) beside Record Sample and Move Goods — and past two they all fold
-// (a-phone-header-action-is-an-icon); the sections' chips stick at the top in place of the nav; each product is a block,
-// no headings (a-phone-reads-each-line-as-a-block), its price line last — a warehouse reads the value too (the 🔄
-// 2026-11-20 line of a-warehouse-sees-ready-value-but-a-shelf-only-units); nothing runs past the screen's edge
-// (nothing-runs-past-a-phones-edge).
+// A PHONE (a-rack-page-leads-with-its-goods) — three tabs, Produk open; the units stand tall at the left of the strip; each
+// product a card with its value, the count a badge; Move across the foot, outlined, Report Found and Record Sample behind
+// the ⋯ beside it; nothing runs past the screen's edge.
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile1" } },
+  decorators: [withHistoryRecords({ rows: dayOf })],
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.queryByTestId("rack-action-move")).toBeNull();
-    await userEvent.click(canvas.getByTestId("rack-actions"));
-    const move = await screen.findByTestId("rack-action-move");
-    await waitFor(() => expect(move).toBeVisible());
+    await expect([...canvasElement.querySelectorAll<HTMLElement>("[data-testid^='rack-detail-tab-']")].map((el) => el.dataset.testid)).toEqual([
+      "rack-detail-tab-products",
+      "rack-detail-tab-history",
+      "rack-detail-tab-info",
+    ]);
+    await expect(canvas.getByTestId("rack-detail-panel-products")).toBeVisible();
+
+    // The units over the two beside them, at the left.
+    const at = (id: string) => canvas.getByTestId(id).getBoundingClientRect();
+    await expect(at("rack-summary-stock").right).toBeLessThan(at("rack-summary-kinds").left);
+    await expect(at("rack-summary-stock").height).toBeGreaterThan(at("rack-summary-kinds").height * 1.8);
+    await expect(Math.abs(at("rack-summary-kinds").left - at("rack-summary-counted").left)).toBeLessThan(2);
+
     // One word, as the other two (the-move-reads-pindah-rak).
-    await expect(move).toHaveTextContent(/^Move$/);
-    await expect(screen.getByTestId("rack-action-report-found")).toBeVisible();
+    const foot = within(canvas.getByTestId("rack-detail-foot"));
+    await expect(foot.getByTestId("rack-action-move")).toHaveTextContent(/^Move$/);
+    await userEvent.click(foot.getByTestId("rack-detail-more"));
+    const more = await screen.findByTestId("rack-detail-more-sheet");
+    await waitFor(() => expect(within(more).getByTestId("rack-action-report-found")).toBeVisible());
+    await expect(within(more).getByTestId("rack-action-sample")).toBeVisible();
     await userEvent.keyboard("{Escape}");
 
-    await expect(canvas.getByTestId("section-nav-strip")).toBeVisible();
-    await expect(canvas.queryByTestId("section-nav")).toBeNull();
     await expect(within(canvas.getByTestId("rack-detail-stock")).queryAllByRole("columnheader")).toHaveLength(0);
     await waitFor(() => expect(stock(canvas).getByTestId("rack-stock-onhand-71")).toHaveTextContent("12"));
-    // Its price on the block's last line — Rp … × 12 … Rp …
-    await expect(stock(canvas).getByTestId("rack-line-price-71")).toHaveTextContent("Rp 18.500 × 12 … Rp 222.000");
-    await expect(stock(canvas).getByTestId("rack-stock-row-71")).toHaveTextContent("× 12 …");
+    await expect(stock(canvas).getByTestId("rack-unit-cost-71")).toHaveTextContent("Rp 18.500 / pc");
+    await expect(stock(canvas).getByTestId("rack-line-value-71")).toHaveTextContent(/^Rp 222\.000$/);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
