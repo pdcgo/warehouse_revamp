@@ -7,9 +7,11 @@ import (
 )
 
 // The screen table names screens the app really has: every page directory exists, every address is a route
-// router.tsx renders that page on, every role is signed in by the seed, every ready test id is drawn by the app —
-// over the REAL checkout, so a route renamed or a page moved fails here before a run reads it as "never usable". P1's
-// ten keep their names and order (their baseline entries wait on the tester), and P4 adds the daily screens.
+// router.tsx renders that page on, every role is signed in by the seed, every ready test id is drawn by the app, and
+// (#556) every test id a step or typing field finds is one the app can draw — over the REAL checkout, so a route
+// renamed, a page moved or a field's id renamed fails here before a run reads it as "never usable" or a timed-out
+// field. P1's ten keep their names and order (their baseline entries wait on the tester), and P4 adds the daily
+// screens.
 func TestAuditScreenTableMatchesTheApp(t *testing.T) {
 	root, err := testRoot()
 	if err != nil {
@@ -100,6 +102,182 @@ export const router = createBrowserRouter([
 		`a-story-id: its usable rule waits on test id "orders-ghost"`,
 		`nobody: role "picker" is no role the seed signs in`,
 		"home: a second screen of that name",
+	}
+
+	if len(problems) != len(want) {
+		t.Fatalf("%d problem(s), want %d:\n%s", len(problems), len(want), strings.Join(problems, "\n"))
+	}
+
+	for i, w := range want {
+		if !strings.HasPrefix(problems[i], w) {
+			t.Errorf("problem %d: %q, want it to start %q", i, problems[i], w)
+		}
+	}
+}
+
+// Every test id a screen's steps and typing fields find is one the app draws (#556) — over the files main.tsx
+// reaches (the router's lazy pages, a barrel's re-export; never a story, a story kit or legacy/): a data-testid or an
+// object's test-id key as written (the trailing `${suffix}` of `home-action-move${suffix}` may be empty); a template,
+// its value written as a {placeholder} or a number; and an id HANDED to a component — a prop, a component's own
+// default (`idPrefix = "order-line"`), a `const id`, a local helper's argument (picker("home-pick-products")), an
+// arrow (`optionTestId={(team) => …}`) — only as that component draws it: as it is, or with the suffixes it builds on
+// that very prop, through every component it hands it on to (Picker's `${testId}-list` to Rows' `-option-`). Named: a
+// word renamed before or after a placeholder, a value replaced by a word or left out, a letter glued on, another
+// component's suffix (accept-courier-memo: Memo draws `-memo` on the id IT is handed), a suffix on a data-testid
+// (home-page-note), an id used only as a condition or as another id's member (`item.testId`), an id handed to a
+// library's component, and an id only a story, a story kit or legacy/ draws.
+func TestAuditStepIDsAreOnesTheAppDraws(t *testing.T) {
+	bt := func(s string) string { return strings.ReplaceAll(s, "~", "`") }
+
+	root := fakeRepo(t, map[string]string{
+		"frontend/src/main.tsx": `import { router } from "./router";` + "\n",
+		"frontend/src/router.tsx": `import { lazy } from "react";
+const HomePage = lazy(() => import("./pages/home").then((m) => ({ default: m.HomePage })));
+export const router = createBrowserRouter([
+  { path: "/", element: <AppShell />, children: [{ index: true, element: <HomePage /> }] },
+]);
+`,
+		"frontend/src/pages/home/index.tsx": bt(`import { LineCard } from "./LineCard";
+import { Count } from "../../components";
+import { Memo } from "../../components/Memo";
+import { NoteDialog } from "../../components/NoteDialog";
+import { OrderLine } from "../../components/OrderLine";
+import { Picker } from "../../components/Picker";
+import { ProblemBlock } from "../../components/ProblemBlock";
+import { Silent } from "../../components/Silent";
+import { TeamSelect } from "../../components/TeamSelect";
+import { Toggle } from "../../components/Toggle";
+
+export function HomePage({ pid }: { pid: number }) {
+  const picker = (testId: string) => <Picker testId={testId} />;
+  const acts = (suffix = "") => [{ testId: ~home-action-move${suffix}~ }];
+  return (
+    <main data-testid="home-page">
+      {picker("home-pick-products")}
+      <LineCard index={0} />
+      <ProblemBlock testId={~accept-problem-block-${pid}~} noteTestId={~accept-problem-note-${pid}~} />
+      <Count testId={~accept-broken-${pid}~} />
+      <NoteDialog testId="accept-courier" />
+      <Memo testId="memo-box" />
+      <Toggle testId="accept" value={pid} />
+      <TeamSelect optionTestId={(team) => ~team-select-option-${team.teamCode}~} />
+      <Silent testId="home-silent" />
+      <Lib.Widget testId="home-widget" />
+      <OrderLine index={0} />
+      <section data-testid="home-section" />
+    </main>
+  );
+}
+`),
+		"frontend/src/pages/home/LineCard.tsx": bt(`export function LineCard({ index }: { index: number }) {
+  const id = ~restock-line-${index}~;
+  return <textarea data-testid={~${id}-note~} />;
+}
+`),
+		"frontend/src/components/index.ts":  `export { Count } from "./Count";` + "\n",
+		"frontend/src/components/Count.tsx": `export const Count = ({ testId }) => <input data-testid={testId} />;` + "\n",
+		"frontend/src/components/Memo.tsx": bt(
+			`export const Memo = ({ testId }) => <i data-testid={~${testId}-memo~} />;` + "\n"),
+		"frontend/src/components/NoteDialog.tsx": bt(
+			`export const NoteDialog = ({ testId }) => <textarea data-testid={testId ? ~${testId}-note~ : undefined} />;` + "\n"),
+		"frontend/src/components/OrderLine.tsx": bt(`import { Count } from "./Count";
+export function OrderLine({ index, idPrefix = "order-line" }) {
+  return <Count testId={~${idPrefix}-qty-${index}~} />;
+}
+`),
+		"frontend/src/components/Picker.tsx": bt(`import { Rows } from "./Rows";
+export function Picker({ testId }) {
+  return (
+    <>
+      <button data-testid={testId} />
+      <Rows testId={~${testId}-list~} />
+    </>
+  );
+}
+`),
+		"frontend/src/components/Rows.tsx": bt(
+			`export const Rows = ({ testId, p }) => <li data-testid={~${testId}-option-${p.id}~} />;` + "\n"),
+		"frontend/src/components/ProblemBlock.tsx": bt(`export const ProblemBlock = ({ testId, noteTestId }) => (
+  <>
+    <button data-testid={~${testId}-edit~}>Don't</button>
+    <textarea data-testid={noteTestId} />
+  </>
+);
+`),
+		"frontend/src/components/Silent.tsx": `export const Silent = ({ testId, item }) => <b data-testid={item.testId} />;` + "\n",
+		"frontend/src/components/TeamSelect.tsx": `export function TeamSelect({ optionTestId }) {
+  return <li data-testid={optionTestId?.(team)} />;
+}
+`,
+		"frontend/src/components/Toggle.tsx": bt(
+			`export const Toggle = ({ testId, value }) => <b data-testid={~${testId}-${value}~} />;` + "\n"),
+		"frontend/src/components/Times.tsx":        bt(`export const Times = ({ n }) => <b>{~${n}x~}</b>;` + "\n"),
+		"frontend/src/legacy/pages/old/index.tsx":  `export const Old = () => <div data-testid="legacy-only" />;` + "\n",
+		"frontend/src/pages/home/stories/kit.tsx":  `export const K = <div data-testid="home-kit-ghost" />;` + "\n",
+		"frontend/src/features/home/storyHome.ts":  `export const args = { testId: "home-story-ghost" };` + "\n",
+		"frontend/src/pages/home/Home.stories.tsx": `export const S = <div data-testid="home-stories-ghost" />;` + "\n",
+	})
+
+	screens := []auditScreenDef{{
+		Name: "home", Page: "home", Route: "/", Role: "seller",
+		Save: &auditInteraction{
+			Name:  "save",
+			Setup: []auditStep{stepClick("home-action-move"), stepClick("team-select-option-{warehouse_code}")},
+			Steps: []auditStep{
+				stepClick("accept-problem-block-{p}-edit"), stepClick("home-kit-ghost"),
+				stepClickAt(`[data-testid="accept-courier-note"] textarea`), stepClickAt(`[data-testid^="home-"]`),
+			},
+		},
+		Probes: []auditInteraction{{Name: "pick", Steps: []auditStep{
+			stepClick("home-pick-products"), stepWait("restock-line-0-note"), stepEscape(), stepClick("home-story-ghost"),
+			stepClick("home-stories-ghost"),
+		}}},
+		Typing: []auditTypingField{
+			{Name: "broken", TestID: "accept-broken-{p}"},
+			{Name: "note", TestID: "accept-problem-note-{p}", Setup: []auditStep{stepClick("accept-problem-block-{p}-edti")}},
+			{Name: "renamed", TestID: "accept-recieved-{p}"},
+			{Name: "a word for the value", TestID: "accept-broken-count"},
+			{Name: "a letter for the value", TestID: "accept-broken-x"},
+			{Name: "the value left out", TestID: "accept-broken-"},
+			{Name: "a letter glued on", TestID: "home-action-movex"},
+			{Name: "courier", TestID: "accept-courier-note"},
+			{Name: "the toggle", TestID: "accept-{p}"},
+			{Name: "the toggle's word", TestID: "accept-open"},
+			{Name: "another component's suffix", TestID: "accept-courier-memo"},
+			{Name: "the memo's own", TestID: "memo-box-memo"},
+			{Name: "a suffix on a data-testid", TestID: "home-page-note"},
+			{Name: "a data-testid", TestID: "home-section"},
+			{Name: "a condition only", TestID: "accept-courier"},
+			{Name: "handed to nothing that draws it", TestID: "home-silent"},
+			{Name: "handed to a library's component", TestID: "home-widget"},
+			{Name: "a default handed on", TestID: "order-line-qty-0"},
+			{Name: "handed on with a suffix", TestID: "home-pick-products-list-option-{p}"},
+			{Name: "a legacy screen's", TestID: "legacy-only"},
+		},
+	}}
+
+	problems, err := auditScreenProblems(root, screens)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{
+		`home: the save's step 2 (click) finds test id "home-kit-ghost"`,
+		`home: probe "pick"'s step 4 (click) finds test id "home-story-ghost"`,
+		`home: probe "pick"'s step 5 (click) finds test id "home-stories-ghost"`,
+		`home: typing field "note"'s setup step 1 (click) finds test id "accept-problem-block-{p}-edti"`,
+		`home: typing field "renamed" finds test id "accept-recieved-{p}"`,
+		`home: typing field "a word for the value" finds test id "accept-broken-count"`,
+		`home: typing field "a letter for the value" finds test id "accept-broken-x"`,
+		`home: typing field "the value left out" finds test id "accept-broken-"`,
+		`home: typing field "a letter glued on" finds test id "home-action-movex"`,
+		`home: typing field "the toggle's word" finds test id "accept-open"`,
+		`home: typing field "another component's suffix" finds test id "accept-courier-memo"`,
+		`home: typing field "a suffix on a data-testid" finds test id "home-page-note"`,
+		`home: typing field "a condition only" finds test id "accept-courier"`,
+		`home: typing field "handed to nothing that draws it" finds test id "home-silent"`,
+		`home: typing field "handed to a library's component" finds test id "home-widget"`,
+		`home: typing field "a legacy screen's" finds test id "legacy-only"`,
 	}
 
 	if len(problems) != len(want) {

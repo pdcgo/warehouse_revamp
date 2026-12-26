@@ -1961,7 +1961,19 @@ between two warehouses, a parcel, an import file, a count in progress, a restock
 directory exists under `frontend/src/pages/`, every address is a route `router.tsx` renders THAT page on (read by
 `san test affected`'s own route reader — `RestockRoute`'s two pages included), every role is one the seed signs in,
 every name is its own, and every test id a usable rule waits on is one `frontend/src` draws (a literal, or a literal of
-a `data-testid={…}` expression). `TestAuditFilesReachEveryScreenThroughItsPage` proves `--files` reaches each screen
+a `data-testid={…}` expression). Since #556 every test id a step or typing field finds is checked too — the save's
+and each probe's setup and steps, each typing field and its setup, a selector's `[data-testid="…"]` — so a field's id
+renamed in the app fails the test instead of timing out in a run: it must be an id the app DRAWS. Only the files
+`main.tsx` loads count (its imports, the router's lazy pages, re-exports — so `legacy/`, the extension, stories and
+story kits draw nothing here). A `data-testid` or an object's test-id key is drawn as written (a template's
+interpolation stands for a value, written in the table as a `{placeholder}` or a number, never a word:
+`accept-broken-${pid}` matches `accept-broken-{return_product}`). An id HANDED to a component — a prop
+(`testId="accept-courier"`), a component's own default (`idPrefix = "order-line"`), a ``const id = `restock-line-${index}` ``,
+a page's helper (`picker("restock-pick-products")`) — is drawn only as THAT component draws it: as it is, or with the
+suffixes it builds on that very prop (`${testId}-note`), through every component it hands it on to (the component is
+found through the file's imports, as `san test affected` resolves them). Another component's `-note` never makes
+`accept-courier-note`; a component the check cannot find (a library's) draws nothing it can read.
+`TestAuditFilesReachEveryScreenThroughItsPage` proves `--files` reaches each screen
 through its own page.
 
 ### Its own seat
