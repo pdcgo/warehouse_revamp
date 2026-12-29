@@ -39,8 +39,10 @@ async function writeBrokenNote(page: Page, productId: string, note: string) {
 // "something → none". The plain given's thens are read by three tests: that one, `…: new product listed in warehouse`
 // and `…: recorded at 1 supplier`, each on its own ground.
 //
-// The new-product and listed-product checks read the warehouse's own Products — every product it holds or has held — for
-// the product's ONE row. (brokens thrown away) counts 10 in with 2 broken: 8 reach the shelf, and the 2 are a broken row
+// The new-product and listed-product checks read the warehouse's own Products — every product linked to it
+// (a-warehouses-product-list-is-its-links, #563: asked for, held, or once held, at 0 too) — for the product's ONE row; the
+// (status: arrived …) one, given 41, also reads that row at 0 BEFORE the count (the restock's create linked it).
+// (brokens thrown away) counts 10 in with 2 broken: 8 reach the shelf, and the 2 are a broken row
 // the selling team reads on its restock page. (brokens on rack) cannot be set up as written since #77: the owner's
 // a-restocks-broken-units-are-just-broken-for-now (2026-11-18) — *"broken is enough to be broken, no need placement"* —
 // removed the accept page's rack choice for broken units (a-broken-product-may-go-on-a-rack is withdrawn), and the
@@ -69,9 +71,10 @@ test.describe("warehouse:all wants to accept a restock", () => {
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "own" }] as const;
-  // The givens whose restock is counted whole onto the shelf, by the status it is in when it is counted.
+  // The givens whose restock is counted whole onto the shelf, by the status it is in when it is counted. (status: arrived …)
+  // is restock.md's given 41 in its own words (its e2e row; the title carries the given's case so its thens are matched).
   const CASES = [
-    { cond: "status: arrived · all received · new product · no COD · 1 supplier", key: "ar", from: "arrived", status: 4 },
+    { cond: "status: arrived · all received · new product: Product 1 · no COD · Supplier 1", key: "ar", from: "arrived", status: 4 },
     { cond: "status: ongoing · all received · new product · no COD · 1 supplier", key: "on", from: "ongoing", status: 1 },
   ] as const;
   // A counted restock: 10 pcs for Rp 100.000, so Rp 10.000 a unit. Its product's other restock: 5 pcs, left ongoing.
@@ -280,7 +283,8 @@ test.describe("warehouse:all wants to accept a restock", () => {
     await page.close();
   });
 
-  // The rows of the warehouse's own Products (every product it holds or has held) that carry this product code.
+  // The rows of the warehouse's own Products (every product LINKED to it — a-warehouses-product-list-is-its-links, #563:
+  // asked for by a restock or a transfer, or back from a return, at 0 too) that carry this product code.
   async function warehouseRows(page: Page, code: string) {
     await page.goto(`/products?q=${code}`);
     return page.locator('[data-testid^="stock-row-"]').filter({ hasText: code });
@@ -478,6 +482,16 @@ test.describe("warehouse:all wants to accept a restock", () => {
         const row = await inboundRow(page, id, code);
         await expect(row.getByTestId(`restock-status-${c.status}`)).toBeVisible();
 
+        // #563 (a-warehouses-product-list-is-its-links): the warehouse's Produk lists a product from the restock that asked
+        // for it, before anything arrives — ONE row at 0 on hand. Its list used to be what the warehouse had held (no row).
+        if (c.key === "ar") {
+          await test.step("regression: #563 listed on the warehouse's Produk at 0 before the count", async () => {
+            const rows = await warehouseRows(page, code);
+            await expect.soft(rows).toHaveCount(1);
+            await expect.soft(rows.locator('[data-testid^="stock-onhand-"]')).toHaveText("0");
+          });
+        }
+
         await acceptWhole(page, [restock], COUNTED);
 
         // THEN — as the warehouse that counted it.
@@ -516,9 +530,10 @@ test.describe("warehouse:all wants to accept a restock", () => {
           }
         });
 
-        // (status: ongoing …) reads this then in its own test below, on a product of its own.
+        // Given 41's then (#563): the product's ONE row on the warehouse's own Produk, holding the 10 counted in. (status:
+        // ongoing …) reads the same in its own test below (`new product listed in warehouse`), on a product of its own.
         if (c.key === "ar") {
-          await test.step("then: new product listed in warehouse", async () => {
+          await test.step("then: Product 1 listed on the warehouse's Produk with the received units on hand", async () => {
             const rows = await warehouseRows(page, code);
             await expect.soft(rows).toHaveCount(1);
             await expect.soft(rows.locator('[data-testid^="stock-onhand-"]')).toHaveText(String(COUNTED));

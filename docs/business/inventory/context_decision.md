@@ -29,9 +29,9 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [a-transfer-links-its-products-to-the-receiver](#a-transfer-links-its-products-to-the-receiver) | a transfer's create upserts its products into `warehouse_products` for the receiving warehouse, as a restock's create does |
 | [expiry-is-a-report](#expiry-is-a-report) | `expired_at` drives a report of what expires soon and where; the take keeps oldest batch first, and a rack does not track batches |
 | [order-returns-calls-are-return-mds-brief](#order-returns-calls-are-return-mds-brief) | only inventory's half of a return is unplanned; order_return.md stands, and its three calls into inventory are return.md's brief |
-| [the-stock-screen-lists-what-the-warehouse-has-held](#the-stock-screen-lists-what-the-warehouse-has-held) | Inventories ▸ Stock lists every product with a batch in this warehouse — any team's, at 0 or not — with its owner and on-hand, searchable by name or SKU |
+| [superseded-the-stock-screen-lists-what-the-warehouse-has-held](#superseded-the-stock-screen-lists-what-the-warehouse-has-held) | ⛔ reversed — see [a-warehouses-product-list-is-its-links](#a-warehouses-product-list-is-its-links) · Inventories ▸ Stock lists every product with a batch in this warehouse — any team's, at 0 or not — with its owner and on-hand, searchable by name or SKU |
 | [superseded-stock-opens-a-warehouses-inventories](#superseded-stock-opens-a-warehouses-inventories) | ⛔ WITHDRAWN the same night — **Stock** was to be the first item of a warehouse's Inventories group, before Restock, for its Owner, Admin and Staff |
-| [a-warehouses-products-is-what-it-holds](#a-warehouses-products-is-what-it-holds) | a warehouse's **Products** menu IS the list of what it holds — the Stock screen's list, a row opening the warehouse product page; no separate Stock item, the old address forwards there |
+| [a-warehouses-products-is-what-it-holds](#a-warehouses-products-is-what-it-holds) | ⛔ point *lists* reversed 2026-12-29 by [a-warehouses-product-list-is-its-links](#a-warehouses-product-list-is-its-links) · a warehouse's **Products** menu IS the list of what it holds — the Stock screen's list, a row opening the warehouse product page; no separate Stock item, the old address forwards there |
 | [warehouse-product-list-is-deleted](#warehouse-product-list-is-deleted) | the unused WarehouseProductList RPC is deleted | owner, as recommended | — |
 | [the-correct-price-prototype-is-accepted](#the-correct-price-prototype-is-accepted) | Koreksi Harga sits on the product page's Batch rows; the warehouse sees it in the batch history | owner, as recommended | — |
 | [a-corrected-price-is-above-zero](#a-corrected-price-is-above-zero) | a batch's price may be corrected only to more than Rp 0 | owner | — |
@@ -39,6 +39,7 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-warehouse-types-the-expiry-at-the-accept](#the-warehouse-types-the-expiry-at-the-accept) | a batch's expiry is typed by the receiving warehouse at the restock accept — optional, one date per product line, the soonest printed date |
 | [the-expiry-report-is-the-batch-list](#the-expiry-report-is-the-batch-list) | the expiry report is the warehouse Batch list's Kedaluwarsa ≤ 30 hari, its rows naming the product's racks; the owning team reads expiry on its product page — no new screen |
 | [a-restocks-broken-units-are-just-broken-for-now](#a-restocks-broken-units-are-just-broken-for-now) | a restock's broken units are recorded as broken only — no rack, no placement, no tracking (for now); the screens' rack choice is withdrawn |
+| [a-warehouses-product-list-is-its-links](#a-warehouses-product-list-is-its-links) | a warehouse's Produk list reads `warehouse_products` — every product linked there, at 0 too; nothing unlinks by itself; the picker stays on batches — REPLACES the 2026-11-03 batch read |
 | ~~[superseded-a-price-may-be-corrected-to-zero](#superseded-a-price-may-be-corrected-to-zero)~~ ⛔ withdrawn | a batch's price may be corrected down to Rp 0, never below | owner, as recommended | — |
 
 ---
@@ -794,7 +795,9 @@ flowchart LR
 
 ---
 
-## the-stock-screen-lists-what-the-warehouse-has-held
+## superseded-the-stock-screen-lists-what-the-warehouse-has-held
+
+> ⛔ **SUPERSEDED** by [a-warehouses-product-list-is-its-links](#a-warehouses-product-list-is-its-links) — the list reads the warehouse's links (`warehouse_products`), not its batches.
 
 > Owner, in chat *(2026-11-03)*: *"A"* — to *what should the Stock screen list?*, asked after a live check found it empty:
 > a warehouse holding 10 Kaos Temuan on Rak A read *"No products in this warehouse's catalogue"*.
@@ -841,7 +844,7 @@ owner. Its place in the menu is the warehouse's Products — [a-warehouses-produ
 > [a-warehouses-products-is-what-it-holds](#a-warehouses-products-is-what-it-holds).
 
 > Owner, in chat *(2026-11-03)*: *"A"* — to *where does the Stock screen sit in a warehouse's menu?*, asked when the
-> rebuilt screen ([the-stock-screen-lists-what-the-warehouse-has-held](#the-stock-screen-lists-what-the-warehouse-has-held)) turned out to have no menu item for a warehouse — reached only by its address.
+> rebuilt screen ([superseded-the-stock-screen-lists-what-the-warehouse-has-held](#superseded-the-stock-screen-lists-what-the-warehouse-has-held)) turned out to have no menu item for a warehouse — reached only by its address.
 
 **The verdict.** **Stock** opens a warehouse's **Inventories** group, before Restock: it is the warehouse's *what do we
 hold* screen, and every other child — Restock, Transfers, Returns, Racks, Batches, Stock Opname, Found Stock — is work
@@ -867,13 +870,15 @@ flowchart TB
 
 ## a-warehouses-products-is-what-it-holds
 
+> ⛔ **SUPERSEDED for point *lists* — every product with a batch here** *(2026-12-29)* **by [a-warehouses-product-list-is-its-links](#a-warehouses-product-list-is-its-links)**: the list reads the warehouse's links (`warehouse_products`), at 0 too. Every other point stands.
+
 > Owner, in chat *(2026-11-03)*: *"Yes, A"* — to *what should the warehouse's Products menu show?*, after asking *"Why not
 > in product menu, instead of this ?"* and being shown the warehouse's Products page live: a warehouse holding 12 Kaos
 > Temuan read Ready, Ongoing, Cost range and Stock age as *—*, showed the seller's Cross markup and Lock, named the owner
 > *Team #1*, had no search, and listed what it was asked to hold rather than what it holds.
 
 **The verdict.** A warehouse has ONE screen for its products, and it is the **Products** item it already has: the list
-of [the-stock-screen-lists-what-the-warehouse-has-held](#the-stock-screen-lists-what-the-warehouse-has-held) — every product with a batch in this warehouse, any team's, at 0 too, archived ones labelled — each with
+of [superseded-the-stock-screen-lists-what-the-warehouse-has-held](#superseded-the-stock-screen-lists-what-the-warehouse-has-held) — every product with a batch in this warehouse, any team's, at 0 too, archived ones labelled — each with
 its owner, its units on hand and its Adjust and Move; searchable by name or SKU. A row opens the warehouse product page
 (`/inventories/products/:id`). The seller's columns — Cross markup, Lock, the catalogue's figures — are not a warehouse's
 and leave its view. There is no separate *Stock* item ([superseded-stock-opens-a-warehouses-inventories](#superseded-stock-opens-a-warehouses-inventories)); `/inventories/stock`
@@ -889,7 +894,7 @@ flowchart LR
 | | |
 | --- | --- |
 | the item | Products, where a warehouse's menu has it today |
-| lists | every product with a batch here — [the-stock-screen-lists-what-the-warehouse-has-held](#the-stock-screen-lists-what-the-warehouse-has-held) |
+| lists | every product with a batch here — [superseded-the-stock-screen-lists-what-the-warehouse-has-held](#superseded-the-stock-screen-lists-what-the-warehouse-has-held) |
 | a row | opens `/inventories/products/:id`; Adjust and Move stay in its actions |
 | leaves the warehouse's view | Cross markup, Lock, cost range, the selling catalogue's figures |
 | `/inventories/stock` | forwards to Products for a warehouse |
@@ -1042,3 +1047,61 @@ box reads it off the box.
 **The verdict.** A restock's broken units are recorded as **broken** — the problem row, its count, note and photo — and nothing more: no rack, no placement, no tracking of where they lie or of their moves. [a-broken-unit-is-thrown-away](#a-broken-unit-is-thrown-away) holds at the restock's accept as everywhere. *For now* — the rack can be asked again later. *(Not asked — follows from the verdict: the accept page's *Dibuang / Ditaruh di rak* choice and its Rusak placement row, which nothing keeps, are removed, and the warehouse detail page's sample *Rusak N → rack* line goes — backlog #77.)*
 
 🔄 *(2026-12-21, owner, revamp_dev desktop chat)* *"make broken on rack pending"* — the acceptance thens *brokens on rack* (inventory/restock.md given 48, order.md given 114, return.md given 14) are not reworded to this verdict: they stay 🚧 as a **pending** feature, the paused Kanban card *Broken units go on a rack at the accept (restock and return) — pending* (t_efbce6b1). This verdict holds until he releases that card; releasing it starts by asking him to reverse it.
+
+---
+
+## a-warehouses-product-list-is-its-links
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-29), on the warehouse team's product list: *"i mean product list, is
+> it depend on warehouse_product table right ?"* · *"so what warehouse_product table used for ?"* · *"so that product
+> list page in warehouse should refer on that right ? not refer in batch"* — then **"A"**, as recommended, to: *"What
+> happens to a linked product that never arrived? **A** (recommended): every linked product is listed, including at 0,
+> and nothing unlinks by itself · **B**: cancelling a restock or removing one of its lines calls `Unlink` when this
+> warehouse never held the product and nothing else is bringing it · **C**: linked products at 0 with nothing coming are
+> hidden"* — and *"and create acceptance that restock, return or inbound happen to warehouse, the product is listed to
+> warehouse product list"*.
+
+**It reverses** [superseded-the-stock-screen-lists-what-the-warehouse-has-held](#superseded-the-stock-screen-lists-what-the-warehouse-has-held) (2026-11-03): the list was every product with a batch in the warehouse. **What is given
+up:** *what it holds* — a product only asked for (a restock or a transfer on its way, a cancelled restock) is listed
+too, at 0. It also reverses point *lists* of [a-warehouses-products-is-what-it-holds](#a-warehouses-products-is-what-it-holds); the rest of that entry stands (one Products screen, no
+seller columns, `/inventories/stock` forwards).
+
+**Why.** (1) The data migration (`tools/data_migrate`, `migrate warehouse-products`) copies the old system's warehouse
+links but no stock: on the batch read a migrated warehouse's Produk is empty until stock comes in; on the links it lists
+its products at 0, ready for the Owner's *Buat Batch* ([the-selling-owner-creates-a-batch](./batch_decision.md#the-selling-owner-creates-a-batch)).
+(2) It is what the table is for — the products a warehouse handles, those on their way too (inventory `00011`, #142).
+(3) One indexed row per warehouse and product (`warehouse_products_warehouse_idx`) in place of a `DISTINCT` over every
+batch, with `owner_team_id` on the row ([the-warehouse-link-names-its-owner-team](#the-warehouse-link-names-its-owner-team)).
+
+**The verdict.** A warehouse's **Produk** list — and root / the admin team's *Inventory* with a warehouse picked — lists
+**every product linked to that warehouse in `warehouse_products`**: any team's, archived ones labelled, at 0 too.
+Nothing unlinks by itself.
+
+```mermaid
+flowchart LR
+  R["restock create or edit"] -->|"Link"| L["warehouse_products"]
+  T["transfer create - into B"] -->|"Link, for B"| L
+  O["return accept"] -->|"Link"| L
+  M["data migration"] -->|"Link"| L
+  L --> P["the warehouse's Produk - at 0 too"]
+```
+
+| | |
+| --- | --- |
+| lists | every `warehouse_products` row of this warehouse (owner) |
+| a linked product never received | listed at 0 (owner A) — ⚠ my spec: today's 0-unit row, *Tersedia* 0, *Nilai stok* —, *Terakhir dihitung* belum pernah |
+| unlink | nothing unlinks by itself (owner A): a cancelled restock of a product never received here leaves it listed at 0; `Unlink` has no caller |
+| who links | unchanged — restock create and edit (*Buat Batch* too: it is a restock), transfer create (for the receiver), return accept (`OrderTransactionReturn`, the product the units come back as), the data migration |
+| ⚠ my spec — nothing held drops off | a migration links every (warehouse, product) a batch names, owner = the batch's team, `ON CONFLICT DO NOTHING` — every product listed today stays listed |
+| ⚠ my spec — the rest of the read | unchanged: names, search, tags and the owner-team filter in product_service among the linked ids; on hand from the placements; the row figures and the summary cards over the same set |
+| ⚠ my spec — the picker | `WarehouseProductSearch` (Report Found, a count's plan and its found) stays on batches — [a-warehouse-picks-only-what-it-has-held](./opname_decision.md#a-warehouse-picks-only-what-it-has-held); a product only linked is still refused at a found ([a-found-never-stocked-here-is-refused-at-the-report](./opname_decision.md#a-found-never-stocked-here-is-refused-at-the-report)) |
+| ⚠ my spec — the product page | `/inventories/products/:id` opens for a linked product at 0 too, its sections empty |
+| acceptance | the owner's (A, 2026-12-29): a restock (create, accept, cancel), an inbound transfer (create, accept) and a return (accept, a mapped product) list the product on the warehouse's product list — 7 thens on existing givens of restock.md, warehouse_transfer.md, return.md |
+
+*(Not asked)*: a way for the warehouse to take a product off its list (`Unlink` by hand); *Dikirim* on the row of a
+product on its way.
+
+⛔ **Not built — backlog #563** (card t_6a3f30fc), released 2026-12-29; the acceptance rows are written (7 ⬜ thens: restock.md 2, 41, 65 · warehouse_transfer.md 2, 26 · return.md 10, 16). `WarehouseStockList`'s code, proto
+and `gen/` comments change with the build.
+
+✅ **Built 2026-12-29 — backlog #563** (card t_6a3f30fc, waiting on the tester). `WarehouseStockList` reads `warehouse_products` (`linkedProductIDs`, `inventory_v1/warehouse_stock_list.go`); the summary cards' nothing-narrows path sums the same set (`product_id IN` the warehouse's links, `warehouse_held_figures.go`); the picker `WarehouseProductSearch` stays on `heldProductIDs` (batches); inventory 00077 (`00077_warehouse_products_from_batches.sql`) links every (warehouse, product) a batch names, owner = the oldest batch's team, `ON CONFLICT DO NOTHING`, its Down keeping the links. A linked product never received lists at 0 and its page's inventory reads all answer, empty (no change was needed). No `Unlink` call was added. Proto, `gen/` and story comments renamed from the superseded name; the Produk lead and empty hint (en/id) say *handles* and name a raised restock, a transfer and a return. Go tests: the 5 unittest thens (restock.md 2, 65 · warehouse_transfer.md 2 · return.md 10, 16 through their app copies 110, 116), the list at 0, the cards over the linked set, the migration run for real, a linked-only found still refused; 8/8 mutants killed. Measured at 10 000 links: the set's read 9.0 → 4.0 ms; the cards' statement at 20 000 links 26 → 43 ms; the request ≈ 77 ms ([rpc.md](../../services/inventory_service/rpc.md#the-list-reads-the-links--563)). restock.md 41 and warehouse_transfer.md 26 are the tester's e2e.

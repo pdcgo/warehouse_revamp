@@ -500,24 +500,24 @@ func TestWarehouseStockList_OwnerFilter(t *testing.T) {
 	}
 }
 
-// With NOTHING narrowing the list is every product held here, so the totals sum the warehouse directly — and that path
-// answers exactly what the id path answers when handed every held id.
+// With NOTHING narrowing the list is every product linked here, so the totals sum the warehouse's links directly — and
+// that path answers exactly what the id path answers when handed every linked id.
 func TestWarehouseStockList_TotalsPathsAgreeWhenNothingNarrows(t *testing.T) {
 	f := whfStocked(t)
 
-	var held []uint64
+	var linked []uint64
 
-	err := f.db.Raw(`SELECT DISTINCT product_id FROM batches WHERE warehouse_id = ?`, otWarehouse).Scan(&held).Error
+	err := f.db.Raw(`SELECT product_id FROM warehouse_products WHERE warehouse_id = ?`, otWarehouse).Scan(&linked).Error
 	if err != nil {
-		t.Fatalf("held: %v", err)
+		t.Fatalf("linked: %v", err)
 	}
 
-	byIDs, err := inventory_v1.HeldTotals(f.db, otWarehouse, held, false, int64(len(held)))
+	byIDs, err := inventory_v1.HeldTotals(f.db, otWarehouse, linked, false, int64(len(linked)))
 	if err != nil {
 		t.Fatalf("id path: %v", err)
 	}
 
-	whole, err := inventory_v1.HeldTotals(f.db, otWarehouse, nil, true, int64(len(held)))
+	whole, err := inventory_v1.HeldTotals(f.db, otWarehouse, nil, true, int64(len(linked)))
 	if err != nil {
 		t.Fatalf("whole path: %v", err)
 	}
@@ -539,6 +539,48 @@ func TestWarehouseStockList_TotalsPathsAgreeWhenNothingNarrows(t *testing.T) {
 	res := f.list(t, &inventoryv1.WarehouseStockListFilter{Q: "zzz"}, 20, whfTotals)
 	if got := totalsOf(t, res); got != [4]float64{} {
 		t.Fatalf("a search matching nothing totals %v", got)
+	}
+}
+
+// THE CARDS SUM THE LIST'S SET (a-warehouses-product-list-is-its-links): a product only asked for counts as one more
+// product, at 0; a product with stock here but NO link — as a warehouse's rows stood before inventory 00077 linked every
+// product a batch names — counts nowhere: not on the list, not in its units or value. The picker, which reads the
+// batches, still finds it.
+func TestWarehouseStockList_TotalsSumTheLinkedSet(t *testing.T) {
+	f := whfStocked(t)
+
+	// Kaos Kuning only asked for: linked, never received.
+	_, err := f.svc.RestockRequestCreate(ctxUser(1), connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
+		TeamId: otSinar, WarehouseId: otWarehouse,
+		Items: []*inventoryv1.RestockRequestItem{{ProductId: wslKaosKuning, ProductCode: "SIN-KK-01", Name: "Kaos Kuning", Count: 9, Total: 90000}},
+	}))
+	if err != nil {
+		t.Fatalf("restock Kaos Kuning: %v", err)
+	}
+
+	// Six products — Kaos Polos and Kaos Kuning at 0 — and the same 21 units and Rp 215.000 as before it.
+	if got, want := totalsOf(t, f.list(t, &inventoryv1.WarehouseStockListFilter{}, 1, whfTotals)), [4]float64{6, 2, 21, 215000}; got != want {
+		t.Fatalf("totals with Kaos Kuning asked for = %v, want %v (products, at zero, units, value)", got, want)
+	}
+
+	// Sinar's Kaos Temuan unlinked by hand; its 3 units at Rp 30.000 stay on Rak A.
+	err = f.db.Exec(`DELETE FROM warehouse_products WHERE warehouse_id = ? AND product_id = ?`, otWarehouse, wslKaosSinar).Error
+	if err != nil {
+		t.Fatalf("unlink: %v", err)
+	}
+
+	res := f.list(t, &inventoryv1.WarehouseStockListFilter{}, 20, whfProduct, whfTotals)
+	if slices.Contains(res.GetIds(), wslKaosSinar) {
+		t.Fatalf("the list %v still holds Sinar's Kaos Temuan, which has no link", res.GetIds())
+	}
+
+	if got, want := totalsOf(t, res), [4]float64{5, 2, 18, 185000}; got != want {
+		t.Fatalf("totals without Sinar's link = %v, want %v — its 3 units and Rp 30.000 left out", got, want)
+	}
+
+	picked, _ := wpsSearch(t, f.svc, otWarehouse, "temuan", 1, 20)
+	if !slices.Contains(wpsIDs(picked), wslKaosSinar) {
+		t.Fatalf("the picker offers %v, want Sinar's Kaos Temuan — it has batches here", wpsIDs(picked))
 	}
 }
 

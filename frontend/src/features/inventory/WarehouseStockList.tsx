@@ -31,7 +31,7 @@ import { NO_PRODUCT_TAGS, useProductTagCatalogue } from "../products/tags/tagQue
 import { RestockTagChips } from "../restock/RestockTagChips";
 
 export const description =
-  "What one warehouse holds, in the selling shape: three summary cards over the whole narrowed list (products held and how many at 0, units on hand, stock value), the filter strip (the search filling it, the owner team, the tags, Reset at its end — all in the address), and every product with a batch there — any team's, archived ones labelled, at 0 too — as one product cell (its picture opening big, its name, its code to copy) with its tags, its owner, its units on hand, its stock value and its last count, searched and filtered on the server and paged. Adjust and Move open from the row's ⋯ (a phone block's ⋯ as a sheet); a row opens the warehouse product page when `opensProduct` is set.";
+  "What one warehouse handles, in the selling shape: three summary cards over the whole narrowed list (products and how many at 0, units on hand, stock value), the filter strip (the search filling it, the owner team, the tags, Reset at its end — all in the address), and every product linked to it — any team's, archived ones labelled, at 0 too, one not received yet too — as one product cell (its picture opening big, its name, its code to copy) with its tags, its owner, its units on hand, its stock value and its last count, searched and filtered on the server and paged. Adjust and Move open from the row's ⋯ (a phone block's ⋯ as a sheet); a row opens the warehouse product page when `opensProduct` is set.";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -55,10 +55,10 @@ interface WarehouseStockListProps {
   heading?: (reprintWaiting: number) => ReactNode;
 }
 
-// WarehouseStockList is THE LIST OF WHAT A WAREHOUSE HOLDS (the-stock-screen-lists-what-the-warehouse-has-held): every
-// product with a batch in this warehouse — any team's, archived ones labelled, at 0 or not — each with its owner team and
-// its units on hand, searched by name or code on the server, paged. A product emptied to 0 stays, so it can still be found
-// and adjusted. Two screens show it (a-warehouses-products-is-what-it-holds):
+// WarehouseStockList is THE WAREHOUSE'S PRODUCT LIST (a-warehouses-product-list-is-its-links): every product linked to
+// this warehouse — any team's, archived ones labelled, at 0 or not, one not received yet too — each with its owner team
+// and its units on hand, searched by name or code on the server, paged. A product emptied to 0 stays, so it can still be
+// found and adjusted. Two screens show it (a-warehouses-products-is-what-it-holds):
 //
 //   a warehouse's Products (/products)   its own building; a row opens the warehouse product page
 //   root/admin Inventory (/inventory)     the building picked above it; rows open nothing

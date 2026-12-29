@@ -1,10 +1,12 @@
-// THE STOCK SCREEN as Storybook's stub — InventoryService.WarehouseStockList
-// (backend/services/inventory_service/inventory_v1/warehouse_stock_list.go, the-stock-screen-lists-what-the-warehouse-has-held).
+// THE WAREHOUSE'S PRODUCT LIST as Storybook's stub — InventoryService.WarehouseStockList
+// (backend/services/inventory_service/inventory_v1/warehouse_stock_list.go, a-warehouses-product-list-is-its-links).
 //
-// It plays the server's rules, and the one the RPC exists for is ENFORCED: the list is every product with a batch in THIS
-// warehouse — any team's, emptied ones included — read off the SAME batch registers the warehouse picker searches
-// (`heldHere`, warehouseProductSearchStub.ts), never the warehouse team's own catalogue. So Kopi Arabika (71), which
-// Gudang Pusat never had a batch of, is never listed however it is searched.
+// It plays the server's rules, and the one the RPC exists for is ENFORCED: the list is every product of THIS warehouse
+// — any team's, emptied ones included — never the warehouse team's own catalogue. The server reads the warehouse's links
+// (`warehouse_products`: a restock, a transfer into it or a return links a product, received or not); this stub keeps
+// no links, so it lists what the SAME batch registers the warehouse picker searches name (`heldHere`,
+// warehouseProductSearchStub.ts) — every product with a batch here is linked (inventory 00077), so on these fixtures the
+// two sets are one. So Kopi Arabika (71), which Gudang Pusat never had a batch of, is never listed however it is searched.
 //
 //   who        Root, the Administrator, the warehouse Owner, Admin and Staff, and the admin team's monitor (a read) — a
 //              selling role is refused as the policy refuses it.

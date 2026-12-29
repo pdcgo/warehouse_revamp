@@ -70,6 +70,12 @@ import { pickRack } from "../shared/pickers";
 //   21  3 sent from two batches at A — 2 off the older at Rp 10.000, 1 off the newer at Rp 12.000; counted in whole.
 //       then: 2 batches at warehouse B, each at its own price — two new batches in the role's own BatchList: 2 at
 //             Rp 10.000 (X, March) and 1 at Rp 12.000 (Y, June); each batch's page shows its own unit cost.
+//   26  (the doc's own given 26, in its words — C26, #563) 2 sent at Rp 10.000 from X expiring 31 Mar 2027, a product B
+//       never held; arrived, counted in whole onto B2.
+//       regression: B's Produk (WarehouseStockList) lists it at 0 BEFORE the count — the transfer's create linked it to
+//             B (a-warehouses-product-list-is-its-links) — and its page /inventories/products/<id> opens, On hand 0.
+//       then: status accepted — Accepted on the page and in the role's own WarehouseTransferDetail.
+//       then: Product 1 listed on Warehouse 2's Produk with 2 on hand — B's Produk: the product's ONE row, On hand 2.
 
 test.use({ timezoneId: "Asia/Jakarta" });
 
@@ -83,6 +89,10 @@ const C18 = "warehouse B · status: shipped · all arrived";
 const C19 = "warehouse B · status: arrived · 1 broken · 1 missing · notes";
 const C20 = "warehouse B · status: arrived · courier charge at the door";
 const C21 = "warehouse B · status: arrived · 1 product from 2 batches at warehouse A with different prices";
+// Given 26 in the acceptance file's own words (warehouse_transfer.md, *receive*) — its case as acceptance_mark reads it:
+// the <li>s joined by " · ", a <code> tag read as a space (hence "Supplier 1 , expiring").
+const C26 =
+  "Warehouse 2 · status: arrived · 2 of Product 1 sent at Rp 10.000 from Supplier 1 , expiring 31 Mar 2027 · all arrived · put away on Rack 3 · no courier charge";
 
 // ONE sample role (decision e2e-tests-one-role, #445 realign) — who may act is the Go acceptance tests' job.
 const WAREHOUSE = [{ given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" }] as const;
@@ -135,11 +145,14 @@ interface PerRole {
   p19: Product;
   p20: Product;
   p21: Product;
+  /** Given 26's product: never held by B before its transfer. */
+  p26: Product;
   t17: Leg;
   t18: Leg;
   t19: Leg;
   t20: Leg;
   t21: Leg;
+  t26: Leg;
   src17: Batch[];
   src21: Batch[];
 }
@@ -297,13 +310,21 @@ test.beforeAll(async () => {
       p19: await product(`19${k}`),
       p20: await product(`20${k}`),
       p21: await product(`21${k}`),
+      p26: await product(`26${k}`),
     };
   }
   const of = (key: string, count: number, layer = OLD, supplierId = ground.supplierX) =>
     WAREHOUSE.map((r) => ({ p: products[r.key]![key]!, count, price: layer.price, supplierId, expiresOn: layer.expires }));
 
   // The OLDER layer at A (every given's stock), then given 21's NEWER layer; then what B already holds of 17 and 19.
-  await restockInto(ground.whA, ground.rackA, [...of("p17", 3), ...of("p18", 1), ...of("p19", 4), ...of("p20", 1), ...of("p21", 2)]);
+  await restockInto(ground.whA, ground.rackA, [
+    ...of("p17", 3),
+    ...of("p18", 1),
+    ...of("p19", 4),
+    ...of("p20", 1),
+    ...of("p21", 2),
+    ...of("p26", 2),
+  ]);
   await restockInto(ground.whA, ground.rackA, of("p21", 3, NEW, ground.supplierY));
   await restockInto(
     ground.whB,
@@ -352,17 +373,20 @@ test.beforeAll(async () => {
     const t19 = await leg(p.p19!, 4);
     const t20 = await leg(p.p20!, 1);
     const t21 = await leg(p.p21!, 3);
+    const t26 = await leg(p.p26!, 2);
     ground.r[r.key] = {
       p17: p.p17!,
       p18: p.p18!,
       p19: p.p19!,
       p20: p.p20!,
       p21: p.p21!,
+      p26: p.p26!,
       t17,
       t18,
       t19,
       t20,
       t21,
+      t26,
       src17,
       src21,
     };
@@ -924,6 +948,51 @@ test.describe(`${GIVEN} (${C21})`, () => {
           await expect(page.getByTestId("batch-detail-ready")).toHaveText(c.units);
           expect(read.supplierId).toBe(c.supplier);
         }
+      });
+    });
+  }
+});
+
+// ── 26 · the doc's given, a product new to B: 2 sent, all arrived, put away, no courier charge (#563) ─────────────────
+
+// B's own Produk (WarehouseStockList — a-warehouses-product-list-is-its-links: every product linked to B, at 0 too): the
+// rows of this product, searched by its code.
+async function produkRows(page: Page, p: Product): Promise<Locator> {
+  await page.goto(`/products?q=${encodeURIComponent(p.code)}`);
+
+  return page.locator('[data-testid^="stock-row-"]').filter({ hasText: p.code });
+}
+
+test.describe(`${GIVEN} (${C26})`, () => {
+  for (const r of WAREHOUSE) {
+    test(`${r.given} ${WHEN} (${C26})`, async ({ page }) => {
+      const g = ground.r[r.key]!;
+      const p = g.p26;
+      const token = await login(username(r), PASSWORD);
+      await signInAs(page, username(r), PASSWORD, ground.whB);
+
+      // Before the count: B holds none of it, but the transfer's create linked it to B — its Produk lists ONE row at 0,
+      // and its page opens with nothing on hand. Its list used to be what B had held (no row until the accept).
+      await test.step("regression: #563 listed on Warehouse 2's Produk at 0 before the count, its page opens", async () => {
+        const rows = await produkRows(page, p);
+        await expect(rows).toHaveCount(1);
+        await expect(rows.locator('[data-testid^="stock-onhand-"]')).toHaveText("0");
+        await readyAtB(page, token, p, 0);
+      });
+
+      // THE WHEN — the 2 counted in whole onto B2 (the given's Rack 3), no courier charge.
+      await openTransfer(page, g.t26.transfer, "Arrived");
+      await acceptIt(page, g.t26, { sent: 2, arrived: 2, rack: ground.rackB2 });
+
+      await test.step("then: status accepted", async () => {
+        await openTransfer(page, g.t26.transfer, "Accepted");
+        expect((await detail(token, ground.whB, g.t26.transfer)).status).toBe(STATUS.accepted);
+      });
+
+      await test.step("then: Product 1 listed on Warehouse 2 's Produk with 2 on hand", async () => {
+        const rows = await produkRows(page, p);
+        await expect(rows).toHaveCount(1);
+        await expect(rows.locator('[data-testid^="stock-onhand-"]')).toHaveText("2");
       });
     });
   }

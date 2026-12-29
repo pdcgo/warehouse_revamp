@@ -87,10 +87,11 @@ func TestInventoryProductReader_SearchesWhatTheWarehouseHasHeld(t *testing.T) {
 	}
 }
 
-// THE STOCK SCREEN THROUGH THE REAL WIRING (the-stock-screen-lists-what-the-warehouse-has-held): with nothing typed,
-// inventory's WarehouseStockList lists every product with a batch in the warehouse — any team's, archived flagged — named
-// and ordered by product_service's SearchAmong, each with its units on hand from the placement ledger.
-func TestInventoryProductReader_ListsWhatTheWarehouseHasHeld(t *testing.T) {
+// THE PRODUCT LIST THROUGH THE REAL WIRING (a-warehouses-product-list-is-its-links): with nothing typed, inventory's
+// WarehouseStockList lists every product LINKED to the warehouse — any team's, archived flagged, one only asked for (a
+// restock raised, never received) at 0 — named and ordered by product_service's SearchAmong, each with its units on hand
+// from the placement ledger.
+func TestInventoryProductReader_ListsWhatTheWarehouseIsLinkedTo(t *testing.T) {
 	const (
 		melati    uint64 = 9_000_040
 		sinar     uint64 = 9_000_041
@@ -105,14 +106,24 @@ func TestInventoryProductReader_ListsWhatTheWarehouseHasHeld(t *testing.T) {
 	kaosSinar := insertCatalogue(t, db, sinar, "E5-KAOS-01", "Kaos Temuan", false)
 	old := insertCatalogue(t, db, sinar, "E5-KAOS-OLD", "Kaos Lama", false)
 	away := insertCatalogue(t, db, sinar, "E5-KAOS-09", "Kaos Cabang", false)
-	insertCatalogue(t, db, sinar, "E5-KAOS-NEW", "Kaos Baru", false) // stocked nowhere
+	asked := insertCatalogue(t, db, sinar, "E5-KAOS-02", "Kaos Dipesan", false)
+	insertCatalogue(t, db, sinar, "E5-KAOS-NEW", "Kaos Baru", false) // stocked nowhere, asked nowhere
 
 	stockHeld(t, inventory, melati, warehouse, kaosMelati, 3)
 	stockHeld(t, inventory, sinar, warehouse, kaosSinar, 2)
 	stockHeld(t, inventory, sinar, warehouse, old, 1)
 	stockHeld(t, inventory, sinar, elsewhere, away, 5)
 
-	err := db.Exec(`UPDATE products SET archived = TRUE WHERE id = ?`, old).Error
+	// Kaos Dipesan is only asked for: its restock is raised, never received — linked, no batch, no shelf.
+	_, err := inventory.RestockRequestCreate(context.Background(), connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
+		TeamId: sinar, WarehouseId: warehouse,
+		Items: []*inventoryv1.RestockRequestItem{{ProductId: asked, ProductCode: "SKU", Name: "Kaos", Count: 4, Total: 40000}},
+	}))
+	if err != nil {
+		t.Fatalf("restock Kaos Dipesan: %v", err)
+	}
+
+	err = db.Exec(`UPDATE products SET archived = TRUE WHERE id = ?`, old).Error
 	if err != nil {
 		t.Fatalf("archive: %v", err)
 	}
@@ -125,8 +136,8 @@ func TestInventoryProductReader_ListsWhatTheWarehouseHasHeld(t *testing.T) {
 		t.Fatalf("WarehouseStockList: %v", err)
 	}
 
-	if !slices.Equal(res.Msg.GetIds(), []uint64{old, kaosMelati, kaosSinar}) || res.Msg.GetPageInfo().GetTotalItems() != 3 {
-		t.Fatalf("ids = %v (total %d), want the archived Kaos Lama, then Melati's and Sinar's Kaos Temuan",
+	if !slices.Equal(res.Msg.GetIds(), []uint64{asked, old, kaosMelati, kaosSinar}) || res.Msg.GetPageInfo().GetTotalItems() != 4 {
+		t.Fatalf("ids = %v (total %d), want Kaos Dipesan, the archived Kaos Lama, then Melati's and Sinar's Kaos Temuan",
 			res.Msg.GetIds(), res.Msg.GetPageInfo().GetTotalItems())
 	}
 
@@ -151,6 +162,11 @@ func TestInventoryProductReader_ListsWhatTheWarehouseHasHeld(t *testing.T) {
 
 	if stock[kaosMelati].GetOnHand() != 3 || stock[kaosSinar].GetOnHand() != 2 || stock[old].GetOnHand() != 1 {
 		t.Fatalf("on hand = %v, want 3, 2 and 1", stock)
+	}
+
+	// Kaos Dipesan's row: listed at 0, never received.
+	if level := stock[asked]; level == nil || level.GetOnHand() != 0 || rows[asked].GetTeamId() != sinar {
+		t.Fatalf("Kaos Dipesan = %v / %v, want Sinar's row at 0", rows[asked], level)
 	}
 }
 

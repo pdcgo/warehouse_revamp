@@ -74,11 +74,12 @@ func (r *inventoryProductReader) Facts(
 }
 
 // Search answers inventory's WarehouseProductSearch (a-warehouse-picks-only-what-it-has-held) and WarehouseStockList
-// (the-stock-screen-lists-what-the-warehouse-has-held): inventory hands over the ids of every product that has had a
-// batch in the warehouse, and product_service searches its names and codes among them — or, with no term, lists them —
+// (a-warehouses-product-list-is-its-links): inventory hands over the ids — every product that has had a batch in the
+// warehouse for the picker, every product linked to it for the list — and product_service searches its names and codes
+// among them — or, with no term, lists them —
 // SearchAmong, a plain method, because the id list is inventory's and must never come from a browser. The warehouse's
 // own policy already ran on the RPC that asks. The Stock screen's Tag filter and its rows' tags ride the same call
-// (products-have-their-own-tag-list: every warehouse holding a product sees its tags, and every id here is held), as do
+// (products-have-their-own-tag-list; the list's tags among its linked ids, a-warehouses-product-list-is-its-links), as do
 // its owner-team filter, each row's picture (read with the row) and — for the list's totals — every match's id
 // (SearchAmongIDs, the same narrowing; the-warehouse-product-pages-take-the-selling-shape).
 func (r *inventoryProductReader) Search(

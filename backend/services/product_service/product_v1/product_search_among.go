@@ -30,10 +30,10 @@ type ProductSearchAmong struct {
 	Limit       int
 }
 
-// SearchAmong answers a warehouse's product picker (a-warehouse-picks-only-what-it-has-held) and its Stock screen
-// (the-stock-screen-lists-what-the-warehouse-has-held): inventory knows which products have had a batch in a building,
-// and hands their ids here, where the names and codes live. It searches only among them — never the rest of the
-// catalogue — so a warehouse finds what it has held and nothing it has not.
+// SearchAmong answers a warehouse's product picker (a-warehouse-picks-only-what-it-has-held) and its product list
+// (a-warehouses-product-list-is-its-links): inventory knows which products have had a batch in a building (the picker's
+// set) and which are linked to it (the list's), and hands their ids here, where the names and codes live. It searches
+// only among them — never the rest of the catalogue — so a warehouse finds what it handles and nothing it does not.
 //
 // Two modes, one statement: with a term it narrows by name or code (the picker from one letter, the Stock screen from
 // two); with NONE it lists every product of the set, in the same order (the picker opened with nothing typed —

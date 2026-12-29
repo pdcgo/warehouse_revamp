@@ -266,9 +266,14 @@ func wtaOK(t *testing.T, w *wtaWorld, what string, err error) {
 // 2 — selling:owner admin cs move 3 of Product 1 (on Rack 1: 2 at Rp 10.000, then at Rp 12.000) from Warehouse 1 to
 // Warehouse 2, no shipping cost, call WarehouseTransferCreate → ready stock at Warehouse 1 decreases · in transit on the
 // products page increases · outgoing at Warehouse 1, incoming at Warehouse 2 · value worked out from Warehouse 1's batch
-// prices · sent recorded in transfer analytic metric.
+// prices · sent recorded in transfer analytic metric · Product 1 listed on Warehouse 2's product list, 0 on hand
+// (a-warehouses-product-list-is-its-links: the create links it for the receiver).
 func TestWarehouseTransferAcceptance_2_TheCreateSendsTheStock(t *testing.T) {
 	wtaEach(t, otMelati, wtaSellingAll, func(t *testing.T, w *wtaWorld) {
+		if listed, _ := wslOnTheList(t, w.svc, wtB, wtKaosHitam); listed {
+			t.Fatal("the given: Product 1 already on Warehouse 2's product list before the transfer")
+		}
+
 		res, err := w.client.WarehouseTransferCreate(context.Background(), wtaAs(t, w, &inventoryv1.WarehouseTransferCreateRequest{
 			TeamId: otMelati, FromWarehouseId: wtA, ToWarehouseId: wtB, Lines: []*inventoryv1.WarehouseTransferLine{wtLine(wtKaosHitam, 3)},
 		}))
@@ -302,6 +307,10 @@ func TestWarehouseTransferAcceptance_2_TheCreateSendsTheStock(t *testing.T) {
 
 		if got := w.wtaTransferToday(t).GetSentCount(); got != 3 {
 			t.Errorf("sent today = %d, want 3", got)
+		}
+
+		if listed, onHand := wslOnTheList(t, w.svc, wtB, wtKaosHitam); !listed || onHand != 0 {
+			t.Errorf("Warehouse 2's product list: Product 1 listed %v with %d on hand, want listed at 0", listed, onHand)
 		}
 	})
 }

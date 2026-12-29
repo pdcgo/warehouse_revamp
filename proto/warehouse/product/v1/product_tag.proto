@@ -22,7 +22,8 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/pro
 //     00010), put on by the team code change (backlog #149) — LOCKED for everyone, admins included, as the restock's
 //     problem tags are (a-restock-problem-is-a-system-tag);
 //   - its 🔄 *who sees*: a product's tags are seen by the team that OWNS it and by every WAREHOUSE holding its stock — the
-//     warehouse's own Products list, the products it has held (a-warehouses-products-is-what-it-holds); other teams on
+//     products it has held (ProductTagsByIds); the warehouse's own Products list carries the tags of every product linked
+//     to it, at 0 too (a-warehouses-product-list-is-its-links, *the rest of the read*); other teams on
 //     Discover Product see none. So tags ride only on the owner's reads (ProductList rows, ProductDetail), the warehouse's
 //     list (inventory's WarehouseStockList rows) and ProductTagsByIds, which answers each side only its own products —
 //     NEVER on ProductByIds or ProductDiscover, which every team reads;
@@ -303,9 +304,9 @@ message ProductSystemTagRemoveResponse {
 // THE TAGS OF KNOWN PRODUCTS, for a page that names a product by id and has no owner's read to carry them — the
 // warehouse's product page (`/inventories/products/:id`, read-only chips under the code). Each side reads only its own
 // (its 🔄 *who sees*): the scoped team's OWN products, and — for a warehouse — the products it has held, every product
-// with a batch there, at 0 too, the set its Products list shows (a-warehouses-products-is-what-it-holds; inventory knows
-// it, asked in-process). Any other id — another team's product on Discover, an unknown id — is ABSENT, never refused, so
-// one id the caller may not see never blanks the rest. A READ.
+// with a batch there, at 0 too (its Products list reads the wider set of its links, a-warehouses-product-list-is-its-links;
+// inventory knows both, asked in-process). Any other id — another team's product on Discover, an unknown id — is ABSENT,
+// never refused, so one id the caller may not see never blanks the rest. A READ.
 message ProductTagsByIdsRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [

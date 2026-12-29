@@ -6,10 +6,10 @@ Every action, under the day it was discussed. The counts are the statuses today 
 ## 2026-11-11
 
 - `selling:all` wants to restock · [create restock](inventory/restock.md#create) (12 thens: ✅ 12)
-- `selling:all` wants to restock · [call API `RestockRequestService/RestockRequestCreate`](inventory/restock.md#create) (18 thens: ✅ 18)
+- `selling:all` wants to restock · [call API `RestockRequestService/RestockRequestCreate`](inventory/restock.md#create) (19 thens: ✅ 19)
 - `warehouse:all` wants to receive a restock · [mark arrived restock](inventory/restock.md#receive) (4 thens: ✅ 4)
 - `warehouse:all` wants to receive a restock · [call API `RestockRequestService/RestockRequestArrive`](inventory/restock.md#receive) (4 thens: ✅ 4)
-- `warehouse:all` wants to accept a restock · [accept restock](inventory/restock.md#receive) (5 thens: ✅ 4, 🚧 1)
+- `warehouse:all` wants to accept a restock · [accept restock](inventory/restock.md#receive) (6 thens: ✅ 5, 🚧 1)
 - `warehouse:all` wants to accept a restock · [call API `RestockRequestService/RestockRequestAccept`](inventory/restock.md#receive) (35 thens: ✅ 35)
 - `selling:all` wants to edit a restock · [edit restock](inventory/restock.md#create) (4 thens: ✅ 4)
 - `selling:all` wants to edit a restock · [call API `RestockRequestService/RestockRequestUpdate`](inventory/restock.md#create) (59 thens: ✅ 59)
@@ -18,7 +18,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 ## 2026-11-14
 
 - `selling:all` wants to cancel a restock · [cancel restock](inventory/restock.md#cancel-and-lost) (2 thens: ✅ 2)
-- `selling:all` wants to cancel a restock · [call API `RestockRequestService/RestockRequestCancel`](inventory/restock.md#cancel-and-lost) (12 thens: ✅ 12)
+- `selling:all` wants to cancel a restock · [call API `RestockRequestService/RestockRequestCancel`](inventory/restock.md#cancel-and-lost) (13 thens: ✅ 13)
 - `selling:all` wants to report a lost restock · [mark lost restock](inventory/restock.md#cancel-and-lost) (3 thens: ✅ 3)
 - `selling:all` wants to report a lost restock · [call API `RestockRequestService/RestockRequestMarkLost`](inventory/restock.md#cancel-and-lost) (5 thens: ✅ 5)
 - `warehouse:owner` · `warehouse:admin` wants to correct a received count · [correct received count restock](inventory/restock.md#receive) (6 thens: ✅ 6)
@@ -233,7 +233,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 ## 2026-11-24
 
 - `selling:all` wants to move stock to another warehouse · [create transfer](inventory/warehouse_transfer.md#create) (3 thens: ✅ 3)
-- `selling:all` wants to move stock to another warehouse · [call API `WarehouseTransferService/WarehouseTransferCreate`](inventory/warehouse_transfer.md#create) (9 thens: ✅ 9)
+- `selling:all` wants to move stock to another warehouse · [call API `WarehouseTransferService/WarehouseTransferCreate`](inventory/warehouse_transfer.md#create) (10 thens: ✅ 10)
 - `selling:all` wants to record the shipping cost · [edit transfer cost](inventory/warehouse_transfer.md#create) (2 thens: ✅ 2)
 - `selling:all` wants to record the shipping cost · [call API `WarehouseTransferService/WarehouseTransferUpdate`](inventory/warehouse_transfer.md#create) (6 thens: ✅ 6)
 - `selling:all` wants to call a transfer off · [cancel transfer](inventory/warehouse_transfer.md#create) (3 thens: ✅ 3)
@@ -246,7 +246,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `warehouse:all` wants to send a transfer · [call API `WarehouseTransferService/WarehouseTransferShip`](inventory/warehouse_transfer.md#send) (2 thens: ✅ 2)
 - `warehouse:all` wants to receive a transfer · [arrive transfer](inventory/warehouse_transfer.md#receive) (1 then: ✅ 1)
 - `warehouse:all` wants to receive a transfer · [call API `WarehouseTransferService/WarehouseTransferArrive`](inventory/warehouse_transfer.md#receive) (3 thens: ✅ 3)
-- `warehouse:all` wants to count a transfer in · [accept transfer](inventory/warehouse_transfer.md#receive) (3 thens: ✅ 3)
+- `warehouse:all` wants to count a transfer in · [accept transfer](inventory/warehouse_transfer.md#receive) (4 thens: ✅ 4)
 - `warehouse:all` wants to count a transfer in · [call API `WarehouseTransferService/WarehouseTransferAccept`](inventory/warehouse_transfer.md#receive) (10 thens: ✅ 10)
 - `warehouse:owner` · `warehouse:admin` wants to correct a received count · [correct received count transfer](inventory/warehouse_transfer.md#receive) (1 then: ✅ 1)
 - `warehouse:owner` · `warehouse:admin` wants to correct a received count · [call API `WarehouseTransferService/WarehouseTransferReceivedCountCorrect`](inventory/warehouse_transfer.md#receive) (3 thens: ✅ 3)

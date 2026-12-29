@@ -81,10 +81,11 @@ export interface StockScreenTotals {
   value: number;
 }
 
-// THE STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held): one page of every product with a batch in this
-// warehouse — any team's, at 0 or not, archived ones flagged — each with its units on hand here, searched by name or code
-// ON THE SERVER (`q`: "" lists all; the caller sends a term only from its second character), by name. ONE read,
-// InventoryService.WarehouseStockList: inventory knows what has been here and how much is left, product_service names it.
+// THE WAREHOUSE'S PRODUCT LIST (a-warehouses-product-list-is-its-links): one page of every product linked to this
+// warehouse — any team's, at 0 or not (one not received yet too), archived ones flagged — each with its units on hand
+// here, searched by name or code ON THE SERVER (`q`: "" lists all; the caller sends a term only from its second
+// character), by name. ONE read, InventoryService.WarehouseStockList: inventory knows what is linked here and how much is
+// on its shelves, product_service names it.
 //
 // THE SELLING SHAPE rides the same read (the-warehouse-product-pages-take-the-selling-shape, #446): the picture on the
 // product slice, each row's stock value and last count (FIGURES), the summary cards' totals over the whole narrowed list

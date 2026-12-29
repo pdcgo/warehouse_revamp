@@ -32,6 +32,8 @@ func TestPerf_ProductTagsThroughTheWiring(t *testing.T) {
 	raw := san_testdb.DB(t)
 	perfPickerVolume(t, raw)
 	perfStockShelves(t, raw)
+	// The Stock screen's list reads the links (a-warehouses-product-list-is-its-links): every held product linked.
+	perfLinkWhatTheBatchesName(t, raw)
 
 	var common, rare uint64
 

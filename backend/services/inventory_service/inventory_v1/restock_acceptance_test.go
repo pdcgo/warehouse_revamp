@@ -316,6 +316,20 @@ func (w *rsaWorld) rsaListed(t *testing.T, p octProduct) int64 {
 	return n
 }
 
+// rsaOnTheList is whether Warehouse 1's product list lists the product, and its units on hand there
+// (a-warehouses-product-list-is-its-links) — WarehouseStockList as Warehouse 1's staff read it, product_service's half
+// played by the seed's two products.
+func (w *rsaWorld) rsaOnTheList(t *testing.T, p octProduct) (bool, int64) {
+	t.Helper()
+
+	list := inventory_v1.NewService(w.db, nil, nil, nil, nil, fakeFacts{
+		rsaProduct1.id: {TeamID: rsaSelling1, ProductCode: "P1-001", Name: rsaProduct1.name},
+		rsaProduct2.id: {TeamID: rsaSelling1, ProductCode: "P2-001", Name: rsaProduct2.name},
+	}, nil, nil, nil, nil)
+
+	return wslOnTheList(t, list, rsaWarehouse1, p.id)
+}
+
 // rsaLabels is the barcode labels of the restock, as the role prints them.
 func (w *rsaWorld) rsaLabels(t *testing.T, id uint64) int64 {
 	t.Helper()
@@ -415,10 +429,18 @@ func rsaCreated(t *testing.T, w *rsaWorld, shipping float64, lines ...octLine) *
 
 // 2 — selling:all restock Product 1 10 pcs Rp 100.000 into Warehouse 1, Account 1, no shipping cost, call
 // RestockRequestCreate → 1 product recorded at warehouse · ongoing stock of 1 product increases · restock recorded in
-// analytic metric.
+// analytic metric · Product 1 listed on Warehouse 1's product list, 0 on hand (a-warehouses-product-list-is-its-links).
 func TestRestockAcceptance_2_OneProduct(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
+		if listed, _ := w.rsaOnTheList(t, rsaProduct1); listed {
+			t.Fatal("the given: Product 1 already on Warehouse 1's product list before the restock")
+		}
+
 		rsaCreated(t, w, 0, rsaLine(rsaProduct1, 10))
+
+		listed, onHand := w.rsaOnTheList(t, rsaProduct1)
+		rsaWant(t, "Product 1 listed on Warehouse 1's product list", listed, true)
+		rsaWant(t, "Product 1 listed with 0 on hand", onHand, 0)
 	})
 }
 
@@ -999,10 +1021,16 @@ func rsaCancelled(t *testing.T, w *rsaWorld, returned bool) (before int, got *in
 	return before, w.rsaDetail(t, rsaSelling1, r.GetId())
 }
 
-// 65 — selling:all cancel an ongoing restock, money returned, call RestockRequestCancel.
+// 65 — selling:all cancel an ongoing restock, money returned, call RestockRequestCancel → the three of rsaCancelled ·
+// Product 1 stays on Warehouse 1's product list, 0 on hand (nothing unlinks by itself,
+// a-warehouses-product-list-is-its-links).
 func TestRestockAcceptance_65_CancelWithTheMoneyReturned(t *testing.T) {
 	rsaEach(t, imSellingAll, func(t *testing.T, w *rsaWorld) {
 		rsaCancelled(t, w, true)
+
+		listed, onHand := w.rsaOnTheList(t, rsaProduct1)
+		rsaWant(t, "Product 1 stays on Warehouse 1's product list", listed, true)
+		rsaWant(t, "Product 1 stays with 0 on hand", onHand, 0)
 	})
 }
 

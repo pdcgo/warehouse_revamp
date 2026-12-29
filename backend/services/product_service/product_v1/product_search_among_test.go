@@ -142,7 +142,7 @@ func TestSearchAmong_AnEmptySetFindsNothing(t *testing.T) {
 	}
 }
 
-// NO TERM LISTS THE WHOLE SET (the-stock-screen-lists-what-the-warehouse-has-held): the Stock screen before anything is
+// NO TERM LISTS THE WHOLE SET (a-warehouses-product-list-is-its-links): the product list before anything is
 // typed — every product of the given ids, archived ones flagged, in the search's order, paged, the total from the same
 // statement — and still never one outside the set.
 func TestSearchAmong_NoTermListsTheWholeSet(t *testing.T) {

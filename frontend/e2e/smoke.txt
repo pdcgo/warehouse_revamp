@@ -15,7 +15,7 @@ inventory/order_selling_wants_to_create_at_exact_figures.spec.ts › Exact: the 
 inventory/order_selling_wants_to_create_at_exact_figures.spec.ts › Exact: Team Balance posts the exact fee the order froze
 
 ## accept a restock
-inventory/restock_warehouse_wants_to_accept.spec.ts › warehouse:all wants to accept a restock › warehouse:owner accept restock (status: arrived · all received · new product · no COD · 1 supplier)
+inventory/restock_warehouse_wants_to_accept.spec.ts › warehouse:all wants to accept a restock › warehouse:owner accept restock (status: arrived · all received · new product: Product 1 · no COD · Supplier 1)
 
 ## a transfer
 inventory/transfer_wants_to_move_stock.spec.ts › Transfer: two warehouses, stock at A, and an operational account to pay the trip

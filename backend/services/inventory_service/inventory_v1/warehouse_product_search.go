@@ -19,7 +19,8 @@ import (
 //
 // Two halves, each over its own rows (HARD RULE 3):
 //   - which products have been here — the batch ledger, inventory's. A batch is never deleted, so an emptied one still
-//     says the product was held; a product only asked for (a restock's `warehouse_products` arrangement row) never was;
+//     says the product was held; a product only asked for (a restock's `warehouse_products` link) never was — the
+//     warehouse's product list shows it, at 0 (a-warehouses-product-list-is-its-links), but the picker does not;
 //   - which of those match the term — product_service's names and codes, asked through the ProductReader with the held
 //     ids, so the search, the order and the count of matches are product_service's and the paging is exact.
 //
@@ -75,8 +76,10 @@ func (s *Service) WarehouseProductSearch(
 	}), nil
 }
 
-// heldProductIDs is every product with a batch in this warehouse — any team's, emptied batches included. Read off the
-// batch ledger's (warehouse, team, product) index, never the rows themselves.
+// heldProductIDs is every product with a batch in this warehouse — any team's, emptied batches included: the PICKER's set
+// (a-warehouse-picks-only-what-it-has-held). Read off the batch ledger's (warehouse, team, product) index, never the rows
+// themselves. The warehouse's product list reads the wider set of its links instead (linkedProductIDs,
+// a-warehouses-product-list-is-its-links): a product only asked for is listed there, at 0, yet never picked here.
 func heldProductIDs(db *gorm.DB, warehouseID uint64) ([]uint64, error) {
 	var ids []uint64
 

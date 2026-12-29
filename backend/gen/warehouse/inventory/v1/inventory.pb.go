@@ -4464,21 +4464,25 @@ func (x *WarehouseProductSearchResponse) GetPageInfo() *v1.PageInfo {
 	return nil
 }
 
-// WarehouseStockList — the Stock screen lists what the warehouse has held (the-stock-screen-lists-what-the-warehouse-has-held).
+// WarehouseStockList — a warehouse's product list is its links (a-warehouses-product-list-is-its-links).
 //
-// The set is WarehouseProductSearch's: every product with a BATCH in this warehouse — any team's, emptied ones included,
-// archived ones flagged. A warehouse owns no products (the selling teams do), so its own catalogue is not the list; what it
-// holds and has held is. A product emptied to 0 stays on the list, so it can still be found and adjusted.
+// The set is every product LINKED to this warehouse in `warehouse_products` — any team's, at 0 too, archived ones
+// flagged: a restock's create and edit, a transfer's create (for the receiver), a return's accept and the data migration
+// link a product, and nothing unlinks by itself. A warehouse owns no products (the selling teams do), so its own catalogue
+// is not the list; what it handles is — a product only asked for (never received) is listed at 0, and a product emptied
+// to 0 stays on the list, so it can still be found and adjusted. The picker (WarehouseProductSearch) keeps the narrower
+// set of what has had a batch here.
 //
-// Two halves, each over its own rows (HARD RULE 3): inventory reads which products have been here and their units on hand
-// (the placement ledger, summed as StockList sums it); product_service names, searches and orders them among the held
-// ids, in-process — so the page, its order and its total are one statement's, and no product name is mirrored here.
+// Two halves, each over its own rows (HARD RULE 3): inventory reads which products are linked here and their units on
+// hand (the placement ledger, summed as StockList sums it); product_service names, searches and orders them among the
+// linked ids, in-process — so the page, its order and its total are one statement's, and no product name is mirrored
+// here.
 //
 // The warehouse's product list in the selling shape (the-warehouse-product-pages-take-the-selling-shape, backlog #446) asks
 // two more of the same read: FIGURES — each row's stock value and when it was last counted here, the product page's rules —
-// and TOTALS — the summary cards over the whole narrowed list. With nothing narrowing, inventory sums the warehouse
-// directly; with a term, tags or an owner, product_service hands back every matching id (the same narrowing as the page's
-// statement) and inventory sums over those.
+// and TOTALS — the summary cards over the whole narrowed list. With nothing narrowing, inventory sums over the warehouse's
+// linked products directly; with a term, tags or an owner, product_service hands back every matching id (the same
+// narrowing as the page's statement) and inventory sums over those.
 type WarehouseStockListRequest struct {
 	state       protoimpl.MessageState    `protogen:"open.v1"`
 	WarehouseId uint64                    `protobuf:"varint,1,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
@@ -4550,17 +4554,17 @@ func (x *WarehouseStockListRequest) GetPage() *v1.CommonPagination {
 
 type WarehouseStockListFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A name or a product code, or part of one — matched anywhere, case-insensitive. EMPTY lists every product held here;
+	// A name or a product code, or part of one — matched anywhere, case-insensitive. EMPTY lists every product linked here;
 	// otherwise at least 2 characters after the server trims it (else InvalidArgument), as the picker's term.
 	Q string `protobuf:"bytes,1,opt,name=q,proto3" json:"q,omitempty"`
-	// THE TAG FILTER (the-team-code-and-product-tags-prototype-is-accepted: several product tags, ANY of them) — only held
-	// products carrying at least one. Empty = any tag or none. Narrowed by product_service among the held ids in the same
+	// THE TAG FILTER (the-team-code-and-product-tags-prototype-is-accepted: several product tags, ANY of them) — only linked
+	// products carrying at least one. Empty = any tag or none. Narrowed by product_service among the linked ids in the same
 	// one statement as the page and its total (ProductReader.Search), so `total_items` counts the narrowed list.
 	TagIds []uint64 `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	// THE OWNER-TEAM FILTER (the-warehouse-product-pages-take-the-selling-shape: the filter bar's owner-team filter) — only
-	// held products owned by this selling team. 0 = every team's goods. Narrowed by product_service among the held ids in the
-	// same one statement as the page and its total (ProductReader.Search, `products.team_id`), AND with the term and the
-	// tags — so `total_items` and `totals` count the narrowed list.
+	// linked products owned by this selling team. 0 = every team's goods. Narrowed by product_service among the linked ids
+	// in the same one statement as the page and its total (ProductReader.Search, `products.team_id`), AND with the term and
+	// the tags — so `total_items` and `totals` count the narrowed list.
 	OwnerTeamId   uint64 `protobuf:"varint,3,opt,name=owner_team_id,json=ownerTeamId,proto3" json:"owner_team_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4617,13 +4621,13 @@ func (x *WarehouseStockListFilter) GetOwnerTeamId() uint64 {
 	return 0
 }
 
-// WarehouseHeldFigures is a held product's FIGURES slice — the rules of the warehouse's product page
+// WarehouseHeldFigures is a listed product's FIGURES slice — the rules of the warehouse's product page
 // (ProductStockSummary), per row:
 type WarehouseHeldFigures struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProductId uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
 	// Its stock value in THIS warehouse — its batches' `stock_valuation` summed, ProductStockSummary's `ready_value`. Every
-	// batch carries its price, so no unit's cost is unknown; a product at 0 units is 0.
+	// batch carries its price, so no unit's cost is unknown; a product at 0 units — or linked, never received — is 0.
 	StockValue float64 `protobuf:"fixed64,2,opt,name=stock_value,json=stockValue,proto3" json:"stock_value,omitempty"`
 	// When it was last counted in THIS warehouse — the newer of a recount (its `adjustment` rack row) and a FINISHED stock
 	// count that held a row of it (the count's `finalized_at`), ProductStockSummary's `last_counted_unix`. 0 = never counted.

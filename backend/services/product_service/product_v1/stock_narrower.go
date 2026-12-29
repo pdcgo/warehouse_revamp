@@ -33,10 +33,10 @@ type StockNarrower interface {
 	// only) — the set a Stok siap range from 0 drops, asked as the complement because that range keeps products with no
 	// stock row at all.
 	ProductsReadyAbove(ctx context.Context, ceiling int64) ([]ShelvedProduct, error)
-	// HeldAmong returns, of `productIDs`, those the warehouse `warehouseID` has held — a batch there, ever, at 0 too (the
-	// set its Products list shows, a-warehouses-products-is-what-it-holds). ProductTagsByIds asks it: a warehouse reads
-	// the tags of a product it holds (products-have-their-own-tag-list, its 🔄 *who sees*). Not a list filter — the one
-	// read of this seam that answers who may SEE, so a team that is not a warehouse gets nothing back.
+	// HeldAmong returns, of `productIDs`, those the warehouse `warehouseID` has held — a batch there, ever, at 0 too (its
+	// Products list reads the wider set of its links, a-warehouses-product-list-is-its-links). ProductTagsByIds asks it: a
+	// warehouse reads the tags of a product it holds (products-have-their-own-tag-list, its 🔄 *who sees*). Not a list
+	// filter — the one read of this seam that answers who may SEE, so a team that is not a warehouse gets nothing back.
 	HeldAmong(ctx context.Context, warehouseID uint64, productIDs []uint64) ([]uint64, error)
 	// StockSitsAmong returns, of `productIDs`, each product with every warehouse holding units of it on a shelf NOW (a
 	// product with nothing on a shelf anywhere is absent), read on the CALLER'S transaction `tx`. The team code change asks

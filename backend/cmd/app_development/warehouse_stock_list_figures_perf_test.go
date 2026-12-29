@@ -10,6 +10,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -170,6 +172,8 @@ var perfFigToday = []inventoryv1.WarehouseStockListDataType{
 func TestPerf_WarehouseStockListFigures(t *testing.T) {
 	raw := san_testdb.DB(t)
 	tag := perfFigVolume(t, raw)
+	// The list reads the links (a-warehouses-product-list-is-its-links): every held product linked, as inventory 00077 does.
+	perfLinkWhatTheBatchesName(t, raw)
 
 	db, probe := san_perf.Wrap(raw)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(product_v1.NewService(db, nil, nil, nil, nil, nil)), nil, nil, nil, nil)
@@ -226,6 +230,58 @@ func TestPerf_WarehouseStockListFigures(t *testing.T) {
 		measure(c)
 	}
 
+	perfFigTotalsBeforeAfter(t, raw)
+
 	perfFigExplain(t, raw, probe, list, tag)
 	perfFigCandidateIndexes(t, raw, measure)
+}
+
+// perfFigTotalsBeforeAfter times the summary cards' nothing-narrows statement before and after #563
+// (a-warehouses-product-list-is-its-links) on the same seed, in one process: the whole warehouse's shelves and batches,
+// against the same sums held to the warehouse's links. The two sum the same here (every held product is linked).
+func perfFigTotalsBeforeAfter(t *testing.T, raw *gorm.DB) {
+	t.Helper()
+
+	const totals = `SELECT o.stocked, o.units, v.value
+		FROM (SELECT COUNT(*) FILTER (WHERE x.on_hand > 0) AS stocked, COALESCE(SUM(x.on_hand), 0) AS units
+		      FROM (SELECT warehouse_id, product_id, SUM(stock_count) AS on_hand FROM product_placements
+		            WHERE warehouse_id = @w %s GROUP BY warehouse_id, product_id) x) o
+		CROSS JOIN (SELECT COALESCE(SUM(stock_valuation), 0) AS value FROM batches WHERE warehouse_id = @w %s) v`
+
+	const linked = `AND product_id IN (SELECT product_id FROM warehouse_products WHERE warehouse_id = @w)`
+
+	type sums struct {
+		Stocked int64
+		Units   int64
+		Value   float64
+	}
+
+	var answers [2]sums
+
+	for i, c := range []struct{ name, sql string }{
+		{"before · the whole warehouse", fmt.Sprintf(totals, "", "")},
+		{"after  · its links", fmt.Sprintf(totals, linked, linked)},
+	} {
+		walls := make([]time.Duration, 0, 7)
+
+		for run := range 12 {
+			start := time.Now()
+
+			err := raw.Raw(c.sql, sql.Named("w", perfFigWarehouse)).Scan(&answers[i]).Error
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+
+			// Five warm-ups, so pgx's generic plan is in, as the RPC's own measure does.
+			if run >= 5 {
+				walls = append(walls, time.Since(start))
+			}
+		}
+
+		t.Logf("TOTALS %s: median %v — %+v", c.name, san_perf.Median(walls), answers[i])
+	}
+
+	if answers[0] != answers[1] {
+		t.Fatalf("the two totals differ on a seed where every held product is linked: %+v vs %+v", answers[0], answers[1])
+	}
 }

@@ -81,10 +81,10 @@ func WithSupplierGoodsSold(read SupplierSoldRead, fn func()) {
 }
 
 // HeldTotals is heldTotalsOf as the response carries it (its size given) — the warehouse's product list's summary cards:
-// `everyHeld` sums the whole warehouse with no id list, else over `narrowed`. The test that pins the two paths equal
-// when nothing narrows calls both (backlog #446).
-func HeldTotals(db *gorm.DB, warehouseID uint64, narrowed []uint64, everyHeld bool, products int64) (*inventoryv1.WarehouseStockListTotals, error) {
-	totals, err := heldTotalsOf(db, warehouseID, narrowed, everyHeld, products)
+// `everyLinked` sums the warehouse's linked products with no id list, else over `narrowed`. The test that pins the two
+// paths equal when nothing narrows calls both (backlog #446, #563).
+func HeldTotals(db *gorm.DB, warehouseID uint64, narrowed []uint64, everyLinked bool, products int64) (*inventoryv1.WarehouseStockListTotals, error) {
+	totals, err := heldTotalsOf(db, warehouseID, narrowed, everyLinked, products)
 	if err != nil {
 		return nil, err
 	}

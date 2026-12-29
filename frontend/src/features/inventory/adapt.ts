@@ -39,11 +39,11 @@ import type {
 // ── List RPCs: rebuild the ordered rows from (items, ids) ────────────────────────────────────────
 
 /**
- * One row of the Stock screen (the-stock-screen-lists-what-the-warehouse-has-held): a product with a batch in this
+ * One row of the warehouse's product list (a-warehouses-product-list-is-its-links): a product linked to this
  * warehouse — any team's, archived ones flagged, its picture on it — its units on hand here, and the selling shape's
  * two figures (the-warehouse-product-pages-take-the-selling-shape): what those units are worth at their batches' cost,
- * and its newest count here. A product the stock slice does not name reads 0: it is held, and has nothing on a shelf;
- * one the figures slice does not name reads Rp 0 and never counted.
+ * and its newest count here. A product the stock slice does not name reads 0: it has nothing on a shelf here — emptied,
+ * or not received yet; one the figures slice does not name reads Rp 0 and never counted.
  */
 export interface WarehouseStockRow {
   product: WarehouseProductSearchItem;

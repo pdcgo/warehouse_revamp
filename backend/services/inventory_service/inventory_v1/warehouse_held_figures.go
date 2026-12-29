@@ -29,7 +29,7 @@ const stockValueSum = "SUM(stock_valuation)"
 
 // warehouseStockValue is a warehouse's STOCK VALUE, one row per product: its batches' value (stockValueSum). A product
 // whose batches are all emptied reads 0. Every product with a batch here has a row — the held set itself
-// (heldProductIDs' set).
+// (heldProductIDs' set); a product only linked here, never received, has none and reads 0.
 func warehouseStockValue(db *gorm.DB, warehouseID uint64) *gorm.DB {
 	return warehouseBatches(db, warehouseID).
 		Select("product_id, " + stockValueSum + " AS stock_value").
@@ -138,19 +138,26 @@ type heldTotalsScan struct {
 // than per product first), in ONE statement of two one-row aggregates side by side — never a join of two per-product
 // aggregates, which the planner can turn into a nested loop when it misjudges the id list's size.
 //
-// everyHeld: nothing narrows the list, so it IS every product held here — summed over the warehouse directly, no id list
-// carried. Otherwise `narrowed` is every match's id (product_service's, the same narrowing as the page's), bound ONCE as
+// everyLinked: nothing narrows the list, so it IS every product linked here (a-warehouses-product-list-is-its-links) —
+// summed over the warehouse's batches and shelves of its linked products (`IN` the warehouse's `warehouse_products`
+// rows), no id list carried: the cards sum exactly the list's set, a product with stock here but no link counting
+// nowhere. Otherwise `narrowed` is every match's id (product_service's, the same narrowing as the page's), bound ONCE as
 // an array and joined as a set (`IN (SELECT …)` hashes it; `= ANY($1)` under pgx's generic plan compares every row to
 // every id); an empty one sums nothing.
-func heldTotalsOf(db *gorm.DB, warehouseID uint64, narrowed []uint64, everyHeld bool, products int64) (heldTotalsRow, error) {
-	if !everyHeld && len(narrowed) == 0 {
+func heldTotalsOf(db *gorm.DB, warehouseID uint64, narrowed []uint64, everyLinked bool, products int64) (heldTotalsRow, error) {
+	if !everyLinked && len(narrowed) == 0 {
 		return heldTotalsRow{}, nil
 	}
 
 	batches := warehouseBatches(db, warehouseID)
 	onHand := warehouseOnHand(db, warehouseID)
 
-	if !everyHeld {
+	if everyLinked {
+		links := warehouseLinks(db, warehouseID).Select("product_id")
+
+		batches = batches.Where("product_id IN (?)", links)
+		onHand = onHand.Where("product_id IN (?)", links)
+	} else {
 		batches = batches.Where("product_id IN (SELECT product_id FROM narrowed)")
 		onHand = onHand.Where("product_id IN (SELECT product_id FROM narrowed)")
 	}
@@ -162,7 +169,7 @@ func heldTotalsOf(db *gorm.DB, warehouseID uint64, narrowed []uint64, everyHeld 
 		CROSS JOIN (?) v`
 	args := []any{onHand, value}
 
-	if !everyHeld {
+	if !everyLinked {
 		statement = `WITH narrowed AS (SELECT unnest(CAST(? AS bigint[])) AS product_id) ` + statement
 		args = []any{uint64Array(narrowed), onHand, value}
 	}

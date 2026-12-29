@@ -13,6 +13,7 @@ import (
 
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	models "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
 // warehouseStockListMinQ is the shortest term the Stock screen searches, after trimming. Only the screen's search: the
@@ -21,26 +22,29 @@ const warehouseStockListMinQ = 2
 
 var errWarehouseStockListShort = errors.New("type at least 2 characters of a product's name or code, or clear the search")
 
-// WarehouseStockList is the Stock screen (the-stock-screen-lists-what-the-warehouse-has-held): every product with a
-// batch in THIS warehouse — any team's, at 0 today or not, archived ones flagged — each with its owner team and its units
-// on hand here, by name, searched by name or product code on the server, paged.
+// WarehouseStockList is the warehouse's PRODUCT LIST (a-warehouses-product-list-is-its-links): every product LINKED to
+// THIS warehouse in `warehouse_products` — any team's, at 0 today or not (one only asked for, never received, too),
+// archived ones flagged — each with its owner team and its units on hand here, by name, searched by name or product code
+// on the server, paged.
 //
-// The same set the picker searches (WarehouseProductSearch, a-warehouse-picks-only-what-it-has-held), and the same three
-// steps, each over its own rows (HARD RULE 3):
-//   - which products have been here — the batch ledger's distinct products, inventory's. A batch is never deleted, so a
-//     product emptied to 0 stays listed, and can still be found and adjusted;
+// Three steps, each over its own rows (HARD RULE 3):
+//   - which products this warehouse handles — its links (linkedProductIDs), inventory's: a restock's create and edit,
+//     a transfer's create (for the receiver), a return's accept and the data migration link a product; nothing unlinks
+//     by itself, so a product emptied to 0 — or a cancelled restock's, never received — stays listed, and can still be
+//     found and adjusted. The product PICKER (WarehouseProductSearch, a-warehouse-picks-only-what-it-has-held) keeps the
+//     narrower set: what has had a batch here (heldProductIDs);
 //   - which of them are on this page — product_service names, searches (or, with no term, lists) and orders them among
-//     the held ids, in-process, so the page, its order and its total come from one statement there — narrowed by the
+//     the linked ids, in-process, so the page, its order and its total come from one statement there — narrowed by the
 //     Tag filter (`tag_ids`, ANY of) in that same statement, and each row with its product tags
-//     (products-have-their-own-tag-list, its 🔄 *who sees*: every warehouse holding the product sees them);
+//     (products-have-their-own-tag-list, its 🔄 *who sees*);
 //   - how many of each are here — the placement ledger summed per product, StockList's formula (warehouseOnHand), read
-//     for the page's products only. A held product with no shelf row left reads 0.
+//     for the page's products only. A linked product with no shelf row — never received, or emptied — reads 0.
 //
 // The warehouse's product list in the selling shape (the-warehouse-product-pages-take-the-selling-shape, backlog #446)
 // asks more of the same read: each row's picture (PRODUCT, from the row product_service already reads), the owner-team
 // filter (`owner_team_id`, narrowed in product_service's one statement as the tags are), FIGURES — each page row's stock
 // value and last count here, the product page's rules (warehouse_held_figures.go) — and TOTALS, the summary cards over
-// the WHOLE narrowed list: summed over the warehouse directly when nothing narrows, else over every match's id
+// the WHOLE narrowed list: summed over the warehouse's linked products when nothing narrows, else over every match's id
 // product_service hands back (ProductSearch.AllIDs, the page's own narrowing). The default answer stays PRODUCT + STOCK.
 //
 // A warehouse owns no products, so the old screen — the warehouse team's own catalogue — was always empty for a real
@@ -54,7 +58,7 @@ func (s *Service) WarehouseStockList(
 	page := msg.GetPage()
 	q := strings.TrimSpace(msg.GetFilter().GetQ())
 
-	// No term lists everything held here; a term is at least 2 characters — the screen sends none until a second is
+	// No term lists every product linked here; a term is at least 2 characters — the screen sends none until a second is
 	// typed.
 	if q != "" && utf8.RuneCountInString(q) < warehouseStockListMinQ {
 		return nil, stockSearchTooShort(errWarehouseStockListShort)
@@ -66,11 +70,11 @@ func (s *Service) WarehouseStockList(
 	asksFigures := asksStockListType(types, inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_FIGURES)
 	asksTotals := asksStockListType(types, inventoryv1.WarehouseStockListDataType_WAREHOUSE_STOCK_LIST_DATA_TYPE_TOTALS)
 
-	// Nothing narrows the list — no term, no tag, no owner: it IS every product held here, so its totals are the
-	// warehouse's own sums and need no id list from product_service.
+	// Nothing narrows the list — no term, no tag, no owner: it IS every product linked here, so its totals are summed over
+	// the warehouse's links and need no id list from product_service.
 	narrows := q != "" || len(filter.GetTagIds()) > 0 || filter.GetOwnerTeamId() > 0
 
-	held, err := heldProductIDs(db, warehouseID)
+	linked, err := linkedProductIDs(db, warehouseID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -82,8 +86,8 @@ func (s *Service) WarehouseStockList(
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("count the products waiting for the reprint: %w", err))
 	}
 
-	// Nothing has ever been here: an empty list, and no question for product_service.
-	if len(held) == 0 {
+	// Nothing is linked here: an empty list, and no question for product_service.
+	if len(linked) == 0 {
 		items, ids := warehouseStockListItems(warehouseID, stockListPage{}, types)
 
 		out := &inventoryv1.WarehouseStockListResponse{
@@ -100,7 +104,7 @@ func (s *Service) WarehouseStockList(
 	}
 
 	found, err := s.products.Search(ctx, warehouseID, ProductSearch{
-		ProductIDs:  held,
+		ProductIDs:  linked,
 		Q:           q,
 		TagIDs:      filter.GetTagIds(),
 		OwnerTeamID: filter.GetOwnerTeamId(),
@@ -111,7 +115,7 @@ func (s *Service) WarehouseStockList(
 		Limit:  int(page.GetLimit()),
 	})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("list the products held here: %w", err))
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("list the products linked here: %w", err))
 	}
 
 	rows := stockListPage{products: found.Products}
@@ -158,6 +162,26 @@ func (s *Service) WarehouseStockList(
 	}
 
 	return connect.NewResponse(out), nil
+}
+
+// linkedProductIDs is the warehouse's PRODUCT LIST's set — every product linked to it in `warehouse_products`
+// (a-warehouses-product-list-is-its-links), any team's, received or not. Read off the table's (warehouse_id, product_id)
+// rows, never the batches: the picker's narrower set, what has had a batch here, is heldProductIDs.
+func linkedProductIDs(db *gorm.DB, warehouseID uint64) ([]uint64, error) {
+	var ids []uint64
+
+	err := warehouseLinks(db, warehouseID).
+		Pluck("product_id", &ids).
+		Error
+
+	return ids, err
+}
+
+// warehouseLinks is the warehouse's rows of `warehouse_products` — one per product it handles.
+func warehouseLinks(db *gorm.DB, warehouseID uint64) *gorm.DB {
+	return db.
+		Model(&models.WarehouseProduct{}).
+		Where("warehouse_id = ?", warehouseID)
 }
 
 // reprintWaitingFor is how many products wait for this warehouse's reprint of changed codes — asked of product_service

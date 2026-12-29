@@ -21,8 +21,8 @@ import (
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 )
 
-// THE STOCK SCREEN LISTS WHAT THE WAREHOUSE HAS HELD (the-stock-screen-lists-what-the-warehouse-has-held) —
-// Inventories ▸ Stock.
+// A WAREHOUSE'S PRODUCT LIST IS ITS LINKS (a-warehouses-product-list-is-its-links) — Products, as a warehouse reads it:
+// every product linked to it in `warehouse_products`. Every product below came in by a restock, which links it.
 //
 //	Gudang 5   Melati's Kaos Temuan   10 — 6 on Rak A, 4 on Rak B
 //	           Sinar's  Kaos Temuan    3 — the same name, another owner
@@ -405,6 +405,74 @@ func TestWarehouseStockList_NoProductServiceIsUnavailable(t *testing.T) {
 	if !errors.As(err, &connectErr) || connectErr.Code() != connect.CodeUnavailable {
 		t.Fatalf("err = %v, want Unavailable", err)
 	}
+}
+
+// A PRODUCT ONLY ASKED FOR IS LISTED, AT 0 (a-warehouses-product-list-is-its-links, owner A): Sinar raises a restock of
+// Kaos Ungu into Gudang 5 — the link is written, nothing arrives — so Gudang 5 lists it, at 0, and finds it by name;
+// cancelled, it stays listed at 0 (nothing unlinks by itself). The picker keeps its own set — what has had a batch here —
+// so Report Found and a count never offer it (a-warehouse-picks-only-what-it-has-held). Gudang 6 never asked for it.
+func TestWarehouseStockList_ListsALinkedProductNeverReceivedAtZero(t *testing.T) {
+	svc := wslStocked(t)
+
+	created, err := svc.RestockRequestCreate(ctxUser(1), connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
+		TeamId: otSinar, WarehouseId: otWarehouse,
+		Items: []*inventoryv1.RestockRequestItem{{ProductId: wslKaosUngu, ProductCode: "SIN-KU-01", Name: "Kaos Ungu", Count: 5, Total: 50000}},
+	}))
+	if err != nil {
+		t.Fatalf("restock Kaos Ungu into Gudang 5: %v", err)
+	}
+
+	ids, rows, info := wslList(t, svc, otWarehouse, "", 1, 20)
+
+	want := []uint64{wslKaosPolos, wslKaosMelati, wslKaosSinar, wslKaosUngu, wslKemeja}
+	if !slices.Equal(ids, want) || info.GetTotalItems() != 5 {
+		t.Fatalf("Gudang 5 lists %v (total %d), want %v — Kaos Ungu among them, by name", ids, info.GetTotalItems(), want)
+	}
+
+	if level := rows[wslKaosUngu].onHand; level == nil || level.GetOnHand() != 0 || rows[wslKaosUngu].product.GetTeamId() != otSinar {
+		t.Fatalf("Kaos Ungu's row = %v / %v, want Sinar's, at 0", rows[wslKaosUngu].product, level)
+	}
+
+	byName, _, _ := wslList(t, svc, otWarehouse, "ungu", 1, 20)
+	if !slices.Equal(byName, []uint64{wslKaosUngu}) {
+		t.Fatalf("ungu = %v, want Kaos Ungu", byName)
+	}
+
+	// The picker: never held here, never offered.
+	picked, _ := wpsSearch(t, svc, otWarehouse, "ungu", 1, 20)
+	if len(picked) != 0 {
+		t.Fatalf("the picker offers %v, want nothing — Kaos Ungu has never had a batch here", wpsIDs(picked))
+	}
+
+	// Cancelled: still listed, at 0.
+	_, err = svc.RestockRequestCancel(ctxUser(1), connect.NewRequest(&inventoryv1.RestockRequestCancelRequest{
+		TeamId: otSinar, RequestId: created.Msg.GetRequest().GetId(),
+	}))
+	if err != nil {
+		t.Fatalf("cancel the restock: %v", err)
+	}
+
+	listed, onHand := wslOnTheList(t, svc, otWarehouse, wslKaosUngu)
+	if !listed || onHand != 0 {
+		t.Fatalf("after the cancel Kaos Ungu listed %v at %d, want still listed at 0", listed, onHand)
+	}
+
+	if elsewhere, _ := wslOnTheList(t, svc, wslOther, wslKaosUngu); elsewhere {
+		t.Fatal("Gudang 6 lists Kaos Ungu — it never asked for it")
+	}
+}
+
+// wslOnTheList is whether `warehouse`'s product list — nothing typed, as its staff read it — lists `product`, and its
+// units on hand there.
+func wslOnTheList(t *testing.T, svc *inventory_v1.Service, warehouse, product uint64) (bool, int64) {
+	t.Helper()
+
+	ids, rows, _ := wslList(t, svc, warehouse, "", 1, 100)
+	if !slices.Contains(ids, product) {
+		return false, 0
+	}
+
+	return true, rows[product].onHand.GetOnHand()
 }
 
 // WHO reads the Stock screen: Root, the Administrator and the warehouse's Owner, Admin and Staff — scoped to the

@@ -85,11 +85,19 @@ func TestFoundRequestCreate_ACountedRackIsRefusedNamingTheCount(t *testing.T) {
 
 // A PRODUCT ITS TEAM NEVER HAD HERE IS REFUSED AT THE REPORT (a-found-never-stocked-here-is-refused-at-the-report) — by
 // the test last-price-is-the-teams-newest-batch-here uses, so it names the product and says how it comes in. A product
-// stocked here before and at 0 now has a price, and is accepted.
+// stocked here before and at 0 now has a price, and is accepted. A product only LINKED here (a restock raised, nothing
+// arrived — the warehouse's list shows it at 0, a-warehouses-product-list-is-its-links) has no batch, so no price, and is
+// refused all the same.
 func TestFoundRequestCreate_NeverStockedHereIsRefusedEmptiedIsNot(t *testing.T) {
 	f := opnameStocked(t)
 
-	_, err := f.report(opStaff(opAni), opKaosUngu, f.rakC, 1, "")
+	err := f.db.Exec(`INSERT INTO warehouse_products (warehouse_id, product_id, owner_team_id) VALUES (?, ?, ?)`,
+		otWarehouse, opKaosUngu, otSinar).Error
+	if err != nil {
+		t.Fatalf("link Kaos Ungu: %v", err)
+	}
+
+	_, err = f.report(opStaff(opAni), opKaosUngu, f.rakC, 1, "")
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Kaos Ungu (KU-01) was never stocked here") ||
 		!strings.Contains(err.Error(), "bring it in by restock") {
 		t.Fatalf("a never-stocked product: err = %v, want FailedPrecondition naming it", err)

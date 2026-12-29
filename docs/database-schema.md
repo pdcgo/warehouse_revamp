@@ -1533,6 +1533,11 @@ erDiagram
     upsert never overwrites a stored owner: a writer naming ANOTHER team is logged as a warning and the row kept. The
     migration filled existing rows from inventory's own rows naming the product (batches, restock lines, transfer lines,
     stock lines) and refuses while any link has two owners or none. No index: nothing reads the column yet.
+  - **The warehouse's product list reads it** (inventory 00077, backlog #563,
+    [a-warehouses-product-list-is-its-links](business/inventory/context_decision.md#a-warehouses-product-list-is-its-links)):
+    `WarehouseStockList` lists every link of the warehouse, at 0 too, through `warehouse_products_warehouse_idx`. 00077
+    is data only — one link per `(warehouse_id, product_id)` a batch names, its owner the batch's `team_id`,
+    `ON CONFLICT DO NOTHING` — so every product listed before stays listed. Nothing unlinks by itself.
   - It lives in **inventory_service** because this service already owns warehouse×product facts
     (`batches` and `product_placements` are keyed on that pair) and owns the restock flow that writes it — so no
     cross-service write is needed to maintain it (HARD RULE 3).

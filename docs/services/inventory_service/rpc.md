@@ -3720,11 +3720,13 @@ loopback stall the audit names. Still 2 statements.
 
 ## The Stock screen — `WarehouseStockList`
 
+✅ *(2026-12-29, backlog #563)* **The list reads the warehouse's LINKS** — every product in `warehouse_products` for this warehouse, any team's, at 0 too, one only asked for (never received) included — no longer its batches ([a-warehouses-product-list-is-its-links](../../business/inventory/context_decision.md#a-warehouses-product-list-is-its-links)). Where the text below says *held* for the list's set, read *linked*: the summary cards' nothing-narrows path sums over the links too, and the picker (`WarehouseProductSearch`) stays on the batches. Inventory 00077 linked every (warehouse, product) a batch named, so every product listed before stays listed. Details: [the list reads the links](#the-list-reads-the-links--563).
+
 A warehouse's **Products** (`/products`, [a-warehouses-products-is-what-it-holds](../../business/inventory/context_decision.md#a-warehouses-products-is-what-it-holds) —
 a row opens the warehouse product page) and root and the admin team's **Inventory** (`/inventory`, a warehouse picked)
 list **what the warehouse has held** — one list, `features/inventory/WarehouseStockList.tsx`; the old Inventories ▸ Stock
 address (`/inventories/stock`) forwards to them
-([the-stock-screen-lists-what-the-warehouse-has-held](../../business/inventory/context_decision.md#the-stock-screen-lists-what-the-warehouse-has-held)):
+([superseded-the-stock-screen-lists-what-the-warehouse-has-held](../../business/inventory/context_decision.md#superseded-the-stock-screen-lists-what-the-warehouse-has-held)):
 every product with a batch in this warehouse — any team's, archived ones flagged, at 0 or not — each with its owner team
 and its units on hand here, searched by name or product code on the server, paged. A product emptied to 0 stays listed, so
 it can still be found and adjusted. It replaced `ProductList` scoped to the warehouse (the warehouse TEAM's own catalogue —
@@ -3741,7 +3743,7 @@ the rpc is gone, its request and response are empty tombstones in `inventory.pro
 | who | Root, Administrator, warehouse Owner, Admin, Staff; the admin team's monitor and an agent (`NO_SIDE_EFFECTS`) — no selling role. The same policy as `StockList` |
 | scope | `warehouse_id` (`use_scope`) |
 | term | `filter.q` ≤ 100 — EMPTY lists everything held; otherwise at least 2 characters after trimming (else InvalidArgument), anywhere in the name or the product code, case-insensitive |
-| set | `WarehouseProductSearch`'s: products with a row in `batches` for this warehouse, any `stock_count` |
+| set | 🔄 *(#563)* the warehouse's links: `product_id FROM warehouse_products WHERE warehouse_id = ?` (`linkedProductIDs`) — any `stock_count`, a product never received included. Until #563 it was `WarehouseProductSearch`'s set, products with a row in `batches`; the picker keeps that one (`heldProductIDs`) |
 | order | by name, then product code, then id — paged (`CommonPagination`, limit ≤ 200; the screen asks 10/20/50) |
 | slices | `PRODUCT` (`WarehouseProductSearchItem`: id, owner `team_id`, `product_code`, `name`, `archived`, tags, picture) and `STOCK` (`StockLevel`: `on_hand`) by default; `GENERAL`, `FIGURES`, `TOTALS`, `REPRINT_WAITING` on request (below) |
 | on hand | `StockList`'s formula, one helper (`warehouseOnHand`): `SUM(product_placements.stock_count)` over the warehouse's racks, for the page's products only; a held product with no rack row reads 0 |
@@ -3774,6 +3776,31 @@ sequenceDiagram
 
 Measured: 3 statements flat at a page of 20 and 50, ≈ 20 ms at 10 000 products held
 ([performance audit](../../../audits/services/inventory_service/performances/WarehouseStockList.md)).
+
+### the list reads the links · #563
+
+Built 2026-12-29 ([a-warehouses-product-list-is-its-links](../../business/inventory/context_decision.md#a-warehouses-product-list-is-its-links)).
+
+| | before | after |
+| --- | --- | --- |
+| the list's set | `DISTINCT product_id FROM batches WHERE warehouse_id = ?` | `product_id FROM warehouse_products WHERE warehouse_id = ?` (`linkedProductIDs`) |
+| the cards, nothing narrows | the warehouse's shelves and batches, whole | the same sums, `product_id IN (SELECT product_id FROM warehouse_products WHERE warehouse_id = ?)` |
+| the cards, narrowed | over the ids product_service hands back | unchanged — those ids are already among the links |
+| the picker (`WarehouseProductSearch`) | the batches (`heldProductIDs`) | unchanged — [a-warehouse-picks-only-what-it-has-held](../../business/inventory/opname_decision.md#a-warehouse-picks-only-what-it-has-held) |
+| a product only asked for | not listed | listed at 0 units, Rp 0, never counted; its page opens with empty sections |
+| the restock cancelled | — | still listed at 0 — nothing unlinks by itself |
+
+```mermaid
+flowchart LR
+    RC[restock create or edit] --> WP[(warehouse_products)]
+    TC[transfer create, into B] --> WP
+    RA[return accept] --> WP
+    M[inventory 00077, every batch's pair] --> WP
+    WP --> L[WarehouseStockList, the list and its cards]
+    B[(batches)] --> S[WarehouseProductSearch, the picker]
+```
+
+**Inventory 00077** (`00077_warehouse_products_from_batches.sql`) inserts one link per `(warehouse_id, product_id)` a batch names, its owner the oldest such batch's `team_id`, `ON CONFLICT DO NOTHING` — a stored link and its owner stay as they are; its Down keeps the links. Measured at volume (`warehouse_stock_list_perf_test.go`, `warehouse_stock_list_figures_perf_test.go`, every batch's pair linked as 00077 does): the set's read at 10 000 links 9.0 → 4.0 ms (at 5 000: 10.0 → 2.4 ms); the cards' nothing-narrows statement at 20 000 links over 100 000 batches 26 → 43 ms; the screen's whole request, no filter, 8 statements, ≈ 77 ms median (101–141 ms in the #446 audit). The picker's read is untouched.
 
 **Product tags (built 2026-11-27, backlog #147).** Each row carries the product's **tags** (`WarehouseProductSearchItem.tags`
 — products-have-their-own-tag-list, its 🔄 *who sees*: every warehouse holding the product), and

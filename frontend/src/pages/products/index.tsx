@@ -55,16 +55,16 @@ export function ProductsPage({ archived = false }: { archived?: boolean }) {
   return current?.teamType === TeamType.WAREHOUSE ? <WarehouseProductsPage /> : <CatalogueProductsPage archived={archived} />;
 }
 
-// A WAREHOUSE'S PRODUCTS IS WHAT IT HOLDS (a-warehouses-products-is-what-it-holds): every product with a batch in this
-// building — any team's, archived ones labelled, at 0 too — with its owner, its units on hand and its Adjust and Move,
-// searched by name or code on the server (WarehouseStockList, the-stock-screen-lists-what-the-warehouse-has-held). A row
+// A WAREHOUSE'S PRODUCT LIST IS ITS LINKS (a-warehouses-product-list-is-its-links): every product linked to this
+// building — any team's, archived ones labelled, at 0 too, one not received yet too — with its owner, its units on hand
+// and its Adjust and Move, searched by name or code on the server (WarehouseStockList). A row
 // opens the warehouse product page. No picker — it is the warehouse's own building — and none of the seller's columns:
 // Cross markup, Lock, the cost range and the catalogue's figures are the owning team's, not the warehouse's. Since #446
 // it takes the selling list's shape (the-warehouse-product-pages-take-the-selling-shape): the summary cards, the owner
 // filter, the product as one cell with its picture, its stock value and its last count.
 //
 //   Products [Gudang Pusat]                                                   [🖨 Reprint codes (2)]
-//   Every product this warehouse holds or has held — any team's, at 0 too.
+//   Every product this warehouse handles — any team's, at 0 too, ones not received yet included.
 //   [Products 16] [On hand 196 pcs] [Stock value Rp 2.178.000]
 //   [⌕ Search products by product code or name               ] [All owners ⌄] [All tags ⌄] [↺ Reset]
 //   Product · Tags · Owner · On hand · Stock value · Last counted · ⋯

@@ -60,7 +60,7 @@ export const AWarehouseListsWhatItHolds: Story = {
 
     await expect(canvas.getByTestId("warehouse-products-page")).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Products" })).toBeVisible();
-    await expect(canvas.getByText("Every product this warehouse holds or has held — any team's, at 0 too.")).toBeVisible();
+    await expect(canvas.getByText("Every product this warehouse handles — any team's, at 0 too, ones not received yet included.")).toBeVisible();
 
     await expect(held(canvas)).toEqual(GUDANG_PUSAT);
     await expect(canvas.getByTestId("stock-owner-SKU-BERAS-5K")).toHaveTextContent("Toko Melati");

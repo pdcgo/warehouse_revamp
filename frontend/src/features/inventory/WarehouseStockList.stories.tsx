@@ -15,7 +15,7 @@ import { formatRupiah } from "../../lib/money";
 import { userEvent } from "../../lib/userEventStory";
 import { WarehouseStockList, description } from "./WarehouseStockList";
 
-// WHAT A WAREHOUSE HOLDS, on its own (the-stock-screen-lists-what-the-warehouse-has-held) — the list a warehouse's Products
+// A WAREHOUSE'S PRODUCT LIST, on its own (a-warehouses-product-list-is-its-links) — the list a warehouse's Products
 // and root/admin's Inventory both draw (a-warehouses-products-is-what-it-holds). Gudang Pusat (11), served by
 // warehouseStockListStub.ts; the pages' stories pin their headers, this one the list's own rules:
 //

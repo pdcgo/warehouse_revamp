@@ -154,9 +154,10 @@ type InventoryServiceClient interface {
 	// a count's found: the products with a batch in this warehouse, any team's, at 0 today or not, searched by name or
 	// product code. Inventory knows what has been here; product_service names and searches it.
 	WarehouseProductSearch(context.Context, *connect.Request[v1.WarehouseProductSearchRequest]) (*connect.Response[v1.WarehouseProductSearchResponse], error)
-	// The STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held) — Inventories ▸ Stock: every product with a
-	// batch in this warehouse, any team's, at 0 today or not, archived ones flagged, each with its owner team and its units
-	// on hand here; searched by name or product code on the server, paged. The same set the picker searches.
+	// The warehouse's PRODUCT LIST (a-warehouses-product-list-is-its-links) — Produk: every product linked to this warehouse
+	// (`warehouse_products`), any team's, at 0 today or not (one only asked for too), archived ones flagged, each with its
+	// owner team and its units on hand here; searched by name or product code on the server, paged. The picker searches
+	// the narrower set of what has had a batch here (WarehouseProductSearch).
 	WarehouseStockList(context.Context, *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error)
 	// CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151;
 	// products-have-their-own-tag-list, its 🔄 *what clears*; the-team-code-and-product-tags-prototype-is-accepted, row *the
@@ -697,9 +698,10 @@ type InventoryServiceHandler interface {
 	// a count's found: the products with a batch in this warehouse, any team's, at 0 today or not, searched by name or
 	// product code. Inventory knows what has been here; product_service names and searches it.
 	WarehouseProductSearch(context.Context, *connect.Request[v1.WarehouseProductSearchRequest]) (*connect.Response[v1.WarehouseProductSearchResponse], error)
-	// The STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held) — Inventories ▸ Stock: every product with a
-	// batch in this warehouse, any team's, at 0 today or not, archived ones flagged, each with its owner team and its units
-	// on hand here; searched by name or product code on the server, paged. The same set the picker searches.
+	// The warehouse's PRODUCT LIST (a-warehouses-product-list-is-its-links) — Produk: every product linked to this warehouse
+	// (`warehouse_products`), any team's, at 0 today or not (one only asked for too), archived ones flagged, each with its
+	// owner team and its units on hand here; searched by name or product code on the server, paged. The picker searches
+	// the narrower set of what has had a batch here (WarehouseProductSearch).
 	WarehouseStockList(context.Context, *connect.Request[v1.WarehouseStockListRequest]) (*connect.Response[v1.WarehouseStockListResponse], error)
 	// CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151;
 	// products-have-their-own-tag-list, its 🔄 *what clears*; the-team-code-and-product-tags-prototype-is-accepted, row *the

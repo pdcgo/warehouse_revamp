@@ -13,9 +13,9 @@ import { formatRupiah } from "../../lib/money";
 import { userEvent } from "../../lib/userEventStory";
 import { InventoryPage } from "./index";
 
-// ROOT AND THE ADMIN TEAM'S INVENTORY (/inventory): a warehouse picked, and what it holds — every product with a batch in
+// ROOT AND THE ADMIN TEAM'S INVENTORY (/inventory): a warehouse picked, and what it handles — every product linked to
 // that warehouse, any team's, at 0 or not, archived ones labelled, each with its owner team and its units on hand;
-// searched by name or code on the server (the-stock-screen-lists-what-the-warehouse-has-held). warehouseStockListStub.ts
+// searched by name or code on the server (a-warehouses-product-list-is-its-links). warehouseStockListStub.ts
 // plays the server's rules, reading the same batch registers the warehouse picker searches. A warehouse reads the same
 // list as its own Products (pages/products, a-warehouses-products-is-what-it-holds); here a row opens nothing.
 //
@@ -112,7 +112,7 @@ export const Default: Story = {
     await expect(canvas.queryByTestId("stock-row-SKU-TEH-100")).toBeNull();
 
     await expect(canvas.getByRole("heading", { name: "Inventory" })).toBeVisible();
-    await expect(canvas.getByText("Every product this warehouse holds or has held — any team's, at 0 too.")).toBeVisible();
+    await expect(canvas.getByText("Every product this warehouse handles — any team's, at 0 too, ones not received yet included.")).toBeVisible();
   },
 };
 

@@ -3309,9 +3309,9 @@
     "pickWarehousePrompt": "Pick a warehouse to see its stock.",
     "searchPlaceholder": "Search products by product code or name",
     "empty": "Nothing is stocked here yet.",
-    "emptyHint": "A product shows here once a restock or a transfer brings it into this warehouse — and stays, at 0 too.",
+    "emptyHint": "A product shows here once a restock or a transfer is raised for this warehouse, or a return comes back to it — and stays, at 0 too.",
     "noneMatch": "No product here matches the search.",
-    "stockLead": "Every product this warehouse holds or has held — any team's, at 0 too.",
+    "stockLead": "Every product this warehouse handles — any team's, at 0 too, ones not received yet included.",
     "table": {
       "sku": "Product code",
       "product": "Product",

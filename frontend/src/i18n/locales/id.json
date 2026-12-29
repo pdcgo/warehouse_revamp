@@ -3288,9 +3288,9 @@
     "pickWarehousePrompt": "Pilih gudang untuk melihat stoknya.",
     "searchPlaceholder": "Cari produk berdasarkan kode produk atau nama",
     "empty": "Belum ada stok di gudang ini.",
-    "emptyHint": "Produk muncul di sini setelah masuk ke gudang ini lewat restock atau transfer — dan tetap ada, juga saat stoknya 0.",
+    "emptyHint": "Produk muncul di sini begitu restock atau transfer dibuat untuk gudang ini, atau retur kembali ke gudang ini — dan tetap ada, juga saat stoknya 0.",
     "noneMatch": "Tidak ada produk di sini yang cocok dengan pencarian.",
-    "stockLead": "Semua produk yang ada atau pernah ada di gudang ini — milik tim mana pun, termasuk yang stoknya 0.",
+    "stockLead": "Semua produk yang ditangani gudang ini — milik tim mana pun, termasuk yang stoknya 0 atau belum diterima.",
     "table": {
       "sku": "Kode produk",
       "product": "Produk",

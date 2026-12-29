@@ -11,7 +11,9 @@ import (
 )
 
 // HeldAmong returns, of `productIDs`, those the warehouse `warehouseID` has HELD — a batch there, ever, at 0 today too:
-// the set its Products list shows (a-warehouses-products-is-what-it-holds, heldProductIDs narrowed to the ids asked). A
+// the products whose stock it holds (heldProductIDs narrowed to the ids asked; the product picker's set,
+// a-warehouse-picks-only-what-it-has-held). Its Products list reads the wider set of its links
+// (a-warehouses-product-list-is-its-links) — this is not that list. A
 // plain function over inventory's own batches, called in-process by product_service's ProductTagsByIds through the
 // composition root (cmd/app_development/product_stock_narrower.go): a warehouse reads the tags of a product it holds
 // (products-have-their-own-tag-list, its 🔄 *who sees*), and only inventory knows which it holds (HARD RULE 3). A team

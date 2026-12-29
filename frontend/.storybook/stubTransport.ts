@@ -1891,9 +1891,9 @@ export const transport = createRouterTransport(({ service }) => {
     // a selling role is refused as the policy refuses it (warehouseProductSearchStub.ts).
     warehouseProductSearch: (req) => warehouseProductSearch(req),
 
-    // THE STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held) — every product with a batch in this
-    // warehouse, any team's, at 0 too, archived flagged, with its on hand; the same held set as the picker above
-    // (warehouseStockListStub.ts).
+    // THE WAREHOUSE'S PRODUCT LIST (a-warehouses-product-list-is-its-links) — every product of this warehouse, any team's,
+    // at 0 too, archived flagged, with its on hand; drawn from the same held registers as the picker above
+    // (warehouseStockListStub.ts — the server reads the warehouse's links).
     warehouseStockList: (req) => warehouseStockList(req),
 
     // CETAK ULANG KODE (backlog #151) — the products still waiting for this warehouse's new labels, one label per shelf

@@ -16,8 +16,8 @@ import (
 // its 🔄 *who sees*; a-team-code-change-recomposes-its-product-codes, Q1 "A"):
 //
 //   - the team's OWN products — the owner reads them wherever it stands;
-//   - for a WAREHOUSE, the products it has held — every product with a batch there, at 0 too, the very set its Products
-//     list shows (a-warehouses-products-is-what-it-holds). Inventory knows it; it is asked in-process through the
+//   - for a WAREHOUSE, the products it has held — every product with a batch there, at 0 too (its Products list reads the
+//     wider set of its links, a-warehouses-product-list-is-its-links). Inventory knows it; it is asked in-process through the
 //     StockNarrower seam (HeldAmong, over inventory's own batches — HARD RULE 3), only for the ids the team does not own.
 //
 // Any other id — another team's product a Discover page names, an unknown id — is left out, never refused. With no stock

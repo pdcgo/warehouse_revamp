@@ -1,10 +1,11 @@
 //go:build perfaudit
 
-// Performance audit for WarehouseStockList (the audit-rpc-performance skill) — the Stock screen
-// (the-stock-screen-lists-what-the-warehouse-has-held), measured through the REAL wiring: inventory's held-ids read,
-// product_service's SearchAmong through the composition root's reader, then the placement ledger's on-hand for the page,
-// on one probed database. The catalogue and the batch ledger are WarehouseProductSearch's seed (perfPickerVolume); the
-// placement ledger is added here.
+// Performance audit for WarehouseStockList (the audit-rpc-performance skill) — the warehouse's product list
+// (a-warehouses-product-list-is-its-links), measured through the REAL wiring: inventory's linked-ids read, product_service's
+// SearchAmong through the composition root's reader, then the placement ledger's on-hand for the page, on one probed
+// database. The catalogue and the batch ledger are WarehouseProductSearch's seed (perfPickerVolume); every (warehouse,
+// product) a batch names is linked as inventory 00077 links it (perfLinkWhatTheBatchesName — 10 000 links at W2, 5 000 at
+// W1, 20 000 over the other 18); the placement ledger is added here.
 //
 //	go test -tags perfaudit -p 1 -run TestPerf_WarehouseStockList -v ./backend/cmd/app_development/
 package main
@@ -66,10 +67,34 @@ func perfStockShelves(t *testing.T, db *gorm.DB) {
 	}
 }
 
+// perfLinkWhatTheBatchesName links every (warehouse, product) a batch names, its owner the batch's team — inventory
+// 00077's own fill, run on a seed written after the migrations: the product list reads the links
+// (a-warehouses-product-list-is-its-links), so a seed of bare batches would list nothing.
+func perfLinkWhatTheBatchesName(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	quiet := db.Session(&gorm.Session{Logger: logger.Discard})
+
+	err := quiet.Exec(`INSERT INTO warehouse_products (warehouse_id, product_id, owner_team_id)
+		SELECT DISTINCT ON (b.warehouse_id, b.product_id) b.warehouse_id, b.product_id, b.team_id
+		FROM batches b
+		ORDER BY b.warehouse_id, b.product_id, b.id
+		ON CONFLICT (warehouse_id, product_id) DO NOTHING`).Error
+	if err != nil {
+		t.Fatalf("link the seed's batches: %v", err)
+	}
+
+	err = quiet.Exec("ANALYZE warehouse_products").Error
+	if err != nil {
+		t.Fatalf("analyze warehouse_products: %v", err)
+	}
+}
+
 func TestPerf_WarehouseStockList(t *testing.T) {
 	raw := san_testdb.DB(t)
 	perfPickerVolume(t, raw)
 	perfStockShelves(t, raw)
+	perfLinkWhatTheBatchesName(t, raw)
 
 	db, probe := san_perf.Wrap(raw)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(product_v1.NewService(db, nil, nil, nil, nil, nil)), nil, nil, nil, nil)
@@ -137,14 +162,38 @@ func TestPerf_WarehouseStockList(t *testing.T) {
 		san_perf.Explain(t, raw, q.SQL)
 	}
 
-	// THE CONTROL: the held-id list bound to a query that does nothing with it — the cost of carrying it to Postgres on
+	// THE CONTROL: the linked-id list bound to a query that does nothing with it — the cost of carrying it to Postgres on
 	// this host's loopback, not of listing it (WarehouseProductSearch.md, the-id-list-stalls-on-this-loopback).
 	for _, warehouse := range []uint64{perfPickWarehouse, perfPickBigWarehouse} {
 		var ids []uint64
 
-		err := raw.Raw(`SELECT DISTINCT product_id FROM batches WHERE warehouse_id = ?`, warehouse).Scan(&ids).Error
+		err := raw.Raw(`SELECT product_id FROM warehouse_products WHERE warehouse_id = ?`, warehouse).Scan(&ids).Error
 		if err != nil {
-			t.Fatalf("held ids: %v", err)
+			t.Fatalf("linked ids: %v", err)
+		}
+
+		// THE SET'S OWN READ, before and after #563 (a-warehouses-product-list-is-its-links): the batch ledger's distinct
+		// products, as the list read them, against the warehouse's links, as it reads them now — the same ids on this seed.
+		for _, set := range []struct{ name, sql string }{
+			{"before · DISTINCT product_id FROM batches", `SELECT DISTINCT product_id FROM batches WHERE warehouse_id = ?`},
+			{"after  · product_id FROM warehouse_products", `SELECT product_id FROM warehouse_products WHERE warehouse_id = ?`},
+		} {
+			setWalls := make([]time.Duration, 0, 5)
+
+			var got []uint64
+
+			for range 5 {
+				start := time.Now()
+
+				err = raw.Raw(set.sql, warehouse).Scan(&got).Error
+				if err != nil {
+					t.Fatalf("%s: %v", set.name, err)
+				}
+
+				setWalls = append(setWalls, time.Since(start))
+			}
+
+			t.Logf("set read at %d (%d ids): %s — median %v", warehouse, len(got), set.name, san_perf.Median(setWalls))
 		}
 
 		payload := fmt.Sprint(ids)

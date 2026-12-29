@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"gorm.io/gorm"
 
+	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	eventsv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/events/v1"
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1/financial_accountv1connect"
@@ -636,6 +637,37 @@ func (w *ioiWorld) onRack(t *testing.T, rack, product uint64) int64 {
 	return n
 }
 
+// onTheList is whether Warehouse 1's product list lists `product`, and its units on hand there
+// (a-warehouses-product-list-is-its-links) — inventory's WarehouseStockList through the real product reader, nothing
+// typed, as Warehouse 1's staff read it.
+func (w *ioiWorld) onTheList(t *testing.T, product uint64) (bool, int64) {
+	t.Helper()
+
+	staff := ioiCaller{team: ioiWarehouse1, person: ioiPerson(ioiWarehouse1, role_basev1.Role_ROLE_WAREHOUSE_STAFF), role: role_basev1.Role_ROLE_WAREHOUSE_STAFF}
+
+	res, err := w.inventory.WarehouseStockList(ioiInProcess(staff), connect.NewRequest(&inventoryv1.WarehouseStockListRequest{
+		WarehouseId: ioiWarehouse1,
+		Page:        &commonv1.CommonPagination{Page: 1, Limit: 100},
+	}))
+	if err != nil {
+		t.Fatalf("Warehouse 1's product list: %v", err)
+	}
+
+	if !slices.Contains(res.Msg.GetIds(), product) {
+		return false, 0
+	}
+
+	for _, item := range res.Msg.GetItems() {
+		if level, ok := item.GetStock().GetMapData()[product]; ok {
+			return true, level.GetOnHand()
+		}
+	}
+
+	t.Fatalf("Warehouse 1's product list lists %d with no stock slice", product)
+
+	return true, 0
+}
+
 // history is the product's history rows a transaction wrote — the batch log StockHistory reads — as (change count) per
 // row.
 func (w *ioiWorld) history(t *testing.T, product, transaction uint64) []int64 {
@@ -861,11 +893,14 @@ func ioiBack(product uint64, sound, broken, missing int64, rack uint64) *invento
 }
 
 // 110 · warehouse:all puts back a return of 2 units of Product 1, all returned, onto Rack 1 → ready stock of 1 product
-// increases at return warehouse · stock on 1 rack increases · recorded in product history.
+// increases at return warehouse · stock on 1 rack increases · recorded in product history · (return.md 10, its copy)
+// Product 1 listed on Warehouse 1's product list, its on hand up by 2 (a-warehouses-product-list-is-its-links).
 func TestInventoryOrderAcceptance_110_TheReturnIsBackOnTheShelf(t *testing.T) {
 	ioiEach(t, ioiWarehouse1, ioiWarehouseAll, func(t *testing.T, w *ioiWorld, who ioiCaller) {
 		w.restock(t, ioiSelling1, ioiLine{product: w.product1, count: 5, unit: 10_000, rack: w.rack1})
 		_, take := w.returned(t, w.product1, 2)
+
+		_, before := w.onTheList(t, w.product1)
 
 		res, err := w.putBack(t, who, take, ioiBack(w.product1, 2, 0, 0, w.rack1))
 		if err != nil {
@@ -882,6 +917,10 @@ func TestInventoryOrderAcceptance_110_TheReturnIsBackOnTheShelf(t *testing.T) {
 
 		if rows := w.history(t, w.product1, res.GetTransactionId()); ioiSum(rows) != 2 {
 			t.Fatalf("the return's history rows %v, want the 2 units in", rows)
+		}
+
+		if listed, after := w.onTheList(t, w.product1); !listed || after != before+2 {
+			t.Fatalf("Warehouse 1's product list: Product 1 listed %v with %d on hand, want listed, %d + 2", listed, after, before)
 		}
 	})
 }
@@ -915,12 +954,17 @@ func TestInventoryOrderAcceptance_112_OnlyTheGoodUnitsComeBack(t *testing.T) {
 }
 
 // 116 · warehouse:all puts back a return of Product 2 of Selling 2 (cross, mapped to Product 1) → ready stock of mapped
-// own product increases.
+// own product increases · (return.md 16, its copy) mapped own product listed on Warehouse 1's product list — the accept
+// links the product the units come back as (a-warehouses-product-list-is-its-links).
 func TestInventoryOrderAcceptance_116_ABorrowedLineComesBackAsTheMappedProduct(t *testing.T) {
 	ioiEach(t, ioiWarehouse1, ioiWarehouseAll, func(t *testing.T, w *ioiWorld, who ioiCaller) {
 		w.restock(t, ioiSelling2, ioiLine{product: w.product2, count: 5, unit: 10_000, rack: w.rack1})
 		w.returnMap(t)
 		_, take := w.returned(t, w.product2, 1)
+
+		if listed, _ := w.onTheList(t, w.product1); listed {
+			t.Fatal("the given: Product 1 already on Warehouse 1's product list before the return")
+		}
 
 		line := ioiBack(w.product2, 1, 0, 0, w.rack1)
 		line.ReturnProductId, line.MarkupRate = w.product1, 0.2
@@ -932,6 +976,10 @@ func TestInventoryOrderAcceptance_116_ABorrowedLineComesBackAsTheMappedProduct(t
 
 		if got := w.ready(t, ioiSelling1, w.product1); got != 1 {
 			t.Fatalf("Selling 1's ready stock of Product 1 = %d, want the 1 unit back as its own product", got)
+		}
+
+		if listed, onHand := w.onTheList(t, w.product1); !listed || onHand != 1 {
+			t.Fatalf("Warehouse 1's product list: Product 1 listed %v with %d on hand, want listed with the 1 unit", listed, onHand)
 		}
 	})
 }

@@ -545,9 +545,9 @@ export const ProductSystemTagRemoveResponseSchema: GenMessage<ProductSystemTagRe
  * THE TAGS OF KNOWN PRODUCTS, for a page that names a product by id and has no owner's read to carry them — the
  * warehouse's product page (`/inventories/products/:id`, read-only chips under the code). Each side reads only its own
  * (its 🔄 *who sees*): the scoped team's OWN products, and — for a warehouse — the products it has held, every product
- * with a batch there, at 0 too, the set its Products list shows (a-warehouses-products-is-what-it-holds; inventory knows
- * it, asked in-process). Any other id — another team's product on Discover, an unknown id — is ABSENT, never refused, so
- * one id the caller may not see never blanks the rest. A READ.
+ * with a batch there, at 0 too (its Products list reads the wider set of its links, a-warehouses-product-list-is-its-links;
+ * inventory knows both, asked in-process). Any other id — another team's product on Discover, an unknown id — is ABSENT,
+ * never refused, so one id the caller may not see never blanks the rest. A READ.
  *
  * @generated from message warehouse.product.v1.ProductTagsByIdsRequest
  */

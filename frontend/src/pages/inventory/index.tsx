@@ -10,12 +10,12 @@ import { idCodec, useUrlState } from "../../lib/urlState";
 // team when it IS a warehouse. Never a real id (idCodec reads digits only) and never written to the URL.
 const NOT_PICKED = -1n;
 
-// InventoryPage is root and the admin team's INVENTORY (/inventory, #55): pick a warehouse, see what it holds, and adjust
-// or move it. The list is WarehouseStockList — every product with a batch in that warehouse, any team's, at 0 too, each
-// with its owner and its units on hand (the-stock-screen-lists-what-the-warehouse-has-held).
+// InventoryPage is root and the admin team's INVENTORY (/inventory, #55): pick a warehouse, see what it handles, and
+// adjust or move it. The list is WarehouseStockList — every product linked to that warehouse, any team's, at 0 too
+// (never received included), each with its owner and its units on hand (a-warehouses-product-list-is-its-links).
 //
 //   Inventory                                                                 [Gudang Pusat ⌄]
-//   Every product this warehouse holds or has held — any team's, at 0 too.
+//   Every product this warehouse handles — any team's, at 0 too, ones not received yet included.
 //   [Products 16] [On hand 196 pcs] [Stock value Rp 2.178.000]
 //   [⌕ Search products by product code or name               ] [All owners ⌄] [All tags ⌄] [↺ Reset]
 //   Product · Tags · Owner · On hand · Stock value · Last counted · ⋯
