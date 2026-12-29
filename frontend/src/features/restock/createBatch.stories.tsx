@@ -88,6 +88,51 @@ export const OpenLoss: Story = {
   },
 };
 
+// ONE UNIT IS NOT "1 UNITS" (#566) — both sentences are counted (`_one` / `_other` in en.json): at 1 the English says
+// *unit … is … its batch* and *unit becomes*, at 2 *units … are … their batch* and *units become*. Indonesian has one
+// form. The words are written out here, not read back through i18n.t, so a wrong form in a locale file turns these red.
+const said = (en: string, id: string) => (i18n.language.startsWith("id") ? id : en);
+
+/** ONE UNIT — 1 lost and still open, 2 typed: 1 goes back to its batch, the other 1 becomes the new one. */
+export const OpenLossOneUnit: Story = {
+  name: "Open-loss notice, one unit",
+  render: () => (
+    <Stack gap="3" maxW="lg">
+      <OpenLossNotice loss={{ units: 1, warehouseName: "Gudang Pusat" }} count={2} testId="loss-one" />
+    </Stack>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByTestId("loss-one-text").textContent).toBe(
+      said(
+        "1 unit lost at Gudang Pusat is still open — claimed back to its batch first. The other 1 unit becomes a new batch.",
+        "1 unit hilang di Gudang Pusat masih terbuka — diklaim dulu ke batch asalnya. 1 unit sisanya jadi batch baru.",
+      ),
+    );
+  },
+};
+
+/** TWO UNITS — 2 lost and still open, 4 typed: 2 go back to their batch, the other 2 become the new one. */
+export const OpenLossTwoUnits: Story = {
+  name: "Open-loss notice, two units",
+  render: () => (
+    <Stack gap="3" maxW="lg">
+      <OpenLossNotice loss={{ units: 2, warehouseName: "Gudang Pusat" }} count={4} testId="loss-two" />
+    </Stack>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByTestId("loss-two-text").textContent).toBe(
+      said(
+        "2 units lost at Gudang Pusat are still open — claimed back to their batch first. The other 2 units become a new batch.",
+        "2 unit hilang di Gudang Pusat masih terbuka — diklaim dulu ke batch asalnya. 2 unit sisanya jadi batch baru.",
+      ),
+    );
+  },
+};
+
 // THE REFUSAL NAMES BOTH WAYS IN (point 6, A — the words accepted with the prototype, pictures 13 and 14): *Ditemukan*'s
 // `foundNeverStockedHere` and the count's `neverStockedHere`, each said through the app's own refusal path — a typed
 // InventoryServiceError carrying the case, read by rpcError (api/serviceError/inventory.ts) as a screen's alert says it.

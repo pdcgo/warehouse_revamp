@@ -46,7 +46,8 @@ export interface OpenLoss {
  *
  *   ⚠ 3 unit hilang di Gudang Pusat masih terbuka — diklaim dulu ke batch asalnya. 21 unit sisanya jadi batch baru.
  *
- * The second sentence follows the count typed: what is left for the new batch, or that this line makes none.
+ * The second sentence follows the count typed: what is left for the new batch, or that this line makes none. Both counted
+ * sentences have English `_one` / `_other` forms — 1 *unit … is*, 2 *units … are* (#566).
  */
 export function OpenLossNotice({ loss, count, testId }: { loss: OpenLoss; count: number; testId: string }) {
   const { t } = useTranslation();
