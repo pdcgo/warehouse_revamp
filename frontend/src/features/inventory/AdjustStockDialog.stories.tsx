@@ -161,7 +161,8 @@ export const FoundWaitsForApproval: Story = {
 };
 
 // A PRODUCT ITS TEAM NEVER HAD HERE IS REFUSED AT THE REPORT (a-found-never-stocked-here-is-refused-at-the-report): the
-// typed refusal (found_never_stocked_here) names it and says how it comes in, and nothing is sent.
+// typed refusal (found_never_stocked_here) names it and says how it comes in — its team's restock, or its Owner creating a
+// batch (the-selling-owner-creates-a-batch, point 6) — and nothing is sent.
 export const NeverStockedHereIsRefused: Story = {
   args: { product: KOPI },
   play: async () => {
@@ -169,7 +170,9 @@ export const NeverStockedHereIsRefused: Story = {
     await userEvent.click(screen.getByTestId("submit-adjust"));
 
     const error = await screen.findByTestId("adjust-error");
-    await expect(error).toHaveTextContent("Kopi Arabika 250g was never stocked here for its team — bring it in by restock.");
+    await expect(error).toHaveTextContent(
+      "Kopi Arabika 250g was never stocked here for its team — bring it in by restock, or its team's Owner creates a batch.",
+    );
     await expect(error).not.toHaveTextContent("team #");
     await expect(screen.queryByTestId("adjust-closed")).toBeNull();
   },

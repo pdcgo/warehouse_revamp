@@ -105,6 +105,7 @@ import { inboundPrintable } from "../../features/restockResolution/resolutions";
 import type { InboundParcel } from "../../features/restockResolution/resolutions";
 
 import { RestockPhoneBlock } from "./components/RestockPhoneBlock";
+import { CreatedBatchParcel, isCreatedBatch } from "../../features/restock/createBatch";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -174,6 +175,11 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 // page. The order list's card above the table (the-warehouse-restock-prints-from-the-bulk-card) says how until one is
 // ticked, then offers *Cetak Label*, which opens Cetak Label with all of them. The ticks are held as ids, so they
 // outlast a page, a tab or a filter — a morning's deliveries are gathered from Tiba and Diterima alike.
+//
+// A BATCH THE SELLING OWNER CREATED IS A ROW HERE (the-selling-owner-creates-a-batch, point 5 part 3, A) — at *Tiba* from
+// its creation, *Terima* its one step; where the parcel would be, the teal *Buat Batch* badge over *tanpa pengiriman*
+// (no courier, no resi, no Order ID). The server says which rows are: `RestockRequest.kind` (isCreatedBatch); its
+// filters, tabs, labels and counts take it as a restock row.
 export function RestockWarehousePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -488,8 +494,10 @@ export function RestockWarehousePage() {
   }
 
   // The courier and the tracking number — how the box is found at the door (a-restock-carries-its-tracking-number). The
-  // number is copyable: it is typed into the courier's tracking page.
+  // number is copyable: it is typed into the courier's tracking page. A created batch has no parcel: its badge instead.
   function shipment(request: RestockRequest) {
+    if (isCreatedBatch(request)) return <CreatedBatchParcel testId={`restock-created-batch-${request.id}`} />;
+
     const receipt = request.receipt.trim();
 
     return (

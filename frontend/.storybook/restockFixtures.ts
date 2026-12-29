@@ -5,6 +5,7 @@
 // Every id is APPENDED, never reordered — stories reach for these by id through `restockFixture(id)`.
 
 import {
+  RestockKind,
   RestockLogChangeField,
   RestockNoteSide,
   RestockProblemType,
@@ -29,6 +30,11 @@ export interface LineFixture {
   supplierId: bigint;
   supplierChannelId: bigint;
   note: string;
+  /**
+   * A CREATED BATCH's line: its unit price as typed (`price_unit`, stored as typed; `total` = price × count). Absent on a
+   * restock's line, whose wire unit price is total ÷ count.
+   */
+  priceUnit?: number;
   // Filled by the accept.
   receivedCount: bigint;
   /** `photoFile` — the broken units' photo the warehouse kept at Terima (a document id; absent or "" = none). */
@@ -91,6 +97,11 @@ export interface RestockFixture {
   lostAtUnix: bigint;
   cancelledAtUnix: bigint;
   logs: LogFixture[];
+  /**
+   * WHAT IT IS (`RestockRequest.kind`, the-selling-owner-creates-a-batch) — absent = a restock, so every fixture row reads
+   * as one; CREATE_BATCH = a created batch (restockAsCreatedBatchForStory, or the stub's own create).
+   */
+  kind?: RestockKind;
 }
 
 function line(

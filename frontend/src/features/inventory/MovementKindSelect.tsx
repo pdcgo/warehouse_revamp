@@ -26,6 +26,9 @@ import { kindLabel, kindPalette } from "./movementKind";
 // added to the ledger is offered here by adding it once.
 export const LEDGER_KINDS: MovementKind[] = [
   MovementKind.RECEIVE,
+  // A created batch's receipt, right after a restock's — the server's CREATE_BATCH filter finds those rows alone (RECEIVE
+  // reaches them too: ledger_history.go `receiveTypes`).
+  MovementKind.CREATE_BATCH,
   MovementKind.TRANSFER_IN,
   MovementKind.RETURN,
   // #143's split kinds, each where its units went: an order's take put back and a found unit in, a broken unit out.

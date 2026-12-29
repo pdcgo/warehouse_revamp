@@ -1,7 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { restockClient } from "../../api/clients";
-import { key, listQuery, referenceQuery } from "../../api/queryClient";
+import { key, listQuery, listQueryWhile, referenceQuery } from "../../api/queryClient";
 import { useInvalidateStock } from "../inventory/queries";
 import { fetchActors, useActors, WHO_FILTER_SIZE } from "../users/queries";
 import type { RestockActorRole, RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -307,6 +307,51 @@ export function useRestockReceiptHeldByOtherTeam(args: {
   if (query.isError) return { state: "failed" };
 
   return { state: query.data ? "held" : "free" };
+}
+
+/** The proto's cap on CreatedBatchOpenLosses' `product_ids` — a form past it asks about its first 500. */
+const OPEN_LOSS_PRODUCTS = 500;
+/** No open loss — one empty map, so a form with none is handed the same one on every render. */
+const NO_OPEN_LOSSES: Map<string, number> = new Map();
+
+/**
+ * THE TEAM'S OPEN LOSSES UNDER *BUAT BATCH* (the-selling-owner-creates-a-batch, point 7: *a created batch claims an open
+ * loss first*) — for the warehouse picked and the products on the form, the units its team lost there that no found has
+ * claimed back, by product id (a product with none is absent). The form says it under the line before it is sent; the
+ * server claims them at Terima whatever this read said, so it is DECORATION: an error leaves the notice out.
+ *
+ * ONE read per (warehouse, product set) — the ids sorted, so ticking the same products in another order asks nothing new.
+ * Inside `["restock"]`, so a restock write (a create, an edit, a Terima elsewhere) asks again. The previous answer stays
+ * while the product set changes (`listQueryWhile`), so a notice already under its line does not flicker out and back as
+ * another product is ticked; switched off (no warehouse, no product, not a created batch) the answer goes with it.
+ * The selling Owner and up only (the RPC's policy) — the form is theirs alone.
+ */
+export function useCreatedBatchOpenLosses(args: {
+  teamId: bigint | undefined;
+  warehouseId: bigint;
+  productIds: readonly bigint[];
+  enabled: boolean;
+}): Map<string, number> {
+  const { teamId, warehouseId, enabled } = args;
+  const productIds = [...new Set(args.productIds.filter((id) => id > 0n))]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, OPEN_LOSS_PRODUCTS);
+  const on = enabled && teamId !== undefined && warehouseId > 0n && productIds.length > 0;
+
+  const query = useQuery({
+    queryKey: key.restock(teamId, {
+      createdBatchOpenLosses: { warehouseId: warehouseId.toString(), productIds: productIds.map(String) },
+    }),
+    enabled: on,
+    ...listQueryWhile(on),
+    queryFn: async () => {
+      const res = await restockClient.createdBatchOpenLosses({ teamId: teamId!, warehouseId, productIds });
+
+      return new Map(res.losses.map((l) => [l.productId.toString(), Number(l.units)] as const));
+    },
+  });
+
+  return (on && query.data) || NO_OPEN_LOSSES;
 }
 
 // WHO A RESTOCK LIST'S "WHO" FILTER OFFERS (a-who-filter-lists-the-people-on-its-rows): everyone who raised — or

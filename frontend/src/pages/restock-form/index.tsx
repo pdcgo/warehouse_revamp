@@ -29,9 +29,10 @@ import { rpcError } from "../../api/clients";
 import { usePresetProduct } from "../../features/products/presetProduct";
 import { useProductsByIds } from "../../features/products/queries";
 import { cameFrom } from "../../lib/cameFrom";
-import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import { type RestockRequest, RestockKind } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
+import { useTeams } from "../../features/teams/queries";
 import { actsForEveryTeam, teamPickIn, withTeamPick } from "../../features/team/rootTeamReach";
 import {
   type OtherTeamCheck,
@@ -39,6 +40,7 @@ import {
   type RefRefusals,
   type RestockRef,
   refusalsOf,
+  useCreatedBatchOpenLosses,
   useRestockReceiptHeldByOtherTeam,
   useRestockRefInUse,
   useRestockRequest,
@@ -48,6 +50,7 @@ import {
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
 import { restockLabel } from "../../features/restock/restockLabel";
 import { toRupiah } from "../../features/restock/counting";
+import { OpenLossNotice, isCreatedBatch } from "../../features/restock/createBatch";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { OwnProductPicker } from "../../components/products/OwnProductPicker";
 import type { PickedProduct } from "../../components/products/ProductSelect";
@@ -67,6 +70,7 @@ import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import {
   type FormMode,
   type LineDraft,
+  type Priced,
   lineFromItem,
   lineFromPicked,
   missingParts,
@@ -101,14 +105,15 @@ function receiptFrom(file: string): ReceiptValue {
   return { documentId: file, filename, mimeType: filename.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg" };
 }
 
-// A field closed while the box is at the door, and why — said next to it, once per card.
-function LockedNote({ testId }: { testId: string }) {
+// A field closed while the box is at the door, and why — said next to it, once per card. A created batch says its own
+// words (`label`): it never had a box.
+function LockedNote({ testId, label }: { testId: string; label?: string }) {
   const { t } = useTranslation();
 
   return (
     <HStack gap="1" color="fg.muted" data-testid={testId}>
       <Icon as={Lock} boxSize="3.5" />
-      <Text fontSize="xs">{t("restock.form.lockedArrived")}</Text>
+      <Text fontSize="xs">{label ?? t("restock.form.lockedArrived")}</Text>
     </HStack>
   );
 }
@@ -234,7 +239,24 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
 // takes its team as a prop (the product picker, the supplier boxes, the account box and its help, the receipt upload,
 // the reference check, the line suppliers), so the pick is one variable; a nested provider would add two reads per
 // open (the memberships and the team by id) and a guard of its own for a pick that is no selling team.
-export function RestockFormPage() {
+//
+// BUAT BATCH IS THIS FORM, TRIMMED (the-selling-owner-creates-a-batch, point 5 part 2, A) — `createBatch` given, it is a
+// created batch's form: the same supplier part, the same product lines (each typed as ONE unit's price — *Harga satuan*,
+// never a total), the same warehouse, note and summary — the summary of goods only — and *Buat Batch*; NO *Pembayaran dan
+// Paket*, since a created batch names no paying account and has no parcel (point 1). An open loss of a line's product in
+// the picked warehouse is said under that line (point 7). One page module for both, so a created batch's edit (its lines
+// stay editable until Terima, ⚠ the decision's reading) opens the same trimmed form.
+//
+//   ← Buat Batch
+//     Stok yang sudah ada di gudang — tanpa pembayaran. Gudang menerimanya di Terima, lalu jadi batch.
+//   ┌ Supplier ┄ Produk — Jumlah · Harga satuan · Dibeli dari · ⚠ open loss ┐   ┌ Produk · Total ┐
+//   └ Gudang ───────────────────────────────────────────────────────────────┘   ├ Catatan        ┤
+//                                                                               └ [+ Buat Batch] ┘
+//
+// LIVE (#561): *Buat Batch* sends RestockRequestCreate with `kind` CREATE_BATCH (no account, no parcel, each line's
+// `price_unit`), and the open-loss notice reads CreatedBatchOpenLosses. The edit route needs no prop: a restock whose
+// `kind` is CREATE_BATCH opens in the same trimmed form.
+export function RestockFormPage({ createBatch = false }: { createBatch?: boolean } = {}) {
   const { t } = useTranslation();
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -242,7 +264,7 @@ export function RestockFormPage() {
   const { requestId } = useParams<{ requestId: string }>();
 
   if (requestId !== undefined || !actsForEveryTeam(current?.teamType, current?.role)) {
-    return <RestockForm teamId={current?.teamId} />;
+    return <RestockForm teamId={current?.teamId} createBatch={createBatch} />;
   }
 
   const picked = teamPickIn(location.search);
@@ -275,7 +297,8 @@ export function RestockFormPage() {
   );
 
   // Nothing picked: the picker alone — the form is the picked team's, so there is no form yet. Back returns where the
-  // form was opened, else to the root team's *Produk*, where its restocks start.
+  // form was opened, else to the root team's *Produk*, where its restocks start — *Buat Batch*'s to Produk ▸ Batch, where
+  // it is opened.
   if (picked === 0n) {
     return (
       <Stack gap="section" animationStyle="enter" data-testid="restock-form-pick-team">
@@ -285,11 +308,11 @@ export function RestockFormPage() {
             variant="ghost"
             aria-label={t("restock.form.back")}
             data-testid="restock-create-back"
-            onClick={() => navigate(cameFrom(location) ?? "/products")}
+            onClick={() => navigate(cameFrom(location) ?? (createBatch ? "/products/batches" : "/products"))}
           >
             <Icon as={ArrowLeft} boxSize="4" />
           </IconButton>
-          <Heading size="md">{t("restock.form.newTitle")}</Heading>
+          <Heading size="md">{createBatch ? t("restock.createBatch.title") : t("restock.form.newTitle")}</Heading>
         </Flex>
         {picker}
       </Stack>
@@ -297,21 +320,32 @@ export function RestockFormPage() {
   }
 
   // `key`: another team is another form — changing the team starts it again.
-  return <RestockForm key={picked.toString()} teamId={picked} rootTeamPick={picked} teamPicker={picker} />;
+  return (
+    <RestockForm
+      key={picked.toString()}
+      teamId={picked}
+      rootTeamPick={picked}
+      teamPicker={picker}
+      createBatch={createBatch}
+    />
+  );
 }
 
 /**
  * The form itself, for ONE team: the session's own, or — from the root team — the picked selling team (`rootTeamPick`,
  * 0n elsewhere). Every team id it sends is `teamId`. `teamPicker` is drawn under the header, so the pick stays in reach.
+ * `createBatch` makes it *Buat Batch* (RestockFormPage); an edit of a restock whose kind is CREATE_BATCH is one too.
  */
 function RestockForm({
   teamId,
   rootTeamPick = 0n,
   teamPicker,
+  createBatch = false,
 }: {
   teamId: bigint | undefined;
   rootTeamPick?: bigint;
   teamPicker?: ReactNode;
+  createBatch?: boolean;
 }) {
   const { t } = useTranslation();
   const { current } = useTeam();
@@ -334,7 +368,15 @@ function RestockForm({
   // *Produk* (`/products?team=12`): the root team has no restock list (a-root-restock-picks-the-selling-team, *not
   // changed*), and the restock just raised is the picked team's — its products show it as ongoing, with no switch.
   const openedFrom = cameFrom(useLocation());
-  const backTo = openedFrom ?? (rootTeamPick > 0n ? withTeamPick("/products", rootTeamPick) : "/inventories/restock");
+  const backTo =
+    openedFrom ??
+    // *Buat Batch* is opened from Produk ▸ Batch (point 5 part 1): with nothing to return to, it goes back there — from
+    // the root team's pick too (the-create-batch-prototype-is-accepted: *then back to Produk ▸ Batch*).
+    (createBatch
+      ? "/products/batches"
+      : rootTeamPick > 0n
+        ? withTeamPick("/products", rootTeamPick)
+        : "/inventories/restock");
 
   // ── The draft ────────────────────────────────────────────────────────────────────────────────
   const [warehouseId, setWarehouseId] = useState<bigint>(() => (isEdit ? 0n : preset.warehouseId));
@@ -387,8 +429,8 @@ function RestockForm({
     setWarehouseId(request.warehouseId);
 
     // Open lines that already share one supplier open WITH it as the supplier for all products, following it; lines
-    // that differ keep their own, and the form opens without one.
-    const seeded = request.items.map(lineFromItem);
+    // that differ keep their own, and the form opens without one. A created batch's lines open at their stored UNIT price.
+    const seeded = request.items.map((item) => lineFromItem(item, isCreatedBatch(request) ? "unit" : "total"));
     const seededMode = modeFor(request, teamId);
     const shared = sharedSupplier(seededMode, seeded);
     setAllSupplier(shared);
@@ -425,6 +467,11 @@ function RestockForm({
 
   const mode: FormMode | null = !isEdit ? "create" : loaded && teamId !== undefined ? modeFor(loaded, teamId) : null;
   const headerLocked = mode === "arrived";
+  // A CREATED BATCH'S FORM (the-selling-owner-creates-a-batch) — opened as *Buat Batch*, or an edit of a restock whose
+  // kind is CREATE_BATCH (its lines stay editable until Terima, ⚠ the decision's reading). Its lines are typed as one
+  // unit's price; a restock's as their total.
+  const createdBatch = createBatch || isCreatedBatch(loaded);
+  const priced: Priced = createdBatch ? "unit" : "total";
 
   // THE TAB NAMES THE RESTOCK BEING EDITED (the-browser-tab-names-the-page-and-its-record) — the page's own heading, then
   // the restock as the team's detail page names it (restockLabel: the order id; a warehouse's, the tracking number), once
@@ -433,7 +480,7 @@ function RestockForm({
   usePageTitle(
     isEdit
       ? {
-          heading: t("restock.form.editTitle"),
+          heading: createdBatch ? t("restock.createBatch.editTitle") : t("restock.form.editTitle"),
           record:
             loaded && mode !== null ? restockLabel(loaded, current?.teamType !== TeamType.WAREHOUSE) : undefined,
         }
@@ -531,6 +578,25 @@ function RestockForm({
 
   const pickedIds = useMemo(() => lines.map((l) => l.productId), [lines]);
 
+  // AN OPEN LOSS UNDER ITS LINE (point 7) — a created batch's form asks the server for the team's open losses of the lines'
+  // products in the picked warehouse (CreatedBatchOpenLosses, one read per warehouse and product set), and names the
+  // warehouse as its field shows it: the same warehouse list the field's picker reads (a cache hit, no read of its own).
+  const openLosses = useCreatedBatchOpenLosses({
+    teamId,
+    warehouseId,
+    productIds: pickedIds,
+    enabled: createdBatch && mode !== null && mode !== "closed",
+  });
+  const warehouses = useTeams({
+    teamType: TeamType.WAREHOUSE,
+    page: 1,
+    pageSize: 200,
+    reference: true,
+    enabled: createdBatch && warehouseId > 0n,
+  });
+  const warehouseName =
+    warehouses.data?.teams.find((w) => w.id === warehouseId)?.name || t("restock.teamRef", { id: warehouseId.toString() });
+
   // ── Save ─────────────────────────────────────────────────────────────────────────────────────
   const missing = mode
     ? missingParts({
@@ -542,6 +608,7 @@ function RestockForm({
         invoiceRefCheck: invoiceRefCheck.state,
         receiptCheck: receiptCheck.state,
         lines,
+        priced,
       })
     : [];
   const canSave = mode !== null && mode !== "closed" && missing.length === 0;
@@ -554,7 +621,8 @@ function RestockForm({
     setError("");
 
     // While ARRIVED the payment and parcel are closed, so they are sent back EXACTLY as stored — a re-parsed cost would
-    // read to the server as a change, and it refuses any.
+    // read to the server as a change, and it refuses any. A NEW CREATED BATCH names no paying account and has no parcel
+    // (point 1): every one of those at its zero value — the server refuses any sent non-empty.
     const header =
       headerLocked && loaded
         ? {
@@ -566,34 +634,45 @@ function RestockForm({
             financeAccountId: loaded.financeAccountId,
             shipmentCost: loaded.shipmentCost,
           }
-        : {
-            warehouseId,
-            receipt: receipt.trim(),
-            receiptFile: receiptFile.documentId,
-            shipmentId,
-            invoiceRefId: invoiceRef.trim(),
-            financeAccountId,
-            shipmentCost: toRupiah(shippingCost),
-          };
+        : createdBatch
+          ? { warehouseId, receipt: "", receiptFile: "", shipmentId: 0n, invoiceRefId: "", financeAccountId: 0n, shipmentCost: 0 }
+          : {
+              warehouseId,
+              receipt: receipt.trim(),
+              receiptFile: receiptFile.documentId,
+              shipmentId,
+              invoiceRefId: invoiceRef.trim(),
+              financeAccountId,
+              shipmentCost: toRupiah(shippingCost),
+            };
 
     const fields = {
       teamId,
       ...header,
+      // WHAT IS RAISED — *Buat Batch* raises a created batch (the-selling-owner-creates-a-batch); an edit never changes it.
+      ...(createBatch && !isEdit ? { kind: RestockKind.CREATE_BATCH } : {}),
       // THE RAISE'S NOTE — the timeline's first (a-restocks-notes-are-a-timeline-added-to-never-edited: *the raise*). Only
       // Buat Restok sends one; an edit carries no note at all (backlog #218) — a note is added to the timeline, never
       // rewritten by an edit.
       ...(isEdit ? {} : { note: note.trim() }),
-      items: lines.map((l) => ({
-        id: l.itemId,
-        productId: l.productId,
-        productCode: l.productCode,
-        name: l.name,
-        count: BigInt(toQty(l.count)),
-        total: toRupiah(l.total),
-        supplierId: l.supplierId,
-        supplierChannelId: l.supplierChannelId,
-        note: l.note.trim(),
-      })),
+      items: lines.map((l) => {
+        const count = toQty(l.count);
+        // A CREATED BATCH'S LINE IS ITS TYPED UNIT PRICE (`price_unit`, stored as typed); the server works its total out
+        // as price × count and ignores the one sent — sent the same, so the request reads as one thing.
+        const priceUnit = createdBatch ? toRupiah(l.unitPrice) : undefined;
+
+        return {
+          id: l.itemId,
+          productId: l.productId,
+          productCode: l.productCode,
+          name: l.name,
+          count: BigInt(count),
+          ...(priceUnit === undefined ? { total: toRupiah(l.total) } : { priceUnit, total: priceUnit * count }),
+          supplierId: l.supplierId,
+          supplierChannelId: l.supplierChannelId,
+          note: l.note.trim(),
+        };
+      }),
     };
 
     try {
@@ -601,7 +680,11 @@ function RestockForm({
 
       toaster.create({
         type: "success",
-        title: isEdit ? t("restock.form.toastUpdated") : t("restock.form.toastCreated"),
+        title: isEdit
+          ? t("restock.form.toastUpdated")
+          : createdBatch
+            ? t("restock.createBatch.toastCreated")
+            : t("restock.form.toastCreated"),
       });
 
       void navigate(backTo);
@@ -619,20 +702,38 @@ function RestockForm({
   }
 
   // ── Render ───────────────────────────────────────────────────────────────────────────────────
-  const title = isEdit ? t("restock.form.editTitle") : t("restock.form.newTitle");
+  const title = isEdit
+    ? createdBatch
+      ? t("restock.createBatch.editTitle")
+      : t("restock.form.editTitle")
+    : createdBatch
+      ? t("restock.createBatch.title")
+      : t("restock.form.newTitle");
 
   const header = (
-    <Flex align="center" gap="card">
+    <Flex align={createdBatch ? "flex-start" : "center"} gap="card">
       <IconButton
         size="xs"
         variant="ghost"
+        mt={createdBatch ? "1" : undefined}
         aria-label={t("restock.form.back")}
         data-testid={isEdit ? "restock-edit-back" : "restock-create-back"}
         onClick={() => navigate(backTo)}
       >
         <Icon as={ArrowLeft} boxSize="4" />
       </IconButton>
-      <Heading size="md">{title}</Heading>
+      {createdBatch ? (
+        // WHAT IT IS, UNDER ITS TITLE — stock already in the warehouse, no payment, received at Terima. On a phone one short
+        // line (a-phone-subtitle-is-one-short-line).
+        <Stack gap="0" minW="0">
+          <Heading size="md">{title}</Heading>
+          <Text fontSize="sm" color="fg.muted" truncate={phone} data-testid="create-batch-subtitle">
+            {t(phone ? "restock.createBatch.subtitleShort" : "restock.createBatch.subtitle")}
+          </Text>
+        </Stack>
+      ) : (
+        <Heading size="md">{title}</Heading>
+      )}
       {loaded && <RestockStatusBadge status={loaded.status} />}
     </Flex>
   );
@@ -809,7 +910,7 @@ function RestockForm({
 
           {headerLocked && (
             <Text fontSize="xs" color="fg.muted" data-testid="restock-lines-locked-hint">
-              {t("restock.form.linesLockedHint")}
+              {createdBatch ? t("restock.createBatch.linesHint") : t("restock.form.linesLockedHint")}
             </Text>
           )}
 
@@ -839,30 +940,45 @@ function RestockForm({
               css={{ "& :is(input, textarea)": { bg: "bg" } }}
               data-testid="restock-lines"
             >
-              {lines.map((line, i) => (
-                <Box
-                  key={line.productId.toString()}
-                  px="var(--card-padding)"
-                  py="card"
-                  transitionProperty="background-color"
-                  transitionDuration="hover"
-                  _hover={{ bg: "bg.muted" }}
-                  _last={{ borderBottomRadius: "l3" }}
-                >
-                  <LineCard
-                    line={line}
-                    index={i}
-                    mode={formMode}
-                    teamId={teamId}
-                    suppliers={lineSuppliers.suppliers}
-                    channels={lineSuppliers.channels}
-                    hasAllSupplier={allSupplier !== null}
-                    onPatch={(patch) => patchLine(line.productId, patch)}
-                    onFollowAll={() => followAll(line.productId)}
-                    onRemove={() => removeLine(line.productId)}
-                  />
-                </Box>
-              ))}
+              {lines.map((line, i) => {
+                // AN OPEN LOSS OF THIS PRODUCT IN THE PICKED WAREHOUSE, said under its line (point 7) — a created batch only.
+                const lost = createdBatch && warehouseId > 0n ? (openLosses.get(line.productId.toString()) ?? 0) : 0;
+
+                return (
+                  <Box
+                    key={line.productId.toString()}
+                    px="var(--card-padding)"
+                    py="card"
+                    transitionProperty="background-color"
+                    transitionDuration="hover"
+                    _hover={{ bg: "bg.muted" }}
+                    _last={{ borderBottomRadius: "l3" }}
+                  >
+                    <LineCard
+                      line={line}
+                      index={i}
+                      mode={formMode}
+                      teamId={teamId}
+                      suppliers={lineSuppliers.suppliers}
+                      channels={lineSuppliers.channels}
+                      hasAllSupplier={allSupplier !== null}
+                      priced={priced}
+                      notice={
+                        lost > 0 ? (
+                          <OpenLossNotice
+                            loss={{ units: lost, warehouseName }}
+                            count={toQty(line.count)}
+                            testId={`restock-line-${i}-open-loss`}
+                          />
+                        ) : undefined
+                      }
+                      onPatch={(patch) => patchLine(line.productId, patch)}
+                      onFollowAll={() => followAll(line.productId)}
+                      onRemove={() => removeLine(line.productId)}
+                    />
+                  </Box>
+                );
+              })}
             </Stack>
           )}
         </Stack>
@@ -877,7 +993,8 @@ function RestockForm({
     </Card.Root>
   );
 
-  const paymentCard = (
+  // NONE ON A CREATED BATCH (point 5 part 2): no paying account, no Order ID, no courier, resi, its photo or shipping.
+  const paymentCard = !createdBatch && (
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
@@ -1023,7 +1140,12 @@ function RestockForm({
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          {headerLocked && <LockedNote testId="restock-warehouse-locked" />}
+          {headerLocked && (
+            <LockedNote
+              testId="restock-warehouse-locked"
+              label={createdBatch ? t("restock.createBatch.lockedWarehouse") : undefined}
+            />
+          )}
           <Field.Root required disabled={headerLocked}>
             <Field.Label>
               {t("restock.form.warehouse")}
@@ -1055,7 +1177,7 @@ function RestockForm({
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          <CardTitle>{t("restock.form.restockNote")}</CardTitle>
+          <CardTitle>{createBatch ? t("restock.createBatch.noteTitle") : t("restock.form.restockNote")}</CardTitle>
 
           <Field.Root>
             {/* ROOM TO WRITE (owner, 2026-12-22: too small) — six rows to start, and it GROWS with what is written, to a
@@ -1066,13 +1188,13 @@ function RestockForm({
               maxH="24rem"
               maxLength={MAX_NOTE}
               value={note}
-              placeholder={t("restock.form.notePlaceholder")}
-              aria-label={t("restock.form.restockNote")}
+              placeholder={createBatch ? t("restock.createBatch.notePlaceholder") : t("restock.form.notePlaceholder")}
+              aria-label={createBatch ? t("restock.createBatch.noteTitle") : t("restock.form.restockNote")}
               data-testid="restock-note"
               onChange={(e) => setNote(e.target.value)}
             />
             <Flex w="full" gap="card" justify="space-between" align="start">
-              <Field.HelperText>{t("restock.form.noteHelp")}</Field.HelperText>
+              <Field.HelperText>{createBatch ? t("restock.createBatch.noteHelp") : t("restock.form.noteHelp")}</Field.HelperText>
               <Count value={note} max={MAX_NOTE} testId="restock-note-count" />
             </Flex>
           </Field.Root>
@@ -1101,11 +1223,11 @@ function RestockForm({
         size={phone ? "md" : undefined}
         loading={saveMutation.isPending}
         disabled={!canSave}
-        data-testid="submit-restock"
+        data-testid={createBatch ? "submit-create-batch" : "submit-restock"}
       >
         {/* Buat with a plus, Simpan with a disk (an-action-button-carries-its-icon), as the product form's. */}
         <Icon as={isEdit ? Save : Plus} boxSize="4" data-testid={isEdit ? "submit-restock-save-icon" : "submit-restock-create-icon"} />
-        {isEdit ? t("restock.form.saveChanges") : t("restock.form.submit")}
+        {createBatch ? t("restock.createBatch.action") : isEdit ? t("restock.form.saveChanges") : t("restock.form.submit")}
       </Button>
     </Stack>
   );
@@ -1124,7 +1246,7 @@ function RestockForm({
       css={{ "& > *:not([data-testid='restock-summary'])": { flexShrink: 0 } }}
       data-testid="restock-form-money"
     >
-      <SummaryCard lines={lines} shippingCost={shippingCost} />
+      <SummaryCard lines={lines} shippingCost={shippingCost} priced={priced} />
 
       {/* Buat Restok only — once raised, a note is added to the restock's timeline (its page, the list's ⋯ Catatan), never
           rewritten here (a-restocks-notes-are-a-timeline-added-to-never-edited). */}
@@ -1137,7 +1259,11 @@ function RestockForm({
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared). It fills the canvas, as the
     // product form does (owner: *"halaman tidak penuh"*).
-    <Stack gap="section" animationStyle="enter" data-testid={isEdit ? "restock-edit-page" : "restock-create-page"}>
+    <Stack
+      gap="section"
+      animationStyle="enter"
+      data-testid={createBatch ? "create-batch-page" : isEdit ? "restock-edit-page" : "restock-create-page"}
+    >
       {header}
 
       {/* From the root team: the picked selling team, still in reach above its form. */}
@@ -1146,7 +1272,9 @@ function RestockForm({
       {headerLocked && (
         <Alert.Root status="info" data-testid="restock-arrived-banner">
           <Alert.Indicator />
-          <Alert.Description>{t("restock.form.arrivedBanner")}</Alert.Description>
+          <Alert.Description>
+            {createdBatch ? t("restock.createBatch.editBanner") : t("restock.form.arrivedBanner")}
+          </Alert.Description>
         </Alert.Root>
       )}
 

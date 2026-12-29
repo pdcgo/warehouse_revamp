@@ -6,6 +6,7 @@ import { SEED_LOG, settledThenReopenedForStory } from "../../../../.storybook/re
 import { TAG } from "../../../../.storybook/restockTagKit";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
+import { restockAsCreatedBatchForStory } from "../../../../.storybook/restockStub";
 import { RestockResolutionType } from "../../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import {
   DESKTOP,
@@ -336,5 +337,24 @@ export const RecordGivesTheFocusBack: Story = {
   play: async ({ canvasElement }) => {
     const { box } = await section(canvasElement);
     await menuDialogGivesTheFocusBack(box.getByTestId("resolution-record"), "resolution-record-refund");
+  },
+};
+
+/**
+ * A CREATED BATCH RECORDS NO RESOLUTION (the-selling-owner-creates-a-batch: it paid nobody — the server refuses one,
+ * restock_is_created_batch). 503 read as a created batch, accepted with 2 Beras broken: its Resolusi section is there
+ * (a broken unit still has to be settled), with *Tandai Selesai* and no *Catat Resolusi* — nor the empty line inviting
+ * one (⚠ my spec).
+ */
+export const ACreatedBatchRecordsNoResolution: Story = {
+  name: "Created batch — no Catat Resolusi",
+  parameters: { resolutionSeed: "empty" },
+  beforeEach: () => restockAsCreatedBatchForStory(503n),
+  play: async ({ canvasElement }) => {
+    const { box } = await section(canvasElement);
+
+    await expect(box.getByTestId("resolution-settle")).toBeVisible();
+    await expect(box.queryByTestId("resolution-record")).toBeNull();
+    await expect(box.queryByTestId("resolution-empty")).toBeNull();
   },
 };

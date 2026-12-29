@@ -64,6 +64,7 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [a-phones-batch-card-is-held-for-its-acts](#a-phones-batch-card-is-held-for-its-acts) | on a phone a batch's card draws no ⋯ — a hold opens its acts; the money stands alone, what is left a badge under it |
 | [a-phones-expiry-card-stands-tall](#a-phones-expiry-card-stands-tall) | on a phone the batch list's Kedaluwarsa figure stands two rows high at the right |
 | [a-placement-is-a-line-of-a-list](#a-placement-is-a-line-of-a-list) | on a batch's page Penempatan is a list, not a table — the rack's pill, its last count, how many |
+| [the-create-batch-prototype-is-accepted](#the-create-batch-prototype-is-accepted) | the create-batch prototype (#559) is accepted as drawn: the button on Produk ▸ Batch, the trimmed form page, the teal Buat Batch badge on the restock lists and as the batch source, both refusal words; #561 builds it live |
 
 ## the-batches-follow-the-screen-rules
 
@@ -1542,3 +1543,40 @@ flowchart LR
   Q -->|"yes"| E["one shared row hover, banded tables excepted"]
   Q -->|"no"| F["the batch list only"]
 ```
+
+---
+
+## the-create-batch-prototype-is-accepted
+
+> Owner, in chat (2026-12-29, revamp_dev desktop chat): *"A"* — to *"Accept the prototype? A (recommended): accept as
+> drawn — #561 builds the live screens exactly like this, plus three details from the builder: the *Catatan* placeholder
+> *Contoh: Stok awal saat mulai pakai aplikasi*; after *Buat Batch*, a toast *Batch dibuat — menunggu Terima di gudang*
+> and a return to *Produk ▸ Batch*; the refusal words as in picture 13 · B: change one point · C: more pictures
+> first."* As recommended. It accepts the Storybook prototype of
+> [the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch)
+> (backlog #559), drawn from the mocks he picked point by point (`D:/hermes/profiles/revamp_dev/accepts/q_create_batch/`).
+
+**The verdict.** The live screens are built exactly as the pictures in `D:/hermes/profiles/revamp_dev/accepts/559/` (README.md) draw them,
+on the prototype's own files.
+
+| | as drawn |
+| --- | --- |
+| *Produk ▸ Batch* | *Buat Batch* at the right of the title — brand, the Plus icon; the icon alone on a phone; the Owner and up only (`canCreateBatch`) — pictures 01, 02 |
+| the form | `/products/batches/new`, the restock form in its `priced: "unit"` mode: Supplier, Produk with *Jumlah* and *Harga satuan* per line, Gudang, Catatan, the summary of goods only, *Buat Batch*; no *Pembayaran dan Paket*; the amber open-loss notice under its line, reading the claim and the rest as the count changes — pictures 03-05, 12, 15 (en) |
+| the restock lists | the teal *Buat Batch* badge (lucide `PackagePlus`) over *tanpa pengiriman* in *Pengiriman*, desktop and the phone block, at *Tiba* with *Terima*, no Order ID — pictures 06-09 |
+| the batch lists | *Buat Batch #N* over the teal badge, the third kind of `BatchSource` (beside Restok blue and Retur purple), on both batch lists and the phone card — pictures 01, 02b, 10, 11, 12b |
+| the refusal words | `foundNeverStockedHere`: *… — masukkan lewat restok, atau Owner timnya membuat batch.*; `neverStockedHere`: *… — masuknya lewat restok timnya, atau Owner timnya membuat batch.* — pictures 13, 14 (en) |
+| the note's placeholder | *Contoh: Stok awal saat mulai pakai aplikasi* |
+| after *Buat Batch* | the toast *Batch dibuat — menunggu Terima di gudang*, then back to *Produk ▸ Batch* — as the form's back arrow goes |
+| BEFORE | pictures 16-19 |
+
+**The live build (#561).** On #560's server: the optional props become the server's kind — `createdBatch` /
+`CreatedBatchOf` → the restock and batch reads' kind; `createBatch.openLoss` → the open-loss read; `onCreate` → the
+create RPC; mount `/products/batches/new` → `BatchCreatePage` with `createBatchTo` from the route; `lineFromItem`
+reads the stored unit price once #560 keeps it per unit (the prototype derives it as total ÷ count). The stand-ins
+go: restock 502, batches 7003 and 5031 read as created ones in the stories only (`features/restock/createBatchStory.ts`).
+In the live row, *Tiba* is the moment of creation, by the Owner who created it.
+
+⛔ Not built — backlog #561, after #560's green.
+
+✅ **Built 2026-12-29 — backlog #561** (the live screens, on #560's server). *Buat Batch* on *Produk ▸ Batch* (the Owner and up, `canCreateBatch`) opens `/products/batches/new` — `pages/batch-create`, the restock form in its created-batch mode — which sends `RestockRequestCreate` with `kind CREATE_BATCH`, no paying account and no parcel, each line's `price_unit` as typed, then says *Batch dibuat — menunggu Terima di gudang* and goes back to *Produk ▸ Batch*. The open-loss notice under a line reads `CreatedBatchOpenLosses` (one read per warehouse and product set, `useCreatedBatchOpenLosses`). Both restock lists draw the teal badge over *tanpa pengiriman* from `RestockRequest.kind`; both batch lists, the phone card and both batch pages' pill draw *Buat Batch #N* from `StockBatch.origin`. The optional props and the story stand-ins (`createBatchStory.ts`) are gone: the stories feed a created batch through the stubs (`restockAsCreatedBatchForStory`, `batchAsCreatedForStory`). The two refusal strings carry the accepted words. ⚠ my spec, the owner may correct it: (1) the selling Admin or CS, or a monitored team, opening `/products/batches/new` lands on *Produk ▸ Batch*; (2) a created batch's ⋯ (list and page) offers *Ubah Baris* and *Batalkan* to the Owner and up while it waits at *Tiba*, nothing to anyone else; its edit is the restock's edit route in the created-batch mode — title *Ubah Buat Batch*, lines at their stored unit price, the arrived lines' rules kept, its banner and hints naming no box or payment; (3) its cancel asks no money question — *Batalkan Buat Batch #N* and *Tidak ada uang yang kembali — batch ini tidak membayar apa pun.*; (4) what the server refuses on a created batch is not drawn — *Catat Resolusi* (*Tandai Selesai* stays) and the Terima page's courier's-charge part; (5) the notice names the warehouse from the warehouse picker's own list, and also shows on the edit; (6) the ledgers name its movement *Buat Batch* (green, units in), offered in the *Kegiatan* filter after *Diterima*.

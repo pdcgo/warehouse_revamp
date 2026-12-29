@@ -3,7 +3,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { slipPhotoLink } from "../../../../.storybook/doorPhotoScenario";
 import { restockAcceptScenario } from "../../../../.storybook/restockAcceptScenario";
-import { restockRequestService } from "../../../../.storybook/restockStub";
+import { restockAsCreatedBatchForStory, restockRequestService } from "../../../../.storybook/restockStub";
+import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import {
   A_01_1,
@@ -481,5 +482,37 @@ export const TheCodReadsAsTheMock: Story = {
     await expect(getComputedStyle(ground).backgroundColor).toBe(tokenColour("bg.muted"));
     await expect(getComputedStyle(ground).borderTopWidth).toBe("0px");
     for (const el of [owed, note, billed]) await expect(ground).toContainElement(el);
+  },
+};
+
+/**
+ * A CREATED BATCH CAME BY NO COURIER (the-selling-owner-creates-a-batch, point 1) — 502 read as one: its Terima draws no
+ * courier's-charge part at all, and Terima sends no charge, note or slip (the server refuses a charge on one,
+ * created_batch_no_courier). The count itself is a restock's.
+ */
+export const ACreatedBatchHasNoCharge: Story = {
+  name: "Created batch — no charge part",
+  beforeEach: () => restockAsCreatedBatchForStory(502n),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("accept-info")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("accept-courier-none")).toBeNull();
+    await expect(canvas.queryByTestId("accept-courier-add")).toBeNull();
+
+    await countWhole(canvasElement, COFFEE.productId, A_01_1);
+    await countWhole(canvasElement, RICE.productId, A_01_2);
+    await expectAccept(canvasElement, true);
+    await userEvent.click(acceptControl(canvasElement));
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible());
+    await userEvent.click(confirm);
+    await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 });
+
+    const stored = (
+      await restockRequestService.restockRequestDetail!({ teamId: 11n, requestId: 502n } as never, {} as never)
+    ).request!;
+    await expect(stored.status).toBe(RestockRequestStatus.ACCEPTED);
+    await expect([stored.warehouseAdditionalCost, stored.warehouseAdditionalCostNote]).toEqual([0, ""]);
   },
 };

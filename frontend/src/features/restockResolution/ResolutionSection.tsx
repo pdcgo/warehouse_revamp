@@ -84,6 +84,7 @@ import { useInboundParcelsById, useRecordResolution, useSettleRestock } from "./
 import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
 import { CENTRED, LAST_GAP, StepLines } from "../restock/RestockTimeline";
+import { isCreatedBatch } from "../restock/createBatchRules";
 import { type DateOrder, inDateOrder } from "../../components/chrome/DateSortToggle";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 
@@ -134,6 +135,10 @@ export function InboundStatusBadge({ status, plain = false }: { status: InboundP
 // No units on a row (🔄 B): the restock is settled when the seller says so, and then its problem tags come off. A SETTLED
 // restock keeps *Catat Resolusi* (🔄 A, unlike the prototype's draw: a late refund still reaches its account) and stays
 // settled; only *Tandai Selesai* goes (the server refuses a second settle).
+//
+// A CREATED BATCH (the-selling-owner-creates-a-batch) records no resolution — it paid nobody, so there is no refund,
+// return or reshipping to get, and the server refuses one (restock_is_created_batch): *Catat Resolusi* is not drawn, nor
+// the empty line that invites one (⚠ my spec). *Tandai Selesai* stays — the server settles it as a restock.
 export function ResolutionSection({
   request,
   teamId,
@@ -157,6 +162,8 @@ export function ResolutionSection({
   const rows = resolutionsOf(request);
   const settled = settlementOf(request);
   const lost = request.status === RestockRequestStatus.LOST;
+  // Catat Resolusi is offered on everything but a created batch, which the server refuses it on.
+  const records = !isCreatedBatch(request);
   const actors = useActors([...rows.map((r) => r.createdByUserId), settled?.settledByUserId ?? 0n]);
   const accounts = useFinancialAccountsByIds(teamId, rows.map((r) => r.financeAccountId));
   const parcels = useInboundParcelsById(
@@ -231,9 +238,11 @@ export function ResolutionSection({
       )}
 
       {rows.length === 0 ? (
-        <Text fontSize="sm" color="fg.muted" data-testid="resolution-empty">
-          {t(lost ? "restockResolution.emptyLost" : "restockResolution.empty")}
-        </Text>
+        records && (
+          <Text fontSize="sm" color="fg.muted" data-testid="resolution-empty">
+            {t(lost ? "restockResolution.emptyLost" : "restockResolution.empty")}
+          </Text>
+        )
       ) : (
         // A TIMELINE, AS THE NOTES ARE (owner, 2026-12-21, the-resolutions-are-a-timeline-over-their-buttons): each step its
         // type's icon, its date and who recorded it (TimelineHead), then a grey card with what it was — in the date order
@@ -259,13 +268,15 @@ export function ResolutionSection({
 
       {/* THE BUTTONS UNDER THE LIST, the page's size (owner, 2026-12-21). ON A PHONE, at the foot of the screen, two
           halves named in a word — *Catat* and *Selesai* (owner, 2026-12-21). */}
-      {writable && isMobile && (
+      {writable && isMobile && (records || !settled) && (
         <PhoneFoot testId="resolution-foot">
           <HStack gap="2" data-testid="resolution-actions">
-            <Button size="md" colorPalette="brand" flex="1" data-testid="resolution-record" onClick={() => setSheet(true)}>
-              <Icon as={PackagePlus} boxSize="4" />
-              {t("restockResolution.recordShort")}
-            </Button>
+            {records && (
+              <Button size="md" colorPalette="brand" flex="1" data-testid="resolution-record" onClick={() => setSheet(true)}>
+                <Icon as={PackagePlus} boxSize="4" />
+                {t("restockResolution.recordShort")}
+              </Button>
+            )}
             {!settled && (
               <Button size="md" variant="outline" flex="1" data-testid="resolution-settle" onClick={() => setDialog("settle")}>
                 <Icon as={BadgeCheck} boxSize="4" />
@@ -275,9 +286,9 @@ export function ResolutionSection({
           </HStack>
         </PhoneFoot>
       )}
-      {writable && !isMobile && (
+      {writable && !isMobile && (records || !settled) && (
         <Flex gap="2" wrap="wrap" justify="flex-end" data-testid="resolution-actions">
-          {(
+          {records && (
             <Menu.Root onOpenChange={letGo.onOpenChange}>
               <Menu.Trigger asChild>
                 <Button size="md" colorPalette="brand" data-testid="resolution-record">
@@ -318,7 +329,7 @@ export function ResolutionSection({
         </Flex>
       )}
 
-      {isMobile && (
+      {isMobile && records && (
         <Drawer.Root open={sheet} onOpenChange={(e) => setSheet(e.open)} placement="bottom" lazyMount unmountOnExit>
           <Portal>
             <Drawer.Backdrop />

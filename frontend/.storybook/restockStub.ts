@@ -58,6 +58,7 @@ import {
   RestockLogChangeField as CF,
   RestockNoteSide,
   RestockProblemType,
+  RestockKind,
   RestockReference,
   RestockRequestByIdsDataType,
   RestockRequestListDataType,
@@ -118,6 +119,17 @@ import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 
 let rows: RestockFixture[] = [];
 
+// A TEAM'S OPEN LOSSES, as CreatedBatchOpenLosses answers them (the-selling-owner-creates-a-batch, point 7) — the units a
+// team lost in a warehouse that no found has claimed back, by product. Set by a story (openLossForStory), emptied by
+// resetRestockStub; declared above the module-level reset below (TDZ).
+type OpenLossRow = { teamId: bigint; warehouseId: bigint; productId: bigint; units: bigint };
+let openLosses: OpenLossRow[] = [];
+
+/** Every CreatedBatchOpenLosses the stub was asked, in order — a story pins what the form asked, and how often. */
+export const createdBatchOpenLossScenario = {
+  asks: [] as { teamId: bigint; warehouseId: bigint; productIds: bigint[] }[],
+};
+
 // THE NOTES' TIMELINE (restock_notes, a-restocks-notes-are-a-timeline-added-to-never-edited) — a restock's ONLY notes
 // since backlog #218. `null` until the first read or write that needs it: then it is numbered from `noteSeeds` (the
 // fixtures' notes, restockNoteFixtures) — so a story that restamps or adds one in its `beforeEach`
@@ -147,6 +159,9 @@ function isCalendarDay(day: string): boolean {
 
 export function resetRestockStub() {
   rows = structuredClone(restockFixtures);
+  // A story's open losses (openLossForStory) and every CreatedBatchOpenLosses ask — none until a story sets them.
+  openLosses = [];
+  createdBatchOpenLossScenario.asks = [];
   resetReceivedCountScenario();
   resetRestockAcceptScenario();
   resetRestockReadScenario();
@@ -527,7 +542,8 @@ function toWire(r: RestockFixture, withLogs: boolean, reader?: bigint) {
 
     return {
       ...l,
-      priceUnit: l.count > 0n ? l.total / Number(l.count) : 0,
+      // A created batch's line keeps its typed unit price; a restock's is total ÷ count, for display.
+      priceUnit: l.priceUnit ?? (l.count > 0n ? l.total / Number(l.count) : 0),
       // A LIST ROW (no trail) carries what the real list sends of the door's rows — on an accepted restock only, each
       // kind's units alone: no price, total, note or photo, and no placements (restock_request_list.go
       // withRestockProblemCounts, backlog #89); the detail reads them whole. So a list screen reading more of them than
@@ -552,6 +568,8 @@ function toWire(r: RestockFixture, withLogs: boolean, reader?: bigint) {
 
   return {
     ...r,
+    // What it is — every fixture row a restock unless a story or the create made it a created batch.
+    kind: r.kind ?? RestockKind.RESTOCK,
     items,
     subtotal,
     total: subtotal + r.shipmentCost,
@@ -578,6 +596,8 @@ type LineIn = {
   name: string;
   count: bigint;
   total: number;
+  /** A created batch's line: the unit price typed (absent from a story's plain object = 0). */
+  priceUnit?: number;
   supplierId: bigint;
   supplierChannelId: bigint;
   note: string;
@@ -621,6 +641,16 @@ function newLines(r: { id: bigint }, items: LineIn[], startAt: number): LineFixt
   }));
 }
 
+// A CREATED BATCH'S LINES: each at its unit price as typed, its total price × count (restockKindItemModels) — the total
+// sent is ignored. `sent` is the request's lines, in the same order as `lines`.
+function pricedLines(lines: LineFixture[], sent: LineIn[]): LineFixture[] {
+  return lines.map((l, i) => {
+    const priceUnit = sent[i]?.priceUnit ?? 0;
+
+    return { ...l, priceUnit, total: priceUnit * Number(l.count) };
+  });
+}
+
 const dateOf = (r: RestockFixture, field: RestockDateField): bigint => {
   switch (field) {
     case RestockDateField.ARRIVED:
@@ -643,6 +673,14 @@ export function restockWire(id: bigint) {
   if (!found) throw new Error(`no restock ${id}`);
 
   return toWire(found, true);
+}
+
+/** The restock the stub raised last (the highest id), as the wire carries it — what a story's create just made. */
+export function newestRestockForStory() {
+  const newest = rows.reduce<RestockFixture | undefined>((top, r) => (!top || r.id > top.id ? r : top), undefined);
+  if (!newest) throw new Error("no restock in the stub");
+
+  return toWire(newest, true, newest.requestingTeamId);
 }
 
 /**
@@ -865,21 +903,89 @@ export function restockPaidFromForStory(id: bigint, accountId: bigint) {
   row.financeAccountId = accountId;
 }
 
+/**
+ * For a story: restock `id` READ AS A CREATED BATCH (the-selling-owner-creates-a-batch) — kind CREATE_BATCH, no paying
+ * account, no resi, label photo, courier, shipping or Order ID, each line at its unit price (total ÷ count). On the stub's
+ * live table only — never a shared fixture row — so the next story's reset (resetRestockStub) puts it back. Used by the
+ * restock lists' and the form's stories (#561 parts A and B).
+ */
+export function restockAsCreatedBatchForStory(id: bigint) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no restock ${id} in the stub`);
+  Object.assign(row, {
+    kind: RestockKind.CREATE_BATCH,
+    financeAccountId: 0n,
+    receipt: "",
+    receiptFile: "",
+    shipmentId: 0n,
+    shipmentCost: 0,
+    invoiceRefId: "",
+  });
+  for (const l of row.items) l.priceUnit = l.count > 0n ? l.total / Number(l.count) : 0;
+}
+
+/**
+ * For a story: `units` of team `teamId`'s product `productId` lost in warehouse `warehouseId` and not claimed back — what
+ * CreatedBatchOpenLosses answers (point 7). Emptied by resetRestockStub.
+ */
+export function openLossForStory(teamId: bigint, warehouseId: bigint, productId: bigint, units: number) {
+  openLosses.push({ teamId, warehouseId, productId, units: BigInt(units) });
+}
+
+// WHO MAY CREATE, EDIT OR CANCEL A CREATED BATCH — the selling Owner and up (mayCreateBatch, restock_create_batch.go): the
+// selling Admin and CS, a warehouse role and anyone else read PermissionDenied create_batch_owner_only.
+const CREATES_BATCH: Role[] = [Role.SELLING_OWNER, Role.ROOT, Role.ADMINISTRATOR];
+function refuseUnlessCreatesBatch() {
+  if (CREATES_BATCH.includes(sessionScenario.role)) return;
+  throw inventoryRefusal(
+    "only the selling team's Owner (or Root, or the Administrator) creates, edits or cancels a created batch",
+    Code.PermissionDenied,
+    { case: "createBatchOwnerOnly", value: {} },
+  );
+}
+
+const isCreated = (r: RestockFixture) => r.kind === RestockKind.CREATE_BATCH;
+
 export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestService>> = {
   restockRequestCreate(req) {
+    // Which write a save called (restockWriteScenario.ts) — the team, the kind, the account, each line's product, count and
+    // unit price, and the note, as sent. A story calls with a plain object, so an absent kind reads as a restock.
+    const kind = req.kind ?? RestockKind.UNSPECIFIED;
+    restockWriteScenario.writes.push({
+      rpc: "RestockRequestCreate",
+      teamId: req.teamId,
+      kind,
+      financeAccountId: req.financeAccountId,
+      items: req.items.map((it) => ({ productId: it.productId, count: it.count, priceUnit: it.priceUnit ?? 0 })),
+      note: req.note,
+    });
     if (req.items.length === 0) throw invalid("items: at least one line is required");
-    if (req.financeAccountId === 0n) throw invalid("finance_account_id: value is required");
+    // A CREATED BATCH (restock_create_batch.go): no account and no parcel (the proto's rules), the Owner and up only.
+    const created = kind === RestockKind.CREATE_BATCH;
+    if (created) {
+      if (req.financeAccountId !== 0n) throw invalid("finance_account_id: a created batch names no paying account");
+      if (req.receipt || req.receiptFile || req.shipmentId !== 0n || req.shipmentCost !== 0 || req.invoiceRefId) {
+        throw invalid("a created batch has no resi, label photo, courier, shipping or Order ID");
+      }
+      refuseUnlessCreatesBatch();
+    } else if (req.financeAccountId === 0n) {
+      throw invalid("finance_account_id: value is required");
+    }
     onceEach(req.items);
-    refuseAccount(req.teamId, req.financeAccountId);
-    refuseHeldReferences(req.teamId, 0n, req.receipt, req.invoiceRefId);
+    if (!created) {
+      refuseAccount(req.teamId, req.financeAccountId);
+      refuseHeldReferences(req.teamId, 0n, req.receipt, req.invoiceRefId);
+    }
 
     const id = rows.reduce((max, r) => (r.id > max ? r.id : max), 0n) + 1n;
+    const at = now();
     const r: RestockFixture = {
       id,
       requestingTeamId: req.teamId,
       warehouseId: req.warehouseId,
-      status: S.ONGOING,
-      createdAtUnix: now(),
+      // A created batch is created straight at arrived (point 1: straight to Terima), by its Owner, at that moment.
+      status: created ? S.ARRIVED : S.ONGOING,
+      createdAtUnix: at,
       items: [],
       receipt: req.receipt,
       receiptFile: req.receiptFile,
@@ -891,18 +997,19 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       warehouseAdditionalCostNote: "",
       transactionId: 0n,
       createdByUserId: SELF_ID,
-      arrivedByUserId: 0n,
+      arrivedByUserId: created ? SELF_ID : 0n,
       acceptedByUserId: 0n,
       lostByUserId: 0n,
       cancelledByUserId: 0n,
-      arrivedAtUnix: 0n,
+      arrivedAtUnix: created ? at : 0n,
       acceptedAtUnix: 0n,
       lostAtUnix: 0n,
       cancelledAtUnix: 0n,
       logs: [],
+      ...(created ? { kind } : {}),
     };
-    r.items = newLines(r, req.items, 0);
-    appendLog(r, S.UNSPECIFIED, S.ONGOING, "created");
+    r.items = created ? pricedLines(newLines(r, req.items, 0), req.items) : newLines(r, req.items, 0);
+    appendLog(r, S.UNSPECIFIED, created ? S.ARRIVED : S.ONGOING, "created");
     rows.push(r);
     // A note at the raise is the timeline's first, trimmed (restock_request_create.go); a blank one adds none.
     const first = req.note.trim();
@@ -914,6 +1021,22 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
   // The form's warning (a-reference-in-use-stops-the-restock-form, 🔄 2026-12-09): another team's restock holds the resi.
   restockReceiptHeldByOtherTeam(req) {
     return { held: receiptHeldByOtherTeam(req.teamId, req.receipt) };
+  },
+
+  // *BUAT BATCH*'S OPEN-LOSS NOTICE (restock_create_batch.go CreatedBatchOpenLosses): the asking team's open losses of the
+  // products asked, in the warehouse asked — only those with any; the selling Owner and up (its request_policy). Every
+  // ask is recorded (createdBatchOpenLossScenario).
+  createdBatchOpenLosses(req) {
+    createdBatchOpenLossScenario.asks.push({ teamId: req.teamId, warehouseId: req.warehouseId, productIds: [...req.productIds] });
+    if (!CREATES_BATCH.includes(sessionScenario.role)) throw new ConnectError("permission denied", Code.PermissionDenied);
+    const units = new Map<string, bigint>();
+    for (const l of openLosses) {
+      if (l.teamId !== req.teamId || l.warehouseId !== req.warehouseId || !req.productIds.includes(l.productId)) continue;
+      const k = l.productId.toString();
+      units.set(k, (units.get(k) ?? 0n) + l.units);
+    }
+
+    return { losses: [...units.entries()].map(([productId, n]) => ({ productId: BigInt(productId), units: n })) };
   },
 
   restockRequestList(req) {
@@ -965,6 +1088,10 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
   restockResolutionCreate(req) {
     recordResolutionCall("RestockResolutionCreate", req);
     const r = raisedBy(req.teamId, req.restockId);
+    // A created batch paid nobody: no refund, return or reshipping to record (restock_is_created_batch).
+    if (isCreated(r)) {
+      throw inventoryRefusal("a created batch takes no resolution", Code.FailedPrecondition, { case: "restockIsCreatedBatch", value: {} });
+    }
     const { row, parcel } = recordResolution(r, {
       teamId: req.teamId,
       restockId: req.restockId,
@@ -1007,6 +1134,18 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     // Which write a save called (restockWriteScenario.ts) — the edit form's, the whole restock.
     restockWriteScenario.writes.push({ rpc: "RestockRequestUpdate", teamId: req.teamId, requestId: req.requestId });
     const r = raisedBy(req.teamId, req.requestId);
+    // A CREATED BATCH (restock_create_batch.go createdBatchEdit): the Owner and up, while arrived — then its lines only,
+    // each at its typed unit price.
+    const created = isCreated(r);
+    if (created) {
+      refuseUnlessCreatesBatch();
+      if (r.status !== S.ARRIVED) {
+        throw inventoryRefusal("a created batch changes only until Terima", Code.FailedPrecondition, {
+          case: "createdBatchNotOpen",
+          value: { restockStatus: r.status },
+        });
+      }
+    }
     onceEach(req.items);
 
     if (r.status === S.ONGOING) {
@@ -1056,6 +1195,11 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
           value: {},
         });
       }
+      if (created) {
+        const priceUnit = incoming.priceUnit ?? 0;
+        next.push({ ...existing, count: incoming.count, priceUnit, total: priceUnit * Number(incoming.count), note: incoming.note });
+        continue;
+      }
       next.push({ ...existing, count: incoming.count, total: incoming.total, note: incoming.note });
     }
 
@@ -1064,7 +1208,8 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       if (it.note.trim() === "") throw invalid("a line added after the box arrived needs a note");
     }
 
-    r.items = [...next, ...newLines(r, added, r.items.length + 20)];
+    const fresh = newLines(r, added, r.items.length + 20);
+    r.items = [...next, ...(created ? pricedLines(fresh, added) : fresh)];
     appendLog(r, S.ARRIVED, S.ARRIVED, "edited", changes);
 
     return { request: toWire(r, true, req.teamId) };
@@ -1176,6 +1321,13 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       throw inventoryRefusal("restock request can only be accepted while ongoing or arrived", Code.FailedPrecondition, { case: "restockNotAcceptable", value: {} });
     }
     // What the courier's charge was for is optional (the-couriers-charge-note-is-optional) — never refused.
+    // A CREATED BATCH came by no courier (restock_request_accept.go): a charge above 0 is refused before anything moves.
+    if (isCreated(r) && (req.warehouseAdditionalCost ?? 0) > 0) {
+      throw inventoryRefusal("a created batch came by no courier — it has no courier's charge", Code.InvalidArgument, {
+        case: "createdBatchNoCourier",
+        value: {},
+      });
+    }
 
     const counted = new Map(req.lines.map((l) => [l.itemId.toString(), l]));
     if (counted.size !== req.lines.length || counted.size !== r.items.length) {
@@ -1270,7 +1422,25 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
   },
 
   restockRequestCancel(req) {
+    restockWriteScenario.cancels.push({ teamId: req.teamId, requestId: req.requestId, moneyReturned: req.moneyReturned });
     const r = raisedBy(req.teamId, req.requestId);
+    // A CREATED BATCH cancels while arrived — a restock only while ongoing — by the Owner and up; no money moved, so the
+    // trail says none and `money_returned` is ignored.
+    if (isCreated(r)) {
+      refuseUnlessCreatesBatch();
+      if (r.status !== S.ARRIVED) {
+        throw inventoryRefusal("a created batch changes only until Terima", Code.FailedPrecondition, {
+          case: "createdBatchNotOpen",
+          value: { restockStatus: r.status },
+        });
+      }
+      r.status = S.CANCELLED;
+      r.cancelledByUserId = SELF_ID;
+      r.cancelledAtUnix = now();
+      appendLog(r, S.ARRIVED, S.CANCELLED, "cancelled");
+
+      return { request: toWire(r, true, req.teamId) };
+    }
     if (r.status !== S.ONGOING) throw inventoryRefusal("restock request is not ongoing", Code.FailedPrecondition, { case: "restockNotOngoing", value: {} });
 
     r.status = S.CANCELLED;

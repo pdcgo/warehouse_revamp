@@ -11,6 +11,10 @@ export function kindLabel(t: ReturnType<typeof useTranslation>["t"], kind: Movem
   switch (kind) {
     case MovementKind.RECEIVE:
       return t("warehouseProduct.kind.receive");
+    // A created batch received (the-selling-owner-creates-a-batch, point 2: "its own kind, *create batch*") — never a
+    // restock's word.
+    case MovementKind.CREATE_BATCH:
+      return t("warehouseProduct.kind.createBatch");
     case MovementKind.ADJUST:
       return t("warehouseProduct.kind.adjust");
     case MovementKind.TRANSFER_OUT:
@@ -49,6 +53,9 @@ export function transactionLabel(t: ReturnType<typeof useTranslation>["t"], kind
   switch (kind) {
     case MovementKind.RECEIVE:
       return t("inventory.transaction.restock");
+    // Its own transaction (point 2 of the-selling-owner-creates-a-batch), never Restok.
+    case MovementKind.CREATE_BATCH:
+      return t("inventory.transaction.createBatch");
     case MovementKind.PICK:
       return t("inventory.transaction.order");
     case MovementKind.TRANSFER_IN:
@@ -82,6 +89,8 @@ export function transactionLabel(t: ReturnType<typeof useTranslation>["t"], kind
 export function kindPalette(kind: MovementKind): "green" | "orange" | "blue" | "gray" {
   switch (kind) {
     case MovementKind.RECEIVE:
+    // A created batch's receipt comes IN, as a restock's does.
+    case MovementKind.CREATE_BATCH:
     case MovementKind.TRANSFER_IN:
     case MovementKind.RETURN:
     // #143's split kinds sort by the same rule: an order's take put back and a found unit come IN, a broken unit goes

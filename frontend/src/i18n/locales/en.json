@@ -2002,7 +2002,8 @@
         "courier": "courier",
         "receipt": "tracking number",
         "receiptTaken": "a tracking number no other restock has",
-        "receiptChecking": "tracking number (checking)"
+        "receiptChecking": "tracking number (checking)",
+        "unitPrice": "a unit price on every product"
       },
       "invoiceRefTaken": "This Order ID is already on restock #{{id}}",
       "receiptTaken": "This tracking number is already on restock #{{id}}",
@@ -2016,7 +2017,8 @@
       "addLineNote": "Add Product Note",
       "defaultSupplierTitle": "Default Supplier",
       "removeLineNote": "Remove",
-      "warehousePlaceholder": "Pick a warehouse"
+      "warehousePlaceholder": "Pick a warehouse",
+      "unitPrice": "Unit price"
     },
     "cancel": {
       "title": "Cancel Restock #{{id}}",
@@ -2417,7 +2419,27 @@
       "byApp": "Put on by the app"
     },
     "createdByFilter": "Created by",
-    "acceptedByFilter": "Accepted by"
+    "acceptedByFilter": "Accepted by",
+    "createBatch": {
+      "action": "Create Batch",
+      "title": "Create Batch",
+      "subtitle": "Stock already in the warehouse — no payment. The warehouse receives it at Accept, then it becomes a batch.",
+      "subtitleShort": "Stock in the warehouse, no payment.",
+      "noteTitle": "Note",
+      "notePlaceholder": "Example: Opening stock when starting the app",
+      "noteHelp": "What the warehouse should know about this batch.",
+      "noParcel": "no shipping",
+      "openLoss": "{{count}} units lost at {{warehouse}} are still open — claimed back to their batch first.",
+      "openLossRest": "The other {{count}} units become a new batch.",
+      "openLossNone": "No new batch comes from this line.",
+      "toastCreated": "Batch created — waiting for the warehouse's Accept",
+      "editTitle": "Edit Create Batch",
+      "cancelTitle": "Cancel Create Batch #{{id}}",
+      "cancelNoMoney": "No money comes back — this batch paid nothing.",
+      "editBanner": "Waiting for the warehouse's Accept. Each line's count, unit price and note can still change, and a product can be added — with a note. No line can be removed, and the warehouse stays as created.",
+      "linesHint": "Count, unit price and note can still change. A line already there keeps its supplier and store; a line you add can name its own.",
+      "lockedWarehouse": "Fixed once the batch was created"
+    }
   },
   "shops": {
     "title": "Shops",
@@ -3406,7 +3428,8 @@
       "adjustment": "Adjustment",
       "return": "Return",
       "move": "Shelf move",
-      "sample": "Sample"
+      "sample": "Sample",
+      "createBatch": "Create Batch"
     },
     "foundWaits": "Stock changes once another Owner or Admin of the warehouse approves it.",
     "adjustFoundWaitsApproval": "Once approved, the units first claim back this product's oldest open loss, at the price it was lost at; the rest come in as new stock at the latest price here.",
@@ -3884,7 +3907,9 @@
       "ago_one": "expired {{count}} day ago",
       "ago_other": "expired {{count}} days ago"
     },
-    "colRacks": "Racks"
+    "colRacks": "Racks",
+    "fromCreateBatch": "Create Batch #{{id}}",
+    "sourceCreateBatch": "Create Batch"
   },
   "sellingBatches": {
     "selectTeam": "Select a team to see its batches.",
@@ -4037,7 +4062,8 @@
       "broken": "Broken",
       "found": "Found",
       "title": "Activity",
-      "search": "Search activities"
+      "search": "Search activities",
+      "createBatch": "Create Batch"
     },
     "incoming": "On its way",
     "lastOrder": "Last order",
@@ -7381,7 +7407,7 @@
       "adjustFound": "Found stock is reported as a found request — it waits for the warehouse Owner or Admin to approve it.",
       "adjustBatchArgs": "A damaged or lost adjustment needs a batch and a quantity above 0.",
       "batchNotHere": "This batch was not found for this product in this warehouse.",
-      "neverStockedHere": "This warehouse has never held {{product}} — it comes in by its team's restock.",
+      "neverStockedHere": "This warehouse has never held {{product}} — it comes in by its team's restock, or its team's Owner creates a batch.",
       "notEnoughStock": "Not enough stock of {{product}}: {{wanted}} wanted, {{available}} held.",
       "countTakesMoreThanHeld": "The count takes more of {{product}} than its batches hold: {{wanted}} thrown away or lost, its batches hold {{available}}.",
       "batchNotFound": "This batch was not found.",
@@ -7401,7 +7427,7 @@
       "foundRackGone": "The rack was deleted — reject the request.",
       "foundNoPrice": "Nothing to claim, and the team never had a batch of this product here — it cannot be posted.",
       "foundOrderNoTake": "Order #{{order}} took no stock — there is no cost to bring its units back at.",
-      "foundNeverStockedHere": "{{product}} was never stocked here for its team — bring it in by restock.",
+      "foundNeverStockedHere": "{{product}} was never stocked here for its team — bring it in by restock, or its team's Owner creates a batch.",
       "foundOrderNotFound": "This order was not shipped from this warehouse.",
       "foundOrderNotLost": "Order #{{order}} is {{status}}, not lost — only a lost order's parcel comes back as a found; a live one comes back as its return.",
       "foundOrderOtherTeam": "{{product}} and order #{{order}} belong to different teams — a found names only its own team's lost order.",

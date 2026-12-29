@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Box, Button, HStack, Heading, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, HStack, Heading, Icon, Stack, Table, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import { Layers, SearchX, Tag, Warehouse } from "lucide-react";
+import { Layers, Plus, SearchX, Tag, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { BatchDateField, BatchExpiryFilter } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -26,8 +26,10 @@ import { BatchSourceCell } from "../../features/inventory/BatchSource";
 import { ExpirySelect } from "../../features/inventory/ExpirySelect";
 import { CorrectPriceDialog } from "../../features/inventory/CorrectPriceDialog";
 import { canCorrectPrice } from "../../features/inventory/priceChange";
+import { canCreateBatch } from "../../features/restock/createBatch";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { CompactActions } from "../../components/chrome/CompactActions";
 import { RowMenu, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -83,7 +85,14 @@ function Marked({ children, mark }: { children: ReactNode; mark: ReactNode }) {
 //          (🚚 Restok)    [WH-01]        SL-03-ANG-001 ⧉    (⧗ 5 Okt 2027)    Tersedia
 //
 // On a phone the filters are a sheet and each batch is a block.
-export function SellingBatchesPage() {
+//
+// BUAT BATCH AT THE RIGHT OF THE TITLE (the-selling-owner-creates-a-batch, point 5 part 1, A) — the restock list's *Restok
+// Baru* look (brand, the theme's 36 px, the plus), its icon alone on a phone; for the selling Owner and up only
+// (canCreateBatch). It opens the form, the restock form trimmed (RestockFormPage's `createBatch`). A batch it created reads
+// *Buat Batch #N* over the teal badge in its Asal (point 5 part 3) — from the batch's own origin (BatchSource).
+//
+// `createBatchTo` is where the button goes — the route passes `/products/batches/new`; no button without it.
+export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string } = {}) {
   const { current } = useTeam();
   const navigate = useNavigate();
   const location = useLocation();
@@ -92,6 +101,10 @@ export function SellingBatchesPage() {
   const money = useBatchMoney();
 
   const teamId = current?.teamId;
+  const creates = createBatchTo !== undefined && canCreateBatch(current);
+  const openCreate = () => {
+    if (createBatchTo !== undefined) void navigate(createBatchTo, { state: fromHere(location) });
+  };
 
   // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url), as the warehouse list's. Only the warehouse narrows
   // the list; the search, the expiry and the dates are held and marked (./pending.ts).
@@ -291,17 +304,42 @@ export function SellingBatchesPage() {
   return (
     <Stack gap="section" animationStyle="enter" data-testid="selling-batches-page">
       {/* THE PAGE NAMES ITSELF, what a batch is one click away on the ? beside the title (the-batch-explainer-sits-by-the-
-          title) — the warehouse list's head. */}
-      <Stack gap="0">
-        <HStack gap="1">
-          <Heading size="md">{t("batches.title")}</Heading>
-          <BatchExplainer iconOnly />
-        </HStack>
-        <Text fontSize="sm" color="fg.muted" data-testid="selling-batches-subtitle">
-          {/* On a phone one line — a shorter sentence, not the long one cut (a-phone-subtitle-is-one-short-line). */}
-          {t(isMobile ? "sellingBatches.subtitleShort" : "sellingBatches.subtitle")}
-        </Text>
-      </Stack>
+          title) — the warehouse list's head; *Buat Batch* at its right for the Owner and up (point 5 part 1). */}
+      <Flex align="flex-start" gap="card">
+        <Stack gap="0" flex="1" minW="0">
+          <HStack gap="1">
+            <Heading size="md">{t("batches.title")}</Heading>
+            <BatchExplainer iconOnly />
+          </HStack>
+          <Text fontSize="sm" color="fg.muted" data-testid="selling-batches-subtitle">
+            {/* On a phone one line — a shorter sentence, not the long one cut (a-phone-subtitle-is-one-short-line). */}
+            {t(isMobile ? "sellingBatches.subtitleShort" : "sellingBatches.subtitle")}
+          </Text>
+        </Stack>
+        {/* ITS ICON ALONE ON A PHONE (a-phone-header-action-is-an-icon) — the brand fill, the page's committing act. */}
+        {creates &&
+          (isMobile ? (
+            <CompactActions
+              menuLabel={t("restock.createBatch.action")}
+              actions={[
+                {
+                  id: "create-batch",
+                  label: t("restock.createBatch.action"),
+                  icon: Plus,
+                  primary: true,
+                  testId: "open-create-batch",
+                  onClick: openCreate,
+                },
+              ]}
+            />
+          ) : (
+            // A page's buttons are the theme's size (a-page-button-is-the-default-size) — *Restok Baru*'s look.
+            <Button colorPalette="brand" data-testid="open-create-batch" onClick={openCreate}>
+              <Icon as={Plus} boxSize="4" />
+              {t("restock.createBatch.action")}
+            </Button>
+          ))}
+      </Flex>
 
       {/* WHAT THIS LIST CANNOT DO YET (features/pending) — the folded strip; each part's ⚠ sits on its control. */}
       <NotImplementedSummary list={SELLING_BATCHES_PENDING} />

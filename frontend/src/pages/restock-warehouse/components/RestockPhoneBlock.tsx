@@ -8,6 +8,7 @@ import { SearchMark } from "../../../components/chrome/SearchMark";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
 import { FoundProduct } from "../../../components/products/FoundProduct";
 import { BoxPhoneBlock } from "../../../features/restock/BoxPhoneBlock";
+import { CreatedBatchParcel, isCreatedBatch } from "../../../features/restock/createBatch";
 import { tagsOfRequest } from "../../../features/restock/restockTags";
 import { askedQuantity } from "../../../features/restock/summary";
 import type { RestockRequest } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -73,6 +74,8 @@ export function RestockPhoneBlock({
       channelId={request.shipmentId}
       channel={channel}
       receipt={request.receipt}
+      // A batch the selling Owner created (its kind, isCreatedBatch) — its badge where the courier would be.
+      parcel={isCreatedBatch(request) ? <CreatedBatchParcel testId={`restock-created-batch-${id}`} /> : undefined}
       products={request.items.length}
       units={askedQuantity(request.items)}
       tags={tagsOfRequest(request)}

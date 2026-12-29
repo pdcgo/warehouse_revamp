@@ -108,6 +108,10 @@ function kindLabel(kind: StockChangeType): string {
       return t("inventory.transaction.order");
     case StockChangeType.RESTOCK:
       return t("inventory.transaction.restock");
+    // A created batch's receipt — its own word (the-selling-owner-creates-a-batch, point 2); its received-count
+    // correction (CREATE_BATCH_CORRECTION) falls to the corrections' word below, as a restock's does.
+    case StockChangeType.CREATE_BATCH:
+      return t("inventory.transaction.createBatch");
     case StockChangeType.RETURN:
       return t("inventory.transaction.return");
     case StockChangeType.TRANSFER_IN:

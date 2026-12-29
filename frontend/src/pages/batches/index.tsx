@@ -68,6 +68,9 @@ const DATE_FIELD_CODEC = enumCodec<number>([BatchDateField.ARRIVED, BatchDateFie
 //          (🚚 Restok)   [SL-01]       SKU-BERAS-5K ⧉      (⧗ 5 Jul)     Tersedia
 //
 // On a phone the filters are a sheet and each batch is a block.
+//
+// A BATCH THE SELLING OWNER CREATED (the-selling-owner-creates-a-batch, point 5 part 3) reads *Buat Batch #N* over the teal
+// badge in its Asal, as on the selling team's list — from the batch's own origin (BatchSource).
 export function BatchesPage() {
   const { current } = useTeam();
   const navigate = useNavigate();

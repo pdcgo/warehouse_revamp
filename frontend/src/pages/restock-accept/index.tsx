@@ -15,6 +15,7 @@ import { useTeamDetail } from "../../features/teams/queries";
 import { ReceiveBoxView, useInfoBeside } from "../../features/receiving/ReceiveBoxView";
 import type { CountedBox } from "../../features/receiving/ReceiveBoxView";
 import { unitHpp } from "../../features/restock/counting";
+import { isCreatedBatch } from "../../features/restock/createBatchRules";
 import { useAcceptRestockRequest, useRestockDoorPhotos, useRestockRequest } from "../../features/restock/queries";
 import { RESTOCK_STATUS_TABS } from "../../features/restock/statusTabs";
 import { restockLabel } from "../../features/restock/restockLabel";
@@ -169,6 +170,10 @@ export function RestockAcceptPage() {
   const landedOf = (item: RestockRequestItem, courierCharge: number) =>
     unitHpp(item.total, item.count, request.shipmentCost + courierCharge, allQty);
 
+  // A CREATED BATCH (the-selling-owner-creates-a-batch) came by no courier: no charge part, and Terima sends no charge,
+  // note or slip — the server refuses a charge on one (created_batch_no_courier).
+  const created = isCreatedBatch(request);
+
   async function send(box: CountedBox) {
     await accept.mutateAsync({
       teamId: teamId!,
@@ -183,9 +188,9 @@ export function RestockAcceptPage() {
         expiresOn: l.expiresOn,
         brokenPhotoFile: l.brokenPhotoFile,
       })),
-      warehouseAdditionalCost: box.charge,
-      warehouseAdditionalCostNote: box.chargeNote,
-      warehouseAdditionalCostFile: box.chargeFile,
+      warehouseAdditionalCost: created ? 0 : box.charge,
+      warehouseAdditionalCostNote: created ? "" : box.chargeNote,
+      warehouseAdditionalCostFile: created ? "" : box.chargeFile,
     });
 
     toaster.create({ type: "success", title: t("restock.accept.toast.accepted") });
@@ -207,7 +212,7 @@ export function RestockAcceptPage() {
       items={request.items}
       landedOf={landedOf}
       openingCharge={
-        request.warehouseAdditionalCost > 0
+        !created && request.warehouseAdditionalCost > 0
           ? {
               amount: request.warehouseAdditionalCost,
               note: request.warehouseAdditionalCostNote,
@@ -216,6 +221,7 @@ export function RestockAcceptPage() {
           : undefined
       }
       openingSlipLink={doorPhotos.slip}
+      withCharge={!created}
       team={requester.data?.name || t("restock.teamRef", { id: request.requestingTeamId.toString() })}
       photoUploadTo={teamId}
       busy={accept.isPending}

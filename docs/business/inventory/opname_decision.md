@@ -1496,6 +1496,8 @@ flowchart LR
 | outside a count | the same — an adjustment does not record it either |
 | withdrawn | my *Not Posted at finalize*, and its *neither ledger* rule |
 
+🔄 *(2026-12-28)* **A way in that pays nothing — [the-selling-owner-creates-a-batch](./batch_decision.md#the-selling-owner-creates-a-batch)**: the selling team's Owner may also create a batch, a restock with no paying account; the warehouse receives it at *Terima*. The rule above stands. ⛔ Not built.
+
 ## a-snapshot-includes-rows-at-zero
 
 > Owner, in chat *(2026-10-14)*: *"yes make it as recomended"* — to [opname Q19](./opname_clarify.md#question), 19a option i.
@@ -2126,6 +2128,10 @@ flowchart LR
 ✅ **Built 2026-11-03.** `FoundRequestCreate` refuses, inside its transaction, a product its team never had a batch of here —
 the same test the mint's price uses, so a batch emptied to 0 still counts as stocked. Approve keeps a defensive refusal.
 
+🔄 *(2026-12-28)* **The words name both ways in** — [the-selling-owner-creates-a-batch](./batch_decision.md#the-selling-owner-creates-a-batch) (point 6): *bring it in by restock, or the team's Owner creates a batch*; the count's *Add a Product Found Here* says the same. ⛔ Not built.
+
+✅ **Built 2026-12-29 — backlog #561**: both strings name both ways in — `foundNeverStockedHere` *"… — masukkan lewat restok, atau Owner timnya membuat batch."*, `neverStockedHere` *"… — masuknya lewat restok timnya, atau Owner timnya membuat batch."* (accepted with the screens, [the-create-batch-prototype-is-accepted](../../technical/frontend/batches_decision.md#the-create-batch-prototype-is-accepted)).
+
 ---
 
 ## the-reporter-may-withdraw-their-found
@@ -2261,6 +2267,8 @@ catalogue copied into inventory. `ProductSelect scope="warehouse"` in Report Fou
 found; each option reads *name · owner*. Perf: 2 statements, ~19 ms at 10,000 products held. e2e: staff report from the
 rack page; a warehouse Admin plans a one-product count through the picker. Archived products are offered, labelled —
 [an-archived-product-held-here-can-be-picked](#an-archived-product-held-here-can-be-picked).
+
+🔄 *(2026-12-29)* **The Stock screen no longer shares this set** — [a-warehouses-product-list-is-its-links](./context_decision.md#a-warehouses-product-list-is-its-links): the warehouse's Produk lists every product LINKED to it (`warehouse_products`), at 0 too. The picker keeps this verdict — what it holds or has held, by its batches.
 
 ---
 

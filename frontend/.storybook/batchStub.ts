@@ -35,6 +35,7 @@ import {
 } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import { racks } from "./fixtures";
 import { isEmptied, priceLogsOf, priceNow, resetBatchPriceScenario } from "./batchPriceScenario";
+import { asCreatedWhenMarked, markCreatedBatch, resetCreatedBatchScenario } from "./createdBatchScenario";
 import { allProducts } from "./productStub";
 import { correctionsOfBatch } from "./receivedCountScenario";
 
@@ -171,11 +172,13 @@ export function productFiguresForStory(productId: bigint, figures: ProductFigure
 }
 
 // A kind asked as a filter reaches what the server's does (ledger_history.go kindsWhere): ADJUST keeps the broken and the
-// found it reached before they had words of their own, RETURN the cancel.
+// found it reached before they had words of their own, RETURN the cancel, RECEIVE a created batch's receipt (its
+// `receiveTypes` — both are goods received at the door and put on a rack).
 function kindReaches(asked: MovementKind, kind: MovementKind): boolean {
   if (asked === kind) return true;
   if (asked === MovementKind.ADJUST) return kind === MovementKind.BROKEN || kind === MovementKind.FOUND;
   if (asked === MovementKind.RETURN) return kind === MovementKind.CANCEL;
+  if (asked === MovementKind.RECEIVE) return kind === MovementKind.CREATE_BATCH;
   return false;
 }
 
@@ -216,6 +219,8 @@ export function resetBatchStub() {
   figuresNow = null;
   // Koreksi Harga's corrections price these rows too — reset with them.
   resetBatchPriceScenario();
+  // A story's created batches (batchAsCreatedForStory) — none until a story marks one.
+  resetCreatedBatchScenario();
 }
 resetBatchStub();
 
@@ -226,6 +231,15 @@ resetBatchStub();
 /** A batch a Koreksi Harga story adds — Toko Anggrek's Minyak 7001 at Gudang Pusat, as productStub has it. */
 export function addBatchForStory(f: Parameters<typeof batch>[0]) {
   rows = [...rows.filter((b) => b.id !== f.id), batch(f)];
+}
+
+/**
+ * For ONE story (its `beforeEach`): batch `batchId` READ AS A CREATED BATCH (the-selling-owner-creates-a-batch) — origin
+ * BATCH_ORIGIN_CREATE_BATCH, its record restock `restockId` (*Buat Batch #N*), no resi — on BatchList and BatchDetail here
+ * and on productStub's OwnerBatchList alike (createdBatchScenario.ts). Never a fixture row: resetBatchStub undoes it.
+ */
+export function batchAsCreatedForStory(batchId: bigint, restockId: bigint) {
+  markCreatedBatch(batchId, restockId);
 }
 
 /** Units Koreksi Jumlah Terima took out of the batch, net (negative when more went back in). */
@@ -267,7 +281,8 @@ function toWire(b: BatchFixture) {
   const ready = readyNow(b);
   const used = b.used + (b.ready - countOut(b) - ready);
 
-  return {
+  // A batch a story marked as created (batchAsCreatedForStory) reads as the server sends one.
+  return asCreatedWhenMarked({
     id: b.id,
     deliveryId: b.deliveryId,
     receiptNo: b.receiptNo,
@@ -291,7 +306,7 @@ function toWire(b: BatchFixture) {
     acceptedBy: b.acceptedBy,
     origin: b.origin,
     returnOrderId: b.returnOrderId,
-  };
+  });
 }
 
 function visible(teamId: bigint, batchId: bigint): BatchFixture {

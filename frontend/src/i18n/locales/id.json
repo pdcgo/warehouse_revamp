@@ -1982,7 +1982,8 @@
         "courier": "kurir",
         "receipt": "resi",
         "receiptTaken": "resi yang belum dipakai restok lain",
-        "receiptChecking": "resi (sedang dicek)"
+        "receiptChecking": "resi (sedang dicek)",
+        "unitPrice": "harga satuan tiap produk"
       },
       "invoiceRefTaken": "Order ID ini sudah dipakai restok #{{id}}",
       "receiptTaken": "Resi ini sudah dipakai restok #{{id}}",
@@ -1996,7 +1997,8 @@
       "addLineNote": "Tambah Catatan Produk",
       "defaultSupplierTitle": "Supplier Default",
       "removeLineNote": "Hapus",
-      "warehousePlaceholder": "Pilih gudang"
+      "warehousePlaceholder": "Pilih gudang",
+      "unitPrice": "Harga satuan"
     },
     "cancel": {
       "title": "Batalkan Restok #{{id}}",
@@ -2396,7 +2398,27 @@
       "byApp": "Dipasang aplikasi"
     },
     "createdByFilter": "Dibuat oleh",
-    "acceptedByFilter": "Diterima oleh"
+    "acceptedByFilter": "Diterima oleh",
+    "createBatch": {
+      "action": "Buat Batch",
+      "title": "Buat Batch",
+      "subtitle": "Stok yang sudah ada di gudang — tanpa pembayaran. Gudang menerimanya di Terima, lalu jadi batch.",
+      "subtitleShort": "Stok di gudang, tanpa pembayaran.",
+      "noteTitle": "Catatan",
+      "notePlaceholder": "Contoh: Stok awal saat mulai pakai aplikasi",
+      "noteHelp": "Hal yang perlu diketahui gudang tentang batch ini.",
+      "noParcel": "tanpa pengiriman",
+      "openLoss": "{{count}} unit hilang di {{warehouse}} masih terbuka — diklaim dulu ke batch asalnya.",
+      "openLossRest": "{{count}} unit sisanya jadi batch baru.",
+      "openLossNone": "Tidak ada batch baru dari baris ini.",
+      "toastCreated": "Batch dibuat — menunggu Terima di gudang",
+      "editTitle": "Ubah Buat Batch",
+      "cancelTitle": "Batalkan Buat Batch #{{id}}",
+      "cancelNoMoney": "Tidak ada uang yang kembali — batch ini tidak membayar apa pun.",
+      "editBanner": "Menunggu Terima di gudang. Jumlah, harga satuan, dan catatan tiap baris masih bisa diubah, dan produk bisa ditambahkan — dengan catatan. Tidak ada baris yang bisa dihapus, dan gudangnya tetap seperti saat dibuat.",
+      "linesHint": "Jumlah, harga satuan, dan catatan masih bisa diubah. Baris yang sudah ada tetap dengan supplier dan tokonya; baris yang Anda tambahkan bisa memilih sendiri.",
+      "lockedWarehouse": "Tetap sejak batch dibuat"
+    }
   },
   "shops": {
     "title": "Toko",
@@ -3385,7 +3407,8 @@
       "adjustment": "Penyesuaian",
       "return": "Retur",
       "move": "Pindah rak",
-      "sample": "Sampel"
+      "sample": "Sampel",
+      "createBatch": "Buat Batch"
     },
     "foundWaits": "Stok berubah setelah disetujui Owner atau Admin gudang lain.",
     "adjustFoundWaitsApproval": "Setelah disetujui, unitnya lebih dulu mengklaim kembali kehilangan terlama produk ini yang masih terbuka, dengan harga saat hilang; sisanya masuk sebagai stok baru dengan harga terakhir di gudang ini.",
@@ -3860,7 +3883,9 @@
       "ago_one": "lewat {{count}} hari",
       "ago_other": "lewat {{count}} hari"
     },
-    "colRacks": "Rak"
+    "colRacks": "Rak",
+    "fromCreateBatch": "Buat Batch #{{id}}",
+    "sourceCreateBatch": "Buat Batch"
   },
   "sellingBatches": {
     "selectTeam": "Pilih tim untuk melihat batch-nya.",
@@ -4013,7 +4038,8 @@
       "broken": "Rusak",
       "found": "Ditemukan",
       "title": "Kegiatan",
-      "search": "Cari kegiatan"
+      "search": "Cari kegiatan",
+      "createBatch": "Buat Batch"
     },
     "incoming": "Dalam perjalanan",
     "lastOrder": "Pesanan terakhir",
@@ -7342,7 +7368,7 @@
       "adjustFound": "Stok ditemukan dilaporkan sebagai temuan — menunggu persetujuan Owner atau Admin gudang.",
       "adjustBatchArgs": "Penyesuaian rusak atau hilang butuh batch dan jumlah di atas 0.",
       "batchNotHere": "Batch ini tidak ditemukan untuk produk ini di gudang ini.",
-      "neverStockedHere": "Gudang ini belum pernah menyimpan {{product}} — masuknya lewat restok timnya.",
+      "neverStockedHere": "Gudang ini belum pernah menyimpan {{product}} — masuknya lewat restok timnya, atau Owner timnya membuat batch.",
       "notEnoughStock": "Stok {{product}} tidak cukup: diminta {{wanted}}, tersedia {{available}}.",
       "countTakesMoreThanHeld": "Hitungan ini mengambil {{product}} lebih banyak dari isi batch-nya: {{wanted}} dibuang atau hilang, batch-nya berisi {{available}}.",
       "batchNotFound": "Batch ini tidak ditemukan.",
@@ -7362,7 +7388,7 @@
       "foundRackGone": "Raknya sudah dihapus — tolak laporan ini.",
       "foundNoPrice": "Tidak ada yang bisa diklaim, dan tim ini belum pernah punya batch produk ini di sini — tidak bisa dicatat.",
       "foundOrderNoTake": "Pesanan #{{order}} tidak mengambil stok — tidak ada harga pokok untuk mengembalikan unitnya.",
-      "foundNeverStockedHere": "{{product}} belum pernah disimpan di sini untuk timnya — masukkan lewat restok.",
+      "foundNeverStockedHere": "{{product}} belum pernah disimpan di sini untuk timnya — masukkan lewat restok, atau Owner timnya membuat batch.",
       "foundOrderNotFound": "Pesanan ini tidak dikirim dari gudang ini.",
       "foundOrderNotLost": "Pesanan #{{order}} berstatus {{status}}, bukan hilang — hanya paket pesanan hilang yang kembali sebagai temuan; pesanan yang masih berjalan kembali sebagai retur.",
       "foundOrderOtherTeam": "{{product}} dan pesanan #{{order}} milik tim yang berbeda — temuan hanya menyebut pesanan hilang milik timnya sendiri.",

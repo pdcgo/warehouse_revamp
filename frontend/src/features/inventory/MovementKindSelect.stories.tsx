@@ -81,6 +81,34 @@ export const Searches: Story = {
   },
 };
 
+// A CREATED BATCH'S RECEIPT IS A KIND OF ITS OWN (the-selling-owner-creates-a-batch, point 2) — offered right after a
+// restock's receipt, by its own word, in the receipt's green; picked, the ledger is asked for CREATE_BATCH alone.
+export const OffersACreatedBatch: Story = {
+  name: "Offers a created batch",
+  play: async ({ canvasElement, args }) => {
+    const input = within(canvasElement).getByTestId("movement-kind-select");
+    await open(input);
+
+    const item = screen.getByTestId(`movement-kind-select-${MovementKind.CREATE_BATCH}`);
+    const word = within(item).getByText("Create Batch");
+    await expect(word.className).toMatch(/badge/);
+    // Right after Received.
+    const order = [...document.querySelectorAll("[data-testid^='movement-kind-select-']")]
+      .map((el) => el.getAttribute("data-testid") ?? "")
+      .filter((id) => /^movement-kind-select-\d+$/.test(id));
+    await expect(order.indexOf(`movement-kind-select-${MovementKind.CREATE_BATCH}`)).toBe(
+      order.indexOf(`movement-kind-select-${MovementKind.RECEIVE}`) + 1,
+    );
+    // Green, as a restock's receipt.
+    const received = within(screen.getByTestId(`movement-kind-select-${MovementKind.RECEIVE}`)).getByText("Received");
+    await expect(getComputedStyle(word).backgroundColor).toBe(getComputedStyle(received).backgroundColor);
+
+    await userEvent.click(item);
+    await waitFor(() => expect(input).toHaveValue("Create Batch"));
+    await expect(args.onChange).toHaveBeenLastCalledWith(MovementKind.CREATE_BATCH);
+  },
+};
+
 // One kind picked, then its × — back to every kind, emitted as UNSPECIFIED.
 export const PicksOneKindAndClears: Story = {
   name: "Picks one kind and clears",

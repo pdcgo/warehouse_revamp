@@ -35,6 +35,7 @@ import { divisionsOf } from "../src/features/products/division";
 import { addDays, jakartaDayOfUnix } from "../src/lib/jakartaDay";
 import { productBatches, products as productFixtures, teams as teamFixtures, warehouseStock } from "./fixtures";
 import { isEmptied, priceLogsOf, priceNow } from "./batchPriceScenario";
+import { asCreatedWhenMarked } from "./createdBatchScenario";
 import { filedProductsFrom, isLiveCategory, subtreeOf } from "./categoryStub";
 import { productRefusal } from "./refusalStub";
 import {
@@ -1046,7 +1047,8 @@ export function ownerBatchList(req: { teamId: bigint; filter?: { productId?: big
     .filter(({ b }) => inLens(req.filter?.warehouseId)(b))
     // Newest first; one day's deliveries by the batch's own number, newest first, as the server orders them.
     .sort((x, y) => (x.b.acceptedAt === y.b.acceptedAt ? (x.b.id > y.b.id ? -1 : 1) : x.b.acceptedAt > y.b.acceptedAt ? -1 : 1))
-    .map(({ product, b }) => ({
+    // A batch a story marked as created (batchStub's batchAsCreatedForStory) reads as the server sends one.
+    .map(({ product, b }) => asCreatedWhenMarked({
       id: b.id,
       deliveryId: b.id,
       receiptNo: `RST-${b.id}`,

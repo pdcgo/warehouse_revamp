@@ -130,6 +130,7 @@ export function ReceiveBoxView<T extends BoxItem>({
   landedOf,
   openingCharge,
   openingSlipLink,
+  withCharge = true,
   team,
   photoUploadTo,
   photoMark,
@@ -167,6 +168,11 @@ export function ReceiveBoxView<T extends BoxItem>({
   openingCharge?: { amount: number; note: string; file: string };
   /** That slip's signed link, once read. */
   openingSlipLink?: string;
+  /**
+   * Off for a box with no courier — a created batch (the-selling-owner-creates-a-batch: no tracking number, no courier and
+   * no courier's charge): no charge part is drawn, and the count is sent with no charge, note or slip.
+   */
+  withCharge?: boolean;
   /** The selling team that owes the charge back. */
   team: string;
   /** The team the door's photos are kept under — absent, they are only shown. */
@@ -287,11 +293,11 @@ export function ReceiveBoxView<T extends BoxItem>({
   };
   const worked = useRef(new Map<string, WorkedLine>());
 
-  // On Tidak ada, there is no charge, whatever was typed before.
-  const courierCharge = chargeAsked ? toRupiah(charge) : 0;
+  // On Tidak ada, there is no charge, whatever was typed before — nor on a box with no courier (`withCharge` off).
+  const courierCharge = withCharge && chargeAsked ? toRupiah(charge) : 0;
   // On Ada, the amount is required (the-courier-is-paid-once-per-restock); what it was for is optional
   // (the-couriers-charge-note-is-optional), so Terima never waits for it.
-  const chargeAmountMissing = chargeAsked && courierCharge <= 0;
+  const chargeAmountMissing = withCharge && chargeAsked && courierCharge <= 0;
   // A photo holds Terima up only where it is kept: one that is only shown never finishes uploading.
   const uploading = (photo: DoorPhoto | null) => photoUploadTo !== undefined && photoUploading(photo);
 
@@ -431,24 +437,26 @@ export function ReceiveBoxView<T extends BoxItem>({
   // every landed price in the lines.
   const infoColumn = (
     <Stack gap="section" minW="0" data-testid="accept-info">
-      <Card.Root data-jump="charge" scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)" css={FLASH_ON_LANDING}>
-        <Card.Body>
-          <ChargeSection
-            asked={chargeAsked}
-            onAsked={setChargeAsked}
-            amount={charge}
-            charge={courierCharge}
-            note={chargeNote}
-            onAmount={setCharge}
-            onNote={setChargeNote}
-            photo={shownChargePhoto}
-            onPhoto={takesPhotos ? setChargePhoto : undefined}
-            photoUploadTo={photoUploadTo}
-            photoMark={photoMark}
-            team={team}
-          />
-        </Card.Body>
-      </Card.Root>
+      {withCharge && (
+        <Card.Root data-jump="charge" scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)" css={FLASH_ON_LANDING}>
+          <Card.Body>
+            <ChargeSection
+              asked={chargeAsked}
+              onAsked={setChargeAsked}
+              amount={charge}
+              charge={courierCharge}
+              note={chargeNote}
+              onAmount={setCharge}
+              onNote={setChargeNote}
+              photo={shownChargePhoto}
+              onPhoto={takesPhotos ? setChargePhoto : undefined}
+              photoUploadTo={photoUploadTo}
+              photoMark={photoMark}
+              team={team}
+            />
+          </Card.Body>
+        </Card.Root>
+      )}
       {info}
     </Stack>
   );

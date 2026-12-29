@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { withHistoryRecords } from "../../../.storybook/historyRecords";
+import { batchAsCreatedForStory } from "../../../.storybook/batchStub";
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -109,6 +110,25 @@ export const Mobile: Story = {
     await userEvent.click(canvas.getByTestId("selling-batch-detail-tab-info"));
     await waitFor(() => expect(canvas.getByTestId("selling-batch-detail-received-by")).toHaveTextContent("Dewi Lestari"));
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+// A BATCH THE OWNER CREATED (the-selling-owner-creates-a-batch, point 5 part 3) — its pill under the title reads *Buat Batch
+// #N ›* over the teal, from the batch's origin (BATCH_ORIGIN_CREATE_BATCH — the stub's batchAsCreatedForStory, its record
+// 7001), and opens that record as a restock's does.
+export const ACreatedBatch: Story = {
+  name: "A created batch",
+  beforeEach: () => {
+    batchAsCreatedForStory(7001n, 7001n);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const pill = canvas.getByTestId("selling-batch-detail-source");
+    await expect(pill).toHaveTextContent(/^Create Batch #7001$/);
+    await expect(pill).toHaveAttribute("data-kind", "create");
+    await userEvent.click(pill);
+    await canvas.findByTestId("at-restock-detail", {}, { timeout: 4000 });
   },
 };
 

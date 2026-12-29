@@ -6,10 +6,11 @@ import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { resetRestockStub, restockNotesOf, restockWire } from "../../../../.storybook/restockStub";
+import { resetRestockStub, restockAsCreatedBatchForStory, restockNotesOf, restockWire } from "../../../../.storybook/restockStub";
 import { restockWriteScenario } from "../../../../.storybook/restockWriteScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import { RestockKind, RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
+import i18n from "../../../i18n/config";
 import { restockClient } from "../../../api/clients";
 import { userEvent } from "../../../lib/userEventStory";
 import { RestockFormPage } from "../index";
@@ -285,5 +286,46 @@ export const AnEditSendsNoNote: Story = {
     );
     await expect(restockNotesOf(ONGOING.id).map((n) => n.note)).toEqual(["Untuk promo 10.10"]);
     await expect(restockWire(ONGOING.id).invoiceRefId).toBe("INV-88");
+  },
+};
+
+// A CREATED BATCH'S EDIT (the-selling-owner-creates-a-batch — ⚠ the decision's reading: its lines stay editable by the
+// Owner and up until Terima, as the-lines-stay-editable-until-accepted). The SAME edit route opens the trimmed form when
+// the restock's kind is CREATE_BATCH: *Ubah Buat Batch* over its subtitle, each line at its stored UNIT price
+// (`price_unit`), no *Pembayaran dan Paket*, the arrived rules (no line removed) in its own words; *Simpan* sends each
+// line's unit price back — the header exactly as stored (no account, no parcel).
+export const ACreatedBatchEditsItsUnitPrices: Story = {
+  name: "Created batch · unit-price lines",
+  render: () => <EditArrived />,
+  beforeEach: () => restockAsCreatedBatchForStory(ARRIVED.id),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+
+    await expect(canvas.getByRole("heading", { name: i18n.t("restock.createBatch.editTitle") })).toBeVisible();
+    await expect(canvas.getByTestId("create-batch-subtitle")).toBeVisible();
+    await expect(canvas.getByTestId("restock-arrived-banner")).toHaveTextContent(i18n.t("restock.createBatch.editBanner"));
+    await expect(canvas.getByTestId("restock-lines-locked-hint")).toHaveTextContent(i18n.t("restock.createBatch.linesHint"));
+    // No payment and no parcel to show, closed or not.
+    for (const gone of ["restock-finance-account", "restock-invoice-ref", "restock-receipt", "restock-shipping-cost", "restock-header-locked"]) {
+      await expect(canvas.queryByTestId(gone)).toBeNull();
+    }
+    // Beras, 5 × Rp 65.000: the unit price, never the total.
+    await expect(canvas.queryByTestId("restock-total-price-1")).toBeNull();
+    await expect(canvas.getByTestId("restock-unit-price-1")).toHaveValue("65.000");
+    await expect(canvas.queryByTestId("restock-remove-1")).toBeNull();
+
+    await fillIn(canvas.getByTestId("restock-unit-price-1"), "70000");
+    const submit = canvas.getByTestId("submit-restock");
+    await expect(submit).toHaveTextContent(i18n.t("restock.form.saveChanges"));
+    await waitFor(() => expect(submit).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(submit);
+
+    await canvas.findByTestId("at-restock-list", {}, { timeout: 4000 });
+    const stored = restockWire(ARRIVED.id);
+    await expect(stored.kind).toBe(RestockKind.CREATE_BATCH);
+    await expect(stored.financeAccountId).toBe(0n);
+    await expect([stored.items[1]!.priceUnit, stored.items[1]!.total]).toEqual([70000, 350000]);
+    // The line not touched goes back at its stored unit price, exactly.
+    await expect(stored.items[0]!.priceUnit).toBe(400000 / 12);
   },
 };

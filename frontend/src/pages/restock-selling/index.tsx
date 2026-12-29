@@ -95,6 +95,7 @@ import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState 
 import { PaymentBreakdown } from "./components/PaymentBreakdown";
 import { RestockSummary } from "./components/RestockSummary";
 import { SellingRestockPhoneBlock } from "./components/SellingRestockPhoneBlock";
+import { CreatedBatchParcel, isCreatedBatch } from "../../features/restock/createBatch";
 import { RESTOCK_SELLING_PENDING } from "./pending";
 // Backlog #101 — how a problem / lost restock reads once resolutions are recorded (*N resolusi* / *Selesai*).
 import { ResolutionMark } from "../../features/restockResolution/ListMarks";
@@ -151,6 +152,11 @@ const NAME_LOOKUP_SIZE = 200;
 // EVERY FILTER IS SERVER-SIDE, and that is not an implementation detail. The list is paginated, so a
 // filter applied here would narrow the loaded page only — while `totalItems` went on counting the
 // unfiltered set and the pager confidently offered pages that no longer existed.
+//
+// A BATCH THE OWNER CREATED IS A ROW HERE TOO (the-selling-owner-creates-a-batch, point 5 part 3, A) — till Terima, where
+// the parcel would be the teal *Buat Batch* badge over *tanpa pengiriman*; it has no button of its own here (point 5 part
+// 1: *Buat Batch* sits on Produk ▸ Batch). The server says which rows are: `RestockRequest.kind` (isCreatedBatch); its
+// filters, tabs, labels and counts take it as a restock row.
 export function RestockSellingPage() {
   const { current } = useTeam();
   const writable = canWrite(current);
@@ -614,21 +620,25 @@ export function RestockSellingPage() {
                     {/* How it travels: the courier, and its resi to copy under it. A resi can run very long, so it is cut
                         and its tooltip says it whole. */}
                     <Table.Cell data-testid={`restock-shipment-${request.id}`}>
-                      <Stack gap="0" align="start" minW="0">
-                        <ShipmentChannelBadge
-                          channelId={request.shipmentId}
-                          channel={couriers.data?.get(request.shipmentId.toString())}
-                        />
-                        {request.receipt.trim() !== "" && (
-                          <CopyText
-                            value={request.receipt.trim()}
-                            mono
-                            maxW={REFERENCE_MAX_W}
-                            highlight={term}
-                            testId={`restock-receipt-${request.id}`}
+                      {isCreatedBatch(request) ? (
+                        <CreatedBatchParcel testId={`restock-created-batch-${request.id}`} />
+                      ) : (
+                        <Stack gap="0" align="start" minW="0">
+                          <ShipmentChannelBadge
+                            channelId={request.shipmentId}
+                            channel={couriers.data?.get(request.shipmentId.toString())}
                           />
-                        )}
-                      </Stack>
+                          {request.receipt.trim() !== "" && (
+                            <CopyText
+                              value={request.receipt.trim()}
+                              mono
+                              maxW={REFERENCE_MAX_W}
+                              highlight={term}
+                              testId={`restock-receipt-${request.id}`}
+                            />
+                          )}
+                        </Stack>
+                      )}
                     </Table.Cell>
                     {/* The order number at the store it was bought from — its invoice (a-restock-has-one-invoice). */}
                     <Table.Cell data-testid={`restock-reference-${request.id}`}>

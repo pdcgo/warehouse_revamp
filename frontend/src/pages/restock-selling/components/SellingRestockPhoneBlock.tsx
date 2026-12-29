@@ -11,6 +11,7 @@ import { SearchMark } from "../../../components/chrome/SearchMark";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
 import { FoundProduct } from "../../../components/products/FoundProduct";
 import { SellingRestockRowSheet } from "../../../features/restock/SellingRestockActions";
+import { CreatedBatchParcel, isCreatedBatch } from "../../../features/restock/createBatch";
 import { RestockTagChips } from "../../../features/restock/RestockTagChips";
 import { tagsOfRequest } from "../../../features/restock/restockTags";
 import { askedQuantity, committedValue } from "../../../features/restock/summary";
@@ -133,25 +134,35 @@ export function SellingRestockPhoneBlock({
         </Flex>
 
         <Flex align="center" gap="3">
-          <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
-            {channel && courierLogo(channel.code) ? (
-              <BrandLogo courier={channel.code} />
-            ) : (
-              <Icon as={Truck} boxSize="5" color="fg.muted" />
-            )}
-          </Flex>
-          <Box flex="1" minW="0" data-testid={`restock-shipment-${id}`}>
-            <Text fontWeight="bold" truncate textDecoration={channel?.isDeleted ? "line-through" : undefined}>
-              {courierName}
-            </Text>
-            {receipt !== "" ? (
-              <CopyText value={receipt} mono maxW="full" highlight={term} testId={`restock-receipt-${id}`} />
-            ) : (
-              <Text fontSize="sm" color="fg.muted">
-                —
-              </Text>
-            )}
-          </Box>
+          {isCreatedBatch(request) ? (
+            // NO PARCEL (the-selling-owner-creates-a-batch, point 5 part 3): a created batch, by its kind — the badge over
+            // *tanpa pengiriman*, where the courier's tile and its resi would be; the counts stay.
+            <Box flex="1" minW="0" data-testid={`restock-shipment-${id}`}>
+              <CreatedBatchParcel testId={`restock-created-batch-${id}`} />
+            </Box>
+          ) : (
+            <>
+              <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
+                {channel && courierLogo(channel.code) ? (
+                  <BrandLogo courier={channel.code} />
+                ) : (
+                  <Icon as={Truck} boxSize="5" color="fg.muted" />
+                )}
+              </Flex>
+              <Box flex="1" minW="0" data-testid={`restock-shipment-${id}`}>
+                <Text fontWeight="bold" truncate textDecoration={channel?.isDeleted ? "line-through" : undefined}>
+                  {courierName}
+                </Text>
+                {receipt !== "" ? (
+                  <CopyText value={receipt} mono maxW="full" highlight={term} testId={`restock-receipt-${id}`} />
+                ) : (
+                  <Text fontSize="sm" color="fg.muted">
+                    —
+                  </Text>
+                )}
+              </Box>
+            </>
+          )}
           <Stack gap="1" align="flex-end" flexShrink={0}>
             <Badge colorPalette="gray" data-testid={`restock-suppliers-${id}`}>
               {t("restock.selling.suppliersBadge", { count: suppliers })}

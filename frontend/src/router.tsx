@@ -167,6 +167,8 @@ const SellingBatchesPage = lazy(() =>
 const SellingBatchDetailPage = lazy(() =>
   import("./pages/selling-batch-detail").then((m) => ({ default: m.SellingBatchDetailPage })),
 );
+// *Buat Batch* (the-selling-owner-creates-a-batch) — the restock form trimmed, under Produk ▸ Batch.
+const BatchCreatePage = lazy(() => import("./pages/batch-create").then((m) => ({ default: m.BatchCreatePage })));
 const BatchDetailPage = lazy(() =>
   import("./pages/batch-detail").then((m) => ({ default: m.BatchDetailPage })),
 );
@@ -421,7 +423,19 @@ function CustomShipmentDetailRoute() {
 // A SELLING TEAM'S BATCH LIST (the-selling-team-has-a-batch-list), under its Produk. A warehouse has its own, under
 // Inventaris — an address of this one in a warehouse lands there.
 function SellingBatchesRoute() {
-  return <ByTeamType warehouse={<Navigate to="/inventories/batches" replace />} other={<SellingBatchesPage />} />;
+  return (
+    <ByTeamType
+      warehouse={<Navigate to="/inventories/batches" replace />}
+      // *Buat Batch* at the right of the title, for the Owner and up (the-create-batch-prototype-is-accepted).
+      other={<SellingBatchesPage createBatchTo="/products/batches/new" />}
+    />
+  );
+}
+
+// *BUAT BATCH* (the-selling-owner-creates-a-batch) — a selling team's, so a warehouse's address of it lands on its own batch
+// list, as the list's does. Who of the selling team may is the page's (BatchCreatePage: the Owner and up).
+function BatchCreateRoute() {
+  return <ByTeamType warehouse={<Navigate to="/inventories/batches" replace />} other={<BatchCreatePage />} />;
 }
 
 // …and one of its batches (owner: *"sesuaikan juga detailnya"*): the team's page of it; in a warehouse, the warehouse's.
@@ -533,6 +547,8 @@ export const router = createBrowserRouter([
       { path: "products/bundles/:bundleId/edit", element: write(<BundleEditPage />) },
       // A selling team's batches (the-selling-team-has-a-batch-list) — the static segment outranks `products/:productId`.
       { path: "products/batches", element: <SellingBatchesRoute /> },
+      // Static `new` outranks `:batchId` (react-router ranks a static segment first).
+      { path: "products/batches/new", element: write(<BatchCreateRoute />) },
       { path: "products/batches/:batchId", element: <SellingBatchDetailRoute /> },
       // A warehouse's reprint of changed codes (backlog #151) — read by a monitor too, so no write() gate: Cetak is the
       // page's own, for the warehouse's people. The static segment outranks `products/:productId`.

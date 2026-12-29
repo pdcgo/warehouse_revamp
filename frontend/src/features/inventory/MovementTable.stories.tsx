@@ -18,6 +18,8 @@ import { MovementTable, type MovementRow } from "./MovementTable";
 //   | Empty                | the page's own sentence under the header                         |
 //   | EachKindByItsOwnWord | a cancel, a broken and a found unit each by its own word (#143)  |
 //   | TheProductPagesKeepTheirWords | the product pages say Return / Adjustment for them, as before |
+//   | ACreatedBatchByItsOwnWord | a created batch's receipt is *Create Batch*, green as a restock's |
+//   | ACreatedBatchOnTheProductPages | the product pages say *Create Batch* for it too, never *Restock* |
 //   | AnOldMovementGivesItsClockOnHover | past 6 months the day and its year, the full moment on hover (#403) |
 
 const row = (id: bigint, createdAt: string, kind: MovementKind, delta: bigint, balance: bigint, extra: Partial<MovementRow> = {}): MovementRow => ({
@@ -130,6 +132,40 @@ export const TheProductPagesKeepTheirWords: Story = {
     await expect(canvas.getByTestId("ledger-row-13")).toHaveTextContent("Return");
     await expect(canvas.getByTestId("ledger-row-12")).toHaveTextContent("Adjustment");
     await expect(canvas.getByTestId("ledger-row-11")).toHaveTextContent("Adjustment");
+  },
+};
+
+// A CREATED BATCH'S RECEIPT (the-selling-owner-creates-a-batch, point 2: its own kind, *create batch*) — said by its own
+// word on the warehouse's screens and on the product pages alike, never a restock's; and IN, the receipt's green.
+const createBatchRows: MovementRow[] = [
+  row(32n, "2026-10-05T09:00:00+07:00", MovementKind.CREATE_BATCH, 24n, 34n),
+  row(31n, "2026-10-04T09:00:00+07:00", MovementKind.RECEIVE, 10n, 10n),
+];
+
+/** A created batch's receipt reads *Create Batch*, a badge in the same green as a restock's *Received*. */
+export const ACreatedBatchByItsOwnWord: Story = {
+  name: "A created batch by its own word",
+  args: { movements: createBatchRows, kindBadge: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const kind = canvas.getByTestId("ledger-row-32-kind");
+    const received = canvas.getByTestId("ledger-row-31-kind");
+
+    await expect(kind).toHaveTextContent(/^Create Batch$/);
+    await expect(received).toHaveTextContent(/^Received$/);
+    await expect(getComputedStyle(kind).backgroundColor).toBe(getComputedStyle(received).backgroundColor);
+  },
+};
+
+/** The product pages name its transaction too: *Create Batch*, not *Restock*. */
+export const ACreatedBatchOnTheProductPages: Story = {
+  name: "A created batch on the product pages",
+  args: { movements: createBatchRows, wording: "transaction" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("ledger-row-32")).toHaveTextContent("Create Batch");
+    await expect(canvas.getByTestId("ledger-row-32")).not.toHaveTextContent("Restock");
+    await expect(canvas.getByTestId("ledger-row-31")).toHaveTextContent("Restock");
   },
 };
 

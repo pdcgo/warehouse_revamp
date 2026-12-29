@@ -39,6 +39,13 @@ export function modeFor(request: RestockRequest, teamId: bigint): FormMode {
 }
 
 /**
+ * WHAT A LINE'S PRICE BOX HOLDS — a restock's line is typed as its TOTAL, as the invoice prints it
+ * (a-line-is-typed-as-its-total); a created batch's as the price of ONE unit (the-selling-owner-creates-a-batch, point 5
+ * part 2: *Harga satuan*, not a total — there is no invoice behind it, and the unit price is the batch's `price_unit`).
+ */
+export type Priced = "total" | "unit";
+
+/**
  * One editable line. The numbers are STRINGS while typed (an empty box is not 0); the identity is the product — a
  * restock lists each product once (a-product-appears-once-per-restock), and the picker cannot tick one twice.
  */
@@ -52,6 +59,8 @@ export interface LineDraft {
   count: string;
   /** The line's TOTAL as the invoice prints it; the per-piece price is derived for display only. */
   total: string;
+  /** A created batch's line: the price of ONE unit, typed (`Priced` "unit"); the restock form leaves it empty. */
+  unitPrice: string;
   /** Any team's supplier; 0n = not connected (a-line-connects-to-any-teams-supplier-from-a-popup). */
   supplierId: bigint;
   /** One of that supplier's stores; 0n = none (a-line-may-name-a-supplier-without-a-channel). */
@@ -82,6 +91,7 @@ export function lineFromPicked(p: PickedProduct): LineDraft {
     name: p.name,
     count: "1",
     total: "",
+    unitPrice: "",
     supplierId: 0n,
     supplierChannelId: 0n,
     followsAll: false,
@@ -92,7 +102,11 @@ export function lineFromPicked(p: PickedProduct): LineDraft {
   };
 }
 
-export function lineFromItem(item: RestockRequestItem): LineDraft {
+/**
+ * A stored line, as the form edits it. `priced` "unit" (a created batch) seeds the UNIT price box from the line's stored
+ * `price_unit` — kept as typed since #560; a restock's line is edited as its total, and its box stays empty.
+ */
+export function lineFromItem(item: RestockRequestItem, priced: Priced = "total"): LineDraft {
   return {
     itemId: item.id,
     productId: item.productId,
@@ -100,6 +114,7 @@ export function lineFromItem(item: RestockRequestItem): LineDraft {
     name: item.name,
     count: String(item.count),
     total: String(item.total),
+    unitPrice: priced === "unit" ? String(item.priceUnit) : "",
     supplierId: item.supplierId,
     supplierChannelId: item.supplierChannelId,
     followsAll: false,
@@ -142,13 +157,23 @@ export function toQty(raw: string): number {
   return n;
 }
 
-/** The line's money — the typed total; blank reads as 0, which the form no longer saves (the-count-and-total-are-required). */
-export function lineMoney(line: LineDraft): number {
+/**
+ * The line's money — the typed total; blank reads as 0, which the form no longer saves (the-count-and-total-are-required).
+ * A created batch's line (`priced` "unit") is its unit price × its count.
+ */
+export function lineMoney(line: LineDraft, priced: Priced = "total"): number {
+  if (priced === "unit") return toRupiah(line.unitPrice) * toQty(line.count);
+
   return toRupiah(line.total);
 }
 
-/** What one piece cost, derived — total ÷ count, rounded only where it is shown; 0 while the count is not valid. */
-export function perPiece(line: LineDraft): number {
+/**
+ * What one piece cost — derived on a restock's line, total ÷ count, rounded only where it is shown; 0 while the count is
+ * not valid. On a created batch's line it is what was typed.
+ */
+export function perPiece(line: LineDraft, priced: Priced = "total"): number {
+  if (priced === "unit") return toRupiah(line.unitPrice);
+
   const qty = toQty(line.count);
 
   return qty > 0 ? lineMoney(line) / qty : 0;
@@ -162,11 +187,12 @@ export function needsNote(mode: FormMode, line: LineDraft): boolean {
 /**
  * The restock's money as the selling team agreed to it: the goods plus the shipping it paid — and NEVER the courier's
  * charge at the door, which the warehouse paid later and is owed back as its own debt
- * (the-couriers-charge-stays-out-of-total). The form has no such field, and this is why.
+ * (the-couriers-charge-stays-out-of-total). The form has no such field, and this is why. A created batch has no shipping:
+ * its total is the goods.
  */
-export function totals(lines: LineDraft[], shippingCost: string) {
-  const goods = lines.reduce((sum, l) => sum + lineMoney(l), 0);
-  const shipping = toRupiah(shippingCost);
+export function totals(lines: LineDraft[], shippingCost: string, priced: Priced = "total") {
+  const goods = lines.reduce((sum, l) => sum + lineMoney(l, priced), 0);
+  const shipping = priced === "unit" ? 0 : toRupiah(shippingCost);
 
   return { goods, shipping, total: goods + shipping };
 }
@@ -176,6 +202,7 @@ export type MissingId =
   | "lines"
   | "count"
   | "total"
+  | "unitPrice"
   | "newLineNote"
   | "warehouse"
   | "account"
@@ -200,6 +227,9 @@ export type MissingId =
  * ⚠ Stricter than the server: it takes a restock with no courier or no resi, and a resi or
  * Order ID another restock holds. A supplier closed by the box's arrival, and the payment and parcel closed with it,
  * are never asked for — they cannot be given.
+ *
+ * A CREATED BATCH (`priced` "unit", the-selling-owner-creates-a-batch) asks the products — each with a count and a UNIT
+ * price — and the warehouse, and stops there: it names no paying account and has no parcel (point 1, point 5 part 2).
  */
 export function missingParts(args: {
   mode: FormMode;
@@ -210,21 +240,25 @@ export function missingParts(args: {
   invoiceRefCheck: RefCheck["state"];
   receiptCheck: RefCheck["state"];
   lines: LineDraft[];
+  priced?: Priced;
 }): MissingId[] {
   const { mode, warehouseId, financeAccountId, shipmentId, receipt, invoiceRefCheck, receiptCheck, lines } = args;
+  const priced = args.priced ?? "total";
   const out: MissingId[] = [];
   const parcelOpen = mode !== "arrived";
 
   if (lines.length === 0) out.push("lines");
   if (lines.some((l) => toQty(l.count) < 1)) out.push("count");
   // A TOTAL ABOVE ZERO on every line (owner: *"jumlah dan total produk juga wajib"*, the-count-and-total-are-required) —
-  // a blank total no longer passes as a free sample.
-  if (lines.some((l) => lineMoney(l) <= 0)) out.push("total");
+  // a blank total no longer passes as a free sample. A created batch's line: a unit price above zero.
+  if (priced === "unit" ? lines.some((l) => toRupiah(l.unitPrice) <= 0) : lines.some((l) => lineMoney(l) <= 0)) {
+    out.push(priced === "unit" ? "unitPrice" : "total");
+  }
   if (lines.some((l) => needsNote(mode, l))) out.push("newLineNote");
   if (warehouseId === 0n) out.push("warehouse");
   // REQUIRED (a-restock-names-its-paying-account). While arrived it is closed, and was set when the restock was
-  // raised, so it is not asked for again — nor is anything closed with it.
-  if (!parcelOpen) return out;
+  // raised, so it is not asked for again — nor is anything closed with it. A created batch has neither.
+  if (!parcelOpen || priced === "unit") return out;
 
   if (financeAccountId === 0n) out.push("account");
   // The Order ID is optional — but one another restock holds is not given.

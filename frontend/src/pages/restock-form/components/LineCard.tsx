@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Badge,
@@ -22,7 +23,7 @@ import { ProductListItem } from "../../../components/products/ProductListItem";
 import { CurrencyInput } from "../../../components/inputs/CurrencyInput";
 import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { useIsMobile } from "../../../layouts/shell";
-import { type FormMode, type LineDraft, needsNote, supplierOpen } from "../draft";
+import { type FormMode, type LineDraft, type Priced, needsNote, supplierOpen } from "../draft";
 import { SupplierBox } from "../../../features/restock/SupplierBox";
 
 /** A line's note — the contract's `max_len`. */
@@ -38,6 +39,13 @@ export interface LineCardProps {
   channels: Record<string, SupplierChannel>;
   /** The form has a supplier for all products (one-supplier-for-all-in-two-steps). */
   hasAllSupplier: boolean;
+  /**
+   * What the price box holds: a restock's line its TOTAL (the default, a-line-is-typed-as-its-total), a created batch's
+   * line the price of ONE unit — *Harga satuan* (the-selling-owner-creates-a-batch, point 5 part 2).
+   */
+  priced?: Priced;
+  /** Said under where it was bought, before its note — a created batch's open-loss notice (point 7). */
+  notice?: ReactNode;
   onPatch: (patch: Partial<LineDraft>) => void;
   /** Back to the supplier for all products, from a line that picked its own. */
   onFollowAll: () => void;
@@ -68,6 +76,8 @@ export function LineCard({
   suppliers,
   channels,
   hasAllSupplier,
+  priced = "total",
+  notice,
   onPatch,
   onFollowAll,
   onRemove,
@@ -131,17 +141,33 @@ export function LineCard({
         />
       </Field.Root>
 
-      <Field.Root required w={isMobile ? "full" : "32"}>
-        <Field.Label>
-          {t("restock.form.lineTotal")}
-          <Field.RequiredIndicator data-testid={`restock-total-required-${index}`} />
-        </Field.Label>
-        <CurrencyInput
-          value={line.total}
-          data-testid={`restock-total-price-${index}`}
-          onChange={(total) => onPatch({ total })}
-        />
-      </Field.Root>
+      {priced === "unit" ? (
+        // A CREATED BATCH'S LINE IS TYPED AS ONE UNIT'S PRICE (the-selling-owner-creates-a-batch, point 5 part 2) — the
+        // batch's `price_unit`; there is no invoice to copy a total from. Required as the restock's total is.
+        <Field.Root required w={isMobile ? "full" : "32"}>
+          <Field.Label>
+            {t("restock.form.unitPrice")}
+            <Field.RequiredIndicator data-testid={`restock-unit-price-required-${index}`} />
+          </Field.Label>
+          <CurrencyInput
+            value={line.unitPrice}
+            data-testid={`restock-unit-price-${index}`}
+            onChange={(unitPrice) => onPatch({ unitPrice })}
+          />
+        </Field.Root>
+      ) : (
+        <Field.Root required w={isMobile ? "full" : "32"}>
+          <Field.Label>
+            {t("restock.form.lineTotal")}
+            <Field.RequiredIndicator data-testid={`restock-total-required-${index}`} />
+          </Field.Label>
+          <CurrencyInput
+            value={line.total}
+            data-testid={`restock-total-price-${index}`}
+            onChange={(total) => onPatch({ total })}
+          />
+        </Field.Root>
+      )}
     </>
   );
 
@@ -250,6 +276,9 @@ export function LineCard({
               changeTestId={`${id}-picker`}
             />
           </Stack>
+
+          {/* ── What happens to it first — a created batch's open-loss notice (point 7) ───────────────── */}
+          {notice}
 
           {/* ── The selling team's note on the line — Catatan produk ─────────────────────────────── */}
           {!noteShown ? (

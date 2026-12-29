@@ -43,6 +43,7 @@ export function BoxPhoneBlock({
   channelId,
   channel,
   receipt,
+  parcel,
   products,
   units,
   tags,
@@ -68,6 +69,11 @@ export function BoxPhoneBlock({
   channelId: bigint;
   channel?: ShipmentChannel;
   receipt: string;
+  /**
+   * Drawn where the courier's tile and name are, for a box with no parcel — a created batch's *Buat Batch* badge over
+   * *tanpa pengiriman* (the-selling-owner-creates-a-batch, point 5 part 3). The counts stay.
+   */
+  parcel?: ReactNode;
   products: number;
   units: bigint;
   tags: RestockTag[];
@@ -128,15 +134,23 @@ export function BoxPhoneBlock({
       {line}
 
       <Flex align="center" gap="3">
-        <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
-          {channel && courierLogo(channel.code) ? <BrandLogo courier={channel.code} /> : <Icon as={Truck} boxSize="5" color="fg.muted" />}
-        </Flex>
-        <Box flex="1" minW="0">
-          <Text fontWeight="bold" truncate textDecoration={channel?.isDeleted ? "line-through" : undefined}>
-            {courierName}
-          </Text>
-          {resi !== "" && <CopyText value={resi} mono maxW="full" highlight={resiTerm} testId={id("receipt")} />}
-        </Box>
+        {parcel ? (
+          <Box flex="1" minW="0">
+            {parcel}
+          </Box>
+        ) : (
+          <>
+            <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
+              {channel && courierLogo(channel.code) ? <BrandLogo courier={channel.code} /> : <Icon as={Truck} boxSize="5" color="fg.muted" />}
+            </Flex>
+            <Box flex="1" minW="0">
+              <Text fontWeight="bold" truncate textDecoration={channel?.isDeleted ? "line-through" : undefined}>
+                {courierName}
+              </Text>
+              {resi !== "" && <CopyText value={resi} mono maxW="full" highlight={resiTerm} testId={id("receipt")} />}
+            </Box>
+          </>
+        )}
         <Stack gap="1" align="flex-end" flexShrink={0}>
           <Badge colorPalette="gray" data-testid={id("products")}>
             {t("restock.inbound.productsBadge", { count: products })}

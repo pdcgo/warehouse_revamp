@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { useCanWrite } from "../team/TeamContext";
+import { useCanWrite, useTeam } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Box, Button, Field, Flex, HStack, Icon, RadioCard, SimpleGrid, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
 import {
@@ -23,6 +23,7 @@ import { rpcError } from "../../api/clients";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { useCancelRestockRequest, useMarkLostRestockRequest } from "./queries";
+import { canCreateBatch, isCreatedBatch } from "./createBatchRules";
 import { committedValue } from "./summary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
@@ -47,6 +48,14 @@ import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 //                                          applies the arrived rules
 //   accepted · lost · cancelled → nothing  a record of what happened
 //
+// A CREATED BATCH (the-selling-owner-creates-a-batch — `kind` CREATE_BATCH, created straight at arrived) is the selling
+// Owner's and up's alone, and stays theirs until Terima (⚠ the decision's readings, *cancel* and *edit*):
+//
+//   arrived  → Edit Lines · Cancel         for the Owner and up (`canCreateBatch`) — its lines at their unit price, and a
+//                                          cancel that asks no money question (it paid nothing); the Admin and CS get
+//                                          nothing, as the server refuses them (create_batch_owner_only)
+//   accepted · cancelled → nothing
+//
 // …and, on the list only, Catatan in every status (`withNotes`, the-list-opens-the-notes-in-a-dialog): the notes are
 // read whatever the status, and the selling team's is edited while it is on its way. The restock's page shows them in a
 // section of its own, so it does not offer them. Likewise *Ubah Tag*, in every status, for whoever may tag the restock
@@ -63,8 +72,16 @@ import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
 // phone icons.
 export type SellingAction = "edit" | "editLines" | "cancel" | "markLost" | "notes" | "tags";
 
-export function sellingActions(status: RestockRequestStatus): SellingAction[] {
-  switch (status) {
+export function sellingActions(
+  request: Pick<RestockRequest, "status" | "kind">,
+  /** The reader may create a batch (`canCreateBatch`) — the only one who may change a created batch. */
+  createsBatch: boolean,
+): SellingAction[] {
+  if (isCreatedBatch(request)) {
+    return request.status === RestockRequestStatus.ARRIVED && createsBatch ? ["editLines", "cancel"] : [];
+  }
+
+  switch (request.status) {
     case RestockRequestStatus.ONGOING:
       return ["edit", "cancel", "markLost"];
     case RestockRequestStatus.ARRIVED:
@@ -103,9 +120,10 @@ function useSellingRestockActs(request: RestockRequest, teamId: bigint, { withNo
   // Nothing to change here while the admin team monitors the team (the-admin-team-monitors-read-only) — the notes are
   // still there to read.
   const writable = useCanWrite();
+  const { current } = useTeam();
 
   const actions: SellingAction[] = [
-    ...(writable ? sellingActions(request.status) : []),
+    ...(writable ? sellingActions(request, canCreateBatch(current)) : []),
     ...(onTags ? (["tags"] as const) : []),
     ...(withNotes ? (["notes"] as const) : []),
   ];
@@ -346,6 +364,11 @@ export function SellingRestockRowSheet({
 // A CANCEL IS JUST A CANCEL (owner, 2026-12-09: *"cancel is just cancel, not diperiksa"* — the 🔄 on
 // a-restock-cancel-warns-it-will-be-checked): nobody reviews one, so the dialog warns of no check — its message and the
 // money question, nothing more. The "akan diperiksa" warning and its ⚠ `cancelReview` mark went with that answer.
+//
+// A CREATED BATCH asks no money question (the-selling-owner-creates-a-batch: *nothing comes back at a cancel*) — it paid
+// nothing, so the confirm is open at once, `money_returned` is sent false (the server ignores it on one), and a muted
+// line says why. ⚠ my spec: its title *Batalkan Buat Batch #N* and that line; the card, the cannot-be-undone warning and
+// the status move stay as a restock's.
 function CancelRestockDialog({
   request,
   teamId,
@@ -358,10 +381,11 @@ function CancelRestockDialog({
   const { t } = useTranslation();
   const cancel = useCancelRestockRequest();
   const [answer, setAnswer] = useState<"" | "yes" | "no">("");
+  const created = isCreatedBatch(request);
 
   async function confirm() {
     try {
-      await cancel.mutateAsync({ teamId, requestId: request.id, moneyReturned: answer === "yes" });
+      await cancel.mutateAsync({ teamId, requestId: request.id, moneyReturned: !created && answer === "yes" });
       toaster.create({ type: "success", title: t("restock.actions.toast.cancelled") });
     } catch (err) {
       toaster.create({ type: "error", title: t("restock.actions.toast.cancelFailed"), description: rpcError(err) });
@@ -372,12 +396,12 @@ function CancelRestockDialog({
     <ConfirmDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("restock.cancel.title", { id: request.id.toString() })}
+      title={t(created ? "restock.createBatch.cancelTitle" : "restock.cancel.title", { id: request.id.toString() })}
       confirmLabel={t("restock.cancel.confirm")}
       dismissLabel={t("restock.cancel.keep")}
       // A phone's acts open from the bottom (owner, 2026-12-21, a-phones-restock-acts-are-drawers).
       sheetOnPhone
-      confirmDisabled={answer === ""}
+      confirmDisabled={!created && answer === ""}
       onConfirm={confirm}
     >
       <Stack gap="field">
@@ -393,22 +417,28 @@ function CancelRestockDialog({
             <Alert.Description color="fg.muted">{t("restock.cancel.warnLine")}</Alert.Description>
           </Alert.Content>
         </Alert.Root>
-        {/* The money first, then what the status becomes (owner, 2026-12-21). */}
-        <Field.Root required>
-          <Field.Label>
-            <HStack gap="1.5">
-              {t("restock.cancel.moneyQuestion")}
-              <Field.RequiredIndicator />
-            </HStack>
-          </Field.Label>
-          <Text fontSize="xs" color="fg.muted" data-testid="restock-cancel-money-pick">
-            {t("restock.cancel.moneyPick")}
+        {/* The money first, then what the status becomes (owner, 2026-12-21) — a created batch has none to ask about. */}
+        {created ? (
+          <Text fontSize="sm" color="fg.muted" data-testid="restock-cancel-no-money">
+            {t("restock.createBatch.cancelNoMoney")}
           </Text>
-          <MoneyChoice answer={answer} onAnswer={setAnswer} />
-          <Field.HelperText>
-            {t("restock.cancel.moneyHint", { amount: formatRupiahNumber(committedValue(request)) })}
-          </Field.HelperText>
-        </Field.Root>
+        ) : (
+          <Field.Root required>
+            <Field.Label>
+              <HStack gap="1.5">
+                {t("restock.cancel.moneyQuestion")}
+                <Field.RequiredIndicator />
+              </HStack>
+            </Field.Label>
+            <Text fontSize="xs" color="fg.muted" data-testid="restock-cancel-money-pick">
+              {t("restock.cancel.moneyPick")}
+            </Text>
+            <MoneyChoice answer={answer} onAnswer={setAnswer} />
+            <Field.HelperText>
+              {t("restock.cancel.moneyHint", { amount: formatRupiahNumber(committedValue(request)) })}
+            </Field.HelperText>
+          </Field.Root>
+        )}
         <StatusChange from={request.status} to={RestockRequestStatus.CANCELLED} testId="restock-cancel-status" />
       </Stack>
     </ConfirmDialog>
