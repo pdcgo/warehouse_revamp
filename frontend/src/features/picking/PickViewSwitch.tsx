@@ -17,11 +17,12 @@ export function PickViewSwitch({
 }: {
   value: PickView;
   onChange: (view: PickView) => void;
-  /** The grouped view's name — *Per AWB*, *Per Transfer*. */
+  /** The grouped view's name — *Per Resi & ID*, *Per Transfer*. */
   groupLabel: string;
   groupIcon: LucideIcon;
 }) {
   const { t } = useTranslation();
+  const share = { flex: { base: "1", md: "none" }, justifyContent: "center" };
 
   return (
     <SegmentGroup.Root
@@ -29,15 +30,17 @@ export function PickViewSwitch({
       // Ark emits null when the chosen segment is clicked again — a view has no "off", so that is ignored.
       onValueChange={(e) => onChange((e.value as PickView | null) ?? value)}
       aria-label={t("warehousePick.view.label")}
+      // On a phone the two share the whole line.
+      w={{ base: "full", md: "auto" }}
       data-testid="pick-view"
     >
       <SegmentGroup.Indicator />
-      <SegmentGroup.Item value="product" data-testid="pick-view-product">
+      <SegmentGroup.Item value="product" {...share} data-testid="pick-view-product">
         <Icon as={Boxes} boxSize="3.5" />
         <SegmentGroup.ItemText>{t("warehousePick.view.product")}</SegmentGroup.ItemText>
         <SegmentGroup.ItemHiddenInput />
       </SegmentGroup.Item>
-      <SegmentGroup.Item value="awb" data-testid="pick-view-awb">
+      <SegmentGroup.Item value="awb" {...share} data-testid="pick-view-awb">
         <Icon as={groupIcon} boxSize="3.5" />
         <SegmentGroup.ItemText>{groupLabel}</SegmentGroup.ItemText>
         <SegmentGroup.ItemHiddenInput />

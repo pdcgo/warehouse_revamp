@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Select, createListCollection } from "@chakra-ui/react";
+import { useMemo, type ElementType } from "react";
+import { Icon, Select, createListCollection } from "@chakra-ui/react";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { MarketplaceBadge, marketplaceLabel } from "../badges/MarketplaceBadge";
 
@@ -19,6 +19,8 @@ export interface MarketplaceSelectProps {
   onChange?: (m: Marketplace) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** A small icon at the field's start, for a FILTER (a-strip-filter-carries-its-icon). Nothing by default. */
+  icon?: ElementType;
   /**
    * An × on a picked value that clears it — emitting `Marketplace.UNSPECIFIED`, the "none" sentinel. For a FILTER, where
    * "any marketplace" is a value worth one click (owner: *"panel ada closablenya untuk filter"*); a form's required
@@ -46,6 +48,7 @@ export function MarketplaceSelect({
   onChange,
   placeholder = "Select a marketplace",
   disabled,
+  icon,
   clearable = false,
   testId = "marketplace-select",
 }: MarketplaceSelectProps) {
@@ -72,7 +75,8 @@ export function MarketplaceSelect({
       <Select.HiddenSelect />
 
       <Select.Control>
-        <Select.Trigger data-testid={testId}>
+        <Select.Trigger justifyContent="flex-start" gap="2" data-testid={testId}>
+          {icon && <Icon as={icon} boxSize="4" color="fg.muted" flexShrink={0} />}
           {/* Read from the Select's own state rather than the `value` prop, so the badge follows the
               pick even when a caller leaves the picker uncontrolled. No pick → ValueText falls back to
               the placeholder. */}

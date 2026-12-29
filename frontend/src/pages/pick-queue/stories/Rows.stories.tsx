@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
-import { teams } from "../../../../.storybook/fixtures";
+import { orders, teams } from "../../../../.storybook/fixtures";
+import { testsAt } from "../../../../.storybook/testViewport";
+import { searchMarks } from "../../../components/chrome/searchMarkStory";
+import { formatUnixDateTimeShort } from "../../../lib/datetime";
+import { holdCard } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
-import { LIST_META, NEW_HERE, OVERDUE, REF, WITH_REF, headerAction, rowOf } from "./kit";
+import { LIST_META, NEW_HERE, OVERDUE, REF, WITH_REF, headerAction, resiOf, rowOf } from "./kit";
 
-// THE WAREHOUSE'S ORDER LIST — the rows: every column's fact, a late order loud, copying stays, a row opens its pick
-// page, no ⚠ left.
+// THE WAREHOUSE'S ORDER LIST — the rows: every column's fact, a late order loud, copying stays, its #id opens the order; a
+// phone's card. What a click on the row does is ./Ticks, its ⋯ ./RowActions, its Status ./StatusPopup, its tags ./Tags.
 // The list's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen,
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
@@ -18,28 +22,53 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const DESKTOP = testsAt("desktop1440");
+const PHONE = { viewport: { value: "mobile2" } };
+
 export const WithoutTheMarks: Story = {
   globals: { pendingMarks: "off" },
 };
 
-/** Every column the owner named says its fact — the team is real, the marketplace ref is real. */
+/**
+ * THE COLUMNS (the-warehouse-list-is-laid-out-as-the-restock-list): the seller over its code, the shop as its marketplace's
+ * logo and its name over the Order ID, the resi, the items, the status, the tags, when it was placed and by whom, the
+ * marketplace's date over its deadline.
+ */
 export const EveryColumnSaysItsFact: Story = {
+  name: "Every column says its fact",
+  globals: DESKTOP,
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     const row = await rowOf(canvasElement, WITH_REF.id);
-    const seller = teams.find((team) => team.id === WITH_REF.teamId)!;
+    const headings = [...canvasElement.querySelectorAll("thead th")].map((th) => th.textContent).filter(Boolean);
+    await expect(headings).toEqual([
+      "Seller",
+      "Marketplace shop",
+      "AWB",
+      "Items",
+      "Status",
+      "Tags",
+      "Created",
+      "Marketplace date",
+      "Actions",
+    ]);
 
-    await waitFor(() => expect(row).toHaveTextContent(seller.name));
+    const seller = teams.find((team) => team.id === WITH_REF.teamId)!;
+    await waitFor(() => expect(canvas.getByTestId(`pick-queue-seller-${WITH_REF.id}`)).toHaveTextContent(seller.name));
+    await expect(canvas.getByTestId(`pick-queue-seller-code-${WITH_REF.id}`)).toHaveTextContent(seller.teamCode);
     await expect(row).toHaveTextContent(REF);
+    await expect(row).toHaveTextContent(resiOf(WITH_REF));
+    await waitFor(() => expect(canvas.getByTestId(`pick-queue-created-by-${WITH_REF.id}`)).toHaveTextContent(/^by \S/));
+    await expect(canvas.getByTestId(`pick-queue-created-${WITH_REF.id}`)).toHaveTextContent(formatUnixDateTimeShort(WITH_REF.createdAtUnix));
   },
 };
 
 /**
- * THE ROW'S OWN NUMBER, ITS SHOP, AN EMPTY TAG (owner, 2026-12-04): #101 right of its box (the-order-id-is-right-of-the-box);
- * the shop is its marketplace's logo and its name, no marketplace name (a-shop-cell-is-its-logo-and-its-name); a row with
- * no tag says — (no-tag-is-a-dash).
+ * THE ROW'S OWN NUMBER AND ITS SHOP: #101 right of its box (the-order-id-is-right-of-the-box); the shop is its
+ * marketplace's logo and its name, no marketplace name (a-shop-cell-is-its-logo-and-its-name).
  */
-export const TheIdTheShopAndNoTag: Story = {
-  name: "The #id, the shop's logo and name, no tag a dash",
+export const TheIdAndTheShop: Story = {
+  name: "The #id, the shop's logo and name",
   play: async ({ canvasElement }) => {
     const row = await rowOf(canvasElement, 101n);
     const id = within(row).getByTestId("pick-queue-id-101");
@@ -52,9 +81,6 @@ export const TheIdTheShopAndNoTag: Story = {
     const cell = shop.parentElement!;
     await expect(cell.querySelector('[data-testid^="brand-logo-marketplace-"]')).not.toBeNull();
     await expect(cell.textContent).not.toMatch(/Shopee|Tokopedia|Lazada|TikTok/);
-
-    await waitFor(() => expect(canvasElement.querySelector('[data-testid^="order-tags-"][data-testid$="-none"]')).not.toBeNull());
-    await expect(canvasElement.querySelector('[data-testid^="order-tags-"][data-testid$="-none"]')).toHaveTextContent("—");
   },
 };
 
@@ -72,7 +98,7 @@ export const AnOverdueOrderTintsItsRow: Story = {
   },
 };
 
-/** The ref and the resi are carried elsewhere — copying them must not open the order. */
+/** The ref and the resi are carried elsewhere — copying them neither opens the order nor ticks its row. */
 export const CopyingDoesNotOpenTheOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -82,43 +108,87 @@ export const CopyingDoesNotOpenTheOrder: Story = {
     await expect(copy).toBeDefined();
     await userEvent.click(copy!);
     await expect(canvas.queryByTestId("at-order-page")).toBeNull();
+    await expect(canvas.queryByTestId("pick-queue-bulk-count")).toBeNull();
   },
 };
 
 /**
  * THE ROW NAMES ITS REAL SHOP AND COUNTS ITS UNITS (the-warehouse-row-fills-from-shop-and-user-by-ids): the shop comes
  * from one ShopByIds read for the page, the count from the list's `item_quantity` — order 101 is Melati Official, and
- * its three lines hold 2 + 1 + 1 units.
+ * its three lines hold 2 + 1 + 1 units, said with their unit as the restock list says a box's.
  */
 export const TheRowNamesItsShopAndCountsItsUnits: Story = {
   play: async ({ canvasElement }) => {
     const row = await rowOf(canvasElement, 101n);
 
     await waitFor(() => expect(row).toHaveTextContent("Melati Official"));
+    await expect(within(row).getByTestId("pick-queue-qty-101")).toHaveTextContent(/^4 pcs$/);
+  },
+};
 
-    // Its own column on a desktop row, headed Items (owner: *"Jumlah -> Barang"*); "Items 4" on a phone block.
-    const qtyCell = within(canvasElement).queryByTestId("pick-queue-qty-101");
-    if (qtyCell) {
-      await expect(qtyCell).toHaveTextContent(/^4$/);
-      await expect(within(canvasElement).getByRole("columnheader", { name: "Items" })).toBeInTheDocument();
-    } else {
-      await expect(row).toHaveTextContent(/Items\s*4/);
-    }
+/** ITS #ID OPENS THE ORDER'S PAGE (a-click-on-a-row-ticks-it-and-its-id-opens-it) — a link, and the row stays unticked. */
+export const TheIdOpensTheOrder: Story = {
+  name: "The #id opens the order's page",
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const id = NEW_HERE[0]!.id;
+    await rowOf(canvasElement, id);
+
+    const link = canvas.getByTestId(`pick-queue-open-detail-${id}`);
+    await expect(link).toHaveAttribute("href", `/warehouse-orders/${id}/detail`);
+    await userEvent.click(link);
+    await waitFor(() => expect(canvas.getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 
 /**
- * A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
- * the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's or a row's Ambil Pesanan, or a scanned label.
+ * THE SEARCH MARKS WHAT IT FOUND (a-search-marks-what-it-found) — the Order ID, the resi, or the whole number of an order;
+ * found by the buyer, whom no column names, the row says so under its #id.
  */
-export const ARowOpensThePickList: Story = {
-  name: "A row opens the order's page",
+export const TheSearchMarksWhatItFound: Story = {
+  name: "The search marks what it found",
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const search = "warehouse-orders-search";
+    const row = "pick-queue-row-101";
+    await rowOf(canvasElement, 101n);
+
+    await searchMarks(canvasElement, { search, term: "2409-88", row, marks: ["2409-88"] });
+    const resi = resiOf(orders.find((o) => o.id === 101n)!);
+    await searchMarks(canvasElement, { search, term: resi, row, marks: [resi] });
+    await searchMarks(canvasElement, { search, term: "101", row, marks: ["#101"] });
+
+    const buyer = "Pak Joko";
+    await searchMarks(canvasElement, { search, term: buyer, row: "pick-queue-row-110", marks: [buyer] });
+    await expect(within(canvasElement).getByTestId("pick-queue-found-buyer-110")).toHaveTextContent(buyer);
+  },
+};
+
+/**
+ * ON A PHONE an order is a card, as a restock's box is: which one, where it has got to and when it must leave; the seller
+ * and who typed it in; the shop and its Order ID; the courier's logo over the resi, and how many — no ⋯. HOLDING it opens
+ * the order; a tap picks it (./Ticks).
+ */
+export const APhonesCard: Story = {
+  name: "Phone — a card, held to open the order",
+  globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const card = await rowOf(canvasElement, 101n);
+    await expect(card).toHaveAttribute("data-testid", "pick-queue-block-101");
+    const inCard = within(card);
+    await waitFor(() => expect(inCard.getByTestId("pick-queue-shop-101")).toHaveTextContent("Melati Official"));
+    await expect(inCard.getByTestId("pick-queue-id-101")).toHaveTextContent("#101");
+    await expect(inCard.getByTestId("pick-queue-seller-101")).toHaveTextContent("Toko Melati");
+    await expect(inCard.getByTestId("pick-queue-ref-101")).toHaveTextContent("SP-2409-8841");
+    await expect(inCard.getByTestId("pick-queue-receipt-101")).toHaveTextContent(resiOf(orders.find((o) => o.id === 101n)!));
+    await waitFor(() => expect(inCard.getByTestId("brand-logo-courier-jne")).toBeVisible());
+    await expect(inCard.getByTestId("pick-queue-qty-101")).toHaveTextContent("4 pcs");
+    await expect(inCard.getByTestId("pick-queue-created-101")).toHaveTextContent(/^Created /);
+    await expect(canvas.queryByTestId("pick-queue-actions-101")).toBeNull();
 
-    const seller = teams.find((team) => team.id === NEW_HERE[0]!.teamId)!;
-    await userEvent.click(await within(row).findByText(seller.name, { exact: false }));
+    await holdCard(card);
     await waitFor(() => expect(canvas.getByTestId("at-order-page")).toBeInTheDocument());
   },
 };

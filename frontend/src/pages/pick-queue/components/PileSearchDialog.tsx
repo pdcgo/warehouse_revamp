@@ -9,11 +9,11 @@ import { ScanHint } from "../../../features/picking/ScanHint";
 import { useScannerEvents } from "../../../features/picking/useScannerEvents";
 import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
+import { PileCourier, usePileCouriers } from "./PileCourier";
+import { SCAN_LISTING } from "./scanRows";
 
-// CARI DI TUMPUKAN — a list of resi to find in a pile of parcels (owner, 2026-12-04, find-in-the-pile-is-a-list-of-resi:
-// *"awalnya teks area yang tinggi, diisi resi yang dipisah by breakline … shift enter atau cari, lalu munculkan list resinya
-// saja, tanpa request api apapun … di atas ada summary total, ditemukan dan belum ditemukan, list sesimpel nama dan status
-// ditemukannya"*). Two phases, nothing asked of the server:
+// CARI DI TUMPUKAN — a list of resi to find in a pile of parcels (find-in-the-pile-is-a-list-of-resi). Two phases, the server
+// asked for nothing but each resi's courier, for its logo (PileCourier):
 //
 //   the list to find                                the pile
 //   ┌──────────────────────────────────────┐        [Total 3] [Ditemukan 1] [Belum ditemukan 2]   ← gray · green · amber
@@ -24,18 +24,15 @@ import { beep } from "../../../lib/beep";
 //   Resi valid 2 · Tidak valid 1                     …
 //                          [Batal] [🔍 Cari]                    [Ubah Daftar] [Tutup]
 //
-// The SCAN is how a resi is found (owner, the same day: *"kasih keterangan pakai scan, pakai alert scan yang ada pulse, lalu
-// ketika scan sesuai, maka status ditemukan, summarynya kasih warna yang sesuai"*, then *"input manualnya hilangkan
-// saja"*): NO FIELD — the scanner is heard from the window (`useScannerEvents`), and the pick page's pulsing alert
+// The SCAN is how a resi is found, with NO FIELD — the scanner is heard from the window (`useScannerEvents`), and the pick page's pulsing alert
 // (`ScanHint` line) says so under the summary; a scan on the list turns its row Ditemukan; the summary's figures carry
 // their status's tone — Ditemukan success, Belum ditemukan warning — and a row's badge the same.
 //
 // ⚠ ONLY A LINE WITH SOMETHING IN IT COUNTS — an empty line is neither valid nor not. A resi is valid by the print page's
 // rule (features/orders/awb). ⚠ My readings: a resi written twice is one resi (said under the counts); a not-valid line is
 // counted, then left out of the list. A resi is FOUND by scanning it — the gun, heard without a field — matched here, case
-// aside; a scan of something not on the list is the wrong sound. The list and its marks stay
-// while the page is open (closing the dialog keeps them, *Ubah Daftar* goes back to the text, keeping what is still on it);
-// a reload starts again.
+// aside; a scan of something not on the list is the wrong sound. *Ubah Daftar* goes back to
+// the text, keeping the marks of what is still on it; closing the dialog clears the text, the list and its marks.
 
 /** One resi to find — as it was written, and its key for matching a scan. */
 interface PileItem {
@@ -71,12 +68,19 @@ export function readPile(text: string): { items: PileItem[]; invalid: number; re
 
 type Answer = { kind: "found" | "again" | "notListed"; code: string } | null;
 
-export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function PileSearchDialog({
+  open,
+  warehouseId,
+  onClose,
+}: {
+  open: boolean;
+  warehouseId: bigint | undefined;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const textRef = useRef<HTMLTextAreaElement>(null);
 
-  // Kept here, outside the dialog's content, so closing it keeps the list and its marks while the page is open.
   const [text, setText] = useState("");
   const [items, setItems] = useState<PileItem[] | null>(null);
   const [found, setFound] = useState<Set<string>>(new Set());
@@ -84,6 +88,16 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
 
   const read = readPile(text);
   const listing = items !== null;
+  const couriers = usePileCouriers(warehouseId, items?.map((item) => item.code) ?? [], open);
+
+  // Closed, the next opening starts from an empty text.
+  function close() {
+    setText("");
+    setItems(null);
+    setFound(new Set());
+    setAnswer(null);
+    onClose();
+  }
 
   function search() {
     if (read.items.length === 0) return;
@@ -106,7 +120,7 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
       return;
     }
 
-    beep("fulfilled");
+    beep(found.has(key) ? "fulfilled" : "correct");
     setAnswer({ kind: found.has(key) ? "again" : "found", code: hit.code });
     setFound((prev) => new Set(prev).add(key));
   }
@@ -119,9 +133,13 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
   return (
     <Dialog.Root
       open={open}
-      onOpenChange={(e) => !e.open && onClose()}
+      onOpenChange={(e) => !e.open && close()}
+      // Only its own buttons close it — a stray click or Esc would lose what was scanned.
+      closeOnInteractOutside={false}
+      closeOnEscape={false}
       placement="center"
       size={isMobile ? "full" : "lg"}
+      scrollBehavior="inside"
       initialFocusEl={() => textRef.current}
       lazyMount
       unmountOnExit
@@ -129,7 +147,12 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content data-testid="pile-search" data-phase={listing ? "list" : "text"}>
+          <Dialog.Content
+            // It grows with its list, up to the scan dialogs' height.
+            maxH={isMobile ? "100dvh" : SCAN_LISTING.maxH}
+            data-testid="pile-search"
+            data-phase={listing ? "list" : "text"}
+          >
             <Dialog.Header>
               <Dialog.Title>{t("warehouseOrders.pile.title")}</Dialog.Title>
             </Dialog.Header>
@@ -137,7 +160,7 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
 
-            <Dialog.Body>
+            <Dialog.Body display="flex" flexDirection="column">
               {!listing ? (
                 <Field.Root>
                   <Field.Label>{t("warehouseOrders.pile.textLabel")}</Field.Label>
@@ -175,7 +198,7 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
                   </Flex>
                 </Field.Root>
               ) : (
-                <Stack gap="field">
+                <Stack gap="field" minH="0">
                   <SimpleGrid columns={3} gap="3" data-testid="pile-search-summary">
                     <SummaryCard label={t("warehouseOrders.pile.total")} value={total} testId="pile-search-total" />
                     <SummaryCard label={t("warehouseOrders.pile.found")} value={foundCount} tone="success" testId="pile-search-found" />
@@ -206,8 +229,8 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
 
                   {/* THE LIST — the resi and whether it is found, nothing else. Only the rows scroll, the bar on the
                       dialog's edge. */}
-                  <Box layerStyle="scrollList" maxH={isMobile ? undefined : "40dvh"} me="-6" pe="6">
-                    <Stack gap="1" data-testid="pile-search-list">
+                  <Box layerStyle="scrollList" flex="0 1 auto" minH="8rem" me="-6" pe="6">
+                    <Stack gap="0" divideY="1px" divideColor="border" data-testid="pile-search-list">
                       {items.map((item) => {
                         const isFound = found.has(item.key);
                         return (
@@ -216,12 +239,12 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
                             align="center"
                             gap="3"
                             px="3"
-                            py="2"
-                            borderRadius="l2"
+                            py="2.5"
                             bg={isFound ? "success.subtle" : "bg.subtle"}
                             data-testid={`pile-search-item-${item.code}`}
                             data-found={isFound ? "true" : "false"}
                           >
+                            <PileCourier channelId={couriers.get(item.code)} found={isFound} />
                             <Text fontFamily="mono" fontSize="sm" flex="1" minW="0" lineClamp={1}>
                               {item.code}
                             </Text>
@@ -240,7 +263,7 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
             <Dialog.Footer>
               {!listing ? (
                 <>
-                  <Button variant="outline" data-testid="pile-search-cancel" onClick={onClose}>
+                  <Button variant="outline" data-testid="pile-search-cancel" onClick={close}>
                     {t("common.cancel")}
                   </Button>
                   <Button colorPalette="brand" disabled={read.items.length === 0} data-testid="pile-search-search" onClick={search}>
@@ -254,7 +277,7 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
                     <Icon as={ListRestart} boxSize="4" />
                     {t("warehouseOrders.pile.edit")}
                   </Button>
-                  <Button variant="outline" data-testid="pile-search-close" onClick={onClose}>
+                  <Button variant="outline" data-testid="pile-search-close" onClick={close}>
                     {t("common.close")}
                   </Button>
                 </>

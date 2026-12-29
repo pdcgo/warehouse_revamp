@@ -4,34 +4,37 @@ import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { callsOf } from "../../../../.storybook/holdRpc";
 import { asAdminTeam, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { orderClient } from "../../../api/clients";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
-import { AtAll, WAREHOUSE, rowOf, setUp, tr } from "./pickStationKit";
-import { confirmMove } from "./moveConfirmStory";
+import { AtAll, WAREHOUSE, resiOf, rowOf, setUp, tr } from "./pickStationKit";
+import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 
-// A ROW'S STATUS POPUP (backlog #182 — a-row-status-popup-offers-picked-two-ways, the-pick-station-prototype-is-accepted).
-// A writer's Status badge, on a desktop row and on a phone block, opens a popup of the moves the order may make today —
-// the ⋯ menu's table (STEP_MOVES); a move back asks its note inside the popup — and for a Dikonfirmasi order Dikemas
-// (`packed`) two ways: *Kemas dengan scan* (the station with THIS order already in it) and *Paksa Dikemas* (one confirm,
-// then the move sent `forced`). The ⋯ menu stays as it is. On Semua, so every step is on one page; the stub keeps each
-// move (pickStationKit's setUp), so the row reads its new step after the list re-reads, as live.
+// UBAH STATUS ON A ROW (a-row-status-popup-offers-picked-two-ways, ubah-status-is-boxes-with-their-counts). A writer's
+// Status cell opens a popup of the moves the order may make today — the ⋯ menu's own (STEP_MOVES) — as boxes two to a
+// row, each the status it lands in over the act: *Move forward to …*, *Move back to …*, and for a Dikemas order Selesai
+// dikemas two ways, *Pick & Pack* (its pick, over the list) and *Force Packed* (one confirm, then the move sent
+// `forced`). Every move asks first in its own dialog. On Semua, so every step is on one page; the stub keeps each move
+// (pickStationKit's setUp), so the row reads its new step after the list re-reads, as live.
 //
 //   | story                          | what it pins                                                                  |
 //   | ------------------------------ | ----------------------------------------------------------------------------- |
-//   | OnAConfirmedOrder              | Kemas dengan scan · Paksa Dikemas · back to Perlu konfirmasi — no plain Dikemas |
-//   | OnAPendingOrder                | only Pindah ke Dikonfirmasi                                                    |
-//   | AForwardMoveUpdatesItsRow      | one OrderStatusChange; the list re-reads, the row's badge reads the new step  |
-//   | AMoveBackAsksItsNote           | the warning and a required reason inside the popup                             |
+//   | OnAPackingOrder                | Pick & Pack · Force Packed · back to To confirm, and a dashed box for the fourth |
+//   | OnAPendingOrder                | one box, forward to Packing, beside a dashed one                               |
+//   | TheWholeCellOpensIt            | a click beside the badge opens it, a second one closes it, the row unticked    |
+//   | AForwardMoveUpdatesItsRow      | one OrderStatusChange; the list re-reads, the row's badge reads the new step   |
+//   | AMoveBackAsksItsNote           | the page's step-back dialog: the order's card, the warning, a required reason  |
 //   | AMoveBackSendsItsNote          | the reason travels with the move                                               |
-//   | PickWithScanOpensTheStation    | the station opens with this order in its list, the field focused               |
+//   | PickAndPackOpensThePick        | this order's pick, over the list                                               |
 //   | ForcePackedFromThePopup        | one confirm (order and who), then the move sent `forced`                       |
 //   | NoMoveLeftIsAPlainBadge        | a handed-over order has no move here — its badge opens nothing                 |
 //   | AMonitorsBadgeIsPlain          | a monitoring team's badge opens nothing                                        |
-//   | OnAPhone                       | a block's badge opens it; the popup fits the screen                            |
+//   | OnAPhone                       | a card's badge opens nothing — its status is changed from the bar at the foot  |
 
 const meta = {
   title: "Pages/Warehouse/Orders/List/StatusPopup",
@@ -44,11 +47,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const CONFIRMED = 103n; // SP-2409-8852, Dikonfirmasi
-const CONFIRMED_REF = "SP-2409-8852";
+const PACKING = 103n; // SP-2409-8852, Dikemas
+const PACKING_REF = "SP-2409-8852";
 const PENDING = 102n; // TK-88120347, Perlu konfirmasi
-const PACKED = 105n; // TK-88120388, Dikemas
+const PACKED = 105n; // TK-88120388, Selesai dikemas
 const HANDED_OVER = 106n; // Sudah diserahkan — the warehouse is done with it
+
+const popupText = (part: string, opts?: Record<string, unknown>) => tr(`warehouseOrders.pickStation.statusPopup.${part}`, opts);
 
 /** Opens a row's status popup from its badge; the popup. */
 async function openPopup(canvasElement: HTMLElement, id: bigint) {
@@ -65,37 +70,81 @@ async function openPopup(canvasElement: HTMLElement, id: bigint) {
 const offered = (popup: HTMLElement) =>
   Array.from(popup.querySelectorAll("button[data-testid]")).map((b) => b.getAttribute("data-testid"));
 
-/** A DIKEMAS ORDER: Selesai dikemas two ways — Kemas dengan scan, Paksa Selesai Dikemas — and the way back; no plain move. */
-export const OnAConfirmedOrder: Story = {
-  name: "On a confirmed order",
-  play: async ({ canvasElement }) => {
-    const popup = await openPopup(canvasElement, CONFIRMED);
+/** The page's step-back dialog, once it takes the keyboard. */
+async function stepBackDialog() {
+  const dialog = await screen.findByTestId("step-back-dialog", {}, { timeout: 4000 });
+  await layerHears(dialog);
 
+  return within(dialog);
+}
+
+/** A DIKEMAS ORDER: Selesai dikemas two ways, the way back, and an empty dashed box filling the second row. */
+export const OnAPackingOrder: Story = {
+  name: "On a Packing order — three boxes and an empty one",
+  play: async ({ canvasElement }) => {
+    const popup = await openPopup(canvasElement, PACKING);
+
+    await expect(popup).toHaveTextContent(`${popupText("title")} #${PACKING}`);
     await expect(offered(popup)).toEqual([
-      `pick-queue-status-scan-${CONFIRMED}`,
-      `pick-queue-status-force-${CONFIRMED}`,
-      `pick-queue-status-move-${CONFIRMED}-toConfirm`,
+      `pick-queue-status-pick-${PACKING}`,
+      `pick-queue-status-force-${PACKING}`,
+      `pick-queue-status-move-${PACKING}-toConfirm`,
     ]);
-    await expect(popup).toHaveTextContent(tr("warehouseOrders.pickStation.statusPopup.scan"));
-    await expect(popup).toHaveTextContent(tr("warehouseOrders.pickStation.force"));
+    const box = (part: string) => within(popup).getByTestId(`pick-queue-status-${part}`);
+    await expect(box(`pick-${PACKING}`)).toHaveTextContent(popupText("pick"));
+    await expect(box(`force-${PACKING}`)).toHaveTextContent(tr("warehouseOrders.pickStation.force"));
+    await expect(box(`move-${PACKING}-toConfirm`)).toHaveTextContent(popupText("backTo", { step: tr("warehouseOrders.tab.toConfirm") }));
+    // Each box is headed by the status it lands in — two of them Selesai dikemas.
+    await expect(within(popup).getAllByTestId(`order-status-${OrderStatus.PACKED}`)).toHaveLength(2);
+    // Two to a row: the third box's neighbour is the empty one.
+    const back = box(`move-${PACKING}-toConfirm`).getBoundingClientRect();
+    const empty = box(`empty-${PACKING}`).getBoundingClientRect();
+    await expect(Math.abs(back.top - empty.top)).toBeLessThan(1);
+    await expect(Math.abs(back.width - empty.width)).toBeLessThan(1);
     // Opening it moved nothing and left the list where it was.
     await expect(statusChangeScenario.calls).toHaveLength(0);
-    await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
+    await expect(within(canvasElement).queryByTestId("at-order-page")).toBeNull();
   },
 };
 
-/** A PERLU KONFIRMASI ORDER: its one move, to Dikemas. */
+/** A PERLU KONFIRMASI ORDER: its one move, to Dikemas, beside an empty dashed box. */
 export const OnAPendingOrder: Story = {
-  name: "On a pending order",
+  name: "On a To confirm order — one box and an empty one",
   play: async ({ canvasElement }) => {
     const popup = await openPopup(canvasElement, PENDING);
 
     await expect(offered(popup)).toEqual([`pick-queue-status-move-${PENDING}-confirm`]);
-    await expect(popup).toHaveTextContent(tr("warehouseOrders.pickStation.statusPopup.moveTo", { step: tr("orders.step.confirm") }));
+    await expect(popup).toHaveTextContent(popupText("forwardTo", { step: tr("orders.step.confirm") }));
+    await expect(within(popup).getByTestId(`pick-queue-status-empty-${PENDING}`)).toBeInTheDocument();
   },
 };
 
-/** A FORWARD MOVE runs at once — one OrderStatusChange — the list re-reads and the row's badge reads the new step. */
+/**
+ * THE WHOLE CELL OPENS IT — a click in the Status cell, beside the badge, opens the popup, and one more closes it; the row
+ * is not ticked by either, as it is by a click anywhere else on it.
+ */
+export const TheWholeCellOpensIt: Story = {
+  name: "The whole cell opens it, and closes it",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, PACKING);
+    const cell = canvas.getByTestId(`pick-queue-status-cell-${PACKING}`);
+    const { left, top } = cell.getBoundingClientRect();
+    // What stands in the cell's corner, clear of the badge — the trigger, stretched over the cell.
+    const corner = document.elementFromPoint(left + 3, top + 3)!;
+    await expect(cell).toContainElement(corner as HTMLElement);
+
+    await userEvent.click(corner);
+    const popup = await screen.findByTestId(`pick-queue-status-popup-${PACKING}`);
+    await waitFor(() => expect(popup).toBeVisible());
+    await userEvent.click(corner);
+    await waitFor(() => expect(screen.queryByTestId(`pick-queue-status-popup-${PACKING}`)).toBeNull());
+
+    await expect(within(canvas.getByTestId(`pick-queue-select-${PACKING}`)).getByRole("checkbox", { hidden: true })).not.toBeChecked();
+  },
+};
+
+/** A FORWARD MOVE asks first, naming the order, then runs — one OrderStatusChange — and the row's badge reads the new step. */
 export const AForwardMoveUpdatesItsRow: Story = {
   name: "A forward move updates its row",
   play: async ({ canvasElement }) => {
@@ -104,6 +153,8 @@ export const AForwardMoveUpdatesItsRow: Story = {
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-move-${PENDING}-confirm`));
     // The popup closes and the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
     await expect(statusChangeScenario.calls).toHaveLength(0);
+    const dialog = await moveConfirmDialog();
+    await expect(within(dialog).getByTestId("pick-queue-move-confirm-order")).toHaveTextContent(resiOf(PENDING));
     await confirmMove();
 
     await waitFor(() => expect(statusChangeScenario.calls).toEqual([{ teamId: WAREHOUSE, orderIds: [PENDING], to: OrderStatus.PROCESSED }]));
@@ -112,30 +163,34 @@ export const AForwardMoveUpdatesItsRow: Story = {
     });
     await waitFor(() => expect(screen.queryByTestId(`pick-queue-status-popup-${PENDING}`)).toBeNull());
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("?step=all");
-    await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
+    await expect(canvas.queryByTestId("at-order-page")).toBeNull();
   },
 };
 
-/** A MOVE BACK ASKS ITS NOTE inside the popup — the step-back warning and a required reason; nothing moves until then. */
+/** A MOVE BACK OPENS THE PAGE'S STEP-BACK DIALOG — the order's card, the warning, a required reason; nothing moves until then. */
 export const AMoveBackAsksItsNote: Story = {
   name: "A move back asks its note",
   play: async ({ canvasElement }) => {
     const popup = await openPopup(canvasElement, PACKED);
     await expect(offered(popup)).toEqual([`pick-queue-status-move-${PACKED}-handover`, `pick-queue-status-move-${PACKED}-toConfirm`]);
+    // Two boxes fill their row: no empty one.
+    await expect(within(popup).queryByTestId(`pick-queue-status-empty-${PACKED}`)).toBeNull();
 
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-move-${PACKED}-toConfirm`));
-    const form = await within(popup).findByTestId(`pick-queue-status-back-${PACKED}`);
-    await expect(form).toHaveTextContent(tr("warehouseOrders.back.warning"));
-    const send = within(popup).getByTestId(`pick-queue-status-back-confirm-${PACKED}`);
+    const dialog = await stepBackDialog();
+    await expect(screen.queryByTestId(`pick-queue-status-popup-${PACKED}`)).toBeNull();
+    await expect(dialog.getByTestId("step-back-order")).toHaveTextContent(resiOf(PACKED));
+    await expect(dialog.getByText(tr("warehouseOrders.back.warning"))).toBeVisible();
+    const send = dialog.getByTestId("step-back-confirm");
     await expect(send).toBeDisabled();
 
-    await userEvent.type(within(popup).getByTestId(`pick-queue-status-reason-${PACKED}`), "Barang rusak, ganti dulu", { delay: 10 });
+    await fillIn(dialog.getByTestId("step-back-reason"), "Barang rusak, ganti dulu");
     await expect(send).toBeEnabled();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
-/** …and the reason travels with the move, as the step-back dialog sends it; the row reads Perlu konfirmasi. */
+/** …and the reason travels with the move; the row reads Perlu konfirmasi. */
 export const AMoveBackSendsItsNote: Story = {
   name: "A move back sends its note",
   beforeEach: () => {
@@ -145,8 +200,9 @@ export const AMoveBackSendsItsNote: Story = {
   play: async ({ canvasElement }) => {
     const popup = await openPopup(canvasElement, PACKED);
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-move-${PACKED}-toConfirm`));
-    await userEvent.type(within(popup).getByTestId(`pick-queue-status-reason-${PACKED}`), "Barang rusak", { delay: 10 });
-    await userEvent.click(within(popup).getByTestId(`pick-queue-status-back-confirm-${PACKED}`));
+    const dialog = await stepBackDialog();
+    await fillIn(dialog.getByTestId("step-back-reason"), "Barang rusak");
+    await userEvent.click(dialog.getByTestId("step-back-confirm"));
 
     await waitFor(() => expect(callsOf(orderClient.orderStatusChange)).toHaveLength(1));
     await expect(callsOf(orderClient.orderStatusChange)[0]![0]).toEqual(
@@ -159,46 +215,47 @@ export const AMoveBackSendsItsNote: Story = {
   },
 };
 
-/** KEMAS DENGAN SCAN opens the pick station with THIS order already in its list — Ambil Pesanan takes it, or scan more. */
-export const PickWithScanOpensTheStation: Story = {
-  name: "Kemas dengan scan opens the station",
+/** AMBIL & KEMAS opens THIS order's pick over the list (ambil-pesanan-is-a-dialog-and-its-page-stays); nothing has moved. */
+export const PickAndPackOpensThePick: Story = {
+  name: "Pick & Pack opens the order's pick",
   play: async ({ canvasElement }) => {
-    const popup = await openPopup(canvasElement, CONFIRMED);
-    await userEvent.click(within(popup).getByTestId(`pick-queue-status-scan-${CONFIRMED}`));
+    const popup = await openPopup(canvasElement, PACKING);
+    await userEvent.click(within(popup).getByTestId(`pick-queue-status-pick-${PACKING}`));
 
-    await waitFor(() => expect(screen.getByTestId(`pick-station-order-${CONFIRMED}`)).toBeInTheDocument(), { timeout: 5000 });
-    await expect(screen.getByTestId(`pick-station-ref-${CONFIRMED}`)).toHaveTextContent(CONFIRMED_REF);
-    await expect(screen.getByTestId("pick-station-pick")).toBeEnabled();
-    const field = await screen.findByTestId("pick-station-label", {}, { timeout: 5000 });
-    await waitFor(() => expect(field).toHaveFocus());
+    const pick = await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 });
+    await expect(await within(pick).findByTestId(`pick-order-row-${PACKING}`, {}, { timeout: 5000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId(`pick-queue-status-popup-${PACKING}`)).toBeNull());
+    await expect(within(canvasElement).getByTestId("location-search")).toHaveTextContent("?step=all");
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
 /** PAKSA SELESAI DIKEMAS from the popup: one confirm (the order and who), then the move sent FORCED; the row reads `packed`. */
 export const ForcePackedFromThePopup: Story = {
-  name: "Paksa Selesai Dikemas from the popup",
+  name: "Force Packed from the popup",
   play: async ({ canvasElement }) => {
     toaster.remove();
-    const popup = await openPopup(canvasElement, CONFIRMED);
-    await userEvent.click(within(popup).getByTestId(`pick-queue-status-force-${CONFIRMED}`));
+    const popup = await openPopup(canvasElement, PACKING);
+    await userEvent.click(within(popup).getByTestId(`pick-queue-status-force-${PACKING}`));
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
-    const dialog = confirm.closest('[role="alertdialog"]') as HTMLElement;
-    await expect(dialog).toHaveTextContent(tr("warehouseOrders.pickStation.forceBody", { ref: CONFIRMED_REF, who: "ani" }));
+    const dialog = confirm.closest<HTMLElement>('[role="alertdialog"]')!;
+    await layerHears(dialog);
+    await expect(within(dialog).getByTestId("pick-queue-force-order")).toHaveTextContent(resiOf(PACKING));
+    await expect(dialog).toHaveTextContent(tr("warehouseOrders.pickStation.forceBody", { ref: PACKING_REF, who: "ani" }));
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
     await userEvent.click(confirm);
     await waitFor(() =>
-      expect(statusChangeScenario.calls).toEqual([{ teamId: WAREHOUSE, orderIds: [CONFIRMED], to: OrderStatus.PACKED, forced: true }]),
+      expect(statusChangeScenario.calls).toEqual([{ teamId: WAREHOUSE, orderIds: [PACKING], to: OrderStatus.PACKED, forced: true }]),
     );
     await waitFor(
-      () => expect(within(canvasElement).getByTestId(`pick-queue-status-${CONFIRMED}`)).toHaveAttribute("data-status", String(OrderStatus.PACKED)),
+      () => expect(within(canvasElement).getByTestId(`pick-queue-status-${PACKING}`)).toHaveAttribute("data-status", String(OrderStatus.PACKED)),
       { timeout: 5000 },
     );
-    await toastSays(tr("warehouseOrders.pickStation.statusPopup.forcedToast", { ref: CONFIRMED_REF }));
-    await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
+    await toastSays(popupText("forcedToast", { ref: PACKING_REF }));
+    await expect(within(canvasElement).queryByTestId("at-order-page")).toBeNull();
   },
 };
 
@@ -208,7 +265,8 @@ export const NoMoveLeftIsAPlainBadge: Story = {
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, HANDED_OVER);
     await expect(within(canvasElement).queryByTestId(`pick-queue-status-${HANDED_OVER}`)).toBeNull();
-    await expect(within(canvasElement).getByTestId(`pick-queue-status-${CONFIRMED}`)).toBeInTheDocument();
+    await expect(within(canvasElement).getByTestId(`pick-queue-status-cell-${HANDED_OVER}`)).not.toHaveAttribute("data-opens");
+    await expect(within(canvasElement).getByTestId(`pick-queue-status-${PACKING}`)).toBeInTheDocument();
   },
 };
 
@@ -220,23 +278,24 @@ export const AMonitorsBadgeIsPlain: Story = {
     setUp();
   },
   play: async ({ canvasElement }) => {
-    await rowOf(canvasElement, CONFIRMED);
-    await expect(canvasElement.querySelectorAll('[data-testid^="pick-queue-status-"]')).toHaveLength(0);
+    await rowOf(canvasElement, PACKING);
+    await expect(canvasElement.querySelectorAll('button[data-testid^="pick-queue-status-"]')).toHaveLength(0);
+    await expect(canvasElement.querySelectorAll('[data-opens="status"]')).toHaveLength(0);
   },
 };
 
-/** ON A PHONE the block's badge opens it, and the popup stays inside the screen. */
+/** ON A PHONE a card's badge opens nothing: a tap picks the card, and the bar at the foot changes its status. */
 export const OnAPhone: Story = {
-  name: "On a phone",
+  name: "On a phone the badge is plain",
   globals: { viewport: { value: "phone390" } },
   play: async ({ canvasElement }) => {
-    const popup = await openPopup(canvasElement, CONFIRMED);
-    await expect(within(popup).getByTestId(`pick-queue-status-scan-${CONFIRMED}`)).toBeInTheDocument();
+    const block = await rowOf(canvasElement, PACKING);
+    await expect(window.innerWidth).toBe(390);
+    await expect(block).toHaveAttribute("data-testid", `pick-queue-block-${PACKING}`);
+    await expect(canvasElement.querySelectorAll('[data-testid^="pick-queue-status-"]')).toHaveLength(0);
 
-    if (window.innerWidth > 400) return;
-    await expect(within(canvasElement).getByTestId(`pick-queue-block-${CONFIRMED}`)).toBeInTheDocument();
-    const box = popup.getBoundingClientRect();
-    await expect(box.left).toBeGreaterThanOrEqual(0);
-    await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.click(within(block).getByTestId(`order-status-${OrderStatus.PROCESSED}`));
+    await waitFor(() => expect(block).toHaveAttribute("data-picked", "true"));
+    await expect(screen.queryByTestId(`pick-queue-status-popup-${PACKING}`)).toBeNull();
   },
 };

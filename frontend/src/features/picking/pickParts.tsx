@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { CheckCheck, Minus, Plus } from "lucide-react";
 
-// THE PIECES A COUNT IS DRAWN WITH — on a product card, an AWB card and its rows, an order of the list and the progress
+// THE PIECES A COUNT IS DRAWN WITH — on a product card, a resi's card and its rows, an order of the list and the progress
 // alike, so every one of them reads the same (a-product-is-fulfilled-by-scan-or-by-hand).
 
 /** Where a count stands: nothing taken yet, some of it, all of it. */
@@ -19,83 +20,109 @@ const STATE_PALETTE: Record<PickState, string> = { waiting: "gray", partial: "wa
  * THE STATE, AS A BADGE — *Menunggu* gray, *Sebagian* the warning tone, *Diambil* green; the same three on a card and on
  * the progress.
  */
-export function PickStateBadge({ state, testId }: { state: PickState; testId?: string }) {
+export function PickStateBadge({
+  state,
+  onGray = false,
+  testId,
+}: {
+  state: PickState;
+  /** It stands on a gray ground — *Menunggu*, gray itself, takes the page's ground there. */
+  onGray?: boolean;
+  testId?: string;
+}) {
   const { t } = useTranslation();
 
   return (
-    <Badge colorPalette={STATE_PALETTE[state]} variant="subtle" flexShrink={0} data-testid={testId} data-state={state}>
+    <Badge
+      colorPalette={STATE_PALETTE[state]}
+      variant="subtle"
+      bg={onGray && state === "waiting" ? "bg" : undefined}
+      flexShrink={0}
+      data-testid={testId}
+      data-state={state}
+    >
       {t(`warehousePick.state.${state}`)}
     </Badge>
   );
 }
 
 /**
- * HOW MANY OF HOW MANY, AND WHERE THAT STANDS — the count, bold, over its state, at the right (owner, with a picture of it:
- * *"buat seperti ini saja qty di produknya, tidak perlu progress per card"*). No bar: the count and the badge say it.
- * `inline` puts the state beside the count, for a card's header.
+ * ASKED AND SCANNED — the two figures, large, each in a gray box of its own under its name: *Diminta* in amber,
+ * *Dipindai* in green. `full` — the two share the whole line, a phone's.
  */
 export function PickQty({
   have,
   need,
-  inline = false,
+  full = false,
   countTestId,
-  stateTestId,
 }: {
   have: number;
   need: number;
-  inline?: boolean;
+  full?: boolean;
   countTestId?: string;
-  stateTestId?: string;
 }) {
-  // `data-exact` once all of it is counted — what the tester's specs read on a product's count (`pick-scan-line-*`).
-  const count = (
-    <Text
-      fontWeight="bold"
-      lineHeight="1.25"
-      whiteSpace="nowrap"
-      fontVariantNumeric="tabular-nums"
+  const { t } = useTranslation();
+  const counted = Math.min(have, need);
+
+  const figure = (label: string, value: number, color: string) => (
+    <Flex
+      direction="column"
+      align="center"
+      gap="1"
+      flex={full ? "1" : undefined}
+      minW="4.5rem"
+      px="2"
+      py={full ? "2" : "1.5"}
+      bg="gray.subtle"
+      rounded="l2"
+    >
+      <Text fontSize="xs" lineHeight="1" color="fg.muted" whiteSpace="nowrap">
+        {label}
+      </Text>
+      <Text fontSize="2xl" fontWeight="black" lineHeight="1" color={color} fontVariantNumeric="tabular-nums">
+        {value}
+      </Text>
+    </Flex>
+  );
+
+  // `data-exact` once all of it is counted.
+  return (
+    <Flex
+      gap="2"
+      flexShrink={0}
       data-testid={countTestId}
+      data-need={need}
+      data-have={counted}
       data-exact={need > 0 && have >= need ? "true" : undefined}
     >
-      {Math.min(have, need)} / {need}
-    </Text>
-  );
-  const badge = <PickStateBadge state={pickStateOf(have, need)} testId={stateTestId} />;
-
-  return inline ? (
-    <Flex align="center" gap="2" flexShrink={0}>
-      {count}
-      {badge}
+      {figure(t("warehousePick.qty.asked"), need, "warning.solid")}
+      {figure(t("warehousePick.qty.scanned"), counted, "success.fg")}
     </Flex>
-  ) : (
-    <Stack gap="1" align="flex-end" flexShrink={0}>
-      {count}
-      {badge}
-    </Stack>
   );
 }
 
-/** BY HAND — one less, one more, and all of it (Penuhi). Buttons, never a typed box: a scanner's keys would land in it. */
-export function CountButtons({
-  have,
-  need,
-  onStep,
-  onFill,
-  testIds,
-}: {
+interface CountButtonsProps {
   have: number;
   need: number;
+  /** The whole line, a thumb high — a phone's. */
+  full?: boolean;
   onStep: (delta: 1 | -1) => void;
   onFill: () => void;
   testIds: { inc: string; dec: string; fill: string };
-}) {
+}
+
+/** BY HAND — one less, one more, and all of it (Penuhi). Buttons, never a typed box: a scanner's keys would land in it. */
+export function CountButtons({ have, need, full = false, onStep, onFill, testIds }: CountButtonsProps) {
   const { t } = useTranslation();
   const done = have >= need;
+  const size = full ? "md" : "xs";
+  const step = full ? { w: "14" } : undefined;
 
   return (
-    <Flex gap="1" flexShrink={0}>
+    <Flex gap={full ? "2" : "1"} flexShrink={0}>
       <IconButton
-        size="xs"
+        size={size}
+        {...step}
         variant="outline"
         aria-label={t("warehousePick.card.dec")}
         title={t("warehousePick.card.dec")}
@@ -106,7 +133,8 @@ export function CountButtons({
         <Icon as={Minus} boxSize="4" />
       </IconButton>
       <IconButton
-        size="xs"
+        size={size}
+        {...step}
         variant="outline"
         aria-label={t("warehousePick.card.inc")}
         title={t("warehousePick.card.inc")}
@@ -116,10 +144,50 @@ export function CountButtons({
       >
         <Icon as={Plus} boxSize="4" />
       </IconButton>
-      <Button size="xs" variant="outline" disabled={done} onClick={onFill} data-testid={testIds.fill}>
+      <Button size={size} flex={full ? "1" : undefined} variant="outline" disabled={done} onClick={onFill} data-testid={testIds.fill}>
         <Icon as={CheckCheck} boxSize="4" />
         {t("warehousePick.card.fill")}
       </Button>
     </Flex>
+  );
+}
+
+/**
+ * ONE PRODUCT ON A PHONE — the same block in both views, a line each, the whole width:
+ *
+ *   [img] Kaos Polos Hitam — M · KPH-M        [Sebagian]
+ *   untuk 3 pesanan                                        (the product view alone)
+ *   [      Diminta 4      ] [      Dipindai 1     ]
+ *   (▦ A-01-1 ①) (▦ A-01-2 ①)
+ *   [ − ] [ + ] [            ✓✓ Penuhi            ]
+ */
+export function PickPhoneBlock({
+  item,
+  state,
+  caption,
+  figures,
+  racks,
+  buttons,
+}: {
+  item: ReactNode;
+  state: ReactNode;
+  caption?: ReactNode;
+  figures: ReactNode;
+  racks: ReactNode;
+  buttons: ReactNode;
+}) {
+  return (
+    <Stack gap="2.5">
+      <Flex align="flex-start" gap="3">
+        <Box flex="1" minW="0">
+          {item}
+        </Box>
+        {state}
+      </Flex>
+      {caption}
+      {figures}
+      {racks}
+      {buttons}
+    </Stack>
   );
 }

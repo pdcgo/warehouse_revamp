@@ -9,11 +9,10 @@ import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
 import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
-// PAKSA DIKEMAS IN UBAH LANGKAH (backlog #182 — a-warehouse-may-force-an-order-to-picked-without-scanning: "*Ubah
-// Langkah* for many ticked orders at once"; the-pick-station-prototype-is-accepted: "the station, the row popup and
-// *Ubah Langkah* send it"). When every ticked order is Dikonfirmasi, the bar's Change Step offers *Paksa Dikemas*: one
-// confirm saying how many and who, then ONE batch move sent `forced` — each order moved or refused with its reason. The
-// plain move to Dikemas is never offered there (it is the scan's), nor in the row's ⋯ menu (../index.stories.tsx).
+// PAKSA SELESAI DIKEMAS IN UBAH STATUS (backlog #182, a-warehouse-may-force-an-order-to-picked-without-scanning). For the
+// ticked Dikemas orders the bar's Change Status offers *Force Packed*: one confirm saying how many and who, then ONE batch
+// move sent `forced` — each order moved or refused with its reason. The plain move to Selesai dikemas is never offered
+// there, nor in a row's ⋯ (./ChangeStep.stories.tsx).
 //
 //   | story                          | what it pins                                                                  |
 //   | ------------------------------ | ----------------------------------------------------------------------------- |
@@ -35,7 +34,7 @@ const CONFIRMED_A = 103n;
 const CONFIRMED_B = 104n;
 const PENDING = 102n;
 
-/** UBAH LANGKAH → PAKSA DIKEMAS for two ticked Dikonfirmasi orders: one confirm, then one batch sent forced. */
+/** FORCE PACKED for two ticked Dikemas orders: one confirm, then one batch sent forced. */
 export const ForcesTheTickedOrders: Story = {
   name: "Forces the ticked orders",
   play: async ({ canvasElement }) => {
@@ -66,7 +65,7 @@ export const ForcesTheTickedOrders: Story = {
     await expect(call).toEqual(expect.objectContaining({ teamId: WAREHOUSE, to: OrderStatus.PACKED, forced: true }));
     await expect([...call!.orderIds].sort()).toEqual([CONFIRMED_A, CONFIRMED_B]);
 
-    // The list re-reads: both rows read Dikemas, and the ticks are cleared.
+    // The list re-reads: both rows read Selesai dikemas, and the ticks are cleared.
     for (const id of [CONFIRMED_A, CONFIRMED_B]) {
       await waitFor(() => expect(canvas.getByTestId(`pick-queue-status-${id}`)).toHaveAttribute("data-status", String(OrderStatus.PACKED)), {
         timeout: 5000,
@@ -77,9 +76,9 @@ export const ForcesTheTickedOrders: Story = {
 };
 
 /**
- * A MIX — a Perlu konfirmasi ticked beside a Dikemas — FORCES THE DIKEMAS ONE ONLY (owner: *"di button yang tidak bisa
- * mengubah semua line kasih jumlahnya"*, a-bulk-action-counts-the-orders-it-takes): Paksa Selesai Dikemas is offered for
- * the one that allows it, with its number, and the batch carries that one alone.
+ * A MIX — a Perlu konfirmasi ticked beside a Dikemas — FORCES THE DIKEMAS ONE ONLY
+ * (a-bulk-action-counts-the-orders-it-takes): Force Packed is offered for the one that allows it, with its number, and the
+ * batch carries that one alone.
  */
 export const AMixForcesTheDikemasOnly: Story = {
   name: "A mix forces the Dikemas one only",
@@ -105,9 +104,9 @@ export const AMixForcesTheDikemasOnly: Story = {
   },
 };
 
-/** CHANGE STEP › FORCE'S CONFIRM GIVES THE FOCUS BACK TO *CHANGE STEP* — every time (#246): its menu lets go as it closes. */
+/** FORCE'S CONFIRM GIVES THE FOCUS BACK TO *CHANGE STATUS* — every time (#246): the button takes it as its popup closes. */
 export const ForceGivesTheFocusBack: Story = {
-  name: "Force's confirm gives the focus back to Change Step",
+  name: "Force's confirm gives the focus back to Change Status",
   play: async ({ canvasElement }) => {
     await tick(canvasElement, CONFIRMED_A);
     await menuDialogGivesTheFocusBack(within(canvasElement).getByTestId("pick-queue-bulk-move"), "pick-queue-bulk-force");

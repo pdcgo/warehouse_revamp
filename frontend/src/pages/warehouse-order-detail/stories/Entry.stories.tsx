@@ -1,16 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
+import { drawn } from "../../../lib/drawnStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../../pick-queue/index";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick/index";
 import { WarehouseOrderDetailPage } from "../index";
 import { WAREHOUSE_ORDER_DETAIL_META } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — the ways in (the-warehouse-order-has-its-own-page): a row of the list (owner: *"dari order
-// klik langsung buka detail saja"*, the-pick-page-takes-any-number-of-orders), and an order on the pick page. Each way back
-// returns where it was opened. The list, the pick page and this page are mounted for real.
+// THE WAREHOUSE'S ORDER PAGE — the ways in (the-warehouse-order-has-its-own-page): a row's #id on the list
+// (a-click-on-a-row-ticks-it-and-its-id-opens-it), and an order on the pick page. Each way back returns where it was
+// opened. The list, the pick page and this page are mounted for real.
 
 const routes = () => [
   { path: "/warehouse-orders", element: <PickQueuePage /> },
@@ -31,18 +32,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// FROM THE LIST — a row opens the order's page; its back returns to the list on the tab it was on.
+// FROM THE LIST — a row's #id opens the order's page; its back returns to the list on the tab it was on.
 export const FromARow: Story = {
-  name: "From a row",
+  name: "From a row's #id",
   render: () => <AtTheList />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const row = await waitFor(
-      () => canvas.queryByTestId("pick-queue-row-101") ?? canvas.getByTestId("pick-queue-block-101"),
-      { timeout: 4000 },
-    );
-    await userEvent.click(within(row).getAllByText(/Toko Melati|Eko/)[0]!);
+    await userEvent.click(await drawn(canvasElement, "pick-queue-open-detail-101"));
 
     await waitFor(() => expect(canvas.getByTestId("warehouse-order-page")).toBeVisible(), { timeout: 4000 });
     await expect(canvas.getByTestId("warehouse-order-title")).toHaveTextContent("101");
@@ -52,7 +49,7 @@ export const FromARow: Story = {
   },
 };
 
-// FROM THE PICK PAGE — an order's number under *Pesanan* opens its page; its *Pick Order* goes back the other way.
+// FROM THE PICK PAGE — an order's number under *Pesanan* opens its page; its *Pick Order* opens the pick over it.
 export const FromThePickPage: Story = {
   name: "From the pick page",
   render: () => <AtThePickPage />,
@@ -64,6 +61,7 @@ export const FromThePickPage: Story = {
     await expect(canvas.getByTestId("warehouse-order-title")).toHaveTextContent("103");
 
     await userEvent.click(canvas.getByTestId("warehouse-order-open-pick"));
-    await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toBeVisible(), { timeout: 4000 });
+    await drawn(await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 }), "pick-list-table");
+    await expect(canvas.getByTestId("warehouse-order-page")).toBeInTheDocument();
   },
 };

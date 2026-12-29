@@ -34,13 +34,13 @@ export const BothStickersCount: Story = {
 
     await scan("SL-01-BERAS-5K");
     await scan("sl-01-beras-5k");
-    await waitFor(() => expect(canvas.getByTestId("pick-order-count-801")).toHaveTextContent(/^2 \/ 3$/));
+    await waitFor(() => expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^2 \/ 3 /));
     await scan("SKU-TEH-100");
     await waitFor(() => expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent("SKU-TEH-100"));
-    await expect(canvas.getByTestId("pick-order-count-801")).toHaveTextContent(/^2 \/ 3$/);
+    await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^2 \/ 3 /);
 
     await scan("SKU-BERAS-5K");
-    await waitFor(() => expect(canvas.getByTestId("pick-order-count-801")).toHaveTextContent(/^3 \/ 3$/));
+    await waitFor(() => expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^3 \/ 3 /));
 
     await userEvent.click(canvas.getByTestId("pick-order-check-801"));
     await userEvent.click(canvas.getByTestId("pick-order-set-packed"));

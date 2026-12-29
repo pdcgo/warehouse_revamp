@@ -1,61 +1,65 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
-import { moveTheClock } from "../../../../.storybook/heldClock";
-import { orders } from "../../../../.storybook/fixtures";
-import { asAdminTeam, labelScanScenario, statusChangeScenario, withSharedLabel } from "../../../../.storybook/sessionScenario";
+import { asAdminTeam, labelScanScenario, statusChangeScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
-import { formatUnixDateTime } from "../../../lib/datetime";
+import { fillIn } from "../../../components/inputs/fillInStory";
+import { heard, listen, soundOf } from "../../../lib/beepStory";
+import { drawn } from "../../../lib/drawnStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import {
   AtList,
   FULL,
   FULL_REF,
-  listedIds,
+  answered,
+  listedCodes,
+  openManual,
   openStation,
+  pickListTab,
   resiOf,
   rowOf,
-  scan,
   scanIntoList,
   scanOnThePage,
   setUp,
+  summaryOf,
   tr,
+  typeIntoList,
 } from "./pickStationKit";
 
-// PINDAI UNTUK KEMAS — A LIST OF ORDERS FOR THE PICK PAGE (backlog #182: the-pick-station-design-is-accepted; the list
-// since the-pick-scan-lists-orders-for-the-pick-page — owner: *"pindai sesimpel scan atau isi manual, kasih gambaran list
-// dan nanti listnya akan masuk ke daftar ambil"*). The list's *Pindai Label* is *Pindai untuk Kemas* for a writer: a dialog
-// (full screen on a phone) — each resi scanned or typed puts its order in the list, and *Ambil Pesanan* opens the pick
-// page with all of them, where their goods are scanned. Nothing here moves an order. The row's status popup is
-// ./StatusPopup.stories.tsx; Ubah Langkah's Paksa Selesai Dikemas ./BulkForce.stories.tsx; what they share,
-// ./pickStationKit.tsx (and the codes to scan by hand).
+// PINDAI UNTUK KEMAS — THE ORDERS TO PICK, GATHERED BY THEIR LABELS (the-pick-scan-lists-orders-for-the-pick-page,
+// a-scanned-code-is-a-row-with-its-answer). A writer's *Scan to Pack* in the list's header: every code scanned or typed is
+// a row of a table — valid, not valid, or not found — and *Ambil Pesanan* opens the pick over the list with the valid ones.
+// Nothing here moves an order. Its table, summary, tabs and Input Manual are Pindai untuk Diserahkan's too
+// (./Handover.stories.tsx). What the stories share: ./pickStationKit.tsx (and the codes to try by hand).
 //
-//   | story                          | what it pins                                                                    |
-//   | ------------------------------ | ------------------------------------------------------------------------------- |
-//   | TheDoor / TheDoorOnAPhone      | Pindai untuk Kemas in Scan Label's place — a labelled button; on a phone the icon |
-//   | AMonitorKeepsScanLabel         | a monitoring team keeps Scan Label (it reads), no station                         |
-//   | TheStationOpens                | the title, the manual field on top, focused, the scanner listening under it (its  |
-//   |                                | pulsing icon), no list, Ambil Pesanan off                                         |
-//   | AScanNeedsNoField              | a burst with nothing focused puts its order in the list — the icon gives way      |
-//   | ALabelGoesIntoTheList          | each label's order in the list, newest on top — the AWB, the Order ID, the        |
-//   |                                | courier; its label again is the same order; nothing moves                         |
-//   | RemoveTakesItOut               | ✕ takes an order out; the list empty again, the icon is back, Ambil Pesanan off   |
-//   | AmbilPesananOpensThePickList   | the pick page with the listed orders, in the order they were scanned; nothing moves |
-//   | TheWholeWayToSelesaiDikemas    | scanned, picked, marked on the pick page — back on the list it is in Selesai       |
-//   |                                | dikemas, its status read so, out of Dikemas                                        |
-//   | SeveralOrdersOnOneLabel        | listed, none taken                                                                |
-//   | AnOldOrderGivesItsClockOnHover | a twin past 6 months reads its year, its full moment on hover; a recent one none  |
-//   | AnOrderNotDikemas              | shown with its status and Buka, not taken; Buka opens its page                    |
-//   | NoOrderSaysSo                  | the wrong sound's sentence                                                        |
-//   | TheStationOnAPhone             | full screen, nothing past the edge                                                |
+//   | story                              | what it pins                                                               |
+//   | ---------------------------------- | -------------------------------------------------------------------------- |
+//   | TheDoor / TheDoorOnAPhone          | a labelled button; on a phone the pinned icon                               |
+//   | AMonitorKeepsScanLabel             | a monitoring team has Scan Label instead                                    |
+//   | TheStationOpens                    | the listening icon and Input Manual's button — no field, no table           |
+//   | AScanIsARow                        | #id · resi under its courier · Order ID · status · valid; nothing moves     |
+//   | TheSameParcelIsOneRow              | scanned again, or by its other barcode: one row, the fulfilled sound        |
+//   | EveryCodeIsARow                    | not Dikemas and not found are rows too: the summary, the tabs, the couriers |
+//   | TheFirstScanPicksTheTab            | none valid → Semua; an emptied list starts over                             |
+//   | SeveralOrdersOnOneLabel            | one row, not valid, none taken                                              |
+//   | ACancelledOrderIsNotValid          | shown, not taken                                                            |
+//   | ReloadAsksAgain                    | the row's order as it is now                                                |
+//   | RemoveTakesItOut                   | ✕; the last one out, the listening icon is back                             |
+//   | InputManualTakesManyLines          | many at once, blank and repeated lines dropped, each sound once              |
+//   | InputManualAddsOnShiftEnter        | Shift + Enter is its button                                                 |
+//   | InputManualOnAPhone                | a sheet from the bottom, its field waiting for a tap                        |
+//   | AmbilPesananOpensThePick           | the valid orders, as scanned, in the pick over the list                     |
+//   | TheWholeWayToSelesaiDikemas        | scanned, picked, marked — the list behind has it in Selesai dikemas          |
+//   | OnlyItsOwnButtonsCloseIt           | not Esc, not a click outside; closed, its list is gone                      |
+//   | TheStationOnAPhone                 | full screen, nothing past the edge                                          |
 
 const meta = {
   title: "Pages/Warehouse/Orders/List/PickStation",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
-  beforeEach: setUp,
+  beforeEach: [setUp, listen],
   render: () => <AtList />,
 } satisfies Meta<typeof PickQueuePage>;
 
@@ -63,9 +67,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const station = () => screen.getByTestId("pick-station");
-const statusTriggers = (el: HTMLElement) => el.querySelectorAll('[data-testid^="pick-queue-status-"]');
+const statusTriggers = (el: HTMLElement) =>
+  el.querySelectorAll('[data-testid^="pick-queue-status-"]:not([data-testid^="pick-queue-status-cell-"])');
+const tab = (id: string) => screen.getByTestId(`pick-station-tab-${id}`);
 
-/** PINDAI UNTUK KEMAS IN THE HEADER, where Scan Label was — the writer's door into the station. */
+/** PINDAI UNTUK KEMAS IN THE HEADER, in Scan Label's place — the writer's door into the station. */
 export const TheDoor: Story = {
   name: "The door",
   play: async ({ canvasElement }) => {
@@ -92,14 +98,8 @@ export const TheDoorOnAPhone: Story = {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 102n);
 
-    const menu = canvas.queryByTestId("warehouse-orders-actions");
-    // The runner's canvas decides the shell: on a desktop-width canvas the header keeps its labelled buttons.
-    if (!menu) {
-      await expect(canvas.getByTestId("warehouse-orders-pick-station")).toHaveTextContent(tr("warehouseOrders.pickStation.door"));
-      return;
-    }
-
     const door = canvas.getByTestId("warehouse-orders-pick-station");
+    const menu = canvas.getByTestId("warehouse-orders-actions");
     await expect(door).toHaveAttribute("aria-label", tr("warehouseOrders.pickStation.door"));
     const centre = (el: HTMLElement) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
     await expect(Math.abs(centre(door) - centre(menu))).toBeLessThan(8);
@@ -129,29 +129,23 @@ export const AMonitorKeepsScanLabel: Story = {
   },
 };
 
-/** THE STATION OPENS on its manual field, focused, the scanner listening under it; no list yet, Ambil Pesanan off. */
+/** THE STATION OPENS on its listening icon, Input Manual's button under it: no field to type into, no table, nothing to pick. */
 export const TheStationOpens: Story = {
   name: "The station opens",
   play: async ({ canvasElement }) => {
     await openStation(canvasElement);
 
     await expect(within(station()).getByText(tr("warehouseOrders.pickStation.title"))).toBeInTheDocument();
-    // No session count and no "just packed" list — the station packs nothing now.
-    await expect(screen.queryByTestId("pick-station-count")).toBeNull();
-    await expect(screen.queryByTestId("pick-station-list")).toBeNull();
+    await expect(within(station()).queryByRole("textbox")).toBeNull();
+    for (const id of ["pick-station-summary", "pick-station-list"]) await expect(screen.queryByTestId(id)).toBeNull();
 
-    // THE MANUAL FIELD ON TOP, THE SCANNER LISTENING UNDER IT (owner: *"kedua pindai ini ada icon scan dengan pulse, auto
-    // detect transaksi dari scan resi — input manual masih ada di atas"*, both-scans-listen-with-a-pulse-under-the-manual-field).
-    const label = screen.getByTestId("pick-station-label");
-    await expect(label).toHaveAttribute("placeholder", tr("warehouseOrders.scan.manualPlaceholder"));
-    await expect(within(station()).getByText(tr("warehouseOrders.scan.manual"))).toBeInTheDocument();
     const hint = screen.getByTestId("pick-station-scan-hint");
     await expect(hint).toHaveTextContent(tr("warehouseOrders.pickStation.scanHint"));
-    // Not a small alert — the big icon, its words under it (owner: *"jangan alert kecil"*).
+    // The big icon, its words under it — not a small alert.
     await expect(hint).toHaveAttribute("data-size", "stage");
     await expect(hint.querySelector("svg.lucide-scan-line")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(40);
     await expect(within(hint).getByTestId("pick-station-scan-hint-pulse")).toBeInTheDocument();
-    await expect(label.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(hint).getByTestId("pick-station-manual")).toHaveTextContent(tr("warehouseOrders.scan.manualTitle"));
 
     const pick = screen.getByTestId("pick-station-pick");
     await expect(pick).toBeDisabled();
@@ -160,74 +154,178 @@ export const TheStationOpens: Story = {
 };
 
 /**
- * A SCAN NEEDS NO FIELD (both-scans-listen-with-a-pulse-under-the-manual-field) — the scanner is heard by the station
- * itself: with the manual field left (nothing focused), a scanner's burst still puts its order in the list, and the big
- * icon gives way to it (the-scan-icon-shows-only-before-a-list).
+ * A SCAN IS A ROW — heard with nothing focused, the icon giving way to the table: the order's #id, its resi under its
+ * courier, its Order ID, its status and whether Ambil Pesanan takes it. The dialog grows for the table. Nothing moves.
  */
-export const AScanNeedsNoField: Story = {
-  name: "A scan needs no field",
+export const AScanIsARow: Story = {
+  name: "A scan is a row",
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    // The station hands its field the focus for a beat after it opens (a popup closing behind it) — leave it after that.
-    await new Promise((r) => setTimeout(r, 700));
-    label.blur();
-    await expect(label).not.toHaveFocus();
+    const dialog = await openStation(canvasElement);
+    const before = dialog.getBoundingClientRect().height;
+    await expect(await soundOf(() => scanOnThePage(resiOf(FULL)))).toBe("correct");
 
-    // A scanner's burst — no timer between keys (pickStationKit's scanOnThePage note, #402).
-    await userEvent.keyboard(`${resiOf(FULL)}{Enter}`, { delay: null });
-    await waitFor(() => expect(screen.getByTestId(`pick-station-order-${FULL}`)).toBeInTheDocument(), { timeout: 5000 });
-    await expect(label).toHaveValue("");
-    await expect(label).not.toHaveFocus();
+    const row = within(await answered(resiOf(FULL)));
+    await expect(row.getByText(`#${FULL}`)).toBeVisible();
+    await expect(row.getByText(resiOf(FULL))).toBeVisible();
+    await expect(row.getByText(FULL_REF)).toBeVisible();
+    await waitFor(() => expect(row.getByText("JNE")).toBeVisible());
+    await expect(row.getByText("Packing")).toBeVisible();
+    await expect(row.getByTestId(`pick-station-valid-${resiOf(FULL)}`)).toHaveTextContent(tr("warehouseOrders.scan.validYes"));
+
     await expect(screen.queryByTestId("pick-station-scan-hint")).toBeNull();
+    await expect(screen.getByTestId("pick-station-valid-note")).toHaveTextContent("Packing");
+    await waitFor(() => expect(dialog.getBoundingClientRect().height).toBeGreaterThan(before));
+
+    const pick = screen.getByTestId("pick-station-pick");
+    await expect(pick).toBeEnabled();
+    await expect(pick).toHaveTextContent(tr("warehouseOrders.pickStation.pick", { count: 1 }));
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
 /**
- * A LABEL PUTS ITS ORDER IN THE LIST (the-pick-scan-lists-orders-for-the-pick-page) — newest on top, each row the AWB and
- * the Order ID (copyable) and the courier, as a confirm lists them; its label again (its ref this time) is asked of the
- * server and is still ONE row. Ambil Pesanan counts them. Nothing moves.
+ * THE SAME PARCEL IS ONE ROW — its label again, or the label's other barcode (its marketplace ref after its resi): the
+ * fulfilled sound, no second row. The newest parcel is on top.
  */
-export const ALabelGoesIntoTheList: Story = {
-  name: "A label goes into the list",
+export const TheSameParcelIsOneRow: Story = {
+  name: "The same parcel is one row",
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scanIntoList(label, resiOf(FULL), FULL);
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(FULL));
 
-    await expect(screen.getByTestId(`pick-station-awb-${FULL}`)).toHaveTextContent(resiOf(FULL));
-    await expect(screen.getByTestId(`pick-station-ref-${FULL}`)).toHaveTextContent(FULL_REF);
-    await waitFor(() => expect(within(screen.getByTestId(`pick-station-courier-${FULL}`)).getByText("JNE")).toBeVisible());
+    await expect(await soundOf(() => scanOnThePage(resiOf(FULL)))).toBe("fulfilled");
+    await expect(await soundOf(() => scanOnThePage(FULL_REF))).toBe("fulfilled");
+    await expect(labelScanScenario.searches).toContain(FULL_REF);
+    await expect(listedCodes()).toEqual([resiOf(FULL)]);
 
-    // Its label again — asked of the server, and still one row.
-    await scan(label, FULL_REF);
-    await waitFor(() => expect(labelScanScenario.searches).toContain(FULL_REF));
-    await waitFor(() => expect(screen.queryByTestId("pick-station-result")).toBeNull());
-    await expect(listedIds()).toEqual([FULL.toString()]);
+    await scanIntoList(resiOf(103n));
+    await expect(listedCodes()).toEqual([resiOf(103n), resiOf(FULL)]);
+    await expect(summaryOf()).toEqual([2, 2, 0, 0]);
+  },
+};
 
-    await scanIntoList(label, resiOf(103n), 103n);
-    await expect(listedIds()).toEqual(["103", FULL.toString()]);
-    await expect(screen.getByTestId("pick-station-list")).toHaveTextContent(tr("warehouseOrders.pickStation.list", { count: 2 }));
-    const pick = screen.getByTestId("pick-station-pick");
-    await expect(pick).toBeEnabled();
-    await expect(pick).toHaveTextContent(tr("warehouseOrders.pickStation.pick", { count: 2 }));
+/**
+ * EVERY CODE IS A ROW — an order at another step is not valid, a code of no order here is not found, both with the wrong
+ * sound. The four cards count them, the tabs narrow the table to one of them, and the couriers are counted for the tab
+ * that is open. Ambil Pesanan counts the valid ones alone.
+ */
+export const EveryCodeIsARow: Story = {
+  name: "Every code is a row",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(FULL));
+    await expect(tab("valid")).toHaveAttribute("aria-pressed", "true");
+
+    // The tab stays the person's: a row that is not valid is counted, and not on this one.
+    await expect(await soundOf(() => scanOnThePage(resiOf(105n)))).toBe("wrong");
+    await expect(await soundOf(() => scanOnThePage("NO-SUCH-LABEL"))).toBe("wrong");
+    await waitFor(() => expect(summaryOf()).toEqual([3, 1, 1, 1]));
+    await expect(listedCodes()).toEqual([resiOf(FULL)]);
+
+    await pickListTab("invalid");
+    const other = within(await answered(resiOf(105n), "invalid"));
+    await expect(other.getByText("Packed")).toBeVisible();
+    await expect(other.getByTestId(`pick-station-valid-${resiOf(105n)}`)).toHaveTextContent(tr("warehouseOrders.scan.validNo"));
+    await expect(listedCodes()).toEqual([resiOf(105n)]);
+
+    await pickListTab("notFound");
+    await expect(within(await answered("NO-SUCH-LABEL", "notFound")).getByText("NO-SUCH-LABEL")).toBeVisible();
+    await expect(screen.queryByTestId("pick-station-courier-counts")).toBeNull();
+
+    await pickListTab("all");
+    await expect(listedCodes()).toEqual(["NO-SUCH-LABEL", resiOf(105n), resiOf(FULL)]);
+    await expect(screen.getByTestId("pick-station-courier-count-91")).toHaveAttribute("data-count", "2");
+    await pickListTab("valid");
+    await expect(screen.getByTestId("pick-station-courier-count-91")).toHaveAttribute("data-count", "1");
+
+    await expect(screen.getByTestId("pick-station-pick")).toHaveTextContent(tr("warehouseOrders.pickStation.pick", { count: 1 }));
+  },
+};
+
+/**
+ * THE FIRST SCAN PICKS THE TAB — Valid when it is valid, Semua when it is not, so what was just scanned is on screen. A
+ * tab with nothing in it says so. The list emptied, the next first scan picks again.
+ */
+export const TheFirstScanPicksTheTab: Story = {
+  name: "The first scan picks the tab",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await scanIntoList("NO-SUCH-LABEL", "notFound");
+    await expect(tab("all")).toHaveAttribute("aria-pressed", "true");
+
+    await pickListTab("valid");
+    await expect(await screen.findByTestId("pick-station-tab-empty")).toHaveTextContent(tr("warehouseOrders.scan.tabEmpty"));
+
+    await pickListTab("all");
+    await userEvent.click(screen.getByTestId("pick-station-remove-NO-SUCH-LABEL"));
+    await screen.findByTestId("pick-station-scan-hint");
+    await scanIntoList(resiOf(103n));
+    await expect(tab("valid")).toHaveAttribute("aria-pressed", "true");
+  },
+};
+
+/** SEVERAL LIVE ORDERS ON ONE LABEL are one row that names them, not valid: none is taken (two-orders-on-one-label-are-shown-not-chosen). */
+export const SeveralOrdersOnOneLabel: Story = {
+  name: "Several orders on one label",
+  beforeEach: withSharedLabel("SPX-TWIN-1", 103n, 104n),
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    const row = await scanIntoList("SPX-TWIN-1", "invalid");
+
+    await expect(row).toHaveTextContent("#103");
+    await expect(row).toHaveTextContent("#104");
+    await expect(screen.getByTestId("pick-station-pick")).toBeDisabled();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
-/** ✕ TAKES AN ORDER OUT of the list; the last one out, the icon is back and Ambil Pesanan is off again. */
-export const RemoveTakesItOut: Story = {
-  name: "✕ takes an order out",
+/** A CANCELLED ORDER is shown with its status, and not taken. */
+export const ACancelledOrderIsNotValid: Story = {
+  name: "A cancelled order is not valid",
+  beforeEach: withOrderStatus(104n, OrderStatus.CANCEL),
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scanIntoList(label, resiOf(FULL), FULL);
-    await scanIntoList(label, resiOf(103n), 103n);
+    await openStation(canvasElement);
+    await expect(await soundOf(() => scanOnThePage(resiOf(104n)))).toBe("wrong");
 
-    const remove = screen.getByTestId(`pick-station-remove-${FULL}`);
-    await expect(remove).toHaveAttribute("aria-label", tr("warehouseOrders.pickStation.remove"));
+    const row = within(await answered(resiOf(104n), "invalid"));
+    await expect(row.getByText("#104")).toBeVisible();
+    await expect(row.getByText("Cancelled")).toBeVisible();
+    await expect(screen.getByTestId("pick-station-pick")).toBeDisabled();
+  },
+};
+
+/** RELOAD ASKS THE ROW AGAIN — an order confirmed meanwhile turns valid where it stands, with no sound of its own. */
+export const ReloadAsksAgain: Story = {
+  name: "Reload asks the row again",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(110n), "invalid");
+    await expect(summaryOf()).toEqual([1, 0, 1, 0]);
+
+    withOrderStatus(110n, OrderStatus.PROCESSED)();
+    const said = heard.length;
+    await userEvent.click(screen.getByTestId(`pick-station-reload-${resiOf(110n)}`));
+    await answered(resiOf(110n));
+    await expect(summaryOf()).toEqual([1, 1, 0, 0]);
+    await expect(heard).toHaveLength(said);
+    await expect(screen.getByTestId("pick-station-pick")).toBeEnabled();
+  },
+};
+
+/** ✕ TAKES A ROW OUT of the list; the last one out, the listening icon is back and Ambil Pesanan is off again. */
+export const RemoveTakesItOut: Story = {
+  name: "✕ takes a row out",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(FULL));
+    await scanIntoList(resiOf(103n));
+
+    const remove = screen.getByTestId(`pick-station-remove-${resiOf(FULL)}`);
+    await expect(remove).toHaveAttribute("aria-label", tr("warehouseOrders.scan.remove"));
     await userEvent.click(remove);
-    await expect(listedIds()).toEqual(["103"]);
+    await expect(listedCodes()).toEqual([resiOf(103n)]);
 
-    await userEvent.click(screen.getByTestId("pick-station-remove-103"));
+    await userEvent.click(screen.getByTestId(`pick-station-remove-${resiOf(103n)}`));
     await waitFor(() => expect(screen.queryByTestId("pick-station-list")).toBeNull());
     await expect(screen.getByTestId("pick-station-scan-hint")).toBeInTheDocument();
     await expect(screen.getByTestId("pick-station-pick")).toBeDisabled();
@@ -236,149 +334,140 @@ export const RemoveTakesItOut: Story = {
 };
 
 /**
- * AMBIL PESANAN OPENS THE PICK LIST (owner: *"nanti listnya akan masuk ke daftar ambil"*) — the pick page with the listed
- * orders, in the order they were scanned (the list shows the newest on top); the station closes; nothing moved.
+ * INPUT MANUAL TAKES MANY LINES — a resi, an Order ID or our #id, one a line. Its button counts the lines, the blank and
+ * the repeated ones dropped. Added, it closes and every line is a row; each kind of answer is heard once, one after the
+ * other.
  */
-export const AmbilPesananOpensThePickList: Story = {
-  name: "Ambil Pesanan opens the pick list",
+export const InputManualTakesManyLines: Story = {
+  name: "Input Manual takes many lines",
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scanIntoList(label, resiOf(FULL), FULL);
-    await scanIntoList(label, resiOf(103n), 103n);
+    await openStation(canvasElement);
+    const text = await openManual();
+    await expect(text).toHaveFocus();
+    const add = screen.getByTestId("pick-station-manual-dialog-add");
+    await expect(add).toBeDisabled();
+
+    const lines = [resiOf(FULL), "", "LZ-4471902", ` ${resiOf(FULL)} `, "NO-SUCH-LABEL"];
+    await fillIn(text, lines.join("\n"));
+    await expect(add).toHaveTextContent("(3)");
+    await userEvent.click(add);
+    await waitFor(() => expect(screen.queryByTestId("pick-station-manual-dialog")).toBeNull());
+
+    // One valid among them — the list opens on Valid.
+    await waitFor(() => expect(summaryOf()).toEqual([3, 2, 0, 1]), { timeout: 5000 });
+    await waitFor(() => expect(tab("valid")).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(heard).toEqual(["correct", "wrong"]));
+  },
+};
+
+/** SHIFT + ENTER IS INPUT MANUAL'S BUTTON — a plain Enter is the next line. */
+export const InputManualAddsOnShiftEnter: Story = {
+  name: "Input Manual adds on Shift + Enter",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    const text = await openManual();
+    await fillIn(text, resiOf(103n));
+    await userEvent.keyboard("{Enter}");
+    await expect(text).toHaveValue(`${resiOf(103n)}\n`);
+
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+    await waitFor(() => expect(screen.queryByTestId("pick-station-manual-dialog")).toBeNull());
+    await answered(resiOf(103n));
+  },
+};
+
+/** ON A PHONE Input Manual is a sheet from the bottom, its field waiting for a tap — no keyboard over it at once. */
+export const InputManualOnAPhone: Story = {
+  name: "Input Manual on a phone",
+  globals: { viewport: { value: "phone390" } },
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await expect(await openManual()).not.toHaveFocus();
+    const sheet = screen.getByTestId("pick-station-manual-dialog");
+    await waitFor(() => expect(Math.round(sheet.getBoundingClientRect().bottom)).toBe(window.innerHeight));
+    await expect(Math.round(sheet.getBoundingClientRect().width)).toBe(window.innerWidth);
+  },
+};
+
+/**
+ * AMBIL PESANAN OPENS THE PICK over the list with the valid orders alone, in the order they were scanned; the station is
+ * gone, the list is still the page behind, and nothing has moved.
+ */
+export const AmbilPesananOpensThePick: Story = {
+  name: "Ambil Pesanan opens the pick",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    await typeIntoList([resiOf(103n)]);
+    await answered(resiOf(103n));
+    await scanOnThePage(resiOf(105n));
+    await scanIntoList(resiOf(FULL));
 
     await userEvent.click(screen.getByTestId("pick-station-pick"));
-    await waitFor(() => expect(within(canvasElement).getByTestId("pick-order-page")).toBeInTheDocument(), { timeout: 5000 });
-    await expect(within(canvasElement).getByTestId("location-search")).toHaveTextContent(`?ids=${FULL},103`);
+    const pick = await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 });
+    await drawn(pick, "pick-order-check-103");
+    const boxes = [...pick.querySelectorAll('[data-testid^="pick-order-check-"]')].map((box) => box.getAttribute("data-testid"));
+    await expect(boxes.filter((id) => /-\d+$/.test(id ?? ""))).toEqual(["pick-order-check-103", `pick-order-check-${FULL}`]);
     await waitFor(() => expect(screen.queryByTestId("pick-station")).toBeNull());
+    await expect(within(canvasElement).getByTestId("warehouse-orders-header")).toBeInTheDocument();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
 /**
- * THE WHOLE WAY TO SELESAI DIKEMAS (owner, 2026-12-04: *"apa selesai dikemas sudah ada statusnya dan berfungsi?"*) — 103's
- * resi into the list, Ambil Pesanan, its one KPH-M scanned on the pick page, ticked and marked; Back is the list, and
- * 103 is in the Selesai dikemas tab, its status read so — and no longer in Dikemas. The stub keeps the move, as live.
+ * THE WHOLE WAY TO SELESAI DIKEMAS — 103's resi into the list, Ambil Pesanan, its one KPH-M scanned in the pick, ticked and
+ * marked; the pick closed, the list has 103 in Selesai dikemas, its status read so, and no longer in Dikemas.
  */
 export const TheWholeWayToSelesaiDikemas: Story = {
   name: "The whole way to Selesai dikemas",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const label = await openStation(canvasElement);
-    await scanIntoList(label, resiOf(103n), 103n);
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(103n));
     await userEvent.click(screen.getByTestId("pick-station-pick"));
 
-    const box = await canvas.findByTestId("pick-order-check-103", {}, { timeout: 5000 });
+    const pick = await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 });
+    const box = await drawn(pick, "pick-order-check-103");
     await waitFor(() => expect(screen.queryByTestId("pick-station")).toBeNull());
     await scanOnThePage("KPH-M");
     await waitFor(() => expect(box).not.toHaveAttribute("data-disabled"));
     await userEvent.click(box);
-    await userEvent.click(canvas.getByTestId("pick-order-set-packed"));
-    await waitFor(() =>
-      expect(statusChangeScenario.calls).toEqual([{ teamId: 11n, orderIds: [103n], to: OrderStatus.PACKED }]),
-    );
+    await userEvent.click(within(pick).getByTestId("pick-order-set-packed"));
+    await waitFor(() => expect(statusChangeScenario.calls).toEqual([{ teamId: 11n, orderIds: [103n], to: OrderStatus.PACKED }]));
 
-    await userEvent.click(canvas.getByTestId("pick-order-back"));
-    await userEvent.click(await canvas.findByTestId("pick-tab-packed", {}, { timeout: 5000 }));
+    await userEvent.click(screen.getByTestId("order-pick-dialog-close"));
+    await waitFor(() => expect(screen.queryByTestId("order-pick-dialog")).toBeNull());
+    await userEvent.click(canvas.getByTestId("pick-tab-packed"));
     await rowOf(canvasElement, 103n);
     await waitFor(() => expect(canvas.getByTestId("pick-queue-status-103")).toHaveAttribute("data-status", String(OrderStatus.PACKED)));
 
     await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
     await rowOf(canvasElement, 104n);
-    await expect(canvas.queryByTestId("pick-queue-row-103") ?? canvas.queryByTestId("pick-queue-block-103")).toBeNull();
+    await expect(canvas.queryByTestId("pick-queue-row-103")).toBeNull();
   },
 };
 
-/** SEVERAL LIVE ORDERS ON ONE LABEL are listed and NONE is taken (two-orders-on-one-label-are-shown-not-chosen). */
-export const SeveralOrdersOnOneLabel: Story = {
-  name: "Several orders on one label",
-  beforeEach: withSharedLabel("SPX-TWIN-1", 103n, 104n),
+/**
+ * ONLY ITS OWN BUTTONS CLOSE IT — Esc and a click outside leave it, and what was scanned, where they are. Closed by its ×,
+ * it opens empty the next time.
+ */
+export const OnlyItsOwnButtonsCloseIt: Story = {
+  name: "Only its own buttons close it",
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scan(label, "SPX-TWIN-1");
+    const dialog = await openStation(canvasElement);
+    await scanIntoList(resiOf(FULL));
 
-    const result = await screen.findByTestId("pick-station-result");
-    await waitFor(() => expect(result).toHaveAttribute("data-state", "several"));
-    await expect(screen.getByTestId("pick-station-match-103")).toBeInTheDocument();
-    await expect(screen.getByTestId("pick-station-match-104")).toBeInTheDocument();
-    await expect(screen.queryByTestId("pick-station-list")).toBeNull();
-    await expect(screen.getByTestId("pick-station-label")).toHaveFocus();
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-  },
-};
+    await userEvent.keyboard("{Escape}");
+    const outside = dialog.parentElement!;
+    await fireEvent.pointerDown(outside, { button: 0 });
+    await fireEvent.click(outside);
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(station()).toBeVisible();
+    await expect(listedCodes()).toEqual([resiOf(FULL)]);
 
-// PAST THE 6-MONTH LINE a table date drops its clock for its year (a-table-date-is-short-and-every-time-is-wib, 🔄
-// 2026-12-12), and the line gives the full moment back on hover (#403) — here the twins' line, what tells them apart.
-// Today held at 10:00 WIB on 2 Jan 2027: 104 was written down last week, inside the line; 103 in June, past it.
-// fixtures.ts dates its orders when its module LOADS, before any held clock — so the two are set here, absolute.
-const WRITTEN_OLD = BigInt(Date.parse("2026-06-14T02:10:00Z") / 1000);
-const WRITTEN_LAST_WEEK = BigInt(Date.parse("2026-12-30T03:00:00Z") / 1000);
-
-/** The twin from June reads `14 Jun 2026`, its full moment on hover; last week's reads `30 Dec 10:00`, nothing on hover. */
-export const AnOldOrderGivesItsClockOnHover: Story = {
-  name: "A date past 6 months — its year, the clock on hover",
-  beforeEach: [
-    withSharedLabel("SPX-TWIN-1", 103n, 104n),
-    () => {
-      const restoreClock = moveTheClock("2027-01-02T03:00:00Z");
-      const twins = [103n, 104n].map((id) => orders.find((o) => o.id === id)!);
-      const was = twins.map((o) => o.createdAtUnix);
-      twins[0]!.createdAtUnix = WRITTEN_OLD;
-      twins[1]!.createdAtUnix = WRITTEN_LAST_WEEK;
-
-      return () => {
-        twins.forEach((o, i) => (o.createdAtUnix = was[i]!));
-        restoreClock();
-      };
-    },
-  ],
-  play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scan(label, "SPX-TWIN-1");
-
-    const result = await screen.findByTestId("pick-station-result");
-    await waitFor(() => expect(result).toHaveAttribute("data-state", "several"));
-    // The line holds the shop and the units too — the date between them.
-    const old = screen.getByTestId("pick-station-match-when-103");
-    await expect(old).toHaveTextContent(/ · 14 Jun 2026 · /);
-    await expect(old).toHaveAttribute("title", formatUnixDateTime(WRITTEN_OLD));
-    await expect(formatUnixDateTime(WRITTEN_OLD)).toMatch(/09:10/);
-
-    const recent = screen.getByTestId("pick-station-match-when-104");
-    await expect(recent).toHaveTextContent(/ · 30 Dec 10:00 · /);
-    await expect(recent).not.toHaveAttribute("title");
-  },
-};
-
-/** AN ORDER NOT IN DIKEMAS is shown with its status and Buka, and not taken; Buka opens its page — the station closes. */
-export const AnOrderNotDikemas: Story = {
-  name: "An order not in Dikemas",
-  play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scan(label, resiOf(105n));
-
-    const found = await screen.findByTestId("pick-station-elsewhere", {}, { timeout: 5000 });
-    await expect(found).toHaveAttribute("data-status", String(OrderStatus.PACKED));
-    await expect(found).toHaveTextContent("TK-88120388");
-    await expect(screen.queryByTestId("pick-station-list")).toBeNull();
-    await expect(screen.getByTestId("pick-station-label")).toHaveFocus();
-
-    await userEvent.click(screen.getByTestId("pick-station-elsewhere-open"));
-    await waitFor(() => expect(within(canvasElement).getByTestId("at-pick-order")).toBeInTheDocument());
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("pick-station")).toBeNull());
-  },
-};
-
-/** NO ORDER — the wrong sound and a sentence; the field is ready for the next label. */
-export const NoOrderSaysSo: Story = {
-  name: "No order says so",
-  play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scan(label, "NO-SUCH-LABEL");
-
-    const result = await screen.findByTestId("pick-station-result");
-    await waitFor(() => expect(result).toHaveAttribute("data-state", "none"));
-    await expect(result).toHaveTextContent(tr("warehouseOrders.scanLabel.none", { code: "NO-SUCH-LABEL" }));
-    await expect(screen.getByTestId("pick-station-label")).toHaveFocus();
+    await openStation(canvasElement);
+    await expect(screen.queryByTestId("pick-station-list")).toBeNull();
   },
 };
 
@@ -387,13 +476,10 @@ export const TheStationOnAPhone: Story = {
   name: "The station on a phone",
   globals: { viewport: { value: "phone390" } },
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scanIntoList(label, resiOf(FULL), FULL);
+    await openStation(canvasElement);
+    await scanIntoList(resiOf(FULL));
 
-    // The runner's canvas decides the shell; the phone checks hold only on a phone-width canvas.
-    if (window.innerWidth > 400) return;
-    const box = station().getBoundingClientRect();
-    await expect(Math.round(box.width)).toBe(window.innerWidth);
+    await waitFor(() => expect(Math.round(station().getBoundingClientRect().width)).toBe(window.innerWidth));
     await expect(station().scrollWidth).toBeLessThanOrEqual(station().clientWidth);
   },
 };

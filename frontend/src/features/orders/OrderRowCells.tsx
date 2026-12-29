@@ -472,25 +472,6 @@ export function DeadlineCell({ unix }: { unix: bigint }) {
 // ── The warehouse row's cells (`the-warehouse-row-is-the-old-systems-columns`) ─────────────────────
 
 /**
- * WHO WROTE THE ORDER DOWN, and for which team — one event, two lines (owner: user first, team under).
- *
- * Both are real: the person is `created_by_user_id`, named by the page (`useTypists`), the team `team_id`.
- */
-export function PersonTeamCell({ person, team, mark }: { person: string; team: string; mark?: ReactNode }) {
-  return (
-    <Stack gap="0.5" minW="0">
-      <Flex align="center" gap="1" minW="0">
-        <Text lineClamp={1} data-testid="order-created-person">
-          {person || "—"}
-        </Text>
-        {mark}
-      </Flex>
-      <Under testId="order-created-team">{team}</Under>
-    </Stack>
-  );
-}
-
-/**
  * THE STOREFRONT AND ITS NAME FOR THE ORDER — the marketplace's logo and the shop's name, `(S) Melati Official`, over the
  * order id the marketplace prints on the label, which is what a packer matches the parcel against (copyable). No
  * marketplace NAME (owner: *"toko cuma perlu gambar dan nama toko, nama marketplace di tabel tidak perlu"*,
@@ -500,10 +481,13 @@ export function ShopRefCell({
   shop,
   orderRefId,
   mark,
+  highlight,
 }: {
   shop?: { name: string; marketplace: Marketplace };
   orderRefId: string;
   mark?: ReactNode;
+  /** The list's search term — its place in the order id is marked yellow. */
+  highlight?: string;
 }) {
   const ref = orderRefId.trim();
 
@@ -524,7 +508,7 @@ export function ShopRefCell({
         )}
         {mark}
       </Flex>
-      {ref === "" ? <OrderRefNone /> : <CopyText value={ref} fontSize="xs" testId="order-ref" />}
+      {ref === "" ? <OrderRefNone /> : <CopyText value={ref} fontSize="xs" highlight={highlight} testId="order-ref" />}
     </Stack>
   );
 }
@@ -533,14 +517,25 @@ export function ShopRefCell({
  * THE AIR WAYBILL — the courier over the tracking number (copyable). The column packing and handover are
  * done by: parcels are grouped by courier, and the number is what the courier scans.
  */
-export function AwbCell({ channelId, code, mark }: { channelId: bigint; code?: string; mark?: ReactNode }) {
+export function AwbCell({
+  channelId,
+  code,
+  mark,
+  highlight,
+}: {
+  channelId: bigint;
+  code?: string;
+  mark?: ReactNode;
+  /** The list's search term — its place in the resi is marked yellow. */
+  highlight?: string;
+}) {
   const value = (code ?? "").trim();
 
   return (
     <Stack gap="0.5" minW="0" align="start">
       {channelId > 0n ? <OrderCourierBadge channelId={channelId} /> : <Nothing testId="order-courier-none" />}
       <Flex align="center" gap="1">
-        {value === "" ? <Nothing testId="order-receipt-none" /> : <CopyText value={value} mono fontSize="xs" testId="order-receipt" />}
+        {value === "" ? <Nothing testId="order-receipt-none" /> : <CopyText value={value} mono fontSize="xs" maxW="10rem" highlight={highlight} testId="order-receipt" />}
         {mark}
       </Flex>
     </Stack>
@@ -570,7 +565,7 @@ export function DateAgoCell({
   return (
     <Stack gap="0.5" minW="0" align="start">
       <Flex align="center" gap="1">
-        <Text whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
+        <Text fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)} data-testid={testId}>
           {formatUnixDateTimeShort(unix)}
         </Text>
         {mark}

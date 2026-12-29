@@ -4,18 +4,19 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { userEvent } from "../../../lib/userEventStory";
-import { WAREHOUSE, LIST_META, headerAction } from "./kit";
+import { HERE, LIST_META, WAREHOUSE, headerAction, resiOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi), a line of the header's ⋯: a tall text
 // of resi, one per line, counted valid and not valid (only a line with something in it); Shift+Enter or Cari lists them; a
 // scan on the list — the gun, no field — marks its row Ditemukan; the summary on top — Total, Ditemukan (green), Belum
-// ditemukan (amber). No request is made for any of it.
+// ditemukan (amber). Only each resi's courier is asked of the server, for its logo; nothing waits for it.
 //
 //   | story                          | what it pins                                                                   |
 //   | ------------------------------ | ------------------------------------------------------------------------------ |
 //   | TheTextCountsItsLines          | valid / not valid, empty lines not counted, a repeat once; Cari off at none     |
 //   | ShiftEnterListsThem            | the list is the valid resi, in the order written; the summary's three tones; the |
 //   |                                | pulsing scan alert, and no manual field                                         |
+//   | EachResiCarriesItsCourier      | the courier's logo before a resi of an order here, the receipt icon before any other |
 //   | AScanMarksItFound              | a scan on the list → Ditemukan, the counts move; one not on it, the wrong answer |
 //   | EditListKeepsWhatIsStillOnIt   | Ubah Daftar → the text again; a found resi still on it stays found             |
 //   | AMonitorHasNone                | the admin team reading the building has no such line                            |
@@ -88,10 +89,27 @@ export const TheTextCountsItsLines: Story = {
   },
 };
 
+/** EACH RESI CARRIES ITS COURIER — the logo, named in its hint, so the eye looks for the right label; a resi of no order here keeps the receipt icon. */
+export const EachResiCarriesItsCourier: Story = {
+  name: "Each resi carries its courier's logo",
+  play: async ({ canvasElement }) => {
+    const text = await openPile(canvasElement);
+    const [jne, sicepat] = [101n, 102n].map((id) => resiOf(HERE.find((order) => order.id === id)!)) as [string, string];
+    await paste(text, [jne, sicepat, "BUKAN-PESANAN"].join("\n"));
+    await userEvent.click(screen.getByTestId("pile-search-search"));
+
+    const row = (code: string) => within(screen.getByTestId(`pile-search-item-${code}`));
+    await waitFor(() => expect(row(jne).getByRole("img", { name: "JNE" })).toBeVisible(), { timeout: 4000 });
+    await waitFor(() => expect(row(sicepat).getByRole("img", { name: "SiCepat" })).toBeVisible(), { timeout: 4000 });
+    await expect(row(jne).getByTestId("brand-logo-courier-jne")).toBeInTheDocument();
+    await expect(row("BUKAN-PESANAN").queryByRole("img")).toBeNull();
+    await expect(screen.getByTestId("pile-search-item-BUKAN-PESANAN").querySelector("svg.lucide-receipt-text")).not.toBeNull();
+  },
+};
+
 /**
  * SHIFT+ENTER LISTS THEM — the valid resi only, once each, in the order written; above them the summary, Total plain,
- * Ditemukan green, Belum ditemukan amber; under the manual field the pick page's pulsing scan alert. A plain Enter is a
- * new line.
+ * Ditemukan green, Belum ditemukan amber; over the list the pick page's pulsing scan alert. A plain Enter is a new line.
  */
 export const ShiftEnterListsThem: Story = {
   name: "Shift+Enter lists them",
@@ -115,7 +133,7 @@ export const ShiftEnterListsThem: Story = {
     const hint = screen.getByTestId("pile-search-scan-hint");
     await expect(hint).toHaveAttribute("data-size", "line");
     await expect(screen.getByTestId("pile-search-scan-hint-pulse")).toBeInTheDocument();
-    // No field — the scanner is heard from the window (owner: *"input manualnya hilangkan saja"*).
+    // No field — the scanner is heard from the window.
     await expect(within(screen.getByTestId("pile-search")).queryByRole("textbox")).toBeNull();
     await expect(screen.getByTestId("pile-search-status-SPX-1|2")).toHaveTextContent("Not found yet");
   },

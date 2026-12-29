@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
-import { buttonDialogGivesTheFocusBack, escapeFromItsField, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { buttonDialogGivesTheFocusBack, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, rowOf } from "./kit";
 import { testsAt } from "../../../../.storybook/testViewport";
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * FOUR ACTIONS, SO TWO STAY AND A ⋯ (a-desktop-header-shows-three-actions) — the two scans the crew makes all day,
- * Scan Label and Scan Handover, keep their labelled buttons (the-two-scans-stay-on-the-desktop-header); Export and
+ * Scan to Pack and Scan to Hand Over, keep their labelled buttons (the-two-scans-stay-on-the-desktop-header); Export and
  * Find in the Pile are lines of the ⋯, each with its name. Receive a Return is not there — it is Retur's
  * (returns-are-handled-by-retur-not-the-order-list). (A monitor has two — Scan Label and Export — so no ⋯: Access.)
  */
@@ -73,27 +73,29 @@ async function header(canvasElement: HTMLElement) {
   return within(canvasElement);
 }
 
+/** Closes an open scan dialog by its × — the only way out beside its own buttons: Esc is not heard. */
+const byItsCross = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
 /**
- * SCAN TO HAND OVER GIVES THE FOCUS BACK TO ITS BUTTON — every time (#246): the header's *Scan to Hand Over*, its manual
- * field holding the focus while the dialog is open, then Esc, three times over; the focus is back on the button each time,
- * never on the page. (The field's own `autoFocus` took the focus before the dialog recorded where it was opened from.)
+ * SCAN TO HAND OVER GIVES THE FOCUS BACK TO ITS BUTTON — every time (#246): the header's *Scan to Hand Over*, closed by its
+ * ×, three times over; the focus is back on the button each time, never on the page.
  */
 export const HandoverGivesTheFocusBack: Story = {
   name: "Desktop — Scan to Hand Over gives the focus back to its button",
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
-    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-handover"), { close: escapeFromItsField("handover-scan") });
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-handover"), { close: byItsCross });
   },
 };
 
-/** SCAN TO PACK THE SAME (#246): the pick station's door, its label field focused, Esc — the focus back on the door. */
+/** SCAN TO PACK THE SAME (#246): the pick station's door, closed by its × — the focus back on the door. */
 export const PickStationGivesTheFocusBack: Story = {
   name: "Desktop — Scan to Pack gives the focus back to its button",
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
-    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-pick-station"), { close: escapeFromItsField("pick-station-label") });
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-pick-station"), { close: byItsCross });
   },
 };
 
@@ -108,7 +110,10 @@ export const PileSearchGivesTheFocusBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
     await menuDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-actions"), "warehouse-orders-pile", {
-      close: escapeFromItsField("pile-search-text"),
+      close: async (dialog) => {
+        await waitFor(() => expect(within(dialog).getByTestId("pile-search-text")).toHaveFocus(), { timeout: 3000 });
+        await byItsCross(dialog);
+      },
     });
   },
 };

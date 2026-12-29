@@ -1433,8 +1433,6 @@
       "badgeHint": "The seller changed the tracking number or the label after it was printed — print it again.",
       "pickHint": "The seller changed this order's tracking number or label after it was printed. Print the new label before packing.",
       "filter": "Needs reprint",
-      "handover": "Reprint the label first",
-      "handoverHint": "Order #{{id}}: its label changed after it was printed — print the new one and stick it on.",
       "sellerHint": "The warehouse has already printed this label. Saving a change asks it to print the label again."
     },
     "tags": {
@@ -4695,17 +4693,31 @@
     "loading": "Reading the tracking trail"
   },
   "warehouseOrders": {
+    "subtitle": "Orders this warehouse ships: confirmed, packed, then handed to the courier.",
+    "subtitleShort": "Packed, then handed to the courier.",
+    "stat": {
+      "open": "To process",
+      "openNote": "not handed to the courier yet",
+      "toConfirmNote": "just in, not started",
+      "packingNote": "being picked and packed",
+      "toHandOverNote": "waiting for the courier",
+      "unit": "orders",
+      "caption": "The team filter changes these figures."
+    },
     "col": {
+      "seller": "Seller",
+      "mpShort": "MP",
       "id": "ID",
       "createdBy": "Created by",
       "shop": "Marketplace shop",
       "awb": "AWB",
-      "created": "Date",
       "mpDate": "Marketplace date",
       "items": "Items"
     },
     "tab": {
+      "nav": "Order steps",
       "toConfirm": "To confirm",
+      "cancelled": "Cancelled",
       "all": "All"
     },
     "filter": {
@@ -4747,31 +4759,27 @@
       "changeStep": "Change Status",
       "print": "Print Labels",
       "title": "Select orders for bulk actions",
-      "hint": "Tick the orders to process together.",
+      "none": "No action for the selected orders",
+      "hint": "Tick the orders to process together, or press <kbd>Shift</kbd> on a row, pull to another row, then click.",
       "ofTotal_one": "of {{count}} order",
       "ofTotal_other": "of {{count}} orders",
       "exportAll": "Export All"
     },
     "moveConfirm": {
-      "one": "Order {{ref}} at [[from]] will be changed to [[to]].",
-      "many_one": "{{count}} order at [[from]] will be changed to [[to]].",
-      "many_other": "{{count}} orders at [[from]] will be changed to [[to]].",
+      "count_one": "{{count}} order",
+      "count_other": "{{count}} orders",
       "skipped_one": "{{count}} other ticked order is left out — it is not at [[from]].",
       "skipped_other": "{{count}} other ticked orders are left out — they are not at [[from]]."
     },
     "row": {
       "actions": "Order actions",
-      "moveTo": "Move to {{step}}",
-      "backTo": "Back to {{step}}",
       "findParcel": "Find Parcel",
       "printLabel": "Print Label",
       "open": "Pick Order",
       "noReceipt": "No Receipt File",
       "select": "Select order {{id}}",
       "selectAll": "Select every order on this page",
-      "detail": "Order Detail",
-      "pickShort": "Pick",
-      "handoverShort": "Hand Over",
+      "detail": "View Detail",
       "menuTitle": "Order #{{id}}"
     },
     "back": {
@@ -4783,39 +4791,57 @@
     },
     "scan": {
       "placeholder": "Scan, or type and press Enter",
-      "manual": "Manual input",
-      "manualPlaceholder": "Type the label's number and press Enter"
+      "manualTitle": "Manual Input",
+      "manualLabel": "Tracking number or order ID",
+      "manualHint": "One tracking number or order ID per line. Shift + Enter adds them right away.",
+      "manualHintShort": "One tracking number or order ID per line.",
+      "manualAdd": "Add",
+      "colOrderId": "Order ID",
+      "total": "Total",
+      "tabAll": "All",
+      "tabEmpty": "No orders in this tab",
+      "validWhen": "Valid when the order's status is",
+      "colValid": "Valid",
+      "reload": "Reload",
+      "remove": "Take off the list",
+      "validYes": "Valid",
+      "validNo": "Not valid",
+      "validNone": "Not found"
     },
     "handover": {
       "title": "Scan to Hand Over",
       "scanHint": "Scan a label — its parcel is found by itself, nothing to click first.",
-      "ready": "Ready",
-      "wrongStep": "Not packed yet — {{step}}",
-      "notFound": "Not found",
-      "handedOver": "Handed over",
-      "failed": "Failed",
       "submit": "Hand Over {{count}}",
       "done_one": "{{count}} parcel handed over",
       "done_other": "{{count}} parcels handed over",
-      "several": "Several orders — none handed over",
-      "severalHint": "{{orders}} carry this label. Ask the selling team or the warehouse admin which one ships.",
-      "perCourier": "Per courier",
-      "parcels_one": "{{count}} parcel",
-      "parcels_other": "{{count}} parcels"
+      "file": {
+        "name": "hand-over",
+        "resi": "AWB",
+        "orderId": "Order ID",
+        "codes": "Product codes",
+        "names": "Product names",
+        "kinds": "Different products",
+        "units": "Total stock",
+        "orderStatus": "Order status",
+        "scanStatus": "Scan status"
+      },
+      "perCourier": "Per courier"
     },
     "find": {
       "title": "Find This Parcel",
-      "lookingFor": "Looking for",
-      "help": "Scan the labels in the pile until one sounds a match.",
-      "match": "Match — this is the parcel",
-      "noMatch": "Not this parcel"
+      "looking": "Looking for this parcel",
+      "help": "Scan the labels in the pile until the parcel is found.",
+      "match": "Parcel found",
+      "matchHint": "The scanned text matches this parcel.",
+      "noMatch": "Not this parcel",
+      "noMatchHint": "The scanned text does not match this parcel."
     },
     "moved": "Moved to {{step}}",
     "notMoved_one": "{{count}} order not moved",
     "notMoved_other": "{{count}} orders not moved",
     "scanLabel": {
       "title": "Scan Label",
-      "help": "Scan the parcel's label — its tracking number, marketplace ref or order id. One order of this warehouse opens its pick page.",
+      "help": "Scan the parcel's label — its tracking number, marketplace ref or order id. One order of this warehouse opens its pick list.",
       "searching": "Looking for {{code}}…",
       "none": "No order of this warehouse carries {{code}}.",
       "cancelledOnly": "Only a cancelled order carries {{code}} ({{orders}}) — there is nothing to pick.",
@@ -4829,28 +4855,24 @@
     "pickStation": {
       "door": "Scan to Pack",
       "title": "Scan to Pack",
-      "labelHelp": "Only this warehouse's Packing orders go into the list. Any other order is shown with its status.",
       "scanHint": "Scan a label — its order goes into the list. Then Pick Orders opens the pick list with all of them.",
-      "list_one": "Scanned orders ({{count}})",
-      "list_other": "Scanned orders ({{count}})",
-      "remove": "Remove from the list",
       "pick_one": "Pick Orders {{count}}",
       "pick_other": "Pick Orders {{count}}",
       "force": "Force Packed",
       "forceTitle": "Force Packed without a scan?",
       "forceBody": "{{ref}} becomes Packed without its items scanned. The order's history records forced, no scan by {{who}}.",
       "forceConfirm": "Yes, Force Packed",
-      "notConfirmed": "Not taken into the list: only an order in Packing is picked.",
       "refused": "Not moved: {{reason}}",
       "moveFailed": "The order could not be moved.",
       "statusPopup": {
         "title": "Change status",
+        "titleMany_one": "Status of {{count}} order",
+        "titleMany_other": "Status of {{count}} orders",
         "open": "Change the status of {{ref}}",
-        "now": "Now",
-        "moveTo": "Move to {{step}}",
-        "scan": "Pack with scan",
-        "scanHint": "Opens Scan to Pack with this order in its list",
-        "forceHint": "Packed without scanning its items",
+        "now": "from",
+        "forwardTo": "Move forward to {{step}}",
+        "backTo": "Move back to {{step}}",
+        "pick": "Pick & Pack",
         "forcedToast": "{{ref}} packed — forced, no scan."
       },
       "forceBodyMany_one": "{{count}} order becomes Packed without its items scanned. Its history records forced, no scan by {{who}}.",
@@ -7714,7 +7736,6 @@
   },
   "bulkPick": {
     "title": "Pick List",
-    "bar": "Pick Orders",
     "summary_one": "{{count}} order · {{units}} units",
     "summary_other": "{{count}} orders · {{units}} units",
     "view": {
@@ -7736,9 +7757,7 @@
     "empty": {
       "title": "No orders chosen",
       "hint": "Tick Packing orders on the list, then Pick List."
-    },
-    "skipped": "{{count}} not in Packing — skipped",
-    "noneConfirmed": "None of the ticked orders is in Packing"
+    }
   },
   "printReceipts": {
     "title": "Print Labels",
@@ -8511,13 +8530,9 @@
     },
     "summary": {
       "total": "Total",
-      "totalNote": "Items to pick",
       "picked": "Picked",
-      "pickedNote": "Scanned or counted by hand",
       "remaining": "Remaining",
-      "remainingNote": "Still to take",
-      "unplaced": "Unplaced",
-      "unplacedNote": "Items with no rack to walk to"
+      "unplaced": "Unplaced"
     },
     "products": {
       "title": "Products",
@@ -8527,16 +8542,20 @@
     },
     "view": {
       "label": "Show the products",
-      "product": "Products",
-      "awb": "By AWB"
+      "product": "By Product",
+      "awb": "By AWB & ID"
     },
     "card": {
       "inc": "Add one",
       "dec": "Remove one",
       "fill": "Fill"
     },
+    "qty": {
+      "asked": "Asked",
+      "scanned": "Scanned"
+    },
     "awb": {
-      "title": "AWB {{awb}}",
+      "orderId": "Order ID",
       "none": "No AWB"
     },
     "details": {

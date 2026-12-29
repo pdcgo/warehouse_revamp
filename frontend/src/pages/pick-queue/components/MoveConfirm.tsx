@@ -3,11 +3,13 @@ import { Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
+import { ParcelStatusChange } from "../../../features/customShipment/ParcelStatusChange";
 import { OrderConfirmList, confirmableOf, withStatusBadges } from "../../../features/orders/OrderConfirmList";
+import { OrderIdentityCard } from "../../../features/orders/OrderIdentityCard";
+import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { WarehouseStep } from "../steps";
 import { stepLabelKey, statusOfStep } from "../steps";
-import { refOf } from "./PickStation";
 
 /** A move waiting on its confirm — the orders it takes, where to, and how many ticked orders it leaves out. */
 export interface MoveAsk {
@@ -18,23 +20,25 @@ export interface MoveAsk {
 }
 
 /**
- * A MOVE ASKS BEFORE IT RUNS (owner: *"action yang call api butuh confirm dialog dulu, yang bulk kasih list ordernya"*,
- * a-move-confirms-first-and-a-bulk-one-lists-its-orders) — a row's step button, a line of its ⋯, its status popup and a
- * line of the bulk Ubah Status all land here:
+ * A MOVE ASKS BEFORE IT RUNS (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — a line of a row's ⋯, its status
+ * popup and a box of the bulk Ubah Status all land here. On a phone it is a drawer from the bottom.
  *
- *   Pindah ke Dikemas                                     one order: the sentence names it
- *   Order SP-2409-8841 yang statusnya [Perlu konfirmasi] akan diubah menjadi [Dikemas].
- *                                                  [Batal] [Pindah ke Dikemas]
+ *   Maju ke Dikemas                                       one order: its identity card
+ *   ┌ [🛒] AJ0954283990 ⧉               [Perlu konfirmasi] ┐
+ *   │      [JNE]                                          │
+ *   └─────────────────────────────────────────────────────┘
+ *   Status berubah   [Perlu konfirmasi] → [Dikemas]
+ *                                                  [Batal] [Maju ke Dikemas]
  *
- *   Pindah ke Sudah diserahkan                            several: how many, then the list
- *   3 order yang statusnya [Selesai dikemas] akan diubah menjadi [Sudah diserahkan].
- *   ┌ AWB            Order ID        Kurir ┐
+ *   Maju ke Sudah diserahkan                              several: the move, how many, then the list
+ *   Status berubah   [Selesai dikemas] → [Sudah diserahkan]
+ *   3 pesanan
+ *   ┌ Resi           Order ID        Kurir ┐
  *   │ AJ0954283990 ⧉ SP-2410-1002 ⧉  [J&T] │
  *   └──────────────────────────────────────┘
  *   2 order lain yang dicentang tidak ikut — statusnya bukan [Selesai dikemas].
- *                                         [Batal] [Pindah ke Sudah diserahkan]
  *
- * A forward move only: every one starts from a single status (STEP_MOVES), so the sentence has one *from*. Going back
+ * A forward move only: every one starts from a single status (STEP_MOVES), so there is one *from*. Going back
  * asks its reason in StepBackDialog instead, and Paksa Selesai Dikemas in ForceConfirm — each a confirm of its own.
  */
 export function MoveConfirm({
@@ -57,8 +61,8 @@ export function MoveConfirm({
   const { list, to, skipped } = shown;
   const first = list[0];
   const statuses = { from: first?.status ?? statusOfStep("toConfirm"), to: statusOfStep(to) };
-  // The act, named the way its menu line is — Pindah ke <step>, the handover too (hand-over-is-a-line-of-ubah-status).
-  const act = t("warehouseOrders.row.moveTo", { step: t(stepLabelKey(to)) });
+  // The act, in the words of the box or the menu line that opened it — the handover too (hand-over-is-a-line-of-ubah-status).
+  const act = t("warehouseOrders.pickStation.statusPopup.forwardTo", { step: t(stepLabelKey(to)) });
   const many = list.length > 1;
 
   return (
@@ -71,17 +75,29 @@ export function MoveConfirm({
       confirmLabel={act}
       destructive={false}
       onConfirm={onConfirm}
+      sheetOnPhone
     >
       <Stack gap="field" data-testid="pick-queue-move-confirm">
-        <Text lineHeight="tall" data-testid="pick-queue-move-confirm-message">
-          {withStatusBadges(
-            many || !first
-              ? t("warehouseOrders.moveConfirm.many", { count: list.length })
-              : t("warehouseOrders.moveConfirm.one", { ref: refOf(first) }),
-            statuses,
-          )}
-        </Text>
-        {many && <OrderConfirmList orders={list.map(confirmableOf)} testId="pick-queue-move-confirm" />}
+        {!many && first && (
+          <OrderIdentityCard
+            order={first}
+            status={<WarehouseStatusBadge status={first.status} />}
+            testId="pick-queue-move-confirm-order"
+          />
+        )}
+        <ParcelStatusChange
+          from={<WarehouseStatusBadge status={statuses.from} />}
+          to={<WarehouseStatusBadge status={statuses.to} />}
+          testId="pick-queue-move-confirm-status"
+        />
+        {many && (
+          <Stack gap="0">
+            <Text fontSize="sm" fontWeight="bold" data-testid="pick-queue-move-confirm-count">
+              {t("warehouseOrders.moveConfirm.count", { count: list.length })}
+            </Text>
+            <OrderConfirmList orders={list.map(confirmableOf)} testId="pick-queue-move-confirm" />
+          </Stack>
+        )}
         {skipped > 0 && (
           <Text fontSize="xs" color="fg.muted" lineHeight="tall" data-testid="pick-queue-move-confirm-skipped">
             {withStatusBadges(t("warehouseOrders.moveConfirm.skipped", { count: skipped }), statuses)}

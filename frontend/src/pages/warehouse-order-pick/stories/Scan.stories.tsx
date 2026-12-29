@@ -4,6 +4,8 @@ import { expect, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { productCodeScenario, scanCodesForStory } from "../../../../.storybook/productCodeScenario";
 import { asAdminTeam, statusChangeScenario } from "../../../../.storybook/sessionScenario";
+import { countIs } from "../../../features/picking/pickCountStory";
+import { listen, soundOf } from "../../../lib/beepStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 
@@ -19,8 +21,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// A SCANNER IS HEARD WITHOUT A FIELD (owner: *"untuk scan tidak perlu input, dia check lewat event scan otomatis"*) —
-// nothing focused, the code typed in a burst and Enter: the product counts one more, its card and the progress follow.
+// A SCANNER IS HEARD WITHOUT A FIELD — nothing focused, the code typed in a burst and Enter: the product counts one more, its card and the progress follow.
 // Nothing is saved per scan.
 export const AScannerIsHeardWithoutAField: Story = {
   name: "Scanner without a field",
@@ -29,16 +30,15 @@ export const AScannerIsHeardWithoutAField: Story = {
 
     await expect(canvas.queryByRole("textbox")).toBeNull();
     await scan("KPH-M");
-    await waitFor(() => expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent("1 / 4"));
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 1, 4);
     await expect(canvas.getByTestId("pick-line-state-301")).toHaveTextContent("Partial");
     await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent("1 / 6 items");
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
-// THE SCAN'S HINT SITS UNDER THE PRODUCTS' LINE, IN A BOX, ITS ICON PULSING (owner: *"tulisan scan qr taruh di bawah produk
-// submodul dengan backgrod, lalu iconnya ada bg dengan bg animasi pulse"*, the-scan-hint-pulses-under-the-products-line) —
-// under *The products to pick in this session*, over the first card, on a ground of its own; the icon on a round ground
+// THE SCAN'S HINT SITS UNDER THE PRODUCTS' LINE, IN A BOX, ITS ICON PULSING (the-scan-hint-pulses-under-the-products-line)
+// — under *The products to pick in this session*, over the first card, on a ground of its own; the icon on a round ground
 // whose ring loops. The tests run with reduced motion, which stops the ring — so the story reads that it LOOPS, not that
 // it moves.
 export const TheScanHint: Story = {
@@ -62,7 +62,7 @@ export const TheScanHint: Story = {
     await expect(getComputedStyle(ring).animationIterationCount).toBe("infinite");
     await expect(hint.querySelector("svg")).not.toBeNull();
 
-    // By AWB too — the hint belongs to the products, whichever way they are read.
+    // By resi too — the hint belongs to the products, whichever way they are read.
     await userEvent.click(canvas.getByTestId("pick-view-awb"));
     await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toHaveAttribute("data-layout", "awb"));
     await expect(canvas.getByTestId("pick-scan-hint")).toBeInTheDocument();
@@ -76,30 +76,32 @@ export const SlowTypingIsNoScan: Story = {
     const canvas = await loaded(canvasElement);
 
     await userEvent.keyboard("KPH-M{Enter}", { delay: 200 });
-    await expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent("0 / 4");
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 0, 4);
     await expect(canvas.queryByTestId("pick-scan-problem")).toBeNull();
   },
 };
 
-// A CODE OF NOTHING HERE, OR ONE TOO MANY, IS REFUSED — with the wrong sound and a sentence naming it; the count stays.
+// A CODE OF NOTHING HERE, OR ONE TOO MANY, IS REFUSED — with a sentence naming it, the count as it was, and its own sound
+// (each-scan-answers-with-its-own-sound): wrong for a code of nothing here, fulfilled for a product already full; a
+// counted one is correct.
 export const AWrongOrExtraItemIsRefused: Story = {
   name: "Wrong or extra refused",
+  beforeEach: listen,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await scan("NOT-HERE");
+    await expect(await soundOf(() => scan("NOT-HERE"))).toBe("wrong");
     await waitFor(() => expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent("NOT-HERE"));
-    await scan("KPP-L");
-    await scan("KPP-L");
+    await expect(await soundOf(() => scan("KPP-L"))).toBe("correct");
+    await expect(await soundOf(() => scan("KPP-L"))).toBe("fulfilled");
     await waitFor(() => expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent("more than ordered"));
-    await expect(canvas.getByTestId("pick-scan-line-302")).toHaveTextContent("1 / 1");
+    await countIs(canvas.getByTestId("pick-scan-line-302"), 1, 1);
   },
 };
 
-// BY HAND — a card's + counts one more, − one less, and *Penuhi* the whole of it (owner: *"ada 2 cara untuk memenuhinya,
-// dengan scan atau manual, tandai card yang sudah memenuhi"*). The count says where it stands — Menunggu, Sebagian, Diambil
-// (owner: *"sama kaya card ada waiting sama partial"*); fulfilled, QUIETLY — the state and the border turn green, no extra
-// line, so the card keeps its height (owner: *"tulisan terpenuhi membuat cardnya jadi besar"*).
+// BY HAND — a card's + counts one more, − one less, and *Penuhi* the whole of it. The state says where it stands —
+// Menunggu, Sebagian, Diambil; fulfilled, QUIETLY — the state and the border turn green, no extra line, so the card keeps
+// its height.
 export const ByHand: Story = {
   name: "By hand",
   play: async ({ canvasElement }) => {
@@ -111,7 +113,7 @@ export const ByHand: Story = {
     await userEvent.click(canvas.getByTestId("pick-line-inc-301"));
     await userEvent.click(canvas.getByTestId("pick-line-inc-301"));
     await userEvent.click(canvas.getByTestId("pick-line-dec-301"));
-    await expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent("1 / 4");
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 1, 4);
     await expect(canvas.getByTestId("pick-scan-line-301")).not.toHaveAttribute("data-exact");
     await expect(canvas.getByTestId("pick-line-state-301")).toHaveAttribute("data-state", "partial");
     await expect(canvas.getByTestId("pick-line-state-301")).toHaveTextContent("Partial");
@@ -123,18 +125,15 @@ export const ByHand: Story = {
     await expect(canvas.getByTestId("pick-line-state-301")).toHaveTextContent("Picked");
     await expect(canvas.getByTestId("pick-line-state-301")).toHaveAttribute("data-state", "picked");
     await expect(Math.round(card.getBoundingClientRect().height)).toBe(Math.round(height));
-    await expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent(/^4 \/ 4$/);
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 4, 4);
     await expect(canvas.getByTestId("pick-scan-line-301")).toHaveAttribute("data-exact", "true");
     await expect(canvas.getByTestId("pick-line-inc-301")).toBeDisabled();
     await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent("4 / 6 items");
   },
 };
 
-// THE PROGRESS IS ABOVE THE SUMMARY, WITH NO CARD AND NO BUTTON (owner: *"progress taruh atasnya summary tanpa card dan
-// tanpa action, progress kiri proses ambil yang kanan adalah n/total items"*) — its state a badge BESIDE n / total, the
-// same three a card says, and no sentence when it is all taken (owner: *"Semua produk sudah terpenuhi tidak perlu,
-// jadikan saja badge di sebelah n/n item"*). The hint says how to fill it (owner: *"Scan qrcode pada produk untuk mengisi
-// otomatis atau silahkan penuhi secara manual di bawah"*).
+// THE PROGRESS IS ABOVE THE SUMMARY, WITH NO CARD AND NO BUTTON — its name at the left, n / total at the right, its state a
+// badge BESIDE it, the same three a card says, and no sentence when it is all taken.
 export const TheProgressLine: Story = {
   name: "Progress",
   play: async ({ canvasElement }) => {
@@ -150,7 +149,7 @@ export const TheProgressLine: Story = {
     // (the-scan-matches-the-sku).
     await expect(canvas.queryByTestId("not-implemented-barcode")).toBeNull();
     await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
-    // Rounded at its ends (owner: *"progress di atas roundednya kurang"*).
+    // Rounded at its ends.
     const track = progress.querySelector<HTMLElement>("[data-part='track']")!;
     await expect(parseFloat(getComputedStyle(track).borderTopLeftRadius)).toBeGreaterThanOrEqual(track.offsetHeight / 2);
     await expect(progress.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -188,7 +187,7 @@ export const AFormerCodeStillFindsIt: Story = {
     const canvas = await loaded(canvasElement);
 
     await scan("abc-kph-m");
-    await waitFor(() => expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent("1 / 4"));
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 1, 4);
     await expect(canvas.queryByTestId("pick-scan-problem")).toBeNull();
     await expect(productCodeScenario.calls).toEqual([{ teamId: 11n, productIds: [301n, 302n, 303n] }]);
   },
@@ -214,6 +213,6 @@ export const AMonitorReadsTheWalk: Story = {
     await expect(canvas.queryByTestId("pick-order-set-packed")).toBeNull();
 
     await scan("KPH-M");
-    await expect(canvas.getByTestId("pick-scan-line-301")).toHaveTextContent("0 / 4");
+    await countIs(canvas.getByTestId("pick-scan-line-301"), 0, 4);
   },
 };

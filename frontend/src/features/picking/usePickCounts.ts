@@ -18,13 +18,13 @@ export interface PickPair {
 const keyOf = (orderId: bigint, productId: bigint) => `${orderId}:${productId}`;
 
 // THE PICK'S COUNT — kept per ORDER × PRODUCT (a-product-is-fulfilled-by-scan-or-by-hand), the one truth both views read:
-// a product card sums its product over the orders, an AWB card is one order's product, an order is fulfilled when every
+// a product card sums its product over the orders, a resi's card is one order's products, an order is fulfilled when every
 // product of it is. Kept on the page only (the-item-scans-live-on-the-page): nothing is saved, a reload starts again.
 // Shared by the pick page and the item scan's card (ItemScan — the custom shipment's pick page).
 //
 //   scan(code)          the first order, in the list's order, still short of a product the code names gets one more —
-//                       and that order × product is returned; a code of nothing here, or one past every order's need,
-//                       is refused with the wrong sound
+//                       and that order × product is returned; a code of nothing here is refused with the wrong sound,
+//                       one past every order's need with the fulfilled one
 //   step(product, ±1)   by hand — one more to the first order still short of it, one less from the last that has one;
 //                       with an order, that order's own
 //   fill(product)       by hand, the whole of it — every order's need of the product (or the one order's)
@@ -85,12 +85,12 @@ export function usePickCounts(pairs: readonly PickPair[], codes?: ScanCodes) {
 
     const short = named.find((pair) => have(pair.orderId, pair.productId) < pair.need);
     if (!short) {
-      beep("wrong");
+      beep("fulfilled");
       setProblem(t("picking.scan.over", { name: named[0]!.name }));
       return undefined;
     }
 
-    beep("fulfilled");
+    beep("correct");
     setProblem("");
     bump(short, 1);
     return short;

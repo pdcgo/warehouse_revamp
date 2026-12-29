@@ -8,14 +8,13 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // (one-status-change-for-every-plain-move). Each step IS an order status now:
 //
 //   Perlu konfirmasi (pending)    → Dikemas
-//   Dikemas (processed)           → back to Perlu konfirmasi — Selesai dikemas is the pick page's move, never a menu's
+//   Dikemas (processed)           → back to Perlu konfirmasi — Selesai dikemas is the pick's move, never a menu's
 //   Selesai dikemas (packed)      → Sudah diserahkan · back to Perlu konfirmasi
 //   Sudah diserahkan (shipping)   → (none — the parcel is customer service's from here)
 //
 // ⚠ MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → packed
-// happens only on the order's one pick page, once every line is scanned exact. The server still allows the edge — the
-// page's Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Ubah Status, that leaves
-// it out.
+// happens only in the order's pick, once every line is scanned exact. The server still allows the edge — the pick's
+// Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Ubah Status, that leaves it out.
 //
 // Going BACK is only ever to Perlu konfirmasi — goods on no rack, or the platform cancelled and the parcel
 // was unpacked — and asks for a reason, which the server requires and keeps on the order's history. Stock
@@ -79,6 +78,12 @@ export function hasMove(status: OrderStatus): boolean {
   return step !== undefined && STEP_MOVES[step].length > 0;
 }
 
+/** Whether an order at this status may have its label printed from the list — until it is handed over; never a cancelled one. */
+export function printsLabel(status: OrderStatus): boolean {
+  const step = stepOfStatus(status);
+  return step !== undefined && step !== "handover";
+}
+
 /** A move the bulk Ubah Status offers, and how many of the ticked orders it takes. */
 export interface BulkMove {
   to: WarehouseStep;
@@ -99,9 +104,8 @@ export function bulkMoves(statuses: OrderStatus[]): BulkMove[] {
 }
 
 /**
- * A MOVE'S ICON, wherever the move is offered — the bulk Ubah Status, a row's ⋯, its step button, its status popup: going
- * back ↶, the handover the courier's truck (owner: *"searahkan ke kurir itu sama dengan pindah ke sudah diserahkan? kalau
- * iya yang pindah ke Sudah diserahkan tapi iconnya ganti"*, hand-over-is-a-line-of-ubah-status), any other move forward →.
+ * A MOVE'S ICON, wherever the move is offered — the bulk Ubah Status, a row's ⋯, its status popup: going back ↶, the
+ * handover the courier's truck (hand-over-is-a-line-of-ubah-status), any other move forward →.
  */
 export function moveIcon(to: WarehouseStep, back: boolean): LucideIcon {
   if (back) return Undo2;

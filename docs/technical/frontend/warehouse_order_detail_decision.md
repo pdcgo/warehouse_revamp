@@ -18,8 +18,9 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right) | a line over every note, none under the last, none down the left; the day alone, at the header's right |
 | [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour |
 | [the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline) | the bar that sticks carries the order's step and its deadline under the number, not the shop |
-| [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike |
+| [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike — 🔄 2026-12-29: it opens the pick as a dialog over this page — [ambil-pesanan-is-a-dialog-and-its-page-stays](warehouse_order_pick_decision.md#ambil-pesanan-is-a-dialog-and-its-page-stays) |
 | [the-warehouse-order-page-has-a-retur-section](#the-warehouse-order-page-has-a-retur-section) | a return's order page has a **Retur** section under Barang (and in the nav) — the five cards of Terima Retur and a restock's page (`BoxStatCards`), then *Menunggu sejak* or *Diterima* · *Diterima oleh*; an accepted return's figures read "—" *belum terbaca*, marked ⚠ (`missing`) |
+| [a-handed-over-order-offers-cari-paket](#a-handed-over-order-offers-cari-paket) | at *Sudah diserahkan* the page's header has *Cari Paket*, a phone's way to it |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -357,6 +358,8 @@ The older drawings — in [the-warehouse-order-has-its-own-page](#the-warehouse-
 show the old words. So does the list's row menu in English, *Open Pick List*
 ([scanning-is-the-crews-hands](warehouse_order_list_decision.md#scanning-is-the-crews-hands)).
 
+🔄 *(2026-12-29)* It opens the pick as a dialog over this page — [ambil-pesanan-is-a-dialog-and-its-page-stays](warehouse_order_pick_decision.md#ambil-pesanan-is-a-dialog-and-its-page-stays).
+
 ## the-warehouse-order-page-has-a-retur-section
 
 > Owner, in chat (2026-12-10), asking *"detail return tidak ada?"* — a return has no page of its own
@@ -406,6 +409,28 @@ flowchart TD
 🔄 **2026-12-24** — the page is the order's alone again: the return's own address holds a page of its own
 ([a-return-page-folds-what-the-door-does-not-read](returns_decision.md#a-return-page-folds-what-the-door-does-not-read)), so
 `as="return"` is gone. This section stays here, for a return opened from the orders.
+
+## a-handed-over-order-offers-cari-paket
+
+> Owner, 2026-12-29 — as understood: a phone's list has no ⋯, so the order's own page offers *Cari Paket* too.
+
+```
+←  Pesanan #110  [Sudah diserahkan]                                   [Cari Paket]      on a phone its icon
+```
+
+| | |
+| --- | --- |
+| when | *Sudah diserahkan* only: before that the parcel is still on the packing table |
+| who | anyone who reads the page; it changes nothing |
+| what it opens | the list's own dialog ([find-parcel-listens-to-the-scanner-alone](warehouse_order_list_decision.md#find-parcel-listens-to-the-scanner-alone)) |
+| test id | `warehouse-order-find` |
+
+```mermaid
+flowchart LR
+  D["a desktop row's ⋯"] --> F["Cari Paket"]
+  H["a phone's card, tapped on Sudah diserahkan, held on Semua"] --> P["the order's page"]
+  P -->|"its header"| F
+```
 
 # Contradiction
 

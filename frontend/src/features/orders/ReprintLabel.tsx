@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Checkbox, Flex, HStack, Icon, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Checkbox, Flex, Icon, Text } from "@chakra-ui/react";
 import { Info, Printer } from "lucide-react";
 
 import { FilterField } from "../../components/chrome/FilterBar";
@@ -13,8 +12,7 @@ import { IconHint } from "../../components/feedback/IconHint";
 // Resi stamps it), and still in the building (pending, processed, packed). These pieces only draw that answer:
 //
 //   the badge          the seller list's *No settlement account* badge, copied (SellerOrders.tsx `rowBadgesFor`: warning,
-//                      `sm`, a 3-sized icon) — beside the status on one line (a cell is at most two lines)
-//   the phone block    a line of its own under the block's first line (a-phone-reads-each-line-as-a-block)
+//                      `sm`, a 3-sized icon) — under the status on the row; a line of its own on a phone's card
 //   the pick page      a line under the title: the badge, why, and Cetak Resi — the print page with this one order
 //   the print page     the badge's ICON on the order's AWB row, its resi highlighted yellow — no words under it (owner:
 //                      *"yang cetak ulang resi tidak perlu badge di bawah, kasih icon saja dan kasih highlight kuning di
@@ -23,8 +21,8 @@ import { IconHint } from "../../components/feedback/IconHint";
 //   the filter         *Perlu cetak ulang*, a checkbox in a FilterField of its own (the seller list's *Settlement not opened*)
 //   the seller         one line in Edit Resi when the warehouse already printed the label
 //
-// A marked parcel is not handed over (a-parcel-marked-for-reprint-is-not-handed-over) — the server refuses it, and the
-// handover scan says *Cetak ulang label dulu* (HandoverScanDialog).
+// A marked parcel is not handed over (a-parcel-marked-for-reprint-is-not-handed-over) — the server refuses it, and in the
+// handover scan it is a row that is not valid (HandoverScanDialog).
 
 /** *Cetak ulang label* — drawn only when the server marks the order. */
 export function ReprintLabelBadge({ on, orderId, testId }: { on: boolean; orderId: bigint; testId?: string }) {
@@ -69,35 +67,6 @@ export function ReprintLabelIcon({ on, orderId, testId }: { on: boolean; orderId
         <Icon as={Printer} boxSize="4" />
       </Box>
     </IconHint>
-  );
-}
-
-/** A row's status cell — the status alone, or the status and the badge on one line that does not wrap. */
-export function StatusWithReprint({ order, status }: { order: { id: bigint; reprintLabel: boolean }; status: ReactNode }) {
-  if (!order.reprintLabel) return <>{status}</>;
-
-  return (
-    <HStack gap="1" wrap="nowrap" whiteSpace="nowrap">
-      {status}
-      <ReprintLabelBadge on orderId={order.id} />
-    </HStack>
-  );
-}
-
-/** A phone block's own line for the badge, under its first line. */
-export function ReprintLabelBlockLine({
-  order,
-  testId,
-}: {
-  order: { id: bigint; reprintLabel: boolean };
-  testId?: string;
-}) {
-  if (!order.reprintLabel) return null;
-
-  return (
-    <Flex align="center" gap="2" minW="0">
-      <ReprintLabelBadge on orderId={order.id} testId={testId} />
-    </Flex>
   );
 }
 

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowRight, PackageX, SearchX } from "lucide-react";
@@ -15,7 +14,7 @@ import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../
 import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 export const description =
-  "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick page; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";
+  "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";
 
 type Answer =
   | { state: "searching"; code: string }
@@ -24,10 +23,10 @@ type Answer =
   | { state: "several"; code: string; live: Order[] }
   | { state: "failed"; code: string; error: string };
 
-// SCAN LABEL OPENS THE PICK PAGE (scan-label-opens-the-pick-page) — the crew's way into an order, from the list's header:
+// SCAN LABEL OPENS THE PICK (scan-label-opens-the-pick-page) — a monitoring team's way into an order, from the list's header:
 //
 //   scan ──▶ lookupLabel (this warehouse's orders: tracking number · marketplace ref · id, cancelled skipped)
-//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Mark Packed
+//              ├ one live order       → its pick opens over the list
 //              ├ several              → all listed, NONE opened — the crew asks the selling team or the warehouse
 //              │                        admin (two-orders-on-one-label-are-shown-not-chosen), then opens the one to work
 //              └ none / only cancelled → the wrong sound and a sentence; nothing opens
@@ -37,13 +36,15 @@ export function ScanLabelDialog({
   open,
   warehouseId,
   onClose,
+  onPick,
 }: {
   open: boolean;
   warehouseId: bigint | undefined;
   onClose: () => void;
+  /** Opens the pick for this order. */
+  onPick: (ids: bigint[]) => void;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The newest scan wins: an answer to an earlier one that lands late is dropped.
@@ -61,7 +62,7 @@ export function ScanLabelDialog({
 
   function openOrder(order: Order) {
     close();
-    navigate(`/warehouse-orders/${order.id}`);
+    onPick([order.id]);
   }
 
   async function scan(code: string) {
@@ -75,7 +76,7 @@ export function ScanLabelDialog({
       if (ask !== latest.current) return;
 
       if (live.length === 1) {
-        beep("fulfilled");
+        beep("correct");
         openOrder(live[0]!);
         return;
       }
@@ -97,6 +98,9 @@ export function ScanLabelDialog({
     <Dialog.Root
       open={open}
       onOpenChange={(e) => !e.open && close()}
+      // Only its own button closes it, as the other scan dialogs.
+      closeOnInteractOutside={false}
+      closeOnEscape={false}
       size={isMobile ? "full" : "lg"}
       placement="center"
       initialFocusEl={() => scanRef.current}

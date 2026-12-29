@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Box, Icon, IconButton, Text } from "@chakra-ui/react";
-import { X } from "lucide-react";
+import { Box, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { CopyText } from "../../components/chrome/CopyText";
 import { WarehouseStatusBadge } from "../picking/WarehouseStatusBadge";
 import type { Order, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { useIsMobile } from "../../layouts/shell";
 import { OrderCourierBadge } from "./OrderCourierBadge";
 
 /** One order a confirm lists — its id, its resi, the marketplace's Order ID and its courier. */
@@ -27,13 +27,6 @@ export function confirmableOf(order: Order): ConfirmableOrder {
 const COLUMNS = "minmax(0, 1.2fr) minmax(0, 1fr) auto";
 const ROW = { gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "subgrid" } as const;
 
-/** A list the person is still gathering — each row a ✕ that takes it out (Pindai untuk Kemas's list). */
-export interface ConfirmListRemove {
-  /** The ✕'s name, said aloud and in its tooltip. */
-  label: string;
-  onRemove: (orderId: bigint) => void;
-}
-
 /**
  * THE ORDERS A CONFIRM IS ABOUT, AS A LIST (owner, on the print page's *Konfirmasi Pesanan*: *"buat pill awbnya jadi list
  * saja, ada awb dan order id bisa copyable, dan kurir"*, *"sedikit lebih tinggi kalau itemnya dikit"*; and on the
@@ -41,22 +34,18 @@ export interface ConfirmListRemove {
  * the Order ID copyable, the courier's badge; at least a few rows high, so one or two orders do not leave the dialog
  * squat; past a screenful it scrolls under a header that stays.
  *
- * With `remove`, each row ends in a ✕ that takes it out — the same list, still being gathered
- * (the-pick-scan-lists-orders-for-the-pick-page).
- *
- * Test ids from `testId`: `<testId>-orders`, and per order `<testId>-order-<id>`, `-awb-<id>`, `-ref-<id>`, `-courier-<id>`,
- * `-remove-<id>`.
+ * Test ids from `testId`: `<testId>-orders`, and per order `<testId>-order-<id>`, `-awb-<id>`, `-ref-<id>`, `-courier-<id>`.
  */
 export function OrderConfirmList({
   orders,
   testId,
-  remove,
 }: {
   orders: ConfirmableOrder[];
   testId: string;
-  remove?: ConfirmListRemove;
 }) {
   const { t } = useTranslation();
+  // A phone writes the resi and the Order ID smaller, so neither runs into the next column.
+  const size = useIsMobile() ? "xs" : "sm";
 
   return (
     <Box
@@ -68,7 +57,7 @@ export function OrderConfirmList({
       layerStyle="scrollList"
       pe="0"
       display="grid"
-      gridTemplateColumns={remove ? `${COLUMNS} auto` : COLUMNS}
+      gridTemplateColumns={COLUMNS}
       columnGap="3"
       alignContent="start"
       data-testid={`${testId}-orders`}
@@ -88,7 +77,6 @@ export function OrderConfirmList({
         <Text>{t("orders.confirmList.awb")}</Text>
         <Text>{t("orders.confirmList.orderId")}</Text>
         <Text>{t("orders.confirmList.courier")}</Text>
-        {remove && <Box />}
       </Box>
       {orders.map((order) => (
         <Box
@@ -111,7 +99,7 @@ export function OrderConfirmList({
                   </Box>
                 }
                 mono
-                fontSize="sm"
+                fontSize={size}
                 testId={`${testId}-awb-${order.id}`}
               />
             ) : (
@@ -122,7 +110,7 @@ export function OrderConfirmList({
           </Box>
           <Box minW="0">
             {order.orderRef ? (
-              <CopyText value={order.orderRef} fontSize="sm" testId={`${testId}-ref-${order.id}`} />
+              <CopyText value={order.orderRef} fontSize={size} testId={`${testId}-ref-${order.id}`} />
             ) : (
               <Text fontSize="sm" color="fg.muted">
                 —
@@ -132,18 +120,6 @@ export function OrderConfirmList({
           <Box data-testid={`${testId}-courier-${order.id}`}>
             {order.channelId > 0n ? <OrderCourierBadge channelId={order.channelId} /> : null}
           </Box>
-          {remove && (
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={remove.label}
-              title={remove.label}
-              data-testid={`${testId}-remove-${order.id}`}
-              onClick={() => remove.onRemove(order.id)}
-            >
-              <Icon as={X} boxSize="4" />
-            </IconButton>
-          )}
         </Box>
       ))}
     </Box>

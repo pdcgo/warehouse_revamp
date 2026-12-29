@@ -44,10 +44,8 @@ export const TheFiltersAreTheCrews: Story = {
 };
 
 /**
- * THE SEARCH, THE DATE AND THE TEAM STAY; THE REST ARE A PANEL OF CHIPS (owner: *"filter penting adalah search dan
- * tanggal, sisanya dijadikan 1 pada 1 trigger"*, then *"tim keluar dari filter, yang lainnya jadi bukan select, tapi
- * tinggal klik di filter, lalu tidak otomatis terapkan, ada button di panel filter, ada terapkan dan reset"* —
- * the-warehouse-filters-fold-behind-one-button). On a desktop the strip is the search, the date, the team and Filter;
+ * THE SEARCH, THE TEAM AND THE DATE STAY; THE REST ARE A PANEL OF CHIPS
+ * (the-warehouse-filters-fold-behind-one-button). On a desktop the strip is the search, the team, the date and Filter;
  * the panel is Marketplace, Jasa kirim, Tag and Cetak ulang as chips. A click is a draft — the list does not move;
  * Terapkan applies it and closes the panel, Reset empties the panel and applies nothing.
  */
@@ -66,7 +64,7 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
     // The runner's canvas decides the shell: on a phone the date is in the sheet too (the Mobile story).
     if (!within(strip).queryByTestId("warehouse-orders-date")) return;
 
-    // The strip: search, date, team, Filter — and none of the folded ones.
+    // The strip: search, team, date, Filter — and none of the folded ones.
     await expect(within(strip).getByTestId("warehouse-orders-search")).toBeVisible();
     await expect(within(strip).getByTestId("warehouse-orders-team-filter")).toBeVisible();
     const open = within(strip).getByTestId("warehouse-orders-filters-open");
@@ -126,9 +124,7 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
 };
 
 /**
- * WHAT THE PANEL IS NARROWING, NAMED (owner: *"ada petunjuk filter apa saja yang aktif, ditaruh mana?"*, then *"filter
- * aktif terlalu besar, filternya cuma yang masuk ke panel filter saja, reset semua jangan di filter aktif"*,
- * active-filters-are-a-line-of-chips-under-the-strip) — applied, the panel's picks are small chips under the strip in its
+ * WHAT THE PANEL IS NARROWING, NAMED (active-filters-are-a-line-of-chips-under-the-strip) — applied, the panel's picks are small chips under the strip in its
  * order, a logo where there is one, each with an × that sets it back at once. The search is not one of them — it fills the
  * strip (the-search-fills-the-strip). Reset is in the strip, after Filter, there from the start and off until something
  * narrows. The panel's foot has Reset and Terapkan both on the right, Terapkan at the end
@@ -144,13 +140,15 @@ export const TheActiveFiltersAreNamed: Story = {
     // The runner's canvas decides the shell: a phone keeps Reset in its sheet (the Mobile story) — the desktop's rule.
     if (!within(strip).queryByTestId("warehouse-orders-date")) return;
     await expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull();
-    // Reset is there from the start, off; the search takes the room between the strip's start and the date.
+    // Reset is there from the start, off; the search takes the room the team, the date and Filter leave, in that order.
     const resetButton = within(strip).getByTestId("warehouse-orders-filters-clear");
     await expect(resetButton).toBeDisabled();
     await expect(resetButton).toHaveTextContent(/^Reset$/);
     const search = within(strip).getByTestId("warehouse-orders-search").parentElement!.getBoundingClientRect();
+    const team = within(strip).getByTestId("warehouse-orders-team-filter").getBoundingClientRect();
     const date = within(strip).getByTestId("warehouse-orders-date").getBoundingClientRect();
-    await expect(date.left - search.right).toBeLessThan(24);
+    await expect(team.left - search.right).toBeLessThan(24);
+    await expect(date.left).toBeGreaterThanOrEqual(team.right);
     await expect(strip.getBoundingClientRect().right - resetButton.getBoundingClientRect().right).toBeLessThan(2);
 
     // The search narrows the list: Reset comes on, but no line — the field already shows what it holds.
@@ -182,7 +180,7 @@ export const TheActiveFiltersAreNamed: Story = {
     await expect(jne).toHaveTextContent("Courier: JNE");
     await expect(within(jne).getByTestId("brand-logo-courier-jne")).toBeVisible();
     await expect(line).not.toHaveTextContent("INV");
-    // Small, but not tight (owner: *"terlalu mepet"*): a 24px chip, its logo clear of the round end, a gap between chips.
+    // Small, but not tight: a 24px chip, its logo clear of the round end, a gap between chips.
     const shopee = within(line).getByTestId("warehouse-orders-filters-applied-marketplace").getBoundingClientRect();
     await expect(Math.round(shopee.height)).toBe(24);
     await expect(within(jne).getByTestId("brand-logo-courier-jne").getBoundingClientRect().left - jne.getBoundingClientRect().left).toBeGreaterThanOrEqual(8);
@@ -321,7 +319,7 @@ export const NothingMatchesSaysSoAndClears: Story = {
 // A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
 // the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
 // hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
-// of the word is ever asked.
+// of the word is ever asked. The cards' figures follow the Team filter alone, so the word is the list's one read.
 export const ATypedWordIsOneRead: Story = {
   name: "A typed word is one read",
   play: async ({ canvasElement }) => {
@@ -329,7 +327,7 @@ export const ATypedWordIsOneRead: Story = {
       search: "warehouse-orders-search",
       strip: "warehouse-orders-filters",
       word: "raha",
-      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+      reads: [[orderClient, "orderList"]],
     });
   },
 };

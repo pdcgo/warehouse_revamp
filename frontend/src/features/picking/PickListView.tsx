@@ -15,7 +15,7 @@ import {
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, ClipboardList } from "lucide-react";
+import { ArrowLeft, Boxes, CircleCheck, ClipboardList, Hourglass, MapPinOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { EmptyHint } from "../../components/feedback/EmptyHint";
@@ -69,10 +69,10 @@ export interface PickWords {
 //
 //   ←  Daftar Ambil
 //   Proses ambil                       2 / 6 item [Sebagian]        ┌ ⓘ Detail Sesi                       ┐
-//   (▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░)                                 │ Pesanan 3 · Produk 3 · Rak 3         │
+//   (▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░)                                │ Pesanan 3 · Produk 3 · Rak 3         │
 //   [Total 6] [Sudah diambil 2] [Sisa 4] [Tanpa rak 2]               ┌ Pesanan                              ┐
-//   Produk                               (Produk | Per AWB)         │ ☑ #101  AWB …           4 / 4 Diambil │
-//   Daftar produk yang harus diambil pada sesi kali ini              │ [ Tandai 1 Pesanan Sudah Diambil ]   │
+//   Produk                      (Per Produk | Per Resi & ID)        │ ☑ SP-2409-8841  Resi …       Diambil │
+//   Daftar produk yang harus diambil pada sesi kali ini             │ [ Selesai Dikemas ① ]                │
 //   ┌ ((▣)) Scan QR code pada produk untuk mengisi otomatis, … ┐     the scan's hint, its icon pulsing
 //   ┌ [img] Kaos Polos Hitam — M              1 / 4 [Sebagian] ┐
 //   │ (▦ A-01-1 ①) (▦ A-01-2 ①) (▦ B-02-1 ②)     [−][+][Penuhi] │
@@ -95,6 +95,7 @@ export function PickListView({
   headOf,
   rowOf,
   marks,
+  modal = false,
   setting,
   onSet,
   onOpen,
@@ -120,6 +121,8 @@ export function PickListView({
   rowOf: (id: bigint) => Pick<PickSourceEntry, "title" | "sub" | "status">;
   /** The page's unfinished parts, under the title (features/pending). */
   marks?: ReactNode;
+  /** Inside a dialog: the dialog names it and closes it, so no title row and no bar that sticks; the view is the dialog's own, never the address's. */
+  modal?: boolean;
   setting: boolean;
   /** Marks these. Resolves to whether the ticks are let go — false when the whole call failed. */
   onSet: (ids: bigint[]) => Promise<boolean>;
@@ -128,7 +131,10 @@ export function PickListView({
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const [view, setView] = useUrlState<PickView>("view", "product", VIEW_CODEC);
+  const [urlView, setUrlView] = useUrlState<PickView>("view", "product", VIEW_CODEC);
+  const [ownView, setOwnView] = useState<PickView>("product");
+  const view = modal ? ownView : urlView;
+  const setView = modal ? setOwnView : setUrlView;
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   // The racks' NAMES beside their codes — the warehouse's RackList, one cache entry every screen naming a rack shares.
@@ -162,14 +168,15 @@ export function PickListView({
 
   // The page's shape while they load (motion-is-small-quick-and-shared).
   if (loading && asked) {
-    return <ListSkeleton heading rows={3} testId="pick-order-loading" />;
+    return <ListSkeleton heading={!modal} rows={3} testId="pick-order-loading" />;
   }
 
   const progressLine = t("warehousePick.progress.value", { done: counts.picked, total: counts.total });
 
   // THE TITLE ROW — back and the page's name, nothing else. The bar that sticks
   // carries the progress under the name.
-  const titleRow = (stuck: boolean) => (
+  const titleRow = (stuck: boolean) =>
+    modal ? null : (
     <OrderTitleRow
       prefix="pick-order"
       stuck={stuck}
@@ -302,40 +309,39 @@ export function PickListView({
     </Stack>
   );
 
-  // ── SUMMARY — total, picked in green, remaining, and the units with no rack in the warning tone. ──
+  // ── SUMMARY — total, picked, remaining, and the units with no rack: each its colour and icon, one size of figure. ──
   const summary = (
     <SummaryStrip testId="pick-summary">
       <SummaryCard
         emphasis
+        large
+        icon={Boxes}
         label={t("warehousePick.summary.total")}
         value={<Span data-testid="pick-summary-total">{counts.total}</Span>}
-        note={t("warehousePick.summary.totalNote")}
         testId="pick-summary-total-card"
       />
       <SummaryCard
+        tone="success"
+        large
+        icon={CircleCheck}
         label={t("warehousePick.summary.picked")}
-        value={
-          <Span color="success.fg" data-testid="pick-summary-picked">
-            {counts.picked}
-          </Span>
-        }
-        note={t("warehousePick.summary.pickedNote")}
+        value={<Span data-testid="pick-summary-picked">{counts.picked}</Span>}
         testId="pick-summary-picked-card"
       />
       <SummaryCard
+        tone="warning"
+        large
+        icon={Hourglass}
         label={t("warehousePick.summary.remaining")}
         value={<Span data-testid="pick-summary-remaining">{remaining}</Span>}
-        note={t("warehousePick.summary.remainingNote")}
         testId="pick-summary-remaining-card"
       />
       <SummaryCard
+        tone="error"
+        large
+        icon={MapPinOff}
         label={t("warehousePick.summary.unplaced")}
-        value={
-          <Span color={unplaced > 0 ? "warning.fg" : undefined} data-testid="pick-summary-unplaced">
-            {unplaced}
-          </Span>
-        }
-        note={t("warehousePick.summary.unplacedNote")}
+        value={<Span data-testid="pick-summary-unplaced">{unplaced}</Span>}
         testId="pick-summary-unplaced-card"
       />
     </SummaryStrip>
@@ -451,16 +457,18 @@ export function PickListView({
     </Box>
   );
 
-  const heading = <Box ref={stick.title}>{titleRow(false)}</Box>;
+  const heading = modal ? null : <Box ref={stick.title}>{titleRow(false)}</Box>;
 
   return (
     <Box data-testid="pick-order-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>
-      <ProductStickyStrip prefix="pick-order" stripRef={stick.strip} barRef={stick.bar} shown={stick.past} isMobile={isMobile}>
-        {titleRow(true)}
-      </ProductStickyStrip>
+      {!modal && (
+        <ProductStickyStrip prefix="pick-order" stripRef={stick.strip} barRef={stick.bar} shown={stick.past} isMobile={isMobile}>
+          {titleRow(true)}
+        </ProductStickyStrip>
+      )}
 
       <Stack gap="section" minW="0">
-        {arrives(0, heading, "pick-order-enter-heading")}
+        {heading && arrives(0, heading, "pick-order-enter-heading")}
         {marks}
 
         {/* THE WORK ON THE LEFT, WHAT IT IS FOR ON THE RIGHT where there is room — the details and the list stick beside

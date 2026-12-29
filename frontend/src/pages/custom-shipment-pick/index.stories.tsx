@@ -32,7 +32,7 @@ export const Default: Story = {
     clearToasts();
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("pick-order-count-801")).toHaveTextContent(/^0 \/ 3$/);
+    await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^0 \/ 3 /);
     await expect(canvas.getByTestId("pick-order-set-packed")).toBeDisabled();
     await userEvent.click(canvas.getByTestId("pick-line-fill-74"));
     await waitFor(() => expect(canvas.getByTestId("pick-order-row-801")).toHaveAttribute("data-fulfilled", "true"));

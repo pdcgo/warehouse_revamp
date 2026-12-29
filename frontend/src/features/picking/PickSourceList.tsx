@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Box, Button, Checkbox, Flex, Icon, Stack, StackSeparator, Text } from "@chakra-ui/react";
+import { Box, Button, Checkbox, Flex, Icon, Span, Stack, StackSeparator, Text } from "@chakra-ui/react";
 import { ListChecks, PackageCheck } from "lucide-react";
 
 import { ButtonCount } from "../../components/chrome/ButtonCount";
 import { Section } from "../../components/chrome/DetailSection";
-import { PickQty } from "./pickParts";
+import { PickStateBadge, pickStateOf } from "./pickParts";
 
 /** One transaction on the list — an order, or a transfer — as the page has counted it. */
 export interface PickSourceEntry {
@@ -12,7 +12,7 @@ export interface PickSourceEntry {
   /** Picked here; one that is not is listed with its status and has no box. */
   pickable: boolean;
   title: string;
-  /** Under the title, small — an order's AWB, where a transfer goes. */
+  /** Under the title, small — an order's resi, where a transfer goes. */
   sub: ReactNode;
   /** Where it is, shown on one that is not picked here. */
   status: ReactNode;
@@ -42,16 +42,14 @@ export interface PickSourceWords {
 // THE ORDERS, OR THE TRANSFERS — the transactions the pick is for, beside the products (checked-orders-are-marked-picked):
 //
 //   ┌ Pesanan                                                          ┐
-//   │ ☑  #101   AWB AJ0876206209                               4 / 4  │
-//   │                                                       [Diambil] │
-//   │ ☐  #103   AWB SPX0893556827                              1 / 2  │
-//   │                                                      [Sebagian] │
-//   │ [             Tandai 1 Pesanan Sudah Diambil                   ] │   at the list's foot
+//   │ ☑  SP-2409-8841   Resi AJ0876206209                    [Diambil] │
+//   │ ☐  SP-2409-8852   Resi SPX0893556827                  [Sebagian] │
+//   │ [                    Selesai Dikemas ①                         ] │   at the list's foot
 //
 // An order's box can be ticked only once it is fulfilled — every product of it counted to its need, by scan or by hand —
-// and the button under the list marks the ticked ones Sudah diambil in one OrderStatusChange. An order not Dikonfirmasi is
-// listed, says so, and has no box. The number opens the order's page. The count stands over its state, as a product
-// card's does, so the page says Menunggu · Sebagian · Diambil one way everywhere. A transfer's pick lists its transfers the
+// and the button under the list marks the ticked ones Selesai dikemas in one OrderStatusChange. An order not Dikemas is
+// listed, says so, and has no box. The number opens the order's page. It says its state alone — Menunggu ·
+// Sebagian · Diambil, the one badge everywhere — the figures are the products'. A transfer's pick lists its transfers the
 // same way.
 export function PickSourceList({
   entries,
@@ -130,13 +128,14 @@ export function PickSourceList({
                     size="xs"
                     h="auto"
                     p="0"
+                    maxW="full"
                     justifyContent="flex-start"
                     fontWeight="bold"
                     aria-label={words.open(id)}
                     onClick={() => onOpen(sourceId)}
                     data-testid={`pick-order-open-${id}`}
                   >
-                    {title}
+                    <Span truncate>{title}</Span>
                   </Button>
                   <Text fontSize="xs" color="fg.muted" truncate data-testid={`pick-order-awb-${id}`}>
                     {sub}
@@ -152,7 +151,7 @@ export function PickSourceList({
                       </Text>
                     </Stack>
                   ) : (
-                    <PickQty have={have} need={need} countTestId={`pick-order-count-${id}`} stateTestId={`pick-order-state-${id}`} />
+                    <PickStateBadge state={pickStateOf(have, need)} testId={`pick-order-state-${id}`} />
                   )}
                 </Box>
               </Flex>

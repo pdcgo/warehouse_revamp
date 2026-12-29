@@ -5,11 +5,13 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { asAdminTeam, returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { layerHears } from "../../../components/chrome/layerStory";
+import { drawn } from "../../../lib/drawnStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { At101, At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — what can be done from it. Two READS while the parcel is in the building — its pick list
-// and its label — and the pick page's three for a parcel that came back or turned up, writers only. The page itself moves
+// THE WAREHOUSE'S ORDER PAGE — what can be done from it. Two READS while the parcel is in the building — its pick
+// and its label — Cari Paket once it is handed over, and the pick page's three for a parcel that came back or turned up, writers only. The page itself moves
 // no step: confirming, picking and handing over stay on the list and the pick page. The page's stories are grouped by the
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -21,15 +23,57 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// OPEN PICK LIST → the one pick page with this order (the-pick-page-takes-any-number-of-orders), the way back here.
-export const OpenPickListOpensThePickPage: Story = {
+// AMBIL PESANAN → the pick with this one order, over this page (ambil-pesanan-is-a-dialog-and-its-page-stays).
+export const PickOrderOpensThePick: Story = {
   name: "Pick Order",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("warehouse-order-open-pick"));
-    await canvas.findByTestId("at-pick-page");
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=101");
+    const pick = await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 });
+    await drawn(pick, "pick-order-row-101");
+    await expect(canvas.queryByTestId("at-pick-page")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("order-pick-dialog-close"));
+    await waitFor(() => expect(screen.queryByTestId("order-pick-dialog")).toBeNull());
+    await expect(canvas.getByTestId("warehouse-order-page")).toBeVisible();
+  },
+};
+
+// CARI PAKET — a handed-over order's alone (a-handed-over-order-offers-cari-paket): the list's dialog
+// (Pages/Warehouse/Orders/List/Find Parcel), so a phone, whose cards have no menu, reaches it from here.
+export const AHandedOverOrderOffersFindParcel: Story = {
+  name: "Handed over: Find Parcel",
+  render: () => <At106 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("warehouse-order-find"));
+    const dialog = await screen.findByTestId("find-parcel-dialog");
+    await layerHears(dialog);
+    await expect(within(dialog).getByTestId("find-parcel-stage")).toHaveAttribute("data-state", "looking");
+    await expect(within(dialog).getByTestId("find-parcel-ref")).toHaveTextContent("SP-2409-8877");
+    await waitFor(() => expect(within(dialog).getByTestId("find-parcel-shop")).toHaveTextContent("Melati Official"));
+
+    await userEvent.keyboard("SP-2409-8877{Enter}", { delay: null });
+    await waitFor(() => expect(within(dialog).getByTestId("find-parcel-stage")).toHaveAttribute("data-state", "found"));
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  },
+};
+
+// …ON A PHONE it is a sheet from the bottom.
+export const FindParcelOnAPhone: Story = {
+  name: "Handed over: Find Parcel on a phone",
+  globals: { viewport: { value: "mobile1" } },
+  render: () => <At106 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("warehouse-order-find"));
+    const sheet = await screen.findByTestId("find-parcel-dialog");
+    await layerHears(sheet);
+    await waitFor(() => expect(Math.round(sheet.getBoundingClientRect().bottom)).toBe(window.innerHeight));
+    await expect(Math.round(sheet.getBoundingClientRect().width)).toBe(window.innerWidth);
   },
 };
 
@@ -45,7 +89,7 @@ export const PrintLabelOpensThePrintPage: Story = {
   },
 };
 
-// ONCE THE PARCEL HAS LEFT, NOTHING OF THE BUILDING'S IS LEFT TO DO — no pick list, no label, no step: 106 is handed over.
+// ONCE THE PARCEL HAS LEFT there is no pick, no label and no step: 106 is handed over. It can only be looked for.
 export const AHandedOverOrderOffersNoPickOrPrint: Story = {
   name: "Handed over: no pick, no print",
   render: () => <At106 />,
@@ -149,6 +193,8 @@ export const AMonitorKeepsTheReads: Story = {
 
     await expect(canvas.getByTestId("warehouse-order-open-pick")).toBeVisible();
     await expect(canvas.getByTestId("warehouse-order-print")).toBeVisible();
+    // Still in the building: nothing to look for.
+    await expect(canvas.queryByTestId("warehouse-order-find")).toBeNull();
     await expect(within(canvas.getByTestId("warehouse-order-notes-panel")).queryByTestId("notes-composer")).toBeNull();
   },
 };

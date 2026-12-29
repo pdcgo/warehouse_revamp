@@ -71,7 +71,8 @@ import { personName } from "../../lib/users";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { printReceiptsPath } from "../print-receipts/path";
-import { pickPath } from "../../features/picking/bulkPick";
+import { FindParcelDialog } from "../../features/picking/FindParcelDialog";
+import { OrderPickDialog } from "../../features/picking/OrderPickDialog";
 import {
   WAREHOUSE_ORDER_MAIN_SECTIONS,
   WAREHOUSE_ORDER_SIDE_SECTIONS,
@@ -174,6 +175,10 @@ export function WarehouseOrderDetailPage() {
   const forceReturn = useForceReturn({ teamId: warehouseId });
   const openReturnAccept = useOpenReturnAccept();
   const [reportingFound, setReportingFound] = useState(false);
+  // Ambil Pesanan is a dialog over this page; the pick page itself stays.
+  const [picking, setPicking] = useState(false);
+  // Cari Paket, the list's own dialog: the way in to it on a phone, whose list has no ⋯.
+  const [finding, setFinding] = useState(false);
 
   // ── The layout's own state, before the early returns: hooks may not be conditional. ─────────────────────────────────
   // The side column only where there is room for it beside the nav — Chakra's `xl`, as the batch and seller pages.
@@ -258,6 +263,8 @@ export function WarehouseOrderDetailPage() {
   }
 
   const writer = canWrite(current);
+  // Sudah diserahkan — its parcel is in the pile, and may have to be found there (as the list's ⋯ offers it, RowActions).
+  const inThePile = order.status === OrderStatus.SHIPPING;
   const inTheBuilding = IN_THE_BUILDING.has(order.status);
   const hasLabel = Boolean(order.receipt?.documentId);
   const deadline = orderDeadline(order);
@@ -272,13 +279,13 @@ export function WarehouseOrderDetailPage() {
 
   // The print page with this one order, opened with the way back here (a-rows-print-label-opens-the-print-page).
   const openPrint = () => navigate(printReceiptsPath([order.id]), { state: fromHere(location) });
-  // The pick page — racks for the walk, the item scan, Set Picked — with the way back here.
-  const openPick = () => navigate(pickPath([order.id]), { state: fromHere(location) });
+  // The pick over this page — racks for the walk, the item scan, Selesai Dikemas.
+  const openPick = () => setPicking(true);
 
   // ── THE ACTS. Two READS the crew reaches for from an order — its pick list and its label — while the parcel is in the
-  // building; a monitor keeps both (monitoring-keeps-what-only-reads), the print page locks its own switch. Then the
-  // pick page's three for a parcel that came back or turned up (writers only). On a phone, icons (CompactActions); the
-  // bar's copy suffixes its test ids `-sticky`, so a test finds the page's once.
+  // building; a monitor keeps both (monitoring-keeps-what-only-reads), the print page locks its own switch. Handed over,
+  // Cari Paket in their place, a read too. Then the three for a parcel that came back or turned up (writers only). On a
+  // phone, icons (CompactActions); the bar's copy suffixes its test ids `-sticky`, so a test finds the page's once.
   const actions = (compact: boolean, suffix = "") => {
     const list: (CompactAction | false)[] = [
       inTheBuilding && {
@@ -296,6 +303,13 @@ export function WarehouseOrderDetailPage() {
           testId: `warehouse-order-print${suffix}`,
           onClick: openPrint,
         },
+      inThePile && {
+        id: "find",
+        label: t("warehouseOrders.row.findParcel"),
+        icon: PackageSearch,
+        testId: `warehouse-order-find${suffix}`,
+        onClick: () => setFinding(true),
+      },
       acceptable && {
         id: "acceptReturn",
         label: t("picking.action.acceptReturn"),
@@ -718,6 +732,13 @@ export function WarehouseOrderDetailPage() {
       </Grid>
 
       <ImagePreview target={preview} onClose={() => setPreview(null)} />
+      {/* The order in the dialog's list is this very page: opening it only closes the dialog. */}
+      <OrderPickDialog ids={picking ? [order.id] : null} onClose={() => setPicking(false)} onOpen={() => undefined} />
+      <FindParcelDialog
+        order={finding ? order : null}
+        shops={shop && new Map([[order.shopId.toString(), shop]])}
+        onClose={() => setFinding(false)}
+      />
       {forceReturn.dialog}
       {lostHere && (
         <ReportFoundFromOrderDialog

@@ -5,12 +5,13 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { toaster } from "../../../components/feedback/Toaster";
+import { countIs } from "../../../features/picking/pickCountStory";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { PICK_META, WITH_101_CONFIRMED, loaded, scan } from "./kit";
 
-// THE PICK PAGE — the orders: id, AWB, and fulfilled or not; a box once fulfilled; the list's button marks the ticked
-// ones picked (checked-orders-are-marked-picked). The page's stories are grouped by the part of the screen they are about
+// THE PICK PAGE — the orders: Order ID, resi, and fulfilled or not; a box once fulfilled; the list's button marks the
+// ticked ones packed (checked-orders-are-marked-picked). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -21,9 +22,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ID, AWB, FULFILLED OR NOT — nothing else (owner: *"data penting order cuma id, awb, dan produk yang sudah dipilih
-// memenuhi permintaan atau belum"*), in the order the orders were chosen. The count stands over its state, as a product
-// card's does — one way to say Menunggu · Sebagian · Diambil on the whole page.
+// ORDER ID, RESI, FULFILLED OR NOT — nothing else, in the order the orders were chosen: the number the marketplace gives
+// it, its resi under it, and Menunggu · Sebagian · Diambil at the right (a-pick-card-shows-asked-and-scanned).
 export const TheOrders: Story = {
   name: "The orders",
   play: async ({ canvasElement }) => {
@@ -33,9 +33,8 @@ export const TheOrders: Story = {
       (el) => el.dataset.testid,
     );
     await expect(rows).toEqual(["pick-order-row-101", "pick-order-row-103", "pick-order-row-104"]);
-    await expect(canvas.getByTestId("pick-order-open-101")).toHaveTextContent("Order #101");
+    await expect(canvas.getByTestId("pick-order-open-101")).toHaveTextContent(/^SP-2409-8841$/);
     await expect(canvas.getByTestId("pick-order-awb-101")).toHaveTextContent(/^AWB \S+/);
-    await expect(canvas.getByTestId("pick-order-count-101")).toHaveTextContent(/^0 \/ 4$/);
     await expect(canvas.getByTestId("pick-order-state-101")).toHaveTextContent("Waiting");
     await expect(canvas.getByTestId("pick-order-row-101")).not.toHaveTextContent("Melati");
   },
@@ -53,17 +52,20 @@ export const ScansGoToTheFirstOrderShort: Story = {
     for (const code of ["KPH-M", "KPP-L", "TOP-01"]) await scan(code);
     await waitFor(() => expect(canvas.getByTestId("pick-order-row-101")).toHaveAttribute("data-fulfilled", "true"));
     await expect(canvas.getByTestId("pick-order-state-101")).toHaveTextContent("Picked");
-    await expect(canvas.getByTestId("pick-order-count-101")).toHaveTextContent(/^4 \/ 4$/);
-    await expect(canvas.getByTestId("pick-order-count-103")).toHaveTextContent(/^0 \/ 1$/);
     await expect(canvas.getByTestId("pick-order-state-103")).toHaveTextContent("Waiting");
+
+    // By resi, the same count: 101's four, none of 103's yet.
+    await userEvent.click(canvas.getByTestId("pick-view-awb"));
+    await waitFor(() => expect(canvas.getByTestId("pick-awb-count-101")).toHaveTextContent(/^4 \/ 4 items$/));
+    await countIs(canvas.getByTestId("pick-awb-line-count-103-301"), 0, 1);
 
     await scan("KPH-M");
     await waitFor(() => expect(canvas.getByTestId("pick-order-row-103")).toHaveAttribute("data-fulfilled", "true"));
+    await countIs(canvas.getByTestId("pick-awb-line-count-103-301"), 1, 1);
   },
 };
 
-// A BOX ONCE FULFILLED, AND THE LIST'S BUTTON UNDER IT (owner: *"tandai sudah diambil gunakan checkbox di tiap list
-// ordernya dan actionnya list order tersebut"*, then *"kasih di bawah saja, jelek di atas"*) — 101's box is off until 101 is
+// A BOX ONCE FULFILLED, AND THE LIST'S BUTTON UNDER IT — 101's box is off until 101 is
 // fulfilled; ticked, the button says how many and moves that order alone in one OrderStatusChange; 103 and 104 stay.
 export const ATickedOrderIsMarkedPicked: Story = {
   name: "Tick and mark",

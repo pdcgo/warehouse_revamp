@@ -3,7 +3,8 @@ import { Box, Card, Flex, Stack, Text } from "@chakra-ui/react";
 import type { RackStackEntry } from "./RackStack";
 import { RackStack } from "./RackStack";
 import { ProductListItem, type ProductListItemProps } from "../../components/products/ProductListItem";
-import { CountButtons, PickQty } from "./pickParts";
+import { useIsMobile } from "../../layouts/shell";
+import { CountButtons, PickPhoneBlock, PickQty, PickStateBadge, pickStateOf } from "./pickParts";
 
 /** The test ids a card carries. */
 export interface PickCardTestIds {
@@ -20,13 +21,13 @@ export interface PickCardTestIds {
 // ONE PRODUCT TO TAKE, AS A CARD — the *Produk* view (a-product-is-fulfilled-by-scan-or-by-hand):
 //
 //   ┌──────────────────────────────────────────────────────────────┐
-//   │ [img] Kaos Polos Hitam — M · KPH-M ⧉                    1 / 4 │   the count over its state
-//   │       untuk 3 pesanan                              [Sebagian] │   (Menunggu · Sebagian · Diambil)
+//   │ [img] Kaos Polos Hitam — M · KPH-M ⧉               [Sebagian] │   Menunggu · Sebagian · Diambil
+//   │ untuk 3 pesanan                       [Diminta 4][Dipindai 1] │   a gray box each, amber and green
 //   │ (▦ A-01-1 Aisle A bawah ①) (▦ A-01-2 ①) (▦ B-02-1 ②)          │   a pill per rack
 //   │                                     [−] [+] [✓✓ Penuhi]       │
 //   └──────────────────────────────────────────────────────────────┘
 //
-// THE COUNT IS A NUMBER OVER ITS STATE, NO BAR; A RACK IS A PILL with the rack icon before it
+// THE COUNT IS TWO FIGURES UNDER ITS STATE, NO BAR (PickQty), THE BUTTONS UNDER THEM; A RACK IS A PILL with the rack icon before it
 // (a-rack-is-a-pill-with-the-rack-icon). Fulfilled, quietly: *Diambil* in green and the border with it — no green ground,
 // no extra line. The picture opens big (a-small-picture-opens-its-preview). A reader who does not write sees no buttons.
 export function PickProductCard({
@@ -57,7 +58,29 @@ export function PickProductCard({
   onImageClick?: () => void;
   testIds: PickCardTestIds;
 }) {
+  const isMobile = useIsMobile();
   const done = have >= need;
+
+  const item = <ProductListItem productCodeCopyable product={product} onImageClick={onImageClick} />;
+  const under = caption && (
+    <Text fontSize="xs" color="fg.muted">
+      {caption}
+    </Text>
+  );
+  const state = <PickStateBadge state={pickStateOf(have, need)} testId={testIds.state} />;
+  const figures = <PickQty full={isMobile} have={have} need={need} countTestId={testIds.count} />;
+  const stack = (
+    <RackStack
+      racks={racks}
+      rackNames={rackNames}
+      unrecorded={unrecorded}
+      rackTestId={testIds.rack}
+      noRackTestId={testIds.noRack}
+    />
+  );
+  const buttons = writer && (
+    <CountButtons full={isMobile} have={have} need={need} onStep={onStep} onFill={onFill} testIds={testIds} />
+  );
 
   return (
     <Card.Root
@@ -70,42 +93,28 @@ export function PickProductCard({
       data-fulfilled={done ? "true" : undefined}
     >
       <Card.Body>
-        <Stack gap="3">
-          <Flex align="flex-start" gap="3">
-            <Stack gap="1" flex="1" minW="0">
-              <ProductListItem productCodeCopyable product={product} onImageClick={onImageClick} />
-              {caption && (
-                <Text fontSize="xs" color="fg.muted">
-                  {caption}
-                </Text>
-              )}
-            </Stack>
-            <PickQty have={have} need={need} countTestId={testIds.count} stateTestId={testIds.state} />
-          </Flex>
-
-          <Flex align="center" columnGap="card" rowGap="2" wrap="wrap">
-            <Box flex="1 1 16rem" minW="0">
-              <RackStack
-                racks={racks}
-                rackNames={rackNames}
-                unrecorded={unrecorded}
-                rackTestId={testIds.rack}
-                noRackTestId={testIds.noRack}
-              />
-            </Box>
-            {writer && (
-              <Box ms="auto">
-                <CountButtons
-                  have={have}
-                  need={need}
-                  onStep={onStep}
-                  onFill={onFill}
-                  testIds={{ inc: testIds.inc, dec: testIds.dec, fill: testIds.fill }}
-                />
+        {isMobile ? (
+          <PickPhoneBlock item={item} state={state} caption={under} figures={figures} racks={stack} buttons={buttons} />
+        ) : (
+          <Stack gap="3">
+            <Flex align="flex-start" gap="3">
+              <Stack gap="1" flex="1" minW="0">
+                {item}
+                {under}
+              </Stack>
+              <Stack gap="1.5" align="flex-end" flexShrink={0}>
+                {state}
+                {figures}
+              </Stack>
+            </Flex>
+            <Flex align="center" gap="card">
+              <Box flex="1" minW="0">
+                {stack}
               </Box>
-            )}
-          </Flex>
-        </Stack>
+              {buttons}
+            </Flex>
+          </Stack>
+        )}
       </Card.Body>
     </Card.Root>
   );
