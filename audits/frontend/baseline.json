@@ -1621,27 +1621,32 @@
   },
   "opname-session-detail": {
     "screen": "opname-session-detail",
-    "date": "2026-12-11",
+    "date": "2026-12-29",
     "role": "wh_owner",
-    "url": "http://localhost:5251/adjustment/opname/sessions/1",
+    "url": "http://localhost:5251/inventories/opname/sessions/1",
     "requests_shell": 4,
-    "requests_screen": 6,
+    "requests_screen": 7,
     "by_method": {
       "NotificationService/NotificationUnreadCount": 1,
       "OpnameService/OpnameRowList": 1,
       "OpnameService/OpnameSessionDetail": 1,
+      "ProductService/ProductByIds": 1,
       "RackService/RackList": 1,
       "TeamService/TeamByIds": 1,
       "UserService/UserByIDs": 1
     },
     "duplicates": 0,
-    "preflights": 1,
+    "preflights": 2,
     "chain_depth": 2,
     "chain": [
       "OpnameService/OpnameRowList",
       "TeamService/TeamByIds"
     ],
     "chains": [
+      [
+        "OpnameService/OpnameRowList",
+        "ProductService/ProductByIds"
+      ],
       [
         "OpnameService/OpnameRowList",
         "TeamService/TeamByIds"
@@ -1666,6 +1671,9 @@
       "OpnameService/OpnameSessionDetail": [
         1
       ],
+      "ProductService/ProductByIds": [
+        2
+      ],
       "RackService/RackList": [
         1
       ],
@@ -1683,14 +1691,14 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 473.9,
-      "min": 420.4,
-      "max": 489.7,
+      "median": 498.3,
+      "min": 429.9,
+      "max": 519.8,
       "n": 5
     },
-    "cold_usable_ms": 1097.3,
-    "cold_requests": 10,
-    "cold_preflights": 10,
+    "cold_usable_ms": 971.2,
+    "cold_requests": 11,
+    "cold_preflights": 11,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
@@ -1723,6 +1731,15 @@
         "usable_ms": 473.9,
         "after_save": -1,
         "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-29",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 498.3,
+        "after_save": -1,
+        "change": "requests 6→7"
       }
     ]
   },
@@ -3931,9 +3948,9 @@
   },
   "restock-edit": {
     "screen": "restock-edit",
-    "date": "2026-12-11",
+    "date": "2026-12-29",
     "role": "seller",
-    "url": "http://localhost:5251/inbound/restock/31/edit",
+    "url": "http://localhost:5251/inventories/restock/31/edit",
     "requests_shell": 3,
     "requests_screen": 9,
     "by_method": {
@@ -3948,7 +3965,7 @@
       "TeamService/TeamList": 1
     },
     "duplicates": 0,
-    "preflights": 2,
+    "preflights": 1,
     "chain_depth": 2,
     "chain": [
       "RestockRequestService/RestockRequestDetail",
@@ -4024,12 +4041,12 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 1429.4,
-      "min": 1232.1,
-      "max": 1747.6,
+      "median": 1227.8,
+      "min": 1172.6,
+      "max": 1407.8,
       "n": 5
     },
-    "cold_usable_ms": 1644,
+    "cold_usable_ms": 1728.9,
     "cold_requests": 12,
     "cold_preflights": 12,
     "warm_loads": 5,
@@ -4065,17 +4082,16 @@
         "UserService/UserByIDs": 1
       },
       "verdict": "recorded",
-      "url_after": "http://localhost:5251/inbound/restock"
+      "url_after": "http://localhost:5251/inventories/restock"
     },
     "probes": [
       {
         "name": "open ProductPicker",
-        "count": 5,
+        "count": 4,
         "by_method": {
           "InventoryService/OwnerStockByIds": 2,
           "ProductService/ProductByIds": 1,
-          "ProductService/ProductList": 1,
-          "TeamService/TeamByIds": 1
+          "ProductService/ProductList": 1
         },
         "duplicates": 0
       }
@@ -4086,17 +4102,17 @@
         "testid": "restock-qty-0",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 3139,
+        "components_per_key": 3044,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 3139,
+            "components_per_key": 3044,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 3139,
+            "components_per_key": 3044,
             "trailing": 0
           }
         ],
@@ -4104,7 +4120,7 @@
           {
             "name": "RestockForm",
             "starts": 10,
-            "renders": 31390
+            "renders": 30440
           }
         ],
         "top": [
@@ -4114,37 +4130,37 @@
           },
           {
             "name": "(anonymous)",
-            "renders": 4670
+            "renders": 4180
           },
           {
             "name": "chakra(div)",
-            "renders": 1760
+            "renders": 1670
           },
           {
             "name": "Stack",
             "renders": 1060
           },
           {
+            "name": "Icon2",
+            "renders": 740
+          },
+          {
+            "name": "chakra(svg)",
+            "renders": 740
+          },
+          {
             "name": "FieldLabel",
-            "renders": 780
+            "renders": 620
           },
           {
             "name": "FieldRoot",
-            "renders": 780
-          },
-          {
-            "name": "Icon2",
-            "renders": 550
-          },
-          {
-            "name": "Text",
-            "renders": 550
+            "renders": 620
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 450
+            "renders": 520
           },
           {
             "name": "BrandLogo",
@@ -4153,6 +4169,10 @@
           {
             "name": "ShipmentChannelBadge",
             "renders": 110
+          },
+          {
+            "name": "DialogSheet",
+            "renders": 100
           },
           {
             "name": "CurrencyInput",
@@ -4167,11 +4187,7 @@
             "renders": 90
           },
           {
-            "name": "Group",
-            "renders": 80
-          },
-          {
-            "name": "LineCard",
+            "name": "CopyText",
             "renders": 80
           }
         ]
@@ -4181,17 +4197,17 @@
         "testid": "restock-line-0-note",
         "keys": 10,
         "commits_per_key": 1,
-        "components_per_key": 3139,
+        "components_per_key": 3081,
         "trailing": 0,
         "passes": [
           {
             "commits_per_key": 1,
-            "components_per_key": 3139,
+            "components_per_key": 3081,
             "trailing": 0
           },
           {
             "commits_per_key": 1,
-            "components_per_key": 3139,
+            "components_per_key": 3081,
             "trailing": 0
           }
         ],
@@ -4199,47 +4215,47 @@
           {
             "name": "RestockForm",
             "starts": 10,
-            "renders": 31390
+            "renders": 30810
           }
         ],
         "top": [
           {
             "name": "Insertion",
-            "renders": 7290
+            "renders": 7370
           },
           {
             "name": "(anonymous)",
-            "renders": 4670
+            "renders": 4260
           },
           {
             "name": "chakra(div)",
-            "renders": 1760
+            "renders": 1700
           },
           {
             "name": "Stack",
-            "renders": 1060
-          },
-          {
-            "name": "FieldLabel",
-            "renders": 780
-          },
-          {
-            "name": "FieldRoot",
-            "renders": 780
+            "renders": 1070
           },
           {
             "name": "Icon2",
-            "renders": 550
+            "renders": 740
           },
           {
-            "name": "Text",
-            "renders": 550
+            "name": "chakra(svg)",
+            "renders": 740
+          },
+          {
+            "name": "FieldLabel",
+            "renders": 640
+          },
+          {
+            "name": "FieldRoot",
+            "renders": 640
           }
         ],
         "app": [
           {
             "name": "Button",
-            "renders": 450
+            "renders": 520
           },
           {
             "name": "BrandLogo",
@@ -4248,6 +4264,10 @@
           {
             "name": "ShipmentChannelBadge",
             "renders": 110
+          },
+          {
+            "name": "DialogSheet",
+            "renders": 100
           },
           {
             "name": "CurrencyInput",
@@ -4262,11 +4282,7 @@
             "renders": 90
           },
           {
-            "name": "Group",
-            "renders": 80
-          },
-          {
-            "name": "LineCard",
+            "name": "CopyText",
             "renders": 80
           }
         ]
@@ -4310,6 +4326,16 @@
         "dup": 0,
         "chain": 2,
         "usable_ms": 1429.4,
+        "after_save": 11,
+        "typing": "line quantity 1 · note 1",
+        "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-29",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 1227.8,
         "after_save": 11,
         "typing": "line quantity 1 · note 1",
         "change": "no change past a threshold"
@@ -5368,17 +5394,17 @@
   },
   "returns": {
     "screen": "returns",
-    "date": "2026-12-13",
+    "date": "2026-12-29",
     "role": "wh_owner",
     "url": "http://localhost:5251/inventories/returns",
     "requests_shell": 4,
-    "requests_screen": 8,
+    "requests_screen": 9,
     "by_method": {
       "NotificationService/NotificationUnreadCount": 1,
       "OrderService/OrderList": 1,
-      "OrderService/OrderStat": 1,
+      "OrderService/OrderPickLines": 1,
+      "OrderService/OrderStat": 2,
       "ShipmentChannelService/ShipmentChannelList": 2,
-      "ShopService/ShopByIds": 1,
       "TeamService/TeamByIds": 1,
       "TeamService/TeamList": 1
     },
@@ -5392,11 +5418,11 @@
     "chains": [
       [
         "OrderService/OrderList",
-        "ShipmentChannelService/ShipmentChannelList"
+        "OrderService/OrderPickLines"
       ],
       [
         "OrderService/OrderList",
-        "ShopService/ShopByIds"
+        "ShipmentChannelService/ShipmentChannelList"
       ],
       [
         "OrderService/OrderList",
@@ -5408,6 +5434,8 @@
       2,
       2
     ],
+    "slow_reruns": 4,
+    "links_dropped": 1,
     "waves": {
       "NotificationService/NotificationUnreadCount": [
         1
@@ -5415,14 +5443,14 @@
       "OrderService/OrderList": [
         1
       ],
+      "OrderService/OrderPickLines": [
+        2
+      ],
       "OrderService/OrderStat": [
         1
       ],
       "ShipmentChannelService/ShipmentChannelList": [
         1,
-        2
-      ],
-      "ShopService/ShopByIds": [
         2
       ],
       "TeamService/TeamByIds": [
@@ -5439,14 +5467,14 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 715.2,
-      "min": 634.3,
-      "max": 836.8,
+      "median": 698.8,
+      "min": 676,
+      "max": 835.8,
       "n": 5
     },
-    "cold_usable_ms": 1138.8,
-    "cold_requests": 12,
-    "cold_preflights": 11,
+    "cold_usable_ms": 1183.6,
+    "cold_requests": 13,
+    "cold_preflights": 12,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
@@ -5488,6 +5516,15 @@
         "usable_ms": 715.2,
         "after_save": -1,
         "change": "requests 5→8; chain 1→2"
+      },
+      {
+        "date": "2026-12-29",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 698.8,
+        "after_save": -1,
+        "change": "requests 8→9"
       }
     ]
   },

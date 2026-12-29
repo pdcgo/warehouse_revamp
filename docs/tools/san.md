@@ -1920,7 +1920,7 @@ measures only the screens those files reach and prints the Level 2 verdict ([bel
 it refuses `--screen` (it picks the screens itself) and `--baseline` (it compares, never writes).
 
 **The screens** (`tools/san/audit_frontend_screens.go`, P1 = the scoping's first ten): `rack-detail` (wh owner, save
-RackMove 1 unit A→B) · `restock-edit` (seller, save the note; types the first line's quantity and the note) ·
+RackMove 1 unit A→B) · `restock-edit` (seller, save the first line's note — opened by its *+ Catatan produk* button first, `restock-line-0-note-open`, #565; types the first line's quantity and that note) ·
 `restock-new` (seller, probes ProductPicker and the supplier picker) · `product-edit` (seller, save unchanged, probe
 CategorySelect; types the name) · `liability-detail` (the WAREHOUSE owner on its ledger with the seller — "request
 payment" is the creditor's button) · `profile` · `warehouse-edit` (root) · `shop-detail` (seller, ShopUserSetPrimary) ·

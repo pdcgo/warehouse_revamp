@@ -174,20 +174,29 @@ var auditFirstScreens = []auditScreenDef{
 		Ready: `[data-testid="restock-edit-page"]`, Rows: "#121 #122",
 		Save: &auditInteraction{
 			// The edit form has no restock-level note since #210 (a-restocks-notes-are-a-timeline-added-to-never-edited):
-			// the save and the typing probe use the first LINE's note. Names kept so the baseline still matches.
-			Name:  "RestockRequestUpdate (the note) — saves and opens the restock",
-			Steps: []auditStep{stepFill("restock-line-0-note", "audit catatan"), stepWait("restock-form-ready"), stepClick("submit-restock")},
-			RPC:   "RestockRequestService/RestockRequestUpdate",
+			// the save and the typing probe use the first LINE's note. Names kept so the baseline still matches. Since
+			// hfrada's d2b5f644c (2026-12-22) an empty line note sits behind its text button (*+ Catatan produk*,
+			// `restock-line-0-note-open`), so both click it first (#565 — until then the save was NOT SENT and the
+			// note's typing not measured, its textarea never on screen; the typing pass runs before the save, so the
+			// seeded line's note is still empty there).
+			Name: "RestockRequestUpdate (the note) — saves and opens the restock",
+			Steps: []auditStep{
+				stepClick("restock-line-0-note-open"), stepFill("restock-line-0-note", "audit catatan"),
+				stepWait("restock-form-ready"), stepClick("submit-restock"),
+			},
+			RPC: "RestockRequestService/RestockRequestUpdate",
 		},
 		Probes: []auditInteraction{
 			{Name: "open ProductPicker", Steps: []auditStep{stepClick("restock-pick-products"), stepWait("product-picker-list"), stepEscape()}},
 		},
 		Typing: []auditTypingField{
 			{Name: "line quantity", TestID: "restock-qty-0", Keys: auditQtyKeys},
-			{Name: "note", TestID: "restock-line-0-note", Keys: auditTextKeys},
+			{Name: "note", TestID: "restock-line-0-note", Keys: auditTextKeys,
+				Setup: []auditStep{stepClick("restock-line-0-note-open"), stepWait("restock-line-0-note")}},
 		},
 		Note: "The restock is already a query (useRestockRequest); its covers are a useEffect ProductByIds " +
-			"(pages/restock-form/index.tsx) — #122. The pickers run their own effects — #121.",
+			"(pages/restock-form/index.tsx) — #122. The pickers run their own effects — #121. The first line's note is " +
+			"opened by its text button first (`restock-line-0-note-open`, since d2b5f644c; #565), then typed and saved.",
 	},
 	{
 		Name: "restock-new", Page: "restock-form", Route: "/inventories/restock/new", Role: "seller",

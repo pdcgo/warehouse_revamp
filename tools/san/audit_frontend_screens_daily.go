@@ -241,7 +241,9 @@ var auditDailyScreens = []auditScreenDef{
 		Name: "opname-session-detail", Page: "opname-session-detail",
 		Route: "/inventories/opname/sessions/{opname_session}", Role: "wh_owner",
 		Ready: `[data-testid="opname-detail-page"]`, Rows: "#126", Phase: "P4",
-		Note: "The seeded count of rack J (open, nothing counted yet).",
+		Note: "The seeded count of rack J (open, nothing counted yet). Since hfrada's b689fc87f (2026-12-26) its rows " +
+			"draw their products' pictures — one ProductByIds once OpnameRowList answers (a-product-line-shows-its-picture; " +
+			"the row carries the product's code and name, never its picture), beside the rows' TeamByIds (#565).",
 	},
 	{
 		Name: "found-stock", Page: "found-requests", Route: "/inventories/found-stock", Role: "wh_owner",
@@ -252,7 +254,10 @@ var auditDailyScreens = []auditScreenDef{
 		Name: "returns", Page: "returns", Route: "/inventories/returns", Role: "wh_owner",
 		Ready: `[data-testid="return-list-page"]`, Rows: "#126", Phase: "P4",
 		Note: "The seed's one return waiting here (#431: an 8-line parcel claimed back by the seller, this warehouse the " +
-			"selling team's return warehouse) — until #431 no return was seeded and the list was measured empty.",
+			"selling team's return warehouse) — until #431 no return was seeded and the list was measured empty. Since " +
+			"hfrada's e2c309702 (2026-12-24 reviews, the-retur-lists-columns): the Produk cell reads OrderPickLines once " +
+			"OrderList answers, the two cards are OrderStat ×2 (Retur menunggu — the same read as the tabs' counts while " +
+			"no filter is set — and Lewat 7 hari) and no shop is named, so no ShopByIds (#565).",
 	},
 	{
 		// Since #431: Terima Retur, typed on the seed's 8-line returned parcel — the restock-accept pattern (#421). Since
