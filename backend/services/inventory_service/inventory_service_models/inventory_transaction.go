@@ -18,6 +18,9 @@ const (
 	TxProblem     TxType = "problem"
 	TxFound       TxType = "found"
 	TxMove        TxType = "move"
+	// A CREATED BATCH's Terima (the-selling-owner-creates-a-batch, point 2): its own kind, never `restock`, so Analytic's
+	// Restock and the owner's restocked stock leave it out; its batch and rack rows say ChangeCreateBatch (00076).
+	TxCreateBatch TxType = "create_batch"
 )
 
 // InventoryTransaction is a row of `inventory_transactions` — one stock change (every-stock-change-belongs-to-a-transaction).

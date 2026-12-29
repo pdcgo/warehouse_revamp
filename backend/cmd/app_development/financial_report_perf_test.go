@@ -25,7 +25,7 @@
 // the shared test database: run it against its own, which san_testdb creates and migrates on demand, and drop it after.
 // A second run finds the seed and reuses it.
 //
-//	TEST_DATABASE_URL='host=localhost port=5433 user=… password=… dbname=warehouse_test_fr_perf sslmode=disable' \
+//	TEST_DATABASE_URL='host=localhost port=5433 user=… password=… dbname=warehouse_test_fr_perf sslmode=disable TimeZone=Asia/Jakarta' \
 //	  go test -tags perfaudit -p 1 -timeout 15m -run TestPerf_FinancialReport -v ./backend/cmd/app_development/
 //
 // FRP_SWEEP=1,2,4,… also times every case with at most n SOURCE CALLS in flight (a semaphore over the ports) — how the

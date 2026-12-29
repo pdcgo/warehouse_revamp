@@ -95,6 +95,10 @@ As drawn: [#449](../../development_state/backlog.md) picture 06. ⛔ Not built �
 
 ✅ **Built 2026-12-15 (backlog #451 — the page draws it).** The Selisih line is drawn last under Ekuitas, amber, its figure in both columns and its one line of why, whenever either column has a gap, and is a row of the Unduh file like any other; a balanced Neraca draws none. Options B and C of the prototype are gone from the code.
 
+🔄 *(2026-12-28)* **Modal also holds the created batches** — [the-selling-owner-creates-a-batch](../inventory/batch_decision.md#the-selling-owner-creates-a-batch) (point 3): setoran modal − prive + the accounts' opening balances + every created batch's value at its *Terima*. ⛔ Not built.
+
+✅ **Built 2026-12-29 — backlog #560** ([the-selling-owner-creates-a-batch](../inventory/batch_decision.md#the-selling-owner-creates-a-batch), point 3): Modal = setoran − prive + the accounts' opening balances + `InventoryAnalyticService.CreatedBatchValueAsOf` — every created batch's minted value at its *Terima*, corrected by its Koreksi Jumlah Terima (⚠ my spec); a unit its *Terima* claimed for an open loss returns through Piutang antar tim instead. Selisih stays 0 on a created batch (`financial_report_created_batch_acceptance_test.go`).
+
 ---
 
 ## the-financial-report-prototype-is-accepted

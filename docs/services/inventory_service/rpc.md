@@ -41,7 +41,7 @@ area — each section's refusals below are the area's cases:
 | stock counts (opname) | OpnameSessionCreate and every Opname* RPC | `opname_not_found`, `opname_row_not_found`, `opname_rack_not_here`, `opname_row_exists`, `opname_plan_target`, `opname_reason_missing`, `opname_not_active`, `opname_nothing_to_count`, `opname_row_counted`, `opname_recount_used`, `opname_not_revealed`, `opname_not_counted`, `opname_never_here`, `opname_rows_left`, `opname_own_count` |
 | restocks | RestockRequest* (create, update, accept, arrive, cancel, settle, notes, photos) and the restock reads | `restock_not_found`, `supplier_not_found`, `store_not_found`, `restock_not_ongoing`, `restock_not_acceptable`, `restock_not_accepted`, `restock_no_items`, `restock_not_editable`, `restock_not_arrivable`, `restock_arrived_lines_only`, `restock_line_removed`, `restock_arrived_supplier_locked`, `restock_count_incomplete`, `restock_over_count`, `restock_broken_over_received`, `restock_line_no_place`, `restock_placement_mismatch`, `restock_placement_duplicate`, `restock_product_twice`, `restock_product_not_owned`, `restock_account_required`, `restock_store_without_supplier`, `restock_store_not_the_suppliers`, `restock_expiry_invalid`, `restock_note_empty`, `restock_no_label_photo`, `restock_reference_in_use`, `account_not_active` |
 | restock tags | RestockTag*, the restock's tag add / remove | `restock_tag_not_found`, `restock_tag_name_empty`, `restock_tag_not_system`, `restock_tag_name_taken`, `restock_tag_app_owned` |
-| received-count corrections (a restock's or a transfer's) | RestockReceivedCountCorrect, WarehouseTransferReceivedCountCorrect | `count_reason_missing`, `count_line_twice`, `count_line_unknown`, `count_no_change`, `count_below_broken`, `count_over_line`, `count_not_accepted`, `count_stale`, `count_over_batch`, `count_over_rack` |
+| received-count corrections (a restock's or a transfer's) | RestockReceivedCountCorrect, WarehouseTransferReceivedCountCorrect | `count_reason_missing`, `count_line_twice`, `count_line_unknown`, `count_no_change`, `count_below_broken`, `count_over_line`, `count_not_accepted`, `count_stale`, `count_over_batch`, `count_over_rack`; a created batch's also `created_batch_correction_claims` |
 | warehouse transfers | WarehouseTransfer* (create, update, process, ship, arrive, accept, cancel, mark lost, label photo) | `transfer_not_found`, `transfer_short`, `transfer_wrong_status`, `transfer_to_itself`, `transfer_product_twice`, `transfer_product_not_owned`, `transfer_account_required`, `transfer_count_every_line`, `transfer_count_invalid`, `transfer_no_label_photo` |
 | custom shipments (a sample, a reship, a supplier's reshipping) | CustomShipment* (create, cancel, picked, handover, cost set, arrive, receive, mark lost, prices, resi, goods missing) | `custom_shipment_not_found`, `custom_shipment_restock_not_found`, `custom_shipment_key_used`, `custom_shipment_short`, `reship_short`, `custom_shipment_not_received`, `custom_shipment_account_needed`, `custom_shipment_warehouse_pays`, `custom_shipment_sample_shape`, `custom_shipment_reship_shape`, `custom_shipment_line_twice`, `custom_shipment_not_owned`, `custom_shipment_wrong_warehouse`, `custom_shipment_line_unknown`, `custom_shipment_two_suppliers`, `custom_shipment_wrong_status`, `custom_shipment_team_pays_not`, `not_a_requested_parcel_sample`, `custom_shipment_cost_needed`, `custom_shipment_cost_refused`, `missing_line_unknown`, `missing_line_twice`, `missing_rack`, `missing_reship_rack`, `missing_too_many`, `inbound_only`, `inbound_line_unknown`, `inbound_line_twice`, `inbound_count_missing`, `inbound_over_count`, `inbound_broken_over_received`, `inbound_no_rack` |
 | custom shipment tags | CustomShipmentTag*, the parcel's tag add / remove | `custom_shipment_tag_not_found`, `custom_shipment_tag_name_empty`, `custom_shipment_tag_not_system`, `custom_shipment_tag_name_taken`, `custom_shipment_tag_app_owned` |
@@ -128,6 +128,8 @@ counts it in, and *the accept is what receives the stock*. The design is
 | --- | --- | --- | --- |
 | `RestockRequestCreate` | selling team | → ongoing | the restock and its lines in one transaction, and the first trail row; each product once (refused as InvalidArgument, and by a unique index); each product the team's own, asked of product_service before the transaction (another team's or an unknown one is InvalidArgument); each line's supplier and store asked of supplier_service before the transaction (a store names its supplier and belongs to it); the paying account must be one of the team's ACTIVE accounts, never `unknown` (any-active-account-pays), asked of financial_account before the transaction (FailedPrecondition naming it — see [the paying account](#the-paying-account--one-of-the-teams-active-accounts)); a resi or an Order ID another restock of the team holds, not cancelled, is AlreadyExists naming the holder — see [a reference in use](#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16). Announces *Restock Created* after commit |
 | `RestockReceiptHeldByOtherTeam` | selling team | — | whether ANOTHER team's restock, not cancelled, holds this resi — yes or no only; the form's warning, holding nothing — see [another team's resi](#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09) |
+| `CreatedBatchOpenLosses` | selling Owner, Root, Administrator | — | per product asked, the team's lost units in that warehouse no found has claimed back — what a created batch's *Terima* claims first; *Buat Batch*'s notice under a line ([the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch), point 7). One grouped read on `warehouse_stock_problems_open_idx`, the claim's own partial index; unlocked — the *Terima* re-reads under lock |
+| `RestockRequestCreate` `kind: CREATE_BATCH` · `Update` · `Cancel` on a created batch | the selling Owner and up (Root, the Administrator) | → arrived; arrived → cancelled | a CREATED BATCH — no account, no parcel, the lines' typed unit price, at arrived by its creator; no money event and nothing on Analytic's Restock at create, edit or cancel; Arrive, MarkLost and a resolution refuse it — see [a created batch](#a-created-batch--a-restock-of-its-own-kind-backlog-560-phase-a-built-2026-12-29) |
 | `RestockRequestList` / `Detail` | either side | — | rows where `team_id = team` **OR** `warehouse_id = team`; a third team reads **NotFound**. Every filter server-side; a lens narrows the two-sided scope, never replaces it. The list's scope and filters are ONE helper, `restockListScope` — see [the list's predicate](#restockrequestlist--one-predicate-the-courier-and-each-date-its-own-column-built-2026-11-16) |
 | `RestockRequestUpdate` | selling team | ongoing / arrived | a full replace; every product the team's own, asked before the lock, as create. **Ongoing:** every field, the paying account required — a CHANGED account must be one of the team's active accounts, never `unknown` (asked before the lock, judged under it); an unchanged one is kept even if archived since; a resi or an Order ID another restock of the team holds is AlreadyExists, as create (the restock itself is never its own duplicate). **Arrived:** the lines only — count, total, note; new lines may name their supplier and store, a stored line keeps its own, none removed; any other field that differs is refused. Every edit is a trail row, status unchanged, with what it changed under it — each field before and after, see [what an edit changed](#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16). An edit that moves money announces *Restock Updated* |
 | `RestockRequestNoteAdd` / `RestockRequestNoteList` | either side | any status, unchanged | a restock's notes — a timeline, added to and never edited (`restock_notes`) — [below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive). `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are DELETED (backlog #218): their names stay reserved as empty tombstone messages |
@@ -419,6 +421,122 @@ placements are read back from the accept's rack rows.
 the wire and in the tables a double, as the ledgers hold it
 ([money-is-double-in-the-api-too](../../technical/stock/design_decision.md#money-is-double-in-the-api-too)).
 `restocks.subtotal` / `total` and a line's `price_unit` are stored, written by every create and edit.
+
+### A created batch — a restock of its own kind (backlog #560 phase A, built 2026-12-29)
+
+[the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch): the
+selling team's Owner and up create a batch — `restocks.kind = 'create_batch'` (`00076`) — that names no paying account,
+has no parcel and moves no money; the warehouse receives it at Terima as any restock (phase B: its Terima, the claim of
+an open loss, the `create_batch` ledger kind). Code: `inventory_v1/restock_create_batch.go`.
+
+| act | a created batch |
+| --- | --- |
+| who | `mayCreateBatch`: `san_auth.GetCallerRole == ROLE_SELLING_OWNER`, or `san_auth.IsOverride` (Root / the Administrator in by the root-team bypass). The policy still admits the selling Admin and CS for a RESTOCK; on a created batch they, a warehouse role and an unscoped call get **PermissionDenied** `create_batch_owner_only` — at create, edit and cancel |
+| create | `kind: CREATE_BATCH`; proto rules: `finance_account_id` 0 (a restock's > 0 — `account_follows_the_kind`, InvalidArgument as before), and no resi, label photo, courier, shipping or Order ID; each line's `price_unit` stored as typed and `total = price_unit × count` (`restockKindItemModels`, `restockTotals`); status **arrived**, `arrived_at = created_at`, `arrived_by = created_by`; trail row `''` → arrived, *created*; the note and the warehouse link as a restock's; NO account asked, NO *Restock Created*, NO restock facts or marks |
+| edit | `RestockRequestUpdate`'s arrived path (lines only; a parcel field sent is `restock_arrived_lines_only`), each line at its typed unit price (`createdBatchEdit`); NO facts, NO *Restock Updated*. Past arrived: **FailedPrecondition** `created_batch_not_open` |
+| cancel | while **arrived** (a restock cancels only while ongoing); trail row *cancelled* with no money word, `money_returned` ignored; NO facts, NO *Restock Cancelled*. Past arrived: `created_batch_not_open` |
+| refused | `RestockRequestArrive`, `RestockRequestMarkLost`, `RestockResolutionCreate` and `CustomShipmentCreate`'s `resolution` (a return row): **FailedPrecondition** `restock_is_created_batch`. `RestockRequestSettle` and a plain reship are unchanged |
+| reads | `RestockRequest.kind` on every read (one mapper, `restockRequestToProto`); the lists, tabs, labels, export and `RestockInboundStat` take it as a row. `RestockSellingStat` (⚠ the spec's reading): it adds to its pile's count and pieces, never to goods, shipping, charge, value or the per-account rows — a count-only branch over the same materialized scope |
+
+```mermaid
+sequenceDiagram
+  participant O as selling Owner (or Root)
+  participant I as inventory_service
+  participant DB as Postgres
+  participant F as financial_account
+  O->>I: RestockRequestCreate(kind CREATE_BATCH, lines with price_unit)
+  Note over I: interceptor — policy, then the proto rules (no account, no parcel)
+  I->>I: mayCreateBatch — Owner, or an override, else PermissionDenied
+  I->>I: products once, own products, live suppliers and stores — as a restock
+  I->>DB: one transaction — restocks row kind create_batch at arrived, lines, trail row to arrived, note, warehouse link
+  Note over I,DB: no restock facts, no metric marks
+  Note over I,F: no Restock Created — nothing is posted
+  I-->>O: RestockRequest kind CREATE_BATCH, status ARRIVED
+```
+
+### A created batch's Terima — claim first, then mint (backlog #560 phase B, built 2026-12-29)
+
+[the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch) points
+1, 2 and 7, and [a-surplus-claims-the-oldest-loss-first](../../business/inventory/opname_decision.md#a-surplus-claims-the-oldest-loss-first):
+`RestockRequestAccept` receives a created batch as [the accept transaction](#the-accept-transaction) receives a restock —
+the count, broken and missing, every good unit on a rack, the expiry, the status, the trail — except:
+
+| | a created batch's Terima |
+| --- | --- |
+| the courier | none: a charge above 0 is **InvalidArgument** `created_batch_no_courier`, refused under the restock's lock before anything is written (00076's CHECK would otherwise answer Internal); a note is kept as typed, a slip dropped as with no charge |
+| the price | each line lands at its stored `price_unit` exactly — no freight, never `total ÷ count` back (0,1 × 3 ÷ 3 is not 0,1 in floating point); the broken and missing rows carry it too |
+| the ledgers | `inventory_mutations.PostCreatedBatch`: ONE `create_batch` transaction. Per line, its good units FIRST claim the owning team's open `lost` rows of the product in this warehouse, oldest first (`created_at, id`), each back into its own batch at its own price — the count's own claim (`openLosses` → `claimOldest` → `addClaims` → `writeClaims`, shared with `PostCountFinalize` and through it `PostFoundApproval`) — and only the units left over mint the line's batch at the typed price, with its supplier, store and expiry. Batch and rack rows say `create_batch` (claims and mint alike), so the daily change rows do too; every good unit, claimed or minted, goes on the racks the accept named; one item per product holds the claimed + minted value |
+| the debt | the claimed value is given back to the owning team — `postCountDebts` → `PostStockDamage(…, StockDamageFound)`, keyed by the `create_batch` transaction, in the transaction (a found's own posting) |
+| Analytic's Restock | nothing: no `NoteDoor`, no `NoteMetricTransactions`, no `NoteRestockFacts` |
+| events | NO *Restock Accepted* — supplier_service would fold it into what was BOUGHT from the supplier, and balance would post a courier's charge it has none of |
+| locks | the restock row → the open losses → the claimed batches (id order) → the racks → liability — [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#a-created-batchs-terima-claims-before-it-mints-2026-12-29) |
+
+```mermaid
+sequenceDiagram
+  participant W as warehouse staff
+  participant I as RestockRequestAccept
+  participant M as PostCreatedBatch
+  participant DB as Postgres - one tx
+  participant L as liability
+  W->>I: lines [item, received, broken, racks, expiry], no courier charge
+  I->>DB: SELECT restock FOR UPDATE - kind create_batch, arrived
+  alt a courier charge above 0
+    I-->>W: InvalidArgument created_batch_no_courier, nothing written
+  else the count is complete
+    I->>DB: received counts, broken and missing rows at the stored price_unit, problem tags
+    Note over I,DB: no door rows, no accepted marks, no COD facts
+    I->>M: the lines - good units, typed price, supplier, store, expiry, racks
+    M->>DB: open lost rows of the team's products here FOR UPDATE, oldest first
+    M->>DB: their batches FOR UPDATE, one statement in id order
+    M->>DB: ONE create_batch transaction
+    M->>DB: claims back into each loss's batch at its price, then the rest minted at the typed price
+    M->>DB: rack rows - every good unit on the racks named, create_batch
+    M->>DB: claim rows, claimed counts raised, items
+    M-->>I: the transaction, the claimed value, the minted value
+    I->>L: PostStockDamage StockDamageFound - the claimed value, keyed by the transaction
+    I->>DB: status accepted, transaction_id, trail row, COMMIT
+    Note over I: no RestockAccepted
+    I-->>W: the created batch, accepted
+  end
+```
+
+### A created batch after its Terima — its correction and the reads (backlog #560 phase B2, built 2026-12-29)
+
+[the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch), point 2 —
+its own kind everywhere a read is keyed on the ledger kind.
+
+| | a created batch |
+| --- | --- |
+| Koreksi Jumlah Terima | `RestockReceivedCountCorrect` runs as a restock line's correction, except: batch and rack rows (and so the daily change rows) say `create_batch_correction`; a line with no batch mints at the typed `price_unit` exactly; NO door row (Analytic's Restock never counted it); NO `RestockReceivedCountCorrected` |
+| refused | **FailedPrecondition** `created_batch_correction_claims` (product id + name; the sentence names *Sesuaikan Stok*) — a line that claimed any lost unit at its Terima (`inventory_mutations.ClaimedProducts`: `problem_claimed_transactions` of the Terima's transaction), or a RAISE while the owning team has an open `lost` row of that product here (`inventory_mutations.OpenLossProducts`: the claim's own `openLosses` read, unlocked). Read after the restock row's lock, before any batch; nothing written. A lower beside an open loss runs |
+| batch origin | `batchOriginOf(create_batch)` = `BATCH_ORIGIN_CREATE_BATCH`, `delivery_id` = the restock (*Buat Batch #N*) — BatchList, BatchDetail, OwnerBatchList (batchQuery finds the restock by its transaction as a restock's). An old batch a claim returned units to keeps its origin |
+| history | `kindOf(create_batch)` = `MOVEMENT_KIND_CREATE_BATCH` (new, 13); a `CREATE_BATCH` filter finds those rows alone, `RECEIVE` as a filter reaches them beside a restock's (the put-aways); the correction reads `ADJUST` with its KOREKSI JUMLAH TERIMA label (`countCorrectionTypes`, `correctionTypes`) |
+| batch detail | Hilang / Terpakai read `create_batch_correction` as a correction (`count_corrections`) |
+| daily moves | `STOCK_CHANGE_TYPE_CREATE_BATCH` / `_CREATE_BATCH_CORRECTION` |
+| stock on its way | OwnerStockStat, OwnerStockByIds, DiscoverStockByIds, ProductStockSummary and Analytic's Ongoing Stock (`inventory_metric_ongoing.go`, which reads `restocks` itself) leave a created batch out (`kind = 'restock'`) — it becomes stock at its Terima |
+| bought | Analytic's Restock, the owner's last restock, SupplierGoods' restocks and ProductSupplierGoods' deliveries leave it out — by `tx_type = 'restock'`, and ProductSupplierGoods' correction branches by `restocks.kind` |
+| counted as any batch | Ready stock, the stock value, the supplier's sold totals and ready units (by the batch) |
+| backfill readers | `AcceptedRestocks` (so `RestockAcceptedEventsOn`), `RestockCountCorrectionEventsOn` and `RestockCountCorrectionDays` leave it out |
+
+```mermaid
+sequenceDiagram
+  participant W as warehouse Owner or Admin
+  participant I as RestockReceivedCountCorrect
+  participant DB as Postgres
+  W->>I: lines - received count from, to, rack
+  I->>DB: SELECT restock FOR UPDATE - accepted
+  alt kind create_batch
+    I->>DB: the Terima's claims by its transaction
+    I->>DB: raised lines only - open lost rows of the product here
+    alt a line claimed, or a raise meets an open loss
+      I-->>W: FailedPrecondition - created_batch_correction_claims, Sesuaikan Stok
+    end
+  end
+  I->>DB: adjustment transaction - rows create_batch_correction, mint at the typed price
+  I->>DB: received counts, correction rows, no door row, COMMIT
+  Note over I: no RestockReceivedCountCorrected
+  I-->>W: the restock
+```
 
 ---
 
@@ -3518,6 +3636,26 @@ under its warehouse, the readers, the Neraca's in transit at every day's end and
 `transfer_metric_race_test.go`. Lock order:
 [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#warehouse-transfer--the-transfers-lock-2026-12-23).
 Performance: [MetricData.md](../../../audits/services/inventory_service/performances/MetricData.md#warehouse-transfers-sixteen-fields--524-2026-12-23).
+
+**The Neraca's created batches** (#560 — [the-selling-owner-creates-a-batch](../../business/inventory/batch_decision.md#the-selling-owner-creates-a-batch),
+point 3) — `InventoryAnalyticService.CreatedBatchValueAsOf{team_id, day}` → `created_count` / `created_value`: every
+batch a `create_batch` transaction of the team MINTED, received by the end of the day, at its value at *Terima* — the
+mint's own `batch_logs` row (`change_count` / `change_valuation`, equal to the batch's `init_stock_*`), never today's
+value (a Koreksi Harga, a sale or a loss moves the batch, not this) — PLUS every Koreksi Jumlah Terima of a created
+batch (its `create_batch_correction` batch rows, signed, found through `restock_count_corrections` of the team's
+created batches behind an `OFFSET 0` fence, then `batch_logs_transaction_idx`): a correction fixes the Terima's own
+count, so Modal moves with Persediaan (⚠ the parent's reading of *value at its Terima*, #560). Keyed on the batch's own transaction
+(`batches.transaction_id`), never on the `create_batch` change type alone: the Terima's claims write that type onto the
+OLD batches of the losses they settle, and those units' value returns through Piutang antar tim. A created batch at
+*Tiba* or cancelled has no transaction — nothing. The day is the mint row's, the stock clock Ready stock is written on,
+so Modal and Persediaan take a Terima on the same day. A day still to come reads today; a day not on the calendar is
+refused (`metric_refused`, `DATE_MAX_NOT_A_DAY`). Roles and scope: WarehouseTransferInTransitAsOf's — a warehouse reads
+its own team, which owns none (0). The financial report's Modal reads it
+([financial_report_service rpc.md](../financial_report_service/rpc.md#neraca--at-the-end-of-the-periods-last-day-d)).
+Pinned by `created_batch_value_as_of_test.go` (each day's end, waiting / cancelled / restocks 0, revalued and lost after,
+a claim, every reader through the real interceptor) and `backend/cmd/app_development/financial_report_created_batch_acceptance_test.go`
+(the Neraca's Selisih 0 before and after Terima, with a claim). Performance: `created_batch_value_as_of_perf_test.go`
+— 1.1–1.6 ms server, one statement, the same plan generic or custom (FAST, no audit file).
 
 ## The warehouse's product picker — `WarehouseProductSearch`
 

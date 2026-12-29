@@ -90,7 +90,7 @@ func TestFinancialReportFanOutOnThePool(t *testing.T) {
 	// together (sourcesInFlight, 4: 24 in flight here). Before that cap a selling team's Neraca alone ran 23, and 24 reads
 	// at once (4 rounds × 3 teams × 2) opened a connection per source and ran Postgres out of them — `FATAL: sorry, too
 	// many clients already (SQLSTATE 53300)`. The cap bounds ONE read; the pool itself still has none
-	// (san_dbsession.OpenGORM sets none), so enough reads at once can still reach the server's limit.
+	// (NewDatabase sets none), so enough reads at once can still reach the server's limit.
 	var wg sync.WaitGroup
 
 	for _, c := range cases {

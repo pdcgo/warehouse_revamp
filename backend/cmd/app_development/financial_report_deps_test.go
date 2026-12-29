@@ -492,6 +492,9 @@ type frsInventory struct {
 	// transitErr fails the in-transit read alone; transit are its requests.
 	transitErr error
 	transit    []*inventoryv1.WarehouseTransferInTransitAsOfRequest
+	// createdErr fails the created batches' read alone; created are its requests.
+	createdErr error
+	created    []*inventoryv1.CreatedBatchValueAsOfRequest
 }
 
 func (f *frsInventory) MetricData(_ context.Context, req *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error) {
@@ -521,15 +524,29 @@ func (f *frsInventory) WarehouseTransferInTransitAsOf(
 	return connect.NewResponse(&inventoryv1.WarehouseTransferInTransitAsOfResponse{InTransitCount: 3, InTransitValue: 250}), nil
 }
 
+func (f *frsInventory) CreatedBatchValueAsOf(
+	_ context.Context,
+	req *connect.Request[inventoryv1.CreatedBatchValueAsOfRequest],
+) (*connect.Response[inventoryv1.CreatedBatchValueAsOfResponse], error) {
+	frsValid(f.t, req.Msg)
+	f.created = append(f.created, req.Msg)
+
+	if f.createdErr != nil {
+		return nil, f.createdErr
+	}
+
+	return connect.NewResponse(&inventoryv1.CreatedBatchValueAsOfResponse{CreatedCount: 4, CreatedValue: 37_500.5}), nil
+}
+
 func TestFinancialReportDeps_Inventory(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("the day as the window, the team as the goods' owner, both positions carried", func(t *testing.T) {
+	t.Run("the day as the window, the team as the goods' owner, all three positions carried", func(t *testing.T) {
 		fake := &frsInventory{t: t}
 
 		got, err := (&financialReportInventory{inventory: fake}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
-		if err != nil || got.OnHandValue != 9_000 || got.InTransitValue != 250 {
-			t.Fatalf("value = %+v, %v — want 9000 on hand, 250 in transit", got, err)
+		if err != nil || got.OnHandValue != 9_000 || got.InTransitValue != 250 || got.CreatedBatchValue != 37_500.5 {
+			t.Fatalf("value = %+v, %v — want 9000 on hand, 250 in transit, 37500.5 created", got, err)
 		}
 
 		req := fake.asks[0]
@@ -559,13 +576,17 @@ func TestFinancialReportDeps_Inventory(t *testing.T) {
 		if len(fake.transit) != 1 || fake.transit[0].GetTeamId() != frsTeam || fake.transit[0].GetDay() != "2026-11-30" {
 			t.Fatalf("in-transit requests = %v, want one for the team at the day", fake.transit)
 		}
+
+		if len(fake.created) != 1 || fake.created[0].GetTeamId() != frsTeam || fake.created[0].GetDay() != "2026-11-30" {
+			t.Fatalf("created-batch requests = %v, want one for the team at the day", fake.created)
+		}
 	})
 
 	t.Run("an unset in-transit value reads 0", func(t *testing.T) {
 		fake := &frsInventoryUnset{}
 
 		got, err := (&financialReportInventory{inventory: fake}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
-		if err != nil || got.InTransitValue != 0 || got.OnHandValue != 0 {
+		if err != nil || got.InTransitValue != 0 || got.OnHandValue != 0 || got.CreatedBatchValue != 0 {
 			t.Fatalf("value = %+v, %v", got, err)
 		}
 	})
@@ -579,10 +600,15 @@ func TestFinancialReportDeps_Inventory(t *testing.T) {
 		_, err := (&financialReportInventory{inventory: &frsInventory{t: t, transitErr: errFrsSource}}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
 		frsSameError(t, err)
 	})
+
+	t.Run("the created batches' read's error is passed through", func(t *testing.T) {
+		_, err := (&financialReportInventory{inventory: &frsInventory{t: t, createdErr: errFrsSource}}).InventoryValueAsOf(ctx, frsTeam, "2026-11-30")
+		frsSameError(t, err)
+	})
 }
 
-// frsInventoryUnset answers Ready stock with its value unset and nothing in transit — as inventory answers a team that
-// holds nothing.
+// frsInventoryUnset answers Ready stock with its value unset, nothing in transit and no created batch — as inventory
+// answers a team that holds nothing.
 type frsInventoryUnset struct{}
 
 func (frsInventoryUnset) MetricData(context.Context, *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error) {
@@ -596,6 +622,13 @@ func (frsInventoryUnset) WarehouseTransferInTransitAsOf(
 	*connect.Request[inventoryv1.WarehouseTransferInTransitAsOfRequest],
 ) (*connect.Response[inventoryv1.WarehouseTransferInTransitAsOfResponse], error) {
 	return connect.NewResponse(&inventoryv1.WarehouseTransferInTransitAsOfResponse{}), nil
+}
+
+func (frsInventoryUnset) CreatedBatchValueAsOf(
+	context.Context,
+	*connect.Request[inventoryv1.CreatedBatchValueAsOfRequest],
+) (*connect.Response[inventoryv1.CreatedBatchValueAsOfResponse], error) {
+	return connect.NewResponse(&inventoryv1.CreatedBatchValueAsOfResponse{}), nil
 }
 
 // ── financial_account ────────────────────────────────────────────────────────────────────────────────────────────────

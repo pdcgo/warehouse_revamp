@@ -152,7 +152,8 @@ GROUP BY b.product_id`,
 
 // discoverOngoing sums the units on their way: the owners' restock lines the warehouse has not accepted yet — the
 // owner's own figure's rule (ownerOngoingRows), for many owners at once. A restock carries only its team's own products
-// (a-restock-carries-only-the-teams-own-products), so the line's team is the product's owner.
+// (a-restock-carries-only-the-teams-own-products), so the line's team is the product's owner. A created batch is left
+// out — stock only at its Terima (the-selling-owner-creates-a-batch).
 func discoverOngoing(db *gorm.DB, teams, products []int64, warehouseID uint64) (map[uint64]int64, error) {
 	var rows []struct {
 		ProductID uint64
@@ -169,6 +170,7 @@ FROM restock_items ri
 JOIN restocks r ON r.id = ri.restock_id
 JOIN c ON c.team_id = r.team_id AND c.product_id = ri.product_id
 WHERE r.status IN @statuses
+  AND r.kind = 'restock'
   AND (CAST(@warehouse AS bigint) = 0 OR r.warehouse_id = @warehouse)
 GROUP BY ri.product_id`,
 		map[string]any{

@@ -19,11 +19,25 @@ import (
 // supplier on its own restock (a-team-restocks-from-another-teams-supplier). It is asked of supplier_service, which
 // owns suppliers (the-supplier-gets-its-own-service); a deleted or unknown one is NotFound. A product appears once
 // (a-product-appears-once-per-restock).
+//
+// kind CREATE_BATCH raises a CREATED BATCH instead (the-selling-owner-creates-a-batch, restock_create_batch.go): the
+// selling Owner and up only, no account asked, each line's typed unit price, at ARRIVED by its creator — and no money
+// event and nothing on Analytic's Restock. Its proto rules keep the account and the parcel fields empty.
 func (s *Service) RestockRequestCreate(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockRequestCreateRequest],
 ) (*connect.Response[inventoryv1.RestockRequestCreateResponse], error) {
 	teamID := req.Msg.GetTeamId()
+	kind := restockKindToText(req.Msg.GetKind())
+
+	// A CREATED BATCH is the selling team's Owner's and up (the-selling-owner-creates-a-batch) — narrower than the policy,
+	// which lets the Admin and CS raise a restock; refused before anything is asked.
+	if kind == restockKindCreateBatch {
+		err := mayCreateBatch(ctx)
+		if err != nil {
+			return nil, restockErr(err)
+		}
+	}
 
 	err := productsOnce(req.Msg.GetItems())
 	if err != nil {
@@ -50,10 +64,12 @@ func (s *Service) RestockRequestCreate(
 	// The account that paid must be one of the team's ACTIVE accounts, never an `unknown` one
 	// (a-restock-names-its-paying-account, any-active-account-pays) — asked of financial_account_service before the
 	// transaction, like the suppliers. An account archived between this answer and the commit is the same state as
-	// "restock first, then archive", which is kept.
-	err = s.askPayingAccount(ctx, teamID, req.Msg.GetFinanceAccountId()).checkActive()
-	if err != nil {
-		return nil, restockErr(err)
+	// "restock first, then archive", which is kept. A created batch names none and asks nothing.
+	if kind == restockKindRestock {
+		err = s.askPayingAccount(ctx, teamID, req.Msg.GetFinanceAccountId()).checkActive()
+		if err != nil {
+			return nil, restockErr(err)
+		}
 	}
 
 	for _, item := range req.Msg.GetItems() {
@@ -66,6 +82,7 @@ func (s *Service) RestockRequestCreate(
 	rr := inventory_service_models.Restock{
 		TeamID:           teamID,
 		WarehouseID:      req.Msg.GetWarehouseId(),
+		Kind:             kind,
 		Status:           restockStatusOngoing,
 		InvoiceRefID:     req.Msg.GetInvoiceRefId(),
 		Receipt:          req.Msg.GetReceipt(),
@@ -73,10 +90,18 @@ func (s *Service) RestockRequestCreate(
 		ShipmentID:       req.Msg.GetShipmentId(),
 		FinanceAccountID: req.Msg.GetFinanceAccountId(),
 		ShipmentCost:     req.Msg.GetShipmentCost(),
-		Items:            restockItemModels(req.Msg.GetItems()),
+		// A created batch's lines carry their typed unit price; a restock's their total (restockKindItemModels).
+		Items: restockKindItemModels(kind, req.Msg.GetItems()),
 		// WHO RAISED IT, from the caller's identity rather than the request body — a client that could nominate its
 		// own author could file somebody else's name against a delivery.
 		CreatedByUserID: actorFrom(ctx),
+	}
+
+	// A CREATED BATCH IS AT THE DOOR ALREADY (the decision's point 1 — straight to Terima): arrived, by its creator, at
+	// the create's instant (stamped in the transaction below).
+	if kind == restockKindCreateBatch {
+		rr.Status = restockStatusArrived
+		rr.ArrivedByUserID = rr.CreatedByUserID
 	}
 
 	// Subtotal, total and each line's unit price, from the lines as typed — stored with them (restockTotals).
@@ -93,6 +118,10 @@ func (s *Service) RestockRequestCreate(
 		raisedAt := inventory_ledgers.TxNow(tx)
 		rr.CreatedAt = raisedAt
 
+		if rr.Status == restockStatusArrived {
+			rr.ArrivedAt = &raisedAt
+		}
+
 		// GORM inserts the restock and its lines in this transaction, stamping their RestockID — a restock
 		// without its lines is not a restock.
 		createErr := tx.Create(&rr).Error
@@ -102,8 +131,8 @@ func (s *Service) RestockRequestCreate(
 
 		// THE FIRST ROW OF ITS TRAIL (every-status-change-is-logged). `rr.CreatedAt` rather than a fresh time.Now():
 		// the log must carry the same instant the row does, or the trail and the created-date filter disagree about
-		// which second the restock was raised.
-		logErr := recordRestockLog(tx, rr.ID, "", restockStatusOngoing, rr.CreatedByUserID, overrideFrom(ctx), restockLogCreated, rr.CreatedAt)
+		// which second the restock was raised. A created batch's says '' → arrived, the created label.
+		logErr := recordRestockLog(tx, rr.ID, "", rr.Status, rr.CreatedByUserID, overrideFrom(ctx), restockLogCreated, rr.CreatedAt)
 		if logErr != nil {
 			return logErr
 		}
@@ -126,6 +155,12 @@ func (s *Service) RestockRequestCreate(
 			return linkErr
 		}
 
+		// A CREATED BATCH stays out of Analytic's Restock (the decision's point 2 — its own kind): nothing ordered,
+		// nothing created there.
+		if isCreatedBatch(&rr) {
+			return nil
+		}
+
 		// CREATED on the create day: every line's units and its share of the total, under the warehouse it goes to —
 		// and its transaction, once per key (the-restock-metric-is-the-owners-fourteen-fields).
 		factsErr := inventory_ledgers.NoteRestockFacts(tx, restockShareFacts(&rr, rr.Items, restockOrdered, 1)...)
@@ -146,8 +181,11 @@ func (s *Service) RestockRequestCreate(
 		return nil, restockErr(err)
 	}
 
-	// AFTER the commit: the paying account hears the money left it (a-created-restock-tells-the-financial-account).
-	s.publishRestockMoney(ctx, restockCreatedEvent(&rr))
+	// AFTER the commit: the paying account hears the money left it (a-created-restock-tells-the-financial-account). A
+	// created batch paid nothing and names no account: nothing is announced.
+	if !isCreatedBatch(&rr) {
+		s.publishRestockMoney(ctx, restockCreatedEvent(&rr))
+	}
 
 	return connect.NewResponse(&inventoryv1.RestockRequestCreateResponse{
 		Request: restockRequestToProto(&rr),

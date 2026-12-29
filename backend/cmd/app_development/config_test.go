@@ -463,3 +463,16 @@ func TestThePipelinesWriterRefusesALineBreak(t *testing.T) {
 		t.Errorf("the old config.yaml changed (%v): %s", err, raw)
 	}
 }
+
+// THE DEV DEFAULT IS ON JAKARTA TIME (the-system-runs-on-jakarta-time): the session's calendar is the DSN's
+// `TimeZone=Asia/Jakarta`, and nothing adds it to a DSN that lacks it.
+func TestTheDefaultDatabaseURLIsOnJakartaTime(t *testing.T) {
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("the defaults: %v", err)
+	}
+
+	if !strings.Contains(cfg.DatabaseURL, " TimeZone=Asia/Jakarta") {
+		t.Fatalf("the default DatabaseURL carries no TimeZone=Asia/Jakarta: %q", cfg.DatabaseURL)
+	}
+}

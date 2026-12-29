@@ -89,7 +89,10 @@ var (
 
 var ongoingStretches = []ongoingStretch{
 	{
-		// A restock, from the create until the first of accepted, cancelled or lost.
+		// A restock, from the create until the first of accepted, cancelled or lost. A CREATED BATCH is never on the way
+		// (the-selling-owner-creates-a-batch — never bought, stock only at its Terima, as the Neraca's in transit): it is
+		// created at arrived and waits for its Terima on the restock lists alone. It is never given up as lost (MarkLost
+		// refuses it), so the second stretch never reaches it.
 		kind:    "restock",
 		id:      "rs.id",
 		keys:    ongoingRestockKeys,
@@ -98,7 +101,7 @@ var ongoingStretches = []ongoingStretch{
 		started: "rs.created_at",
 		ended:   "LEAST(rs.accepted_at, rs.cancelled_at, rs.lost_at)",
 		from:    ongoingRestockFrom,
-		where:   "TRUE",
+		where:   "rs.kind <> 'create_batch'",
 	},
 	{
 		// A lost restock signed for as arrived after all: on the way again until the accept.

@@ -699,6 +699,10 @@ payment unrecorded.
 
 🔄 *(2026-12-04)* **Amended by [any-active-account-pays](#any-active-account-pays)**: the operational mark is dropped — read *one of the team's operational accounts* here as *one of the team's active accounts* (never archived, never `unknown`).
 
+🔄 *(2026-12-28)* **Amended by [the-selling-owner-creates-a-batch](../inventory/batch_decision.md#the-selling-owner-creates-a-batch)**: a batch the selling team's Owner creates is a restock that names no account — nothing posts at its create or its cancel. ⛔ Not built.
+
+✅ **Built 2026-12-29 — backlog #560** ([the-selling-owner-creates-a-batch](../inventory/batch_decision.md#the-selling-owner-creates-a-batch)): a created batch names no account — `RestockRequestCreate` asks none, and neither its create, its edit nor its cancel publishes a money event.
+
 ## an-expense-must-name-the-account-that-paid
 
 > In chat *(owner, 2026-09-30)* — the same answer's *"Both"*: [Q3](./context_clarify.md#question) as recommended,

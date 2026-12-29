@@ -130,7 +130,9 @@ func acceptIsOverride(rr *inventory_service_models.Restock) bool {
 // AcceptedRestocks is every ACCEPTED restock that names a supplier, oldest first, loaded the way RestockAcceptedEvent
 // needs it — its items in order, its problem rows, and the accept's trail row (its override stamp). For
 // `san supplier backfill-figures` (past-accepts-are-backfilled-once) and `san supplier backfill-links`
-// (restock-accepted-links-the-product-to-its-channel): what "accepted" is stored as stays inventory's to know.
+// (restock-accepted-links-the-product-to-its-channel): what "accepted" is stored as stays inventory's to know. A created
+// batch is left out: its Terima publishes no RestockAccepted (the-selling-owner-creates-a-batch — never bought from its
+// supplier, and no courier's charge), so a backfill must not announce it either.
 func AcceptedRestocks(db *gorm.DB) *gorm.DB {
 	return db.
 		Model(&inventory_service_models.Restock{}).
@@ -138,6 +140,7 @@ func AcceptedRestocks(db *gorm.DB) *gorm.DB {
 		Preload("Problems").
 		Preload("Logs", "to_status = ? AND from_status <> ?", restockStatusAccepted, restockStatusAccepted).
 		Where("status = ?", restockStatusAccepted).
+		Where("restocks.kind = ?", restockKindRestock).
 		Where("EXISTS (SELECT 1 FROM restock_items i " +
 			"WHERE i.restock_id = restocks.id AND i.supplier_id IS NOT NULL)").
 		Order("id")

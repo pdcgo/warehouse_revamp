@@ -53,7 +53,8 @@ Local defaults come from env and match the compose file, so a fresh checkout wor
 | `POSTGRES_PASSWORD` | `password` |
 | `POSTGRES_DB` | `postgres` |
 
-**Production has no default** — it reads `PRODUCTION_DATABASE_URL` and fails if unset.
+**Production has no default** — it reads `PRODUCTION_DATABASE_URL` and fails if unset. Its DSN must carry
+`TimeZone=Asia/Jakarta`, as the local one does ([What timezone is a `DATE` column in?](#what-timezone-is-a-date-column-in)).
 
 `--dsn` (or `DATABASE_URL`) skips the database prompt — that is the non-interactive path for CI.
 
@@ -183,8 +184,10 @@ ambiguous. Most single-timezone standards carry a DST caveat; this one does not.
 ([a-table-date-is-short-and-every-time-is-wib](../technical/frontend/context_decision.md#a-table-date-is-short-and-every-time-is-wib)).
 The date pickers and range filters still cut days at the viewer's own midnight.
 
-✅ **Applied 2026-11-05.** Every connection is opened through `backend/pkgs/san_dbsession`, which sets the session's
-`timezone` to `Asia/Jakarta` whatever the DSN says — the server, `san` and the tests alike, so a test runs on the
-production calendar. A Go `time.Time` bound against an instant column is NOT converted by the session: parse such a
+✅ **Applied 2026-11-05.** Every DSN carries `TimeZone=Asia/Jakarta`, and the database is opened with plain GORM
+(`gorm.Open(postgres.Open(dsn))`, whose postgres driver sets the session's zone from it) or `sql.Open("pgx", dsn)` —
+the server, `san` and the tests alike, so a test runs on the production calendar. **Nothing adds the zone**: a
+`DATABASE_URL`, `PRODUCTION_DATABASE_URL` or `TEST_DATABASE_URL` without it runs on the Postgres server's own zone
+(UTC in the image), so set it in every one. A Go `time.Time` bound against an instant column is NOT converted by the session: parse such a
 day bound with a Jakarta location (`time.ParseInLocation`). State and the services checked:
 [development_state/architecture](../development_state/architecture/context.md).

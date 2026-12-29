@@ -6,7 +6,7 @@ even though nothing is currently unsafe: its value is being here **before** the 
 | | |
 | --- | --- |
 | Isolation | READ COMMITTED (Postgres default — nothing in this repo raises it) |
-| Last swept | 2026-11-28: the supplier's running sold totals — every take's and rollback's last locks (backlog #116, inventory 00066) — see [The supplier's running sold totals are the last locks](#the-suppliers-running-sold-totals-are-the-last-locks-2026-11-28) · 2026-11-19: the custom shipment's moves (backlog #88 P3) — see [Custom shipments — the moves](#custom-shipments--the-moves-2026-11-19) · 2026-11-16: `RestockRequestCreate` / `RestockRequestUpdate` — a resi or an Order ID held by one restock (inventory 00048) — see [A reference in use](#a-reference-in-use-2026-11-16) · 2026-11-13: `RestockReceivedCountCorrect` and `WarehouseTransferReceivedCountCorrect` (Koreksi Jumlah Terima) — see [Koreksi Jumlah Terima](#koreksi-jumlah-terima-2026-11-13) · 2026-11-12: every stock writer's report rows (the four inventory metrics) — see [The stock reports are every stock transaction's last locks](#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12) · 2026-11-12: `BatchRevalue` (Koreksi Harga) — see [Koreksi Harga](#koreksi-harga-2026-11-12) · 2026-11-09: `OrderTransactionReturn` (backlog #40, an accepted return back on the shelf) — see [An order comes back on its return](#an-order-comes-back-on-its-return-2026-11-09) · 2026-11-04: the `OrderCancelled` listener and `StockLockCheck` (backlog #10 slice 4) — see [A cancelled order released on its event](#a-cancelled-order-released-on-its-event-2026-11-04) · 2026-11-04: the `InventoryTxCancel` listener (backlog #10 slice 3) — see [Order takes and their release](#order-takes-and-their-release-2026-11-04) · 2026-10-07: the restock supplier check became a supplier_service RPC (an earlier sweep, 2026-08-20, added the SETTLEMENT tables) |
+| Last swept | 2026-12-29: a created batch's Terima — the register's open losses and the claimed batches between the restock row and the racks (backlog #560) — see [A created batch's Terima claims before it mints](#a-created-batchs-terima-claims-before-it-mints-2026-12-29) · 2026-11-28: the supplier's running sold totals — every take's and rollback's last locks (backlog #116, inventory 00066) — see [The supplier's running sold totals are the last locks](#the-suppliers-running-sold-totals-are-the-last-locks-2026-11-28) · 2026-11-19: the custom shipment's moves (backlog #88 P3) — see [Custom shipments — the moves](#custom-shipments--the-moves-2026-11-19) · 2026-11-16: `RestockRequestCreate` / `RestockRequestUpdate` — a resi or an Order ID held by one restock (inventory 00048) — see [A reference in use](#a-reference-in-use-2026-11-16) · 2026-11-13: `RestockReceivedCountCorrect` and `WarehouseTransferReceivedCountCorrect` (Koreksi Jumlah Terima) — see [Koreksi Jumlah Terima](#koreksi-jumlah-terima-2026-11-13) · 2026-11-12: every stock writer's report rows (the four inventory metrics) — see [The stock reports are every stock transaction's last locks](#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12) · 2026-11-12: `BatchRevalue` (Koreksi Harga) — see [Koreksi Harga](#koreksi-harga-2026-11-12) · 2026-11-09: `OrderTransactionReturn` (backlog #40, an accepted return back on the shelf) — see [An order comes back on its return](#an-order-comes-back-on-its-return-2026-11-09) · 2026-11-04: the `OrderCancelled` listener and `StockLockCheck` (backlog #10 slice 4) — see [A cancelled order released on its event](#a-cancelled-order-released-on-its-event-2026-11-04) · 2026-11-04: the `InventoryTxCancel` listener (backlog #10 slice 3) — see [Order takes and their release](#order-takes-and-their-release-2026-11-04) · 2026-10-07: the restock supplier check became a supplier_service RPC (an earlier sweep, 2026-08-20, added the SETTLEMENT tables) |
 
 ---
 
@@ -771,3 +771,36 @@ fewer, no new edge** — the restock writers' order is unchanged. Proof: `TestRa
 `TestRace_OrderTransactionReturn_OnceForEightCallers` and `TestInterleave_OrderTransactionReturn_SecondWaitsOnTheTake`
 unchanged and green; `TestOrderTransactionReturn_BrokenAndMissingAreDoorRowsNotTheWarehouses` asserts the accept writes
 no door report row.
+
+## A created batch's Terima claims before it mints (2026-12-29)
+
+Backlog #560 ([the-selling-owner-creates-a-batch](../../../../docs/business/inventory/batch_decision.md#the-selling-owner-creates-a-batch),
+points 2 and 7): `RestockRequestAccept` on a restock of kind `create_batch` first claims the owning team's open `lost`
+rows of each line's product in the warehouse — the count's own claim (`openLosses`, `claimOldest`, `addClaims`,
+`writeClaims` in `inventory_mutations/post_count.go`) — and mints only the rest, in ONE `create_batch` transaction
+(`inventory_mutations.PostCreatedBatch`), then gives the warehouse's debt for the claimed units back (`postCountDebts`). A
+restock's accept is unchanged.
+
+| Writer | Locks, in order |
+| --- | --- |
+| `RestockRequestAccept` — a restock | as before: **`restocks` (one row) `FOR UPDATE`** → (reads: lines, racks) → `restock_items` / `restock_problem_items` / tags (rows under the restock's lock) → the minted batches (new rows) → `product_placements` (`EnsureAndLockRacks`, the count lock read under them) → the restock's status and trail → door, marks and change report rows |
+| `RestockRequestAccept` — a created batch | **`restocks` (one row) `FOR UPDATE`** → (reads: lines, racks) → `restock_items` / `restock_problem_items` / tags → **`warehouse_stock_problems` — the open losses of the lines' products, `FOR UPDATE`, oldest first** → **`batches` — the claimed losses' batches, ONE statement in id order** (`LockBatchesWith`) → the minted batches (new rows) → `product_placements` (`EnsureAndLockRacks`, the count lock read under them) → `problem_claimed_transactions` INSERT · `warehouse_stock_problems` claimed counts UPDATE (rows already held) → **liability** (`StockDamageFound`, the pair's smaller team first — #514) → the restock's status and trail → the change report rows (no door, no marks) |
+
+**No new edge.** After the restock row, the created batch takes the register → batches → racks → liability in the order
+`FoundRequestApprove` and `OpnameSessionFinalize` take after THEIR first row (`found_requests`, `opname_sessions`), so a
+created batch's Terima and a found or a count claiming the same loss queue on the loss row and the second claims only
+what the first left open. Nothing that holds a loss, a batch or a rack asks for a `restocks` row: a received-count
+correction takes the restock row first too, and it never reads the register. Two receivers of one created batch queue on
+the restock row as two receivers of a restock do; the second finds it accepted.
+
+| Claim | Proof |
+| --- | --- |
+| Eight staff receive one created batch: one receives it, seven are refused; one `create_batch` transaction, the open loss claimed once, ledgers equal — ×3 rounds | `TestRace_CreatedBatchAccept_TwoAcceptsOneWins` |
+| A created batch's Terima and a found's approval over ONE open loss of 3, each wanting 2: both land, claimed = 3 = claimable, each lost unit claimed once, no deadlock — ×12 rounds, a third raced bare and a third with each side held back 60 ms, both orders asserted (4 created-first · 8 found-first) | `TestRace_CreatedBatchAccept_AgainstAFoundApprovalOverOneLoss` — with the open-loss lock removed from `PostCreatedBatch` it fails: `raise claimed counts: violates check constraint` (an over-claim) |
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_CreatedBatchAccept' -v ./backend/services/inventory_service/inventory_v1/
+```
+
+Not proved here: the liability postings themselves under contention (the race's service has no poster) — the pair order
+they follow is #514's, proved by `count_debts_lock_order_race_test.go`.

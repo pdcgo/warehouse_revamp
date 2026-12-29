@@ -7,6 +7,13 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-29 · a selling Owner creates a batch — the server
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **The database is opened with plain GORM, and Jakarta time comes from each connection string (#562)** | Nothing a person sees changes: every day, report window and "today" stays the Jakarta day. The server, `san` and the tests now connect straight through GORM, and the Jakarta zone is written into every connection string the system uses, instead of a separate package forcing it on each connection. Built today; Tested. |
+| **A selling team's Owner can create a batch — the server; the screens follow (#560)** | A shop that starts using the app with goods already in the warehouse no longer has to fake a restock: the Owner records the goods with the price each unit cost, no paying account and no parcel, and the warehouse receives them with *Terima* as any delivery — any of those goods the warehouse had lost and still owed are counted back first. The shop's balance sheet adds the received goods to its capital, so it still balances. The selling Admin and CS cannot do it. The screens are #561. Built today; Tested. |
+
 ## 2026-12-26 · the table-mirroring package follows a query, not only a table
 
 | What shipped | What it means for a person |

@@ -173,6 +173,10 @@ var dailyKinds = []struct {
 	{"adjustment", inventoryv1.StockChangeType_STOCK_CHANGE_TYPE_ADJUSTMENT},
 	{"restock_correction", inventoryv1.StockChangeType_STOCK_CHANGE_TYPE_RESTOCK_CORRECTION},
 	{"transfer_correction", inventoryv1.StockChangeType_STOCK_CHANGE_TYPE_TRANSFER_CORRECTION},
+	// A created batch's Terima (its claims and its mint, one change type) and its received-count correction — their own
+	// kinds, never a restock's (the-selling-owner-creates-a-batch, point 2).
+	{"create_batch", inventoryv1.StockChangeType_STOCK_CHANGE_TYPE_CREATE_BATCH},
+	{"create_batch_correction", inventoryv1.StockChangeType_STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION},
 }
 
 // dailyChange is one change type's net units on one Jakarta day (YYYY-MM-DD), in the lens.

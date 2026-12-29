@@ -7529,7 +7529,12 @@
       "rackCode": "rak {{code}}",
       "theRack": "rak",
       "metricFieldUnknown": "Angka ini tidak dikenal — muat ulang halaman.",
-      "metricValueHidden": "Gudang melihat stok tanpa nilainya, jadi tidak bisa diurutkan menurut nilai itu."
+      "metricValueHidden": "Gudang melihat stok tanpa nilainya, jadi tidak bisa diurutkan menurut nilai itu.",
+      "createBatchOwnerOnly": "Hanya Owner tim penjual (atau Root, atau Administrator) yang bisa membuat, mengubah, atau membatalkan batch buatan.",
+      "restockIsCreatedBatch": "Ini batch buatan — tidak ada paket yang bisa ditandai tiba, dinyatakan hilang, atau diberi resolusi.",
+      "createdBatchNotOpen": "Batch buatan hanya bisa diubah atau dibatalkan sebelum diterima gudang — batch ini berstatus {{status}}.",
+      "createdBatchNoCourier": "Batch buatan tidak dibawa kurir — penerimaannya tidak memakai biaya kurir.",
+      "createdBatchCorrectionClaims": "Jumlah terima {{product}} di batch buatan ini tidak bisa dikoreksi — terkait unit hilang di gudang ini. Pakai Sesuaikan Stok."
     },
     "metric": {
       "filterEmpty": "Laporan menerima filter kosong — muat ulang halaman.",

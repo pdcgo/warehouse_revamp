@@ -137,7 +137,7 @@ releases stock in inventory's tables, so it asks Local/Production (or takes `--d
 
 | Flag | Env | Meaning |
 | --- | --- | --- |
-| `--dsn` | `DATABASE_URL` | Postgres DSN. **Skips the Local/Production prompt** — the non-interactive path for scripts and CI. |
+| `--dsn` | `DATABASE_URL` | Postgres DSN. **Skips the Local/Production prompt** — the non-interactive path for scripts and CI. It must carry `TimeZone=Asia/Jakarta`, the session's calendar ([the-system-runs-on-jakarta-time](../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)) — nothing adds it; the Local choice's DSN does. |
 
 It is a persistent flag, so it reads the same on either side of the subcommand:
 
@@ -4453,9 +4453,9 @@ when there is one, then the environment.
 
 ```sh
 docker exec -i warehouse_revamp_postgres psql -U user -d postgres -c "CREATE DATABASE warehouse_stable"
-go run ./tools/san migrate up-all --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
-go run ./tools/san seed dev --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
-go run ./tools/san seed categories --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
+go run ./tools/san migrate up-all --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable TimeZone=Asia/Jakarta"
+go run ./tools/san seed dev --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable TimeZone=Asia/Jakarta"
+go run ./tools/san seed categories --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable TimeZone=Asia/Jakarta"
 go run ./tools/san pipeline run ./pipeline/stable.yaml
 ```
 
@@ -4599,7 +4599,7 @@ this document in the same commit.
 | [`backend/cmd/shipment_service`](../../backend/cmd/shipment_service/) | the entry point `deploy` builds for shipment_service — its own Wire, config and chain |
 | [`.gcloudignore`](../../.gcloudignore) | what `deploy` uploads: `go.mod`, `go.sum`, `backend/` |
 | [`pkgs/san_dbtarget`](../../backend/pkgs/san_dbtarget/) | the Local/Production choice, shared with `cmd/tool` |
-| [`pkgs/san_dbsession`](../../backend/pkgs/san_dbsession/) | opens every handle — `NewDatabase` and `openDatabase` — with the session on **Jakarta time** (`TimeZone=Asia/Jakarta`, [the-system-runs-on-jakarta-time](../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)), the server's and the tests' calendar |
+| [`deps.go`](../../tools/san/deps.go) `NewDatabase` · [`sql_target.go`](../../tools/san/sql_target.go) `openDatabase` | open the database with plain GORM (`gorm.Open(postgres.Open(dsn))`) and `sql.Open("pgx", dsn)`; the session is on **Jakarta time** through the DSN's `TimeZone=Asia/Jakarta` ([the-system-runs-on-jakarta-time](../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)), the server's and the tests' calendar — nothing adds the zone to a DSN that lacks it |
 | [`report.go`](../../tools/san/report.go) | `report refold` — the shop and the person report, through settlement_service's `DayRefold` |
 
 **`remote/` is a Connect service that deliberately does NOT live in `backend/services/`.** Every

@@ -456,7 +456,7 @@ are **Jakarta midnights** (`parsePeriod` reads both dates in WIB) — one calend
 ([the-liability-day-is-the-jakarta-day](../../business/balance/context_decision.md#the-liability-day-is-the-jakarta-day),
 [the-system-runs-on-jakarta-time](../../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)). A fee
 owed at 06:00 WIB lands on that WIB day, not the UTC day before. The zone is named in the SQL rather than left to the
-session (which `san_dbsession` also pins to Jakarta), so the grouping and the Go-parsed bounds agree by construction. The
+session (which its DSN's `TimeZone=Asia/Jakarta` also makes Jakarta), so the grouping and the Go-parsed bounds agree by construction. The
 upper bound is **half-open** (`< to + 1 day`): `<= to` means `<= midnight` and would silently drop almost the whole final
 day of every period.
 

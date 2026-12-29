@@ -138,6 +138,12 @@ backend/services/financial_account_service/financial_account_v1/financial_accoun
 backend/services/selling_service/selling_v1/order_goods_cost_total.go -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # HPP
 proto/warehouse/events/** -> financial_report/report_wants_to_read_laba_rugi_and_neraca.spec.ts   # the listeners that write the figures it reads
 
+# A created batch (#560): its Modal reaches the selling Neraca through the inventory port's CreatedBatchValueAsOf, and
+# its Terima's claim gives the warehouse's debt back through liability - the API spec reads both.
+backend/services/financial_report_service/** -> inventory/batch_selling_wants_to_create_a_batch.spec.ts   # Modal + the created batches' value
+backend/cmd/app_development/financial_report_*.go -> inventory/batch_selling_wants_to_create_a_batch.spec.ts   # the inventory port's adapter (CreatedBatchValueAsOf)
+backend/services/inventory_service/inventory_mutations/post_c*.go -> inventory/batch_selling_wants_to_create_a_batch.spec.ts   # the count's claim shared with a created batch's Terima
+
 # Laporan Keuangan's page (#451): it draws #450's read through the same ports - a change to the read or to what the
 # listeners write reaches the page's figures, its links and its Unduh file too.
 frontend/src/pages/financial-report/** -> financial_report/report_wants_to_open_laporan_keuangan.spec.ts   # the page: tabs, period, figures, links, Unduh

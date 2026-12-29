@@ -345,11 +345,13 @@ func (a *financialReportOrders) OrderGoods(
 type frInventoryHandlers interface {
 	MetricData(context.Context, *connect.Request[inventoryv1.MetricDataRequest]) (*connect.Response[inventoryv1.MetricDataResponse], error)
 	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[inventoryv1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[inventoryv1.WarehouseTransferInTransitAsOfResponse], error)
+	CreatedBatchValueAsOf(context.Context, *connect.Request[inventoryv1.CreatedBatchValueAsOfRequest]) (*connect.Response[inventoryv1.CreatedBatchValueAsOfResponse], error)
 }
 
 // financialReportInventory answers the InventoryReader: the team's OWN goods' value — on hand and in transit — at a
 // day's end: InventoryAnalyticService.MetricData's Ready stock headline and WarehouseTransferInTransitAsOf (what the
-// Transfer metric's in transit read until warehouse-transfer-is-the-owners-sixteen-fields took it out of that metric).
+// Transfer metric's in transit read until warehouse-transfer-is-the-owners-sixteen-fields took it out of that metric);
+// and, beside them, CreatedBatchValueAsOf — the created batches received by then, at their value at Terima (Modal's).
 type financialReportInventory struct {
 	inventory frInventoryHandlers
 }
@@ -378,6 +380,11 @@ func frInTransitRequest(teamID uint64, day string) *inventoryv1.WarehouseTransfe
 	return &inventoryv1.WarehouseTransferInTransitAsOfRequest{TeamId: teamID, Day: day}
 }
 
+// frCreatedBatchRequest is the team's own created batches received by the day's end.
+func frCreatedBatchRequest(teamID uint64, day string) *inventoryv1.CreatedBatchValueAsOfRequest {
+	return &inventoryv1.CreatedBatchValueAsOfRequest{TeamId: teamID, Day: day}
+}
+
 func (a *financialReportInventory) InventoryValueAsOf(
 	ctx context.Context,
 	teamID uint64,
@@ -402,6 +409,13 @@ func (a *financialReportInventory) InventoryValueAsOf(
 	}
 
 	out.InTransitValue = transit.Msg.GetInTransitValue()
+
+	created, err := a.inventory.CreatedBatchValueAsOf(ctx, connect.NewRequest(frCreatedBatchRequest(teamID, day)))
+	if err != nil {
+		return financial_report_v1.InventoryValue{}, err
+	}
+
+	out.CreatedBatchValue = created.Msg.GetCreatedValue()
 
 	return out, nil
 }

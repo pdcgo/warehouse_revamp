@@ -445,6 +445,10 @@ flowchart LR
 
 🔄 *(2026-12-04)* **Amended by [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays)**: the paying account is one of the team's **active** accounts — the operational mark is dropped.
 
+🔄 *(2026-12-28)* **Amended by [the-selling-owner-creates-a-batch](./batch_decision.md#the-selling-owner-creates-a-batch)**: a batch the selling team's Owner creates is a restock that names no paying account and posts no money. ⛔ Not built.
+
+✅ **Built 2026-12-29 — backlog #560** ([the-selling-owner-creates-a-batch](./batch_decision.md#the-selling-owner-creates-a-batch)): a restock of kind `create_batch` names no paying account (00076's CHECK) and posts no money; every other restock still requires its active account.
+
 ## lost-is-set-only-before-the-box-arrives
 
 > Owner, in chat *(2026-10-09)*: *"q5b,c,e follow your recomendation"*. It answers [restock_clarify Q5b](./restock_clarify.md#question)

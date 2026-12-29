@@ -7568,7 +7568,12 @@
       "rackCode": "rack {{code}}",
       "theRack": "the rack",
       "metricFieldUnknown": "This figure is not known — reload the page.",
-      "metricValueHidden": "A warehouse sees the stock without its value, so it cannot be sorted by it."
+      "metricValueHidden": "A warehouse sees the stock without its value, so it cannot be sorted by it.",
+      "createBatchOwnerOnly": "Only the selling team's Owner (or Root, or the Administrator) creates, edits or cancels a created batch.",
+      "restockIsCreatedBatch": "This is a created batch — it has no parcel to set arrived, give up as lost or resolve.",
+      "createdBatchNotOpen": "A created batch is edited or cancelled only until the warehouse receives it — this one is {{status}}.",
+      "createdBatchNoCourier": "A created batch has no courier — its receipt takes no courier's charge.",
+      "createdBatchCorrectionClaims": "{{product}}'s received count on this created batch can't be corrected — it meets a lost unit in this warehouse. Use Adjust Stock instead."
     },
     "metric": {
       "filterEmpty": "The report was sent an empty filter — reload the page.",

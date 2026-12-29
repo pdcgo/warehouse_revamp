@@ -320,6 +320,12 @@ enum MovementKind {
   // Units FOUND — an approved found report, or a stock count's surplus: `found` rows (#143, transaction.md given 3).
   // Before #143 it read as ADJUST, and ADJUST as a FILTER still reaches it.
   MOVEMENT_KIND_FOUND = 12;
+  // A CREATED BATCH received (the-selling-owner-creates-a-batch, point 2 — its own kind, never a restock): the
+  // `create_batch` rows of its *Terima* — the units it minted and the units that went back into old batches by claiming
+  // an open loss. As a FILTER, RECEIVE reaches these rows too: both are goods received at the door and put on a rack (the
+  // put-aways), so a screen asking RECEIVE answers with them. Its received-count correction reads as ADJUST, as a
+  // restock's does.
+  MOVEMENT_KIND_CREATE_BATCH = 13;
 }
 
 // StockLevel — the derived on-hand of a product at a warehouse (the snapshot).
@@ -1427,6 +1433,10 @@ enum BatchOrigin {
   BATCH_ORIGIN_UNSPECIFIED = 0; // treated as RESTOCK by the UI
   BATCH_ORIGIN_RESTOCK = 1;
   BATCH_ORIGIN_RETURN = 2;
+  // Minted by a CREATED BATCH's Terima (the-selling-owner-creates-a-batch) — a `create_batch` transaction; its
+  // `delivery_id` is the restock's id (*Buat Batch #N*). A unit that went back into an old batch by claiming an open loss
+  // leaves that batch's origin as it was.
+  BATCH_ORIGIN_CREATE_BATCH = 3;
 }
 
 // Narrows a batch list by expiry (#209) — the warehouse list's "Expiring ≤ 30 days / No expiry" filter.
@@ -2576,6 +2586,10 @@ enum StockChangeType {
   STOCK_CHANGE_TYPE_RESTOCK_CORRECTION = 11;
   // A transfer's received count corrected.
   STOCK_CHANGE_TYPE_TRANSFER_CORRECTION = 12;
+  // Received from a CREATED BATCH (the-selling-owner-creates-a-batch) — its own kind, never a restock.
+  STOCK_CHANGE_TYPE_CREATE_BATCH = 13;
+  // A created batch's received count corrected.
+  STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION = 14;
 }
 
 // ProductDailyMoveKind is one change type's NET units on one day — signed: + in, - out.

@@ -2,14 +2,15 @@ package main
 
 import (
 	"context"
+	_ "time/tzdata" // the zone database GORM's driver loads the DSN's TimeZone from, also on a host without one
 
 	"github.com/redis/go-redis/v9"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_caches"
-	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbsession"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 )
@@ -21,9 +22,10 @@ func NewTracing(cfg *Config) (*san_tracing.Tracing, error) {
 }
 
 // NewDatabase opens the Postgres shipment_service shares with user_service. GORM reads and writes rows; goose
-// owns the schema (`san migrate`), and a deploy never migrates. Every session is on the Jakarta calendar (san_dbsession).
+// owns the schema (`san migrate`), and a deploy never migrates. The session's calendar is the DSN's
+// `TimeZone=Asia/Jakarta` (the-system-runs-on-jakarta-time), which the postgres driver sets on every connection.
 func NewDatabase(cfg *Config) (*gorm.DB, error) {
-	return san_dbsession.OpenGORM(cfg.DatabaseURL, &gorm.Config{
+	return gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
 		TranslateError: true,
 		Logger:         logger.Default.LogMode(logger.Warn),
 	})

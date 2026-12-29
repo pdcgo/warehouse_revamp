@@ -2,6 +2,7 @@ package inventory_v1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"connectrpc.com/connect"
@@ -30,6 +31,12 @@ import (
 // accepted units and value on that day too (a-received-count-correction-counts-on-its-own-day). The accept's day never
 // moves. After the commit, RestockReceivedCountCorrected tells supplier_service, which moves the supplier's restock
 // figures on the same day.
+//
+// A CREATED BATCH's correction (the-selling-owner-creates-a-batch — its own kind): its batch and rack rows say
+// `create_batch_correction`, a line with no batch mints at the typed price, and it writes no door row and publishes
+// nothing (neither Analytic's Restock nor the supplier's bought figures ever counted it). A line that meets a lost unit
+// — it claimed one at its Terima, or it is raised beside an open loss of its product here — is refused
+// (createdBatchCorrectionHold): Sesuaikan Stok is the way.
 func (s *Service) RestockReceivedCountCorrect(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockReceivedCountCorrectRequest],
@@ -113,6 +120,17 @@ func (s *Service) RestockReceivedCountCorrect(
 			return errRackMissing
 		}
 
+		// A CREATED BATCH's line that meets a lost unit — claimed at its Terima, or open beside a raise — is refused
+		// before any batch is read (createdBatchCorrectionHold); every other line runs as a restock line's, its rows
+		// typed `create_batch_correction` (never `restock_correction`, which Analytic's Restock reads).
+		createdBatch := isCreatedBatch(&rr)
+		if createdBatch {
+			holdErr := createdBatchCorrectionHold(tx, &rr, items, req.Msg.GetLines())
+			if holdErr != nil {
+				return holdErr
+			}
+		}
+
 		batchOf, batchErr := restockLineBatches(tx, &rr, products)
 		if batchErr != nil {
 			return batchErr
@@ -127,10 +145,24 @@ func (s *Service) RestockReceivedCountCorrect(
 
 		freight := rr.ShipmentCost + rr.WarehouseAdditionalCost
 
+		// A created batch's line lands at the unit price the Owner typed, exactly — as its Terima minted it.
+		landedOf := func(item *models.RestockItem) float64 {
+			if createdBatch {
+				return item.PriceUnit
+			}
+
+			return inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty)
+		}
+
+		changeType := models.ChangeRestockCorrection
+		if createdBatch {
+			changeType = models.ChangeCreateBatchCorrection
+		}
+
 		correction := inventory_mutations.CountCorrection{
 			WarehouseID: rr.WarehouseID,
 			TeamID:      rr.TeamID,
-			ChangeType:  models.ChangeRestockCorrection,
+			ChangeType:  changeType,
 			ActorID:     actor,
 			IsOverride:  override,
 			Reason:      reason,
@@ -146,7 +178,7 @@ func (s *Service) RestockReceivedCountCorrect(
 					BatchID:  batchOf[item.ID],
 					UnitsOut: item.ReceivedCount - line.GetReceivedCount(),
 					Mint: inventory_mutations.CountMint{
-						PriceUnit:         inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty),
+						PriceUnit:         landedOf(item),
 						SupplierID:        derefID(item.SupplierID),
 						SupplierChannelID: derefID(item.SupplierChannelID),
 					},
@@ -199,16 +231,18 @@ func (s *Service) RestockReceivedCountCorrect(
 
 			// THE DOOR, signed, on the correction's day: units out are missing +N, units back −N — and their amount, the
 			// units' share of the restock's total, as the accept priced its missing
-			// (the-restock-metric-is-the-owners-fourteen-fields).
-			door = append(door, inventory_ledgers.DoorRow{
-				WarehouseID:  rr.WarehouseID,
-				TeamID:       rr.TeamID,
-				ProductID:    item.ProductID,
-				SupplierID:   derefID(item.SupplierID),
-				Source:       inventory_ledgers.DoorRestock,
-				Missing:      piece.UnitsOut,
-				MissingValue: restockUnitsShare(&rr, *item, allQty, piece.UnitsOut),
-			})
+			// (the-restock-metric-is-the-owners-fourteen-fields). A created batch is not on Analytic's Restock: no door.
+			if !createdBatch {
+				door = append(door, inventory_ledgers.DoorRow{
+					WarehouseID:  rr.WarehouseID,
+					TeamID:       rr.TeamID,
+					ProductID:    item.ProductID,
+					SupplierID:   derefID(item.SupplierID),
+					Source:       inventory_ledgers.DoorRestock,
+					Missing:      piece.UnitsOut,
+					MissingValue: restockUnitsShare(&rr, *item, allQty, piece.UnitsOut),
+				})
+			}
 
 			item.ReceivedCount = line.GetReceivedCount()
 		}
@@ -235,8 +269,11 @@ func (s *Service) RestockReceivedCountCorrect(
 		return nil, restockCountErr(err)
 	}
 
-	// AFTER the commit, never inside: the supplier's fold must not be able to fail the correction.
-	s.publishCountCorrected(ctx, &rr, posted, written)
+	// AFTER the commit, never inside: the supplier's fold must not be able to fail the correction. A created batch was
+	// never bought from its supplier, so its correction moves nothing there: no event (the spec's events row).
+	if !isCreatedBatch(&rr) {
+		s.publishCountCorrected(ctx, &rr, posted, written)
+	}
 
 	wire, err := s.restockDetail(ctx, req.Msg.GetRequestId(), warehouseID)
 	if err != nil {
@@ -248,6 +285,10 @@ func (s *Service) RestockReceivedCountCorrect(
 
 // restockCountErr maps a restock correction's refusal: its own first, then the restock's.
 func restockCountErr(err error) error {
+	if errors.Is(err, errCreatedBatchCorrectionClaims) {
+		return createdBatchCorrectionClaims(err)
+	}
+
 	if mapped := countRefusal(err); mapped != nil {
 		return mapped
 	}

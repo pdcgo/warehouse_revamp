@@ -36,6 +36,13 @@ service InventoryAnalyticService {
   rpc WarehouseTransferInTransitAsOf(WarehouseTransferInTransitAsOfRequest) returns (WarehouseTransferInTransitAsOfResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // A selling team's CREATED BATCHES at the END of a Jakarta day — the goods its Owner brought into the business, at
+  // their value at Terima: the financial report's Modal beside the accounts' capital
+  // (the-selling-owner-creates-a-batch, point 3; a-neraca-that-does-not-balance-shows-its-selisih).
+  rpc CreatedBatchValueAsOf(CreatedBatchValueAsOfRequest) returns (CreatedBatchValueAsOfResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // LOST STOCK — the units lost in a warehouse's custody and their value at the batch's price. GROSS: a Found claim never
@@ -791,4 +798,46 @@ message WarehouseTransferInTransitAsOfResponse {
   int64 in_transit_count = 1;
   // Those units at the price they left with, rupiah — the exact double (the-backend-never-rounds-money).
   double in_transit_value = 2;
+}
+
+// THE TEAM'S CREATED BATCHES AT A DAY'S END — what its Owner brought into the business as goods
+// (the-selling-owner-creates-a-batch, point 3): every batch a created batch's Terima MINTED of the team's OWN goods,
+// received on or before the day, at its value at Terima — its units × the unit price the Owner typed — never today's
+// value: a Koreksi Harga does not move it, and a sale or a loss does not take it back. The units a Terima CLAIMED for an
+// open loss went back into their old batches and are not here (their value returns through Piutang antar tim). A
+// created batch not yet received, or cancelled, adds nothing. Read live from the ledger, never from a report: no lag.
+// A day still to come reads today.
+//
+// The team's OWN created batches: a warehouse owns none, so never the seller money of the batches it received
+// (a-warehouse-sees-no-seller-money). Not paginated: two numbers.
+message CreatedBatchValueAsOfRequest {
+  // WarehouseTransferInTransitAsOf's readers — MetricData's (every-member-reads-every-metric-of-their-team).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team whose goods these are, and the SCOPE — never another team's.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // THE DAY, YYYY-MM-DD, a Jakarta day (a-day-is-a-jakarta-date-string): the batches received by its END.
+  string day = 2 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
+}
+
+message CreatedBatchValueAsOfResponse {
+  // Units the created batches minted at their Terima, received by the day's end.
+  int64 created_count = 1;
+  // Those units at the unit price the Owner typed, rupiah — the exact double (the-backend-never-rounds-money).
+  double created_value = 2;
 }

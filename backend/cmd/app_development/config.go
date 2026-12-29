@@ -17,7 +17,8 @@ type Config struct {
 	// AllowedOrigins are the browser origins permitted to call the API.
 	AllowedOrigins []string `env:"ALLOWED_ORIGINS" yaml:"allowed_origins"`
 
-	// DatabaseURL is the Postgres DSN. Defaults to the docker-compose database (port 5433).
+	// DatabaseURL is the Postgres DSN. Defaults to the docker-compose database (port 5433). It must carry
+	// `TimeZone=Asia/Jakarta`: that is the session's calendar (the-system-runs-on-jakarta-time), and nothing adds it.
 	DatabaseURL string `env:"DATABASE_URL" yaml:"database_url"`
 
 	// RedisAddr enables the shared cache. EMPTY = in-process memory cache.
@@ -117,7 +118,7 @@ func loadConfig(providers ...san_config.ConfigProvider) (*Config, error) {
 	cfg := Config{
 		Addr:            "localhost:8080",
 		AllowedOrigins:  []string{"http://localhost:5174"},
-		DatabaseURL:     "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable",
+		DatabaseURL:     "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable TimeZone=Asia/Jakarta",
 		RedisAddr:       "",
 		JWTSecret:       "dev-secret-do-not-use-in-production",
 		TokenTTL:        24 * time.Hour,

@@ -46,12 +46,14 @@ func (s *Service) OwnerStockStat(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	// A created batch is not stock on its way (the-selling-owner-creates-a-batch — stock only at its Terima): its rows
+	// sit on the restock lists alone, as Analytic's Ongoing Stock leaves them out.
 	const ongoingSQL = `
 		SELECT COALESCE(SUM(ri.count), 0) AS qty,
 		       COALESCE(SUM(ri.total), 0) AS value
 		FROM restock_items ri
 		JOIN restocks r ON r.id = ri.restock_id
-		WHERE r.team_id = ? AND r.status IN ? AND (? = 0 OR r.warehouse_id = ?)`
+		WHERE r.team_id = ? AND r.status IN ? AND r.kind = 'restock' AND (? = 0 OR r.warehouse_id = ?)`
 
 	var ongoing struct {
 		Qty   int64

@@ -397,6 +397,11 @@ type InventoryServiceError struct {
 	//	*InventoryServiceError_MetricFieldUnknown
 	//	*InventoryServiceError_MetricValueHidden
 	//	*InventoryServiceError_MetricRefused
+	//	*InventoryServiceError_CreateBatchOwnerOnly
+	//	*InventoryServiceError_RestockIsCreatedBatch
+	//	*InventoryServiceError_CreatedBatchNotOpen
+	//	*InventoryServiceError_CreatedBatchNoCourier
+	//	*InventoryServiceError_CreatedBatchCorrectionClaims
 	Err           isInventoryServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1978,6 +1983,51 @@ func (x *InventoryServiceError) GetMetricRefused() *v1.MetricRefusal {
 	return nil
 }
 
+func (x *InventoryServiceError) GetCreateBatchOwnerOnly() *CreateBatchOwnerOnlyError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_CreateBatchOwnerOnly); ok {
+			return x.CreateBatchOwnerOnly
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetRestockIsCreatedBatch() *RestockIsCreatedBatchError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_RestockIsCreatedBatch); ok {
+			return x.RestockIsCreatedBatch
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetCreatedBatchNotOpen() *CreatedBatchNotOpenError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_CreatedBatchNotOpen); ok {
+			return x.CreatedBatchNotOpen
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetCreatedBatchNoCourier() *CreatedBatchNoCourierError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_CreatedBatchNoCourier); ok {
+			return x.CreatedBatchNoCourier
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetCreatedBatchCorrectionClaims() *CreatedBatchCorrectionClaimsError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_CreatedBatchCorrectionClaims); ok {
+			return x.CreatedBatchCorrectionClaims
+		}
+	}
+	return nil
+}
+
 type isInventoryServiceError_Err interface {
 	isInventoryServiceError_Err()
 }
@@ -2683,6 +2733,27 @@ type InventoryServiceError_MetricRefused struct {
 	MetricRefused *v1.MetricRefusal `protobuf:"bytes,171,opt,name=metric_refused,json=metricRefused,proto3,oneof"`
 }
 
+type InventoryServiceError_CreateBatchOwnerOnly struct {
+	// ── a created batch (the-selling-owner-creates-a-batch) ──
+	CreateBatchOwnerOnly *CreateBatchOwnerOnlyError `protobuf:"bytes,172,opt,name=create_batch_owner_only,json=createBatchOwnerOnly,proto3,oneof"`
+}
+
+type InventoryServiceError_RestockIsCreatedBatch struct {
+	RestockIsCreatedBatch *RestockIsCreatedBatchError `protobuf:"bytes,173,opt,name=restock_is_created_batch,json=restockIsCreatedBatch,proto3,oneof"`
+}
+
+type InventoryServiceError_CreatedBatchNotOpen struct {
+	CreatedBatchNotOpen *CreatedBatchNotOpenError `protobuf:"bytes,174,opt,name=created_batch_not_open,json=createdBatchNotOpen,proto3,oneof"`
+}
+
+type InventoryServiceError_CreatedBatchNoCourier struct {
+	CreatedBatchNoCourier *CreatedBatchNoCourierError `protobuf:"bytes,175,opt,name=created_batch_no_courier,json=createdBatchNoCourier,proto3,oneof"`
+}
+
+type InventoryServiceError_CreatedBatchCorrectionClaims struct {
+	CreatedBatchCorrectionClaims *CreatedBatchCorrectionClaimsError `protobuf:"bytes,176,opt,name=created_batch_correction_claims,json=createdBatchCorrectionClaims,proto3,oneof"`
+}
+
 func (*InventoryServiceError_StockOnOpname) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_RackOnOpname) isInventoryServiceError_Err() {}
@@ -3024,6 +3095,16 @@ func (*InventoryServiceError_MetricFieldUnknown) isInventoryServiceError_Err() {
 func (*InventoryServiceError_MetricValueHidden) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_MetricRefused) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_CreateBatchOwnerOnly) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_RestockIsCreatedBatch) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_CreatedBatchNotOpen) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_CreatedBatchNoCourier) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_CreatedBatchCorrectionClaims) isInventoryServiceError_Err() {}
 
 // FailedPrecondition — a write that would move units of a product on a rack a stock count holds
 // (inventory_ledgers.CountedError).
@@ -10774,11 +10855,232 @@ func (x *MetricValueHiddenError) GetField() string {
 	return ""
 }
 
+// PermissionDenied — a created batch is created, edited and cancelled by the selling team's Owner and up (Root, the
+// Administrator), never its Admin or CS nor the warehouse (the-selling-owner-creates-a-batch, 🔄 *selling owner and
+// up*). The proto policy lets the selling team's Admin and CS raise a RESTOCK; the handler narrows the created batch.
+type CreateBatchOwnerOnlyError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateBatchOwnerOnlyError) Reset() {
+	*x = CreateBatchOwnerOnlyError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateBatchOwnerOnlyError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateBatchOwnerOnlyError) ProtoMessage() {}
+
+func (x *CreateBatchOwnerOnlyError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateBatchOwnerOnlyError.ProtoReflect.Descriptor instead.
+func (*CreateBatchOwnerOnlyError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{174}
+}
+
+// FailedPrecondition — a created batch has no parcel: it is not signed for at the door (*Tandai Tiba*), given up as lost,
+// or resolved by a refund, a return or a reshipping (the-selling-owner-creates-a-batch, point 1 and the spec's
+// resolutions row). *Tandai Selesai* is not refused.
+type RestockIsCreatedBatchError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockIsCreatedBatchError) Reset() {
+	*x = RestockIsCreatedBatchError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockIsCreatedBatchError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockIsCreatedBatchError) ProtoMessage() {}
+
+func (x *RestockIsCreatedBatchError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockIsCreatedBatchError.ProtoReflect.Descriptor instead.
+func (*RestockIsCreatedBatchError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{175}
+}
+
+// FailedPrecondition — a created batch is edited or cancelled only until the warehouse receives it (*Terima*); this one
+// is already received, or cancelled.
+type CreatedBatchNotOpenError struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The created batch's status.
+	RestockStatus RestockRequestStatus `protobuf:"varint,1,opt,name=restock_status,json=restockStatus,proto3,enum=warehouse.inventory.v1.RestockRequestStatus" json:"restock_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatedBatchNotOpenError) Reset() {
+	*x = CreatedBatchNotOpenError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatedBatchNotOpenError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatedBatchNotOpenError) ProtoMessage() {}
+
+func (x *CreatedBatchNotOpenError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatedBatchNotOpenError.ProtoReflect.Descriptor instead.
+func (*CreatedBatchNotOpenError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{176}
+}
+
+func (x *CreatedBatchNotOpenError) GetRestockStatus() RestockRequestStatus {
+	if x != nil {
+		return x.RestockStatus
+	}
+	return RestockRequestStatus_RESTOCK_REQUEST_STATUS_UNSPECIFIED
+}
+
+// InvalidArgument — a created batch has no courier, so its *Terima* takes no courier's charge: a charge above 0 is
+// refused before anything is written (the-selling-owner-creates-a-batch, point 1 — no courier and no courier's charge).
+// The charge's note and slip are not refused: with no charge, the slip is dropped as on a restock.
+type CreatedBatchNoCourierError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatedBatchNoCourierError) Reset() {
+	*x = CreatedBatchNoCourierError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatedBatchNoCourierError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatedBatchNoCourierError) ProtoMessage() {}
+
+func (x *CreatedBatchNoCourierError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatedBatchNoCourierError.ProtoReflect.Descriptor instead.
+func (*CreatedBatchNoCourierError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{177}
+}
+
+// FailedPrecondition — KOREKSI JUMLAH TERIMA of a created batch's line that claimed a lost unit at its *Terima* (its good
+// units went back into the losses' old batches, so the line has no batch of its own to correct), or a raise of a line
+// while the owning team has an open `lost` row of that product in this warehouse (the extra units would have to claim it
+// first). The way instead is *Sesuaikan Stok* — a found or a loss on the rack (the-selling-owner-creates-a-batch,
+// point 7). Refused before anything is written.
+type CreatedBatchCorrectionClaimsError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProductId     uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	ProductName   string                 `protobuf:"bytes,2,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatedBatchCorrectionClaimsError) Reset() {
+	*x = CreatedBatchCorrectionClaimsError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatedBatchCorrectionClaimsError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatedBatchCorrectionClaimsError) ProtoMessage() {}
+
+func (x *CreatedBatchCorrectionClaimsError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatedBatchCorrectionClaimsError.ProtoReflect.Descriptor instead.
+func (*CreatedBatchCorrectionClaimsError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{178}
+}
+
+func (x *CreatedBatchCorrectionClaimsError) GetProductId() uint64 {
+	if x != nil {
+		return x.ProductId
+	}
+	return 0
+}
+
+func (x *CreatedBatchCorrectionClaimsError) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
 var File_warehouse_inventory_v1_inventory_error_proto protoreflect.FileDescriptor
 
 const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"\xae\x89\x01\n" +
+	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"\xeb\x8d\x01\n" +
 	"\x15InventoryServiceError\x12T\n" +
 	"\x0fstock_on_opname\x18\x01 \x01(\v2*.warehouse.inventory.v1.StockOnOpnameErrorH\x00R\rstockOnOpname\x12Q\n" +
 	"\x0erack_on_opname\x18\x02 \x01(\v2).warehouse.inventory.v1.RackOnOpnameErrorH\x00R\frackOnOpname\x12T\n" +
@@ -10954,7 +11256,12 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x1csupplier_goods_group_unknown\x18\xa8\x01 \x01(\v26.warehouse.inventory.v1.SupplierGoodsGroupUnknownErrorH\x00R\x19supplierGoodsGroupUnknown\x12d\n" +
 	"\x14metric_field_unknown\x18\xa9\x01 \x01(\v2/.warehouse.inventory.v1.MetricFieldUnknownErrorH\x00R\x12metricFieldUnknown\x12a\n" +
 	"\x13metric_value_hidden\x18\xaa\x01 \x01(\v2..warehouse.inventory.v1.MetricValueHiddenErrorH\x00R\x11metricValueHidden\x12S\n" +
-	"\x0emetric_refused\x18\xab\x01 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefusedB\x05\n" +
+	"\x0emetric_refused\x18\xab\x01 \x01(\v2).warehouse.analytic_base.v1.MetricRefusalH\x00R\rmetricRefused\x12k\n" +
+	"\x17create_batch_owner_only\x18\xac\x01 \x01(\v21.warehouse.inventory.v1.CreateBatchOwnerOnlyErrorH\x00R\x14createBatchOwnerOnly\x12n\n" +
+	"\x18restock_is_created_batch\x18\xad\x01 \x01(\v22.warehouse.inventory.v1.RestockIsCreatedBatchErrorH\x00R\x15restockIsCreatedBatch\x12h\n" +
+	"\x16created_batch_not_open\x18\xae\x01 \x01(\v20.warehouse.inventory.v1.CreatedBatchNotOpenErrorH\x00R\x13createdBatchNotOpen\x12n\n" +
+	"\x18created_batch_no_courier\x18\xaf\x01 \x01(\v22.warehouse.inventory.v1.CreatedBatchNoCourierErrorH\x00R\x15createdBatchNoCourier\x12\x83\x01\n" +
+	"\x1fcreated_batch_correction_claims\x18\xb0\x01 \x01(\v29.warehouse.inventory.v1.CreatedBatchCorrectionClaimsErrorH\x00R\x1ccreatedBatchCorrectionClaimsB\x05\n" +
 	"\x03err\"\xa1\x02\n" +
 	"\x12StockOnOpnameError\x12\x1d\n" +
 	"\n" +
@@ -11322,7 +11629,16 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x05field\x18\x01 \x01(\tR\x05field\"K\n" +
 	"\x16MetricValueHiddenError\x12\x1b\n" +
 	"\tmetric_id\x18\x01 \x01(\tR\bmetricId\x12\x14\n" +
-	"\x05field\x18\x02 \x01(\tR\x05field*\xeb\x03\n" +
+	"\x05field\x18\x02 \x01(\tR\x05field\"\x1b\n" +
+	"\x19CreateBatchOwnerOnlyError\"\x1c\n" +
+	"\x1aRestockIsCreatedBatchError\"o\n" +
+	"\x18CreatedBatchNotOpenError\x12S\n" +
+	"\x0erestock_status\x18\x01 \x01(\x0e2,.warehouse.inventory.v1.RestockRequestStatusR\rrestockStatus\"\x1c\n" +
+	"\x1aCreatedBatchNoCourierError\"e\n" +
+	"!CreatedBatchCorrectionClaimsError\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x01 \x01(\x04R\tproductId\x12!\n" +
+	"\fproduct_name\x18\x02 \x01(\tR\vproductName*\xeb\x03\n" +
 	"\x19ReturnCountMismatchReason\x12,\n" +
 	"(RETURN_COUNT_MISMATCH_REASON_UNSPECIFIED\x10\x00\x12.\n" +
 	"*RETURN_COUNT_MISMATCH_REASON_NOTHING_DRAWN\x10\x01\x12*\n" +
@@ -11357,7 +11673,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_inventory_v1_inventory_error_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 174)
+var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 179)
 var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(ReturnCountMismatchReason)(0),             // 0: warehouse.inventory.v1.ReturnCountMismatchReason
 	(AccountNotActiveReason)(0),                // 1: warehouse.inventory.v1.AccountNotActiveReason
@@ -11536,17 +11852,22 @@ var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(*ReshipShortLine)(nil),                    // 174: warehouse.inventory.v1.ReshipShortLine
 	(*MetricFieldUnknownError)(nil),            // 175: warehouse.inventory.v1.MetricFieldUnknownError
 	(*MetricValueHiddenError)(nil),             // 176: warehouse.inventory.v1.MetricValueHiddenError
-	(*v1.MetricRefusal)(nil),                   // 177: warehouse.analytic_base.v1.MetricRefusal
-	(*timestamppb.Timestamp)(nil),              // 178: google.protobuf.Timestamp
-	(OrderTransactionRefusalReason)(0),         // 179: warehouse.inventory.v1.OrderTransactionRefusalReason
-	(*OrderTransactionRefusedLine)(nil),        // 180: warehouse.inventory.v1.OrderTransactionRefusedLine
-	(OpnameDraftType)(0),                       // 181: warehouse.inventory.v1.OpnameDraftType
-	(*RestockReferenceHeld)(nil),               // 182: warehouse.inventory.v1.RestockReferenceHeld
-	(RestockRequestStatus)(0),                  // 183: warehouse.inventory.v1.RestockRequestStatus
-	(WarehouseTransferStatus)(0),               // 184: warehouse.inventory.v1.WarehouseTransferStatus
-	(CustomShipmentStatus)(0),                  // 185: warehouse.inventory.v1.CustomShipmentStatus
-	(CustomShipmentKind)(0),                    // 186: warehouse.inventory.v1.CustomShipmentKind
-	(SupplierGoodsGroup)(0),                    // 187: warehouse.inventory.v1.SupplierGoodsGroup
+	(*CreateBatchOwnerOnlyError)(nil),          // 177: warehouse.inventory.v1.CreateBatchOwnerOnlyError
+	(*RestockIsCreatedBatchError)(nil),         // 178: warehouse.inventory.v1.RestockIsCreatedBatchError
+	(*CreatedBatchNotOpenError)(nil),           // 179: warehouse.inventory.v1.CreatedBatchNotOpenError
+	(*CreatedBatchNoCourierError)(nil),         // 180: warehouse.inventory.v1.CreatedBatchNoCourierError
+	(*CreatedBatchCorrectionClaimsError)(nil),  // 181: warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
+	(*v1.MetricRefusal)(nil),                   // 182: warehouse.analytic_base.v1.MetricRefusal
+	(*timestamppb.Timestamp)(nil),              // 183: google.protobuf.Timestamp
+	(OrderTransactionRefusalReason)(0),         // 184: warehouse.inventory.v1.OrderTransactionRefusalReason
+	(*OrderTransactionRefusedLine)(nil),        // 185: warehouse.inventory.v1.OrderTransactionRefusedLine
+	(OpnameDraftType)(0),                       // 186: warehouse.inventory.v1.OpnameDraftType
+	(*RestockReferenceHeld)(nil),               // 187: warehouse.inventory.v1.RestockReferenceHeld
+	(RestockRequestStatus)(0),                  // 188: warehouse.inventory.v1.RestockRequestStatus
+	(WarehouseTransferStatus)(0),               // 189: warehouse.inventory.v1.WarehouseTransferStatus
+	(CustomShipmentStatus)(0),                  // 190: warehouse.inventory.v1.CustomShipmentStatus
+	(CustomShipmentKind)(0),                    // 191: warehouse.inventory.v1.CustomShipmentKind
+	(SupplierGoodsGroup)(0),                    // 192: warehouse.inventory.v1.SupplierGoodsGroup
 }
 var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	4,   // 0: warehouse.inventory.v1.InventoryServiceError.stock_on_opname:type_name -> warehouse.inventory.v1.StockOnOpnameError
@@ -11719,38 +12040,44 @@ var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	171, // 167: warehouse.inventory.v1.InventoryServiceError.supplier_goods_group_unknown:type_name -> warehouse.inventory.v1.SupplierGoodsGroupUnknownError
 	175, // 168: warehouse.inventory.v1.InventoryServiceError.metric_field_unknown:type_name -> warehouse.inventory.v1.MetricFieldUnknownError
 	176, // 169: warehouse.inventory.v1.InventoryServiceError.metric_value_hidden:type_name -> warehouse.inventory.v1.MetricValueHiddenError
-	177, // 170: warehouse.inventory.v1.InventoryServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
-	178, // 171: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	178, // 172: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	172, // 173: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
-	178, // 174: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
-	179, // 175: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
-	180, // 176: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
-	0,   // 177: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
-	181, // 178: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
-	182, // 179: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
-	1,   // 180: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
-	183, // 181: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	184, // 182: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	173, // 183: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	184, // 184: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	184, // 185: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	2,   // 186: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
-	173, // 187: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	174, // 188: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
-	183, // 189: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	185, // 190: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	185, // 191: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	186, // 192: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
-	185, // 193: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	183, // 194: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	187, // 195: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
-	178, // 196: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
-	197, // [197:197] is the sub-list for method output_type
-	197, // [197:197] is the sub-list for method input_type
-	197, // [197:197] is the sub-list for extension type_name
-	197, // [197:197] is the sub-list for extension extendee
-	0,   // [0:197] is the sub-list for field type_name
+	182, // 170: warehouse.inventory.v1.InventoryServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	177, // 171: warehouse.inventory.v1.InventoryServiceError.create_batch_owner_only:type_name -> warehouse.inventory.v1.CreateBatchOwnerOnlyError
+	178, // 172: warehouse.inventory.v1.InventoryServiceError.restock_is_created_batch:type_name -> warehouse.inventory.v1.RestockIsCreatedBatchError
+	179, // 173: warehouse.inventory.v1.InventoryServiceError.created_batch_not_open:type_name -> warehouse.inventory.v1.CreatedBatchNotOpenError
+	180, // 174: warehouse.inventory.v1.InventoryServiceError.created_batch_no_courier:type_name -> warehouse.inventory.v1.CreatedBatchNoCourierError
+	181, // 175: warehouse.inventory.v1.InventoryServiceError.created_batch_correction_claims:type_name -> warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
+	183, // 176: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	183, // 177: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	172, // 178: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
+	183, // 179: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
+	184, // 180: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
+	185, // 181: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
+	0,   // 182: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
+	186, // 183: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
+	187, // 184: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
+	1,   // 185: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
+	188, // 186: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	189, // 187: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	173, // 188: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	189, // 189: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	189, // 190: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	2,   // 191: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
+	173, // 192: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	174, // 193: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
+	188, // 194: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	190, // 195: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	190, // 196: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	191, // 197: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	190, // 198: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	188, // 199: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	192, // 200: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
+	183, // 201: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
+	188, // 202: warehouse.inventory.v1.CreatedBatchNotOpenError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	203, // [203:203] is the sub-list for method output_type
+	203, // [203:203] is the sub-list for method input_type
+	203, // [203:203] is the sub-list for extension type_name
+	203, // [203:203] is the sub-list for extension extendee
+	0,   // [0:203] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_error_proto_init() }
@@ -11936,6 +12263,11 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 		(*InventoryServiceError_MetricFieldUnknown)(nil),
 		(*InventoryServiceError_MetricValueHidden)(nil),
 		(*InventoryServiceError_MetricRefused)(nil),
+		(*InventoryServiceError_CreateBatchOwnerOnly)(nil),
+		(*InventoryServiceError_RestockIsCreatedBatch)(nil),
+		(*InventoryServiceError_CreatedBatchNotOpen)(nil),
+		(*InventoryServiceError_CreatedBatchNoCourier)(nil),
+		(*InventoryServiceError_CreatedBatchCorrectionClaims)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -11943,7 +12275,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_inventory_error_proto_rawDesc), len(file_warehouse_inventory_v1_inventory_error_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   174,
+			NumMessages:   179,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

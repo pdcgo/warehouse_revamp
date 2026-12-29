@@ -29,13 +29,13 @@ const TARGETS = {
   dev: {
     api: "http://localhost:8080",
     ui: "http://localhost:5174",
-    dsn: "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable",
+    dsn: "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable TimeZone=Asia/Jakarta",
     uiPort: 5174,
   },
   test: {
     api: "http://localhost:8081",
     ui: "http://localhost:5175",
-    dsn: "host=localhost port=5433 user=user password=password dbname=warehouse_test sslmode=disable",
+    dsn: "host=localhost port=5433 user=user password=password dbname=warehouse_test sslmode=disable TimeZone=Asia/Jakarta",
     uiPort: 5175,
   },
 };

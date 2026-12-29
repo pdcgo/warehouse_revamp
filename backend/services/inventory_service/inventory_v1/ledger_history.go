@@ -52,6 +52,10 @@ func kindOf(changeType string, change int64) inventoryv1.MovementKind {
 		return inventoryv1.MovementKind_MOVEMENT_KIND_MOVE
 	case "revaluation":
 		return inventoryv1.MovementKind_MOVEMENT_KIND_REVALUATION
+	case "create_batch":
+		// A created batch received — its own kind, never a restock (the-selling-owner-creates-a-batch, point 2); its
+		// claims back into old batches and its mint alike. Its received-count correction falls to ADJUST below.
+		return inventoryv1.MovementKind_MOVEMENT_KIND_CREATE_BATCH
 	default:
 		return inventoryv1.MovementKind_MOVEMENT_KIND_ADJUST
 	}
@@ -59,10 +63,17 @@ func kindOf(changeType string, change int64) inventoryv1.MovementKind {
 
 // correctionTypes are the change types ADJUST reaches AS A FILTER — the provisional adjustments, units found broken,
 // lost or found, and a received-count correction's (KOREKSI JUMLAH TERIMA — a-wrong-stock-in-is-a-received-count-
-// correction: "in the ledger it stays an adjustment"). Since #143 a broken and a found row READ as BROKEN and FOUND
-// (kindOf), but the ADJUST filter keeps its reach, so every reader asking for it — the warehouse product page's last
-// stock-take among them — answers as before. A price correction is not one: it reads as REVALUATION.
-var correctionTypes = []string{"adjustment", "broken", "lost", "found", "restock_correction", "transfer_correction"}
+// correction: "in the ledger it stays an adjustment"), a created batch's among them. Since #143 a broken and a found row
+// READ as BROKEN and FOUND (kindOf), but the ADJUST filter keeps its reach, so every reader asking for it — the warehouse
+// product page's last stock-take among them — answers as before. A price correction is not one: it reads as REVALUATION.
+var correctionTypes = []string{
+	"adjustment", "broken", "lost", "found", "restock_correction", "transfer_correction", "create_batch_correction",
+}
+
+// receiveTypes are the change types RECEIVE reaches AS A FILTER: a restock's accept and a created batch's Terima — both
+// goods received at the door and put on a rack, so the put-aways (a rack's and a product's Penempatan, RECEIVE + MOVE)
+// keep every arrival. Each READS as its own kind (kindOf); CREATE_BATCH as a filter finds a created batch's alone.
+var receiveTypes = []string{"restock", "create_batch"}
 
 // kindsWhere is the SQL condition for log rows of any of `kinds`, over a log aliased `alias` whose signed change column
 // is `change`. Empty (and no args) when no kind is asked for. The kinds are a closed switch, so nothing a caller sends
@@ -77,8 +88,11 @@ func kindsWhere(alias, change string, kinds ...inventoryv1.MovementKind) (string
 	for _, kind := range kinds {
 		switch kind {
 		case inventoryv1.MovementKind_MOVEMENT_KIND_RECEIVE:
+			parts = append(parts, alias+".change_type IN ?")
+			args = append(args, receiveTypes)
+		case inventoryv1.MovementKind_MOVEMENT_KIND_CREATE_BATCH:
 			parts = append(parts, alias+".change_type = ?")
-			args = append(args, "restock")
+			args = append(args, "create_batch")
 		case inventoryv1.MovementKind_MOVEMENT_KIND_PICK:
 			parts = append(parts, fmt.Sprintf("(%s.change_type = ? AND %s.%s < 0)", alias, alias, change))
 			args = append(args, "order")

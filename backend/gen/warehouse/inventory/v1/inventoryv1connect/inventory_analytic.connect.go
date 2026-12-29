@@ -42,6 +42,9 @@ const (
 	// InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure is the fully-qualified name of
 	// the InventoryAnalyticService's WarehouseTransferInTransitAsOf RPC.
 	InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure = "/warehouse.inventory.v1.InventoryAnalyticService/WarehouseTransferInTransitAsOf"
+	// InventoryAnalyticServiceCreatedBatchValueAsOfProcedure is the fully-qualified name of the
+	// InventoryAnalyticService's CreatedBatchValueAsOf RPC.
+	InventoryAnalyticServiceCreatedBatchValueAsOfProcedure = "/warehouse.inventory.v1.InventoryAnalyticService/CreatedBatchValueAsOf"
 )
 
 // InventoryAnalyticServiceClient is a client for the
@@ -57,6 +60,10 @@ type InventoryAnalyticServiceClient interface {
 	// beside the ready stock (#450), read here since in transit left the Transfer metric
 	// (warehouse-transfer-is-the-owners-sixteen-fields).
 	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error)
+	// A selling team's CREATED BATCHES at the END of a Jakarta day — the goods its Owner brought into the business, at
+	// their value at Terima: the financial report's Modal beside the accounts' capital
+	// (the-selling-owner-creates-a-batch, point 3; a-neraca-that-does-not-balance-shows-its-selisih).
+	CreatedBatchValueAsOf(context.Context, *connect.Request[v1.CreatedBatchValueAsOfRequest]) (*connect.Response[v1.CreatedBatchValueAsOfResponse], error)
 }
 
 // NewInventoryAnalyticServiceClient constructs a client for the
@@ -92,6 +99,13 @@ func NewInventoryAnalyticServiceClient(httpClient connect.HTTPClient, baseURL st
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		createdBatchValueAsOf: connect.NewClient[v1.CreatedBatchValueAsOfRequest, v1.CreatedBatchValueAsOfResponse](
+			httpClient,
+			baseURL+InventoryAnalyticServiceCreatedBatchValueAsOfProcedure,
+			connect.WithSchema(inventoryAnalyticServiceMethods.ByName("CreatedBatchValueAsOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -100,6 +114,7 @@ type inventoryAnalyticServiceClient struct {
 	metricSearch                   *connect.Client[v1.MetricSearchRequest, v1.MetricSearchResponse]
 	metricData                     *connect.Client[v1.MetricDataRequest, v1.MetricDataResponse]
 	warehouseTransferInTransitAsOf *connect.Client[v1.WarehouseTransferInTransitAsOfRequest, v1.WarehouseTransferInTransitAsOfResponse]
+	createdBatchValueAsOf          *connect.Client[v1.CreatedBatchValueAsOfRequest, v1.CreatedBatchValueAsOfResponse]
 }
 
 // MetricSearch calls warehouse.inventory.v1.InventoryAnalyticService.MetricSearch.
@@ -118,6 +133,12 @@ func (c *inventoryAnalyticServiceClient) WarehouseTransferInTransitAsOf(ctx cont
 	return c.warehouseTransferInTransitAsOf.CallUnary(ctx, req)
 }
 
+// CreatedBatchValueAsOf calls
+// warehouse.inventory.v1.InventoryAnalyticService.CreatedBatchValueAsOf.
+func (c *inventoryAnalyticServiceClient) CreatedBatchValueAsOf(ctx context.Context, req *connect.Request[v1.CreatedBatchValueAsOfRequest]) (*connect.Response[v1.CreatedBatchValueAsOfResponse], error) {
+	return c.createdBatchValueAsOf.CallUnary(ctx, req)
+}
+
 // InventoryAnalyticServiceHandler is an implementation of the
 // warehouse.inventory.v1.InventoryAnalyticService service.
 type InventoryAnalyticServiceHandler interface {
@@ -131,6 +152,10 @@ type InventoryAnalyticServiceHandler interface {
 	// beside the ready stock (#450), read here since in transit left the Transfer metric
 	// (warehouse-transfer-is-the-owners-sixteen-fields).
 	WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error)
+	// A selling team's CREATED BATCHES at the END of a Jakarta day — the goods its Owner brought into the business, at
+	// their value at Terima: the financial report's Modal beside the accounts' capital
+	// (the-selling-owner-creates-a-batch, point 3; a-neraca-that-does-not-balance-shows-its-selisih).
+	CreatedBatchValueAsOf(context.Context, *connect.Request[v1.CreatedBatchValueAsOfRequest]) (*connect.Response[v1.CreatedBatchValueAsOfResponse], error)
 }
 
 // NewInventoryAnalyticServiceHandler builds an HTTP handler from the service implementation. It
@@ -161,6 +186,13 @@ func NewInventoryAnalyticServiceHandler(svc InventoryAnalyticServiceHandler, opt
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryAnalyticServiceCreatedBatchValueAsOfHandler := connect.NewUnaryHandler(
+		InventoryAnalyticServiceCreatedBatchValueAsOfProcedure,
+		svc.CreatedBatchValueAsOf,
+		connect.WithSchema(inventoryAnalyticServiceMethods.ByName("CreatedBatchValueAsOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.inventory.v1.InventoryAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InventoryAnalyticServiceMetricSearchProcedure:
@@ -169,6 +201,8 @@ func NewInventoryAnalyticServiceHandler(svc InventoryAnalyticServiceHandler, opt
 			inventoryAnalyticServiceMetricDataHandler.ServeHTTP(w, r)
 		case InventoryAnalyticServiceWarehouseTransferInTransitAsOfProcedure:
 			inventoryAnalyticServiceWarehouseTransferInTransitAsOfHandler.ServeHTTP(w, r)
+		case InventoryAnalyticServiceCreatedBatchValueAsOfProcedure:
+			inventoryAnalyticServiceCreatedBatchValueAsOfHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -188,4 +222,8 @@ func (UnimplementedInventoryAnalyticServiceHandler) MetricData(context.Context, 
 
 func (UnimplementedInventoryAnalyticServiceHandler) WarehouseTransferInTransitAsOf(context.Context, *connect.Request[v1.WarehouseTransferInTransitAsOfRequest]) (*connect.Response[v1.WarehouseTransferInTransitAsOfResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryAnalyticService.WarehouseTransferInTransitAsOf is not implemented"))
+}
+
+func (UnimplementedInventoryAnalyticServiceHandler) CreatedBatchValueAsOf(context.Context, *connect.Request[v1.CreatedBatchValueAsOfRequest]) (*connect.Response[v1.CreatedBatchValueAsOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.InventoryAnalyticService.CreatedBatchValueAsOf is not implemented"))
 }

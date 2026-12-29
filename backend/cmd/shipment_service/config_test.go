@@ -154,3 +154,11 @@ func TestTheDeploysTraceSettingsComeFromTheEnvironment(t *testing.T) {
 		t.Fatalf("with nothing set, tracing must stay off: %+v", cfg.Tracing)
 	}
 }
+
+// THE DEV DEFAULT IS ON JAKARTA TIME (the-system-runs-on-jakarta-time): the session's calendar is the DSN's
+// `TimeZone=Asia/Jakarta`, and nothing adds it to a DSN that lacks it.
+func TestTheDevDatabaseURLIsOnJakartaTime(t *testing.T) {
+	if !strings.Contains(devDatabaseURL, " TimeZone=Asia/Jakarta") {
+		t.Fatalf("devDatabaseURL carries no TimeZone=Asia/Jakarta: %q", devDatabaseURL)
+	}
+}

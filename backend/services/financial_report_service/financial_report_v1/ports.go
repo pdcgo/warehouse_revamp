@@ -112,15 +112,20 @@ type OrderGoods struct {
 
 // InventoryReader is inventory_service.
 type InventoryReader interface {
-	// InventoryValueAsOf is InventoryAnalyticService.MetricData's Ready stock and WarehouseTransferInTransitAsOf at the
-	// day: the team's OWN goods (the TEAM key = the owner), wherever they sit.
+	// InventoryValueAsOf is InventoryAnalyticService.MetricData's Ready stock, WarehouseTransferInTransitAsOf and
+	// CreatedBatchValueAsOf at the day: the team's OWN goods (the TEAM key = the owner), wherever they sit — and what of
+	// them the Owner brought in as created batches.
 	InventoryValueAsOf(ctx context.Context, teamID uint64, day string) (InventoryValue, error)
 }
 
-// InventoryValue is two positions at the END of the day, rupiah, POSITIVE.
+// InventoryValue is three positions at the END of the day, rupiah, POSITIVE.
 type InventoryValue struct {
 	OnHandValue    float64 // InventoryReadyMetric.on_hand_value
 	InTransitValue float64 // InventoryAnalyticService.WarehouseTransferInTransitAsOf in_transit_value
+	// InventoryAnalyticService.CreatedBatchValueAsOf created_value — every created batch received by the day, at its
+	// value at Terima (the minted units only: a claimed unit went back to its old batch). Modal's, never Persediaan's:
+	// those goods are already in OnHandValue while they last (the-selling-owner-creates-a-batch, point 3).
+	CreatedBatchValue float64
 }
 
 // FinancialAccountReader is financial_account_service.

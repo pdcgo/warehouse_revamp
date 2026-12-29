@@ -169,17 +169,21 @@ func productSupplierGoodsSQL(scope string) string {
 			WHERE t.tx_type = '` + string(models.TxRestock) + `'
 			UNION ALL
 			-- a line that arrived with no good unit, its batch minted by a later received-count correction: still the
-			-- delivery of that restock, dated at the accept; its units come in with the corrections below
+			-- delivery of that restock, dated at the accept; its units come in with the corrections below. A created
+			-- batch's is never a delivery (never bought — the-selling-owner-creates-a-batch).
 			SELECT o.id, o.supplier_id, o.supplier_channel_id, r.transaction_id, COALESCE(r.accepted_at, o.created_at), 0,
 			       o.price_unit
 			FROM own o
 			JOIN restock_count_corrections c ON c.batch_id = o.id AND c.transaction_id = o.transaction_id
 			JOIN restocks r ON r.id = c.restock_id
+			WHERE r.kind = 'restock'
 		),
 		fixes AS (
 			SELECT o.supplier_id, o.supplier_channel_id, SUM(-c.units_out) AS units
 			FROM own o
 			JOIN restock_count_corrections c ON c.batch_id = o.id
+			JOIN restocks r ON r.id = c.restock_id
+			WHERE r.kind = 'restock'
 			GROUP BY o.supplier_id, o.supplier_channel_id
 		),
 		groups AS (

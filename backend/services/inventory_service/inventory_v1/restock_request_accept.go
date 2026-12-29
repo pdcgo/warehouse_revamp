@@ -25,6 +25,13 @@ import (
 //
 // More in the box than the line says is refused: the selling team adds the extra by an edit first
 // (accept-refuses-more-than-the-line-says, extra-units-are-added-by-the-selling-teams-edit).
+//
+// A CREATED BATCH (kind create_batch — the-selling-owner-creates-a-batch) is received the same way, except: it has no
+// courier, so a courier's charge is refused (created_batch_no_courier); each line lands at its stored price_unit, with no
+// freight; its good units first claim the owning team's open losses of the product here and only the rest mint
+// (inventory_mutations.PostCreatedBatch — ONE `create_batch` transaction), the warehouse's debt for the claimed units given
+// back in this transaction (postCountDebts, as a found's); it writes nothing on Analytic's Restock and announces no
+// RestockAccepted — supplier_service would count it as bought, and it has no courier's charge for balance to post.
 func (s *Service) RestockRequestAccept(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockRequestAcceptRequest],
@@ -65,6 +72,13 @@ func (s *Service) RestockRequestAccept(
 
 		if rr.Status != restockStatusOngoing && rr.Status != restockStatusArrived {
 			return errRestockNotAcceptable
+		}
+
+		// A CREATED BATCH has no courier (point 1): a charge at its Terima is refused here, before anything is written —
+		// 00076's CHECK would answer it as an Internal error.
+		createdBatch := isCreatedBatch(&rr)
+		if createdBatch && courierCharge > 0 {
+			return errCreatedBatchNoCourier
 		}
 
 		if len(rr.Items) == 0 {
@@ -193,6 +207,16 @@ func (s *Service) RestockRequestAccept(
 			allQty += rr.Items[i].Count
 		}
 
+		// A created batch's line lands at the unit price the Owner typed, exactly — it has no freight, and its total ÷ its
+		// count need not give the typed price back in floating point.
+		landedOf := func(item inventory_service_models.RestockItem) float64 {
+			if createdBatch {
+				return item.PriceUnit
+			}
+
+			return inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty)
+		}
+
 		itemIDs := make([]int64, 0, len(rr.Items))
 		received := make([]int64, 0, len(rr.Items))
 		problems := make([]inventory_service_models.RestockProblemItem, 0, len(rr.Items))
@@ -212,7 +236,7 @@ func (s *Service) RestockRequestAccept(
 			// (all-qty-is-every-unit-ordered). Keyed by restock and product, one row per kind. The broken row also keeps
 			// the units' photo (a-broken-product-carries-a-photo); a line with no broken unit has no such row, so a photo
 			// sent for it is stored nowhere, and a missing row never has one.
-			landed := inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty)
+			landed := landedOf(item)
 
 			problem := func(kind string, count int64, note, photo string) inventory_service_models.RestockProblemItem {
 				return inventory_service_models.RestockProblemItem{
@@ -278,46 +302,50 @@ func (s *Service) RestockRequestAccept(
 			}
 		}
 
-		// THE DOOR on Analytic's Restock (the-inventory-metrics-prototype-is-accepted: broken and missing at the door;
-		// their amounts the units' share of the restock's total — the-restock-metric-is-the-owners-fourteen-fields),
-		// keyed like the batch the line's good units mint — the restock's warehouse and team, the line's supplier — and
-		// written as the transaction's last rows, with its stock changes (inventory_ledgers.StockTransaction).
-		door := make([]inventory_ledgers.DoorRow, 0, len(rr.Items))
-		for i := range rr.Items {
-			item := rr.Items[i]
-			line := counted[item.ID]
-			missing := item.Count - line.received
+		// A created batch writes nothing on Analytic's Restock — no door, no accepted mark, no COD (point 2: its own
+		// kind, which the Restock metric leaves out).
+		if !createdBatch {
+			// THE DOOR on Analytic's Restock (the-inventory-metrics-prototype-is-accepted: broken and missing at the door;
+			// their amounts the units' share of the restock's total — the-restock-metric-is-the-owners-fourteen-fields),
+			// keyed like the batch the line's good units mint — the restock's warehouse and team, the line's supplier — and
+			// written as the transaction's last rows, with its stock changes (inventory_ledgers.StockTransaction).
+			door := make([]inventory_ledgers.DoorRow, 0, len(rr.Items))
+			for i := range rr.Items {
+				item := rr.Items[i]
+				line := counted[item.ID]
+				missing := item.Count - line.received
 
-			door = append(door, inventory_ledgers.DoorRow{
-				WarehouseID:  rr.WarehouseID,
-				TeamID:       rr.TeamID,
-				ProductID:    item.ProductID,
-				SupplierID:   derefID(item.SupplierID),
-				Source:       inventory_ledgers.DoorRestock,
-				Broken:       line.broken,
-				Missing:      missing,
-				BrokenValue:  restockUnitsShare(&rr, item, allQty, line.broken),
-				MissingValue: restockUnitsShare(&rr, item, allQty, missing),
-			})
-		}
+				door = append(door, inventory_ledgers.DoorRow{
+					WarehouseID:  rr.WarehouseID,
+					TeamID:       rr.TeamID,
+					ProductID:    item.ProductID,
+					SupplierID:   derefID(item.SupplierID),
+					Source:       inventory_ledgers.DoorRestock,
+					Broken:       line.broken,
+					Missing:      missing,
+					BrokenValue:  restockUnitsShare(&rr, item, allQty, line.broken),
+					MissingValue: restockUnitsShare(&rr, item, allQty, missing),
+				})
+			}
 
-		doorErr := inventory_ledgers.NoteDoor(tx, door...)
-		if doorErr != nil {
-			return doorErr
-		}
+			doorErr := inventory_ledgers.NoteDoor(tx, door...)
+			if doorErr != nil {
+				return doorErr
+			}
 
-		// ACCEPTED TRANSACTION on the accept day, once per key.
-		marksErr := inventory_ledgers.NoteMetricTransactions(tx,
-			restockMarks(&rr, rr.Items, inventory_ledgers.MetricTransactionSum{Accepted: 1})...)
-		if marksErr != nil {
-			return marksErr
-		}
+			// ACCEPTED TRANSACTION on the accept day, once per key.
+			marksErr := inventory_ledgers.NoteMetricTransactions(tx,
+				restockMarks(&rr, rr.Items, inventory_ledgers.MetricTransactionSum{Accepted: 1})...)
+			if marksErr != nil {
+				return marksErr
+			}
 
-		// THE COURIER'S COD on Analytic's Restock, on the accept day: Terima's final figure, spread over the lines by the
-		// units ordered as the landed price spreads it (the-restock-before-the-accept-prototype-is-accepted).
-		codErr := inventory_ledgers.NoteRestockFacts(tx, restockCODFacts(&rr, rr.Items, courierCharge)...)
-		if codErr != nil {
-			return codErr
+			// THE COURIER'S COD on Analytic's Restock, on the accept day: Terima's final figure, spread over the lines by the
+			// units ordered as the landed price spreads it (the-restock-before-the-accept-prototype-is-accepted).
+			codErr := inventory_ledgers.NoteRestockFacts(tx, restockCODFacts(&rr, rr.Items, courierCharge)...)
+			if codErr != nil {
+				return codErr
+			}
 		}
 
 		// THE DECIDED LEDGERS, in the same transaction (the-decided-ledgers-come-before-the-restock-accept): one batch per
@@ -337,7 +365,7 @@ func (s *Service) RestockRequestAccept(
 			ledgerLines = append(ledgerLines, inventory_mutations.RestockLine{
 				ProductID:         item.ProductID,
 				Good:              line.received - line.broken,
-				PriceUnit:         inventory_mutations.LandedPrice(item.Total, item.Count, freight, allQty),
+				PriceUnit:         landedOf(item),
 				SupplierID:        derefID(item.SupplierID),
 				SupplierChannelID: derefID(item.SupplierChannelID),
 				// On the batch this line mints — none for a line with no good unit, so its date is stored nowhere.
@@ -346,18 +374,36 @@ func (s *Service) RestockRequestAccept(
 			})
 		}
 
-		ledgerTx, ledgerErr := inventory_mutations.PostRestock(tx, inventory_mutations.Restock{
+		ledger := inventory_mutations.Restock{
 			WarehouseID: rr.WarehouseID,
 			TeamID:      rr.TeamID,
 			ActorID:     actor,
 			IsOverride:  override,
 			Lines:       ledgerLines,
-		})
-		if ledgerErr != nil {
-			return ledgerErr
 		}
 
-		rr.TransactionID = ledgerTx.ID
+		if createdBatch {
+			// CLAIM FIRST, THEN MINT — one `create_batch` transaction (points 2 and 7) — and the warehouse's debt for the
+			// claimed units given back, keyed by that transaction, exactly as a found's approval gives it back.
+			posted, postErr := inventory_mutations.PostCreatedBatch(tx, ledger)
+			if postErr != nil {
+				return postErr
+			}
+
+			debtErr := s.postCountDebts(ctx, tx, rr.WarehouseID, actor, []inventory_mutations.CountTransaction{posted})
+			if debtErr != nil {
+				return debtErr
+			}
+
+			rr.TransactionID = posted.Transaction.ID
+		} else {
+			ledgerTx, ledgerErr := inventory_mutations.PostRestock(tx, ledger)
+			if ledgerErr != nil {
+				return ledgerErr
+			}
+
+			rr.TransactionID = ledgerTx.ID
+		}
 
 		// Accepted from ongoing or from arrived (accept-locks-the-restock); the trail says which.
 		from := rr.Status
@@ -420,8 +466,12 @@ func (s *Service) RestockRequestAccept(
 		return nil, restockErr(err)
 	}
 
-	// AFTER the commit, never inside: downstream folds must not be able to fail the accept.
-	s.publishAccepted(ctx, &rr, acceptLog)
+	// AFTER the commit, never inside: downstream folds must not be able to fail the accept. A created batch announces
+	// nothing: supplier_service folds RestockAccepted into what was BOUGHT from the supplier, and balance posts the
+	// courier's charge from it — a created batch was bought from nobody and had no courier.
+	if !isCreatedBatch(&rr) {
+		s.publishAccepted(ctx, &rr, acceptLog)
+	}
 
 	return connect.NewResponse(&inventoryv1.RestockRequestAcceptResponse{
 		Request: restockRequestToProto(&rr),

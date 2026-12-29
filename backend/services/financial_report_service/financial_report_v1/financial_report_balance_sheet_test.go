@@ -86,6 +86,9 @@ func TestBalanceSheet_EachLineFromItsSource(t *testing.T) {
 			func(b *fakeBook, g grainCase) { b.accounts[g.accounts] = fr.AccountSummary{Capital: -1000} }, modal, -1000},
 		{"…and their opening balances", sellingTeam,
 			func(b *fakeBook, g grainCase) { b.accounts[g.accounts] = fr.AccountSummary{AccountOpening: 1000} }, modal, 1000},
+		// #560 (the-selling-owner-creates-a-batch, point 3): goods the Owner brought in, at their value at Terima.
+		{"…and the created batches at their Terima — never Persediaan's", sellingTeam,
+			func(b *fakeBook, g grainCase) { b.stock[g.end] = fr.InventoryValue{CreatedBatchValue: 1000} }, modal, 1000},
 		{"a warehouse's Utang antar tim (barang) is the ledger's payable", warehouseTeam,
 			func(b *fakeBook, g grainCase) { b.positions[g.end] = fr.LiabilityPosition{TotalPayable: 1000} }, utangAntarTimBarang, 1000},
 		{"a warehouse's Piutang antar tim", warehouseTeam,
@@ -192,6 +195,57 @@ func TestBalanceSheet_Selisih(t *testing.T) {
 				t.Errorf("Jumlah Kewajiban dan Ekuitas %v ≠ Jumlah Aset %v", got[jumlahKewajibanEkuitas], got[jumlahAset])
 			}
 		})
+	}
+}
+
+// A CREATED BATCH ON THE SELLING NERACA (#560 — the-selling-owner-creates-a-batch, point 3; the 🔄 Modal line of
+// a-neraca-that-does-not-balance-shows-its-selisih): goods the Owner brings in move no account, so Modal holds their
+// value at Terima and the Selisih stays 0. Each moment as inventory and liability answer it — Account 1 opened with Rp
+// 1.000.000, then:
+//
+//	before Terima   the created batch waits at Tiba: on hand, in transit and created all 0 — Persediaan, Modal unchanged
+//	after Terima    10 at Rp 10.000 minted: on hand 100.000, created 100.000 — Persediaan + v, Modal + v
+//	a loss          the warehouse loses 2 of them: on hand 80.000, Piutang antar tim 20.000 (it owes them)
+//	with a claim    a second created batch of 5 at Rp 15.000: 2 claim the loss back (+20.000 on hand, the debt given
+//	                back), 3 mint (+45.000 on hand, created + 45.000 — the minted part ONLY)
+func TestBalanceSheet_ACreatedBatch(t *testing.T) {
+	cases := []struct {
+		name       string
+		stock      fr.InventoryValue
+		receivable float64
+		persediaan float64
+		modal      float64
+	}{
+		{"before Terima: Persediaan and Modal unchanged", fr.InventoryValue{}, 0, 0, 1_000_000},
+		{"after Terima: Persediaan + v and Modal + v",
+			fr.InventoryValue{OnHandValue: 100_000, CreatedBatchValue: 100_000}, 0, 100_000, 1_100_000},
+		{"2 of it lost: Persediaan to Piutang antar tim, Modal unchanged",
+			fr.InventoryValue{OnHandValue: 80_000, CreatedBatchValue: 100_000}, 20_000, 80_000, 1_100_000},
+		{"a second created batch claims the loss: Modal + the minted part only",
+			fr.InventoryValue{OnHandValue: 145_000, CreatedBatchValue: 145_000}, 0, 145_000, 1_145_000},
+	}
+
+	for _, g := range grainsOfMarch {
+		for _, tc := range cases {
+			t.Run(g.name+"/"+tc.name, func(t *testing.T) {
+				b := newBook()
+				b.accounts[g.accounts] = fr.AccountSummary{ClosingBalance: 1_000_000, AccountOpening: 1_000_000, HeldRows: true}
+				b.stock[g.end] = tc.stock
+				b.positions[g.end] = fr.LiabilityPosition{TotalReceivable: tc.receivable}
+
+				got := amounts(balanceSheet(t, b, sellingTeam, g.group, g.from).GetCurrent())
+
+				if got[persediaan] != tc.persediaan || got[modal] != tc.modal || got[piutangAntarTim] != tc.receivable {
+					t.Errorf("Persediaan %v, Modal %v, Piutang antar tim %v — want %v, %v, %v",
+						got[persediaan], got[modal], got[piutangAntarTim], tc.persediaan, tc.modal, tc.receivable)
+				}
+
+				if got[selisih] != 0 || got[jumlahAset] != got[jumlahKewajibanEkuitas] || got[jumlahAset] != tc.modal {
+					t.Errorf("Selisih %v, Aset %v, Kewajiban dan Ekuitas %v — want 0 and both %v",
+						got[selisih], got[jumlahAset], got[jumlahKewajibanEkuitas], tc.modal)
+				}
+			})
+		}
 	}
 }
 

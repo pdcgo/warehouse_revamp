@@ -117,7 +117,7 @@ warehouse's whole Neraca is this (1.0 + 0.95 s of its 2.1 s one at a time).
 
 ### 5. The cap bounds one read, not the pool 🟡
 
-`sourcesInFlight` holds ONE read to 4 connections; the app's pool (`san_dbsession.OpenSQL`) has no `SetMaxOpenConns`,
+`sourcesInFlight` holds ONE read to 4 connections; the app's pool (`NewDatabase`, `cmd/app_development/deps.go`) has no `SetMaxOpenConns`,
 so 25 Neraca reads at once still open 100 — the server's `max_connections` here.
 
 **→ Recommend:** a cap on the app's pool (`SetMaxOpenConns`, sized under the server's limit) — a platform change beyond
@@ -138,7 +138,7 @@ this service, the owner's call. I would take it: it protects every fan-out, not 
 
 - [ ] Pin OrderSettlementAwaitingAsOf's plan like OrderGoodsCostTotal's (finding 2) — A: measure it in settlement's own
   perf test and keep it if faster (recommended) · B: leave it.
-- [ ] A cap on the app's DB pool (finding 5) — A: `SetMaxOpenConns` in `san_dbsession` (recommended) · B: per-service
+- [ ] A cap on the app's DB pool (finding 5) — A: `SetMaxOpenConns` in `NewDatabase` (recommended) · B: per-service
   caps only, as here.
 - [ ] Inventory's far-back Ready stock (finding 1) and HPP's denormalisation (finding 3) — their own audits' questions.
 

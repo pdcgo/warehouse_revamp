@@ -136,13 +136,18 @@ func batchRowToProto(r *batchRow) *inventoryv1.StockBatch {
 }
 
 // batchOriginOf names how a batch came to exist from the transaction that minted it (#218). A transfer's or an
-// adjustment's batch has no origin of its own on this contract yet, and reads as unspecified.
+// adjustment's batch has no origin of its own on this contract yet, and reads as unspecified. A created batch's Terima
+// mints under a `create_batch` transaction (the-selling-owner-creates-a-batch): its batch reads CREATE_BATCH, its
+// delivery the restock row (*Buat Batch #N*) — batchQuery finds it by the transaction as a restock's. A unit its claims
+// returned to an OLD batch leaves that batch's origin as it was: the origin is the batch's OWN transaction's.
 func batchOriginOf(txType string) inventoryv1.BatchOrigin {
 	switch inventory_service_models.TxType(txType) {
 	case inventory_service_models.TxRestock:
 		return inventoryv1.BatchOrigin_BATCH_ORIGIN_RESTOCK
 	case inventory_service_models.TxReturn:
 		return inventoryv1.BatchOrigin_BATCH_ORIGIN_RETURN
+	case inventory_service_models.TxCreateBatch:
+		return inventoryv1.BatchOrigin_BATCH_ORIGIN_CREATE_BATCH
 	default:
 		return inventoryv1.BatchOrigin_BATCH_ORIGIN_UNSPECIFIED
 	}
@@ -215,6 +220,7 @@ func (s *Service) BatchDetail(
 				"revaluation": string(inventory_service_models.TxRevaluation),
 				"count_corrections": []string{
 					inventory_service_models.ChangeRestockCorrection, inventory_service_models.ChangeTransferCorrection,
+					inventory_service_models.ChangeCreateBatchCorrection,
 				},
 				"minted_by": r.TransactionID,
 			}).

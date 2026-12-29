@@ -69,6 +69,12 @@ const (
 	// Units FOUND — an approved found report, or a stock count's surplus: `found` rows (#143, transaction.md given 3).
 	// Before #143 it read as ADJUST, and ADJUST as a FILTER still reaches it.
 	MovementKind_MOVEMENT_KIND_FOUND MovementKind = 12
+	// A CREATED BATCH received (the-selling-owner-creates-a-batch, point 2 — its own kind, never a restock): the
+	// `create_batch` rows of its *Terima* — the units it minted and the units that went back into old batches by claiming
+	// an open loss. As a FILTER, RECEIVE reaches these rows too: both are goods received at the door and put on a rack (the
+	// put-aways), so a screen asking RECEIVE answers with them. Its received-count correction reads as ADJUST, as a
+	// restock's does.
+	MovementKind_MOVEMENT_KIND_CREATE_BATCH MovementKind = 13
 )
 
 // Enum value maps for MovementKind.
@@ -87,6 +93,7 @@ var (
 		10: "MOVEMENT_KIND_CANCEL",
 		11: "MOVEMENT_KIND_BROKEN",
 		12: "MOVEMENT_KIND_FOUND",
+		13: "MOVEMENT_KIND_CREATE_BATCH",
 	}
 	MovementKind_value = map[string]int32{
 		"MOVEMENT_KIND_UNSPECIFIED":  0,
@@ -102,6 +109,7 @@ var (
 		"MOVEMENT_KIND_CANCEL":       10,
 		"MOVEMENT_KIND_BROKEN":       11,
 		"MOVEMENT_KIND_FOUND":        12,
+		"MOVEMENT_KIND_CREATE_BATCH": 13,
 	}
 )
 
@@ -518,6 +526,10 @@ const (
 	BatchOrigin_BATCH_ORIGIN_UNSPECIFIED BatchOrigin = 0 // treated as RESTOCK by the UI
 	BatchOrigin_BATCH_ORIGIN_RESTOCK     BatchOrigin = 1
 	BatchOrigin_BATCH_ORIGIN_RETURN      BatchOrigin = 2
+	// Minted by a CREATED BATCH's Terima (the-selling-owner-creates-a-batch) — a `create_batch` transaction; its
+	// `delivery_id` is the restock's id (*Buat Batch #N*). A unit that went back into an old batch by claiming an open loss
+	// leaves that batch's origin as it was.
+	BatchOrigin_BATCH_ORIGIN_CREATE_BATCH BatchOrigin = 3
 )
 
 // Enum value maps for BatchOrigin.
@@ -526,11 +538,13 @@ var (
 		0: "BATCH_ORIGIN_UNSPECIFIED",
 		1: "BATCH_ORIGIN_RESTOCK",
 		2: "BATCH_ORIGIN_RETURN",
+		3: "BATCH_ORIGIN_CREATE_BATCH",
 	}
 	BatchOrigin_value = map[string]int32{
-		"BATCH_ORIGIN_UNSPECIFIED": 0,
-		"BATCH_ORIGIN_RESTOCK":     1,
-		"BATCH_ORIGIN_RETURN":      2,
+		"BATCH_ORIGIN_UNSPECIFIED":  0,
+		"BATCH_ORIGIN_RESTOCK":      1,
+		"BATCH_ORIGIN_RETURN":       2,
+		"BATCH_ORIGIN_CREATE_BATCH": 3,
 	}
 )
 
@@ -1285,6 +1299,10 @@ const (
 	StockChangeType_STOCK_CHANGE_TYPE_RESTOCK_CORRECTION StockChangeType = 11
 	// A transfer's received count corrected.
 	StockChangeType_STOCK_CHANGE_TYPE_TRANSFER_CORRECTION StockChangeType = 12
+	// Received from a CREATED BATCH (the-selling-owner-creates-a-batch) — its own kind, never a restock.
+	StockChangeType_STOCK_CHANGE_TYPE_CREATE_BATCH StockChangeType = 13
+	// A created batch's received count corrected.
+	StockChangeType_STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION StockChangeType = 14
 )
 
 // Enum value maps for StockChangeType.
@@ -1303,21 +1321,25 @@ var (
 		10: "STOCK_CHANGE_TYPE_ADJUSTMENT",
 		11: "STOCK_CHANGE_TYPE_RESTOCK_CORRECTION",
 		12: "STOCK_CHANGE_TYPE_TRANSFER_CORRECTION",
+		13: "STOCK_CHANGE_TYPE_CREATE_BATCH",
+		14: "STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION",
 	}
 	StockChangeType_value = map[string]int32{
-		"STOCK_CHANGE_TYPE_UNSPECIFIED":         0,
-		"STOCK_CHANGE_TYPE_ORDER":               1,
-		"STOCK_CHANGE_TYPE_RESTOCK":             2,
-		"STOCK_CHANGE_TYPE_RETURN":              3,
-		"STOCK_CHANGE_TYPE_TRANSFER_IN":         4,
-		"STOCK_CHANGE_TYPE_TRANSFER_OUT":        5,
-		"STOCK_CHANGE_TYPE_SAMPLE":              6,
-		"STOCK_CHANGE_TYPE_BROKEN":              7,
-		"STOCK_CHANGE_TYPE_LOST":                8,
-		"STOCK_CHANGE_TYPE_FOUND":               9,
-		"STOCK_CHANGE_TYPE_ADJUSTMENT":          10,
-		"STOCK_CHANGE_TYPE_RESTOCK_CORRECTION":  11,
-		"STOCK_CHANGE_TYPE_TRANSFER_CORRECTION": 12,
+		"STOCK_CHANGE_TYPE_UNSPECIFIED":             0,
+		"STOCK_CHANGE_TYPE_ORDER":                   1,
+		"STOCK_CHANGE_TYPE_RESTOCK":                 2,
+		"STOCK_CHANGE_TYPE_RETURN":                  3,
+		"STOCK_CHANGE_TYPE_TRANSFER_IN":             4,
+		"STOCK_CHANGE_TYPE_TRANSFER_OUT":            5,
+		"STOCK_CHANGE_TYPE_SAMPLE":                  6,
+		"STOCK_CHANGE_TYPE_BROKEN":                  7,
+		"STOCK_CHANGE_TYPE_LOST":                    8,
+		"STOCK_CHANGE_TYPE_FOUND":                   9,
+		"STOCK_CHANGE_TYPE_ADJUSTMENT":              10,
+		"STOCK_CHANGE_TYPE_RESTOCK_CORRECTION":      11,
+		"STOCK_CHANGE_TYPE_TRANSFER_CORRECTION":     12,
+		"STOCK_CHANGE_TYPE_CREATE_BATCH":            13,
+		"STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION": 14,
 	}
 )
 
@@ -12560,7 +12582,7 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x01d\"z\n" +
 	"\x19ProductDailyMovesResponse\x12K\n" +
 	"\x05items\x18\x01 \x03(\v25.warehouse.inventory.v1.ProductDailyMovesResponseItemR\x05items\x12\x10\n" +
-	"\x03ids\x18\x02 \x03(\x04R\x03ids*\xf1\x02\n" +
+	"\x03ids\x18\x02 \x03(\x04R\x03ids*\x91\x03\n" +
 	"\fMovementKind\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15MOVEMENT_KIND_RECEIVE\x10\x01\x12\x18\n" +
@@ -12575,7 +12597,8 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x14MOVEMENT_KIND_CANCEL\x10\n" +
 	"\x12\x18\n" +
 	"\x14MOVEMENT_KIND_BROKEN\x10\v\x12\x17\n" +
-	"\x13MOVEMENT_KIND_FOUND\x10\f*{\n" +
+	"\x13MOVEMENT_KIND_FOUND\x10\f\x12\x1e\n" +
+	"\x1aMOVEMENT_KIND_CREATE_BATCH\x10\r*{\n" +
 	"\x11StockListDataType\x12$\n" +
 	" STOCK_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSTOCK_LIST_DATA_TYPE_GENERAL\x10\x01\x12\x1e\n" +
@@ -12609,11 +12632,12 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x15ProductPlacesDataType\x12(\n" +
 	"$PRODUCT_PLACES_DATA_TYPE_UNSPECIFIED\x10\x00\x12$\n" +
 	" PRODUCT_PLACES_DATA_TYPE_GENERAL\x10\x01\x12\"\n" +
-	"\x1ePRODUCT_PLACES_DATA_TYPE_PLACE\x10\x02*^\n" +
+	"\x1ePRODUCT_PLACES_DATA_TYPE_PLACE\x10\x02*}\n" +
 	"\vBatchOrigin\x12\x1c\n" +
 	"\x18BATCH_ORIGIN_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BATCH_ORIGIN_RESTOCK\x10\x01\x12\x17\n" +
-	"\x13BATCH_ORIGIN_RETURN\x10\x02*\x82\x01\n" +
+	"\x13BATCH_ORIGIN_RETURN\x10\x02\x12\x1d\n" +
+	"\x19BATCH_ORIGIN_CREATE_BATCH\x10\x03*\x82\x01\n" +
 	"\x11BatchExpiryFilter\x12#\n" +
 	"\x1fBATCH_EXPIRY_FILTER_UNSPECIFIED\x10\x00\x12%\n" +
 	"!BATCH_EXPIRY_FILTER_EXPIRING_SOON\x10\x01\x12!\n" +
@@ -12669,7 +12693,7 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x19ProductDailyMovesDataType\x12-\n" +
 	")PRODUCT_DAILY_MOVES_DATA_TYPE_UNSPECIFIED\x10\x00\x12)\n" +
 	"%PRODUCT_DAILY_MOVES_DATA_TYPE_GENERAL\x10\x01\x12%\n" +
-	"!PRODUCT_DAILY_MOVES_DATA_TYPE_DAY\x10\x02*\xc1\x03\n" +
+	"!PRODUCT_DAILY_MOVES_DATA_TYPE_DAY\x10\x02*\x94\x04\n" +
 	"\x0fStockChangeType\x12!\n" +
 	"\x1dSTOCK_CHANGE_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17STOCK_CHANGE_TYPE_ORDER\x10\x01\x12\x1d\n" +
@@ -12684,7 +12708,9 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x1cSTOCK_CHANGE_TYPE_ADJUSTMENT\x10\n" +
 	"\x12(\n" +
 	"$STOCK_CHANGE_TYPE_RESTOCK_CORRECTION\x10\v\x12)\n" +
-	"%STOCK_CHANGE_TYPE_TRANSFER_CORRECTION\x10\f2\xcb\x1d\n" +
+	"%STOCK_CHANGE_TYPE_TRANSFER_CORRECTION\x10\f\x12\"\n" +
+	"\x1eSTOCK_CHANGE_TYPE_CREATE_BATCH\x10\r\x12-\n" +
+	")STOCK_CHANGE_TYPE_CREATE_BATCH_CORRECTION\x10\x0e2\xcb\x1d\n" +
 	"\x10InventoryService\x12e\n" +
 	"\tStockList\x12(.warehouse.inventory.v1.StockListRequest\x1a).warehouse.inventory.v1.StockListResponse\"\x03\x90\x02\x01\x12n\n" +
 	"\fStockHistory\x12+.warehouse.inventory.v1.StockHistoryRequest\x1a,.warehouse.inventory.v1.StockHistoryResponse\"\x03\x90\x02\x01\x12f\n" +

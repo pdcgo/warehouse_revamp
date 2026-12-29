@@ -122,8 +122,10 @@ func positionFigures(src positionSources, ditahan, periodeIni float64) map[line]
 		// the root team's) for the goods it broke or lost.
 		utangAntarTim:       src.positions.TotalPayable,
 		utangAntarTimBarang: src.positions.TotalPayable,
-		// READ, never derived: setoran − prive + the accounts' opening balances, from the books' start to the day.
-		modal:          src.accounts.Capital + src.accounts.AccountOpening,
+		// READ, never derived: setoran − prive + the accounts' opening balances, from the books' start to the day — and
+		// every created batch's value at its Terima: goods the Owner brought into the business, read as an account's
+		// opening balance is (the-selling-owner-creates-a-batch, point 3). Persediaan already holds them while they last.
+		modal:          src.accounts.Capital + src.accounts.AccountOpening + src.stock.CreatedBatchValue,
 		labaDitahan:    ditahan,
 		labaPeriodeIni: periodeIni,
 	}

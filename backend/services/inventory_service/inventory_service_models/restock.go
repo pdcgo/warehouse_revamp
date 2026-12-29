@@ -14,6 +14,12 @@ type Restock struct {
 	WarehouseID uint64
 	Status      string
 
+	// WHAT IT IS (00076): `restock`, or `create_batch` — a batch the selling team's Owner created
+	// (the-selling-owner-creates-a-batch): no paying account, no parcel and no money, created at arrived. The column's
+	// CHECK keeps a created batch's account, parcel and courier columns empty. Mapped in the handler layer
+	// (restockKindRestock / restockKindCreateBatch); the default keeps every write that names no kind a restock.
+	Kind string `gorm:"default:restock"`
+
 	// The store's invoice reference (a-restock-keeps-its-invoice-reference, a-restock-has-one-invoice). Receipt is the
 	// courier's tracking number (the-receipt-is-the-tracking-number) and ReceiptFile a photo of the label. ShipmentID
 	// is the courier, an opaque shipment_service channel id; 0 = not named.

@@ -47,8 +47,8 @@ func (s *Service) RestockSellingStat(
 	// nothing the list shows; for any other team it keeps the warehouse side's restocks — and their money — out.
 	scoped := restockListScope(s.db.WithContext(ctx), teamID, filter).
 		Where("restocks.team_id = ?", teamID).
-		Select(`restocks.id, restocks.status, restocks.finance_account_id, restocks.subtotal, restocks.shipment_cost,
-			restocks.warehouse_additional_cost, restocks.total`)
+		Select(`restocks.id, restocks.status, restocks.kind, restocks.finance_account_id, restocks.subtotal,
+			restocks.shipment_cost, restocks.warehouse_additional_cost, restocks.total`)
 
 	var rows []restockSellingRow
 
@@ -68,9 +68,14 @@ func (s *Service) RestockSellingStat(
 // paying account with its money, and — `line` — a row per status with its lines' pieces and different products, plus the
 // grouping set's `()` row over every status at once (`is_total`), which is the total's. The pieces are the ORDERED
 // `count`, never what was received (jumlah-barang-counts-the-pieces-ordered).
+//
+// A CREATED BATCH (the-selling-owner-creates-a-batch — ⚠ the spec's reading) is a row of its pile's COUNT and its lines
+// are pieces and products like any restock's, but it paid nothing and names no account: it is left out of the money and
+// of the per-account rows, read instead by its own branch (`created_batch`), one row per status carrying only how many.
 const restockSellingStatSQL = `
 WITH r AS MATERIALIZED (?)
 SELECT false AS line,
+       false AS created_batch,
        r.status,
        r.finance_account_id,
        COUNT(*) AS restocks,
@@ -82,9 +87,27 @@ SELECT false AS line,
        0::bigint AS units,
        0::bigint AS products
 FROM r
+WHERE r.kind = 'restock'
 GROUP BY r.status, r.finance_account_id
 UNION ALL
+SELECT false,
+       true,
+       r.status,
+       0,
+       COUNT(*),
+       0,
+       0,
+       0,
+       0,
+       false,
+       0,
+       0
+FROM r
+WHERE r.kind = 'create_batch'
+GROUP BY r.status
+UNION ALL
 SELECT true,
+       false,
        COALESCE(r.status, ''),
        0,
        0,
@@ -103,6 +126,7 @@ GROUP BY GROUPING SETS ((r.status), ())`
 // status's lines — every status's when IsTotal.
 type restockSellingRow struct {
 	Line             bool
+	CreatedBatch     bool
 	Status           string
 	FinanceAccountID uint64
 	Restocks         int64
@@ -134,6 +158,14 @@ func restockSellingStatOf(rows []restockSellingRow) *inventoryv1.RestockSellingS
 			pile = &inventoryv1.RestockSellingPile{Status: restockStatusFromText(row.Status)}
 			byStatus[row.Status] = pile
 			order = append(order, row.Status)
+		}
+
+		// A created batch's row: how many, and nothing else — no money, no account row.
+		if row.CreatedBatch {
+			pile.RestockCount += row.Restocks
+			total.RestockCount += row.Restocks
+
+			continue
 		}
 
 		for _, p := range []*inventoryv1.RestockSellingPile{pile, total} {

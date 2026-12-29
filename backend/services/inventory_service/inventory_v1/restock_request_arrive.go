@@ -62,6 +62,12 @@ func (s *Service) RestockRequestArrive(
 			return loadErr
 		}
 
+		// A CREATED BATCH has no parcel to sign for (the-selling-owner-creates-a-batch, point 1): it was created at the
+		// door already, and the warehouse's act on it is Terima.
+		if isCreatedBatch(&rr) {
+			return createdBatchHasNoParcel("it is never signed for at the door — the warehouse receives it at Terima")
+		}
+
 		// On its way, or given up and then turned up after all. A box already signed for, counted or called off has
 		// nothing left to sign.
 		if rr.Status != restockStatusOngoing && rr.Status != restockStatusLost {

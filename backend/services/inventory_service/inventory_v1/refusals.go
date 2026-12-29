@@ -1633,6 +1633,58 @@ func resolutionReturnOnLost(sentence error) error {
 	})
 }
 
+// createBatchOwnerOnly is a created batch's create, edit or cancel by anyone but the selling team's Owner, Root or the
+// Administrator (mayCreateBatch).
+func createBatchOwnerOnly(sentence error) error {
+	return refuse(connect.CodePermissionDenied, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_CreateBatchOwnerOnly{
+			CreateBatchOwnerOnly: &inventoryv1.CreateBatchOwnerOnlyError{},
+		},
+	})
+}
+
+// restockIsCreatedBatch is a parcel's act — Tandai Tiba, give up as lost, a resolution — on a created batch.
+func restockIsCreatedBatch(sentence error) error {
+	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_RestockIsCreatedBatch{
+			RestockIsCreatedBatch: &inventoryv1.RestockIsCreatedBatchError{},
+		},
+	})
+}
+
+// createdBatchNotOpen is an edit or cancel of a created batch the warehouse already received, or that was cancelled.
+func createdBatchNotOpen(sentence error) error {
+	out := caseFacts[inventoryv1.CreatedBatchNotOpenError](sentence)
+
+	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_CreatedBatchNotOpen{CreatedBatchNotOpen: out},
+	})
+}
+
+// createdBatchNoCourier is a courier's charge sent with a created batch's Terima — it has no courier.
+func createdBatchNoCourier(sentence error) error {
+	return refuse(connect.CodeInvalidArgument, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_CreatedBatchNoCourier{
+			CreatedBatchNoCourier: &inventoryv1.CreatedBatchNoCourierError{},
+		},
+	})
+}
+
+// createdBatchCorrectionClaims is KOREKSI JUMLAH TERIMA of a created batch's line that meets a lost unit — claimed at
+// its Terima, or an open loss beside a raise — naming the line's product: Sesuaikan Stok is the way.
+func createdBatchCorrectionClaims(sentence error) error {
+	named := namedOf(sentence)
+
+	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_CreatedBatchCorrectionClaims{
+			CreatedBatchCorrectionClaims: &inventoryv1.CreatedBatchCorrectionClaimsError{
+				ProductId:   named.ProductID,
+				ProductName: named.ProductName,
+			},
+		},
+	})
+}
+
 func resolutionParcelTaken(sentence error) error {
 	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
 		Err: &inventoryv1.InventoryServiceError_ResolutionParcelTaken{
@@ -1730,9 +1782,9 @@ func metricValueHidden(metricID string, field protoreflect.Name) error {
 	})
 }
 
-// inTransitDayNotADay is WarehouseTransferInTransitAsOf's day that matches the pattern but is not on the calendar
-// ("2026-02-31") — the metric reads' own refusal for a window's last day that is not a day (its `metric_refused` case,
-// which the screen already says), since the day is the edge a window's last day would be.
+// inTransitDayNotADay is WarehouseTransferInTransitAsOf's (and CreatedBatchValueAsOf's) day that matches the pattern
+// but is not on the calendar ("2026-02-31") — the metric reads' own refusal for a window's last day that is not a day
+// (its `metric_refused` case, which the screen already says), since the day is the edge a window's last day would be.
 func inTransitDayNotADay(raw string) error {
 	return refuse(connect.CodeInvalidArgument, fmt.Errorf("day is not a day: %q", raw), &inventoryv1.InventoryServiceError{
 		Err: &inventoryv1.InventoryServiceError_MetricRefused{

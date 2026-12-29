@@ -150,7 +150,8 @@ type ownerOngoingScan struct {
 
 // ownerOngoingRows fills ongoing_qty / ongoing_value_est from restock lines the warehouse has not
 // accepted yet. `total` is the LINE total, which is exactly what "what will this cost me" means here — no per-unit
-// division. The exact double, never rounded (the-backend-never-rounds-money).
+// division. The exact double, never rounded (the-backend-never-rounds-money). A created batch is left out — stock only at
+// its Terima (the-selling-owner-creates-a-batch), as Analytic's Ongoing Stock.
 func ownerOngoingRows(
 	db *gorm.DB,
 	teamID, warehouseID uint64,
@@ -167,6 +168,7 @@ func ownerOngoingRows(
 		Joins("JOIN restocks r ON r.id = ri.restock_id").
 		Where("r.team_id = ?", teamID).
 		Where("r.status IN ?", restockInboundStatuses).
+		Where("r.kind = ?", restockKindRestock).
 		Where("ri.product_id IN ?", productIDs).
 		Group("ri.product_id")
 

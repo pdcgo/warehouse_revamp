@@ -12,7 +12,7 @@ import (
 
 // The dev defaults. Each is fine on a laptop and wrong on Cloud Run, so checkDeployed refuses them there.
 const (
-	devDatabaseURL = "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable"
+	devDatabaseURL = "host=localhost port=5433 user=user password=password dbname=postgres sslmode=disable TimeZone=Asia/Jakarta"
 	devJWTSecret   = "dev-secret-do-not-use-in-production"
 )
 
@@ -31,7 +31,8 @@ type Config struct {
 	AllowedOrigins []string `env:"ALLOWED_ORIGINS" yaml:"allowed_origins"`
 
 	// DatabaseURL is the Postgres DSN — the SAME database user_service writes `user_team_roles` to, because the
-	// access interceptor reads roles from it directly (see NewRoleResolver).
+	// access interceptor reads roles from it directly (see NewRoleResolver). It must carry `TimeZone=Asia/Jakarta`:
+	// that is the session's calendar (the-system-runs-on-jakarta-time), and nothing adds it.
 	DatabaseURL string `env:"DATABASE_URL" yaml:"database_url"`
 
 	// RedisAddr enables the shared cache. EMPTY = in-process memory cache.

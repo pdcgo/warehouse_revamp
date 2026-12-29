@@ -39,6 +39,9 @@ const (
 	// RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockReceiptHeldByOtherTeam RPC.
 	RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockReceiptHeldByOtherTeam"
+	// RestockRequestServiceCreatedBatchOpenLossesProcedure is the fully-qualified name of the
+	// RestockRequestService's CreatedBatchOpenLosses RPC.
+	RestockRequestServiceCreatedBatchOpenLossesProcedure = "/warehouse.inventory.v1.RestockRequestService/CreatedBatchOpenLosses"
 	// RestockRequestServiceRestockRequestListProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockRequestList RPC.
 	RestockRequestServiceRestockRequestListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestList"
@@ -146,6 +149,10 @@ type RestockRequestServiceClient interface {
 	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
 	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
 	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
+	// THE OPEN LOSSES A CREATED BATCH CLAIMS FIRST — *Buat Batch*'s notice under each line
+	// (the-selling-owner-creates-a-batch, point 7): per product asked, the team's lost units in that warehouse no found has
+	// claimed back yet. The selling Owner and up — the roles that create a batch.
+	CreatedBatchOpenLosses(context.Context, *connect.Request[v1.CreatedBatchOpenLossesRequest]) (*connect.Response[v1.CreatedBatchOpenLossesResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -257,6 +264,13 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
 			connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createdBatchOpenLosses: connect.NewClient[v1.CreatedBatchOpenLossesRequest, v1.CreatedBatchOpenLossesResponse](
+			httpClient,
+			baseURL+RestockRequestServiceCreatedBatchOpenLossesProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("CreatedBatchOpenLosses")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -466,6 +480,7 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 type restockRequestServiceClient struct {
 	restockRequestCreate          *connect.Client[v1.RestockRequestCreateRequest, v1.RestockRequestCreateResponse]
 	restockReceiptHeldByOtherTeam *connect.Client[v1.RestockReceiptHeldByOtherTeamRequest, v1.RestockReceiptHeldByOtherTeamResponse]
+	createdBatchOpenLosses        *connect.Client[v1.CreatedBatchOpenLossesRequest, v1.CreatedBatchOpenLossesResponse]
 	restockRequestList            *connect.Client[v1.RestockRequestListRequest, v1.RestockRequestListResponse]
 	restockActorList              *connect.Client[v1.RestockActorListRequest, v1.RestockActorListResponse]
 	restockRequestDetail          *connect.Client[v1.RestockRequestDetailRequest, v1.RestockRequestDetailResponse]
@@ -508,6 +523,11 @@ func (c *restockRequestServiceClient) RestockRequestCreate(ctx context.Context, 
 // warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam.
 func (c *restockRequestServiceClient) RestockReceiptHeldByOtherTeam(ctx context.Context, req *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
 	return c.restockReceiptHeldByOtherTeam.CallUnary(ctx, req)
+}
+
+// CreatedBatchOpenLosses calls warehouse.inventory.v1.RestockRequestService.CreatedBatchOpenLosses.
+func (c *restockRequestServiceClient) CreatedBatchOpenLosses(ctx context.Context, req *connect.Request[v1.CreatedBatchOpenLossesRequest]) (*connect.Response[v1.CreatedBatchOpenLossesResponse], error) {
+	return c.createdBatchOpenLosses.CallUnary(ctx, req)
 }
 
 // RestockRequestList calls warehouse.inventory.v1.RestockRequestService.RestockRequestList.
@@ -682,6 +702,10 @@ type RestockRequestServiceHandler interface {
 	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
 	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
 	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
+	// THE OPEN LOSSES A CREATED BATCH CLAIMS FIRST — *Buat Batch*'s notice under each line
+	// (the-selling-owner-creates-a-batch, point 7): per product asked, the team's lost units in that warehouse no found has
+	// claimed back yet. The selling Owner and up — the roles that create a batch.
+	CreatedBatchOpenLosses(context.Context, *connect.Request[v1.CreatedBatchOpenLossesRequest]) (*connect.Response[v1.CreatedBatchOpenLossesResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -788,6 +812,13 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
 		svc.RestockReceiptHeldByOtherTeam,
 		connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceCreatedBatchOpenLossesHandler := connect.NewUnaryHandler(
+		RestockRequestServiceCreatedBatchOpenLossesProcedure,
+		svc.CreatedBatchOpenLosses,
+		connect.WithSchema(restockRequestServiceMethods.ByName("CreatedBatchOpenLosses")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -996,6 +1027,8 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 			restockRequestServiceRestockRequestCreateHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure:
 			restockRequestServiceRestockReceiptHeldByOtherTeamHandler.ServeHTTP(w, r)
+		case RestockRequestServiceCreatedBatchOpenLossesProcedure:
+			restockRequestServiceCreatedBatchOpenLossesHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockRequestListProcedure:
 			restockRequestServiceRestockRequestListHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockActorListProcedure:
@@ -1073,6 +1106,10 @@ func (UnimplementedRestockRequestServiceHandler) RestockRequestCreate(context.Co
 
 func (UnimplementedRestockRequestServiceHandler) RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) CreatedBatchOpenLosses(context.Context, *connect.Request[v1.CreatedBatchOpenLossesRequest]) (*connect.Response[v1.CreatedBatchOpenLossesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.CreatedBatchOpenLosses is not implemented"))
 }
 
 func (UnimplementedRestockRequestServiceHandler) RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error) {

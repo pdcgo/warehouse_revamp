@@ -26,14 +26,15 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-
-	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbsession"
 )
 
 // Tests run against a SEPARATE database (`warehouse_test`), never the development database
 // ("postgres") the owner reviews on — same Postgres instance, different database. It is created on
 // demand (see ensureTestDatabase), and per-test transactions roll back, so it self-cleans.
-const defaultDSN = "host=localhost port=5433 user=user password=password dbname=warehouse_test sslmode=disable"
+//
+// Its `TimeZone=Asia/Jakarta` is the production calendar (the-system-runs-on-jakarta-time): nothing adds the zone to a
+// DSN that lacks it, so a TEST_DATABASE_URL must carry it too, or the tests run on another calendar than production.
+const defaultDSN = "host=localhost port=5433 user=user password=password dbname=warehouse_test sslmode=disable TimeZone=Asia/Jakarta"
 
 // The advisory-lock key every test process takes before migrating (see connect). The value is
 // arbitrary — its only job is to be the SAME in every process, so that they queue behind each other
@@ -105,6 +106,12 @@ func dsn() string {
 	}
 
 	return defaultDSN
+}
+
+// DSN is the test database's connection string — TEST_DATABASE_URL, else the default — for a test that opens its own
+// handle through a server opener. Call it after DB(t), which creates and migrates the database or skips the test.
+func DSN() string {
+	return dsn()
 }
 
 // backendRoot walks up from this source file to the directory that HOLDS services/, so migration
@@ -208,9 +215,10 @@ func connect() (*gorm.DB, error) {
 		return nil, err
 	}
 
-	// THE SAME CALENDAR AS PRODUCTION (the-system-runs-on-jakarta-time): every test session is Jakarta, through the
-	// opener the server uses — a test on another calendar would pass where production is wrong.
-	raw, err := san_dbsession.OpenSQL(dsn())
+	// THE SAME CALENDAR AS PRODUCTION (the-system-runs-on-jakarta-time): the DSN's `TimeZone=Asia/Jakarta` sets every
+	// test session's zone, as the server's DSN sets its own — a test on another calendar would pass where production is
+	// wrong.
+	raw, err := sql.Open("pgx", dsn())
 	if err != nil {
 		return nil, err
 	}

@@ -36,6 +36,11 @@ func (s *Service) RestockRequestMarkLost(
 			return loadErr
 		}
 
+		// A CREATED BATCH has no parcel to give up (the-selling-owner-creates-a-batch, point 1) — its Owner cancels it.
+		if isCreatedBatch(&rr) {
+			return createdBatchHasNoParcel("it is never given up as lost — cancel it instead")
+		}
+
 		if rr.Status != restockStatusOngoing {
 			return errRestockNotOngoing
 		}

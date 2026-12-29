@@ -23,6 +23,13 @@ const (
 	restockStatusLost      = "lost"
 )
 
+// What a restock IS, as stored in `restocks.kind` (00076, CHECKed there): a restock, or a batch the selling team's Owner
+// created (the-selling-owner-creates-a-batch) — no paying account, no parcel, no money, created at arrived.
+const (
+	restockKindRestock     = "restock"
+	restockKindCreateBatch = "create_batch"
+)
+
 // restockInboundStatuses is "still coming": on its way, or at the door and not yet counted. What a warehouse waits
 // for and what a selling team has committed and not received are both this set.
 var restockInboundStatuses = []string{restockStatusOngoing, restockStatusArrived}
@@ -227,11 +234,19 @@ func linePriceUnit(total float64, count int64) float64 {
 // restockTotals writes what a restock's lines add up to onto the restock, and each line's unit price — every create
 // and every edit calls it before saving, so the stored figures never trail the lines. Subtotal is Σ line totals; the
 // total adds the freight and never the courier's charge (the-couriers-charge-stays-out-of-total).
+//
+// A CREATED BATCH's line is typed as its UNIT price (the-selling-owner-creates-a-batch — a-line-is-typed-as-its-total
+// does not apply): the price stays as typed and the line's total follows it, price_unit × count.
 func restockTotals(rr *inventory_service_models.Restock) {
 	var subtotal float64
 
 	for i := range rr.Items {
-		rr.Items[i].PriceUnit = linePriceUnit(rr.Items[i].Total, rr.Items[i].Count)
+		if rr.Kind == restockKindCreateBatch {
+			rr.Items[i].Total = rr.Items[i].PriceUnit * float64(rr.Items[i].Count)
+		} else {
+			rr.Items[i].PriceUnit = linePriceUnit(rr.Items[i].Total, rr.Items[i].Count)
+		}
+
 		subtotal += rr.Items[i].Total
 	}
 
@@ -339,6 +354,9 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 		SettledAtUnix:       unixOrZero(r.SettledAt),
 		SettledByUserId:     r.SettledByUserID,
 		SettledByIsOverride: r.SettledByIsOverride,
+
+		// RESTOCK or CREATE_BATCH — the lists badge a created batch (the-selling-owner-creates-a-batch).
+		Kind: restockKindFromText(r.Kind),
 	}
 
 	// THE TRAIL, oldest first — empty unless the caller preloaded it, which only Detail does.
@@ -370,15 +388,30 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 // placements, problems — are deliberately NOT read: only the warehouse writes them, and only by counting at the door.
 // Nor is price_unit: it is worked out from the total (linePriceUnit), never taken from the caller.
 func restockItemModels(in []*inventoryv1.RestockRequestItem) []inventory_service_models.RestockItem {
+	return restockKindItemModels(restockKindRestock, in)
+}
+
+// restockKindItemModels is restockItemModels for a restock of `kind`: a CREATED BATCH's line takes the unit price as
+// typed and works its total out from it (the-selling-owner-creates-a-batch) — the total sent is not read; a restock's
+// line is restockItemModels' own.
+func restockKindItemModels(kind string, in []*inventoryv1.RestockRequestItem) []inventory_service_models.RestockItem {
 	out := make([]inventory_service_models.RestockItem, 0, len(in))
 	for _, item := range in {
+		total := item.GetTotal()
+		priceUnit := linePriceUnit(item.GetTotal(), item.GetCount())
+
+		if kind == restockKindCreateBatch {
+			priceUnit = item.GetPriceUnit()
+			total = priceUnit * float64(item.GetCount())
+		}
+
 		out = append(out, inventory_service_models.RestockItem{
 			ProductID:         item.GetProductId(),
 			ProductCode:       item.GetProductCode(),
 			Name:              item.GetName(),
 			Count:             item.GetCount(),
-			Total:             item.GetTotal(),
-			PriceUnit:         linePriceUnit(item.GetTotal(), item.GetCount()),
+			Total:             total,
+			PriceUnit:         priceUnit,
 			SupplierID:        optionalID(item.GetSupplierId()),
 			SupplierChannelID: optionalID(item.GetSupplierChannelId()),
 			Note:              item.GetNote(),
@@ -451,6 +484,14 @@ func restockErr(err error) error {
 		return restockStoreNotTheSuppliers(err)
 	case errors.Is(err, errRestockExpiryInvalid):
 		return restockExpiryInvalid(err)
+	case errors.Is(err, errCreateBatchOwnerOnly):
+		return createBatchOwnerOnly(err)
+	case errors.Is(err, errRestockIsCreatedBatch):
+		return restockIsCreatedBatch(err)
+	case errors.Is(err, errCreatedBatchNotOpen):
+		return createdBatchNotOpen(err)
+	case errors.Is(err, errCreatedBatchNoCourier):
+		return createdBatchNoCourier(err)
 	case errors.Is(err, errRackMissing):
 		// NotFound: another warehouse's placement must be indistinguishable from one that does not exist.
 		return rackNotFound(errRackMissing)

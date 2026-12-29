@@ -230,6 +230,13 @@ message InventoryServiceError {
     MetricFieldUnknownError metric_field_unknown = 169;
     MetricValueHiddenError metric_value_hidden = 170;
     warehouse.analytic_base.v1.MetricRefusal metric_refused = 171;
+
+    // ── a created batch (the-selling-owner-creates-a-batch) ──
+    CreateBatchOwnerOnlyError create_batch_owner_only = 172;
+    RestockIsCreatedBatchError restock_is_created_batch = 173;
+    CreatedBatchNotOpenError created_batch_not_open = 174;
+    CreatedBatchNoCourierError created_batch_no_courier = 175;
+    CreatedBatchCorrectionClaimsError created_batch_correction_claims = 176;
   }
 }
 
@@ -1089,4 +1096,36 @@ message MetricValueHiddenError {
   string metric_id = 1;
   // The metric field asked for.
   string field = 2;
+}
+
+// PermissionDenied — a created batch is created, edited and cancelled by the selling team's Owner and up (Root, the
+// Administrator), never its Admin or CS nor the warehouse (the-selling-owner-creates-a-batch, 🔄 *selling owner and
+// up*). The proto policy lets the selling team's Admin and CS raise a RESTOCK; the handler narrows the created batch.
+message CreateBatchOwnerOnlyError {}
+
+// FailedPrecondition — a created batch has no parcel: it is not signed for at the door (*Tandai Tiba*), given up as lost,
+// or resolved by a refund, a return or a reshipping (the-selling-owner-creates-a-batch, point 1 and the spec's
+// resolutions row). *Tandai Selesai* is not refused.
+message RestockIsCreatedBatchError {}
+
+// FailedPrecondition — a created batch is edited or cancelled only until the warehouse receives it (*Terima*); this one
+// is already received, or cancelled.
+message CreatedBatchNotOpenError {
+  // The created batch's status.
+  RestockRequestStatus restock_status = 1;
+}
+
+// InvalidArgument — a created batch has no courier, so its *Terima* takes no courier's charge: a charge above 0 is
+// refused before anything is written (the-selling-owner-creates-a-batch, point 1 — no courier and no courier's charge).
+// The charge's note and slip are not refused: with no charge, the slip is dropped as on a restock.
+message CreatedBatchNoCourierError {}
+
+// FailedPrecondition — KOREKSI JUMLAH TERIMA of a created batch's line that claimed a lost unit at its *Terima* (its good
+// units went back into the losses' old batches, so the line has no batch of its own to correct), or a raise of a line
+// while the owning team has an open `lost` row of that product in this warehouse (the extra units would have to claim it
+// first). The way instead is *Sesuaikan Stok* — a found or a loss on the rack (the-selling-owner-creates-a-batch,
+// point 7). Refused before anything is written.
+message CreatedBatchCorrectionClaimsError {
+  uint64 product_id = 1;
+  string product_name = 2;
 }

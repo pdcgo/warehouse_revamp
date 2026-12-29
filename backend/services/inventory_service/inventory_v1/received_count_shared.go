@@ -232,7 +232,11 @@ func batchHolds(db *gorm.DB, ids []uint64) (map[uint64]int64, error) {
 // ── The history label (MovementCountCorrection) ─────────────────────────────────────────────────────────────────────
 
 // countCorrectionTypes are the log change types a received-count correction writes — ADJUST rows that carry a label.
-var countCorrectionTypes = map[string]bool{models.ChangeRestockCorrection: true, models.ChangeTransferCorrection: true}
+var countCorrectionTypes = map[string]bool{
+	models.ChangeRestockCorrection: true, models.ChangeTransferCorrection: true,
+	// A created batch's KOREKSI JUMLAH TERIMA (the-selling-owner-creates-a-batch): its own type, labelled the same.
+	models.ChangeCreateBatchCorrection: true,
+}
 
 type labelKey struct {
 	TransactionID uint64

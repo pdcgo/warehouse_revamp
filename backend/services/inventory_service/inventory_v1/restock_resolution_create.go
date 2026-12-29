@@ -88,6 +88,12 @@ func (s *Service) RestockResolutionCreate(
 			return lockErr
 		}
 
+		// A CREATED BATCH takes no resolution (the-selling-owner-creates-a-batch): a refund posts money into an account
+		// it never paid from, and a return or a reshipping is a supplier's parcel it never had.
+		if isCreatedBatch(rr) {
+			return createdBatchHasNoParcel("it takes no refund, return or reshipping")
+		}
+
 		eligibleErr := restockTakesResolutions(tx, rr)
 		if eligibleErr != nil {
 			return eligibleErr
@@ -279,6 +285,8 @@ func resolutionErr(err error) error {
 		return reshippingLineTwice(err)
 	case errors.Is(err, errReshippingSupplier):
 		return reshippingSupplierInvalid(err)
+	case errors.Is(err, errRestockIsCreatedBatch):
+		return restockIsCreatedBatch(err)
 	default:
 		return customShipmentErr(err)
 	}

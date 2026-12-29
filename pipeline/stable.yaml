@@ -37,7 +37,7 @@ jobs:
           pg_password="${POSTGRES_PASSWORD:-password}"
           shown_password=password
           [ -z "${POSTGRES_PASSWORD:-}" ] || shown_password='<your POSTGRES_PASSWORD>'
-          dsn="host=${POSTGRES_HOST:-localhost} port=${POSTGRES_PORT:-5433} user=${POSTGRES_USER:-user} password=$pg_password dbname=$db sslmode=disable"
+          dsn="host=${POSTGRES_HOST:-localhost} port=${POSTGRES_PORT:-5433} user=${POSTGRES_USER:-user} password=$pg_password dbname=$db sslmode=disable TimeZone=Asia/Jakarta"
           {
             echo "# Written by pipeline/stable.yaml's first step — this run's settings, sourced by every later step."
             printf 'ROOT=%q\n' "$PWD"

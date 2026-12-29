@@ -11,6 +11,14 @@ const (
 	ChangeTransferCorrection = "transfer_correction"
 )
 
+// The two log change types of a CREATED BATCH (00076, the-selling-owner-creates-a-batch): its Terima's batch and rack
+// rows, and a received-count correction of one after it — its own kind, never `restock` / `restock_correction`, which
+// Analytic's Restock reads. The correction reads as a correction wherever ChangeRestockCorrection does.
+const (
+	ChangeCreateBatch           = "create_batch"
+	ChangeCreateBatchCorrection = "create_batch_correction"
+)
+
 // RestockCountCorrection is a row of `restock_count_corrections` (00043) — ONE line of a restock whose received count the
 // receiving warehouse corrected (KOREKSI JUMLAH TERIMA, the-warehouse-corrects-a-wrong-stock-in-alone). Append-only: the
 // line's Kurang is the accept's missing row plus Σ UnitsOut.

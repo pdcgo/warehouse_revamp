@@ -17,6 +17,10 @@ import (
 // already-cancelled request is rejected (FailedPrecondition). No stock is touched — but the cancel takes the restock's
 // ORDERED back on Analytic's Restock on its own day (a-cancelled-restock-takes-its-ordered-back-on-its-day), noted on the
 // stock transaction's report and written as the transaction's last statement (restock_metric_fold.go).
+//
+// A CREATED BATCH (restock_create_batch.go) is cancelled by the selling Owner and up while it is arrived — waiting for
+// Terima — with nothing on Analytic's Restock, no money event, and a trail row with no money word (`money_returned` is
+// ignored: nothing was paid).
 func (s *Service) RestockRequestCancel(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockRequestCancelRequest],
@@ -36,10 +40,22 @@ func (s *Service) RestockRequestCancel(
 		}
 
 		// Ongoing only (a-restock-is-cancelled-only-while-ongoing): a box that arrived is in the building, a lost one
-		// was paid for, and a cancelled one must not refund twice.
-		if rr.Status != restockStatusOngoing {
+		// was paid for, and a cancelled one must not refund twice. A CREATED BATCH instead (the decision's ⚠ cancel
+		// row): the Owner and up, while it waits for Terima — it is created at arrived, and nothing was paid.
+		if isCreatedBatch(&rr) {
+			mayErr := mayCreateBatch(ctx)
+			if mayErr != nil {
+				return mayErr
+			}
+
+			if rr.Status != restockStatusArrived {
+				return createdBatchNotOpenErr(&rr)
+			}
+		} else if rr.Status != restockStatusOngoing {
 			return errRestockNotOngoing
 		}
+
+		from := rr.Status
 
 		// WHEN it was called off, stamped here rather than left to `updated_at`: any later write would
 		// move that column, and "cancelled last Tuesday" has to stay true afterwards. The transaction's clock, so the
@@ -74,7 +90,12 @@ func (s *Service) RestockRequestCancel(
 			description = restockLogCancelled + " — money returned"
 		}
 
-		logErr := recordRestockLog(tx, rr.ID, restockStatusOngoing, restockStatusCancelled, actor, overrideFrom(ctx), description, now)
+		// A created batch moved no money: its trail says it was cancelled, with no money word, whatever the flag says.
+		if isCreatedBatch(&rr) {
+			description = restockLogCancelled
+		}
+
+		logErr := recordRestockLog(tx, rr.ID, from, restockStatusCancelled, actor, overrideFrom(ctx), description, now)
 		if logErr != nil {
 			return logErr
 		}
@@ -83,6 +104,11 @@ func (s *Service) RestockRequestCancel(
 		itemsErr := tx.Where("restock_id = ?", rr.ID).Order("id").Find(&rr.Items).Error
 		if itemsErr != nil {
 			return itemsErr
+		}
+
+		// A CREATED BATCH stays out of Analytic's Restock (the decision's point 2): its cancel takes nothing back there.
+		if isCreatedBatch(&rr) {
+			return nil
 		}
 
 		// CANCEL on the cancel day: every line's units and its share of the total, and the transaction once per key —
@@ -100,8 +126,10 @@ func (s *Service) RestockRequestCancel(
 	}
 
 	// AFTER the commit: the paying account hears it was called off, and whether the money came back
-	// (a-restock-names-its-paying-account).
-	s.publishRestockMoney(ctx, restockCancelledEvent(&rr, req.Msg.GetMoneyReturned()))
+	// (a-restock-names-its-paying-account). A created batch paid nothing and names no account: nothing is announced.
+	if !isCreatedBatch(&rr) {
+		s.publishRestockMoney(ctx, restockCancelledEvent(&rr, req.Msg.GetMoneyReturned()))
+	}
 
 	return connect.NewResponse(&inventoryv1.RestockRequestCancelResponse{
 		Request: restockRequestToProto(&rr),

@@ -1404,6 +1404,7 @@ erDiagram
         bigint      team_id            "SELLING team that raised it, opaque, no FK (requesting_team_id until 00030)"
         bigint      warehouse_id       "target WAREHOUSE team that accepts it, opaque, no FK"
         text        status             "ongoing / arrived / accepted / lost / cancelled (mapper-guarded, #80)"
+        text        kind               "00076: restock / create_batch (a created batch - no account, parcel or money), DEFAULT restock"
         text        invoice_ref_id     "the store's INVOICE reference (order_ref until 00030), held by one restock of the team not cancelled (00048)"
         text        receipt            "optional: courier tracking number (resi), held by one restock of the team not cancelled (00048)"
         text        receipt_file       "a photo of the label; '' = none"
@@ -2962,6 +2963,44 @@ erDiagram
 - `order_return_problem_items` (the return's own door table) is untouched.
 - **Down** lets `return` in again; the deleted rows stay gone.
 
+### A created batch — `restocks.kind` and its own ledger kind (`00076`)
+
+Built 2026-12-29, backlog #560 phase A —
+[the-selling-owner-creates-a-batch](business/inventory/batch_decision.md#the-selling-owner-creates-a-batch). The selling
+team's Owner and up create a batch: a restock of its own kind that names no paying account, has no parcel and moves no
+money; the warehouse receives it at Terima as any restock (phase B writes its Terima).
+
+```mermaid
+erDiagram
+    restocks {
+        text        kind                "restock or create_batch, DEFAULT restock - CHECK, and no money or parcel on a created batch"
+    }
+    inventory_transactions {
+        text        tx_type             "CHECK + create_batch - a created batch's Terima"
+    }
+    batch_logs {
+        text        change_type         "CHECK + create_batch, create_batch_correction"
+    }
+    product_placement_logs {
+        text        change_type         "CHECK + create_batch, create_batch_correction"
+    }
+    inventory_stock_daily_changes {
+        text        change_type         "CHECK + create_batch, create_batch_correction"
+    }
+```
+
+- **`restocks.kind`** — `TEXT NOT NULL DEFAULT 'restock' CHECK (kind IN ('restock', 'create_batch'))`; every existing
+  row a restock. A created batch is raised at `arrived`, by its creator, at the create's instant.
+- **`restocks_create_batch_no_money_check`** — `kind = 'restock' OR` every one of `finance_account_id`, `payment_type`,
+  `receipt`, `receipt_file`, `shipment_id`, `shipment_cost`, `invoice_ref_id`, `warehouse_additional_cost` and
+  `warehouse_additional_cost_file` empty ('' / 0). The courier charge's NOTE is left out: Terima keeps a note as typed
+  even with no charge, and a note moves no money.
+- **`tx_type` / `change_type`** — `00025`'s and `00043`'s lists plus `create_batch` (its Terima's transaction and its
+  batch and rack rows) and `create_batch_correction` (a received-count correction of one) — never `restock` /
+  `restock_correction`, which Analytic's Restock reads.
+- **Down** restores `00043`'s and `00025`'s lists and drops the column; a database holding a created batch's ledger rows
+  refuses it (they break the old CHECKs) rather than lose stock.
+
 ---
 
 ## region_service
@@ -3769,8 +3808,9 @@ erDiagram
   tables' `day` and `user_settlement_reports.last_day` say they are Jakarta (WIB) days
   ([the-system-runs-on-jakarta-time](technical/architecture/context_decision.md#the-system-runs-on-jakarta-time): *"`DATE`
   columns are Jakarta dates by definition, and the column comment should say so"*). `posted_on`'s `DEFAULT CURRENT_DATE`
-  is the Jakarta day because every session is: `backend/pkgs/san_dbsession` pins `TimeZone=Asia/Jakarta` on every
-  connection the server, `san` and the tests open. Rows written before are not rewritten — there is no real data yet.
+  is the Jakarta day because every session is: the DSN the server, `san` and the tests connect with carries
+  `TimeZone=Asia/Jakarta`, which sets the session's zone. Rows written before are not rewritten — there is no real data
+  yet.
 
 ### The person's last day (`00008`)
 

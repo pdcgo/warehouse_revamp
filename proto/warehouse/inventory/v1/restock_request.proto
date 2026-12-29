@@ -36,6 +36,14 @@ service RestockRequestService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // THE OPEN LOSSES A CREATED BATCH CLAIMS FIRST — *Buat Batch*'s notice under each line
+  // (the-selling-owner-creates-a-batch, point 7): per product asked, the team's lost units in that warehouse no found has
+  // claimed back yet. The selling Owner and up — the roles that create a batch.
+  rpc CreatedBatchOpenLosses(CreatedBatchOpenLossesRequest) returns (CreatedBatchOpenLossesResponse) {
+    // A READ — it writes no row, moves no file and announces nothing (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
   rpc RestockRequestList(RestockRequestListRequest) returns (RestockRequestListResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
@@ -200,6 +208,18 @@ enum RestockRequestStatus {
   RESTOCK_REQUEST_STATUS_LOST = 5;
 }
 
+// What a restock IS (the-selling-owner-creates-a-batch). APPEND ONLY, like every enum here.
+enum RestockKind {
+  // On a create: a restock, exactly as before the kind existed. Never on a read.
+  RESTOCK_KIND_UNSPECIFIED = 0;
+  // A parcel the selling team bought and paid for from a named account.
+  RESTOCK_KIND_RESTOCK = 1;
+  // A CREATED BATCH (*Buat Batch*): the selling team's Owner and up bring goods in at the unit price they type — no
+  // paying account, no parcel (no resi, courier, shipping or Order ID), no money moved. Created straight at ARRIVED;
+  // the warehouse receives it at Terima as it receives any restock.
+  RESTOCK_KIND_CREATE_BATCH = 2;
+}
+
 // How a restock raised BEFORE paying accounts was paid for. READ-ONLY history: restocks already made keep it
 // (a-restock-must-name-the-account-that-paid), and new ones name `finance_account_id` instead.
 enum RestockPaymentType {
@@ -273,9 +293,14 @@ message RestockRequestItem {
     gte: 0
     finite: true
   }];
-  // total ÷ count, for display — never typed. Stored beside the total and rewritten whenever either changes; ignored on
-  // a create or an update.
-  double price_unit = 11;
+  // On a RESTOCK: total ÷ count, for display — never typed. Stored beside the total and rewritten whenever either
+  // changes; ignored on a create or an update. On a CREATED BATCH (RESTOCK_KIND_CREATE_BATCH) it is the line's TYPED unit
+  // price — stored as typed, and `total` = price_unit × count is worked out from it (the-selling-owner-creates-a-batch:
+  // a-line-is-typed-as-its-total does not apply); `total` sent on a created batch's line is ignored.
+  double price_unit = 11 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
 
   // 7 was `received_quantity`, the SELLABLE units only. Replaced by received_count, which includes the broken ones
   // (any-warehouse-member-counts-what-arrived).
@@ -528,6 +553,10 @@ message RestockRequest {
   uint64 settled_by_user_id = 56;
   bool settled_by_is_override = 57;
 
+  // WHAT IT IS — RESTOCK, or CREATE_BATCH for a batch the selling Owner created (the-selling-owner-creates-a-batch): a
+  // restock row on both lists, badged *Buat Batch*. Never UNSPECIFIED on a read. Every read that answers a restock.
+  RestockKind kind = 58;
+
   // Removed in the rewrite.
   reserved 4, 5, 6, 7, 8, 12, 14, 19, 25, 26;
   reserved "product_id", "sku", "name", "quantity", "shipping_code", "order_id", "supplier_id", "cod_shipping_fee",
@@ -539,7 +568,44 @@ message RestockRequest {
 }
 
 message RestockRequestCreateRequest {
-  // The SELLING team's managers and customer service raise a restock.
+  // THE PAYING ACCOUNT FOLLOWS THE KIND (the-selling-owner-creates-a-batch, *What it amends*): a restock names the account
+  // that paid (a-restock-must-name-the-account-that-paid); a created batch names none.
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.account_follows_the_kind"
+    message: "finance_account_id: a restock names the account that paid; a created batch names none"
+    expression: "this.kind == 2 ? this.finance_account_id == 0u : this.finance_account_id > 0u"
+  };
+  // A CREATED BATCH HAS NO PARCEL (the-selling-owner-creates-a-batch, point 1 — straight to Terima): no tracking number,
+  // no label photo, no courier, no shipping, no Order ID. Each is refused when sent on one.
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.create_batch_no_receipt"
+    message: "receipt: a created batch has no tracking number"
+    expression: "this.kind != 2 || this.receipt == ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.create_batch_no_receipt_file"
+    message: "receipt_file: a created batch has no label photo"
+    expression: "this.kind != 2 || this.receipt_file == ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.create_batch_no_shipment"
+    message: "shipment_id: a created batch has no courier"
+    expression: "this.kind != 2 || this.shipment_id == 0u"
+  };
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.create_batch_no_shipment_cost"
+    message: "shipment_cost: a created batch has no shipping"
+    expression: "this.kind != 2 || this.shipment_cost == 0.0"
+  };
+  option (buf.validate.message).cel = {
+    id: "restock_request_create.create_batch_no_invoice_ref"
+    message: "invoice_ref_id: a created batch has no Order ID"
+    expression: "this.kind != 2 || this.invoice_ref_id == ''"
+  };
+
+  // The SELLING team's managers and customer service raise a restock. A CREATED BATCH is narrower — the selling Owner and
+  // up (Root, the Administrator) only — which the handler says (the policy cannot name a rule per kind):
+  // create_batch_owner_only.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
@@ -563,8 +629,9 @@ message RestockRequestCreateRequest {
   string receipt_file = 18 [(buf.validate.field).string.max_len = 500];
   uint64 shipment_id = 17;
   string invoice_ref_id = 12 [(buf.validate.field).string.max_len = 100];
-  // REQUIRED — every restock names the account that paid (a-restock-must-name-the-account-that-paid).
-  uint64 finance_account_id = 16 [(buf.validate.field).uint64.gt = 0];
+  // REQUIRED on a restock — it names the account that paid (a-restock-must-name-the-account-that-paid); 0 on a created
+  // batch, which names none. The message's rule `account_follows_the_kind` says which.
+  uint64 finance_account_id = 16;
   // Zero is legitimate (free shipping).
   double shipment_cost = 13 [(buf.validate.field).double = {
     gte: 0
@@ -573,6 +640,11 @@ message RestockRequestCreateRequest {
   // The raise's note: a non-empty one (trimmed) is the restock's FIRST timeline note — the selling team's, by the raiser,
   // at the raise (a-restocks-notes-are-a-timeline-added-to-never-edited). Blank adds none.
   string note = 15 [(buf.validate.field).string.max_len = 1000];
+
+  // WHAT IS RAISED: UNSPECIFIED or RESTOCK = a restock, exactly as before the kind existed; CREATE_BATCH = a created batch
+  // (the-selling-owner-creates-a-batch) — the selling Owner and up only, no account, no parcel, each line's typed
+  // `price_unit`, created at ARRIVED, and no money moves.
+  RestockKind kind = 19 [(buf.validate.field).enum.defined_only = true];
 
   reserved 3, 4, 5, 6, 7, 9, 11, 14;
   reserved "product_id", "sku", "name", "quantity", "shipping_code", "order_id", "supplier_id", "payment_type";
@@ -624,6 +696,46 @@ message RestockReceiptHeldByOtherTeamRequest {
 // leaves the server (a selling team cannot read another team's restocks).
 message RestockReceiptHeldByOtherTeamResponse {
   bool held = 1;
+}
+
+message CreatedBatchOpenLossesRequest {
+  // Who may create a batch (the-selling-owner-creates-a-batch, its 🔄 *the selling Owner and up*): the form asks as the
+  // Owner picks the warehouse and the products.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER
+    ]
+  };
+
+  // The team whose losses — the goods' owner.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The warehouse the batch goes to.
+  uint64 warehouse_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The form's products, each once.
+  repeated uint64 product_ids = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 500
+    unique: true
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+// One product's open loss: the units its team lost in the warehouse that no found has claimed back.
+message CreatedBatchOpenLoss {
+  uint64 product_id = 1;
+  int64 units = 2;
+}
+
+// Only the products asked that HAVE an open loss there, by product id — a product with none is absent.
+message CreatedBatchOpenLossesResponse {
+  repeated CreatedBatchOpenLoss losses = 1;
 }
 
 message RestockRequestListRequest {

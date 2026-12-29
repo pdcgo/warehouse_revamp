@@ -1417,6 +1417,41 @@ func refusalRows() []refusalRow {
 				MetricRefused: &analytic_basev1.MetricRefusal{Reason: analytic_basev1.MetricRefusalReason_METRIC_REFUSAL_REASON_NO_METRIC},
 			}},
 		},
+		{
+			name: "create_batch_owner_only",
+			err:  createBatchOwnerOnly(errCreateBatchOwnerOnly),
+			code: connect.CodePermissionDenied,
+			msg:  "a created batch is created, edited and cancelled by the selling team's Owner, Root or the Administrator only",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_CreateBatchOwnerOnly{CreateBatchOwnerOnly: &inventoryv1.CreateBatchOwnerOnlyError{}}},
+		},
+		{
+			name: "restock_is_created_batch",
+			err:  restockIsCreatedBatch(createdBatchHasNoParcel("it is never given up as lost — cancel it instead")),
+			code: connect.CodeFailedPrecondition,
+			msg:  "a created batch has no parcel: it is never given up as lost — cancel it instead",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_RestockIsCreatedBatch{RestockIsCreatedBatch: &inventoryv1.RestockIsCreatedBatchError{}}},
+		},
+		{
+			name: "created_batch_not_open",
+			err:  createdBatchNotOpen(createdBatchNotOpenErr(&models.Restock{Status: restockStatusAccepted})),
+			code: connect.CodeFailedPrecondition,
+			msg:  "a created batch is edited or cancelled only until the warehouse receives it: this one is accepted",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_CreatedBatchNotOpen{CreatedBatchNotOpen: &inventoryv1.CreatedBatchNotOpenError{RestockStatus: inventoryv1.RestockRequestStatus_RESTOCK_REQUEST_STATUS_ACCEPTED}}},
+		},
+		{
+			name: "created_batch_no_courier",
+			err:  createdBatchNoCourier(errCreatedBatchNoCourier),
+			code: connect.CodeInvalidArgument,
+			msg:  "a created batch has no courier, so its Terima takes no courier's charge",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_CreatedBatchNoCourier{CreatedBatchNoCourier: &inventoryv1.CreatedBatchNoCourierError{}}},
+		},
+		{
+			name: "created_batch_correction_claims",
+			err:  createdBatchCorrectionClaims(createdBatchCorrectionClaimsErr(&models.RestockItem{ProductID: 7, Name: "Kaos"})),
+			code: connect.CodeFailedPrecondition,
+			msg:  "this created batch's line meets a lost unit here — its received count is not corrected; use Sesuaikan Stok",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_CreatedBatchCorrectionClaims{CreatedBatchCorrectionClaims: &inventoryv1.CreatedBatchCorrectionClaimsError{ProductId: 7, ProductName: "Kaos"}}},
+		},
 	}
 }
 

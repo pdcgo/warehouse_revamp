@@ -37,6 +37,10 @@ import (
 // An edit's DIFFERENCE lands on Analytic's Restock on the edit day (the-restock-before-the-accept-prototype-is-accepted):
 // the ordered as it was out, as it is in — lines, shipping, warehouse — noted on the stock transaction's report, which
 // writes it as the transaction's last statement (restock_metric_fold.go).
+//
+// A CREATED BATCH (restock_create_batch.go) is edited by the selling Owner and up only, while arrived (the arrived path:
+// lines only, the parcel fields still empty), each line at its typed unit price — and its edit writes nothing on
+// Analytic's Restock and announces no money.
 func (s *Service) RestockRequestUpdate(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.RestockRequestUpdateRequest],
@@ -80,6 +84,21 @@ func (s *Service) RestockRequestUpdate(
 			Error
 		if loadErr != nil {
 			return loadErr
+		}
+
+		// A CREATED BATCH (the-selling-owner-creates-a-batch, the decision's ⚠ edit row): the Owner and up edit it, and
+		// only while it waits for Terima — its lines, as an arrived restock's are, each at its typed unit price.
+		if isCreatedBatch(&rr) {
+			mayErr := mayCreateBatch(ctx)
+			if mayErr != nil {
+				return mayErr
+			}
+
+			if rr.Status != restockStatusArrived {
+				return createdBatchNotOpenErr(&rr)
+			}
+
+			msg = createdBatchEdit(msg)
 		}
 
 		var stored []inventory_service_models.RestockItem
@@ -213,6 +232,11 @@ func (s *Service) RestockRequestUpdate(
 			return linkErr
 		}
 
+		// A CREATED BATCH stays out of Analytic's Restock (the decision's point 2): its edit moves nothing there.
+		if isCreatedBatch(&rr) {
+			return nil
+		}
+
 		// THE DIFFERENCE: what was created out, what is created in — they net per key, so an unchanged line adds nothing,
 		// a moved restock leaves the old warehouse and reaches the new one, and changed shipping moves every line's share.
 		after := restockShareFacts(&rr, rr.Items, restockOrdered, 1)
@@ -249,8 +273,8 @@ func (s *Service) RestockRequestUpdate(
 
 	// AFTER the commit, and only when the edit moved money: the amount changed, or the paying account did
 	// (an-edit-sends-the-difference, an-edit-may-move-the-payment-to-another-account). A tracking number changes nothing
-	// the account holds.
-	if rr.FinanceAccountID != oldAccount || !san_money.Equal(restockAmount(&rr), oldAmount) {
+	// the account holds. A created batch moved no money and names no account: its edit announces nothing.
+	if !isCreatedBatch(&rr) && (rr.FinanceAccountID != oldAccount || !san_money.Equal(restockAmount(&rr), oldAmount)) {
 		s.publishRestockMoney(ctx, restockUpdatedEvent(&rr, editLogID, oldAccount, oldAmount, actorFrom(ctx), editedAt))
 	}
 
@@ -354,7 +378,7 @@ func editArrived(
 	for _, item := range msg.GetItems() {
 		old, ok := byProduct[item.GetProductId()]
 		if !ok {
-			row := restockItemModels([]*inventoryv1.RestockRequestItem{item})[0]
+			row := restockKindItemModels(rr.Kind, []*inventoryv1.RestockRequestItem{item})[0]
 			row.RestockID = rr.ID
 			added = append(added, row)
 
@@ -369,6 +393,12 @@ func editArrived(
 		old.Count = item.GetCount()
 		old.Total = item.GetTotal()
 		old.PriceUnit = linePriceUnit(old.Total, old.Count)
+
+		// A created batch's line keeps its unit price as typed; its total (createdBatchEdit's) follows it.
+		if isCreatedBatch(rr) {
+			old.PriceUnit = item.GetPriceUnit()
+		}
+
 		old.Note = item.GetNote()
 
 		lineErr := tx.

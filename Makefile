@@ -142,7 +142,7 @@ POSTGRES_DB       ?= postgres
 # The same keyword DSN san_dbtarget.LocalDSN() assembles. Passing it explicitly is what
 # makes `dev-setup` non-interactive: the CLI prompts for Local-or-Production only when it
 # has to work the target out for itself.
-DEV_DSN ?= host=$(POSTGRES_HOST) port=$(POSTGRES_PORT) user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) dbname=$(POSTGRES_DB) sslmode=disable
+DEV_DSN ?= host=$(POSTGRES_HOST) port=$(POSTGRES_PORT) user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) dbname=$(POSTGRES_DB) sslmode=disable TimeZone=Asia/Jakarta
 
 ifeq ($(OS),Windows_NT)
 API_BIN := backend/bin/app_development.exe

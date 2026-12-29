@@ -5,11 +5,17 @@ finds it without having to re-read every decision log.
 
 ## Jakarta time — ✅ APPLIED 2026-11-05
 
-> **Built.** Steps 1, 2, 3 and 5 below are done: `backend/pkgs/san_dbsession` pins `TimeZone=Asia/Jakarta` on every
-> connection — the dev server (`cmd/app_development/deps.go`), `cmd/shipment_service`, `san` (`NewDatabase`,
-> `openDatabase`, so `migrate` too) and `san_testdb` — set on the parsed config, so a DSN in any form, naming any zone, is
-> Jakarta. Settlement `00009` writes the column comments. Tests: `san_dbsession/session_test.go`,
-> `settlement_v1/post_entry_jakarta_test.go`. Existing rows were not rewritten — revamp holds no real data
+> 🔄 **2026-12-29 (#562):** plain GORM opens the database and the zone rides in each DSN; `backend/pkgs/san_dbsession`,
+> which pinned it on the parsed config whatever the DSN said, is removed
+> ([the-system-runs-on-jakarta-time](../../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)).
+>
+> **Built.** Steps 1, 2, 3 and 5 below are done: every DSN the system writes carries `TimeZone=Asia/Jakarta`, and the
+> openers are plain — the dev server and `cmd/shipment_service` (`NewDatabase`: `gorm.Open(postgres.Open(dsn))`, whose
+> driver sets the session's zone from the DSN), `san` (`NewDatabase` the same; `openDatabase`, so `migrate` too:
+> `sql.Open("pgx", dsn)`) and `san_testdb` (`sql.Open("pgx", dsn)`). Nothing adds the zone to a DSN that lacks it:
+> `DATABASE_URL`, `PRODUCTION_DATABASE_URL` and `TEST_DATABASE_URL` must carry it. Settlement `00009` writes the column
+> comments. Tests: `san_testdb` `TestSession_IsOnTheJakartaCalendar`, `cmd/app_development`
+> `TestNewDatabase_TheSessionIsOnTheDSNsTimeZone`, `settlement_v1/post_entry_jakarta_test.go`. Existing rows were not rewritten — revamp holds no real data
 > (revamp-has-no-real-orders-yet), which answers *the one thing to decide* below. Step 4 (`expense_records.occurred_at`)
 > needs nothing: the form sends the picked date string.
 >

@@ -130,9 +130,11 @@ func RestockCountCorrectionEventsOn(db *gorm.DB, day string) ([]*eventsv1.Event,
 
 	var restocks []models.Restock
 
+	// A created batch's corrections announce nothing (the-selling-owner-creates-a-batch — never bought from its
+	// supplier): its rows find no restock here, so they build no event.
 	err = db.
 		Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("id ASC") }).
-		Where("id IN ?", ids).
+		Where("id IN ? AND kind = ?", ids, restockKindRestock).
 		Find(&restocks).
 		Error
 	if err != nil {
@@ -176,9 +178,12 @@ func RestockCountCorrectionDays(db *gorm.DB, restockIDs []uint64) (map[uint64][]
 
 	var rows []models.RestockCountCorrection
 
+	// A created batch's corrections moved no supplier figure (it publishes no event): never a day to re-fold.
 	err := db.
 		Select("restock_id", "created_at").
 		Where("restock_id IN ?", restockIDs).
+		Where("NOT EXISTS (SELECT 1 FROM restocks r WHERE r.id = restock_count_corrections.restock_id AND r.kind = ?)",
+			restockKindCreateBatch).
 		Order("restock_id, created_at").
 		Find(&rows).
 		Error

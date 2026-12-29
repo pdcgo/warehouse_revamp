@@ -346,6 +346,12 @@ func (s *Service) createReship(
 			return nil
 		}
 
+		// A CREATED BATCH takes no resolution (the-selling-owner-creates-a-batch) — a reship of its broken units may go,
+		// but never as its `return` row (RestockResolutionCreate refuses the same).
+		if isCreatedBatch(rr) {
+			return createdBatchHasNoParcel("it takes no refund, return or reshipping")
+		}
+
 		eligibleErr := restockTakesResolutions(tx, rr)
 		if eligibleErr != nil {
 			return eligibleErr

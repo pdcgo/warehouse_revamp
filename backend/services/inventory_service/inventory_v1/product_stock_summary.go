@@ -41,7 +41,8 @@ func (s *Service) ProductStockSummary(
 
 	readyValue := values[productID]
 
-	// ONGOING — inbound on restocks not yet accepted, and the estimated cost of those lines.
+	// ONGOING — inbound on restocks not yet accepted, and the estimated cost of those lines. A created batch is left out —
+	// stock only at its Terima (the-selling-owner-creates-a-batch), as Analytic's Ongoing Stock.
 	type ongoing struct {
 		Qty   int64
 		Value float64
@@ -53,7 +54,7 @@ func (s *Service) ProductStockSummary(
 		SELECT COALESCE(SUM(i.count), 0) AS qty, COALESCE(SUM(i.total), 0) AS value
 		FROM restock_items i
 		JOIN restocks r ON r.id = i.restock_id
-		WHERE r.warehouse_id = ? AND i.product_id = ? AND r.status IN ?`,
+		WHERE r.warehouse_id = ? AND i.product_id = ? AND r.status IN ? AND r.kind = 'restock'`,
 		warehouseID, productID, restockInboundStatuses).Scan(&o).Error
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)

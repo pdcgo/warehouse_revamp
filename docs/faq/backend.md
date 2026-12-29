@@ -103,7 +103,9 @@ is reviewing on.
 - The e2e resets `warehouse_test` fresh each run and drops it after
   (`go run ./tools/san db reset-test | drop-test`), and serves on **dedicated ports 8081 / 5175** so
   it can run while your dev servers are up.
-- Override the target with `TEST_DATABASE_URL`.
+- Override the target with `TEST_DATABASE_URL` — it must carry `TimeZone=Asia/Jakarta`, the production calendar
+  ([the-system-runs-on-jakarta-time](../technical/architecture/context_decision.md#the-system-runs-on-jakarta-time)); nothing adds it, and
+  `TestSession_IsOnTheJakartaCalendar` fails without it.
 
 ---
 

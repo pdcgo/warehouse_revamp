@@ -43,10 +43,10 @@ func getEnv(key, fallback string) string {
 }
 
 // LocalDSN is assembled from env with dev-friendly defaults, so a fresh checkout works with no
-// configuration.
+// configuration. Its `TimeZone=Asia/Jakarta` is the session's calendar (the-system-runs-on-jakarta-time).
 func LocalDSN() string {
 	return fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable TimeZone=Asia/Jakarta",
 		getEnv("POSTGRES_HOST", "localhost"),
 		getEnv("POSTGRES_PORT", "5433"), // docker-compose maps us to 5433 — 5432 is taken
 

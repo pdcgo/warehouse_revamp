@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"net/http"
+	_ "time/tzdata" // the zone database GORM's driver loads the DSN's TimeZone from, also on a host without one
 
 	"github.com/redis/go-redis/v9"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
@@ -12,7 +14,6 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/user/v1/userv1connect"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_caches"
-	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbsession"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_verification"
 	"github.com/pdcgo/warehouse_revamp/backend/services/document_service/docstore"
@@ -30,9 +31,10 @@ func NewDocumentConfig(cfg *Config) docstore.Config {
 }
 
 // NewDatabase opens the shared Postgres. GORM reads and writes rows; goose owns the schema.
-// There is deliberately no AutoMigrate. Every session is on the Jakarta calendar (san_dbsession).
+// There is deliberately no AutoMigrate. The session's calendar is the DSN's `TimeZone=Asia/Jakarta`
+// (the-system-runs-on-jakarta-time), which the postgres driver sets on every connection.
 func NewDatabase(cfg *Config) (*gorm.DB, error) {
-	return san_dbsession.OpenGORM(cfg.DatabaseURL, &gorm.Config{
+	return gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
 		TranslateError: true,
 		Logger:         logger.Default.LogMode(logger.Warn),
 	})

@@ -78,7 +78,7 @@ func (s *Service) LiabilityDaily(
 
 	// THE JAKARTA DAY, explicitly (the-liability-day-is-the-jakarta-day): a fee owed at 06:00 WIB lands on that WIB
 	// day, not the UTC day before — and at 00:30 WIB on 1 January in January and in that year. Named rather than left
-	// to the session's TimeZone — the session is Jakarta too (san_dbsession), but a bucket whose row disagreed with
+	// to the session's TimeZone — the session is Jakarta too (its DSN's TimeZone), but a bucket whose row disagreed with
 	// the bounds above, which Go parses as Jakarta midnights, would be unreadable, so the two are one calendar by
 	// construction rather than by configuration. The day itself at the daily grain (the SQL, and so the plan, the
 	// daily read always had), its month's or year's first day otherwise.

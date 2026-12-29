@@ -164,32 +164,13 @@ func LoadCountBook(tx *gorm.DB, warehouseID uint64, products []CountProduct, loc
 	var claimBatches []uint64
 
 	if len(overOwners) > 0 {
-		pairs := make([][]any, 0, len(overOwners))
-		for _, o := range overOwners {
-			pairs = append(pairs, []any{o.TeamID, o.ProductID})
-		}
-
-		query := tx
-		if lock {
-			query = query.Clauses(clause.Locking{Strength: "UPDATE"})
-		}
-
-		var losses []models.WarehouseStockProblem
-
-		err := query.
-			Where("warehouse_id = ? AND (team_id, product_id) IN ? AND problem_type = ? AND claimed_stock_count < claimable_stock_count",
-				warehouseID, pairs, models.ProblemLost).
-			Order("created_at, id").
-			Find(&losses).Error
+		losses, batchIDs, err := openLosses(tx, warehouseID, overOwners, lock)
 		if err != nil {
-			return book, fmt.Errorf("open losses of %d product(s): %w", len(pairs), err)
+			return book, err
 		}
 
-		for _, l := range losses {
-			owner := inventory_ledgers.ProductOwner{TeamID: l.TeamID, ProductID: l.ProductID}
-			book.OpenLosses[owner] = append(book.OpenLosses[owner], l)
-			claimBatches = append(claimBatches, l.BatchID)
-		}
+		book.OpenLosses = losses
+		claimBatches = batchIDs
 
 		book.NewestPrice, err = newestPricesHere(tx, warehouseID, overOwners)
 		if err != nil {
@@ -322,25 +303,8 @@ func settleProduct(book CountBook, p CountProduct) (ProductSettlement, error) {
 
 	// FOUND — claim the oldest open losses, then mint the remainder at the newest price here.
 	if r > 0 {
-		left := r
-
-		for _, loss := range book.OpenLosses[owner] {
-			if left == 0 {
-				break
-			}
-
-			open := loss.ClaimableStockCount - loss.ClaimedStockCount
-			if open <= 0 {
-				continue
-			}
-
-			n := min(open, left)
-			s.Lines = append(s.Lines, SettleLine{
-				Type: SettleClaim, BatchID: loss.BatchID, ProblemID: loss.ID, Count: n,
-				PriceUnit: loss.PriceUnit, Amount: float64(n) * loss.PriceUnit,
-			})
-			left -= n
-		}
+		claims, left := claimOldest(book.OpenLosses[owner], r)
+		s.Lines = append(s.Lines, claims...)
 
 		if left > 0 {
 			price, ok := book.NewestPrice[owner]
@@ -689,22 +653,17 @@ func PostCountFinalize(tx *gorm.DB, f CountFinalize) (CountPosted, error) {
 
 			var value float64
 
-			for _, l := range s.Lines {
-				if l.Type != SettleClaim {
-					continue
-				}
+			claimRows, claimValues, claimErr := addClaims(book.Batches, &batchWrites, ct.Transaction, s.Lines,
+				string(models.TxFound), f.ActorID, f.Description)
+			if claimErr != nil {
+				return CountPosted{}, claimErr
+			}
 
-				added, addErr := inventory_ledgers.AddAtPrice(book.Batches, &batchWrites, ct.Transaction, l.BatchID, l.Count,
-					l.PriceUnit, string(models.TxFound), f.ActorID, f.Description)
-				if addErr != nil {
-					return CountPosted{}, addErr
-				}
+			claims = append(claims, claimRows...)
 
-				claims = append(claims, models.ProblemClaimedTransaction{
-					ProblemID: l.ProblemID, TransactionID: ct.Transaction.ID, ClaimedStockCount: l.Count,
-				})
-				ct.ClaimedValue += added.Valuation
-				value += added.Valuation
+			for _, v := range claimValues {
+				ct.ClaimedValue += v
+				value += v
 			}
 
 			if mintN > 0 {
@@ -869,6 +828,122 @@ func takenProblems(
 	}
 
 	return rows, lost
+}
+
+// openLosses reads the register's OPEN lost rows of the owners' products in the warehouse — `lost`, with
+// claimed_stock_count < claimable_stock_count — oldest first (created_at, then id: a-surplus-claims-the-oldest-loss-first),
+// grouped by owner in that order, and the batches they return units into. With lock every row is locked FOR UPDATE —
+// the record rows a claim changes, taken before any batch (rule 21 of the ledgers). The ONE read a claim starts from:
+// a count's book (LoadCountBook, and through it a found's approval) and a created batch's Terima (PostCreatedBatch).
+func openLosses(
+	tx *gorm.DB,
+	warehouseID uint64,
+	owners []inventory_ledgers.ProductOwner,
+	lock bool,
+) (map[inventory_ledgers.ProductOwner][]models.WarehouseStockProblem, []uint64, error) {
+	out := map[inventory_ledgers.ProductOwner][]models.WarehouseStockProblem{}
+	if len(owners) == 0 {
+		return out, nil, nil
+	}
+
+	pairs := make([][]any, 0, len(owners))
+	for _, o := range owners {
+		pairs = append(pairs, []any{o.TeamID, o.ProductID})
+	}
+
+	query := tx
+	if lock {
+		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+
+	var losses []models.WarehouseStockProblem
+
+	err := query.
+		Where("warehouse_id = ? AND (team_id, product_id) IN ? AND problem_type = ? AND claimed_stock_count < claimable_stock_count",
+			warehouseID, pairs, models.ProblemLost).
+		Order("created_at, id").
+		Find(&losses).Error
+	if err != nil {
+		return nil, nil, fmt.Errorf("open losses of %d product(s): %w", len(pairs), err)
+	}
+
+	var batchIDs []uint64
+
+	for _, l := range losses {
+		owner := inventory_ledgers.ProductOwner{TeamID: l.TeamID, ProductID: l.ProductID}
+		out[owner] = append(out[owner], l)
+		batchIDs = append(batchIDs, l.BatchID)
+	}
+
+	return out, batchIDs, nil
+}
+
+// claimOldest is the claim lines `units` surplus units post over ONE owner's open losses, oldest first: each loss takes
+// what is still open on it, into its batch at its own price, until the units run out
+// (a-surplus-claims-the-oldest-loss-first). It returns the lines and the units left over — which mint, when there are
+// more units than open losses. A count's surplus and a created batch's good units claim through here.
+func claimOldest(losses []models.WarehouseStockProblem, units int64) ([]SettleLine, int64) {
+	var lines []SettleLine
+
+	left := units
+
+	for _, loss := range losses {
+		if left == 0 {
+			break
+		}
+
+		open := loss.ClaimableStockCount - loss.ClaimedStockCount
+		if open <= 0 {
+			continue
+		}
+
+		n := min(open, left)
+		lines = append(lines, SettleLine{
+			Type: SettleClaim, BatchID: loss.BatchID, ProblemID: loss.ID, Count: n,
+			PriceUnit: loss.PriceUnit, Amount: float64(n) * loss.PriceUnit,
+		})
+		left -= n
+	}
+
+	return lines, left
+}
+
+// addClaims returns each claim line's units into its loss's LOCKED batch at the loss's price (AddAtPrice: the batch's
+// own price_unit is untouched, a batch at 0 reopens), as `changeType` rows of transaction t, and hands back the claim rows
+// writeClaims stores and the value each claim added, in line order. Lines other than claims are skipped. A count's found
+// and a created batch's Terima return claimed units through here.
+func addClaims(
+	batches *inventory_ledgers.LockedBatches,
+	w *inventory_ledgers.BatchWrites,
+	t models.InventoryTransaction,
+	lines []SettleLine,
+	changeType string,
+	actorID uint64,
+	description string,
+) ([]models.ProblemClaimedTransaction, []float64, error) {
+	var (
+		claims []models.ProblemClaimedTransaction
+		values []float64
+	)
+
+	for _, l := range lines {
+		if l.Type != SettleClaim {
+			continue
+		}
+
+		added, err := inventory_ledgers.AddAtPrice(batches, w, t, l.BatchID, l.Count, l.PriceUnit, changeType, actorID,
+			description)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		claims = append(claims, models.ProblemClaimedTransaction{
+			ProblemID: l.ProblemID, TransactionID: t.ID, ClaimedStockCount: l.Count,
+		})
+		values = append(values, added.Valuation)
+	}
+
+	return claims, values, nil
 }
 
 // writeClaims writes each claim's row and raises its problem's claimed count, in two statements whatever their number
