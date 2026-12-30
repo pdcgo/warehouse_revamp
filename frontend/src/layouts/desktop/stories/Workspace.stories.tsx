@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { teams } from "../../../../.storybook/fixtures";
+import { layerHears } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { Sidebar } from "../Sidebar";
 import { SELLING, SIDEBAR_META, WAREHOUSE } from "./kit";
 
-// THE SIDEBAR — WORKSPACE: the team switcher on the sidebar, what it lists and where its panel opens.
+// THE SIDEBAR — WORKSPACE: the team switcher on the sidebar, what it lists and where its window opens.
 
 const meta = {
   title: "Layouts/Desktop/Sidebar/Workspace",
@@ -29,57 +30,54 @@ export const TheTeamSwitcherListsEveryTeamAndMarksTheCurrentOne: Story = {
 
     await userEvent.click(await canvas.findByTestId("team-switcher"));
 
-    // A panel under the card, portalled out of the sidebar (the-workspace-opens-under-its-card).
-    const panel = await screen.findByTestId("team-switcher-panel");
-    await waitFor(() => expect(panel).toBeVisible());
+    // A window in the middle, portalled out of the sidebar (the-workspace-is-a-window-in-the-middle).
+    const window = await screen.findByTestId("team-switcher-window");
+    await layerHears(window);
     for (const team of teams) {
       await expect(screen.getByTestId(`team-option-${team.id}`)).toBeInTheDocument();
     }
 
-    // Searched from the heading's icon, the field opening under it (the-workspace-search-opens-under-its-heading).
-    await userEvent.click(screen.getByTestId("team-search-mine"));
-    const search = await screen.findByTestId("team-search");
+    // Searched from the box at its top, the cursor already in it.
+    const search = screen.getByTestId("team-search");
+    await waitFor(() => expect(search).toHaveFocus());
     await userEvent.type(search, SELLING.name, { delay: 40 });
     await waitFor(() => expect(screen.queryByTestId(`team-option-${WAREHOUSE.id}`)).toBeNull());
     await expect(screen.getByTestId(`team-option-${SELLING.id}`)).toBeInTheDocument();
   },
 };
 
-// THE WORKSPACE OPENS UNDER ITS CARD (owner: *"workspace, di panel aja langsung di bawahnya"*,
-// `the-workspace-opens-under-its-card`) — a panel straight below the switcher, as wide as it; not a dialog in the
-// middle of the screen.
-export const TheWorkspaceOpensUnderItsCard: Story = {
-  name: "Opens under its card",
+// THE WORKSPACE IS A WINDOW IN THE MIDDLE (owner: *"C"*, `the-workspace-is-a-window-in-the-middle`) — centred over the
+// dimmed page, about 760px wide, not a panel under the card; × closes it, as Escape and a click outside do.
+export const TheWorkspaceIsAWindowInTheMiddle: Story = {
+  name: "A window in the middle",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const card = await canvas.findByTestId("team-switcher", {}, { timeout: 4000 });
-    await userEvent.click(card);
-    const panel = await screen.findByTestId("team-switcher-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    // Not the centred dialog — no backdrop dims the page.
-    await expect(document.querySelector("[data-scope='dialog'][data-part='backdrop']")).toBeNull();
+    await userEvent.click(await canvas.findByTestId("team-switcher", {}, { timeout: 4000 }));
+    const window = await screen.findByTestId("team-switcher-window");
+    await layerHears(window);
+    // The page dims under it.
+    await expect(document.querySelector("[data-scope='dialog'][data-part='backdrop']")).not.toBeNull();
 
-    const c = card.getBoundingClientRect();
-    // Measured once the panel has finished growing in — it opens with a scale.
     await waitFor(() => {
-      const p = panel.getBoundingClientRect();
-      expect(Math.round(p.top - c.bottom)).toBe(6);
-      expect(Math.round(p.left)).toBe(Math.round(c.left));
-      expect(Math.round(p.width)).toBe(Math.round(c.width));
+      const w = window.getBoundingClientRect();
+      expect(Math.abs(w.left + w.width / 2 - document.documentElement.clientWidth / 2)).toBeLessThan(10);
+      expect(Math.round(w.width)).toBeLessThanOrEqual(760);
     });
+    // Over the sidebar, not under its card.
+    await expect(window.getBoundingClientRect().right).toBeGreaterThan(canvas.getByTestId("sidebar").getBoundingClientRect().right);
 
     // ⚠ Not by picking a team — a pick hard-reloads the app (switching re-scopes everything), which a story
-    // cannot survive. Escape closes it, as an outside click does.
-    await expect(within(panel).getByTestId(`team-option-${SELLING.id}`)).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByTestId("team-switcher-panel")).toBeNull());
+    // cannot survive. The × closes it.
+    await expect(within(window).getByTestId(`team-option-${SELLING.id}`)).toBeVisible();
+    await userEvent.click(within(window).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("team-switcher-window")).toBeNull());
   },
 };
 
-// …and collapsed, beside the avatar, to the right of the rail.
-export const ACollapsedWorkspaceOpensBesideTheRail: Story = {
-  name: "Collapsed, beside the rail",
+// …and collapsed, the avatar opens the same window, in the middle.
+export const ACollapsedWorkspaceOpensTheSameWindow: Story = {
+  name: "Collapsed, the same window",
   beforeEach: () => {
     localStorage.setItem("wh-sidebar-collapsed", "1");
   },
@@ -87,10 +85,24 @@ export const ACollapsedWorkspaceOpensBesideTheRail: Story = {
     const canvas = within(canvasElement);
 
     await userEvent.click(await canvas.findByTestId("team-switcher", {}, { timeout: 4000 }));
-    const panel = await screen.findByTestId("team-switcher-panel");
-    await waitFor(() => expect(panel).toBeVisible());
-    await waitFor(() =>
-      expect(panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(canvas.getByTestId("sidebar").getBoundingClientRect().right),
-    );
+    const window = await screen.findByTestId("team-switcher-window");
+    await layerHears(window);
+    await waitFor(() => {
+      const w = window.getBoundingClientRect();
+      expect(Math.abs(w.left + w.width / 2 - document.documentElement.clientWidth / 2)).toBeLessThan(10);
+    });
+    await expect(screen.getByTestId("team-search")).toHaveFocus();
+  },
+};
+
+// CTRL K opens it from anywhere in the app — here, from the sidebar's page with nothing focused.
+export const CtrlKOpensTheWorkspace: Story = {
+  name: "Ctrl K opens it",
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByTestId("team-switcher", {}, { timeout: 4000 });
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await layerHears(await screen.findByTestId("team-switcher-window"));
+    await waitFor(() => expect(screen.getByTestId("team-search")).toHaveFocus());
   },
 };

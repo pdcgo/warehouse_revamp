@@ -34,7 +34,6 @@ async function as(page: Page, username: string) {
   }
 
   await page.getByTestId("team-switcher").click();
-  await page.getByTestId("team-search-mine").click();
   await page.getByTestId("team-search").fill(TEAM_NAME);
   await page.getByTestId(/^team-option-/).first().click();
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);

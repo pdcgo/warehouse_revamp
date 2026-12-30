@@ -72,7 +72,6 @@ async function ok<T = Record<string, any>>(page: Page, method: string, body: unk
 // Root is in many teams — pick this spec's.
 async function useTeam(page: Page) {
   await page.getByTestId("team-switcher").click();
-  await page.getByTestId("team-search-mine").click();
   await page.getByTestId("team-search").fill(TEAM_NAME);
   await page.getByTestId(/^team-option-/).first().click();
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);

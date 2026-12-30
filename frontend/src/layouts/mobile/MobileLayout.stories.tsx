@@ -7,12 +7,13 @@ import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
 import { manySuppliers } from "../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../.storybook/supplierStub";
-import { asAdminTeam, asPlatformOnly, asRole, withTeamName } from "../../../.storybook/sessionScenario";
+import { asAdminTeam, asPlatformOnly, asRole, withExtraTeams, withTeamName } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { PhoneFoot } from "../../components/chrome/PhoneFoot";
 import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
 import { userEvent } from "../../lib/userEventStory";
 import { FILLS_PHONE } from "../shell";
+import { more, NINETEEN_MORE_TEAMS, pickedLast } from "../teamSwitcherStory";
 import { MobileLayout } from "./MobileLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";
 
@@ -358,10 +359,30 @@ export const TheWorkspaceKeepsItsSize: Story = {
     await waitFor(() => expect(Math.round(drawer.getBoundingClientRect().height)).toBe(Math.round(window.innerHeight * 0.75)));
     const before = Math.round(drawer.getBoundingClientRect().height);
 
-    await userEvent.click(screen.getByTestId("team-search-mine"));
     await userEvent.type(await screen.findByTestId("team-search"), "zzz", { delay: 30 });
     await waitFor(() => expect(screen.getByText("No teams found.")).toBeVisible());
     await expect(Math.round(drawer.getBoundingClientRect().height)).toBe(before);
+  },
+};
+
+// THE DRAWER HOLDS THE WINDOW'S CONTENT (`the-workspace-is-a-window-in-the-middle`, its ⚠ phone reading) — the search,
+// the type chips in one sideways row, *Terakhir dipakai*, then every team by type, A–Z, one team to a row — for a member
+// of 24 teams.
+export const TheWorkspaceDrawerWithManyTeams: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    withExtraTeams(NINETEEN_MORE_TEAMS)();
+    pickedLast([SELLING, WAREHOUSE, more("Toko Kamboja"), more("Toko Sakura")])();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("team-switcher", {}, { timeout: 4000 }));
+    const drawer = await screen.findByTestId("team-switcher-drawer");
+    await waitFor(() => expect(drawer).toBeVisible());
+    await expect(within(drawer).getByTestId("team-recent")).toBeVisible();
+    await expect(within(drawer).getByTestId("team-chip-selling")).toBeVisible();
+    await expect(within(drawer).getByTestId("team-group-warehouse")).toHaveTextContent("Warehouse · 5");
   },
 };
 

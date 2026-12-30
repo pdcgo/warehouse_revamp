@@ -66,7 +66,7 @@ import { ShipmentChannelService } from "../src/gen/warehouse/shipment/v1/shipmen
 import { ReceiptCheckResult, ReceiptService } from "../src/gen/warehouse/shipment/v1/receipt_pb";
 import { ShipmentTrackingService } from "../src/gen/warehouse/shipment/v1/tracking_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { TeamService, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
+import { TeamRowSort, TeamService, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { AuthService, UserService } from "../src/gen/warehouse/user/v1/user_pb";
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
@@ -270,6 +270,7 @@ import {
   liabilityTermsChanges,
   receiptLabel,
   teams,
+  type FixtureTeam,
   users,
   warehouseStock,
 } from "./fixtures";
@@ -1296,12 +1297,27 @@ function addInto(total: Record<number, number>, part: Record<number, number>) {
 
 const sumMap = (m: Record<number, number>) => Object.values(m).reduce((a, b) => a + b, 0);
 
+// Every team TeamList knows — the fixtures, and the teams a story adds (sessionScenario.extraTeams: a person in two
+// dozen teams, Root over a hundred).
+function everyTeam(): FixtureTeam[] {
+  return [
+    ...teams,
+    ...sessionScenario.extraTeams.map((t) => ({
+      ...t,
+      teamCode: "",
+      description: "",
+      deleted: false,
+      imageUrl: "",
+      priorityProduct: false,
+      research: false,
+    })),
+  ];
+}
+
 export const transport = createRouterTransport(({ service }) => {
   service(TeamService, {
-    teamList: (req) =>
-      columnar(
-        "team",
-        teams.filter(
+    teamList: (req) => {
+      const found = everyTeam().filter(
           (t) =>
             // WHICH TEAMS CARRY THE PRIORITY-PRODUCT FEATURE. The product picker asks this first and
             // then narrows a ProductDiscover by the ids — so a stub that ignored the filter would
@@ -1315,12 +1331,23 @@ export const transport = createRouterTransport(({ service }) => {
             // here, and so read as a real one to anybody reviewing the form in Storybook.
             (!req.filter?.teamType || t.type === req.filter.teamType) &&
             match(req.filter?.q, t.name, t.teamCode),
-        ),
-      ),
+      );
+      // BY NAME when asked (TeamRowSort.NAME — team_service's `name ASC`), as the team switcher's groups read it
+      // (the-workspace-is-a-window-in-the-middle); any other ask keeps the fixtures' order, as before. Paged as the server
+      // pages it — the switcher's *Tampilkan Lebih Banyak* reads page 2.
+      const byName = req.sort?.s.case === "team" && req.sort.s.value === TeamRowSort.NAME;
+      const rows = byName
+        ? [...found].sort((a, b) =>
+            req.sort!.sortType === CommonSortType.DESC ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name),
+          )
+        : found;
+
+      return pagedColumnar("team", rows, req.page);
+    },
     // ⚠ The ids live under `filter`, NOT at the top level — both ByIds RPCs read `filter.ids`, and
     // the guideline's ByIds shape is what puts them there. Reaching for `req.ids` yields `undefined`
     // and the helper throws on iterating it; that stayed invisible while no story called a ByIds.
-    teamByIds: (req) => byIds("team", teams, req.filter?.ids ?? []),
+    teamByIds: (req) => byIds("team", everyTeam(), req.filter?.ids ?? []),
     // The team's SETTINGS, which is where the order form reads its default warehouse from (#145).
     // Every fixture team names the warehouse team as its default, so the form opens pre-filled —
     // the state the page is actually in for the people using it, rather than an empty select
@@ -1369,7 +1396,10 @@ export const transport = createRouterTransport(({ service }) => {
     teamAccessList: () => {
       // Every fixture team, unless a story narrows it (sessionScenario.memberOf) — then those teams, plus the
       // root team for Root or the Administrator, whose reach comes from there.
-      const mine = sessionScenario.memberOf === null ? teams : teams.filter((t) => sessionScenario.memberOf!.includes(t.id));
+      const mine =
+        sessionScenario.memberOf === null
+          ? everyTeam()
+          : everyTeam().filter((t) => sessionScenario.memberOf!.includes(t.id));
       const platform = sessionScenario.role === Role.ROOT || sessionScenario.role === Role.ADMINISTRATOR;
       // A story may rename one (sessionScenario.teamNames) — a long name, to see how it is cut.
       const rows = mine.map((t) => ({

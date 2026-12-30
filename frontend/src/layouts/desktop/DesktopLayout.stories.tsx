@@ -1,15 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { RouteObject } from "react-router-dom";
 import { Text } from "@chakra-ui/react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { teams } from "../../../.storybook/fixtures";
 import { manySuppliers } from "../../../.storybook/supplierFixtures";
 import { addSupplierRows } from "../../../.storybook/supplierStub";
-import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
+import { asAdminTeam, asPlatformOnly, asRole, withExtraTeams } from "../../../.storybook/sessionScenario";
+import { layerHears } from "../../components/chrome/layerStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
+import { A_HUNDRED_MORE_TEAMS, more, NINETEEN_MORE_TEAMS, pickedLast } from "../teamSwitcherStory";
 import { DesktopLayout } from "./DesktopLayout";
 import { SUPPLIER_ROUTES } from "../../../.storybook/supplierRoutes";
 
@@ -143,6 +145,67 @@ export const AnExamplePageOpensItsDetail: Story = {
 
     await userEvent.click(main.getByTestId("supplier-detail-back"));
     await main.findByTestId("suppliers-page", {}, { timeout: 4000 });
+  },
+};
+
+// THE WORKSPACE WINDOW OVER A PAGE (`the-workspace-is-a-window-in-the-middle`) — Toko Melati's owner, in 24 teams, opens
+// *Ganti Tim* from the card: the window in the middle over the dimmed supplier list. The 1440 pictures of its accept.
+const inManyTeams = () => {
+  asTeam(SELLING.id)();
+  asRole(Role.SELLING_OWNER)();
+  withExtraTeams(NINETEEN_MORE_TEAMS)();
+  pickedLast([SELLING, WAREHOUSE, more("Toko Kamboja"), more("Toko Sakura")])();
+  addSupplierRows(manySuppliers(SELLING.id, 24));
+};
+
+async function openTheWorkspace(canvasElement: HTMLElement, pageTestId = "suppliers-page"): Promise<HTMLElement> {
+  const canvas = within(canvasElement);
+
+  await within(canvas.getByRole("main")).findByTestId(pageTestId, {}, { timeout: 4000 });
+  // The card is drawn once the memberships are in — a marker page is there before them.
+  await userEvent.click(await canvas.findByTestId("team-switcher", {}, { timeout: 4000 }));
+  const window = await screen.findByTestId("team-switcher-window");
+  await layerHears(window);
+
+  return window;
+}
+
+export const TheWorkspaceWindowWithManyTeams: Story = {
+  beforeEach: inManyTeams,
+  render: () => <AtTheSupplierList />,
+  play: async ({ canvasElement }) => {
+    const window = await openTheWorkspace(canvasElement);
+
+    await expect(within(window).getByTestId("team-recent")).toBeVisible();
+    await expect(within(window).getByTestId("team-group-selling")).toHaveTextContent("Selling · 19");
+  },
+};
+
+// …typing narrows every group at once, the first hit lit for Enter.
+export const TheWorkspaceWindowSearched: Story = {
+  beforeEach: inManyTeams,
+  render: () => <AtTheSupplierList />,
+  play: async ({ canvasElement }) => {
+    const window = await openTheWorkspace(canvasElement);
+
+    await userEvent.type(screen.getByTestId("team-search"), "ma", { delay: 30 });
+    await waitFor(() => expect(within(window).queryByTestId("team-recent")).toBeNull());
+    await waitFor(() => expect(window.querySelector("[data-active]")).not.toBeNull());
+  },
+};
+
+// …and Root, over a hundred and more teams, on its *All teams* tab: a group per type, a page of each, *Show More*.
+export const RootsWorkspaceWindowOnAllTeams: Story = {
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    asPlatformOnly(Role.ROOT, [WAREHOUSE.id])();
+    withExtraTeams(A_HUNDRED_MORE_TEAMS)();
+  },
+  play: async ({ canvasElement }) => {
+    const window = await openTheWorkspace(canvasElement, "at-home");
+
+    await userEvent.click(within(window).getByTestId("team-tab-all"));
+    await waitFor(() => expect(within(window).getByTestId("team-more")).toBeVisible(), { timeout: 4000 });
   },
 };
 

@@ -31,11 +31,11 @@ when it applies one of these.
 | [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card — 🔄 a warehouse's Operasional is Inventaris ▸ · Barang Masuk ▸ · Barang Keluar ▸ · Penyesuaian & Audit ▸ since [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) and [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit); a selling team's is Produk ▸ · Pemasok ▸ · Toko · Barang Masuk ▸ · Barang Keluar ▸ since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — 🔄 2026-12-11 the menu is back to its Inventaris and Pesanan groups, [the-menu-is-back-to-inventaris-and-pesanan](#the-menu-is-back-to-inventaris-and-pesanan) | every desktop screen |
 | [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon) | ⚠ provisional — a sub-menu item has no icon; the group header and the top-level items keep theirs | the desktop sidebar |
 | [the-sidebar-collapses-to-its-icons](#the-sidebar-collapses-to-its-icons) | the desktop sidebar collapses to its icons by « or Ctrl+B, remembered, never automatically; a group opens a flyout on click | the desktop sidebar |
-| [the-workspace-opens-under-its-card](#the-workspace-opens-under-its-card) | the team switcher (the workspace) opens as a panel straight under its card — beside the avatar when collapsed; the phone keeps the dialog | the desktop sidebar |
-| [the-workspace-searches-one-section](#the-workspace-searches-one-section) | the workspace panel has no search box over both lists — each section heading carries a search icon and searches that section alone; no *Bukan anggota* badge | the workspace panel |
-| [the-workspace-search-goes-back-by-a-chevron](#the-workspace-search-goes-back-by-a-chevron) | the section search is an input with its search icon, left by a ‹ chevron on its left; the list rides the panel's right edge | the workspace panel |
-| [the-workspace-search-follows-access](#the-workspace-search-follows-access) | a member has one list with the search at its top; the sections and their search icons are Root's and the Administrator's | the workspace panel |
-| [the-workspace-search-opens-under-its-heading](#the-workspace-search-opens-under-its-heading) | each section's search opens under its heading, which stays; the icon becomes a ^ that shuts it — for a member and for Root alike | the workspace panel |
+| [superseded-the-workspace-opens-under-its-card](#superseded-the-workspace-opens-under-its-card) | ⛔ reversed — see [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) · the team switcher (the workspace) opens as a panel straight under its card — beside the avatar when collapsed; the phone keeps the dialog | the desktop sidebar |
+| [the-workspace-searches-one-section](#the-workspace-searches-one-section) | ⛔ the search row reversed 2026-12-30 by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) · the workspace panel has no search box over both lists — each section heading carries a search icon and searches that section alone; no *Bukan anggota* badge | the workspace panel |
+| [superseded-the-workspace-search-goes-back-by-a-chevron](#superseded-the-workspace-search-goes-back-by-a-chevron) | ⛔ reversed — see [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) · the section search is an input with its search icon, left by a ‹ chevron on its left; the list rides the panel's right edge | the workspace panel |
+| [the-workspace-search-follows-access](#the-workspace-search-follows-access) | ⛔ the Root row reversed 2026-12-30 by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) · a member has one list with the search at its top; the sections and their search icons are Root's and the Administrator's | the workspace panel |
+| [superseded-the-workspace-search-opens-under-its-heading](#superseded-the-workspace-search-opens-under-its-heading) | ⛔ reversed — see [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) · each section's search opens under its heading, which stays; the icon becomes a ^ that shuts it — for a member and for Root alike | the workspace panel |
 | [the-phone-has-no-bell](#the-phone-has-no-bell) | the phone top bar has no notifications bell · 🔄 2026-12-09: notifications return as a dot on ☰ and the More sheet's *Notifikasi* line ([the-bell-is-a-teams-notification-feed](../../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)) | the phone shell |
 | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) | on a phone the workspace and the More menu open as drawers from the bottom, never the whole screen | the phone shell |
 | [the-more-sheet-starts-with-the-account](#the-more-sheet-starts-with-the-account) | the More sheet is headed by the signed-in account; the workspace is not in it | the phone shell |
@@ -214,6 +214,7 @@ when it applies one of these.
 | [a-phone-card-with-acts-is-held-for-them](#a-phone-card-with-acts-is-held-for-them) | a phone card draws no ⋯ — a tap opens its record, a hold its acts, and a line over the list says so | the selling restocks, 2026-12-26 |
 | [a-movement-names-and-opens-its-record](#a-movement-names-and-opens-its-record) | a stock history's line names the record behind it — *Restok #503* — and opens it | a rack's page, 2026-12-26 |
 | [a-search-alone-has-no-reset](#a-search-alone-has-no-reset) | a strip that is its search alone has no Reset — the search's own × empties it | the rack list, 2026-12-26 |
+| [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) | the team card opens a *Ganti Tim* window in the middle — a search box on top, type chips with counts, the teams used last, every team by type A–Z three to a row; Root's *Semua tim* is a second tab; Ctrl K; the phone keeps its drawer | — |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -828,7 +829,9 @@ open, 258px                      collapsed, 64px            a group, clicked
 **Supersedes** the *a collapsed sidebar* row of [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon): a child is
 never drawn as an icon on the rail — it is reached through its group's flyout, by name.
 
-## the-workspace-opens-under-its-card
+## superseded-the-workspace-opens-under-its-card
+
+> ⛔ **SUPERSEDED** by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) — 2026-12-30: the desktop card opens a window in the middle, not a panel under it.
 
 > Owner, in chat (2026-10-08): *"pilih user atau disini aku istilahkan workspace, di panel aja langsung di
 > bawahnya"* — the team switcher, which the owner calls the **workspace**.
@@ -854,6 +857,8 @@ open sidebar                         collapsed sidebar
 | where | `TeamSwitcher`'s `panel`: `"below"`, `"right"`, or `"dialog"` (the default) |
 
 ## the-workspace-searches-one-section
+
+> ⛔ **SUPERSEDED for its *search* row** *(2026-12-30)* **by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle)**: the search icon on each heading gives way to one box at the top of the window; Root and the Administrator still search one section at a time — now the open tab (follow-up 1). The *badge* row stands — no *Bukan anggota* on a row.
 
 > Owner, in chat (2026-10-09): *"tim saya aman, tidak ada perubahan · semua tim masih tampil berdasarkan access tadi ·
 > bukan anggota badge tidak perlu · pencarian ditrigger lewat icon search … di paling kanan kasih icon itu, ketika klik
@@ -882,7 +887,9 @@ Semua tim                ⌕           (Tim saya steps aside)
 **Supersedes** [the-switcher-offers-every-team](../../business/user/context_decision.md#the-switcher-offers-every-team)'s
 presentation: the *not a member* mark on a row, and the one search over both sections.
 
-## the-workspace-search-goes-back-by-a-chevron
+## superseded-the-workspace-search-goes-back-by-a-chevron
+
+> ⛔ **SUPERSEDED** by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) — its ‹ had already given way to the heading ^ (the-workspace-search-opens-under-its-heading, 2026-10-09); the window has neither.
 
 > Owner, in chat (2026-10-09), on the first build: *"masih ada padding atau margin right kurang ke kanan · searchnya
 > harusnya input dengan icon search seperti sebelumnya, alih-alih x kasih aja chevron di kiri"*.
@@ -902,6 +909,8 @@ Tim saya                 ⌕      ← the icon 21px from the panel's edge, as th
 
 ## the-workspace-search-follows-access
 
+> ⛔ **SUPERSEDED for its *Root and the System Administrator* row** *(2026-12-30)* **by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle)**: no search icon on a heading in the window — *Tim saya* and *Semua tim* are two tabs, the search works on the open one (follow-up 1). *Decided by* stands — the same access decides who has *Semua tim*.
+
 > Owner, in chat (2026-10-09): *"kalau cuma ada tim saya, atas sendiri langsung aja pencarian … jadi berdasarkan
 > access"*.
 
@@ -916,13 +925,15 @@ a member — one list                  Root / the System Administrator — two
 | | |
 | --- | --- |
 | a member | **one list, no heading**: the search field (*Cari tim*, its search icon inside) straight at the top, always there, and it stays put while the list scrolls. Escape closes the panel |
-| Root and the System Administrator | unchanged — [the-workspace-searches-one-section](#the-workspace-searches-one-section): each heading its search icon, one section searched at a time, left by the ‹ ([the-workspace-search-goes-back-by-a-chevron](#the-workspace-search-goes-back-by-a-chevron)) |
+| Root and the System Administrator | unchanged — [the-workspace-searches-one-section](#the-workspace-searches-one-section): each heading its search icon, one section searched at a time, left by the ‹ ([the-workspace-search-goes-back-by-a-chevron](#superseded-the-workspace-search-goes-back-by-a-chevron)) |
 | decided by | the same access that decides *Semua tim*: ROOT or ADMINISTRATOR held in the root team |
 
 **Supersedes** the *a member* row of [the-workspace-searches-one-section](#the-workspace-searches-one-section) — a member
 no longer gets the *Tim saya* heading.
 
-## the-workspace-search-opens-under-its-heading
+## superseded-the-workspace-search-opens-under-its-heading
+
+> ⛔ **SUPERSEDED** by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) — 2026-12-30: the window has one search box at its top; no search icon on a heading.
 
 > Owner, in chat (2026-10-09), with two screenshots of a sidebar's *Top repositories* — its heading with a search icon,
 > and the same heading with a ^ and a search field under it: *"atau gini aja sih"*.
@@ -942,7 +953,7 @@ Tim saya                 ⌕       Tim saya                 ^    ← the heading
 | a member | the same pattern: one section, *Tim saya*, its heading and its icon — the always-open field at the top is gone |
 | Escape | leaves the search first; a second Escape closes the panel |
 
-**Supersedes** [the-workspace-search-goes-back-by-a-chevron](#the-workspace-search-goes-back-by-a-chevron) (the ‹ on the
+**Supersedes** [the-workspace-search-goes-back-by-a-chevron](#superseded-the-workspace-search-goes-back-by-a-chevron) (the ‹ on the
 left — the heading no longer gives way to the field) and the *a member* row of
 [the-workspace-search-follows-access](#the-workspace-search-follows-access) (a member searches from the heading too;
 access still decides how many sections there are).
@@ -988,6 +999,8 @@ before                              now
 | the workspace | the top bar's team chip opens it in a **drawer from the bottom** — `TeamSwitcher`'s `panel="drawer"`, its phone variant (it was a centred dialog). Its content is the desktop panel's: the sections, each searched from its heading |
 | the More menu | the same kind of drawer — it was the whole screen; now the page stays visible above it, up to 90% of the height |
 | both | rounded at the top, closed by ×, a tap on the dimmed page, or Escape |
+
+🔄 *(2026-12-30)* **Amended by [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle)** — the drawer keeps its place; ⚠ *my reading:* its content follows the desktop window's (the search box on top, the type chips, *Terakhir dipakai*, the type groups), one team to a row — no longer the sections searched from their headings.
 
 ## the-more-sheet-starts-with-the-account
 
@@ -5715,3 +5728,66 @@ Tanggal        Kegiatan                       Tim        Perubahan
 | with a second filter | Reset is back, at the strip's end ([a-list-search-fills-the-strip-and-reset-ends-it](#a-list-search-fills-the-strip-and-reset-ends-it)) |
 | applied | the racks; the racks of a count |
 | pinned by | *Pages/Warehouse/Inventories/Racks/List*: `Default` |
+
+---
+
+## the-workspace-is-a-window-in-the-middle
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-30): *"when there many team, its chaos, hard to find team, propose me new design"*, then, shown four mocks on the live sidebar (`D:/hermes/profiles/revamp_dev/accepts/q_team_switcher/` — A a search-first panel under the card with the recent teams and type groups; B today's panel, only grouped; C a *Ganti Tim* window in the middle; and today's panel holding 24 teams, six rows in sight, in the order they were joined): *"C"* — **against my recommendation** (A, which kept the panel under the card).
+>
+> **Follow-up 1** (same chat, 2026-12-30), shown three mocks of Root's window (`r01`–`r04` in the same folder — A two tabs, B one list with *Semua tim* under *Tim saya*, C *Semua tim* only while typing): *"A"*, as recommended.
+
+**The verdict.** On the desktop the team card opens a **window in the middle of the screen**, *Ganti Tim*, instead of a panel under the card: a search box at the top with the cursor in it, chips that narrow the teams to one type (with their counts), the teams used last, then every team grouped by type, A–Z, three to a row.
+
+```mermaid
+flowchart TB
+  K["the team card · the collapsed avatar · Ctrl K"] --> W["Ganti Tim — a window in the middle, the page dimmed"]
+  W --> S["a search box on top, the cursor in it"]
+  W --> C["chips — Semua · Warehouse · Selling, with counts"]
+  W --> R["Terakhir dipakai — the teams picked last"]
+  W --> G["Warehouse · n, Selling · n — A–Z, three to a row"]
+  G --> P["a pick — the app reloads into that team, as today"]
+```
+
+```
+┌ Ganti Tim ─────────────────────────────────────────────── × ┐
+│ [⌕ Cari tim…                                       Ctrl K ] │
+│ (Semua 24) (Warehouse 5) (Selling 19)                       │
+│ Terakhir dipakai                                            │
+│  TM Toko Melati ✓     GP Gudang Pusat     TK Toko Kamboja   │
+│ Warehouse · 5                                               │
+│  GB Gudang Blitar     GC Gudang Cabang    GM Gudang Malang  │
+│ Selling · 19                                                │
+│  TA Toko Anggrek      TA Toko Asoka       TB Toko Bougenv…  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| who | everybody on the desktop, with the sidebar open or collapsed |
+| opens from | the team card (the collapsed sidebar's avatar too), and **Ctrl K** anywhere in the app, as drawn |
+| the window | centred over the dimmed page, about 760px wide; title *Ganti Tim* and a ×; the list scrolls inside it |
+| the search | one box at the top, the cursor already in it; typing narrows every group at once (your own teams in the browser, as today). ⚠ *My spec:* ↑ ↓ light a row and Enter picks it |
+| the chips | *Semua* (the default) and one per team type, each with its count; one chip on at a time. ⚠ *My spec:* a type you have no team of gets no chip |
+| *Terakhir dipakai* | ⚠ *My spec:* the last 4 teams picked, newest first, remembered in this browser (no server change); hidden while a search is typed or a type chip is on |
+| the groups | one per team type, its count in the heading, A–Z inside, three to a row |
+| a row | the team's avatar and name — no type badge, the group says it; the current team ✓; a long name cut with … |
+| a pick | unchanged — the app reloads into that team and lands on Beranda (`TeamContext.selectTeam`, kept in #178) |
+| closing | a pick, the ×, a click on the dimmed page, or Escape. ⚠ *My spec:* with text typed, Escape clears the search first and a second Escape closes |
+| the phone | ⚠ *My reading:* the bubble still opens the bottom drawer, 75% of the screen ([the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom), [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size)); its content follows the window's — the search, the chips, *Terakhir dipakai*, the groups — one team to a row |
+| Root, the Administrator and the admin team | **two tabs under the title, *Tim saya · n* and *Semua tim · n*** (owner, follow-up 1 below). *Tim saya* opens first. The search, the chips and the groups work on the open tab; *Semua tim* (every team they are not in — [the-switcher-offers-every-team](../../business/user/context_decision.md#the-switcher-offers-every-team)) is searched on the server and grows by *Tampilkan lebih banyak*. ⚠ *My spec:* *Terakhir dipakai* sits on *Tim saya* and may hold a team from *Semua tim*; a member sees no tabs |
+| test ids | `team-switcher` (the card), `team-option-<id>` on every row and `team-search` on the top box are kept; ⚠ the panel's `team-switcher-panel` becomes `team-switcher-window`; new `team-tab-mine` / `team-tab-all`, `team-chip-<all\|warehouse\|selling\|…>`, `team-group-<type>`, `team-recent` and `team-more`; `team-section-*`, `team-search-mine` and `team-search-all` go — the tester updates the switcher specs |
+| what is given up | the card opening in place (the window covers and dims the page), and the search icon on each heading |
+
+**What it amends.** It supersedes [the-workspace-opens-under-its-card](#superseded-the-workspace-opens-under-its-card) (the panel under the card) and [the-workspace-search-opens-under-its-heading](#superseded-the-workspace-search-opens-under-its-heading) (the search under each heading), and with it the already-replaced [the-workspace-search-goes-back-by-a-chevron](#superseded-the-workspace-search-goes-back-by-a-chevron). It reverses the *search* row of [the-workspace-searches-one-section](#the-workspace-searches-one-section) and the Root row of [the-workspace-search-follows-access](#the-workspace-search-follows-access); their other rows stand (no *Bukan anggota* badge; access decides who has *Semua tim*). The phone drawer's content row of [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) follows the ⚠ reading above.
+
+**What it does NOT settle.**
+1. The window is a new screen part: its Storybook screenshots (1440 and 390) are shown before the slice ships.
+
+⛔ **Not built.** Today `layouts/TeamSwitcher.tsx` opens a `Popover` under the card (`panel="below"`, `"right"` when collapsed) with the search under each heading. The build turns its desktop branch into the window, adds the type chips, the recent teams and Ctrl K, the two tabs for Root, the Administrator and the admin team, re-lays the phone drawer's content, and updates its stories (`Layouts/TeamSwitcher`, `Layouts/Desktop/Sidebar/Workspace`) and the code comments naming the superseded entries. Frontend only.
+
+✅ **Built 2026-12-30 (#567, card t_cb79264b — the tester tests it next).** `layouts/TeamSwitcher.tsx`: the desktop card and the collapsed avatar open a `Dialog` in the middle of the screen (the theme's default, [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle)), at most 760px wide, the page dimmed (`team-switcher-window`) — the search (`team-search`, the cursor put there by `initialFocusEl`, a *Ctrl K* hint at its end, an × once typed), `FilterChips` (`team-chip-all`, `team-chip-<type key>`), *Terakhir dipakai* (`team-recent`), a group per type (`team-group-<type key>`, its count in the heading) and `team-option-<id>` rows three to a row, no type badge, the current one ✓; Root, the Administrator and the admin team get `Tabs` (`team-tab-mine` / `team-tab-all`). The arithmetic (groups, chips, counts, the recent list) is `layouts/teamSwitcherModel.ts`, unit-tested. *Semua tim* reads `useTeamSearch` once per team type — TeamList with `team_type`, sorted by name, 15 a page, grown a page per type by *Tampilkan Lebih Banyak* (`team-more`); the admin team asks only the warehouse and selling types, so its narrowing is the server's now. Ctrl K is a keydown listener on the window, heard in a field too. The phone's drawer holds the same content, one team to a row. ⚠ *My spec* (build defaults): the window keeps the height it reached while open — a search never shrinks it — and a short list is not padded out to [a-picker-dialog-keeps-its-height](#a-picker-dialog-keeps-its-height)'s 48rem; a tab holding ONE type gets no chip row (*Semua* and the type would list the same); the typed text stays when the tab changes, the chip goes back to *Semua*; the tabs' counts are unsearched, the chips' and the groups' follow the search; ↑ ↓ walk the rows in reading order, Enter picks the lit one (the first hit while something is typed); on the phone the drawer itself takes the focus on opening, not the search (the keyboard would cover the list) nor its × (it would wear its ring), and the chips scroll sideways in one row; *Terakhir dipakai* is kept per person (the key ends in their id) and drops a team they left or no longer reach; its rows are `team-recent-option-<id>`, so `team-option-<id>` stays one row per team — its group's — and a test clicking it straight after opening never finds two; *Semua tim*'s count takes the person's own teams that the search matches by NAME off the server's count — one too many only when a membership matches by its team code alone and its type is not read whole. Stories: *Layouts/TeamSwitcher* (rewritten), *Layouts/Desktop/Sidebar/Workspace*, *Layouts/Desktop/AppShell* (three window stories), *Layouts/Mobile/AppShell* (*The Workspace Drawer With Many Teams*).
+
+🔄 *(2026-12-30, owner A in revamp_dev's Telegram chat)* **The design is accepted as built.** Shown the four Storybook pictures of the built window (`D:/hermes/profiles/revamp_dev/accepts/567/`: a member in 24 teams at rest; the same person typing "ma"; Root on *Semua tim* with *Tim saya · 2* / *Semua tim · 123* and a page of 15 under *Tampilkan Lebih Banyak*; the phone's 75% drawer, one team a row), he answered A to *accept the Ganti Tim window as drawn* (B: change one point · C: more pictures). Tested green by #567's report `e2e_report/tester/20261230-1611-567-team-switcher-window.md`.

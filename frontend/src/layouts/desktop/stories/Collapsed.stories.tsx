@@ -73,12 +73,11 @@ export const CtrlBTogglesTheSidebar: Story = {
     await userEvent.keyboard("{Control>}b{/Control}");
     await waitFor(() => expect(sidebarWidth(canvas)).toBe(258));
 
-    // In the team switcher's search box, Ctrl+B is the field's — typed once the panel hears (layerHears) and the box
-    // holds the focus: the focus the panel moves in a frame after it opens otherwise landed after the click into the
-    // box, and Ctrl+B went to the page — red under the late-frame probes (#409).
+    // In the team switcher's search box, Ctrl+B is the field's — typed once the window hears (layerHears) and the box
+    // holds the focus (the window puts it there): the focus a layer moves in a frame after it opens otherwise landed
+    // after the story's own act, and Ctrl+B went to the page — red under the late-frame probes (#409).
     await userEvent.click(canvas.getByTestId("team-switcher"));
-    await layerHears(await screen.findByTestId("team-switcher-panel"));
-    await userEvent.click(await screen.findByTestId("team-search-mine"));
+    await layerHears(await screen.findByTestId("team-switcher-window"));
     const search = await screen.findByTestId("team-search");
     await userEvent.click(search);
     await waitFor(() => expect(search).toHaveFocus());

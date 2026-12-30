@@ -1,5 +1,6 @@
 import type { OrderTransactionRefusalReason } from "../src/gen/warehouse/inventory/v1/order_transaction_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
+import type { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import type { OrderLabelReason } from "../src/gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
 
@@ -25,7 +26,19 @@ export const sessionScenario = {
    * workspace bubble and the switcher cut it) without renaming a fixture every other story counts on.
    */
   teamNames: {} as Record<string, string>,
+  /**
+   * Teams beyond the fixtures — a person in two dozen teams, or Root over a hundred (the team switcher's window,
+   * the-workspace-is-a-window-in-the-middle). TeamList and TeamByIds serve them; the person is in them while `memberOf`
+   * is null, or when it lists them. Not in `fixtures.teams`, so no list that counts the fixture teams moves.
+   */
+  extraTeams: [] as ExtraTeam[],
 };
+
+export interface ExtraTeam {
+  id: bigint;
+  type: TeamType;
+  name: string;
+}
 
 /** What the last TeamCreate carried, so a story can assert the form sent the Owner it names. */
 export const teamCreateScenario = {
@@ -277,6 +290,7 @@ export function resetSessionScenario() {
   sessionScenario.role = Role.WAREHOUSE_ADMIN;
   sessionScenario.memberOf = null;
   sessionScenario.teamNames = {};
+  sessionScenario.extraTeams = [];
   teamCreateScenario.last = undefined;
   orderExportScenario.last = undefined;
   orderImportScenario.last = undefined;
@@ -309,6 +323,13 @@ export function resetSessionScenario() {
 export function withTeamName(teamId: bigint, name: string) {
   return () => {
     sessionScenario.teamNames = { ...sessionScenario.teamNames, [teamId.toString()]: name };
+  };
+}
+
+/** A `beforeEach`: these teams exist besides the fixtures (sessionScenario.extraTeams). */
+export function withExtraTeams(extra: ExtraTeam[]) {
+  return () => {
+    sessionScenario.extraTeams = extra;
   };
 }
 

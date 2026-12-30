@@ -1,7 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { teamClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
-import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
+import { type Team, TeamRowSort, TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { teamByIdsRowData, teamListRowData, teamsByIds, teamsFromList } from "./adapt";
 import { useInvalidateUsers } from "../users/queries";
 
@@ -84,23 +86,99 @@ export function teamsByIdsQuery(ids: bigint[]) {
   };
 }
 
-// EVERY TEAM, searched by name or code — the switcher's *All teams* for Root and the Administrator
-// (the-switcher-offers-every-team). The set grows with every seller, so the server searches and a page caps it;
-// the person types to narrow it. `referenceQuery`: it is a picker feed, read to choose a team, not worked from.
-export function useTeamSearch({ q, enabled = true }: { q: string; enabled?: boolean }) {
-  return useQuery({
-    queryKey: key.teams(undefined, { search: q, page: 1, pageSize: 20 }),
-    ...referenceQuery,
-    enabled,
-    queryFn: async () => {
-      const res = await teamClient.teamList({
-        filter: { q },
-        dataRequest: teamListRowData(),
-        page: { page: 1, limit: 20 },
-      });
+// EVERY TEAM, searched by name or code — the switcher's *Semua tim* for Root, the Administrator and the admin team
+// (the-switcher-offers-every-team). The set grows with every seller, so the server searches it and pages it; the person
+// types to narrow it. `referenceQuery`: it is a picker feed, read to choose a team, not worked from.
+//
+// ONE READ PER TEAM TYPE, A–Z by name (the-workspace-is-a-window-in-the-middle): the window draws a group per type with
+// its count in the heading and on its chip, so each type needs the server's own total — one page of every type at once
+// counts nothing per type. The admin team asks only the warehouse and selling types, so the server narrows its list
+// (it was narrowed in the browser, a page of 20 showing fewer). `pages` grows one type a page at a time
+// (*Tampilkan Lebih Banyak*), each page its own cache entry. While a new search loads, each type keeps the rows it
+// showed (the cache's previous answer is per page, and a new term is a new key — so it is held here).
+export const TEAM_SEARCH_PAGE = 15;
 
-      return teamsFromList(res.items, res.ids);
-    },
+export interface TeamTypeRead {
+  type: TeamType;
+  /** The pages read so far, A–Z. */
+  teams: Team[];
+  /** Every team of the type the search matches — the server's count. */
+  total: number;
+  /** Nothing read yet for this search. */
+  pending: boolean;
+  /** A page is on its way. */
+  fetching: boolean;
+}
+
+export function useTeamSearch({
+  q,
+  types,
+  pages = {},
+  enabled = true,
+}: {
+  q: string;
+  types: TeamType[];
+  /** How many pages of each type to read — 1 when absent. */
+  pages?: Partial<Record<TeamType, number>>;
+  enabled?: boolean;
+}): TeamTypeRead[] {
+  const reads = types.flatMap((type) =>
+    Array.from({ length: Math.max(1, pages[type] ?? 1) }, (_, i) => ({ type, page: i + 1 })),
+  );
+
+  const found = useQueries({
+    queries: reads.map(({ type, page }) => ({
+      queryKey: key.teams(undefined, { search: q, teamType: type, sort: "name", page, pageSize: TEAM_SEARCH_PAGE }),
+      ...referenceQuery,
+      enabled,
+      queryFn: async () => {
+        const res = await teamClient.teamList({
+          filter: { q, teamType: type },
+          sort: { sortType: CommonSortType.ASC, s: { case: "team", value: TeamRowSort.NAME } },
+          dataRequest: teamListRowData(),
+          page: { page, limit: TEAM_SEARCH_PAGE },
+        });
+
+        return { teams: teamsFromList(res.items, res.ids), total: Number(res.pageInfo?.totalItems ?? 0n) };
+      },
+    })),
+    combine: (results) =>
+      types.map((type): TeamTypeRead => {
+        const own = results.filter((_, i) => reads[i]!.type === type);
+        const seen = new Set<string>();
+        const teams = own
+          .flatMap((r) => r.data?.teams ?? [])
+          .filter((team) => {
+            const id = team.id.toString();
+            const fresh = !seen.has(id);
+            seen.add(id);
+
+            return fresh;
+          });
+
+        return {
+          type,
+          teams,
+          total: own[0]?.data?.total ?? 0,
+          pending: own[0]?.data === undefined,
+          fetching: own.some((r) => r.isFetching),
+        };
+      }),
+  });
+
+  // The rows a type last showed, kept while a new search for it loads.
+  const shown = useRef(new Map<TeamType, TeamTypeRead>());
+
+  return found.map((read) => {
+    if (!read.pending) {
+      shown.current.set(read.type, read);
+
+      return read;
+    }
+
+    const last = shown.current.get(read.type);
+
+    return last ? { ...last, fetching: true } : read;
   });
 }
 

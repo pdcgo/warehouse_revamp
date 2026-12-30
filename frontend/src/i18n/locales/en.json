@@ -87,8 +87,13 @@
     "notMemberBadge": "Not a member",
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
-    "searchIn": "Search in {{section}}",
-    "closeSearch": "Close search"
+    "searchIn": "Search in {{section}}…",
+    "searchTeams": "Search teams…",
+    "clearSearch": "Clear search",
+    "allTypes": "All",
+    "teamTypes": "Team types",
+    "recentTeams": "Recently used",
+    "moreTeams": "Show More"
   },
   "liability": {
     "title": "Liability",

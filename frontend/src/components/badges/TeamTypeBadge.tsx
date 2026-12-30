@@ -9,7 +9,9 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 // legacy TeamTypeBadge) goes through here. Two copies of this mapping had already drifted once: the
 // switcher painted the root team a different colour from the team list.
 
-function teamTypeKey(type: TeamType | undefined): string {
+// The type's key — `warehouse`, `selling`, `root`, `admin` (`others` for none): the theme's colour family, and a test id's
+// last word where a screen names a type (the team switcher's `team-chip-<key>` and `team-group-<key>`).
+export function teamTypeKey(type: TeamType | undefined): string {
   switch (type) {
     case TeamType.WAREHOUSE:
       return "warehouse";

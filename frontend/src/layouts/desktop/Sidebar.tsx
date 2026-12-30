@@ -476,8 +476,9 @@ export function Sidebar() {
         )}
 
         <Flex justify="center" px={collapsed ? "0" : "card"} pb="2">
-          {/* The workspace opens UNDER its card — beside the avatar when collapsed (`the-workspace-opens-under-its-card`). */}
-          <TeamSwitcher collapsed={collapsed} panel={collapsed ? "right" : "below"} />
+          {/* The workspace opens a window in the middle, open or collapsed — and Ctrl K opens it from anywhere
+              (`the-workspace-is-a-window-in-the-middle`). */}
+          <TeamSwitcher collapsed={collapsed} panel="window" />
         </Flex>
 
         {/* `as="nav"` gives the links a `navigation` landmark (the <aside> alone is `complementary`),

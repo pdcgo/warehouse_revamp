@@ -87,8 +87,13 @@
     "notMemberBadge": "Bukan anggota",
     "collapseMenu": "Ciutkan menu",
     "expandMenu": "Buka menu",
-    "searchIn": "Cari di {{section}}",
-    "closeSearch": "Tutup pencarian"
+    "searchIn": "Cari di {{section}}…",
+    "searchTeams": "Cari tim…",
+    "clearSearch": "Hapus pencarian",
+    "allTypes": "Semua",
+    "teamTypes": "Tipe tim",
+    "recentTeams": "Terakhir dipakai",
+    "moreTeams": "Tampilkan Lebih Banyak"
   },
   "liability": {
     "title": "Kewajiban",

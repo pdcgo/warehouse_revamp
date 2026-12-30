@@ -1,49 +1,91 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, CloseButton, Drawer, Flex, Icon, IconButton, Input, InputGroup, Popover, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
-import { Check, ChevronUp, ChevronsUpDown, Search } from "lucide-react";
-import { teamTypeAvatar, teamTypeLabel } from "../components/badges/TeamTypeBadge";
+import {
+  Avatar,
+  Box,
+  Button,
+  CloseButton,
+  Dialog,
+  Drawer,
+  Flex,
+  Icon,
+  IconButton,
+  Input,
+  InputGroup,
+  Kbd,
+  Portal,
+  SimpleGrid,
+  Spinner,
+  Stack,
+  Tabs,
+  Text,
+} from "@chakra-ui/react";
+import { Check, ChevronsUpDown, Search, SearchX, Users, X } from "lucide-react";
+import { teamTypeAvatar, teamTypeKey, teamTypeLabel } from "../components/badges/TeamTypeBadge";
+import { FilterChips } from "../components/chrome/FilterChips";
 import { TeamItem } from "../components/entity/TeamItem";
-import { isMonitorable, useTeam } from "../features/team/TeamContext";
+import { EmptyHint } from "../components/feedback/EmptyHint";
+import { useAuth } from "../features/auth/AuthContext";
+import { useTeam } from "../features/team/TeamContext";
 import { useTeamSearch } from "../features/teams/queries";
+import type { TeamType } from "../gen/warehouse/team/v1/team_pb";
 import { useDebounced } from "../lib/useDebounced";
+import {
+  allCount,
+  allView,
+  EVERY_TYPE,
+  mineView,
+  MONITORED_TYPES,
+  parseRecent,
+  recentKey,
+  recentToShow,
+  serializeRecent,
+  withPick,
+  type Chip,
+  type Reach,
+  type SwitchTeam,
+} from "./teamSwitcherModel";
 
-// TeamSwitcher is the sidebar's current-team control — the WORKSPACE, in the owner's word: a card showing the active
-// team (colour keyed to its type) that opens a search and the teams to switch to. THE CURRENT TEAM IS THE SCOPE, so
-// switching re-scopes the whole app. Collapsed, the trigger shrinks to just the colour chip.
+// TeamSwitcher is the shell's current-team control — the WORKSPACE, in the owner's word: a card showing the active team
+// (colour keyed to its type) that opens the teams to switch to. THE CURRENT TEAM IS THE SCOPE, so switching re-scopes the
+// whole app. Collapsed, the trigger shrinks to just the colour chip; on the phone it is the tab bar's bubble.
 //
-// WHERE IT OPENS (owner: *"workspace, di panel aja langsung di bawahnya"*, `the-workspace-opens-under-its-card`):
+// WHERE IT OPENS (owner, `the-workspace-is-a-window-in-the-middle` — *"when there many team, its chaos, hard to find
+// team"*, then *"C"*):
 //
-//   | panel     | who                       | it opens as                                                    |
-//   | --------- | ------------------------- | -------------------------------------------------------------- |
-//   | "below"   | the open desktop sidebar  | a panel straight under the card, the card's width              |
-//   | "right"   | the collapsed sidebar     | a panel to the right of the avatar, beside the rail            |
-//   | "drawer"  | the phone (the default)   | a drawer from the bottom, where the thumb is — a dropdown      |
-//   |           |                           | under a chip is a small target (`the-phone-opens-its-panels-from-the-bottom`) |
+//   | panel    | who                                   | it opens as                                                   |
+//   | -------- | ------------------------------------- | ------------------------------------------------------------- |
+//   | "window" | the desktop sidebar, open or collapsed | *Ganti Tim*, a window in the middle over the dimmed page — and |
+//   |          |                                       | **Ctrl K** opens it from anywhere                             |
+//   | "drawer" | the phone (the default)               | a drawer from the bottom, 75% of the screen, where the thumb  |
+//   |          |                                       | is (`the-phone-opens-its-panels-from-the-bottom`)             |
 //
-// Root and the Administrator get a second section, *All teams*, searched on the server: every team they are not in
-// (the-switcher-offers-every-team). Picking one acts there with their platform role under a strip on every page
-// (a-non-member-root-acts-under-a-strip). The admin team gets it too, holding every warehouse and selling team, and
-// picking one READS it under a *Monitoring — read-only* strip (the-admin-team-monitors-read-only). Everyone else sees
-// their own teams only.
+//   ┌ Ganti Tim ────────────────────────────────────────── × ┐
+//   │ Tim saya · 2   Semua tim · 124      (Root, the Administrator and the admin team only)
+//   │ [⌕ Cari tim…                                   Ctrl K ] │   the cursor already in it
+//   │ (Semua 24) (Warehouse 5) (Selling 19)                    │   a chip per type the tab holds
+//   │ Terakhir dipakai                                         │   the last 4 picks — not while searching or a chip is on
+//   │  TM Toko Melati ✓   GP Gudang Pusat    TK Toko Kamboja    │
+//   │ Warehouse · 5                                            │   a group per type, A–Z, three to a row
+//   │  GB Gudang Blitar   GC Gudang Cabang   GM Gudang Malang   │
+//   └──────────────────────────────────────────────────────────┘
 //
-// EVERY SECTION SEARCHES ITSELF, UNDER ITS HEADING (owner, `the-workspace-search-opens-under-its-heading`, after a
-// sidebar's *Top repositories*): the heading stays, a search icon at its right; a click opens the field UNDER the
-// heading and turns the icon into a ^ that shuts it. One section is searched at a time — while it is, the other steps
-// aside. No "not a member" badge: the section says it. Access decides only how many sections there are: a member has
-// My teams; Root and the Administrator have My teams and All teams.
+// Root and the Administrator reach every team, and the admin team READS every warehouse and selling team
+// (the-switcher-offers-every-team, the-admin-team-monitors-read-only): they get two tabs, *Tim saya* and *Semua tim* —
+// every team they are not in, searched on the SERVER, one read per type, grown by *Tampilkan Lebih Banyak*. The search,
+// the chips and the groups work on the open tab. Picking a team from *Semua tim* acts there under a strip
+// (a-non-member-root-acts-under-a-strip) — or reads it, for the admin team. No "not a member" badge: the tab says it
+// (the-workspace-searches-one-section's badge row). Everyone else sees their own teams, searched in the browser.
 //
-//   Tim saya                 ⌕      →    Tim saya                 ^
-//    GP Gudang Pusat         ✓           [⌕ Cari di Tim saya       ]
-//   Semua tim                ⌕            GP Gudang Pusat         ✓
-//    TM Toko Melati                      (Semua tim aside while My teams is searched)
+// A pick is unchanged: the app reloads into that team and lands on Beranda (TeamContext.selectTeam, kept in #178).
 export function TeamSwitcher({
   collapsed,
   panel = "drawer",
   bubble = false,
 }: {
   collapsed?: boolean;
-  panel?: "drawer" | "below" | "right";
+  panel?: "drawer" | "window";
   /**
    * The phone's use (`the-workspace-is-the-tab-bars-centre`): the trigger is a big round bubble of the team's avatar,
    * raised out of the middle of the tab bar, where the thumb is.
@@ -51,116 +93,178 @@ export function TeamSwitcher({
   bubble?: boolean;
 }) {
   const { t } = useTranslation();
+  const { identity } = useAuth();
   const { teams, current, platformRole, monitorRole, selectTeam } = useTeam();
+  const asWindow = panel === "window";
+
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("mine");
   const [query, setQuery] = useState("");
-  // Which section is being searched — none, My teams, or All teams.
-  const [searching, setSearching] = useState<Section | null>(null);
+  const [chip, setChip] = useState<Chip>("all");
+  // How many pages of each type *Semua tim* has read — *Tampilkan Lebih Banyak* adds one to each type still short.
+  const [pages, setPages] = useState<Partial<Record<TeamType, number>>>({});
+  // The row ↑ ↓ light, in reading order; -1 is none.
+  const [active, setActive] = useState(-1);
+  const [recent, setRecent] = useState<SwitchTeam[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [windowEl, setWindowEl] = useState<HTMLDivElement | null>(null);
+  const held = useHeldHeight(windowEl, open);
 
   // Root and the Administrator reach every team; the admin team reads every warehouse and selling team
   // (the-switcher-offers-every-team). Root's reach wins when somebody holds both.
-  const reachesEveryTeam = platformRole !== undefined || monitorRole !== undefined;
-  const monitorsOnly = platformRole === undefined && monitorRole !== undefined;
-  // All teams searches the SERVER, and only while it is the section being searched.
-  const term = useDebounced(searching === "all" ? query.trim() : "");
-  const everyTeam = useTeamSearch({ q: term, enabled: open && reachesEveryTeam });
+  const reach: Reach = platformRole !== undefined ? "every" : monitorRole !== undefined ? "monitor" : "none";
+  const everyType = reach === "monitor" ? MONITORED_TYPES : EVERY_TYPE;
+  const members: SwitchTeam[] = teams.map((team) => ({
+    id: team.teamId,
+    name: team.teamName || `Team #${team.teamId}`,
+    type: team.teamType,
+    imageUrl: team.imageUrl,
+  }));
+
+  // *Semua tim* — `whole` unsearched, for its tab's count and its chips (read on opening, so the tab says its count
+  // before it is opened); `found` what the box narrows it to, only while its tab is open. Unsearched, the two are the
+  // same reads, shared in the cache.
+  const term = useDebounced(tab === "all" ? query.trim() : "");
+  const whole = useTeamSearch({ q: "", types: everyType, enabled: open && reach !== "none" });
+  const found = useTeamSearch({ q: term, types: everyType, pages, enabled: open && reach !== "none" && tab === "all" });
+
+  const recentKeyName = recentKey(identity?.identityId);
+
+  const reset = () => {
+    setTab("mine");
+    setQuery("");
+    setChip("all");
+    setPages({});
+    setActive(-1);
+    setRecent(readRecent(recentKeyName));
+  };
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) {
+      reset();
+    }
+  };
+
+  // CTRL K OPENS IT FROM ANYWHERE (the decision's *opens from* row) — the desktop window only; a phone has no keyboard
+  // to press it on. Pressed with it open, it puts the cursor back in the search. Unlike Ctrl B it is heard in a field
+  // too: a field has no Ctrl K of its own, and "anywhere" is the point.
+  const openRef = useRef(open);
+  openRef.current = open;
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
+  useEffect(() => {
+    if (!asWindow) {
+      return;
+    }
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) {
+        return;
+      }
+      e.preventDefault();
+      if (openRef.current) {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+
+        return;
+      }
+      setOpen(true);
+      resetRef.current();
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, [asWindow]);
+
+  // The lit row stays in sight as ↑ ↓ move it.
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>("[data-active]")?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   if (teams.length === 0) {
     return null;
   }
 
   const name = current?.teamName || (current ? `Team #${current.teamId}` : t("shell.switchTeam"));
+  const hasTabs = reach !== "none";
+  const onAll = hasTabs && tab === "all";
 
-  // My teams narrows in the browser, and only while it is the section being searched.
-  const q = searching === "mine" ? query.trim().toLowerCase() : "";
-  const filtered = teams.filter((team) =>
-    (team.teamName || `Team #${team.teamId}`).toLowerCase().includes(q),
-  );
+  const mine = mineView(members, query, chip);
+  const every = allView(found, whole, members, term, chip);
+  const view = onAll ? every : mine;
+  const everyCount = hasTabs ? allCount(whole, members) : undefined;
 
-  // A team you are in stays under My teams, with your own role — All teams never shadows a membership. The admin
-  // team's All teams is the warehouse and selling teams only, narrowed HERE: TeamList filters by one type, and this is
-  // two — so a page of 20 may show a few fewer, and typing narrows it.
-  const memberIds = new Set(teams.map((team) => team.teamId.toString()));
-  const others = (everyTeam.data ?? []).filter(
-    (team) => !memberIds.has(team.id.toString()) && (!monitorsOnly || isMonitorable(team.type)),
-  );
+  // ⚠ My spec: *Terakhir dipakai* sits on *Tim saya*, at rest — hidden while a search is typed or a type chip is on.
+  const recentShown = !onAll && query.trim() === "" && chip === "all" ? recentToShow(recent, members, reach) : [];
+  // Every row in reading order — what ↑ ↓ walk and Enter picks.
+  const flat = [...recentShown, ...view.groups.flatMap((g) => g.teams)];
 
-  function pick(teamId: bigint) {
-    selectTeam(teamId);
+  function pick(team: SwitchTeam) {
+    writeRecent(recentKeyName, withPick(readRecent(recentKeyName), team));
+    selectTeam(team.id);
     setOpen(false);
   }
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) {
-      setQuery("");
-      setSearching(null);
+  // A change of what is listed lights the first row while something is typed (Enter picks the first hit), none at rest.
+  const relit = (typed: string) => setActive(typed.trim() === "" ? -1 : 0);
+
+  const onType = (value: string) => {
+    setQuery(value);
+    setPages({});
+    relit(value);
+  };
+
+  // The search keeps its text across the tabs; the chip goes back to Semua — the other tab may hold no such type.
+  const onTab = (next: Tab) => {
+    setTab(next);
+    setChip("all");
+    setPages({});
+    relit(query);
+    if (asWindow) {
+      inputRef.current?.focus();
     }
   };
 
-  const startSearch = (section: Section) => {
-    setQuery("");
-    setSearching(section);
-  };
-  const stopSearch = () => {
-    setQuery("");
-    setSearching(null);
-  };
-
-  // A section's heading — its name, and at its right a search icon that opens the field UNDER the heading (and becomes a
-  // ^ that shuts it again).
-  const heading = (section: Section, label: string) => {
-    const open = searching === section;
-
-    return (
-      <Box>
-        <Flex align="center" gap="2" ps="2.5" pe="1" pt="2" pb="0.5" data-testid={`team-section-${section}`}>
-          <Text textStyle="xs" color="fg.muted" flex="1">
-            {label}
-          </Text>
-          <IconButton
-            size="2xs"
-            variant="ghost"
-            color="fg.muted"
-            aria-label={open ? t("shell.closeSearch") : t("shell.searchIn", { section: label })}
-            aria-expanded={open}
-            // A ghost button shades itself while `aria-expanded` — here that is a state, not a press.
-            _expanded={{ bg: "transparent" }}
-            _hover={{ bg: "bg.muted" }}
-            data-testid={`team-search-${section}`}
-            onClick={() => (open ? stopSearch() : startSearch(section))}
-          >
-            <Icon as={open ? ChevronUp : Search} boxSize="3.5" />
-          </IconButton>
-        </Flex>
-
-        {open && (
-          <Box px="1" pt="1" pb="1.5">
-            <InputGroup startElement={<Icon as={Search} boxSize="4" color="fg.subtle" />}>
-              <Input
-                size="sm"
-                autoFocus
-                placeholder={t("shell.searchIn", { section: label })}
-                data-testid="team-search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  // Escape leaves the search first; a second Escape closes the panel.
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    stopSearch();
-                  }
-                }}
-              />
-            </InputGroup>
-          </Box>
-        )}
-      </Box>
-    );
+  const onChip = (next: string) => {
+    setChip(next === "all" ? "all" : (view.chipTypes.find((type) => teamTypeKey(type) === next) ?? "all"));
+    setPages({});
+    relit(query);
+    if (asWindow) {
+      inputRef.current?.focus();
+    }
   };
 
-  // While its panel is open the card reads as pressed — the panel hangs from it.
-  const pressed = open && panel !== "drawer";
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" && flat.length > 0) {
+      e.preventDefault();
+      setActive((i) => Math.min(flat.length - 1, i + 1));
+    } else if (e.key === "ArrowUp" && flat.length > 0) {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter") {
+      const target = flat[active >= 0 ? active : query.trim() !== "" ? 0 : -1];
+
+      if (target) {
+        e.preventDefault();
+        pick(target);
+      }
+    }
+  };
+
+  // ⚠ My spec: with text typed, Escape clears the search first; a second Escape closes.
+  const onEscapeKeyDown = (e: KeyboardEvent) => {
+    if (query !== "") {
+      e.preventDefault();
+      onType("");
+    }
+  };
+
+  // While its window is open the card reads as pressed.
+  const pressed = open && asWindow;
 
   const trigger = bubble ? (
     // THE BUBBLE — the team's avatar, round and large, and the team's NAME under it where a tab carries its label
@@ -256,116 +360,215 @@ export function TeamSwitcher({
     </Flex>
   );
 
-  // The sections and their teams — the same in the panel and in the dialog.
-  //
-  // ⚠ THE SCROLLBAR RIDES THE PANEL'S EDGE (theme.ts, `scrollList`): the list is pulled out through the panel's right
-  // padding, so its reserved gutter sits on the edge instead of adding to the inset — the heading's search icon and a
-  // row's ✓ end near the edge, not 45px in from it.
-  const body = (
-    <>
-      <Stack
-        gap="0.5"
-        // On the PHONE a fixed height (owner: *"ukuran ganti timnya kamu fixkan, soalnya kalau tiba-tiba berubah
-        // menyusahkan … yang di menu mobile"*, `the-phone-workspace-keeps-its-size`): the drawer is one height and the
-        // list fills it, so a search narrowing it never drops the drawer under the thumb. The desktop panel follows its
-        // content, up to 400px.
-        h={panel === "drawer" ? "full" : undefined}
-        maxH={panel === "drawer" ? undefined : "400px"}
-        layerStyle="scrollList"
-        // Out through the panel's padding (2.5, or the drawer body's 6), and only a sliver of it given back: with the
-        // 10px gutter that makes the right inset match the left one.
-        me={panel === "drawer" ? "-6" : "-2.5"}
-        pe={panel === "drawer" ? "4" : "0.5"}
-      >
-        {searching !== "all" && (
-          <>
-            {heading("mine", t("shell.myTeams"))}
+  const placeholder = hasTabs
+    ? t("shell.searchIn", { section: onAll ? t("shell.allTeams") : t("shell.myTeams") })
+    : t("shell.searchTeams");
 
-            {filtered.map((team) => (
-              <TeamRow
-                key={team.teamId.toString()}
-                teamId={team.teamId}
-                team={{ teamName: team.teamName, teamType: team.teamType, teamId: team.teamId, imageUrl: team.imageUrl }}
-                selected={current?.teamId === team.teamId}
-                onPick={pick}
-              />
-            ))}
+  // THE PINNED TOP — the tabs, the search and the chips stay put; only the list under them scrolls.
+  const top = (
+    <Stack gap="3" flexShrink={0}>
+      {hasTabs && (
+        <Tabs.Root value={tab} onValueChange={(e) => onTab(e.value as Tab)} size="sm" variant="line">
+          <Tabs.List>
+            <Tabs.Trigger value="mine" data-testid="team-tab-mine">
+              {t("shell.myTeams")} · {members.length}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="all" data-testid="team-tab-all">
+              {t("shell.allTeams")}
+              {everyCount !== undefined && ` · ${everyCount}`}
+            </Tabs.Trigger>
+          </Tabs.List>
+        </Tabs.Root>
+      )}
 
-            {filtered.length === 0 && (
-              <Text fontSize="sm" color="fg.muted" px="2.5" py="2">
-                {t("shell.noTeams")}
-              </Text>
-            )}
-          </>
-        )}
-
-        {reachesEveryTeam && searching !== "mine" && (
-          <>
-            {heading("all", t("shell.allTeams"))}
-
-            {everyTeam.isPending ? (
-              <Spinner size="sm" colorPalette="brand" mx="2.5" my="2" />
-            ) : others.length === 0 ? (
-              <Text fontSize="sm" color="fg.muted" px="2.5" py="2">
-                {t("shell.noTeams")}
-              </Text>
-            ) : (
-              others.map((team) => (
-                <TeamRow
-                  key={team.id.toString()}
-                  teamId={team.id}
-                  team={{ teamName: team.name, teamType: team.type, teamId: team.id, imageUrl: team.imageUrl }}
-                  selected={current?.teamId === team.id}
-                  onPick={pick}
-                />
-              ))
-            )}
-          </>
-        )}
-      </Stack>
-    </>
-  );
-
-  if (panel !== "drawer") {
-    return (
-      <Popover.Root
-        open={open}
-        onOpenChange={(e) => onOpenChange(e.open)}
-        closeOnEscape={searching === null}
-        // Mounted only while open, as the dialog's content is.
-        lazyMount
-        unmountOnExit
-        positioning={
-          panel === "below"
-            ? // Straight under the card, as wide as it — the card opening, not a window arriving.
-              { placement: "bottom-start", sameWidth: true, gutter: 6 }
-            : { placement: "right-start", gutter: 10 }
+      <InputGroup
+        startElement={<Icon as={Search} boxSize="4" color="fg.subtle" />}
+        endElement={
+          query !== "" ? (
+            // A typed search clears from its own × (every-filter-clears-from-its-own-x).
+            <IconButton
+              size="2xs"
+              variant="ghost"
+              aria-label={t("shell.clearSearch")}
+              onClick={() => {
+                onType("");
+                inputRef.current?.focus();
+              }}
+            >
+              <Icon as={X} boxSize="3.5" />
+            </IconButton>
+          ) : asWindow ? (
+            <Kbd size="sm">Ctrl K</Kbd>
+          ) : undefined
         }
       >
-        <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+        <Input
+          ref={inputRef}
+          placeholder={placeholder}
+          data-testid="team-search"
+          value={query}
+          onChange={(e) => onType(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      </InputGroup>
+
+      {view.chipTypes.length > 0 && (
+        <FilterChips
+          value={chip === "all" ? "all" : teamTypeKey(chip)}
+          onChange={onChip}
+          all="all"
+          allLabel={t("shell.allTypes")}
+          allCount={view.total}
+          options={view.chipTypes.map((type) => ({
+            value: teamTypeKey(type),
+            label: teamTypeLabel(type),
+            count: view.countOf.get(type) ?? 0,
+          }))}
+          ariaLabel={t("shell.teamTypes")}
+          // One row that scrolls sideways on a phone (FilterChips' own phone form).
+          scroll={!asWindow}
+          testId="team-chip"
+        />
+      )}
+    </Stack>
+  );
+
+  // Three to a row in the window, one on the phone (the decision's *the phone* row).
+  const columns = asWindow ? 3 : 1;
+  let index = 0;
+  // ⚠ My spec: a row of *Terakhir dipakai* is `team-recent-option-<id>`, so `team-option-<id>` stays ONE row per team —
+  // its group's — and a test clicking it straight after opening never finds two.
+  const rows = (list: SwitchTeam[], idPrefix = "team-option") => (
+    <SimpleGrid columns={columns} columnGap="2" rowGap="0.5">
+      {list.map((team) => {
+        const at = index++;
+
+        return (
+          <TeamOption
+            key={`${at}-${team.id}`}
+            testId={`${idPrefix}-${team.id}`}
+            team={team}
+            selected={current?.teamId === team.id}
+            active={at === active}
+            onPick={pick}
+          />
+        );
+      })}
+    </SimpleGrid>
+  );
+
+  const heading = (text: ReactNode) => (
+    <Text textStyle="xs" color="fg.muted" px="2.5" pt="2" pb="1">
+      {text}
+    </Text>
+  );
+
+  const loading = onAll && every.pending && every.groups.length === 0;
+
+  // THE LIST — the only scroller, its bar on the panel's edge (`scrollList`, pulled out through the body's padding).
+  const list = (
+    <Box ref={listRef} flex="1" minH="0" layerStyle="scrollList" me="-6" pe="4" mt="2">
+      {recentShown.length > 0 && (
+        <Box data-testid="team-recent">
+          {heading(t("shell.recentTeams"))}
+          {rows(recentShown, "team-recent-option")}
+        </Box>
+      )}
+
+      {view.groups.map((group) => (
+        <Box key={group.type} data-testid={`team-group-${teamTypeKey(group.type)}`}>
+          {heading(`${teamTypeLabel(group.type)} · ${group.count}`)}
+          {rows(group.teams)}
+        </Box>
+      ))}
+
+      {loading && <Spinner size="sm" colorPalette="brand" mx="2.5" my="3" />}
+
+      {!loading && view.groups.length === 0 && (
+        <Box pt="2">
+          <EmptyHint size="sm" icon={query.trim() !== "" ? SearchX : Users} title={t("shell.noTeams")} />
+        </Box>
+      )}
+
+      {onAll && every.more.length > 0 && (
+        <Flex justify="center" pt="3" pb="1">
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="team-more"
+            loading={found.some((r) => every.more.includes(r.type) && r.fetching)}
+            onClick={() =>
+              setPages((p) => {
+                const next = { ...p };
+                for (const type of every.more) {
+                  next[type] = (p[type] ?? 1) + 1;
+                }
+
+                return next;
+              })
+            }
+          >
+            {t("shell.moreTeams")}
+          </Button>
+        </Flex>
+      )}
+    </Box>
+  );
+
+  if (asWindow) {
+    return (
+      <Dialog.Root
+        open={open}
+        onOpenChange={(e) => onOpenChange(e.open)}
+        onEscapeKeyDown={onEscapeKeyDown}
+        // The cursor already in the search — a dialog's field takes the focus this way, never by `autoFocus`. In the middle
+        // of the screen, as every dialog opens (the theme's default, a-dialog-opens-in-the-middle).
+        initialFocusEl={() => inputRef.current}
+        lazyMount
+        unmountOnExit
+      >
+        <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
         <Portal>
-          <Popover.Positioner>
-            <Popover.Content
-              w={panel === "below" ? "var(--reference-width)" : "72"}
-              p="2.5"
-              data-testid="team-switcher-panel"
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content
+              ref={setWindowEl}
+              w="full"
+              maxW="760px"
+              maxH="min(88dvh, 48rem)"
+              // IT KEEPS THE HEIGHT IT REACHED while it is open — a search narrowing the list never shrinks the window
+              // under the pointer (a-picker-dialog-keeps-its-height's reason), and a short list is not padded out to
+              // the picker's full 48rem.
+              minH={held > 0 ? `min(${held}px, 88dvh, 48rem)` : undefined}
+              data-testid="team-switcher-window"
             >
-              {/* A panel still needs a name; the card above it is the visible one. */}
-              <Popover.Title srOnly>{t("shell.switchTeam")}</Popover.Title>
-              {body}
-            </Popover.Content>
-          </Popover.Positioner>
+              <Dialog.Header pb="3">
+                <Dialog.Title>{t("shell.switchTeam")}</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body display="flex" flexDirection="column" minH="0" overflow="hidden">
+                {top}
+                {list}
+              </Dialog.Body>
+              <Dialog.CloseTrigger asChild>
+                <CloseButton size="sm" />
+              </Dialog.CloseTrigger>
+            </Dialog.Content>
+          </Dialog.Positioner>
         </Portal>
-      </Popover.Root>
+      </Dialog.Root>
     );
   }
 
-  // The phone: a drawer from the bottom, rounded at the top, never the whole screen.
+  // The phone: a drawer from the bottom, rounded at the top, never the whole screen — its content the window's, one team
+  // to a row (the decision's ⚠ reading).
   return (
     <Drawer.Root
       open={open}
       onOpenChange={(e) => onOpenChange(e.open)}
-      closeOnEscape={searching === null}
+      onEscapeKeyDown={onEscapeKeyDown}
+      // Not the search: a field taking the focus opens the phone's keyboard over the list on every opening. The drawer
+      // itself, not its × — a focused × wears its ring on every opening.
+      initialFocusEl={() => drawerRef.current}
       placement="bottom"
     >
       <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>
@@ -374,7 +577,7 @@ export function TeamSwitcher({
         <Drawer.Backdrop />
         <Drawer.Positioner>
           {/* ONE height, whatever it holds (`the-phone-workspace-keeps-its-size`) — three-quarters of the screen. */}
-          <Drawer.Content roundedTop="l3" h="75dvh" data-testid="team-switcher-drawer">
+          <Drawer.Content ref={drawerRef} roundedTop="l3" h="75dvh" data-testid="team-switcher-drawer">
             <Drawer.Header>
               <Drawer.Title>{t("shell.switchTeam")}</Drawer.Title>
             </Drawer.Header>
@@ -386,7 +589,8 @@ export function TeamSwitcher({
               overflow="hidden"
               pb="calc(env(safe-area-inset-bottom) + var(--chakra-spacing-4))"
             >
-              {body}
+              {top}
+              {list}
             </Drawer.Body>
 
             <Drawer.CloseTrigger asChild>
@@ -399,36 +603,92 @@ export function TeamSwitcher({
   );
 }
 
-type Section = "mine" | "all";
+type Tab = "mine" | "all";
 
-// One row of the switcher — a membership, or a team from All teams.
-function TeamRow({
-  teamId,
+// One team of the window — its avatar and name, no type badge (its group says it), the current team ✓, a long name cut
+// with …; lit while ↑ ↓ stand on it.
+function TeamOption({
+  testId,
   team,
   selected,
+  active,
   onPick,
 }: {
-  teamId: bigint;
-  team: { teamName: string; teamType: number; teamId: bigint; imageUrl: string };
+  testId: string;
+  team: SwitchTeam;
   selected: boolean;
-  onPick: (teamId: bigint) => void;
+  active: boolean;
+  onPick: (team: SwitchTeam) => void;
 }) {
   return (
     <Flex
       as="button"
-      data-testid={`team-option-${teamId}`}
+      data-testid={testId}
+      data-active={active ? "" : undefined}
+      align="center"
+      gap="2"
       w="full"
+      minW="0"
       rounded="md"
       px="2.5"
       py="2"
       cursor="pointer"
-      // A <button> defaults to text-align:center, which would centre the team name
-      // inside TeamItem — start-align it so the row reads avatar → name, left to right.
+      // A <button> centres its text — start-align it so the row reads avatar → name, left to right.
       textAlign="start"
+      bg={active ? "bg.muted" : undefined}
       _hover={{ bg: "bg.muted" }}
-      onClick={() => onPick(teamId)}
+      onClick={() => onPick(team)}
     >
-      <TeamItem team={team} action={selected ? <Icon as={Check} boxSize="4" color="brand.fg" /> : undefined} />
+      <Box flex="1" minW="0">
+        <TeamItem
+          size="xs"
+          shape="full"
+          team={{ teamName: team.name, teamType: team.type, teamId: team.id, imageUrl: team.imageUrl }}
+        />
+      </Box>
+      {selected && <Icon as={Check} boxSize="4" color="brand.fg" flexShrink={0} />}
     </Flex>
   );
+}
+
+function readRecent(keyName: string): SwitchTeam[] {
+  try {
+    return parseRecent(window.localStorage.getItem(keyName));
+  } catch {
+    // Storage refused (a private window) — no teams used last.
+    return [];
+  }
+}
+
+function writeRecent(keyName: string, list: SwitchTeam[]) {
+  try {
+    window.localStorage.setItem(keyName, serializeRecent(list));
+  } catch {
+    // Storage refused — the pick still goes through; the list is not remembered.
+  }
+}
+
+// The tallest the window has been since it opened — held as its least height until it closes.
+function useHeldHeight(el: HTMLElement | null, open: boolean): number {
+  const [held, setHeld] = useState(0);
+
+  useEffect(() => {
+    if (!open) {
+      setHeld(0);
+
+      return;
+    }
+    if (!el) {
+      return;
+    }
+
+    const grow = () => setHeld((h) => Math.max(h, el.offsetHeight));
+    const observer = new ResizeObserver(grow);
+    observer.observe(el);
+    grow();
+
+    return () => observer.disconnect();
+  }, [el, open]);
+
+  return held;
 }

@@ -393,8 +393,8 @@ export async function seedRackStock(page: Page, g: OrderGround): Promise<number>
 // not to the selling team, so nothing about them can be exercised from the seat that placed the order.
 export async function switchToWarehouse(page: Page, g: OrderGround) {
   await page.getByTestId("team-switcher").click();
-  // Search is per section (the-workspace-searches-one-section) — root owns this team, so it is under My teams.
-  await page.getByTestId("team-search-mine").click();
+  // The window opens on My teams with the cursor in its search (the-workspace-is-a-window-in-the-middle) — root owns
+  // this team, so it is there.
   await page.getByTestId("team-search").fill(g.whName);
   await page.getByTestId(/^team-option-/).first().click();
   await expect(page.getByTestId("team-switcher")).toContainText(g.whName);
