@@ -26,7 +26,9 @@ import { signIn } from "../session";
 //     pages in the browser, All teams reads each group's page from the server. The dev's spec (built defaults): a typed
 //     search, a chip or a tab change takes every group back to page 1; Recently used is not paged; ↑ ↓ walk the rows on
 //     screen; the window keeps the height it reached; it opens with every group on page 1. Show More (team-more) is gone;
-//   · the phone keeps its bottom drawer, 75% of the screen, its content the window's — one team to a row, paged the same.
+//     a step puts the cursor back in the search, as a chip and a tab do, so ↑ ↓ Enter work on the new page at once (#573);
+//   · the phone keeps its bottom drawer, 75% of the screen, its content the window's — one team to a row, paged the same;
+//     a step there leaves the search alone (a field taking the focus would open the keyboard over the list).
 // A pick is unchanged: the app reloads into that team (TeamContext.selectTeam, #178 —
 // team_switch_wants_to_switch_without_a_reload.spec.ts).
 //
@@ -489,10 +491,11 @@ test.describe("the Switch Team window: search, type chips, recently used, groups
       expect(await idsIn(se)).toEqual(page2);
     });
 
-    await test.step("‹ steps each back to page 1", async () => {
+    await test.step("‹ steps each back to page 1 — the cursor back in the search after the step", async () => {
       await se.getByTestId("team-pager-selling-prev").click();
       await expectPage(se, "selling", 1, { prev: false, next: true });
       expect(await idsIn(se)).toEqual(page1);
+      await expect(search, "the cursor is back in the search after ‹").toBeFocused();
       await expectPage(wh, "warehouse", 2, { prev: true, next: false });
       await wh.getByTestId("team-pager-warehouse-prev").click();
       await expectPage(wh, "warehouse", 1, { prev: false, next: true });
@@ -552,11 +555,12 @@ test.describe("the Switch Team window: search, type chips, recently used, groups
       expect(await idsIn(se)).toEqual(page1);
     });
 
-    await test.step("↑ ↓ walk the rows on screen: Selling alone, on its page 2 — ↓ from rest lights Pager 13, not page 1's Pager 01; Enter picks the lit one", async () => {
+    await test.step("a page step puts the cursor back in the search, as a chip does — so ↑ ↓ walk the rows on screen with no click on it: Selling alone, on its page 2 — ↓ from rest lights Pager 13, not page 1's Pager 01; Enter picks the lit one", async () => {
       await win.getByTestId("team-chip-selling").click();
       await se.getByTestId("team-pager-selling-next").click();
       await expectPage(se, "selling", 2, { prev: true, next: false });
-      await search.focus();
+      // #573: the › click used to leave the focus on the arrow; the step itself now hands it back to the search
+      await expect(search, "the cursor is back in the search after ›").toBeFocused();
       const row = (teamId: string) => win.getByTestId(`team-option-${teamId}`);
       await page.keyboard.press("ArrowDown");
       await expect(row(ground.pager[13])).toHaveAttribute("data-active", "");
@@ -612,11 +616,12 @@ test.describe("the Switch Team window: search, type chips, recently used, groups
       await expectPage(drawer.getByTestId("team-group-warehouse"), "warehouse", 1, { prev: false, next: true });
     });
 
-    await test.step("› — Selling's page 2: the 5 Pager teams left and Toko Awal, › off; Warehouse stays on its page 1", async () => {
+    await test.step("› — Selling's page 2: the 5 Pager teams left and Toko Awal, › off; Warehouse stays on its page 1; the search left alone (no keyboard over the list)", async () => {
       await se.getByTestId("team-pager-selling-next").click();
       await expectPage(se, "selling", 2, { prev: true, next: false });
       expect(await idsIn(se)).toEqual([...ground.pager.slice(PAGE_SIZE + 1), ground.ids.awal]);
       await expectPage(drawer.getByTestId("team-group-warehouse"), "warehouse", 1, { prev: false, next: true });
+      await expect(drawer.getByTestId("team-search"), "the phone's step does not take the search").not.toBeFocused();
     });
   });
 
@@ -680,9 +685,10 @@ test.describe("the Switch Team window: search, type chips, recently used, groups
       await expect(win.getByTestId("team-more")).toHaveCount(0);
     });
 
-    await test.step("› reads the type's next page from the server — page 2, 12 a page: the last 5, the heading still 17, › off", async () => {
+    await test.step("› reads the type's next page from the server — page 2, 12 a page: the last 5, the heading still 17, › off; the cursor back in the search", async () => {
       await se.getByTestId("team-pager-selling-next").click();
       await expectPage(se, "selling", 2, { prev: true, next: false });
+      await expect(search, "the cursor is back in the search after › on All teams").toBeFocused();
       await expect(se.locator(OPTION)).toHaveCount(PAGER_COUNT - PAGE_SIZE);
       expect(await idsIn(se)).toEqual(ground.pager.slice(PAGE_SIZE + 1));
       await expect(se).toContainText(`Selling · ${PAGER_COUNT}`);

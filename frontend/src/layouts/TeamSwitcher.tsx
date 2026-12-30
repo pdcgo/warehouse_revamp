@@ -249,10 +249,15 @@ export function TeamSwitcher({
     }
   };
 
-  // A step of one group's pager moves that group alone; ↑ ↓ walk the rows on screen, so the light starts over.
+  // A step of one group's pager moves that group alone; ↑ ↓ walk the rows on screen, so the light starts over. In the
+  // window the cursor goes back to the search, as after a chip or a tab, so ↑ ↓ Enter work on the new page at once
+  // (#573); the phone's drawer leaves it where it is — a field taking the focus opens the keyboard over the list.
   const onPage = (type: TeamType, next: number) => {
     setPages((p) => ({ ...p, [type]: next }));
     relit(query);
+    if (asWindow) {
+      inputRef.current?.focus();
+    }
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {

@@ -605,7 +605,7 @@ export const ATabChangeTakesEveryGroupBackToPage1: Story = {
 };
 
 // ↑ ↓ WALK THE ROWS ON SCREEN — on Selling's second page, past the teams used last and the warehouse group, the light
-// lands on that page's first row.
+// lands on that page's first row. No click on the search first: the step put the cursor back there (#573).
 export const TheArrowsWalkTheRowsOnScreen: Story = {
   beforeEach: manyTeams,
   play: async ({ canvasElement }) => {
@@ -615,12 +615,57 @@ export const TheArrowsWalkTheRowsOnScreen: Story = {
     await waitFor(() => expect(idsIn(screen.getByTestId("team-group-selling"))).toHaveLength(19 - TEAMS_PER_PAGE));
     const firstOnPage2 = idsIn(screen.getByTestId("team-group-selling"))[0]!;
 
-    await userEvent.click(screen.getByTestId("team-search"));
     // 4 teams used last + 5 warehouse teams, then the page's first row.
     await userEvent.keyboard("{ArrowDown}".repeat(4 + 5 + 1));
     await waitFor(() =>
       expect(window.querySelector<HTMLElement>("[data-active]")?.dataset.testid).toBe(`team-option-${firstOnPage2}`),
     );
+  },
+};
+
+// A STEP OF A PAGER PUTS THE CURSOR BACK IN THE SEARCH, as a chip and a tab do — so ↑ ↓ Enter go on working on the new
+// page with no click on the search (#573). A member of a hundred-odd selling teams, Selling alone (its chip): › to page
+// 2 — › still on, so the cursor did not just fall off a switched-off arrow — and one ↓ lights that page's first row.
+export const APagerStepPutsTheCursorBackInTheSearch: Story = {
+  beforeEach: () => {
+    asTeam(SELLING.id)();
+    withExtraTeams(A_HUNDRED_MORE_TEAMS)();
+  },
+  play: async ({ canvasElement }) => {
+    const window = await openWindow(canvasElement);
+
+    await userEvent.click(await screen.findByTestId("team-chip-selling"));
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next"));
+    await waitFor(() =>
+      expect(screen.getByTestId("team-pager-selling-page-2")).toHaveAttribute("aria-current", "page"),
+    );
+    await expect(screen.getByTestId("team-pager-selling-next")).toBeEnabled();
+    await expect(screen.getByTestId("team-search")).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    const firstOnPage2 = idsIn(screen.getByTestId("team-group-selling"))[0]!;
+    await waitFor(() =>
+      expect(window.querySelector<HTMLElement>("[data-active]")?.dataset.testid).toBe(`team-option-${firstOnPage2}`),
+    );
+  },
+};
+
+// …the phone's drawer leaves the search alone on a step, as it does on opening: a field taking the focus would open the
+// keyboard over the list.
+export const OnThePhoneAPagerStepLeavesTheSearchAlone: Story = {
+  args: { panel: "drawer" },
+  beforeEach: manyTeams,
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByTestId("team-switcher", {}, { timeout: 4000 }));
+    const drawer = await screen.findByTestId("team-switcher-drawer");
+    await layerHears(drawer);
+
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next"));
+    await waitFor(() =>
+      expect(screen.getByTestId("team-pager-selling-page-2")).toHaveAttribute("aria-current", "page"),
+    );
+    await expect(screen.getByTestId("team-search")).not.toHaveFocus();
   },
 };
 
