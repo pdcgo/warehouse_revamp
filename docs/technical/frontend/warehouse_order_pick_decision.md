@@ -13,12 +13,12 @@ opens it is [warehouse_order_list_decision.md](warehouse_order_list_decision.md)
 
 | decision | what it settles |
 | --- | --- |
-| [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page — 🔄 2026-12-29: the list opens it as a dialog, the page stays at its address, and a click on a row ticks it — [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays), [a-click-on-a-row-ticks-it-and-its-id-opens-it](warehouse_order_list_decision.md#a-click-on-a-row-ticks-it-and-its-id-opens-it) |
+| [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page — 🔄 2026-12-29: the list opens it as a dialog, the page stays at its address, and a click on a row ticks it — [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays), [a-click-on-a-row-ticks-it-and-its-id-opens-it](warehouse_order_list_decision.md#a-click-on-a-row-ticks-it-and-its-id-opens-it) — 🔄 2026-12-30: It takes orders at Perlu konfirmasi, Pengambilan and Pengemasan; one packed already is left out — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) |
 | [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows — 🔄 2026-12-29: a card shows two figures, Diminta and Dipindai, under its state, and AWB reads Resi in Indonesian — [a-pick-card-shows-asked-and-scanned](#a-pick-card-shows-asked-and-scanned) |
-| [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call |
+| [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call — 🔄 2026-12-30: Two buttons under the list, *Sudah Diambil* and *Selesai Dikemas*, the act the pick was opened for first; an order somebody else moved meanwhile is refused and said — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) |
 | [the-scan-matches-the-sku](#the-scan-matches-the-sku) | a scan is matched against the SKU — what a sticker's QR carries — so the scan carries no ⚠ *Barcode* mark, here or on the custom shipment's pick |
 | [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) | the scan's hint leaves the progress for a box of its own under the products' line, its icon on a round ground whose ring pulses — 🔄 2026-12-03: the component is `features/picking/ScanHint` now, shared with the list's two scans ([both-scans-listen-with-a-pulse-under-the-manual-field](warehouse_order_list_decision.md#both-scans-listen-with-a-pulse-under-the-manual-field)) |
-| [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays) | the pick opens over the list or the order's page, nearly the whole screen; the page keeps its addresses |
+| [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays) | the pick opens over the list or the order's page, nearly the whole screen; the page keeps its addresses — 🔄 2026-12-30: Opened by *Ambil*, *Ambil & Kemas* and *Pindai untuk Ambil* — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) |
 | [a-pick-card-shows-asked-and-scanned](#a-pick-card-shows-asked-and-scanned) | *Diminta* and *Dipindai* as two boxes under the state; by order, a gray head with the resi, the order ID and *n / total item*; on a phone a block per product |
 
 ## the-pick-page-takes-any-number-of-orders
@@ -87,6 +87,8 @@ Daftar produk yang harus diambil pada sesi kali ini                  │        
 | kept test ids | `pick-list-table`, `pick-line-<product>`, `pick-shelf-<product>-<rack>`, `pick-line-noshelf-<product>`, `pick-scan-line-<product>`, `pick-scan-problem`, `pick-scan-complete` (now the progress's state, once all of it is taken), `pick-order-set-picked`, `pick-order-back`, `pick-order-error`, `pick-order-row-<id>`, `order-status-<n>` (an order left out) |
 
 🔄 *(2026-12-29)* The list opens it as a dialog, the page stays at its address, and a click on a row ticks it — [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays), [a-click-on-a-row-ticks-it-and-its-id-opens-it](warehouse_order_list_decision.md#a-click-on-a-row-ticks-it-and-its-id-opens-it).
+
+🔄 *(2026-12-30)* It takes orders at Perlu konfirmasi, Pengambilan and Pengemasan; one packed already is left out — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
 
 ## a-product-is-fulfilled-by-scan-or-by-hand
 
@@ -160,6 +162,8 @@ drew the many-order list with *no status move*: orders now move from it, each on
 is what the business record's verification page asks of one order.
 
 🔄 *(2026-12-02, merge of hfrada's push — #238)* With [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too) the ticked orders move to `packed` (*Selesai dikemas*, [the-steps-read-dikemas-then-selesai-dikemas](warehouse_order_list_decision.md#the-steps-read-dikemas-then-selesai-dikemas)), and the button reads *Tandai N Pesanan Selesai Dikemas* / *Mark N Orders Packed* (`pick-order-set-packed`). The section keeps its name so its links hold.
+
+🔄 *(2026-12-30)* Two buttons under the list, *Sudah Diambil* and *Selesai Dikemas*, the act the pick was opened for first; an order somebody else moved meanwhile is refused and said — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
 
 ## the-scan-matches-the-sku
 
@@ -244,6 +248,8 @@ flowchart LR
 | built | `features/picking/OrderPick.tsx` (the body of both), `OrderPickDialog.tsx` |
 
 **What it narrows.** The ways in of [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders).
+
+🔄 *(2026-12-30)* Opened by *Ambil*, *Ambil & Kemas* and *Pindai untuk Ambil* — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
 
 ## a-pick-card-shows-asked-and-scanned
 

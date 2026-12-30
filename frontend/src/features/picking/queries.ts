@@ -1,7 +1,8 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import { inventoryClient, orderClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
-import { type Order, type OrderPick, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import type { Order, OrderPick } from "../../gen/warehouse/selling/v1/order_pb";
+import { isPickable } from "./pickable";
 import { type ScanCodes, readScanCodes } from "./scanCodes";
 
 // The picking screens' reads (#176).
@@ -60,10 +61,10 @@ export function pickOrderQuery(args: { warehouseId: bigint | undefined; orderId:
       const transactionId = order?.transactionId ?? 0n;
 
       // NO SCAN CODES HERE (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the order's own page draws its
-      // lines and their racks and scans nothing: a Dikonfirmasi order's goods are scanned on the pick page, which reads
+      // lines and their racks and scans nothing: a Pengambilan order's goods are scanned on the pick page, which reads
       // their codes itself (useBulkPick below, backlog #152), and Pindai untuk Kemas only lists orders for that page
       // (the-pick-scan-lists-orders-for-the-pick-page). ProductCodesByIds, once asked here beside the shelves for a
-      // Dikonfirmasi order, fed a field nothing read — it is not asked.
+      // Pengambilan order, fed a field nothing read — it is not asked.
       const places =
         transactionId > 0n
           ? await inventoryClient.stockPickLocations({ warehouseId: warehouseId!, transactionId })
@@ -83,11 +84,11 @@ export function pickOrderQuery(args: { warehouseId: bigint | undefined; orderId:
 //
 //   OrderPickLines      the orders that ship from this warehouse, in the asked order, with their status, takes and lines
 //   StockPickLocations  every take at once (`transactionIds`), one query on the server, each rack named by its take
-//   ProductCodesByIds   the codes — now and former — of the products of the Dikonfirmasi orders, the ones to scan
+//   ProductCodesByIds   the codes — now and former — of the products of the orders to pick (isPickable), the ones to scan
 //                       (backlog #152); asked beside the racks, not after them
 //
 // An order that took nothing (transaction 0) is asked no racks; its lines read as "no recorded shelf". With no take to
-// read, the racks are not asked; with nothing Dikonfirmasi, the codes are not.
+// read, the racks are not asked; with nothing to pick, the codes are not.
 //
 // THE LINES AHEAD OF THEIR RACKS (#328, the-speed-audits-old-findings-are-fixed-smallest-first) — `ahead` is the orders
 // the moment OrderPickLines answers, before StockPickLocations: the products' pictures need only the lines' product ids,
@@ -129,7 +130,7 @@ function bulkPickQuery(args: { warehouseId: bigint | undefined; ids: bigint[] })
       const scanned = [
         ...new Set(
           orders
-            .filter((order) => order.status === OrderStatus.PROCESSED)
+            .filter((order) => isPickable(order.status))
             .flatMap((order) => order.lines.map((line) => line.productId)),
         ),
       ];

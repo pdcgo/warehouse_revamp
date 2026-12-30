@@ -8,7 +8,7 @@ each old heading there now points here.
 
 | decision | what it settles |
 | --- | --- |
-| [the-order-detail-is-one-page-of-sections](#the-order-detail-is-one-page-of-sections) | the detail is one page of sections with a scrolling left nav — not three tabs |
+| [the-order-detail-is-one-page-of-sections](#the-order-detail-is-one-page-of-sections) | the detail is one page of sections with a scrolling left nav — not three tabs — 🔄 2026-12-30: The journey has seven steps, *Pengemasan* between Diproses and Selesai dikemas; on a phone their names take turns on two rows — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) |
 | [the-order-detail-lines-are-priced-at-harga-beli](#the-order-detail-lines-are-priced-at-harga-beli) | the item table shows what we PAID, so the perincian adds up to the list's figures |
 | [the-detail-margin-is-mp-minus-system](#the-detail-margin-is-mp-minus-system) | margin = total MP − total sistem, the list's formula read from the detail |
 | [the-detail-preview-became-the-order-detail](#the-detail-preview-became-the-order-detail) | a seller's `/orders/:id` IS the approved page now — and it keeps the two wired features the preview lacked |
@@ -65,6 +65,8 @@ flowchart TB
 
 ⚠ **Still a preview.** It is not routed; `/orders/:id` opens `pages/order-detail` until it is applied, the
 way the order list was. Every invented figure keeps its ⚠ mark.
+
+🔄 *(2026-12-30)* The journey has seven steps, *Pengemasan* between Diproses and Selesai dikemas; on a phone their names take turns on two rows — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
 
 ## the-order-detail-lines-are-priced-at-harga-beli
 

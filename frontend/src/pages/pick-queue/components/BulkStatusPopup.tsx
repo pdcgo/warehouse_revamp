@@ -1,59 +1,61 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Flex, Icon, Popover, Portal, Stack, Text } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Zap } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { DialogSheet } from "../../../components/chrome/DialogSheet";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import type { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { useIsMobile } from "../../../layouts/shell";
-import type { WarehouseStep } from "../steps";
-import { bulkMoves, hasMove, moveIcon, statusOfStep, stepLabelKey } from "../steps";
+import type { BulkStepAct } from "../steps";
+import { actIcon, actLabel, actPalette, actsOf, bulkActs, isMove, mainActOf, statusOfStep, statusesInOrder, stepOfAct } from "../steps";
 import { MoveBox, MoveBoxes, StatusCount, TakesCount } from "./MoveBox";
+
+/** The pick's three in a box's test id. */
+const PICK_SLUGS = { pick: "pick", pickPack: "pick-pack", force: "force" };
 
 /**
  * UBAH STATUS FOR THE TICKED ORDERS — the row's status popup (RowStatusPopup) over several orders: the same boxes, each
  * status in one pill with how many of the ticked orders it is about.
  *
  *   Status 3 order
- *   dari [Perlu konfirmasi] ① [Dikemas] ②
- *   ┌ [Selesai dikemas] ②  ┐ ┌ [Selesai dikemas] ②     ┐
- *   │ ▤ Ambil & Kemas      │ │ ⚡ Paksa Selesai Dikemas │
- *   └──────────────────────┘ └─────────────────────────┘
- *   ┌ [Dikemas] ①          ┐ ┌ [Perlu konfirmasi] ②    ┐
- *   │ → Maju ke Dikemas    │ │ ↶ Mundur ke Perlu …     │
- *   └──────────────────────┘ └─────────────────────────┘
+ *   dari [Perlu konfirmasi] ① [Pengambilan] ②
+ *   ┌ [Pengambilan] ①       ┐ ┌ [Pengemasan] ③          ┐
+ *   │ → Maju ke Pengambilan │ │ ▤ Ambil                 │
+ *   └───────────────────────┘ └─────────────────────────┘
+ *   ┌ [Selesai dikemas] ③   ┐ ┌ [Selesai dikemas] ③     ┐
+ *   │ ▣ Ambil & Kemas       │ │ ⚡ Paksa Selesai …       │
+ *   └───────────────────────┘ └─────────────────────────┘
+ *   ┌ [Perlu konfirmasi] ②  ┐ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+ *   │ ↶ Mundur ke Perlu …   │
+ *   └───────────────────────┘ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+ *
+ * An order with no act left — handed over, cancelled — is not among them: the popup is about the ones that move.
  *
  * A box is there when it takes ONE of the ticked orders, and runs on those it takes
- * (a-bulk-action-counts-the-orders-it-takes). A popover under its button; on a phone a drawer.
- *
- * ⚠ SELESAI DIKEMAS IS NEVER A PLAIN MOVE (the-item-scans-live-on-the-page,
- * a-warehouse-may-force-an-order-to-picked-without-scanning): the Dikemas orders go there through the pick, or forced.
+ * (a-bulk-action-counts-the-orders-it-takes) — which acts, and on which statuses, is steps.ts's one table (`bulkActs`). The
+ * box on the main tone is the ticked orders' normal next act, when they are all at one status. A popover under its button;
+ * on a phone a drawer.
  */
 export function BulkStatusPopup({
   orders,
-  onPick,
-  onForce,
-  onMove,
+  onAct,
 }: {
   /** The ticked orders. */
   orders: Order[];
-  /** Ambil & Kemas: opens the pick of the Dikemas ones. */
-  onPick: () => void;
-  /** Paksa Selesai Dikemas: the Dikemas ones, after one confirm. */
-  onForce: () => void;
-  /** A move of the ones that allow it, after its confirm. */
-  onMove: (to: WarehouseStep) => void;
+  /** An act on the ones that have it. */
+  onAct: (act: BulkStepAct) => void;
 }) {
   const { t } = useTranslation();
   const phone = useIsMobile();
   const [open, setOpen] = useState(false);
 
-  const statuses = orders.map((order) => order.status);
+  // Only the orders that have an act: one handed over, or cancelled, is neither counted nor named here.
+  const statuses = orders.map((order) => order.status).filter((status) => actsOf(status).length > 0);
   const countOf = (status: OrderStatus) => statuses.filter((other) => other === status).length;
-  const movable = statuses.filter(hasMove).length;
-  const pickable = countOf(OrderStatus.PROCESSED);
-  const from = [...new Set(statuses)].sort((a, b) => a - b);
+  const from = statusesInOrder(statuses);
+
+  const mainAct = from.length === 1 ? mainActOf(from[0]!) : undefined;
 
   // The button takes the focus before the act's dialog opens, so closing that dialog comes back to it — not to a box that
   // has left with the popup.
@@ -64,7 +66,7 @@ export function BulkStatusPopup({
     act();
   };
 
-  const title = t("warehouseOrders.pickStation.statusPopup.titleMany", { count: orders.length });
+  const title = t("warehouseOrders.pickStation.statusPopup.titleMany", { count: statuses.length });
   const now = (
     <Flex align="center" gap="2" rowGap="1.5" wrap="wrap" data-testid="pick-queue-bulk-from">
       <Text fontSize="xs" color="fg.muted">
@@ -77,44 +79,19 @@ export function BulkStatusPopup({
   );
   const boxes = (
     <MoveBoxes emptyTestId="pick-queue-bulk-empty">
-      {pickable > 0 && (
+      {bulkActs(statuses).map(({ act, count }) => (
         <MoveBox
-          to={OrderStatus.PACKED}
-          count={pickable}
-          icon={ClipboardList}
-          label={t("warehouseOrders.pickStation.statusPopup.pick")}
-          palette="brand"
-          main
-          testId="pick-queue-bulk-pick"
-          onClick={run(onPick)}
+          key={act}
+          to={statusOfStep(stepOfAct(act))}
+          count={count}
+          icon={actIcon(act)}
+          label={actLabel(act, t)}
+          palette={actPalette(act, act === mainAct)}
+          main={act === mainAct}
+          testId={`pick-queue-bulk-${isMove(act) ? `move-${act}` : PICK_SLUGS[act]}`}
+          onClick={run(() => onAct(act))}
         />
-      )}
-      {pickable > 0 && (
-        <MoveBox
-          to={OrderStatus.PACKED}
-          count={pickable}
-          icon={Zap}
-          label={t("warehouseOrders.pickStation.force")}
-          palette="warning"
-          testId="pick-queue-bulk-force"
-          onClick={run(onForce)}
-        />
-      )}
-      {bulkMoves(statuses).map(({ to, count }) => {
-        const goesBack = to === "toConfirm";
-
-        return (
-          <MoveBox
-            key={to}
-            to={statusOfStep(to)}
-            count={count}
-            icon={moveIcon(to, goesBack)}
-            label={t(`warehouseOrders.pickStation.statusPopup.${goesBack ? "backTo" : "forwardTo"}`, { step: t(stepLabelKey(to)) })}
-            testId={`pick-queue-bulk-move-${to}`}
-            onClick={run(() => onMove(to))}
-          />
-        );
-      })}
+      ))}
     </MoveBoxes>
   );
 
@@ -122,7 +99,7 @@ export function BulkStatusPopup({
     <Button ref={trigger} colorPalette="brand" data-testid="pick-queue-bulk-move">
       <Icon as={ArrowRight} boxSize="4" />
       {t("warehouseOrders.bulk.changeStep")}
-      <TakesCount n={movable} of={orders.length} solid testId="pick-queue-bulk-move-count" />
+      <TakesCount n={statuses.length} of={orders.length} solid testId="pick-queue-bulk-move-count" />
     </Button>
   );
 
@@ -153,7 +130,8 @@ export function BulkStatusPopup({
         <Popover.Positioner>
           <Popover.Content w="24rem" maxW="calc(100vw - 2rem)" data-testid="pick-queue-bulk-popup">
             <Popover.Arrow />
-            <Popover.Body p="3">
+            {/* Every act at once is taller than a short screen: it scrolls inside. */}
+            <Popover.Body p="3" minH="0" overflowY="auto">
               <Stack gap="2.5">
                 <Flex align="center" justify="space-between" gap="2" wrap="wrap">
                   <Text fontSize="sm" fontWeight="bold">

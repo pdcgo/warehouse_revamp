@@ -67,7 +67,7 @@ export const AStatusAndALabelARow: Story = {
     await drawn(canvasElement);
 
     await expect(canvas.getByTestId("print-receipts-step-110")).toHaveTextContent("To confirm");
-    await expect(canvas.getByTestId("print-receipts-step-103")).toHaveTextContent("Packing");
+    await expect(canvas.getByTestId("print-receipts-step-103")).toHaveTextContent("Picking");
     for (const id of [110n, 103n, 101n]) {
       await expect(groupOf(canvasElement, id)).toBe("notPrinted");
       await expect(canvas.getByTestId(`print-receipts-label-${id}`)).toHaveAccessibleName("Label");

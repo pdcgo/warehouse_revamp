@@ -545,7 +545,7 @@ erDiagram
         bigserial   id               PK
         bigint      team_id          "owning SELLING team, opaque, no FK"
         bigint      shop_id          FK "-> shops(id)"
-        text        status           "OrderStatus as text, the eleven (00015) — default pending; no CHECK"
+        text        status           "OrderStatus as text, twelve: the eleven of 00015 and picked (00066) — default pending; no CHECK"
         text        buyer_username   "the buyer's marketplace username (00021), trimmed. Optional — '' = none, NOT NULL. The customer and the address are its order_addresses row since 00045"
         bigint      shipment_channel_id "the COURIER - an opaque shipment_service channel id, no FK, nothing else about it stored (00044, shipment-channel-is-an-id-into-shipment-service). Required at create, checked in code (no-order-without-a-courier). 0 only on a dev row from before 00044 - shipping_code dropped, no fill"
         double      goods_cost         "the owner's goods_cost - sum of the lines' frozen total, a borrowed line WITH its markup; the warehouse fee's basis. Exact, never rounded; 0 = unknown, not free (cogs until 00027). A double since 00042"
@@ -560,7 +560,7 @@ erDiagram
         bigint      return_transaction_id "the inventory return transaction its accepted return was put back on the shelf in (00049) - no FK, another service's id. NULL = not accepted back, no backfill. Partial index orders_return_transaction_idx on the non-NULLs (00050)"
         timestamptz settlement_opened_at "when its settlement account opened (00040) - stamped once by settlement in-process at the first initial_total. NULL = NOT YET. Partial index orders_settlement_not_opened_idx on the NULLs"
         timestamptz label_printed_at   "when the print page's Print last put its label in a PDF (00054) - OrderLabels record_print, included orders only. NULL = never printed there; no backfill"
-        timestamptz receipt_changed_at "when Edit Resi last changed its number or file (00054). NULL = never. After label_printed_at, on pending/processed/packed = Cetak ulang label (partial index orders_reprint_label_idx, recreated by 00057)"
+        timestamptz receipt_changed_at "when Edit Resi last changed its number or file (00054). NULL = never. After label_printed_at, on pending/processed/picked/packed = Cetak ulang label (partial index orders_reprint_label_idx, recreated by 00057 and 00066)"
         bigint      created_by_user_id  "who created it — from the TOKEN at placement, never the request (00013). settlement copies it onto the account; 0 = not recorded"
         boolean     is_override         "the creator was Root or the Administrator, not a member - set at placement, never updated (00033)"
         text        receipt_document_id "the shipping receipt — an opaque document_service id, no FK; '' = none"
@@ -920,7 +920,7 @@ erDiagram
   `record_print`) on each order its PDF included — the moment the label files were read, never moved back;
   `receipt_changed_at` is `OrderReceiptUpdate` changing the number or the file. An order is marked while
   `label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN ('pending', 'processed',
-  'packed')` (00057 recreated it from `'picked'`) — on the wire `Order.reprint_label`, and the handover refuses it
+  'picked', 'packed')` (recreated by 00057, and by 00066 with the new `picked`) — on the wire `Order.reprint_label`, and the handover refuses it
   ([a-parcel-marked-for-reprint-is-not-handed-over](business/inventory/order_decision.md#a-parcel-marked-for-reprint-is-not-handed-over)).
   **No backfill**: nothing printed before `00054` carries a record, so nothing is marked until a print is recorded.
   **`orders_reprint_label_idx`** — `(id) WHERE` that condition, partial: it holds only the marked orders, newest first, so
@@ -1055,7 +1055,7 @@ erDiagram
     so a person's typed figure stays protected). Not back-filled; no index.
 - **`orders.receipt`** (`00018`) — the TRACKING NUMBER printed on the slip, beside the `receipt_*` columns that name
   the FILE it is printed on. The owner's `orders.receipt`; on the wire `Order.receipt_code`, because the proto's
-  `receipt` is the file. Written at create; the seller's *Edit Resi* (pending, processed, packed —
+  `receipt` is the file. Written at create; the seller's *Edit Resi* (pending, processed, picked, packed —
   the-seller-edits-the-resi-until-handover) is built: OrderReceiptUpdate (2026-10-29).
   The list's search reaches it with ILIKE, which no b-tree serves (see audits/…/OrderList.md).
 - **`is_override`** (`00033`) on `orders`, `order_timeline_logs` and `order_drafts` — the actor beside it was Root or the
@@ -1069,13 +1069,17 @@ erDiagram
 - **`orders`** / **`order_items`** — the SELLING side of an order (#67): who ordered, from which
   shop, and the frozen money (exact, never rounded). Team-scoped (`team_id` opaque); `shop_id` is a real FK
   (same service). `status` is the `OrderStatus` enum as text — the eleven of the status diagram
-  (`pending`, `processed`, `packed`, `shipping`, `shipped`, `completed`, `problem`, `lost`, `return`,
+  and `picked` (`pending`, `processed`, `picked`, `packed`, `shipping`, `shipped`, `completed`, `problem`, `lost`, `return`,
   `return_completed`, `cancel`), default `pending` since 00015, which moved every old row:
   `placed → pending`, `confirmed`/`picking → processed`, `packed → picked`, `shipped → shipping` (the old
   `shipped` was the handover), `cancelled → cancel`. **00057** renamed `picked` back to **`packed`** in `orders.status`,
   `order_timeline_logs.status`, `order_daily_reports.metric` (`moves_picked → moves_packed`, its CHECK) and the
   claimed `OrderStatusChanged` events in `order_event_logs.raw`, and recreated `orders_reprint_label_idx`
-  ([the-picked-status-is-renamed-packed-inside-too](business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)). No `CHECK` (mapper + proto guard it). `order_items` snapshots each line (`product_id` opaque; `product_code` — `sku` until 00032 — and `name` frozen
+  ([the-picked-status-is-renamed-packed-inside-too](business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)).
+  **00066** gives `picked` a meaning of its own — the goods are off the racks, not packed yet, between `processed` and
+  `packed` ([picked-stands-between-confirmed-and-packed](technical/frontend/warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed)).
+  No stored order moves; only `orders_reprint_label_idx` is recreated. Its Down puts a picked order back to `processed` and
+  makes its `picked` timeline row a note. No `CHECK` (mapper + proto guard it). `order_items` snapshots each line (`product_id` opaque; `product_code` — `sku` until 00032 — and `name` frozen
   at order time, and the take's money — no marketplace price), `ON DELETE CASCADE`. `OrderCreate` does **not** touch inventory (that is #69), and
   COGS/margin are the revenue side (#74). The UI is #68.
 - **The order's delivery address is a SNAPSHOT** (#118) — the ten `provinsi_*` … `address_line`
@@ -1241,7 +1245,7 @@ erDiagram
     `moves_disputes_resolved`;
     [the-order-status-moves-prototype-is-accepted](business/analytic/rpc_provide_decision.md#the-order-status-moves-prototype-is-accepted)):
     one value per status an order moved INTO — `moves_confirmed` (processed), `moves_back_to_pending` (pending, after the
-    placement's own row), `moves_packed` (`moves_picked` until 00057), `moves_handed_over` (shipping), `moves_shipped`, `moves_problem`,
+    placement's own row), `moves_packed` (`moves_picked` until 00057; a move into the new `picked` of 00066 has no count yet), `moves_handed_over` (shipping), `moves_shipped`, `moves_problem`,
     `moves_completed` (from shipped or a resolved problem), and `moves_disputes_resolved` (00053 — a resolve, problem →
     completed, counted BESIDE its `moves_completed`, which keeps every resolve; the previous status row on the order's
     timeline tells a resolve) — folded from `OrderStatusChanged` on the move's own day under

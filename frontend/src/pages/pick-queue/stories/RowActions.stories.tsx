@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
-import { asAdminTeam, orderLabelScenario } from "../../../../.storybook/sessionScenario";
+import { asAdminTeam, orderLabelScenario, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { PACKED_HERE, resiOf } from "./kit";
@@ -19,9 +20,10 @@ import { testsAt } from "../../../../.storybook/testViewport";
 // foot.
 //
 //   Gudang Pusat (11), tab Semua      the menu after View Detail
-//   101 To confirm, a label file      Print Label · Edit Tags ── Move forward to Packing
-//   102 To confirm, no file           No Receipt File (greyed) · Edit Tags ── Move forward to Packing
-//   103 Packing                       Print Label · Edit Tags ── Pick & Pack · Force Packed · Move back to To confirm
+//   101 To confirm, a label file      Print Label · Edit Tags ── Move forward to Picking · Pick · Pick & Pack · Force Packed
+//   102 To confirm, no file           No Receipt File (greyed) · Edit Tags ── the same
+//   103 Picking                       Print Label · Edit Tags ── Pick · Pick & Pack · Validate · Force Packed · Move back
+//   105 read Packing                  Print Label · Edit Tags ── Move forward to Packed · Validate · Pick & Pack · Move back
 //   105 Packed                        Print Label · Edit Tags ── Move forward to Handed over · Move back to To confirm
 //   106 Handed over                   Find Parcel · Edit Tags
 //
@@ -134,9 +136,12 @@ export const APackedRow: Story = {
   },
 };
 
-/** A DIKEMAS ROW (103): after the rule Pick & Pack, Force Packed and the way back; Pick & Pack opens this order's pick over the list. */
-export const APackingRow: Story = {
-  name: "Packing — Pick & Pack, Force Packed, back",
+/**
+ * A PENGAMBILAN ROW (103): after the rule the pick's ways, Validate and the way back
+ * (picked-stands-between-confirmed-and-packed); Pick opens this order's pick over the list.
+ */
+export const APickingRow: Story = {
+  name: "Picking — Pick, Pick & Pack, Validate, Force Packed, back",
   play: async ({ canvasElement }) => {
     const menu = await menuOf(canvasElement, "103");
     await expect(rowMenuOrder(menu)).toEqual([
@@ -146,10 +151,14 @@ export const APackingRow: Story = {
       "pick-queue-tags-103",
       "pick-queue-row-menu-103-group-rule",
       "pick-queue-open-103",
+      "pick-queue-pick-pack-103",
+      "pick-queue-validate-103",
       "pick-queue-force-103",
       "pick-queue-move-103-toConfirm",
     ]);
-    await expect(within(menu).getByTestId("pick-queue-open-103")).toHaveTextContent("Pick & Pack");
+    await expect(within(menu).getByTestId("pick-queue-open-103")).toHaveTextContent(/^Pick$/);
+    await expect(within(menu).getByTestId("pick-queue-pick-pack-103")).toHaveTextContent("Pick & Pack");
+    await expect(within(menu).getByTestId("pick-queue-validate-103")).toHaveTextContent("Validate");
     await expect(within(menu).getByTestId("pick-queue-force-103")).toHaveTextContent("Force Packed");
 
     await pickRowMenuItem(menu, "pick-queue-open-103");
@@ -159,7 +168,31 @@ export const APackingRow: Story = {
   },
 };
 
-/** A PERLU KONFIRMASI ROW WITH NO LABEL FILE (102): the greyed *No Receipt File* — picking it does nothing — and its one move. */
+/** A PENGEMASAN ROW (105, read so): the goods are scanned already, so Selesai dikemas is a plain move, first of its acts. */
+export const APackingRow: Story = {
+  name: "Packing — packed is a plain move, or by Validate",
+  beforeEach: withOrderStatus(105n, OrderStatus.PICKED),
+  play: async ({ canvasElement }) => {
+    const menu = await menuOf(canvasElement, "105");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "pick-queue-row-menu-105-title",
+      "pick-queue-detail-105",
+      "pick-queue-print-105",
+      "pick-queue-tags-105",
+      "pick-queue-row-menu-105-group-rule",
+      "pick-queue-move-105-packed",
+      "pick-queue-validate-105",
+      "pick-queue-pick-pack-105",
+      "pick-queue-move-105-toConfirm",
+    ]);
+    await expect(within(menu).getByTestId("pick-queue-move-105-packed")).toHaveTextContent("Move forward to Packed");
+  },
+};
+
+/**
+ * A PERLU KONFIRMASI ROW WITH NO LABEL FILE (102): the greyed *No Receipt File* — picking it does nothing — and its moves: the
+ * confirm, or past it by the pick's three.
+ */
 export const NoLabelFile: Story = {
   name: "To confirm — no label file is a greyed line",
   play: async ({ canvasElement }) => {
@@ -172,8 +205,11 @@ export const NoLabelFile: Story = {
       "pick-queue-tags-102",
       "pick-queue-row-menu-102-group-rule",
       "pick-queue-move-102-confirm",
+      "pick-queue-open-102",
+      "pick-queue-pick-pack-102",
+      "pick-queue-force-102",
     ]);
-    await expect(within(menu).getByTestId("pick-queue-move-102-confirm")).toHaveTextContent("Move forward to Packing");
+    await expect(within(menu).getByTestId("pick-queue-move-102-confirm")).toHaveTextContent("Move forward to Picking");
 
     const print = within(menu).getByTestId("pick-queue-print-102");
     await expect(print).toHaveTextContent("No Receipt File");

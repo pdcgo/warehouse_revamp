@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Heading, Span, Stack, Text } from "@chakra-ui/react";
-import { ReceiptText, ScanBarcode, Truck } from "lucide-react";
+import { PackageCheck, ReceiptText, ScanBarcode, ShoppingBasket, Truck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
@@ -9,12 +9,17 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { toaster } from "../../components/feedback/Toaster";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { useOrderStatusChange } from "../orders/queries";
+import { type SeenStatuses, refusalOf } from "../orders/seenStatus";
 import { useProductsByIds } from "../products/queries";
 import { canWrite, useTeam } from "../team/TeamContext";
 import { type PickSource, bulkPickAnswerOf, groupByOrder } from "./bulkPick";
-import { PickListView, type PickWords } from "./PickListView";
+import { type PickEnd, PickListView, type PickWords } from "./PickListView";
+import { isPickable } from "./pickable";
 import { useBulkPick } from "./queries";
-import { WarehouseStatusBadge } from "./WarehouseStatusBadge";
+import { WarehouseStatusBadge, useWarehouseStatusLabel } from "./WarehouseStatusBadge";
+
+/** What the pick was opened for: *Ambil* — Pengemasan — or *Ambil & Kemas*, Selesai dikemas in one go. */
+export type PickGoal = "picked" | "packed";
 
 /** The browser tab names the one order — the page only, never the dialog. */
 function OwnOrderTitle({ record }: { record: string | undefined }) {
@@ -23,12 +28,16 @@ function OwnOrderTitle({ record }: { record: string | undefined }) {
 }
 
 // THE ORDERS PICK — what the pick page draws and what the pick dialog draws: the orders, their reads, their words, and
-// marking them packed, on PickListView. `modal`: inside the dialog — no title row, no tab title, the view kept in the
-// dialog. `onBack` is the way out (the page: where it was opened; the dialog: close), `onOpen` an order of the list.
+// marking them Pengemasan or Selesai dikemas (picked-stands-between-confirmed-and-packed), on PickListView. Both buttons are
+// there, the one it was opened for (`goal`) first and solid: a crew member who packs at the rack need not reopen it. An
+// order already Pengemasan is only packed from here, so *Sudah Diambil* leaves it out, and is gone when they all are.
+// `modal`: inside the dialog — no title row, no tab title, the view kept in the dialog. `onBack` is the way out (the page:
+// where it was opened; the dialog: close), `onOpen` an order of the list.
 export function OrderPick({
   ids,
   own = false,
   modal = false,
+  goal = "picked",
   onBack,
   onOpen,
 }: {
@@ -36,6 +45,7 @@ export function OrderPick({
   /** The one order's own address — the only one that names its record in the browser tab. */
   own?: boolean;
   modal?: boolean;
+  goal?: PickGoal;
   onBack: () => void;
   onOpen: (id: bigint) => void;
 }) {
@@ -48,6 +58,13 @@ export function OrderPick({
   // for what needs only their ids: the products' pictures below.
   const { query, ahead } = useBulkPick({ warehouseId, ids });
   const moveMutation = useOrderStatusChange();
+  // Which of the two buttons is running.
+  const [marking, setMarking] = useState<PickGoal | null>(null);
+  // The ones marked from here — done, so out of the walk whatever their status still allows.
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  // The status each was at when this pick was opened — what a mark tells the server it saw (seenStatus.ts).
+  const seen = useRef<SeenStatuses>({});
+  const statusLabel = useWarehouseStatusLabel();
 
   const orderPicks = useMemo(
     () => (query.data ? groupByOrder(bulkPickAnswerOf(query.data.orders, query.data.locations)) : undefined),
@@ -57,23 +74,31 @@ export function OrderPick({
     () =>
       orderPicks?.map((pick) => ({
         id: pick.order.id,
-        pickable: pick.order.status === OrderStatus.PROCESSED,
+        pickable: isPickable(pick.order.status) && !marked.has(pick.order.id.toString()),
+        marked: marked.has(pick.order.id.toString()),
         lines: pick.lines,
         units: pick.units,
       })),
-    [orderPicks],
+    [orderPicks, marked],
   );
+  // Taken once per order, from an answer given since the pick was opened — never a cached one, and never overwritten by a
+  // later re-read, which would hide that somebody else has moved it.
+  const fresh = query.isFetchedAfterMount;
+  useEffect(() => {
+    if (!fresh || !orderPicks) return;
+    for (const { order } of orderPicks) seen.current[order.id.toString()] ??= order.status;
+  }, [fresh, orderPicks]);
   const orderOf = (id: bigint) => orderPicks?.find((pick) => pick.order.id === id)?.order;
   /** The order as the marketplace numbers it; ours, `#id`, when it has none. */
   const refOf = (id: bigint) => orderOf(id)?.orderExternalRefId || `#${id}`;
   // THE PICTURES — the lines carry none, so the page looks every product up in ONE batched ProductByIds, as the order's
-  // page and Accept Return do (a-product-line-shows-its-picture). Asked from `ahead` — the products of the Dikonfirmasi
-  // orders, the cards' very set — so it goes out beside the racks, not after them (#328); the ids are sorted in the key,
+  // page and Accept Return do (a-product-line-shows-its-picture). Asked from `ahead` — the products of the orders
+  // to pick, the cards' very set — so it goes out beside the racks, not after them (#328); the ids are sorted in the key,
   // so the committed answer asks nothing again.
   const coverIds = useMemo(
     () =>
       (ahead ?? [])
-        .filter((order) => order.status === OrderStatus.PROCESSED)
+        .filter((order) => isPickable(order.status))
         .flatMap((order) => order.lines.map((line) => line.productId)),
     [ahead],
   );
@@ -96,29 +121,58 @@ export function OrderPick({
     );
   }
 
-  // MARK THE TICKED ORDERS PACKED — one OrderStatusChange (checked-orders-are-marked-picked; the status reads Dikemas,
-  // the-picked-step-reads-dikemas, and is `packed` inside, the-picked-status-is-renamed-packed-inside-too). A second person's move on the
-  // same order is refused by the server and said; the moved ones are counted.
-  async function setPacked(orderIds: bigint[]): Promise<boolean> {
+  // MARK THE TICKED ORDERS PICKED, OR PACKED — one OrderStatusChange (checked-orders-are-marked-picked). An order somebody
+  // else moved since the pick was opened is refused and said, with where it is now; ticked and marked again, knowing that,
+  // it goes through. The moved ones are counted.
+  async function mark(orderIds: bigint[], as: PickGoal): Promise<boolean> {
+    setMarking(as);
     try {
-      const results = await moveMutation.mutateAsync({ teamId: warehouseId!, orderIds, to: OrderStatus.PACKED });
+      const to = as === "picked" ? OrderStatus.PICKED : OrderStatus.PACKED;
+      const seenStatuses = Object.fromEntries(
+        orderIds.map((id) => id.toString()).flatMap((id) => (seen.current[id] === undefined ? [] : [[id, seen.current[id]]])),
+      );
+      const results = await moveMutation.mutateAsync({ teamId: warehouseId!, orderIds, to, seenStatuses });
       const moved = results.filter((result) => result.moved).length;
       const refused = results.filter((result) => !result.moved);
 
-      if (moved > 0) toaster.create({ type: "success", title: t("warehousePick.toast.packed", { count: moved }) });
+      setMarked((prev) => new Set([...prev, ...results.filter((result) => result.moved).map((result) => result.orderId.toString())]));
+      for (const result of refused) if (result.status !== OrderStatus.UNSPECIFIED) seen.current[result.orderId.toString()] = result.status;
+
+      if (moved > 0) toaster.create({ type: "success", title: t(`warehousePick.toast.${as}`, { count: moved }) });
       if (refused.length > 0) {
         toaster.create({
           type: "error",
           title: t("picking.toast.stepFailed"),
-          description: refused.map((result) => result.refusedReason).filter(Boolean).join(" · "),
+          description: refused.map((result) => `${refOf(result.orderId)}: ${refusalOf(result, seenStatuses, statusLabel, t)}`).join("\n"),
         });
       }
       return true;
     } catch (err) {
       toaster.create({ type: "error", title: t("picking.toast.stepFailed"), description: rpcError(err) });
       return false;
+    } finally {
+      setMarking(null);
     }
   }
+
+  const asPicked: PickEnd = {
+    label: t("picking.scan.setPicked"),
+    icon: ShoppingBasket,
+    testId: "pick-order-set-picked",
+    loading: marking === "picked",
+    onSet: (orderIds) => mark(orderIds, "picked"),
+    takes: (id) => orderOf(id)?.status !== OrderStatus.PICKED,
+  };
+  const asPacked: PickEnd = {
+    label: t("picking.scan.setPacked"),
+    icon: PackageCheck,
+    testId: "pick-order-set-packed",
+    loading: marking === "packed",
+    onSet: (orderIds) => mark(orderIds, "packed"),
+  };
+  const walked = (sources ?? []).filter((source) => source.pickable);
+  const onlyToPack = walked.length > 0 && walked.every((source) => orderOf(source.id)?.status === OrderStatus.PICKED);
+  const ends = onlyToPack ? [asPacked] : goal === "picked" ? [asPicked, asPacked] : [asPacked, asPicked];
 
   const words: PickWords = {
     back: t("picking.detail.back"),
@@ -133,7 +187,7 @@ export function OrderPick({
       check: (id) => t("warehousePick.orders.check", { id }),
       open: (id) => t("warehousePick.orders.open", { id }),
       leftOut: t("warehousePick.orders.leftOut"),
-      set: t("picking.scan.setPacked"),
+      set: ends[0]!.label,
     },
     empty: { title: t("bulkPick.empty.title"), hint: t("bulkPick.empty.hint") },
     notFound: { title: t("warehousePick.notFound.title"), hint: t("warehousePick.notFound.hint") },
@@ -195,7 +249,8 @@ export function OrderPick({
         };
       }}
       setting={moveMutation.isPending}
-      onSet={setPacked}
+      onSet={ends[0]!.onSet}
+      ends={ends}
       onOpen={onOpen}
       onBack={onBack}
     />

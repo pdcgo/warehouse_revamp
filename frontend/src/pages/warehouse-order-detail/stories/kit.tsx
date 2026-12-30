@@ -13,7 +13,7 @@ import { WarehouseOrderDetailPage } from "../index";
 //        Kaos Polos Putih ×1 unplaced, Topi Rajut ×1 with no recorded rack; a note from each side; JNE, its label file,
 //        an address; three tags
 //   102  Perlu konfirmasi again — confirmed, then handed back with a reason
-//   103  Dikonfirmasi — one line, no address
+//   103  Pengambilan — one line, no address
 //   106  Sudah diserahkan
 //   107  Gudang Cabang's (14) — not this building's
 
@@ -33,7 +33,7 @@ export const At102 = routedPage(routes(), "/warehouse-orders/102/detail");
 export const At103 = routedPage(routes(), "/warehouse-orders/103/detail");
 export const At106 = routedPage(routes(), "/warehouse-orders/106/detail");
 export const AtElsewhere = routedPage(routes(), "/warehouse-orders/107/detail");
-/** Opened from the list on its Dikonfirmasi tab — its Back goes there, filters and all. */
+/** Opened from the list on its Pengambilan tab — its Back goes there, filters and all. */
 export const FromTheList = routedPage(
   [
     { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },

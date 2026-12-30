@@ -3,26 +3,27 @@ import { useTranslation } from "react-i18next";
 import { Button, CloseButton, Dialog, Icon, Portal, Stack } from "@chakra-ui/react";
 import { ClipboardList } from "lucide-react";
 
+import { PICK_STATUSES, isPickable } from "../../../features/picking/pickable";
 import { ScanHint } from "../../../features/picking/ScanHint";
 import { useScannerEvents } from "../../../features/picking/useScannerEvents";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { useIsMobile } from "../../../layouts/shell";
 import { ManualLabelsButton, ManualLabelsDialog } from "./ManualLabelsDialog";
 import { SCAN_LISTING, ScanSummary, ScanTable, useScanRows } from "./scanRows";
 
-// PINDAI UNTUK KEMAS — A LIST OF ORDERS FOR THE PICK (the-pick-scan-lists-orders-for-the-pick-page). The warehouse list's
-// header opens it for a writer; a monitoring team keeps Scan Label.
+// PINDAI UNTUK AMBIL — A LIST OF ORDERS FOR THE PICK (the-pick-scan-lists-orders-for-the-pick-page). The warehouse list's
+// header opens it for a writer; a monitoring team keeps Scan Label. Packing what was picked is Pindai untuk Kemas's
+// (PackScanDialog).
 //
 //   nothing scanned                      a list
 //        (((▣)))                         [Total 4] [Valid 3] [Tidak valid 1] [Tidak ditemukan 0]
-//     Scan resi paket …                  ✓ Valid jika statusnya [Dikemas]
+//     Scan resi paket …                  ✓ Valid jika statusnya [Perlu konfirmasi] [Pengambilan] [Pengemasan]
 //      [⌨ Input Manual]                  (Semua) (Valid) …                        [⌨ Input Manual]
 //                                        #id · resi · Order ID · status · valid · ↻ ✕     ← newest on top
 //                                                            [Batal] [▤ Ambil Pesanan 3]  → the pick, over the list
 //
 // EVERY CODE IS A ROW (scanRows) — scanned with no field, or typed in Input Manual; none is turned away. Valid: one live
-// order, Dikemas. Ambil Pesanan takes the valid ones. Nothing here moves an order — it only gathers them.
+// order still to pick (isPickable). Ambil Pesanan takes the valid ones. Nothing here moves an order — it only gathers them.
 
 /** The order's name on the crew's screens: its marketplace ref, or `#id` when it has none. */
 export function refOf(order: { id: bigint; orderExternalRefId?: string }): string {
@@ -86,8 +87,8 @@ export function PickStation({
   );
 }
 
-/** Scan to Pack takes an order that is Dikemas (processed). */
-const packs = (order: Order) => order.status === OrderStatus.PROCESSED;
+/** Scan to Pick takes an order still to pick. */
+const picks = (order: Order) => isPickable(order.status);
 
 function StationBody({
   warehouseId,
@@ -101,7 +102,7 @@ function StationBody({
   onListing: (listing: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { rows, shown, tab, setTab, validOf, scan, addMany, recheck, remove } = useScanRows(warehouseId, packs, () => "wrong");
+  const { rows, shown, tab, setTab, validOf, scan, addMany, recheck, remove } = useScanRows(warehouseId, picks, () => "wrong");
   // Input Manual — opened by its button, never there from the start.
   const [typing, setTyping] = useState(false);
   const valid = rows.filter((row) => !row.asking && validOf(row) === "valid");
@@ -133,7 +134,7 @@ function StationBody({
           tab={tab}
           onTab={setTab}
           validOf={validOf}
-          validStatus={OrderStatus.PROCESSED}
+          validStatuses={PICK_STATUSES}
           action={manualButton}
           testId="pick-station"
         />

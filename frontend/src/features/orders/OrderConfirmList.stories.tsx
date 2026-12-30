@@ -85,7 +85,7 @@ export const StatusesAreBadges: Story = {
   play: async ({ canvasElement }) => {
     const sentence = within(canvasElement).getByTestId("story-sentence");
     await expect(sentence.querySelector('[data-status-badge="from"]')).toHaveTextContent("To confirm");
-    await expect(sentence.querySelector('[data-status-badge="to"]')).toHaveTextContent("Packing");
+    await expect(sentence.querySelector('[data-status-badge="to"]')).toHaveTextContent("Picking");
     await expect(sentence).not.toHaveTextContent("[[");
   },
 };

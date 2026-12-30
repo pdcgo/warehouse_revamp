@@ -9,7 +9,7 @@ import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusB
 
 /**
  * A STATUS AND HOW MANY OF THE TICKED ORDERS, IN ONE PILL of the status's own colour — so with several side by side each
- * number is read with its own status: `( [Dikemas] ② )`.
+ * number is read with its own status: `( [Pengambilan] ② )`.
  */
 export function StatusCount({ status, n, testId }: { status: OrderStatus; n: number; testId?: string }) {
   return (

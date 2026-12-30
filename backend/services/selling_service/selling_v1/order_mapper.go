@@ -14,11 +14,12 @@ import (
 )
 
 // OrderStatus as stored in the `status` TEXT column — the eleven of the order context's status diagram
-// (the-status-move-is-the-only-journey). This mapper is the only writer/reader, so validity is guarded
-// here (no DB CHECK, cf. #80). 00015 moved every row from the old six.
+// (the-status-move-is-the-only-journey) and `picked` (picked-stands-between-confirmed-and-packed). This mapper is the only
+// writer/reader, so validity is guarded here (no DB CHECK, cf. #80). 00015 moved every row from the old six.
 const (
 	orderStatusPending         = "pending"
 	orderStatusProcessed       = "processed"
+	orderStatusPicked          = "picked"
 	orderStatusPacked          = "packed"
 	orderStatusShipping        = "shipping"
 	orderStatusShipped         = "shipped"
@@ -35,6 +36,7 @@ const (
 var orderStatusTexts = map[string]sellingv1.OrderStatus{
 	orderStatusPending:         sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 	orderStatusProcessed:       sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
+	orderStatusPicked:          sellingv1.OrderStatus_ORDER_STATUS_PICKED,
 	orderStatusPacked:          sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 	orderStatusShipping:        sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 	orderStatusShipped:         sellingv1.OrderStatus_ORDER_STATUS_SHIPPED,

@@ -37,11 +37,11 @@ const VIEWPORTS = {
 
 type Lang = "id" | "en";
 
-/** The six journey steps, in order — `stages.ts`'s ids — and what each language calls them (`orders.stage.*`). */
-const JOURNEY = ["pending", "processed", "packed", "shipping", "shipped", "completed"] as const;
+/** The seven journey steps, in order — `stages.ts`'s ids — and what each language calls them (`orders.stage.*`). */
+const JOURNEY = ["pending", "processed", "picked", "packed", "shipping", "shipped", "completed"] as const;
 const LABELS: Record<Lang, string[]> = {
-  id: ["Menunggu", "Diproses", "Selesai dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
-  en: ["Pending", "Processed", "Packed", "Handed over", "Shipped", "Completed"],
+  id: ["Menunggu", "Diproses", "Pengemasan", "Selesai dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
+  en: ["Pending", "Processed", "Packing", "Packed", "Handed over", "Shipped", "Completed"],
 };
 
 const At101 = Routed("/orders/101");
@@ -76,7 +76,7 @@ function labelPx(width: number): number {
 
 /**
  * THE LABELS, IN `lang`: each on the screen and whole (at most two lines, nothing cut), each line centred under its dot,
- * none running into the next — a label's right edge is at or before the next label's left — and each `px` big.
+ * none over another, and each `px` big.
  */
 async function expectLabelsApart(stepper: HTMLElement, lang: Lang, maxLines: number, px: number) {
   const labels = JOURNEY.map((id) => within(stepper).getByTestId(`stage-step-label-${id}`));
@@ -105,12 +105,11 @@ async function expectLabelsApart(stepper: HTMLElement, lang: Lang, maxLines: num
       await expect(Math.abs(centre(line) - dotMiddle), `${what} centred under its dot`).toBeLessThanOrEqual(2.5);
     }
 
-    // None over its neighbour.
-    if (i > 0) {
-      const prev = labels[i - 1]!.getBoundingClientRect();
-      await expect(prev.right, `${lang} ${LABELS[lang][i - 1]} ends before ${LABELS[lang][i]} starts`).toBeLessThanOrEqual(
-        box.left,
-      );
+    // None over another: side by side on one row, or — a phone's two rows — one under the other.
+    for (let j = 0; j < i; j++) {
+      const before = labels[j]!.getBoundingClientRect();
+      const apart = before.right <= box.left || before.bottom <= box.top || box.bottom <= before.top;
+      await expect(apart, `${lang} ${LABELS[lang][j]} and ${LABELS[lang][i]} stay apart`).toBe(true);
     }
   }
   // The page never scrolls sideways.
@@ -186,6 +185,14 @@ export const ShippedAt360: Story = {
   globals: { viewport: { value: "phone360" }, locale: "id" },
   beforeEach: as101(OrderStatus.SHIPPED),
   play: journeyAt(360, "shipped"),
+};
+
+/** THE LONGEST ONE-WORD NAME AS THE CURRENT STEP — *Pengemasan*, bold, whole and apart on the narrowest phone. */
+export const PickedAt320: Story = {
+  name: "Picked — at 320 its bold name is whole",
+  globals: { viewport: { value: "phone320" }, locale: "id" },
+  beforeEach: as101(OrderStatus.PICKED),
+  play: journeyAt(320, "picked"),
 };
 
 /** OFF THE JOURNEY AT 390 — a lost order: the labels apart, and the branch line under them still says where it went. */

@@ -83,7 +83,7 @@ import {
 } from "./sections";
 
 // The steps the parcel is still in the building for — where the pick page and the print page still have work to do.
-const IN_THE_BUILDING = new Set([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PACKED]);
+const IN_THE_BUILDING = new Set([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PICKED, OrderStatus.PACKED]);
 
 // The steps a return is read in — on its way back, and accepted (the-warehouse-order-page-has-a-retur-section).
 const A_RETURN = new Set([OrderStatus.RETURN, OrderStatus.RETURN_COMPLETED]);
@@ -110,7 +110,7 @@ function parseId(raw: string | undefined): bigint {
 // above Timeline (shipping-sits-above-the-timeline); on a phone no nav — only the title bar sticks
 // (a-phone-detail-page-has-no-section-chips).
 //
-//   ┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi]  [Batas kirim …]            [Ambil Pesanan] [Cetak Resi]
+//   ┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Pengambilan]  [Batas kirim …]            [Ambil Pesanan] [Cetak Resi]
 //   │ Info       │     ┌ Barang ── produk · jumlah · (▦ rak) ───────┐   ┌ Info ── Order ID 2409… ⧉      ┐
 //   │ Catatan    │     ┌ Pengiriman ── kurir · resi · penerima ─────┐   │  Tim (TM) · Dibuat oleh (EP)   │
 //   │ Tag        │     ┌ Timeline ──────────────────────────────────┐   │  ⌄ Lihat Selengkapnya          │
@@ -279,7 +279,7 @@ export function WarehouseOrderDetailPage() {
 
   // The print page with this one order, opened with the way back here (a-rows-print-label-opens-the-print-page).
   const openPrint = () => navigate(printReceiptsPath([order.id]), { state: fromHere(location) });
-  // The pick over this page — racks for the walk, the item scan, Selesai Dikemas.
+  // The pick over this page — racks for the walk, the item scan, Sudah Diambil or Selesai Dikemas.
   const openPick = () => setPicking(true);
 
   // ── THE ACTS. Two READS the crew reaches for from an order — its pick list and its label — while the parcel is in the

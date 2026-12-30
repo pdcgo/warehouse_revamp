@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { callsOf } from "../../../../.storybook/holdRpc";
+import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { testsAt } from "../../../../.storybook/testViewport";
 import { orderClient } from "../../../api/clients";
 import { fillIn } from "../../../components/inputs/fillInStory";
@@ -23,29 +24,32 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const countHere = (status: OrderStatus) => HERE.filter((order) => order.status === status).length;
+// 105 is read Pengemasan, so every step has an order to count.
+const countHere = (status: OrderStatus) => HERE.filter((order) => (order.id === 105n ? OrderStatus.PICKED : order.status) === status).length;
 const OWED = {
   "to-confirm": countHere(OrderStatus.PENDING),
-  packing: countHere(OrderStatus.PROCESSED),
+  "to-pick": countHere(OrderStatus.PROCESSED),
+  "to-pack": countHere(OrderStatus.PICKED),
   "to-hand-over": countHere(OrderStatus.PACKED),
 };
 
 const cardsRead = (canvasElement: HTMLElement) =>
   waitFor(async () => {
     const canvas = within(canvasElement);
-    for (const [card, count] of Object.entries({ open: OWED["to-confirm"] + OWED.packing + OWED["to-hand-over"], ...OWED })) {
+    for (const [card, count] of Object.entries({ open: Object.values(OWED).reduce((sum, n) => sum + n, 0), ...OWED })) {
       await expect(canvas.getByTestId(`warehouse-orders-stat-${card}`)).toHaveTextContent(new RegExp(`(?<!\\d)${count}(?!\\d)`));
     }
   });
 
 /**
- * THE CARDS COUNT WHAT WAITS — to confirm, packing, to hand over, and the three together. They follow the Team filter alone:
+ * THE CARDS COUNT WHAT WAITS — to confirm, to pick, to pack, to hand over, and the four together. They follow the Team filter alone:
  * the search and the tab narrow the rows and leave them, and ask the server nothing more. No tab carries a count.
  */
 export const TheCardsCountWhatWaits: Story = {
   name: "What waits, whatever is being looked at",
   globals: testsAt("desktop1440"),
   beforeEach: () => {
+    withOrderStatus(105n, OrderStatus.PICKED)();
     const spy = spyOn(orderClient, "orderStat");
     return () => spy.mockRestore();
   },
@@ -70,6 +74,7 @@ export const TheCardsCountWhatWaits: Story = {
 export const OnAPhone: Story = {
   name: "Phone — the cards fit the screen",
   globals: { viewport: { value: "mobile2" } },
+  beforeEach: withOrderStatus(105n, OrderStatus.PICKED),
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     await cardsRead(canvasElement);

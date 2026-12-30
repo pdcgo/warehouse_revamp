@@ -114,7 +114,7 @@ message OrderNotFoundError {}
 message OrderAlreadyCancelledError {}
 
 // FailedPrecondition — a cancel of an order past pending (who-may-cancel-a-pending-order): the warehouse hands a
-// processed or packed order back to pending first.
+// processed, picked or packed order back to pending first.
 message OrderOnlyPendingCancelsError {}
 
 // FailedPrecondition — a cancel while a stock count holds a rack the order's stock came from

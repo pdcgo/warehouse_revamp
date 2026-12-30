@@ -32,6 +32,7 @@ import {
   ScanLine,
   ScanSearch,
   SearchX,
+  ShoppingBasket,
   Store,
   Tags,
   Truck,
@@ -55,6 +56,7 @@ import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch }
 import { FilterChipSet, FilterChips } from "../../components/chrome/FilterChips";
 import { FilterGroup } from "../../components/chrome/FilterPanel";
 import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
+import { orderStatusMeta } from "../../components/badges/OrderStatusBadge";
 import { BrandLogo } from "../../components/badges/BrandLogo";
 import { useShipmentChannelOptions } from "../../features/shipment/queries";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
@@ -64,9 +66,10 @@ import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelS
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ALL_DATES, DateRangePicker, dateRangeLabel, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
-import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
+import { SummaryCard, SummaryStrip, tallWhenOdd } from "../../features/orders/SummaryCard";
 
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import type { PickGoal } from "../../features/picking/OrderPick";
 import { OrderPickDialog } from "../../features/picking/OrderPickDialog";
 import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
 import { fromHere } from "../../lib/cameFrom";
@@ -82,10 +85,12 @@ import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
 import { ROW_OPENS } from "../../lib/motion";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
-import { allowsMove, hasMove, isBack, printsLabel, stepOfStatus } from "./steps";
+import type { StepAct } from "./steps";
+import { actsOf, isBack, printsLabel, stepOfStatus } from "./steps";
 import { WAREHOUSE_TABS } from "./tabs";
 import { useActiveRow } from "./useActiveRow";
 import { useShiftRange } from "./useShiftRange";
+import { usePageScan } from "./usePageScan";
 import { useStepMove } from "./useStepMove";
 import { BulkStatusPopup } from "./components/BulkStatusPopup";
 import { TakesCount } from "./components/MoveBox";
@@ -96,9 +101,11 @@ import { StepBackDialog } from "./components/StepBackDialog";
 import { MoveConfirm } from "./components/MoveConfirm";
 import type { MoveAsk } from "./components/MoveConfirm";
 import { HandoverScanDialog } from "./components/HandoverScanDialog";
+import { PackScanDialog } from "./components/PackScanDialog";
+import { ValidateDialog } from "./components/ValidateDialog";
 import { FindParcelDialog } from "../../features/picking/FindParcelDialog";
 import { ScanLabelDialog } from "./components/ScanLabelDialog";
-// KEMAS PESANAN — the pick station, a row's status popup and Paksa Dikemas (backlog #182,
+// PINDAI UNTUK AMBIL — the pick station — a row's status popup and Paksa Selesai Dikemas (backlog #182,
 // the-pick-station-prototype-is-accepted).
 import { PickStation } from "./components/PickStation";
 import type { StationOpening } from "./components/PickStation";
@@ -125,7 +132,8 @@ const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 /** Each step's icon — its card's and its pill's on a phone. */
 const TAB_ICON: Record<string, LucideIcon> = {
   toConfirm: ClipboardCheck,
-  confirm: Package,
+  confirm: ShoppingBasket,
+  picked: Package,
   packed: PackageCheck,
   handover: Truck,
   cancelled: Ban,
@@ -136,9 +144,9 @@ const TAB_ICON: Record<string, LucideIcon> = {
 // (the-warehouse-list-is-laid-out-as-the-restock-list):
 //
 //   Pesanan Gudang                                                       [Pindai untuk Kemas] [… Diserahkan] [⋯]
-//   [Belum selesai] [Perlu konfirmasi] [Dikemas] [Selesai dikemas]        what a parcel has yet to leave
+//   [Perlu diproses] [Perlu konfirmasi] [Pengambilan] [Pengemasan] [Selesai dikemas]   what a parcel has yet to leave
 //   [search …………] [team] [date] [Filter] [Reset]
-//   Perlu konfirmasi · Dikemas · Selesai dikemas · Sudah diserahkan · Dibatalkan · Semua
+//   Perlu konfirmasi · Pengambilan · Pengemasan · Selesai dikemas · Sudah diserahkan · Dibatalkan · Semua
 //   ┌ the bulk card ─────────────────────────────────────────────────────────────┐   not on the two tabs to look at
 //   ☐ #id │ team, its code │ shop, order id │ resi │ pcs │ status │ tags │ created, by │ MP date, deadline │ ⋯
 //
@@ -146,8 +154,9 @@ const TAB_ICON: Record<string, LucideIcon> = {
 //
 //   · a click on a row ticks it; its #id and its ⋯ open the order, its Status and Tag cells their own popups; on a phone a
 //     tap picks the card and holding it opens the order;
-//   · Mark Packed is the pick's, after every line is scanned exact — no row menu or Ubah Status offers it plain
-//     (the-item-scans-live-on-the-page); the pick opens as a dialog over the list;
+//   · a Pengambilan order moves forward in the pick alone, after every line is scanned exact — no row menu or Ubah Status
+//     offers it plain (the-item-scans-live-on-the-page); the pick opens as a dialog over the list. Picked, its label is
+//     scanned once more when it is packed (picked-stands-between-confirmed-and-packed);
 //   · a label is looked up on the server, every match shown, cancelled ones skipped — Scan Label, the two scans alike
 //     (two-orders-on-one-label-are-shown-not-chosen);
 //   · no returns here: they are Retur's in Inventaris (returns-are-handled-by-retur-not-the-order-list) — an order in
@@ -171,8 +180,12 @@ export function PickQueuePage() {
   const { t, i18n } = useTranslation();
   const mobile = useIsMobile();
 
-  // The orders being picked in the dialog — null while it is closed.
-  const [picking, setPicking] = useState<bigint[] | null>(null);
+  // The orders being picked in the dialog, and what for — null while it is closed.
+  const [picking, setPicking] = useState<{ ids: bigint[]; goal: PickGoal } | null>(null);
+  const openPick = (ids: bigint[], goal: PickGoal = "picked") => setPicking({ ids, goal });
+  // VALIDASI — the one order whose products are being scanned; `open` false keeps it a beat for its closing motion.
+  const [validating, setValidating] = useState<{ order: Order; open: boolean } | null>(null);
+  const openValidate = (order: Order) => setValidating({ order, open: true });
   // THE STEP TAB AND THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from an
   // order, opens the same narrowed list. The selection, the page and the dialogs do not.
   const [tab, setTab] = useUrlState("step", "toConfirm", TAB_CODEC);
@@ -199,6 +212,7 @@ export function PickQueuePage() {
   // THE ACTIVE LINE — the order whose ⋯ was opened last, until a click outside its row (ACTIVE_ROW).
   const [active, setActive] = useActiveRow();
   const [handoverOpen, setHandoverOpen] = useState(false);
+  const [packOpen, setPackOpen] = useState(false);
   const [findOrder, setFindOrder] = useState<Order | null>(null);
   // *Ubah Tag* from a row's ⋯ (#233, ubah-tag-is-in-every-tagged-lists-row-menu): the order whose tag popup is open — the
   // page's, beside the rows, as Cari Paket's; `open` false keeps it a beat for its closing motion.
@@ -217,9 +231,11 @@ export function PickQueuePage() {
   // The warehouse's Owner, Admin and Staff move orders; a monitoring team reads only
   // (the-admin-team-monitors-read-only). Printing and exporting are reads, so they stay.
   const mayWrite = canWrite(current);
-  // PINDAI UNTUK KEMAS (the-pick-station-design-is-accepted): a writer's first header action opens the pick station, in
-  // Scan Label's place — the phone's pinned icon too (scan-label-stays-an-icon-on-a-phone). A monitoring team keeps Scan
-  // Label: it opens an order's pick to read. `stationOpen` has a new token each opening so the station starts fresh.
+  // A resi scanned with nothing open over the list opens its order's Validasi.
+  usePageScan({ warehouseId, enabled: mayWrite, onFound: openValidate });
+  // PINDAI UNTUK AMBIL (the-pick-station-design-is-accepted): a writer's scan that opens the pick station, in Scan Label's
+  // place — the phone's pinned icon too (scan-label-stays-an-icon-on-a-phone). A monitoring team keeps Scan Label: it opens
+  // an order's pick to read. `stationOpen` has a new token each opening so the station starts fresh.
   const [stationOpen, setStationOpen] = useState<StationOpening | null>(null);
   function openStation() {
     setStationOpen((prev) => ({ token: (prev?.token ?? 0) + 1 }));
@@ -302,9 +318,12 @@ export function PickQueuePage() {
   const owedStat = useOrderStat({ teamId: warehouseId, filters: { ...NO_ORDER_FILTERS, sellerTeamId: sellerId } });
   const owed = summariseOrderStat(owedStat.data);
   const toConfirm = owed.count(OrderStatus.PENDING);
-  const packing = owed.count(OrderStatus.PROCESSED);
+  const toPick = owed.count(OrderStatus.PROCESSED);
+  const toPack = owed.count(OrderStatus.PICKED);
   const toHandOver = owed.count(OrderStatus.PACKED);
   const figure = (count: number) => (owedStat.data ? count.toString() : "—");
+  // A card's figure in its status's own hue, the badge's below — only while something waits there.
+  const hueOf = (status: OrderStatus, count: number) => (count > 0 ? orderStatusMeta(status)?.color : undefined);
   const teams = useTeams({ page: 1, pageSize: 200, reference: true });
   const teamOf = (id: bigint) => teams.data?.teams.find((team) => team.id === id);
   const teamName = (id: bigint) => teamOf(id)?.name ?? "";
@@ -368,8 +387,6 @@ export function PickQueuePage() {
 
   const { move } = useStepMove(warehouseId);
   const selectedOrders = orders.filter((order) => selected.has(String(order.id)));
-  // The ticked orders the pick and Paksa Selesai Dikemas take (a-bulk-action-counts-the-orders-it-takes).
-  const pickable = selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED);
 
   const exporter = useOrderExport();
   // EXPORT — IN THE HEADER'S ACTIONS (export-is-a-header-action): EVERY row the filters and the tab hold, the ticks never
@@ -427,6 +444,16 @@ export function PickQueuePage() {
     setAsking({ list, to, skipped });
   }
 
+  // AN ACT OF UBAH STATUS on the orders it takes — a row's ⋯ and the bulk boxes alike: the pick's dialog, a row's Validasi,
+  // the forced move's confirm, or the move's own.
+  function runAct(list: Order[], act: StepAct, skipped = 0) {
+    if (act === "pick") openPick(list.map((order) => order.id));
+    else if (act === "pickPack") openPick(list.map((order) => order.id), "packed");
+    else if (act === "validate") openValidate(list[0]!);
+    else if (act === "force") setForcingMany(list);
+    else requestMove(list, act, skipped);
+  }
+
   // ONE CALL for the whole list, each order with its own result — the toast says what did not move.
   async function applyMove(list: Order[], to: WarehouseStep, note = "") {
     await move(list, to, { note });
@@ -452,10 +479,10 @@ export function PickQueuePage() {
     openPrintPage(selectedOrders.filter((order) => printsLabel(order.status)));
   }
 
-  // MOVECONFIRM'S YES — the move, one call for the list. What it left out the confirm said before it ran.
-  async function confirmMove() {
+  // MOVECONFIRM'S YES — the move, one call for the orders still ticked in it. What it left out the confirm said before it ran.
+  async function confirmMove(list: Order[]) {
     if (!asking) return;
-    await applyMove(asking.list, asking.to);
+    await applyMove(list, asking.to);
   }
 
   // THE ORDER'S OWN PAGE — from a row's #id and its ⋯, a held card on a phone — with the way back to the list as it was.
@@ -477,13 +504,11 @@ export function PickQueuePage() {
       order,
       {
         canMove: mayWrite,
-        onMove: (to) => requestMove([order], to),
+        onAct: (act) => runAct([order], act),
         onDetail: () => openDetail(order.id),
         onFind: () => setFindOrder(order),
         onPrint: () => printOne(order),
         onTags: onTagsOf(order),
-        onOpen: () => setPicking([order.id]),
-        onForce: () => setForcingMany([order]),
       },
       t,
     );
@@ -544,13 +569,11 @@ export function PickQueuePage() {
       orders={selectedOrders}
       total={totalItems}
       canWrite={mayWrite}
-      // A move runs on the ticked orders that allow it — its box said how many.
-      onMove={(to) => {
-        const takes = selectedOrders.filter((order) => allowsMove(order.status, to));
-        requestMove(takes, to, selectedOrders.length - takes.length);
+      // An act runs on the ticked orders that have it — its box said how many.
+      onAct={(act) => {
+        const takes = selectedOrders.filter((order) => actsOf(order.status).includes(act));
+        runAct(takes, act, selectedOrders.length - takes.length);
       }}
-      onForce={() => setForcingMany(pickable)}
-      onPick={() => setPicking(pickable.map((order) => order.id))}
       onPrint={printSelected}
       onClear={() => setSelected(new Set())}
     />
@@ -563,10 +586,11 @@ export function PickQueuePage() {
 
           THE HEADER'S ACTIONS, ONE LIST FOR BOTH SHELLS (HeaderActions). A phone's header is one row
           (the-phone-header-is-one-row), its actions their icons — past two they fold into ⋯ (a-phone-header-action-is-an-icon);
-          Scan Label is PINNED, always its own icon (scan-label-stays-an-icon-on-a-phone): it is how the crew opens an order's pick
-          (scan-label-opens-the-pick-page), and it only reads, so a monitor has it too. A desktop shows three at most
-          (a-desktop-header-shows-three-actions): past three the two IMPORTANT ones — the two scans the crew makes all day,
-          Scan Label and Scan Handover (the-two-scans-stay-on-the-desktop-header) — and Export and Cari di Tumpukan behind ⋯.
+          the scan that opens a pick is PINNED, always its own icon (scan-label-stays-an-icon-on-a-phone) — Pindai untuk Ambil, a
+          monitor's Scan Label. A desktop shows three at most (a-desktop-header-shows-three-actions): past three the two
+          IMPORTANT ones — the two scans that move a parcel on by its label alone, Pindai untuk Kemas and Pindai untuk
+          Diserahkan (the-two-scans-stay-on-the-desktop-header) — and the rest behind ⋯, Pindai untuk Ambil first: a pick is
+          opened from the list's ticks as well.
           Receive a Return is not here: it is Retur's (returns-are-handled-by-retur-not-the-order-list). */}
       <Flex align="flex-start" gap="card" data-testid="warehouse-orders-header">
         <Stack gap="0" flex="1" minW="0">
@@ -586,8 +610,17 @@ export function PickQueuePage() {
               icon: scanDoor.icon,
               testId: scanDoor.testId,
               pinned: true,
-              important: true,
+              // A monitor has no other scan.
+              important: !mayWrite,
               onClick: scanDoor.onClick,
+            },
+            mayWrite && {
+              id: "pack",
+              label: t("warehouseOrders.packScan.title"),
+              icon: PackageCheck,
+              testId: "warehouse-orders-pack-scan",
+              important: true,
+              onClick: () => setPackOpen(true),
             },
             {
               id: "export",
@@ -625,9 +658,11 @@ export function PickQueuePage() {
             emphasis
             large
             small={mobile}
+            // Five cards: on a phone the lead stands over two rows, so none is left alone.
+            tall={tallWhenOdd(5, mobile)}
             icon={ClipboardList}
             label={t("warehouseOrders.stat.open")}
-            value={figure(toConfirm + packing + toHandOver)}
+            value={figure(toConfirm + toPick + toPack + toHandOver)}
             unit={t("warehouseOrders.stat.unit")}
             note={t("warehouseOrders.stat.openNote")}
             testId="warehouse-orders-stat-open"
@@ -636,7 +671,7 @@ export function PickQueuePage() {
             large
             small={mobile}
             icon={TAB_ICON.toConfirm}
-            valueTone={toConfirm > 0 ? "warning" : undefined}
+            valueTone={hueOf(OrderStatus.PENDING, toConfirm)}
             label={t("warehouseOrders.tab.toConfirm")}
             value={figure(toConfirm)}
             unit={t("warehouseOrders.stat.unit")}
@@ -647,18 +682,29 @@ export function PickQueuePage() {
             large
             small={mobile}
             icon={TAB_ICON.confirm}
-            valueTone={packing > 0 ? "info" : undefined}
+            valueTone={hueOf(OrderStatus.PROCESSED, toPick)}
             label={t("orders.step.confirm")}
-            value={figure(packing)}
+            value={figure(toPick)}
             unit={t("warehouseOrders.stat.unit")}
-            note={t("warehouseOrders.stat.packingNote")}
-            testId="warehouse-orders-stat-packing"
+            note={t("warehouseOrders.stat.toPickNote")}
+            testId="warehouse-orders-stat-to-pick"
+          />
+          <SummaryCard
+            large
+            small={mobile}
+            icon={TAB_ICON.picked}
+            valueTone={hueOf(OrderStatus.PICKED, toPack)}
+            label={t("orders.step.picked")}
+            value={figure(toPack)}
+            unit={t("warehouseOrders.stat.unit")}
+            note={t("warehouseOrders.stat.toPackNote")}
+            testId="warehouse-orders-stat-to-pack"
           />
           <SummaryCard
             large
             small={mobile}
             icon={TAB_ICON.packed}
-            valueTone={toHandOver > 0 ? "success" : undefined}
+            valueTone={hueOf(OrderStatus.PACKED, toHandOver)}
             label={t("orders.step.packed")}
             value={figure(toHandOver)}
             unit={t("warehouseOrders.stat.unit")}
@@ -994,7 +1040,9 @@ export function PickQueuePage() {
                                       order={order}
                                       warehouseId={warehouseId}
                                       mayWrite={mayWrite}
-                                      onPick={(one) => setPicking([one.id])}
+                                      onPick={(one) => openPick([one.id])}
+                                      onPickPack={(one) => openPick([one.id], "packed")}
+                                      onValidate={openValidate}
                                       onBack={(one) => requestMove([one], "toConfirm")}
                                     />
                                   }
@@ -1107,21 +1155,28 @@ export function PickQueuePage() {
             )}
           </Stack>
 
-      <ScanLabelDialog open={scanLabelOpen} warehouseId={warehouseId} onClose={() => setScanLabelOpen(false)} onPick={setPicking} />
+      <ScanLabelDialog open={scanLabelOpen} warehouseId={warehouseId} onClose={() => setScanLabelOpen(false)} onPick={openPick} />
       {/* AMBIL PESANAN IS A DIALOG OVER THE LIST — the bar's, a row's, a scanned label's and the station's; the pick page stays. */}
-      <OrderPickDialog ids={picking} onClose={() => setPicking(null)} onOpen={openDetail} />
+      <OrderPickDialog ids={picking?.ids ?? null} goal={picking?.goal} onClose={() => setPicking(null)} onOpen={openDetail} />
       {mayWrite && warehouseId !== undefined && (
-        <PickStation warehouseId={warehouseId} opened={stationOpen} onClose={() => setStationOpen(null)} onPick={setPicking} />
+        <PickStation warehouseId={warehouseId} opened={stationOpen} onClose={() => setStationOpen(null)} onPick={openPick} />
       )}
-      {/* PAKSA DIKEMAS for the ticked Dikemas orders, or a row's one: one confirm, then ONE batch move with `forced` — each order moved
+      {mayWrite && warehouseId !== undefined && (
+        <ValidateDialog
+          order={validating?.order}
+          open={validating?.open ?? false}
+          warehouseId={warehouseId}
+          onClose={() => setValidating((prev) => prev && { ...prev, open: false })}
+        />
+      )}
+      {/* PAKSA SELESAI DIKEMAS for the ticked orders not picked yet, or a row's one: one confirm, then ONE batch move with `forced` — each order moved
           or refused with its reason, as every batch move (one-status-change-for-every-plain-move). */}
       <ForceConfirm
         open={forcingMany !== null}
         orders={forcingMany ?? undefined}
         who={identity?.username ?? "—"}
         onClose={() => setForcingMany(null)}
-        onConfirm={async () => {
-          const list = forcingMany ?? [];
+        onConfirm={async (list) => {
           setForcingMany(null);
           await move(list, "packed", { forced: true });
           setSelected(new Set());
@@ -1130,6 +1185,7 @@ export function PickQueuePage() {
       {mayWrite && (
         <HandoverScanDialog open={handoverOpen} warehouseId={warehouseId} onClose={() => setHandoverOpen(false)} />
       )}
+      {mayWrite && <PackScanDialog open={packOpen} warehouseId={warehouseId} onClose={() => setPackOpen(false)} />}
       {mayWrite && <PileSearchDialog open={pileOpen} warehouseId={warehouseId} onClose={() => setPileOpen(false)} />}
       <FindParcelDialog order={findOrder} shops={shopNames} onClose={() => setFindOrder(null)} />
       {/* UBAH TAG (#233): the order pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open, a
@@ -1151,9 +1207,8 @@ export function PickQueuePage() {
         open={goingBack !== null}
         orders={goingBack ?? undefined}
         onClose={() => setGoingBack(null)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, list) => {
           // The reason travels with the move and is kept on each order's history.
-          const list = goingBack ?? [];
           setGoingBack(null);
           void applyMove(list, "toConfirm", reason);
         }}
@@ -1190,12 +1245,12 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
  *   nothing ticked
  *   │ ☑ Pilih order untuk aksi massal                                                        │
  *   │   Centang order yang ingin diproses …                                                  │
- *   3 ticked — 1 Perlu konfirmasi, 2 Dikemas
+ *   3 ticked — 1 Perlu konfirmasi, 2 Pengambilan
  *   │ ☑ Pilih order untuk aksi massal                          [→ Ubah Status] [Cetak Resi]  │
  *   │   (3 dipilih) dari 9 order                                                             │
  *
  * No disabled buttons while nothing is ticked — the instruction says what to do. A tick brings Ubah Status, the one solid —
- * its popup of boxes, each with how many of the ticked orders it takes (BulkStatusPopup), Ambil & Kemas among them — and
+ * its popup of boxes, each with how many of the ticked orders it takes (BulkStatusPopup), the pick among them — and
  * Cetak Resi, those not handed over yet and not cancelled (the print page says which label is not valid). No ⋯. Both states
  * are the same height, so the list under the card never moves when the first row is ticked. A monitoring team gets the one
  * that only reads: Cetak Resi. Ticked orders that neither takes — handed over, cancelled — get a sentence saying so.
@@ -1204,9 +1259,7 @@ function BulkBar({
   orders,
   total,
   canWrite: mayWrite,
-  onPick,
-  onForce,
-  onMove,
+  onAct,
   onPrint,
   onClear,
 }: {
@@ -1216,17 +1269,14 @@ function BulkBar({
   total: number;
   /** Whether this person may move orders — false for a team they only monitor. */
   canWrite: boolean;
-  /** Ambil & Kemas — the ticked Dikemas orders' pick (the-bulk-pick-list-prototype-is-accepted). */
-  onPick: () => void;
-  /** Paksa Selesai Dikemas — the ticked Dikemas orders, moved `forced` after one confirm. */
-  onForce: () => void;
-  onMove: (to: WarehouseStep) => void;
+  /** An act of Ubah Status, on the ticked orders that have it. */
+  onAct: (act: StepAct) => void;
   /** Cetak Resi — opens the print page with the ticked orders. */
   onPrint: () => void;
   onClear: () => void;
 }) {
   const { t } = useTranslation();
-  const movable = mayWrite && orders.some((order) => hasMove(order.status));
+  const movable = mayWrite && orders.some((order) => actsOf(order.status).length > 0);
   const printable = orders.filter((order) => printsLabel(order.status)).length;
 
   // The card — its two states, the count — is the shared one (components/chrome/BulkBar); what is
@@ -1241,7 +1291,7 @@ function BulkBar({
       testId="pick-queue-bulk"
     >
       {movable && (
-        <BulkStatusPopup orders={orders} onPick={onPick} onForce={onForce} onMove={onMove} />
+        <BulkStatusPopup orders={orders} onAct={onAct} />
       )}
 
       {/* Cetak Resi — the print page with them (the-print-page-and-the-courier-count-prototype-is-accepted); a label that

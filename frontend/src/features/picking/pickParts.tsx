@@ -22,10 +22,13 @@ const STATE_PALETTE: Record<PickState, string> = { waiting: "gray", partial: "wa
  */
 export function PickStateBadge({
   state,
+  pickedLabel,
   onGray = false,
   testId,
 }: {
   state: PickState;
+  /** What a full count is called, where it is not *Diambil* — Validasi's. */
+  pickedLabel?: string;
   /** It stands on a gray ground — *Menunggu*, gray itself, takes the page's ground there. */
   onGray?: boolean;
   testId?: string;
@@ -41,7 +44,7 @@ export function PickStateBadge({
       data-testid={testId}
       data-state={state}
     >
-      {t(`warehousePick.state.${state}`)}
+      {state === "picked" && pickedLabel ? pickedLabel : t(`warehousePick.state.${state}`)}
     </Badge>
   );
 }

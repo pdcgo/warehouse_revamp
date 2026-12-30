@@ -79,7 +79,7 @@ export const ARackIsAPill: Story = {
   },
 };
 
-// PER RESI & ID — the same count read under each order's resi: ONE CARD per Dikemas order, headed on gray by its resi and
+// PER RESI & ID — the same count read under each order's resi: ONE CARD per order to pick, headed on gray by its resi and
 // its Order ID — both to copy — then n / total and its state; its products are rows in it, not a card each, with that
 // order's own racks. An order with no resi says so, with nothing to copy.
 export const ByResi: Story = {
@@ -198,7 +198,7 @@ export const PicturesAskedWithTheRacks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Held: the racks. Asked all the same — the pictures of the Dikonfirmasi orders' products (101, 103, 104).
+    // Held: the racks. Asked all the same — the pictures of the Pengambilan orders' products (101, 103, 104).
     await waitFor(
       () => {
         expect(callsOf(inventoryClient.stockPickLocations).length).toBeGreaterThan(0);

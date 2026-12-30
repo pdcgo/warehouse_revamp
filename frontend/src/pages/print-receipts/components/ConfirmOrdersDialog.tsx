@@ -9,14 +9,14 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 
 export type { ConfirmableOrder };
 
-// Konfirmasi Pesanan changes To confirm into Dikemas — the two statuses its sentence names.
+// Konfirmasi Pesanan changes To confirm into Pengambilan — the two statuses its sentence names.
 const STATUSES = { from: OrderStatus.PENDING, to: OrderStatus.PROCESSED };
 
 // KONFIRMASI PESANAN — ASKED BEFORE ANYTHING PRINTS (the-confirm-is-asked-before-printing; owner: *"Pindahkan ke
 // Dikonfirmasi muncul sebelum melakukan print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*):
 //
 //   Konfirmasi Pesanan
-//   2 order yang statusnya [Perlu konfirmasi] akan sekaligus diubah menjadi [Dikonfirmasi] bersama dengan proses print.
+//   2 order yang statusnya [Perlu konfirmasi] akan sekaligus diubah menjadi [Pengambilan] bersama dengan proses print.
 //   ┌ AWB            Order ID        Kurir ┐                          ← a list, not #ids: the resi and the Order ID
 //   │ AJ0954283990 ⧉ SP-2410-1002 ⧉  [J&T] │                            copyable, the courier — at least a few rows
 //   └──────────────────────────────────────┘                            high, so a short list keeps the dialog tall

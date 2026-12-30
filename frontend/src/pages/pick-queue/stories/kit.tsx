@@ -2,7 +2,7 @@ import { screen, waitFor, within, expect } from "storybook/test";
 
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
-import { keepStatusMoves } from "../../../../.storybook/sessionScenario";
+import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../../features/orders/deadline";
 import { userEvent } from "../../../lib/userEventStory";
@@ -71,7 +71,11 @@ const LiveRouted = routedPage(
 
 /** A live story's own part — spread on the story, over LIST_META (the-list-story-is-live). */
 export const LIVE = {
-  beforeEach: keepStatusMoves,
+  // 105 is read Pengemasan, so every step of the list has an order in it.
+  beforeEach: () => {
+    keepStatusMoves();
+    withOrderStatus(105n, OrderStatus.PICKED)();
+  },
   render: () => <LiveRouted />,
 };
 
@@ -191,6 +195,15 @@ export async function openHandover(canvasElement: HTMLElement, drawn: bigint = N
   await rowOf(canvasElement, drawn);
   await headerAction(canvasElement, "warehouse-orders-handover");
   const dialog = await screen.findByTestId("handover-dialog");
+  await layerHears(dialog);
+
+  return within(dialog);
+}
+
+/** Opens Pindai untuk Kemas from the header; what is in it, once it hears the scanner. */
+export async function openPackScan(canvasElement: HTMLElement) {
+  await headerAction(canvasElement, "warehouse-orders-pack-scan");
+  const dialog = await screen.findByTestId("pack-scan-dialog");
   await layerHears(dialog);
 
   return within(dialog);

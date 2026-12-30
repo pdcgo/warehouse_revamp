@@ -14,7 +14,7 @@ import { TheOneMove } from "./OrderMarks";
 //   Ditambahkan ke Resi ◉ Cetak SKU                                 the-sku-list-prints-under-the-label
 //                       ◉ Peringatan unboxing  ◉ Balik warna        the-warning-box-prints-at-the-labels-foot
 //   Setelah Dicetak     ◉ Konfirmasi setelah dicetak                not remembered — on whenever the page opens
-//                         [Perlu konfirmasi] → [Dikemas]             the one step it moves, asked before the print (the-confirm-is-asked-before-printing)
+//                         [Perlu konfirmasi] → [Pengambilan]         the one step it moves, asked before the print (the-confirm-is-asked-before-printing)
 //   [🖨 Cetak 3 Resi]                                               the page's Print, at the foot
 //
 // The first two groups are remembered on this device (settings.ts); *Default* puts them back.
@@ -116,8 +116,8 @@ export function ResiSettingsCard({
 
         <Separator my="1.5" />
 
-        {/* SETELAH DICETAK — the owner's flow: the print and the move to Dikemas together — asked in Konfirmasi Pesanan BEFORE the
-            print (the-confirm-is-asked-before-printing), and only that one step: Perlu konfirmasi → Dikemas. On whenever
+        {/* SETELAH DICETAK — the owner's flow: the print and the move to Pengambilan together — asked in Konfirmasi Pesanan BEFORE the
+            print (the-confirm-is-asked-before-printing), and only that one step: Perlu konfirmasi → Pengambilan. On whenever
             the page opens; a monitor's is off and locked. */}
         <Group title={k("after")}>
           <Toggle

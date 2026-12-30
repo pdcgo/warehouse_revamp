@@ -16,10 +16,10 @@ import (
 var (
 	errOrderMissing     = errors.New("order not found")
 	errAlreadyCancelled = errors.New("order is already cancelled")
-	// Only a pending order is cancelled (who-may-cancel-a-pending-order). The warehouse hands a processed
-	// or packed order back to pending first; once the courier has it, what comes back is a RETURN.
+	// Only a pending order is cancelled (who-may-cancel-a-pending-order). The warehouse hands a processed,
+	// picked or packed order back to pending first; once the courier has it, what comes back is a RETURN.
 	errOnlyPendingCancels = errors.New("only a pending order can be cancelled — " +
-		"the warehouse hands a processed or packed order back to pending first")
+		"the warehouse hands a processed, picked or packed order back to pending first")
 )
 
 // moveSide is which end of an order may make a move: its warehouse, its selling team, or either.
@@ -39,6 +39,9 @@ type orderMove struct {
 type orderMoveRule struct {
 	by        moveSide
 	needsNote bool
+	// The move goes past the confirm, so it CONFIRMS ON THE WAY: a processed row by the same person comes before its own.
+	// Who confirmed an order is who is in charge of it, and a skipped confirm would leave nobody.
+	confirms bool
 }
 
 // orderMoves is the status diagram's PLAIN moves (the-status-move-is-the-only-journey), the table
@@ -52,8 +55,13 @@ type orderMoveRule struct {
 var orderMoves = map[orderMove]orderMoveRule{
 	// The warehouse.
 	{orderStatusPending, orderStatusProcessed}: {by: sideWarehouse},
+	{orderStatusPending, orderStatusPicked}:    {by: sideWarehouse, confirms: true},
+	{orderStatusPending, orderStatusPacked}:    {by: sideWarehouse, confirms: true},  // picked and packed in one go, or forced
 	{orderStatusProcessed, orderStatusPending}: {by: sideWarehouse, needsNote: true}, // goods on no rack
-	{orderStatusProcessed, orderStatusPacked}:  {by: sideWarehouse},
+	{orderStatusProcessed, orderStatusPicked}:  {by: sideWarehouse},
+	{orderStatusProcessed, orderStatusPacked}:  {by: sideWarehouse}, // picked and packed in one go, or forced
+	{orderStatusPicked, orderStatusPacked}:     {by: sideWarehouse},
+	{orderStatusPicked, orderStatusPending}:    {by: sideWarehouse, needsNote: true}, // the goods go back to the racks
 	{orderStatusPacked, orderStatusPending}:    {by: sideWarehouse, needsNote: true}, // platform cancelled, unpacked
 	{orderStatusPacked, orderStatusShipping}:   {by: sideWarehouse},                  // the handover scan
 
@@ -123,7 +131,7 @@ type timelineMove struct {
 	// onto its return_completed row; 0 for every other move.
 	acceptingWarehouseID uint64
 	// PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning): the move was made without the item scan —
-	// set by OrderStatusChange alone, on a `processed → packed` its rule allowed; false for every other move.
+	// set by OrderStatusChange alone, on a move into `packed` its rule allowed; false for every other move.
 	forced bool
 }
 

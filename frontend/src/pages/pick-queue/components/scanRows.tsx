@@ -13,7 +13,7 @@ import type { Order, OrderStatus } from "../../../gen/warehouse/selling/v1/order
 import { type BeepKind, beep, beepInTurn } from "../../../lib/beep";
 import { CourierCounts } from "./CourierCounts";
 
-// WHAT A SCAN DIALOG GATHERS — Scan to Pack and Scan to Hand Over alike. EVERY code scanned or typed becomes a row, none
+// WHAT A SCAN DIALOG GATHERS — Scan to Pick, Scan to Pack and Scan to Hand Over alike. EVERY code scanned or typed becomes a row, none
 // is turned away: the row says what the code is and whether the dialog's act takes it.
 //
 //   valid       one live order of this warehouse, at the step the act starts from
@@ -216,15 +216,17 @@ const VALID_LOOK: Record<ScanValid, { palette: "success" | "error" | "warning"; 
 /** An outcome's name, where it is written without its badge (the export). */
 export const scanValidKey = (valid: ScanValid): string => VALID_LOOK[valid].key;
 
-/** Which status the dialog takes — said under the summary's cards. */
-function ValidStatusNote({ status, testId }: { status: OrderStatus; testId: string }) {
+/** Which statuses the dialog takes — said under the summary's cards. */
+function ValidStatusNote({ statuses, testId }: { statuses: OrderStatus[]; testId: string }) {
   const { t } = useTranslation();
 
   return (
     <Flex align="center" gap="2" wrap="wrap" fontSize="sm" data-testid={`${testId}-valid-note`}>
       <Icon as={CircleCheck} boxSize="4" color="success.fg" flexShrink={0} />
       <Text>{t("warehouseOrders.scan.validWhen")}</Text>
-      <WarehouseStatusBadge status={status} />
+      {statuses.map((status) => (
+        <WarehouseStatusBadge key={status} status={status} />
+      ))}
     </Flex>
   );
 }
@@ -247,7 +249,7 @@ export function ScanSummary({
   tab,
   onTab,
   validOf,
-  validStatus,
+  validStatuses,
   action,
   testId,
 }: {
@@ -257,8 +259,8 @@ export function ScanSummary({
   tab: ScanTab;
   onTab: (tab: ScanTab) => void;
   validOf: (row: ScanRow) => ScanValid;
-  /** The one status whose orders are valid. */
-  validStatus: OrderStatus;
+  /** The statuses whose orders are valid. */
+  validStatuses: OrderStatus[];
   action: ReactNode;
   testId: string;
 }) {
@@ -283,7 +285,7 @@ export function ScanSummary({
           />
         ))}
       </SummaryStrip>
-      <ValidStatusNote status={validStatus} testId={testId} />
+      <ValidStatusNote statuses={validStatuses} testId={testId} />
       <Flex align="center" gap="3" wrap={{ base: "wrap", md: "nowrap" }}>
         <Box flex="1" minW="0">
           <FilterChips<ScanTab>

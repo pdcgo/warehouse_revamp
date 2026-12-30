@@ -41,7 +41,7 @@ export function ItemScan({
   setting: boolean;
   /**
    * What the one write moves the thing INTO, which names the button: an ORDER's pick page (and the pick station) moves
-   * the order to `packed` — *Tandai Dikemas* / *Mark Packed*, `pick-order-set-packed`; the custom shipment's page keeps
+   * the order to `packed` — *Selesai Dikemas* / *Packed*, `pick-order-set-packed`; the custom shipment's page keeps
    * its own `picked` — *Tandai Sudah Diambil* / *Set Picked*, `pick-order-set-picked` (the default, as it was).
    */
   step?: "picked" | "packed";

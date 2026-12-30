@@ -300,6 +300,35 @@ func TestOrderMovesFold_EachMoveOnItsOwnDayUnderTheCreator(t *testing.T) {
 	wantMoves(t, "the crew member", items[55], map[string]int64{})
 }
 
+// A PICK HAS NO COUNT YET (picked-stands-between-confirmed-and-packed): an order picked on the 21st and packed on the 22nd
+// is one Confirmed and one Packed, each on its own day, and the pick's day stays empty — not a second Confirmed, not an
+// early Packed. The packing after a pick counts as the packing in one go does.
+func TestOrderMovesFold_APickIsNotCounted(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newServiceWithFees(t, db, knownCosts(), &fakeFees{percent: 2.5})
+	analytic := selling_v1.NewAnalytic(db, fakeTeamTypes{testWarehouse: true})
+	orderID := pricedOrder(t, svc, insertShop(t, db, 2, "Shop", "S1", "shopee"))
+
+	for i, move := range [][2]string{{"pending", "processed"}, {"processed", "picked"}, {"picked", "packed"}} {
+		at := moveDay(20 + i)
+		foldEvent(t, analytic, movedBy(orderID, timelineMove(t, db, orderID, move[1], at), move[0], move[1], 55, at))
+	}
+
+	days := []string{"2026-10-20", "2026-10-21", "2026-10-22"}
+
+	datas, err := metricData(analytic, 2, analytic_basev1.GroupType_GROUP_TYPE_DAILY,
+		&analytic_basev1.MetricKeys{K: &analytic_basev1.MetricKeys_Days{Days: &analytic_basev1.DayList{Days: days}}},
+		metricMoves)
+	if err != nil {
+		t.Fatalf("MetricData by day: %v", err)
+	}
+
+	byDay := datas[0].GetMovesByDay().GetItems()
+	wantMoves(t, "the day it was confirmed", byDay[days[0]], map[string]int64{"confirmed_count": 1})
+	wantMoves(t, "the day it was picked", byDay[days[1]], map[string]int64{})
+	wantMoves(t, "the day it was packed", byDay[days[2]], map[string]int64{"packed_count": 1})
+}
+
 // THE WAREHOUSE READS THE ORDERS IT SHIPS — EVERY COUNT (a-warehouse-reads-the-orders-it-ships,
 // a-warehouse-sees-no-seller-money: none of these is money): Gudang 900 is given exactly the seller's figures — the
 // resolve's Disputes resolved too — and may rank by any of them; root reads them too; another seller and another

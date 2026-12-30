@@ -20,9 +20,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * THE MENU NEVER OFFERS SELESAI DIKEMAS AS A PLAIN MOVE (the-item-scans-live-on-the-page): a Dikemas order is packed in
- * its pick, which the menu's Pick & Pack opens, or forced — or goes back to the queue. No skip to the handover either, and
- * no scan of its own on the list.
+ * THE MENU NEVER OFFERS SELESAI DIKEMAS AS A PLAIN MOVE to an order whose goods are not taken yet
+ * (the-item-scans-live-on-the-page): a Pengambilan order is packed in its pick, which the menu's Pick & Pack opens, by
+ * Validate, or forced — or goes back to the queue. No skip to the handover either.
  */
 export const TheMenuNeverOffersPacked: Story = {
   play: async ({ canvasElement }) => {
@@ -39,13 +39,13 @@ export const TheMenuNeverOffersPacked: Story = {
     await expect(screen.getByTestId(`pick-queue-open-${id}`)).toBeVisible();
     await expect(screen.queryByTestId(`pick-queue-move-${id}-packed`)).toBeNull();
     await expect(screen.queryByTestId(`pick-queue-move-${id}-handover`)).toBeNull();
-    await expect(screen.queryByTestId(`pick-queue-validate-${id}`)).toBeNull();
+    await expect(screen.getByTestId(`pick-queue-validate-${id}`)).toBeVisible();
   },
 };
 
 /**
- * …and so does the bulk Change Status (a-warehouse-may-force-an-order-to-picked-without-scanning): a ticked Dikemas order
- * is picked, forced or goes back — never the plain move, which is the scan's.
+ * …and so does the bulk Change Status (a-warehouse-may-force-an-order-to-picked-without-scanning): a ticked Pengambilan
+ * order is picked, forced or goes back — never the plain move, which is the scan's.
  */
 export const ChangeStepOffersPackedOnlyForced: Story = {
   play: async ({ canvasElement }) => {
@@ -92,7 +92,7 @@ export const GoingBackAsksForAReason: Story = {
   },
 };
 
-/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Dikemas. */
+/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Pengambilan. */
 export const AForwardStepRunsForReal: Story = {
   play: async ({ canvasElement }) => {
     const order = NEW_HERE[0]!;
@@ -105,6 +105,6 @@ export const AForwardStepRunsForReal: Story = {
     // Not yet — the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
     await confirmMove();
 
-    await toastSays(/Moved to Packing/);
+    await toastSays(/Moved to Picking/);
   },
 };

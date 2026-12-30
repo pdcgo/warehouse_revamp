@@ -10,7 +10,7 @@ import { WarehouseOrderPickPage } from "../index";
 import { PICK_META } from "./kit";
 
 // THE PICK — the ways in and out (ambil-pesanan-is-a-dialog-and-its-page-stays): the list's *Ambil & Kemas*, for the ticked
-// Dikemas orders or for a row's one, opens it as a dialog over the list — the page's very body; the page itself keeps its
+// Pengambilan orders or for a row's one, opens it as a dialog over the list — the page's very body; the page itself keeps its
 // address. The list and the pick are mounted for real.
 
 const routes = () => [

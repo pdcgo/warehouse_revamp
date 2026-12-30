@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { CloseButton, Dialog, Portal } from "@chakra-ui/react";
 
 import { useIsMobile } from "../../layouts/shell";
-import { OrderPick } from "./OrderPick";
+import { OrderPick, type PickGoal } from "./OrderPick";
 
 // AMBIL PESANAN AS A DIALOG — the pick page's very body (OrderPick) over the screen it was asked from: the warehouse's
 // order list, an order's page. Closed while `ids` is null. Nearly the whole screen on a desktop, all of it on a phone;
@@ -10,10 +10,13 @@ import { OrderPick } from "./OrderPick";
 // The page itself stays (`/warehouse-orders/pick?ids=…`, `/warehouse-orders/:id`).
 export function OrderPickDialog({
   ids,
+  goal,
   onClose,
   onOpen,
 }: {
   ids: bigint[] | null;
+  /** What it was opened for — *Ambil* (the default) or *Ambil & Kemas*. */
+  goal?: PickGoal;
   onClose: () => void;
   /** An order of the list is opened — the dialog closes first. */
   onOpen: (id: bigint) => void;
@@ -48,6 +51,7 @@ export function OrderPickDialog({
                   key={ids.join(",")}
                   modal
                   ids={ids}
+                  goal={goal}
                   onBack={onClose}
                   onOpen={(id) => {
                     onClose();

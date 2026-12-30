@@ -74,7 +74,7 @@ import { printableOf, validityOf } from "./validity";
 //
 // PRINT IS THE BROWSER'S PRINT OF THE TICKED LABELS (the-labels-print-through-the-browser) — OrderLabels records the print
 // of them first. With Konfirmasi setelah dicetak on and a To confirm order among them, KONFIRMASI PESANAN asks BEFORE
-// anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves them to Packing (Dikemas) with the print, the one step
+// anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves them to Pengambilan with the print, the one step
 // it moves (the-confirm-is-asked-before-printing). What happened is said in toasts, not an alert over the page
 // (the-print-is-answered-in-toasts). A monitoring team prints and moves nothing.
 //

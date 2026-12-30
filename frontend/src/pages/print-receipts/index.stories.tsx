@@ -18,7 +18,7 @@ import { FOUR, PRINT_META, drawn, groupOf, listed, page } from "./stories/kit";
 //   States        back; nothing chosen; a selling team
 //   ReprintLabel  Cetak ulang label marked, and cleared by a print
 //
-// The orders, Gudang Pusat (11)'s: 110 (J&T, To confirm), 103 (Packing — a reprint), 102 (To confirm, NO label),
+// The orders, Gudang Pusat (11)'s: 110 (J&T, To confirm), 103 (Picking — a reprint), 102 (To confirm, NO label),
 // 101 (To confirm). Their labels are synthetic files (.storybook/labelFiles), drawn by the page as the real ones are.
 
 const meta = {

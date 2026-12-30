@@ -30,7 +30,7 @@ export const ASellingTeamIsTurnedAway: Story = {
 
 /**
  * A MONITOR SEES NO WRITES. The admin team reading Gudang Pusat finds the rows, Scan Label (it only reads), Print Labels
- * and Export — and no Scan Handover, no Change Status, no move in a row's menu; a Dikemas row's menu lets it open the pick
+ * and Export — and no Scan Handover, no Change Status, no move in a row's menu; a Pengambilan row's menu lets it open the pick
  * to read. (Receive a Return is on no one's order list — it is Retur's.)
  */
 export const AMonitorSeesNoWrites: Story = {
@@ -62,7 +62,7 @@ export const AMonitorSeesNoWrites: Story = {
     await expect(screen.queryAllByTestId(new RegExp(`^pick-queue-move-${order.id}-`))).toHaveLength(0);
     await userEvent.keyboard("{Escape}");
 
-    // A Dikemas order's menu gives the monitor its pick — it reads — and the card still no Ubah Status.
+    // A Pengambilan order's menu gives the monitor its pick — it reads — and the card still no Ubah Status.
     await waitFor(() => expect(screen.queryByTestId(`pick-queue-row-menu-${order.id}`)).toBeNull());
     await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
     await tick(canvasElement, PROCESSED_HERE.id);

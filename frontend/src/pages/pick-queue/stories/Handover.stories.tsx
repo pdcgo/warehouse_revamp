@@ -19,7 +19,7 @@ import { answered, listedCodes, pickListTab, scanIntoList, scanOnThePage, summar
 
 // THE WAREHOUSE'S ORDER LIST — Pindai untuk Diserahkan, the header's dialog that hands parcels to the courier — always
 // in a mass (the-handover-scan-is-always-a-mass), counted per courier, its list saved as a CSV
-// (the-handover-list-exports-as-a-csv). The table, the summary, the tabs and Input Manual are Pindai untuk Kemas's too,
+// (the-handover-list-exports-as-a-csv). The table, the summary, the tabs and Input Manual are Pindai untuk Ambil's too,
 // pinned in ./PickStation.stories.tsx; here is what this dialog does with them.
 // The list's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen,
@@ -127,7 +127,7 @@ export const EachParcelHasItsSound: Story = {
 // ── Per kurir (the-print-page-and-the-courier-count-prototype-is-accepted) ──────────────────────────────────────────
 //
 // The parcels: 105 and 111 are Selesai dikemas with JNE (91); 102 (SiCepat, 93) and 110 (J&T, 92 — on110AsJnt) are read
-// Selesai dikemas for these stories; 103 is Dikemas — not valid at the handover.
+// Selesai dikemas for these stories; 103 is Pengambilan — not valid at the handover.
 
 /** The per-courier counts, as drawn: channel id → count, in the strip's order. */
 const countsOf = (): [string, string][] =>
@@ -151,7 +151,7 @@ const THE_FOUR: [string, string][] = [
 
 /**
  * PER KURIR (acceptance order.md, the handover's courier count): the parcels of the open tab counted by courier, most
- * first and a tie in id order. On Valid 103 — still Dikemas — is no parcel for a courier; on Semua it is counted with the
+ * first and a tie in id order. On Valid 103 — still Pengambilan — is no parcel for a courier; on Semua it is counted with the
  * rest. Handed over, the counts stay: they are what the crew reads out to the drivers as the van fills. A count on
  * screen, no manifest (scanning-is-the-crews-hands).
  */
@@ -235,7 +235,7 @@ export const ExportWritesEveryRow: Story = {
     const lineOf = (code: string) => lines.find((line) => line.startsWith(code))!;
     await expect(lineOf("NO-SUCH-LABEL")).toBe("NO-SUCH-LABEL,,,,,,,Not found");
     await expect(lineOf(resiOf(PACKED_HERE))).toMatch(/,TK-88120388,.*,Packed,Valid$/);
-    await expect(lineOf(resiOf(PROCESSED_HERE))).toMatch(/,SP-2409-8852,KPH-M,.*,1,1,Packing,Not valid$/);
+    await expect(lineOf(resiOf(PROCESSED_HERE))).toMatch(/,SP-2409-8852,KPH-M,.*,1,1,Picking,Not valid$/);
 
     await expect(screen.getByTestId("handover-dialog")).toBeVisible();
     await expect(statusChangeScenario.calls).toHaveLength(0);

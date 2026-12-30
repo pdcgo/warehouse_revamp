@@ -87,7 +87,7 @@ func foldTarget(event *eventsv1.Event) foldMove {
 		}
 
 		// ORDER STATUS MOVES — named by the status the order moved TO (the-order-metric-ids-name-what-moved): a resolve
-		// is a Completed (and a Disputes resolved beside it — fold), a hand back from processed or packed a Back to
+		// is a Completed (and a Disputes resolved beside it — fold), a hand back from processed, picked or packed a Back to
 		// pending. The placement publishes OrderPlaced, never this, so a move into pending here is always a hand back.
 		report, ok := moveReportOf(moved.GetToStatus())
 		if ok {

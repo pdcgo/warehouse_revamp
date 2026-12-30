@@ -1109,13 +1109,15 @@
     "actions": "Actions",
     "viewDetail": "View Detail",
     "step": {
-      "confirm": "Packing",
+      "confirm": "Picking",
+      "picked": "Packing",
       "packed": "Packed",
       "handover": "Handed over"
     },
     "stage": {
       "pending": "Pending",
       "processed": "Processed",
+      "picked": "Packing",
       "packed": "Packed",
       "shipping": "Handed over",
       "shipped": "Shipped",
@@ -1296,7 +1298,7 @@
       "toConfirm": "To confirm",
       "toConfirmHint": "placed, waiting on you",
       "inWarehouse": "In warehouse",
-      "inWarehouseHint": "confirmed, picking or packed",
+      "inWarehouseHint": "confirmed, picked or packed",
       "shipped": "Shipped",
       "shippedHint": "handed to the courier",
       "orders30d": "Orders 30d",
@@ -1327,6 +1329,7 @@
     "timeline": {
       "placed": "Order placed",
       "confirmed": "Order confirmed",
+      "picked": "Picked",
       "packed": "Packed",
       "shipping": "Handed to the courier",
       "shipped": "On its way",
@@ -1345,6 +1348,7 @@
       "userRef": "User #{{id}}",
       "awaitingConfirm": "Waiting to be confirmed",
       "awaitingPick": "Waiting to be picked",
+      "awaitingPack": "Waiting to be packed",
       "awaitingShip": "Waiting for the courier",
       "awaitingShipped": "Waiting to show as moving on the platform",
       "awaitingDelivery": "On its way to the buyer",
@@ -1492,7 +1496,8 @@
     "receiptDropTitle": "Upload receipt",
     "receiptDropHint": "Upload the receipt file",
     "receiptDropRelease": "Drop to upload",
-    "receiptWrongType": "Only a photo or a PDF."
+    "receiptWrongType": "Only a photo or a PDF.",
+    "movedSince": "now {{status}} — it changed since you opened it. Check the goods first."
   },
   "orderDetail": {
     "nav": {
@@ -4693,13 +4698,14 @@
     "loading": "Reading the tracking trail"
   },
   "warehouseOrders": {
-    "subtitle": "Orders this warehouse ships: confirmed, packed, then handed to the courier.",
-    "subtitleShort": "Packed, then handed to the courier.",
+    "subtitle": "Process the orders that come in to the warehouse. Scanning the AWB of one still being picked or packed opens its validation.",
+    "subtitleShort": "Process orders, scan an AWB to validate.",
     "stat": {
       "open": "To process",
       "openNote": "not handed to the courier yet",
       "toConfirmNote": "just in, not started",
-      "packingNote": "being picked and packed",
+      "toPickNote": "waiting to be picked",
+      "toPackNote": "waiting to be packed",
       "toHandOverNote": "waiting for the courier",
       "unit": "orders",
       "caption": "The team filter changes these figures."
@@ -4766,10 +4772,11 @@
       "exportAll": "Export All"
     },
     "moveConfirm": {
-      "count_one": "{{count}} order",
-      "count_other": "{{count}} orders",
-      "skipped_one": "{{count}} other ticked order is left out — it is not at [[from]].",
-      "skipped_other": "{{count}} other ticked orders are left out — they are not at [[from]]."
+      "skipped_one": "{{count}} other ticked order is left out — it is not at {{status}}.",
+      "skipped_other": "{{count}} other ticked orders are left out — they are not at {{status}}.",
+      "takeAll": "Tick every order",
+      "to": "Status changes to",
+      "courier": "Courier"
     },
     "row": {
       "actions": "Order actions",
@@ -4853,8 +4860,8 @@
     },
     "emptyReturns": "No returns to this warehouse.",
     "pickStation": {
-      "door": "Scan to Pack",
-      "title": "Scan to Pack",
+      "door": "Scan to Pick",
+      "title": "Scan to Pick",
       "scanHint": "Scan a label — its order goes into the list. Then Pick Orders opens the pick list with all of them.",
       "pick_one": "Pick Orders {{count}}",
       "pick_other": "Pick Orders {{count}}",
@@ -4872,11 +4879,18 @@
         "now": "from",
         "forwardTo": "Move forward to {{step}}",
         "backTo": "Move back to {{step}}",
-        "pick": "Pick & Pack",
-        "forcedToast": "{{ref}} packed — forced, no scan."
-      },
-      "forceBodyMany_one": "{{count}} order becomes Packed without its items scanned. Its history records forced, no scan by {{who}}.",
-      "forceBodyMany_other": "{{count}} orders become Packed without their items scanned. Each order's history records forced, no scan by {{who}}."
+        "pick": "Pick",
+        "pickPack": "Pick & Pack",
+        "forcedToast": "{{ref}} packed — forced, no scan.",
+        "validate": "Validate"
+      }
+    },
+    "packScan": {
+      "title": "Scan to Pack",
+      "scanHint": "Scan the label of each parcel you have packed — its goods were scanned when they were picked.",
+      "submit": "Pack {{count}}",
+      "done_one": "{{count}} parcel packed",
+      "done_other": "{{count}} parcels packed"
     }
   },
   "settlementImports": {
@@ -6527,7 +6541,7 @@
         "mp_total": "Cancelled MP total"
       },
       "ordersMoves": {
-        "confirmed_count": "Packing",
+        "confirmed_count": "Confirmed",
         "back_to_pending_count": "Back to pending",
         "packed_count": "Packed",
         "handed_over_count": "Handed over",
@@ -7073,7 +7087,7 @@
     "selling": {
       "orderNotFound": "This order was not found.",
       "orderAlreadyCancelled": "This order is already cancelled.",
-      "orderOnlyPendingCancels": "Only a pending order can be cancelled — the warehouse moves a processed or packed order back to pending first.",
+      "orderOnlyPendingCancels": "Only a pending order can be cancelled — the warehouse moves a processed, picked or packed order back to pending first.",
       "orderStockCounted": "Stock count #{{id}} is counting this order's stock on {{rack}} — cancel it once the count is finalized or cancelled.",
       "orderKeyMissing": "This order was sent without its submit key — reload the page and submit again.",
       "orderKeyReserved": "This order's submit key is not one the form makes — reload the page and submit again.",
@@ -7756,7 +7770,7 @@
     "openLabel": "Open order {{ref}} to scan it",
     "empty": {
       "title": "No orders chosen",
-      "hint": "Tick Packing orders on the list, then Pick List."
+      "hint": "Tick orders on the Picking tab, then Pick."
     }
   },
   "printReceipts": {
@@ -7769,7 +7783,7 @@
     "settings": {
       "title": "Print Settings",
       "statusChange": "Confirm after printing",
-      "statusChangeOn": "Orders still To confirm when they print move to Packing at the same time.",
+      "statusChangeOn": "Orders still To confirm when they print move to Picking at the same time.",
       "statusChangeOff": "The labels print and every order keeps its step.",
       "monitorHint": "A monitoring team prints only — no order moves.",
       "unboxing": "Unboxing warning",
@@ -7882,8 +7896,8 @@
       "printed_one": "{{count}} label sent to the printer",
       "printed_other": "{{count}} labels sent to the printer",
       "notPrinted": "Not printed: {{list}}",
-      "moved_one": "{{count}} order moved to Packing",
-      "moved_other": "{{count}} orders moved to Packing",
+      "moved_one": "{{count}} order moved to Picking",
+      "moved_other": "{{count}} orders moved to Picking",
       "notMoved_one": "{{count}} order not moved",
       "notMoved_other": "{{count}} orders not moved"
     }
@@ -8566,22 +8580,24 @@
     },
     "orders": {
       "title": "Orders",
-      "line": "Tick a fulfilled order, then mark it packed",
+      "line": "Tick a fulfilled order, then mark it picked or packed",
       "awb": "AWB",
-      "leftOut": "Not on this pick — not in Packing",
+      "leftOut": "Not on this pick",
       "checkAll": "Tick every fulfilled order",
       "check": "Tick order {{id}}",
       "open": "Open order {{id}}"
     },
     "nothing": {
       "title": "Nothing to pick",
-      "hint": "None of these orders is in Packing — none is waiting to be picked."
+      "hint": "Every order here is marked already, or past being picked."
     },
     "notFound": {
       "title": "No order to pick",
       "hint": "None of these orders ships from this warehouse."
     },
     "toast": {
+      "picked_one": "{{count}} order picked, on to Packing",
+      "picked_other": "{{count}} orders picked, on to Packing",
       "packed_one": "{{count}} order marked packed",
       "packed_other": "{{count}} orders marked packed"
     },
@@ -8589,6 +8605,21 @@
       "waiting": "Waiting",
       "partial": "Partial",
       "picked": "Picked"
+    },
+    "validate": {
+      "title": "Validate {{ref}}",
+      "note": "Once every product is validated, this order moves by itself from <from/> to <to/>.",
+      "progress": "Validation progress",
+      "counted": "Validated",
+      "scan": "Scan the QR code on each product until its count is right.",
+      "saving": "Every product is validated, moving the order…",
+      "done": "{{ref}} validated, now {{status}}",
+      "refused": "{{ref}} could not be marked packed",
+      "again": "Try Again",
+      "notNow": {
+        "title": "{{ref}} cannot be validated",
+        "hint": "It is {{status}} now. Only {{from}} orders are validated."
+      }
     }
   },
   "markdown": {

@@ -18,6 +18,18 @@ export interface PickCardTestIds {
   noRack: string;
 }
 
+/** A product card's test ids. */
+export const pickCardTestIds = (productId: bigint): PickCardTestIds => ({
+  card: `pick-line-${productId}`,
+  count: `pick-scan-line-${productId}`,
+  state: `pick-line-state-${productId}`,
+  inc: `pick-line-inc-${productId}`,
+  dec: `pick-line-dec-${productId}`,
+  fill: `pick-line-fill-${productId}`,
+  rack: (rackId) => `pick-shelf-${productId}-${rackId}`,
+  noRack: `pick-line-noshelf-${productId}`,
+});
+
 // ONE PRODUCT TO TAKE, AS A CARD — the *Produk* view (a-product-is-fulfilled-by-scan-or-by-hand):
 //
 //   ┌──────────────────────────────────────────────────────────────┐
@@ -29,7 +41,8 @@ export interface PickCardTestIds {
 //
 // THE COUNT IS TWO FIGURES UNDER ITS STATE, NO BAR (PickQty), THE BUTTONS UNDER THEM; A RACK IS A PILL with the rack icon before it
 // (a-rack-is-a-pill-with-the-rack-icon). Fulfilled, quietly: *Diambil* in green and the border with it — no green ground,
-// no extra line. The picture opens big (a-small-picture-opens-its-preview). A reader who does not write sees no buttons.
+// no extra line. The picture opens big (a-small-picture-opens-its-preview). A reader who does not write sees no buttons, and
+// neither does a count that is taken by scan alone (`onStep` / `onFill` left out — Validasi).
 export function PickProductCard({
   product,
   need,
@@ -38,7 +51,8 @@ export function PickProductCard({
   unrecorded,
   rackNames,
   caption,
-  writer,
+  pickedLabel,
+  writer = false,
   onStep,
   onFill,
   onImageClick,
@@ -52,9 +66,12 @@ export function PickProductCard({
   rackNames: ReadonlyMap<string, string>;
   /** A line under the product — *untuk 3 pesanan*. */
   caption?: string;
-  writer: boolean;
-  onStep: (delta: 1 | -1) => void;
-  onFill: () => void;
+  /** What a full count is called, where it is not *Diambil*. */
+  pickedLabel?: string;
+  /** Whether it is counted by hand too — the buttons, given with `onStep` and `onFill`. */
+  writer?: boolean;
+  onStep?: (delta: 1 | -1) => void;
+  onFill?: () => void;
   onImageClick?: () => void;
   testIds: PickCardTestIds;
 }) {
@@ -67,7 +84,7 @@ export function PickProductCard({
       {caption}
     </Text>
   );
-  const state = <PickStateBadge state={pickStateOf(have, need)} testId={testIds.state} />;
+  const state = <PickStateBadge state={pickStateOf(have, need)} pickedLabel={pickedLabel} testId={testIds.state} />;
   const figures = <PickQty full={isMobile} have={have} need={need} countTestId={testIds.count} />;
   const stack = (
     <RackStack
@@ -78,7 +95,7 @@ export function PickProductCard({
       noRackTestId={testIds.noRack}
     />
   );
-  const buttons = writer && (
+  const buttons = writer && onStep && onFill && (
     <CountButtons full={isMobile} have={have} need={need} onStep={onStep} onFill={onFill} testIds={testIds} />
   );
 

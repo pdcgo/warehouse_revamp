@@ -18,7 +18,7 @@ import { clearSettings, confirmDialog, drawn, on110AsJnt, printedHere, withLabel
 // RECORDS the print (OrderLabels `record_print`) for every order the PDF includes, so the badge clears everywhere;
 // nothing else about the page changes (a reprint keeps its step).
 //
-// The orders, Gudang Pusat (11)'s: 110 (To confirm, printed, never changed), 103 (Dikemas — printed, then its resi
+// The orders, Gudang Pusat (11)'s: 110 (To confirm, printed, never changed), 103 (Pengambilan — printed, then its resi
 // and label replaced), 105 (Selesai dikemas — printed, then its label replaced), 101 (To confirm — its resi replaced, never
 // printed: nothing).
 //
@@ -143,7 +143,7 @@ export const PrintClearsTheMarks: Story = {
     await waitFor(() => expect(marked(canvasElement)).toEqual([]));
     await expect(canvas.getByTestId("print-receipts-summary-reprint")).toHaveTextContent("0");
     await expect(canvas.getByTestId(`print-receipts-printed-${REPRINT.packed}`)).toBeInTheDocument();
-    await toastSays("2 orders moved to Packing");
+    await toastSays("2 orders moved to Picking");
     // ONE record, for every order that printed — the reprints and the first prints alike.
     await expect(reprintLabelScenario.recorded.map((ids) => ids.map(String).sort())).toEqual([IDS.map(String).sort()]);
   },

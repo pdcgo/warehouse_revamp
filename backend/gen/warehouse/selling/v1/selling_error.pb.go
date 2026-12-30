@@ -1224,7 +1224,7 @@ func (*OrderAlreadyCancelledError) Descriptor() ([]byte, []int) {
 }
 
 // FailedPrecondition — a cancel of an order past pending (who-may-cancel-a-pending-order): the warehouse hands a
-// processed or packed order back to pending first.
+// processed, picked or packed order back to pending first.
 type OrderOnlyPendingCancelsError struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

@@ -16,7 +16,7 @@ import { openHandover, pickUntilShown } from "./kit";
 import { AtAll, AtList, FULL, FULL_REF, answered, openStation, resiOf, scanIntoList, scanOnThePage, setUp, summaryOf, tr } from "./pickStationKit";
 
 // THE WAREHOUSE LIST'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/inventory/order.md, the scan rows: the item scan
-// (68, 69) and a cancelled order's label (73) from Pindai untuk Kemas — the writer's door since #182 (a monitor keeps Scan
+// (68, 69) and a cancelled order's label (73) from Pindai untuk Ambil — the writer's door since #182 (a monitor keeps Scan
 // Label) —, the handover scan (81, 86, 88) and Find This Parcel (91–95). Every given is `warehouse:owner`
 // (asRole(WAREHOUSE_OWNER)) in Gudang Pusat (11), the pick station kit's world (./pickStationKit.tsx).
 //
@@ -38,13 +38,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ── Pindai untuk Kemas: the package validated (order.md 68, 69, 73) ────────────────────────────────────────────────────
+// ── Pindai untuk Ambil: the package validated (order.md 68, 69, 73) ────────────────────────────────────────────────────
 
-/** 101 as the station reads it — Dikemas (setUp), three lines. */
+/** 101 as the station reads it — Pengambilan (setUp), three lines. */
 const DETAIL = orderDetailFor(FULL)!;
 
 /**
- * Pindai untuk Kemas → 101 in the list → Ambil Pesanan: the pick over the list, where its goods are scanned
+ * Pindai untuk Ambil → 101 in the list → Ambil Pesanan: the pick over the list, where its goods are scanned
  * (the-pick-scan-lists-orders-for-the-pick-page — the station gathers, the pick validates).
  */
 async function pickOf101(canvasElement: HTMLElement) {
@@ -123,8 +123,8 @@ export const Order73ACancelledOrdersLabelOpensNothing: Story = {
 
 // ── The handover scan (order.md 81, 86, 88) ────────────────────────────────────────────────────────────────────────
 
-const PROCESSED_HERE = 103n; // Dikemas in the fixtures — still being picked
-const NEW_HERE = 102n; // on the tab the list opens on (101 is read Dikemas here)
+const PROCESSED_HERE = 103n; // Pengambilan in the fixtures — still being picked
+const NEW_HERE = 102n; // on the tab the list opens on (101 is read Pengambilan here)
 
 /**
  * order 81 — `warehouse:owner` wants to hand an order to the courier · status processed · its receipt scanned → hand

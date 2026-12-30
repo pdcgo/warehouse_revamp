@@ -212,7 +212,7 @@ export const NamesAskedWithTheShelves: Story = {
   },
 };
 
-// NO SCAN CODES ASKED (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the page draws a Dikonfirmasi
+// NO SCAN CODES ASKED (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the page draws a Pengambilan
 // order's lines and their racks and scans nothing (its goods are scanned on the pick page, which reads the codes itself),
 // so ProductCodesByIds is not asked: it was, beside the shelves, for a field nothing read. The page draws only once its
 // shelves are in, so by then a read beside them would already have gone out.
@@ -229,7 +229,7 @@ export const NoScanCodesAsked: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
 
-    // 103, Dikonfirmasi (the fixture's PROCESSED): its one line drawn with the rack it came off.
+    // 103, Pengambilan (the fixture's PROCESSED): its one line drawn with the rack it came off.
     await expect(await page.findByTestId("warehouse-order-rack-301-43")).toHaveTextContent("B-02-1");
     await expect(callsOf(inventoryClient.stockPickLocations).length).toBe(1);
     await expect(callsOf(productClient.productCodesByIds).length).toBe(0);

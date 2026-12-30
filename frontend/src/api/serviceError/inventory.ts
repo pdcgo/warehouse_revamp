@@ -721,6 +721,8 @@ function orderStatus(s: string): string {
       return i18next.t("orders.stage.pending");
     case "processed":
       return i18next.t("orders.stage.processed");
+    case "picked":
+      return i18next.t("orders.stage.picked");
     case "packed":
       return i18next.t("orders.stage.packed");
     case "shipping":

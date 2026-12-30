@@ -2,20 +2,22 @@ import { Badge } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 
-// THE ELEVEN STATUSES, named and coloured in ONE place, so a status looks the same everywhere it is shown
-// (#68) — the status diagram's own (the-status-move-is-the-only-journey), in its order.
+// THE TWELVE STATUSES, named and coloured in ONE place, so a status looks the same everywhere it is shown
+// (#68) — the status diagram's own (the-status-move-is-the-only-journey), in its order, and `picked` between processed and
+// packed (picked-stands-between-confirmed-and-packed).
 //
 // The label is an i18n KEY rather than the English word, and that is what lets the order list's status
 // TABS carry the same names as the badges in the rows beneath them. Two hardcoded lists would have been
 // two chances to call the same state different things on one screen.
 //
 // ⚠ EVERY HUE IS THE OWNER'S, and they are CATEGORICAL — a hue, never a role: they tell steps apart, they do
-// not say good or bad. Eight were given on 2026-09-24 (status-colours-are-carried-over-verbatim), the rest
-// on 2026-10-21:
+// not say good or bad. Eight were given on 2026-09-24 (status-colours-are-carried-over-verbatim), two
+// on 2026-10-21, and the warehouse's steps were set apart on 2026-12-30:
 //
-//   packed              sky, with processed — both are the order inside the building
-//   shipping            cyan — handed to the courier; sky → cyan → blue runs in journey order
-//                       (shipping-is-cyan-and-picked-is-sky)
+//   processed           sky     ┐
+//   picked              orange  │ one hue each, no two steps in a row near each other — the crew tells an order's
+//   packed              indigo  │ step from its colour (each-warehouse-step-has-its-own-hue)
+//   shipping            teal    ┘
 //   return              red — claimed, coming back, nothing settled
 //   return_completed    pink — Retur Diterima's colour, moved with its meaning
 //                       (pink-follows-retur-diterima-to-return-completed)
@@ -25,6 +27,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 export type OrderStatusId =
   | "pending"
   | "processed"
+  | "picked"
   | "packed"
   | "shipping"
   | "shipped"
@@ -35,18 +38,22 @@ export type OrderStatusId =
   | "return_completed"
   | "cancel";
 
+/** The hues a status is told apart by. */
+export type OrderStatusHue = "amber" | "sky" | "orange" | "indigo" | "teal" | "blue" | "green" | "purple" | "red" | "pink" | "rose";
+
 export interface OrderStatusMeta {
   status: OrderStatus;
   id: OrderStatusId;
-  color: string;
+  color: OrderStatusHue;
 }
 
 /** Every status, in the status diagram's order: the journey, then its ways off. */
 export const ORDER_STATUSES: OrderStatusMeta[] = [
   { status: OrderStatus.PENDING, id: "pending", color: "amber" },
   { status: OrderStatus.PROCESSED, id: "processed", color: "sky" },
-  { status: OrderStatus.PACKED, id: "packed", color: "sky" },
-  { status: OrderStatus.SHIPPING, id: "shipping", color: "cyan" },
+  { status: OrderStatus.PICKED, id: "picked", color: "orange" },
+  { status: OrderStatus.PACKED, id: "packed", color: "indigo" },
+  { status: OrderStatus.SHIPPING, id: "shipping", color: "teal" },
   { status: OrderStatus.SHIPPED, id: "shipped", color: "blue" },
   { status: OrderStatus.COMPLETED, id: "completed", color: "green" },
   { status: OrderStatus.PROBLEM, id: "problem", color: "purple" },
@@ -70,7 +77,7 @@ export function orderStatusLabelKey(status: OrderStatus): string {
 
 // OrderStatusBadge renders an order's status as a Chakra Badge in its standard colour (#68).
 export const description =
-  "An order's status as a standard-coloured Chakra Badge — the eleven of the status diagram, each in the owner's hue (pending amber; processed and packed sky; shipping cyan; shipped blue; completed green; problem and lost purple; return red; return_completed pink; cancel rose). A screen whose tabs use other names for the same states passes `label`, so the badge in the row reads what the tab above it says — the colour stays the status's.";
+  "An order's status as a standard-coloured Chakra Badge — the eleven of the status diagram and `picked`, each in the owner's hue (pending amber; processed sky; picked orange; packed indigo; shipping teal; shipped blue; completed green; problem and lost purple; return red; return_completed pink; cancel rose). A screen whose tabs use other names for the same states passes `label`, so the badge in the row reads what the tab above it says — the colour stays the status's.";
 
 export function OrderStatusBadge({
   status,

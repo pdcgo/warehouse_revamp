@@ -4,11 +4,12 @@ import { orderExportScenario, statusChangeScenario } from "../../../../.storyboo
 import { layerHears } from "../../../components/chrome/layerStory";
 import { openMenuFrom } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { OrderExportView, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { drawn } from "../../../lib/drawnStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, WAREHOUSE, headerAction, resiOf, rowOf, tick } from "./kit";
-import { cancelMove, confirmMove, moveConfirmDialog } from "./moveConfirmStory";
+import { cancelMove, confirmMove, moveConfirmDialog, moveTableIn } from "./moveConfirmStory";
 
 // THE WAREHOUSE'S ORDER LIST — the bulk card: on screen from the start, an instruction until a tick, each action there
 // only when it takes a ticked order and counted when it does not take them all, Export taking the ticked rows.
@@ -84,7 +85,7 @@ export const TheCardInstructsUntilATick: Story = {
   },
 };
 
-// On Semua: 101 Perlu konfirmasi, 103 and 104 Dikemas, 105 Selesai dikemas, 106 Sudah diserahkan.
+// On Semua: 101 Perlu konfirmasi, 103 and 104 Pengambilan, 105 Selesai dikemas, 106 Sudah diserahkan.
 const MIXED = [101n, 103n, 104n, 105n, 106n];
 
 async function tickMixed(canvasElement: HTMLElement) {
@@ -97,10 +98,10 @@ async function tickMixed(canvasElement: HTMLElement) {
 
 /**
  * EVERY ACTION COUNTS WHAT IT TAKES (a-bulk-action-counts-the-orders-it-takes). Five ticked on Semua: Change Status and
- * Print Labels take 4 — a handed-over order neither moves nor prints. Change Status opens the row's boxes over them all
- * (ubah-status-is-boxes-with-their-counts): each status the five are at with how many, then each box with how many it
- * takes — Pick & Pack and Force Packed the two Dikemas, Move forward to Handed over the one Selesai dikemas, with the
- * courier's truck — and a move runs on the ones that allow it.
+ * Print Labels take 4 — a handed-over order neither moves nor prints. Change Status opens the row's boxes over those four
+ * (ubah-status-is-boxes-with-their-counts) — the handed-over one is neither counted nor named: each status they are at with
+ * how many, then each box with how many it takes — the pick's three the one Perlu konfirmasi and the two Pengambilan, Move
+ * forward to Handed over the one Selesai dikemas, with the courier's truck — and a move runs on the ones that allow it.
  */
 export const EveryActionCountsWhatItTakes: Story = {
   name: "Every action counts what it takes",
@@ -114,30 +115,31 @@ export const EveryActionCountsWhatItTakes: Story = {
     await expect(within(canvas.getByTestId("pick-queue-bulk-bar")).getAllByRole("button")).toHaveLength(2);
 
     const popup = await openChangeStatus(canvasElement);
-    await expect(popup.getByText("Status of 5 orders")).toBeVisible();
+    await expect(popup.getByText("Status of 4 orders")).toBeVisible();
     for (const [status, n] of [
       [OrderStatus.PENDING, 1],
       [OrderStatus.PROCESSED, 2],
       [OrderStatus.PACKED, 1],
-      [OrderStatus.SHIPPING, 1],
     ] as const) {
       await expect(popup.getByTestId(`pick-queue-bulk-from-${status}`)).toHaveTextContent(String(n));
     }
+    await expect(popup.queryByTestId(`pick-queue-bulk-from-${OrderStatus.SHIPPING}`)).toBeNull();
     const boxes = [...popup.getAllByRole("button")].map((box) => box.dataset.testid!.replace("pick-queue-bulk-", ""));
-    await expect(boxes).toEqual(["pick", "force", "move-confirm", "move-handover", "move-toConfirm"]);
+    await expect(boxes).toEqual(["move-confirm", "pick", "pick-pack", "force", "move-handover", "move-toConfirm"]);
     const takes = Object.fromEntries(boxes.map((box) => [box, popup.getByTestId(`pick-queue-bulk-${box}-count`).textContent]));
-    await expect(takes).toEqual({ pick: "2", force: "2", "move-confirm": "1", "move-handover": "1", "move-toConfirm": "3" });
-    await expect(popup.getByTestId("pick-queue-bulk-empty")).toBeInTheDocument();
+    await expect(takes).toEqual({ "move-confirm": "1", pick: "3", "pick-pack": "3", force: "3", "move-handover": "1", "move-toConfirm": "3" });
+    // Two to a row and none left over: no empty box.
+    await expect(popup.queryByTestId("pick-queue-bulk-empty")).toBeNull();
     await expect(popup.getByTestId("pick-queue-bulk-move-handover")).toHaveTextContent("Move forward to Handed over");
     await expect(popup.getByTestId("pick-queue-bulk-move-handover").querySelector("svg.lucide-truck")).not.toBeNull();
     await expect(popup.getByTestId("pick-queue-bulk-move-confirm").querySelector("svg.lucide-arrow-right")).not.toBeNull();
 
-    // Forward to Dikemas runs on the one Perlu konfirmasi order only — once its confirm says so: that order's card (one is
-    // not a list), its status move, and the four ticked orders it leaves out.
+    // Forward to Pengambilan runs on the one Perlu konfirmasi order only — once its confirm says so: that order's card (one
+    // is not a list), its status move, and the four ticked orders it leaves out.
     await userEvent.click(popup.getByTestId("pick-queue-bulk-move-confirm"));
     const dialog = await moveConfirmDialog();
     await expect(within(dialog).getByTestId("pick-queue-move-confirm-order")).toHaveTextContent(resiOf(NEW_HERE[0]!));
-    await expect(within(dialog).getByTestId("pick-queue-move-confirm-status")).toHaveTextContent(/To confirm.*Packing/);
+    await expect(within(dialog).getByTestId("pick-queue-move-confirm-status")).toHaveTextContent(/To confirm.*Picking/);
     await expect(within(dialog).queryByTestId("pick-queue-move-confirm-orders")).toBeNull();
     await expect(within(dialog).getByTestId("pick-queue-move-confirm-skipped")).toHaveTextContent(
       /^4 other ticked orders are left out — they are not at To confirm\.$/,
@@ -174,8 +176,9 @@ export const HandOverSkipsWhatIsNotPacked: Story = {
 
 /**
  * A BULK MOVE LISTS ITS ORDERS AND WAITS (a-move-confirms-first-and-a-bulk-one-lists-its-orders). Two Perlu konfirmasi
- * ticked, moved forward: the confirm says how many, from and to as badges, and lists both — the AWB and the Order ID
- * copyable, the courier; Batal moves nothing.
+ * ticked, moved forward: how many are at each status and the one they get, then both orders, each with its box ticked, its
+ * courier, its resi and Order ID copyable, its status — nothing above but the pills, nothing under the table; Batal moves
+ * nothing.
  */
 export const ABulkMoveListsItsOrdersAndWaits: Story = {
   name: "A bulk move lists its orders and waits",
@@ -185,22 +188,25 @@ export const ABulkMoveListsItsOrdersAndWaits: Story = {
     await tick(canvasElement, a.id);
     await tick(canvasElement, b.id);
 
-    // One box and an empty one: every ticked order is at To confirm.
     const popup = await openChangeStatus(canvasElement);
-    await expect(popup.getAllByRole("button")).toHaveLength(1);
+    await expect(popup.getAllByRole("button")).toHaveLength(4);
     await userEvent.click(popup.getByTestId("pick-queue-bulk-move-confirm"));
 
     const dialog = await moveConfirmDialog();
-    await expect(within(dialog).getByRole("heading")).toHaveTextContent("Move forward to Packing");
-    await expect(within(dialog).getByTestId("pick-queue-move-confirm-count")).toHaveTextContent(/^2 orders$/);
-    await expect(within(dialog).getByTestId("pick-queue-move-confirm-status")).toHaveTextContent(/To confirm.*Packing/);
+    await expect(within(dialog).getByRole("heading")).toHaveTextContent("Move forward to Picking");
     await expect(within(dialog).queryByTestId("pick-queue-move-confirm-skipped")).toBeNull();
-    const list = within(dialog).getByTestId("pick-queue-move-confirm-orders");
-    for (const order of [a, b]) {
-      await expect(within(list).getByTestId(`pick-queue-move-confirm-order-${order.id}`)).toBeInTheDocument();
-    }
-    await expect(within(list).getByTestId(`pick-queue-move-confirm-ref-${a.id}`)).toHaveTextContent(a.orderExternalRefId ?? "");
-    await expect(within(dialog).getByTestId("confirm-action")).toHaveTextContent("Move forward to Packing");
+    const table = moveTableIn(dialog, "pick-queue-move-confirm");
+    await expect(table.at(`from-${OrderStatus.PENDING}`)).toHaveTextContent(/^2$/);
+    await table.says(2, 2);
+    await expect(table.at("to")).toHaveTextContent(/^Status changes to\s*Picking$/);
+    await expect([...table.orders()].sort()).toEqual([a.id, b.id].sort());
+    for (const order of [a, b]) await expect(table.boxOf(`take-${order.id}`)).toBeChecked();
+    await expect(table.at(`awb-${a.id}`)).toHaveTextContent(resiOf(a));
+    await expect(table.at(`ref-${a.id}`)).toHaveTextContent(a.orderExternalRefId ?? "");
+    await expect(within(table.at(`order-${a.id}`)).getByTestId(`order-status-${OrderStatus.PENDING}`)).toHaveTextContent("To confirm");
+    // The resi and the Order ID name an order here, not our #id.
+    await expect(table.at("orders")).not.toHaveTextContent(`#${a.id}`);
+    await expect(within(dialog).getByTestId("confirm-action")).toHaveTextContent("Move forward to Picking");
 
     // Batal moves nothing, and the ticks stay.
     await cancelMove();
@@ -209,7 +215,50 @@ export const ABulkMoveListsItsOrdersAndWaits: Story = {
   },
 };
 
-/** SENT BACK FROM THE BAR, THE ORDERS ARE LISTED above the reason — the step-back dialog's own confirm. */
+/**
+ * ONLY THE ORDERS STILL TICKED MOVE — a box unticked in the dialog, by itself or by a click on its row, leaves its order
+ * where it is, and the pills count the list as it was. The header's box takes them all or none; with none, the confirm is
+ * off. The move runs on the rest.
+ */
+export const OnlyTheTickedOnesMove: Story = {
+  name: "Only the orders still ticked move",
+  play: async ({ canvasElement }) => {
+    const [a, b, c] = NEW_HERE as [(typeof NEW_HERE)[0], (typeof NEW_HERE)[0], (typeof NEW_HERE)[0]];
+    for (const order of [a, b, c]) await tick(canvasElement, order.id);
+    await userEvent.click((await openChangeStatus(canvasElement)).getByTestId("pick-queue-bulk-move-confirm"));
+
+    const dialog = await moveConfirmDialog();
+    const table = moveTableIn(dialog, "pick-queue-move-confirm");
+    await table.says(3, 3);
+
+    // A click on the row, off its box and its copy buttons.
+    await userEvent.click(within(table.at(`order-${b.id}`)).getByTestId(`order-status-${OrderStatus.PENDING}`));
+    await table.says(2, 3);
+    await expect(table.boxOf(`take-${b.id}`)).not.toBeChecked();
+    await expect(table.boxOf("take-all")).toBePartiallyChecked();
+    await expect(table.at(`from-${OrderStatus.PENDING}`)).toHaveTextContent(/^3$/);
+
+    // The header's box: all of them again, then none.
+    await userEvent.click(table.boxOf("take-all"));
+    await table.says(3, 3);
+    await userEvent.click(table.boxOf("take-all"));
+    await table.says(0, 3);
+    await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
+
+    await userEvent.click(table.boxOf(`take-${a.id}`));
+    await userEvent.click(table.boxOf(`take-${c.id}`));
+    await table.says(2, 3);
+    await userEvent.click(within(dialog).getByTestId("confirm-action"));
+    await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
+    await expect([...statusChangeScenario.calls[0]!.orderIds].sort()).toEqual([a.id, c.id].sort());
+    await expect(statusChangeScenario.calls[0]!.to).toBe(OrderStatus.PROCESSED);
+  },
+};
+
+/**
+ * SENT BACK FROM THE BAR — the warning first, then the orders with their boxes, the reason last. It waits for a reason and
+ * for one order ticked, and sends the ticked ones back with it.
+ */
 export const ABulkMoveBackListsItsOrders: Story = {
   name: "A bulk move back lists its orders",
   play: async ({ canvasElement }) => {
@@ -222,25 +271,47 @@ export const ABulkMoveBackListsItsOrders: Story = {
     await userEvent.click((await openChangeStatus(canvasElement)).getByTestId("pick-queue-bulk-move-toConfirm"));
 
     const dialog = await screen.findByTestId("step-back-dialog");
-    await expect(within(dialog).getByTestId("step-back-count")).toHaveTextContent(/^2 orders$/);
-    const list = within(dialog).getByTestId("step-back-orders");
-    await expect(within(list).getByTestId("step-back-order-103")).toBeInTheDocument();
-    await expect(within(list).getByTestId("step-back-order-104")).toBeInTheDocument();
+    await layerHears(dialog);
+    const table = moveTableIn(dialog, "step-back");
+    await table.says(2, 2);
+    await expect([...table.orders()].sort()).toEqual([103n, 104n]);
+    await expect(table.at("to")).toHaveTextContent(/To confirm$/);
+    const top = (el: Element) => el.getBoundingClientRect().top;
+    const reason = within(dialog).getByTestId("step-back-reason");
+    await expect(top(within(dialog).getByText(/^The order goes back to the queue/))).toBeLessThan(top(table.at("orders")));
+    await expect(top(table.at("orders"))).toBeLessThan(top(reason));
+
+    const send = within(dialog).getByTestId("step-back-confirm");
+    await expect(send).toBeDisabled();
+    await fillIn(reason, "Not on the shelf");
+    await expect(send).toBeEnabled();
+    await userEvent.click(table.boxOf("take-103"));
+    await userEvent.click(table.boxOf("take-104"));
+    await expect(send).toBeDisabled();
+    await userEvent.click(table.boxOf("take-104"));
+    await table.says(1, 2);
     await expect(statusChangeScenario.calls).toHaveLength(0);
+
+    await userEvent.click(send);
+    await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
+    await expect(statusChangeScenario.calls[0]).toEqual(expect.objectContaining({ orderIds: [104n], to: OrderStatus.PENDING }));
   },
 };
 
-/** PICK & PACK opens one pick over the list, holding the ticked Dikemas orders and none of the others. */
-export const PickAndPackTakesThePackingOnes: Story = {
-  name: "Pick & Pack takes the Packing ones",
+/**
+ * PICK & PACK opens one pick over the list, holding the ticked orders still to pick — Perlu konfirmasi and Pengambilan
+ * alike (picked-stands-between-confirmed-and-packed) — and none of the others.
+ */
+export const PickAndPackTakesTheOnesToPick: Story = {
+  name: "Pick & Pack takes the ones still to pick",
   play: async ({ canvasElement }) => {
     await tickMixed(canvasElement);
-    await userEvent.click((await openChangeStatus(canvasElement)).getByTestId("pick-queue-bulk-pick"));
+    await userEvent.click((await openChangeStatus(canvasElement)).getByTestId("pick-queue-bulk-pick-pack"));
 
     const pick = await screen.findByTestId("order-pick-dialog", {}, { timeout: 5000 });
     await drawn(pick, "pick-order-row-103");
     const rows = within(pick).getAllByTestId(/^pick-order-row-/).map((row) => row.dataset.testid!.replace("pick-order-row-", ""));
-    await expect(rows.sort()).toEqual(["103", "104"]);
+    await expect(rows.sort()).toEqual(["101", "103", "104"]);
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
@@ -283,6 +354,17 @@ export const OnAPhoneADrawer: Story = {
     await expect(drawer.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
     await waitFor(() => expect(Math.abs(drawer.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
     await expect(within(drawer).getByTestId("pick-queue-bulk-move-confirm-count")).toHaveTextContent(/^2$/);
+
+    // Its confirm is a drawer too, a block per order; a tap on one unticks it.
+    await userEvent.click(within(drawer).getByTestId("pick-queue-bulk-move-confirm"));
+    const dialog = await moveConfirmDialog();
+    await waitFor(() => expect(Math.abs(dialog.getBoundingClientRect().bottom - window.innerHeight)).toBeLessThan(2));
+    const table = moveTableIn(dialog, "pick-queue-move-confirm");
+    await expect(within(dialog).queryByRole("table")).toBeNull();
+    await table.says(2, 2);
+    await expect(table.at("orders").scrollWidth).toBeLessThanOrEqual(table.at("orders").clientWidth);
+    await userEvent.click(within(table.at(`order-${b.id}`)).getByTestId(`order-status-${OrderStatus.PENDING}`));
+    await table.says(1, 2);
   },
 };
 

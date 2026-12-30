@@ -11,6 +11,7 @@ import {
   PackageCheck,
   PackageX,
   RotateCcw,
+  ShoppingBasket,
   TriangleAlert,
   Truck,
   Undo2,
@@ -37,6 +38,7 @@ import { useActors } from "../../../features/users/queries";
 const ICON: Partial<Record<OrderStatus, LucideIcon>> = {
   [OrderStatus.PENDING]: FilePlus2,
   [OrderStatus.PROCESSED]: ClipboardCheck,
+  [OrderStatus.PICKED]: ShoppingBasket,
   [OrderStatus.PACKED]: Package,
   [OrderStatus.SHIPPING]: Truck,
   [OrderStatus.SHIPPED]: Truck,

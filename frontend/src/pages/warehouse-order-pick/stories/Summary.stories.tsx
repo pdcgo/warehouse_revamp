@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
 import { userEvent } from "../../../lib/userEventStory";
+import { withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { AtElsewhere, AtNone, AtPendingOnly, AtWithPending, PICK_META, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the summary, the details beside it, and the pages with nothing to pick. The page's stories are grouped
@@ -68,10 +70,25 @@ export const TheDetailsBeside: Story = {
   },
 };
 
-// AN ORDER NOT DIKONFIRMASI IS LISTED, AND LEFT OUT — 102 still waits on the warehouse: it is under the orders, saying so,
-// with no box, and counts in no figure; 103 alone is picked.
-export const AnOrderNotConfirmedIsLeftOut: Story = {
-  name: "Not confirmed: left out",
+// AN ORDER NOT CONFIRMED YET IS PICKED TOO — 102 still waits on the warehouse: its goods are on the walk and it has a box;
+// marked, the server confirms it on the way (picked-stands-between-confirmed-and-packed).
+export const AnOrderNotConfirmedIsPickedToo: Story = {
+  name: "Not confirmed yet: picked too",
+  render: () => <AtWithPending />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("pick-details-orders")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("pick-order-check-102")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("pick-order-left-out-102")).toBeNull();
+  },
+};
+
+// AN ORDER PAST THE PICK IS LISTED, AND LEFT OUT — 102, read Selesai dikemas: it is under the orders, saying so, with no
+// box, and counts in no figure; 103 alone is picked.
+export const AnOrderPackedAlreadyIsLeftOut: Story = {
+  name: "Packed already: left out",
+  beforeEach: withOrderStatus(102n, OrderStatus.PACKED),
   render: () => <AtWithPending />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -84,9 +101,10 @@ export const AnOrderNotConfirmedIsLeftOut: Story = {
   },
 };
 
-// NOTHING DIKONFIRMASI — the orders are listed; the walk says there is nothing to pick, and there is no progress.
+// NONE OF THEM STILL TO PICK — the orders are listed; the walk says there is nothing to pick, and there is no progress.
 export const NothingToPick: Story = {
   name: "Nothing to pick",
+  beforeEach: withOrderStatus(102n, OrderStatus.PACKED),
   render: () => <AtPendingOnly />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

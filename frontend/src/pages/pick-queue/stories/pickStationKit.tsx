@@ -10,25 +10,26 @@ import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
+import { headerAction } from "./kit";
 
 // WHAT THE PICK STATION'S STORIES SHARE (backlog #182 — ./PickStation.stories.tsx, ./StatusPopup.stories.tsx,
 // ./BulkForce.stories.tsx, ./AcceptanceOrder.stories.tsx).
 //
-// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikemas here — the fixture
+// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Pengambilan here — the fixture
 // written out in full: three lines (KPH-M ×2 from A-01-1 and A-01-2 · KPP-L ×1 unplaced · TOP-01 ×1 with no recorded
-// rack), a note from each side, three tags. 103 and 104 are Dikemas with one line (KPH-M ×1, B-02-1); 102 and 110 wait
+// rack), a note from each side, three tags. 103 and 104 are Pengambilan with one line (KPH-M ×1, B-02-1); 102 and 110 wait
 // for a confirm; 105 and 111 are Selesai dikemas; 106 and 108 handed over. The stub KEEPS every move these stories make
 // (`keepStatusMoves`): a moved order reads in its new status — the list re-reads it, as live — and its history row joins
 // its timeline, with the forced mark.
 //
-// Pindai untuk Kemas's *Ambil Pesanan* opens the REAL pick over the list (the-pick-scan-lists-orders-for-the-pick-page), so
+// Pindai untuk Ambil's *Ambil Pesanan* opens the REAL pick over the list (the-pick-scan-lists-orders-for-the-pick-page), so
 // a story may carry on there — its goods scanned, as the crew does.
 //
 // TO TRY IT BY HAND in Storybook, with no scanner: *Input Manual* in the station — an order's resi (101 → its fixture resi,
 // below), its marketplace ref (SP-2409-8841) or its id, one a line.
 
 export const WAREHOUSE = 11n;
-/** The full order, read Dikemas for these stories. */
+/** The full order, read Pengambilan for these stories. */
 export const FULL = 101n;
 export const FULL_REF = "SP-2409-8841";
 
@@ -66,7 +67,7 @@ export const AtList = routedPage(routes, "/warehouse-orders");
 /** Semua — every order of the building on one page, so a row's popup is there whatever its step. */
 export const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 
-/** The meta's `beforeEach`: Gudang Pusat, 101 read Dikemas, the moves kept. */
+/** The meta's `beforeEach`: Gudang Pusat, 101 read Pengambilan, the moves kept. */
 export function setUp() {
   asTeam(WAREHOUSE)();
   withOrderStatus(FULL, OrderStatus.PROCESSED)();
@@ -87,10 +88,9 @@ export async function tick(canvasElement: HTMLElement, id: bigint) {
   await userEvent.click(within(within(canvasElement).getByTestId(`pick-queue-select-${id}`)).getByRole("checkbox", { hidden: true }));
 }
 
-/** Opens the station from the header (a labelled button on a desktop, the pinned icon on a phone); its dialog, listening. */
+/** Opens the station from the header (a line of its ⋯ on a desktop, the pinned icon on a phone); its dialog, listening. */
 export async function openStation(canvasElement: HTMLElement) {
-  const door = await within(canvasElement).findByTestId("warehouse-orders-pick-station", {}, { timeout: 5000 });
-  await userEvent.click(door);
+  await headerAction(canvasElement, "warehouse-orders-pick-station");
 
   const dialog = await screen.findByTestId("pick-station");
   await layerHears(dialog);
@@ -102,7 +102,7 @@ export async function openStation(canvasElement: HTMLElement) {
 export type Outcome = "valid" | "invalid" | "notFound";
 
 /** A scan dialog — by the prefix of its test ids. */
-export type ScanList = "pick-station" | "handover";
+export type ScanList = "pick-station" | "pack-scan" | "handover";
 
 /** A code's row, once it has its answer. It is on screen only while the picked tab holds it. */
 export async function answered(code: string, outcome: Outcome = "valid", list: ScanList = "pick-station") {

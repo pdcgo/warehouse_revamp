@@ -1,14 +1,13 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Flex, Icon, Popover, Portal, Stack, Text, chakra } from "@chakra-ui/react";
-import { ChevronDown, ClipboardList, Zap } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { toaster } from "../../../components/feedback/Toaster";
 import { useAuth } from "../../../features/auth/AuthContext";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
-import type { WarehouseStep } from "../steps";
-import { STEP_MOVES, isBack, moveIcon, statusOfStep, stepLabelKey, stepOfStatus } from "../steps";
+import type { StepAct } from "../steps";
+import { actIcon, actLabel, actPalette, actsOf, isMove, mainActOf, statusOfStep, stepOfAct } from "../steps";
 import { useStepMove } from "../useStepMove";
 import { ForceConfirm } from "./ForceConfirm";
 import { MoveBox, MoveBoxes } from "./MoveBox";
@@ -17,28 +16,32 @@ import type { MoveAsk } from "./MoveConfirm";
 import { refOf } from "./PickStation";
 import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
+/** The pick's three and Validasi in a box's test id. */
+const PICK_SLUGS = { pick: "pick", pickPack: "pick-pack", validate: "validate", force: "force" };
+
 /** Whether this order's status opens the popup — for this person, in this warehouse, with a move left. */
 export function statusOpens(order: Order, warehouseId: bigint | undefined, mayWrite: boolean): boolean {
-  const step = stepOfStatus(order.status);
-  const moves = step ? STEP_MOVES[step].length : 0;
-
-  return mayWrite && warehouseId !== undefined && (moves > 0 || order.status === OrderStatus.PROCESSED);
+  return mayWrite && warehouseId !== undefined && actsOf(order.status).length > 0;
 }
 
 /**
  * A ROW'S STATUS BADGE (a-row-status-popup-offers-picked-two-ways, the-pick-station-prototype-is-accepted) — on the
- * desktop row. A writer's badge opens the status popup: the moves this order may make today
- * (STEP_MOVES, the ⋯ menu's table), each asking in its own dialog, and for a Dikonfirmasi order Packed two ways —
- * *Ambil & Kemas* (the order's pick, opened at once) and *Paksa Dikemas* (one confirm, then the move with `forced`).
- * The moves are boxes, two to a row (MoveBox).
+ * desktop row. A writer's badge opens the status popup: the acts this order has today (`actsOf`, the ⋯ menu's table) — a
+ * plain move, asking in its own dialog; *Ambil* (the order's pick, opened at once, to mark it Pengemasan); *Ambil & Kemas*
+ * (the same pick, to Selesai dikemas in one go); *Validasi* (this order's products scanned, then Selesai dikemas by itself);
+ * *Paksa Selesai Dikemas* (one confirm, then the move with `forced`).
+ * The acts are boxes, two to a row (MoveBox).
  *
- *   Ubah status #110                  dari [Dikemas]
- *   ┌ [Selesai dikemas]  ┐ ┌ [Selesai dikemas]       ┐
- *   │ ▤ Ambil & Kemas    │ │ ⚡ Paksa Selesai Dikemas │
- *   └────────────────────┘ └─────────────────────────┘
- *   ┌ [Perlu konfirmasi] ┐ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
- *   │ ↶ Mundur ke Perlu… │
- *   └────────────────────┘ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+ *   Ubah status #110                  dari [Pengambilan]
+ *   ┌ [Pengemasan]             ┐ ┌ [Selesai dikemas]  ┐
+ *   │ ▤ Ambil                  │ │ ▣ Ambil & Kemas    │
+ *   └──────────────────────────┘ └────────────────────┘
+ *   ┌ [Selesai dikemas]        ┐ ┌ [Selesai dikemas]  ┐
+ *   │ ▦ Validasi               │ │ ⚡ Paksa Selesai …  │
+ *   └──────────────────────────┘ └────────────────────┘
+ *   ┌ [Perlu konfirmasi]       ┐ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+ *   │ ↶ Mundur ke Perlu …      │
+ *   └──────────────────────────┘ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
  *
  * A monitoring team's badge, and an order with no move left, stay the plain badge. After a move the list re-reads, as
  * after the ⋯ menu's moves (the order leaves its step's tab; *Semua* shows its new badge).
@@ -48,6 +51,8 @@ export function RowStatusPopup({
   warehouseId,
   mayWrite,
   onPick,
+  onPickPack,
+  onValidate,
   onBack,
 }: {
   order: Order;
@@ -55,33 +60,45 @@ export function RowStatusPopup({
   warehouseId: bigint | undefined;
   /** Whether this person may move orders — false for a team they only monitor. */
   mayWrite: boolean;
-  /** Ambil & Kemas: opens this order's pick. */
+  /** Ambil: opens this order's pick, to mark it Pengemasan. */
   onPick: (order: Order) => void;
+  /** Ambil & Kemas: the same pick, to mark it Selesai dikemas in one go. */
+  onPickPack: (order: Order) => void;
+  /** Validasi: opens this order's scan of its products. */
+  onValidate: (order: Order) => void;
   /** Back to Perlu konfirmasi: opens the page's step-back dialog, which asks the reason — the one the ⋯ and the bulk bar open. */
   onBack: (order: Order) => void;
 }) {
-  const step = stepOfStatus(order.status);
-  const moves: WarehouseStep[] = step ? STEP_MOVES[step] : [];
-
   // A monitor's badge stays a badge; so does an order with no move left here.
   if (warehouseId === undefined || !statusOpens(order, warehouseId, mayWrite)) {
     return <WarehouseStatusBadge status={order.status} />;
   }
 
-  return <StatusPopup order={order} warehouseId={warehouseId} moves={moves} onPick={onPick} onBack={onBack} />;
+  return (
+    <StatusPopup
+      order={order}
+      warehouseId={warehouseId}
+      onPick={onPick}
+      onPickPack={onPickPack}
+      onValidate={onValidate}
+      onBack={onBack}
+    />
+  );
 }
 
 function StatusPopup({
   order,
   warehouseId,
-  moves,
   onPick,
+  onPickPack,
+  onValidate,
   onBack,
 }: {
   order: Order;
   warehouseId: bigint;
-  moves: WarehouseStep[];
   onPick: (order: Order) => void;
+  onPickPack: (order: Order) => void;
+  onValidate: (order: Order) => void;
   onBack: (order: Order) => void;
 }) {
   const { t } = useTranslation();
@@ -92,8 +109,6 @@ function StatusPopup({
   // A move forward waits on its confirm, as from the ⋯ (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
   const [asking, setAsking] = useState<MoveAsk | null>(null);
 
-  const step = stepOfStatus(order.status);
-  const confirmed = order.status === OrderStatus.PROCESSED;
   const ref = refOf(order);
 
   // Closed by a box: the badge takes the focus before the act's dialog opens, so closing that dialog comes back to it.
@@ -102,6 +117,17 @@ function StatusPopup({
     trigger.current?.focus();
     setOpen(false);
   };
+
+  function run(act: StepAct) {
+    close();
+
+    if (act === "pick") onPick(order);
+    else if (act === "pickPack") onPickPack(order);
+    else if (act === "validate") onValidate(order);
+    else if (act === "force") setForcing(true);
+    else if (act === "toConfirm") onBack(order);
+    else setAsking({ list: [order], to: act, skipped: 0 });
+  }
 
   async function force() {
     const [result] = await move([order], "packed", { quiet: true, forced: true });
@@ -167,52 +193,20 @@ function StatusPopup({
                   </Flex>
 
                   <MoveBoxes emptyTestId={`pick-queue-status-empty-${order.id}`}>
-                    {confirmed && (
-                      <MoveBox
-                        to={OrderStatus.PACKED}
-                        icon={ClipboardList}
-                        label={t("warehouseOrders.pickStation.statusPopup.pick")}
-                        palette="brand"
-                        main
-                        testId={`pick-queue-status-pick-${order.id}`}
-                        onClick={() => {
-                          close();
-                          onPick(order);
-                        }}
-                      />
-                    )}
-                    {confirmed && (
-                      <MoveBox
-                        to={OrderStatus.PACKED}
-                        icon={Zap}
-                        label={t("warehouseOrders.pickStation.force")}
-                        palette="warning"
-                        testId={`pick-queue-status-force-${order.id}`}
-                        onClick={() => {
-                          close();
-                          setForcing(true);
-                        }}
-                      />
-                    )}
-                    {moves.map((to) => {
-                      const goesBack = step !== undefined && isBack(step, to);
+                    {actsOf(order.status).map((act) => {
+                      const main = act === mainActOf(order.status);
 
                       return (
                         <MoveBox
-                          key={to}
-                          to={statusOfStep(to)}
-                          icon={moveIcon(to, goesBack)}
-                          label={t(`warehouseOrders.pickStation.statusPopup.${goesBack ? "backTo" : "forwardTo"}`, { step: t(stepLabelKey(to)) })}
-                          disabled={busy}
-                          testId={`pick-queue-status-move-${order.id}-${to}`}
-                          onClick={() => {
-                            close();
-                            if (goesBack) {
-                              onBack(order);
-                              return;
-                            }
-                            setAsking({ list: [order], to, skipped: 0 });
-                          }}
+                          key={act}
+                          to={statusOfStep(stepOfAct(act))}
+                          icon={actIcon(act)}
+                          label={actLabel(act, t)}
+                          palette={actPalette(act, main)}
+                          main={main}
+                          disabled={busy && isMove(act)}
+                          testId={isMove(act) ? `pick-queue-status-move-${order.id}-${act}` : `pick-queue-status-${PICK_SLUGS[act]}-${order.id}`}
+                          onClick={() => run(act)}
                         />
                       );
                     })}
@@ -233,7 +227,6 @@ function StatusPopup({
       />
       <ForceConfirm
         open={forcing}
-        orderRef={ref}
         order={order}
         who={identity?.username ?? "—"}
         onClose={() => setForcing(false)}

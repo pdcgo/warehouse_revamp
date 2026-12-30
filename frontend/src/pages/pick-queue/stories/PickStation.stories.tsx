@@ -8,6 +8,7 @@ import { fillIn } from "../../../components/inputs/fillInStory";
 import { heard, listen, soundOf } from "../../../lib/beepStory";
 import { drawn } from "../../../lib/drawnStory";
 import { userEvent } from "../../../lib/userEventStory";
+import { testsAt } from "../../../../.storybook/testViewport";
 import { PickQueuePage } from "../index";
 import {
   AtList,
@@ -28,20 +29,21 @@ import {
   typeIntoList,
 } from "./pickStationKit";
 
-// PINDAI UNTUK KEMAS — THE ORDERS TO PICK, GATHERED BY THEIR LABELS (the-pick-scan-lists-orders-for-the-pick-page,
-// a-scanned-code-is-a-row-with-its-answer). A writer's *Scan to Pack* in the list's header: every code scanned or typed is
+// PINDAI UNTUK AMBIL — THE ORDERS TO PICK, GATHERED BY THEIR LABELS (the-pick-scan-lists-orders-for-the-pick-page,
+// a-scanned-code-is-a-row-with-its-answer). A writer's *Scan to Pick* in the list's header: every code scanned or typed is
 // a row of a table — valid, not valid, or not found — and *Ambil Pesanan* opens the pick over the list with the valid ones.
 // Nothing here moves an order. Its table, summary, tabs and Input Manual are Pindai untuk Diserahkan's too
-// (./Handover.stories.tsx). What the stories share: ./pickStationKit.tsx (and the codes to try by hand).
+// (./Handover.stories.tsx) and Pindai untuk Kemas's (./PackScan.stories.tsx). What the stories share: ./pickStationKit.tsx (and the codes to try by hand).
 //
 //   | story                              | what it pins                                                               |
 //   | ---------------------------------- | -------------------------------------------------------------------------- |
-//   | TheDoor / TheDoorOnAPhone          | a labelled button; on a phone the pinned icon                               |
+//   | TheDoor / TheDoorOnAPhone          | a line of the header's ⋯; on a phone the pinned icon                        |
 //   | AMonitorKeepsScanLabel             | a monitoring team has Scan Label instead                                    |
 //   | TheStationOpens                    | the listening icon and Input Manual's button — no field, no table           |
 //   | AScanIsARow                        | #id · resi under its courier · Order ID · status · valid; nothing moves     |
 //   | TheSameParcelIsOneRow              | scanned again, or by its other barcode: one row, the fulfilled sound        |
-//   | EveryCodeIsARow                    | not Dikemas and not found are rows too: the summary, the tabs, the couriers |
+//   | EveryCodeIsARow                    | packed already and not found are rows too: the summary, the tabs, the couriers |
+//   | NotConfirmedYetIsValid             | Perlu konfirmasi is picked too — confirmed on the way                       |
 //   | TheFirstScanPicksTheTab            | none valid → Semua; an emptied list starts over                             |
 //   | SeveralOrdersOnOneLabel            | one row, not valid, none taken                                              |
 //   | ACancelledOrderIsNotValid          | shown, not taken                                                            |
@@ -71,22 +73,19 @@ const statusTriggers = (el: HTMLElement) =>
   el.querySelectorAll('[data-testid^="pick-queue-status-"]:not([data-testid^="pick-queue-status-cell-"])');
 const tab = (id: string) => screen.getByTestId(`pick-station-tab-${id}`);
 
-/** PINDAI UNTUK KEMAS IN THE HEADER, in Scan Label's place — the writer's door into the station. */
+/** PINDAI UNTUK AMBIL, a line of the desktop header's ⋯ — the writer's door into the station; no Scan Label beside it. */
 export const TheDoor: Story = {
   name: "The door",
+  globals: testsAt("desktop1440"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 102n);
 
-    const door = canvas.getByTestId("warehouse-orders-pick-station");
-    // A phone draws it as an icon; a desktop's header has a ⋯ as well (a-desktop-header-shows-three-actions), so the shell
-    // is read off the door itself.
-    if (door.hasAttribute("aria-label")) {
-      await expect(door).toHaveAttribute("aria-label", tr("warehouseOrders.pickStation.door"));
-    } else {
-      await expect(door).toHaveTextContent(tr("warehouseOrders.pickStation.door"));
-    }
-    await expect(canvas.queryByTestId("warehouse-orders-scan-label")).toBeNull();
+    await userEvent.click(canvas.getByTestId("warehouse-orders-actions"));
+    const door = await screen.findByTestId("warehouse-orders-pick-station");
+    await waitFor(() => expect(door).toBeVisible());
+    await expect(door).toHaveTextContent(tr("warehouseOrders.pickStation.door"));
+    await expect(screen.queryByTestId("warehouse-orders-scan-label")).toBeNull();
   },
 };
 
@@ -105,7 +104,7 @@ export const TheDoorOnAPhone: Story = {
     await expect(Math.abs(centre(door) - centre(menu))).toBeLessThan(8);
 
     await userEvent.click(menu);
-    for (const id of ["warehouse-orders-handover", "warehouse-orders-pile"]) {
+    for (const id of ["warehouse-orders-pack-scan", "warehouse-orders-handover", "warehouse-orders-pile"]) {
       const item = await screen.findByTestId(id);
       await waitFor(() => expect(item).toBeVisible());
     }
@@ -169,11 +168,12 @@ export const AScanIsARow: Story = {
     await expect(row.getByText(resiOf(FULL))).toBeVisible();
     await expect(row.getByText(FULL_REF)).toBeVisible();
     await waitFor(() => expect(row.getByText("JNE")).toBeVisible());
-    await expect(row.getByText("Packing")).toBeVisible();
+    await expect(row.getByText("Picking")).toBeVisible();
     await expect(row.getByTestId(`pick-station-valid-${resiOf(FULL)}`)).toHaveTextContent(tr("warehouseOrders.scan.validYes"));
 
     await expect(screen.queryByTestId("pick-station-scan-hint")).toBeNull();
-    await expect(screen.getByTestId("pick-station-valid-note")).toHaveTextContent("Packing");
+    // What it takes: an order whose goods may still come off the racks.
+    await expect(screen.getByTestId("pick-station-valid-note")).toHaveTextContent(/To confirm\s*Picking\s*Packing/);
     await waitFor(() => expect(dialog.getBoundingClientRect().height).toBeGreaterThan(before));
 
     const pick = screen.getByTestId("pick-station-pick");
@@ -243,6 +243,20 @@ export const EveryCodeIsARow: Story = {
 };
 
 /**
+ * A PERLU KONFIRMASI ORDER IS VALID TOO (picked-stands-between-confirmed-and-packed): its goods are picked like any other's,
+ * and marking them confirms it on the way.
+ */
+export const NotConfirmedYetIsValid: Story = {
+  name: "Not confirmed yet is valid",
+  play: async ({ canvasElement }) => {
+    await openStation(canvasElement);
+    const row = within(await scanIntoList(resiOf(102n)));
+    await expect(row.getByText("To confirm")).toBeVisible();
+    await expect(screen.getByTestId("pick-station-pick")).toBeEnabled();
+  },
+};
+
+/**
  * THE FIRST SCAN PICKS THE TAB — Valid when it is valid, Semua when it is not, so what was just scanned is on screen. A
  * tab with nothing in it says so. The list emptied, the next first scan picks again.
  */
@@ -294,18 +308,18 @@ export const ACancelledOrderIsNotValid: Story = {
   },
 };
 
-/** RELOAD ASKS THE ROW AGAIN — an order confirmed meanwhile turns valid where it stands, with no sound of its own. */
+/** RELOAD ASKS THE ROW AGAIN — an order sent back meanwhile turns valid where it stands, with no sound of its own. */
 export const ReloadAsksAgain: Story = {
   name: "Reload asks the row again",
   play: async ({ canvasElement }) => {
     await openStation(canvasElement);
-    await scanIntoList(resiOf(110n), "invalid");
+    await scanIntoList(resiOf(105n), "invalid");
     await expect(summaryOf()).toEqual([1, 0, 1, 0]);
 
-    withOrderStatus(110n, OrderStatus.PROCESSED)();
+    withOrderStatus(105n, OrderStatus.PENDING)();
     const said = heard.length;
-    await userEvent.click(screen.getByTestId(`pick-station-reload-${resiOf(110n)}`));
-    await answered(resiOf(110n));
+    await userEvent.click(screen.getByTestId(`pick-station-reload-${resiOf(105n)}`));
+    await answered(resiOf(105n));
     await expect(summaryOf()).toEqual([1, 1, 0, 0]);
     await expect(heard).toHaveLength(said);
     await expect(screen.getByTestId("pick-station-pick")).toBeEnabled();
@@ -415,7 +429,7 @@ export const AmbilPesananOpensThePick: Story = {
 
 /**
  * THE WHOLE WAY TO SELESAI DIKEMAS — 103's resi into the list, Ambil Pesanan, its one KPH-M scanned in the pick, ticked and
- * marked; the pick closed, the list has 103 in Selesai dikemas, its status read so, and no longer in Dikemas.
+ * marked; the pick closed, the list has 103 in Selesai dikemas, its status read so, and no longer in Pengambilan.
  */
 export const TheWholeWayToSelesaiDikemas: Story = {
   name: "The whole way to Selesai dikemas",

@@ -245,7 +245,7 @@ func dateEnteredWindow(query *gorm.DB, status string, from, to int64) *gorm.DB {
 // warehouse's Returns tab is `return` and `return_completed` together (the-warehouse-list-has-a-returns-tab). Both set
 // AND together, like every other filter. OrderList and OrderExport share it, so the file holds exactly the tab's rows.
 //
-// `status IN (…)` stays on the status index as `status = ?` does; the request caps the list at the eleven statuses.
+// `status IN (…)` stays on the status index as `status = ?` does; the request caps the list at the twelve statuses.
 func statusFilter(query *gorm.DB, filter *sellingv1.OrderListFilter) *gorm.DB {
 	status := orderStatusToText(filter.GetStatus())
 	if status != "" {

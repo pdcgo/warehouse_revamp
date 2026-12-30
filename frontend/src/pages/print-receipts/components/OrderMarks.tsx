@@ -153,7 +153,7 @@ export function ResiPill({ children, size = "md", testId }: { children: ReactNod
   );
 }
 
-/** The one move the switch makes, drawn: Perlu konfirmasi → Dikemas (the-steps-read-dikemas-then-selesai-dikemas). */
+/** The one move the switch makes, drawn: Perlu konfirmasi → Pengambilan (picked-stands-between-confirmed-and-packed). */
 export function TheOneMove({ testId }: { testId?: string }) {
   return (
     <Flex align="center" gap="1.5" wrap="wrap" data-testid={testId}>

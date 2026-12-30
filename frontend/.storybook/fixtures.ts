@@ -525,6 +525,7 @@ const CARRIERS = ["JP", "SPX", "AJ"];
 
 export const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 3 * 3600,
+  [OrderStatus.PICKED]: 4 * 3600,
   [OrderStatus.PACKED]: 5 * 3600,
   [OrderStatus.SHIPPING]: 20 * 3600,
   [OrderStatus.SHIPPED]: 26 * 3600,

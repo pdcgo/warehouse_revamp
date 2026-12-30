@@ -8,16 +8,17 @@ import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
 import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { moveTableIn } from "./moveConfirmStory";
 
 // PAKSA SELESAI DIKEMAS IN UBAH STATUS (backlog #182, a-warehouse-may-force-an-order-to-picked-without-scanning). For the
-// ticked Dikemas orders the bar's Change Status offers *Force Packed*: one confirm saying how many and who, then ONE batch
-// move sent `forced` — each order moved or refused with its reason. The plain move to Selesai dikemas is never offered
-// there, nor in a row's ⋯ (./ChangeStep.stories.tsx).
+// ticked orders whose goods are not taken yet — Perlu konfirmasi and Pengambilan — the bar's Change Status offers *Force
+// Packed*: one confirm listing them, each with its box, then ONE batch move sent `forced` — each order moved or refused with
+// its reason. The plain move to Selesai dikemas is never offered for them, nor in a row's ⋯ (./ChangeStep.stories.tsx).
 //
 //   | story                          | what it pins                                                                  |
 //   | ------------------------------ | ----------------------------------------------------------------------------- |
-//   | ForcesTheTickedOrders          | one confirm (count, who), then one OrderStatusChange to packed sent `forced`  |
-//   | AMixForcesTheDikemasOnly       | a ticked Perlu konfirmasi beside a Dikemas: forced is the Dikemas one, counted |
+//   | ForcesTheTickedOrders          | one confirm (the table), then one OrderStatusChange to packed sent `forced`   |
+//   | AMixForcesTheTickedOnes        | a Perlu konfirmasi beside a Pengambilan: both listed, the ones still ticked go |
 
 const meta = {
   title: "Pages/Warehouse/Orders/List/BulkForce",
@@ -34,7 +35,7 @@ const CONFIRMED_A = 103n;
 const CONFIRMED_B = 104n;
 const PENDING = 102n;
 
-/** FORCE PACKED for two ticked Dikemas orders: one confirm, then one batch sent forced. */
+/** FORCE PACKED for two ticked Pengambilan orders: one confirm, then one batch sent forced. */
 export const ForcesTheTickedOrders: Story = {
   name: "Forces the ticked orders",
   play: async ({ canvasElement }) => {
@@ -52,11 +53,11 @@ export const ForcesTheTickedOrders: Story = {
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
     const dialog = confirm.closest('[role="alertdialog"]') as HTMLElement;
-    await expect(dialog).toHaveTextContent(tr("warehouseOrders.pickStation.forceBodyMany", { count: 2, who: "ani" }));
-    // The two it forces, listed (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
-    for (const id of [CONFIRMED_A, CONFIRMED_B]) {
-      await expect(within(dialog).getByTestId(`pick-queue-force-order-${id}`)).toBeInTheDocument();
-    }
+    // The two it forces, listed (a-move-confirms-first-and-a-bulk-one-lists-its-orders) and their new status — no sentence.
+    const table = moveTableIn(dialog, "pick-queue-force");
+    await table.says(2, 2);
+    await expect([...table.orders()].sort()).toEqual([CONFIRMED_A, CONFIRMED_B]);
+    await expect(table.at("to")).toHaveTextContent(/Packed$/);
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
     await userEvent.click(confirm);
@@ -76,12 +77,11 @@ export const ForcesTheTickedOrders: Story = {
 };
 
 /**
- * A MIX — a Perlu konfirmasi ticked beside a Dikemas — FORCES THE DIKEMAS ONE ONLY
- * (a-bulk-action-counts-the-orders-it-takes): Force Packed is offered for the one that allows it, with its number, and the
- * batch carries that one alone.
+ * A MIX — a Perlu konfirmasi ticked beside a Pengambilan — FORCES THE ONES STILL TICKED: both may be forced
+ * (picked-stands-between-confirmed-and-packed), counted by status and listed; the one unticked there stays where it is.
  */
-export const AMixForcesTheDikemasOnly: Story = {
-  name: "A mix forces the Dikemas one only",
+export const AMixForcesTheTickedOnes: Story = {
+  name: "A mix forces the ones still ticked",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, PENDING);
@@ -91,11 +91,17 @@ export const AMixForcesTheDikemasOnly: Story = {
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-move"));
     const force = await screen.findByTestId("pick-queue-bulk-force");
     await waitFor(() => expect(force).toBeVisible());
-    await expect(screen.getByTestId("pick-queue-bulk-force-count")).toHaveTextContent(/^1$/);
+    await expect(screen.getByTestId("pick-queue-bulk-force-count")).toHaveTextContent(/^2$/);
     await userEvent.click(force);
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
+    const table = moveTableIn(confirm.closest<HTMLElement>('[role="alertdialog"]')!, "pick-queue-force");
+    for (const status of [OrderStatus.PENDING, OrderStatus.PROCESSED]) {
+      await expect(table.at(`from-${status}`)).toHaveTextContent(/^1$/);
+    }
+    await userEvent.click(table.boxOf(`take-${PENDING}`));
+    await table.says(1, 2);
     await userEvent.click(confirm);
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual(

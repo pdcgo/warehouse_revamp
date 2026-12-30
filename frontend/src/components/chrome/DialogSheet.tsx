@@ -17,6 +17,8 @@ export interface DialogSheetProps {
   title: ReactNode;
   /** The dialog's width. */
   size?: "sm" | "md" | "lg" | "xl";
+  /** A width between Chakra's sizes. */
+  maxW?: string;
   /** The dialog's height — `min(88dvh, 48rem)` for a picker; omit to fit its content. */
   height?: string;
   /** The drawer's height — 88% of the screen for a picker; omit to fit its content (up to 90%). */
@@ -52,6 +54,7 @@ export function DialogSheet({
   triggerTestId,
   title,
   size,
+  maxW,
   height,
   sheetHeight,
   body,
@@ -121,7 +124,7 @@ export function DialogSheet({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content h={height} data-testid={contentTestId}>
+          <Dialog.Content h={height} maxW={maxW} data-testid={contentTestId}>
             <Dialog.Header>
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>

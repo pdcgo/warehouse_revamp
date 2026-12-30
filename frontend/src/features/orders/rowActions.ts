@@ -6,10 +6,10 @@ import type { OrderStageId } from "./stages";
 // WHAT YOU CAN DO TO AN ORDER, BY THE STATUS IT IS IN (owner) — the whole table in one place, so the
 // row's menu and its one button are a rendering of a rule rather than a pile of conditions.
 //
-// The owner gave it in the OLD system's status names, and it lands on the eleven like this:
+// The owner gave it in the OLD system's status names, and it lands on ours like this:
 //
 //   created           → pending            Batalkan Order, Edit Resi
-//   process           → processed, packed  Edit Resi
+//   process           → processed, picked, packed  Edit Resi
 //   shipped           → shipping           Jadikan Dikirim, Retur Barang — handed over, not yet moving
 //   courrier_shipped  → shipped            Retur Barang, Selesaikan Order — moving; + Tandai Bermasalah (#11),
 //                                          + Jadikan Lost (every-allowed-move-has-a-button)
@@ -137,6 +137,7 @@ const RESOLVE_DISPUTE: RowAction = {
 const BY_STAGE: Record<OrderStageId, RowAction[]> = {
   pending: [CANCEL, EDIT_RECEIPT],
   processed: [EDIT_RECEIPT],
+  picked: [EDIT_RECEIPT],
   packed: [EDIT_RECEIPT],
   shipping: [SHIP, RETURN_GOODS],
   shipped: [RETURN_GOODS, COMPLETE, MARK_PROBLEM, MARK_LOST],

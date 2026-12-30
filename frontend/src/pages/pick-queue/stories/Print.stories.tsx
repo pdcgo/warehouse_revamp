@@ -73,7 +73,7 @@ export const CetakResiOpensThePrintPage: Story = {
 /**
  * A ROW'S PRINT LABEL OPENS THE PRINT PAGE WITH THAT ONE ORDER (a-rows-print-label-opens-the-print-page) — the same page and
  * rules as Cetak Resi: Konfirmasi setelah dicetak is on, nothing is printed by the click, and the page's Print sends the
- * one order to OrderLabels and then moves it, Perlu konfirmasi, to Dikonfirmasi.
+ * one order to OrderLabels and then moves it, Perlu konfirmasi, to Pengambilan.
  */
 export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
   beforeEach: () => {

@@ -20,7 +20,7 @@ function idsOfParam(raw: string): bigint[] {
 //
 // The page itself — the progress, the summary, the cards, the count and the list — is PickListView (features/picking),
 // which the transfers' pick list draws too. What is here is the orders: their reads, their words, and marking them
-// packed. An order not Dikonfirmasi is listed and left out of the walk.
+// picked or packed. An order not Pengambilan is listed and left out of the walk.
 export function WarehouseOrderPickPage() {
   const { orderId } = useParams();
   const location = useLocation();

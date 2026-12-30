@@ -30,40 +30,43 @@ type Story = StoryObj<typeof meta>;
 const tabs = (canvasElement: HTMLElement) => [...canvasElement.querySelectorAll("[data-testid^='pick-tab-']")];
 
 /**
- * THE STEPS READ DIKEMAS, THEN SELESAI DIKEMAS (the-steps-read-dikemas-then-selesai-dikemas) — processed is Dikemas and
- * packed is Selesai dikemas, side by side; no tab carries a figure. A row's badge reads its tab's word.
+ * THE STEPS READ PENGAMBILAN, PENGEMASAN, SELESAI DIKEMAS (picked-stands-between-confirmed-and-packed) — processed, picked
+ * and packed, side by side; no tab carries a figure. A row's badge reads its tab's word.
  */
-export const TheStepsReadDikemasThenSelesaiDikemas: Story = {
-  name: "Dikemas, then Selesai dikemas",
+export const TheStepsAreNamedByTheirWork: Story = {
+  name: "Pengambilan, Pengemasan, Selesai dikemas",
   globals: { locale: "id" },
+  beforeEach: withOrderStatus(104n, OrderStatus.PICKED),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByTestId("pick-tab-all", {}, { timeout: 4000 });
 
     await expect(tabs(canvasElement).map((tab) => tab.textContent?.trim())).toEqual([
       "Perlu konfirmasi",
-      "Dikemas",
+      "Pengambilan",
+      "Pengemasan",
       "Selesai dikemas",
       "Sudah diserahkan",
       "Dibatalkan",
       "Semua",
     ]);
 
-    // Dikemas lists the processed orders, each badge reading Dikemas…
-    await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
-    const processed = await rowOf(canvasElement, PROCESSED_HERE.id);
-    await expect(within(processed).getByTestId(`order-status-${OrderStatus.PROCESSED}`)).toHaveTextContent(/^Dikemas$/);
-
-    // …and Selesai dikemas the packed ones, reading Selesai dikemas.
-    await userEvent.click(canvas.getByTestId("pick-tab-packed"));
-    const packed = await rowOf(canvasElement, PACKED_HERE.id);
-    await expect(within(packed).getByTestId(`order-status-${OrderStatus.PACKED}`)).toHaveTextContent(/^Selesai dikemas$/);
+    // Each lists its own status, its rows' badges reading its word.
+    for (const [step, id, status, word] of [
+      ["confirm", PROCESSED_HERE.id, OrderStatus.PROCESSED, "Pengambilan"],
+      ["picked", 104n, OrderStatus.PICKED, "Pengemasan"],
+      ["packed", PACKED_HERE.id, OrderStatus.PACKED, "Selesai dikemas"],
+    ] as const) {
+      await userEvent.click(canvas.getByTestId(`pick-tab-${step}`));
+      const row = await rowOf(canvasElement, id);
+      await expect(within(row).getByTestId(`order-status-${status}`)).toHaveTextContent(new RegExp(`^${word}$`));
+    }
   },
 };
 
 /**
- * THE TABS ARE THE WAREHOUSE'S STEPS (the-warehouse-tabs-are-the-processed-steps): it opens on Perlu konfirmasi, and Dikemas
- * narrows to processed only.
+ * THE TABS ARE THE WAREHOUSE'S STEPS (the-warehouse-tabs-are-the-processed-steps): it opens on Perlu konfirmasi, and
+ * Pengambilan narrows to processed only.
  */
 export const TheTabsAreTheWarehousesSteps: Story = {
   play: async ({ canvasElement }) => {
@@ -138,6 +141,7 @@ export const NoReturTabAReturnIsFoundUnderSemua: Story = {
     await expect(tabs(canvasElement).map((tab) => tab.getAttribute("data-testid"))).toEqual([
       "pick-tab-toConfirm",
       "pick-tab-confirm",
+      "pick-tab-picked",
       "pick-tab-packed",
       "pick-tab-handover",
       "pick-tab-cancelled",
@@ -189,9 +193,9 @@ export const AnotherWarehousesLiveOrderIsNotListed: Story = {
 // ── The way back keeps the tab while the router is still behind (#265) ─────────────────────────────────────────────
 // react-router commits every navigation inside a React transition (RouterProvider's `startTransition`): the history has
 // a written query at once, `useLocation` only once that transition renders. Under the full run's load it rendered after
-// the next clicks — Dikemas clicked, the row's ⋯ › View Detail, and the order page's way back was Perlu konfirmasi
+// the next clicks — Pengambilan clicked, the row's ⋯ › View Detail, and the order page's way back was Perlu konfirmasi
 // (a-form-returns-where-it-was-opened). HOLDING THE COMMIT plays that machine every time: while `held.on`, the router's
-// render of a Dikemas address suspends — a transition that suspends keeps the screen it had — so the tab's own state is
+// render of a Pengambilan address suspends — a transition that suspends keeps the screen it had — so the tab's own state is
 // drawn and the rows answer, while the page's `location` is still the address before the tab.
 const held = { on: false, release: () => {}, wait: Promise.resolve() };
 
@@ -232,11 +236,11 @@ const HeldList = routedPage(
 );
 
 /**
- * DIKEMAS, THEN VIEW DETAIL AT ONCE — the order page's Back is Dikemas (a-form-returns-where-it-was-opened): the row's
- * View Detail carries the list's address as the list last wrote it, not the router's address still committing.
+ * PENGAMBILAN, THEN VIEW DETAIL AT ONCE — the order page's Back is Pengambilan (a-form-returns-where-it-was-opened): the
+ * row's View Detail carries the list's address as the list last wrote it, not the router's address still committing.
  */
 export const TheWayBackKeepsTheTabBeforeTheRouterCatchesUp: Story = {
-  name: "Dikemas, then View Detail at once — Back is Dikemas",
+  name: "Pengambilan, then View Detail at once — Back is Pengambilan",
   render: () => <HeldList />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -247,7 +251,7 @@ export const TheWayBackKeepsTheTabBeforeTheRouterCatchesUp: Story = {
     try {
       await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
       await rowOf(canvasElement, PROCESSED_HERE.id);
-      // The machine as the full run had it: Dikemas drawn, the router's address still the one before the tab.
+      // The machine as the full run had it: Pengambilan drawn, the router's address still the one before the tab.
       await expect(canvas.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
       await expect(canvas.getByTestId("location-search").textContent).toBe("");
 

@@ -8,7 +8,8 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 // strip say how many wait at each:
 //
 //   Perlu konfirmasi   pending — the warehouse's first job, so the screen opens here
-//   Dikemas            processed — confirmed, being picked and packed
+//   Pengambilan        processed — confirmed, its goods waiting to be picked
+//   Pengemasan         picked — every good off the racks, waiting to be packed (picked-stands-between-confirmed-and-packed)
 //   Selesai dikemas    packed — a packed parcel waiting for the handover
 //   Sudah diserahkan   shipping — handed to the courier
 //   Dibatalkan         cancel — called off by the selling team; to look at, nothing is done to it here
@@ -17,10 +18,7 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 // No Retur tab: the returns are handled by Retur in Inventaris, not by the order list
 // (returns-are-handled-by-retur-not-the-order-list — it was the-warehouse-list-has-a-returns-tab).
 //
-// "Sedang diambil" is gone with the status that held it: being picked is processed. Packed is the status again since
-// 00057 (the-picked-status-is-renamed-packed-inside-too). The words: processed reads Dikemas, packed Selesai dikemas
-// (the-steps-read-dikemas-then-selesai-dikemas) — the switched-off Selesai dikemas tab that stood ahead of its status
-// went with it.
+// "Sedang diambil" is gone with the status that held it: being picked is processed.
 export interface WarehouseTab {
   id: string;
   labelKey: string;
@@ -31,6 +29,7 @@ export interface WarehouseTab {
 export const WAREHOUSE_TABS: WarehouseTab[] = [
   { id: "toConfirm", labelKey: "warehouseOrders.tab.toConfirm", status: OrderStatus.PENDING },
   { id: "confirm", labelKey: "orders.step.confirm", status: OrderStatus.PROCESSED },
+  { id: "picked", labelKey: "orders.step.picked", status: OrderStatus.PICKED },
   { id: "packed", labelKey: "orders.step.packed", status: OrderStatus.PACKED },
   { id: "handover", labelKey: "orders.step.handover", status: OrderStatus.SHIPPING },
   { id: "cancelled", labelKey: "warehouseOrders.tab.cancelled", status: OrderStatus.CANCEL },

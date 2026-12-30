@@ -430,3 +430,104 @@ func TestInterleave_TeamReturnConfigurationSet_ReplaceWaits(t *testing.T) {
 		t.Fatalf("%d rows holding warehouse %d — want one row holding 58", rows, warehouse)
 	}
 }
+
+// TWO CREW PICKING ONE ORDER AT ONCE: eight callers who all read it processed, half marking it picked and half packed in one
+// go. Both are edges out of processed, and picked → packed is an edge too, so by the table alone a packed arriving after a
+// picked goes through — the goods taken off the racks twice. Every caller says what they saw, so exactly one moves it; the
+// other seven are told it changed, and the history holds one row past the confirm.
+func TestRace_OrderStatusChange_TwoCrewPickOneOrder(t *testing.T) {
+	h := orderRaceHarness(t)
+	svc := newService(t, h.DB())
+	shopID := insertShop(t, h.DB(), raceOrderTeam, "Race Pick", "RP-1", "shopee")
+
+	const n = 8
+
+	for round := range 10 {
+		orderID := raceOrder(t, svc, shopID)
+		moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
+
+		results := make([]*sellingv1.OrderStatusChangeResult, n)
+
+		res := h.Race(t, n, func(i int) error {
+			to := sellingv1.OrderStatus_ORDER_STATUS_PICKED
+			if i%2 == 0 {
+				to = sellingv1.OrderStatus_ORDER_STATUS_PACKED
+			}
+
+			got, err := svc.OrderStatusChange(context.Background(), connect.NewRequest(&sellingv1.OrderStatusChangeRequest{
+				TeamId: testWarehouse, OrderIds: []uint64{orderID}, To: to,
+				SeenStatuses: map[uint64]sellingv1.OrderStatus{orderID: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED},
+			}))
+			if err != nil {
+				return err
+			}
+
+			results[i] = got.Msg.GetResults()[0]
+
+			return nil
+		})
+
+		if round == 0 {
+			res.Report(t)
+		}
+
+		if res.Failed() > 0 {
+			t.Fatalf("round %d: %d calls FAILED — a batch move answers per order, it never errors", round, res.Failed())
+		}
+
+		moved := 0
+
+		for i, r := range results {
+			reason := r.GetRefusedReason()
+
+			switch {
+			case r.GetMoved():
+				moved++
+			case !strings.Contains(reason, "already ") && !strings.Contains(reason, "now, not processed as when it was opened"):
+				t.Fatalf("round %d: caller %d refused for %q — want what changed", round, i, reason)
+			}
+		}
+
+		rows := eventCount(t, h.DB(), orderID, "picked") + eventCount(t, h.DB(), orderID, "packed")
+		if moved != 1 || rows != 1 {
+			t.Fatalf("round %d: %d callers moved it, %d rows past the confirm — want one and one", round, moved, rows)
+		}
+	}
+}
+
+// A MOVE PAST THE CONFIRM AGAINST THE CONFIRM ITSELF: half the callers confirm a pending order, half pack it in one go. Both
+// lock the row first, so whichever wins, the order is confirmed ONCE — a packed after a confirm finds it processed and adds
+// none — and never packed twice.
+func TestRace_OrderStatusChange_PastTheConfirmAgainstTheConfirm(t *testing.T) {
+	h := orderRaceHarness(t)
+	svc := newService(t, h.DB())
+	shopID := insertShop(t, h.DB(), raceOrderTeam, "Race Skip", "RS-1", "shopee")
+
+	const n = 8
+
+	for round := range 10 {
+		orderID := raceOrder(t, svc, shopID)
+
+		res := h.Race(t, n, func(i int) error {
+			to := sellingv1.OrderStatus_ORDER_STATUS_PROCESSED
+			if i%2 == 0 {
+				to = sellingv1.OrderStatus_ORDER_STATUS_PACKED
+			}
+
+			_, err := raceMove(svc, testWarehouse, orderID, to)
+
+			return err
+		})
+
+		if res.Failed() > 0 {
+			t.Fatalf("round %d: %d calls FAILED — a batch move answers per order, it never errors", round, res.Failed())
+		}
+
+		confirms := eventCount(t, h.DB(), orderID, "processed")
+		packs := eventCount(t, h.DB(), orderID, "packed")
+
+		if confirms != 1 || packs != 1 {
+			t.Fatalf("round %d: %d confirms and %d packs on the history — want one of each", round, confirms, packs)
+		}
+	}
+}

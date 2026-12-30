@@ -13,7 +13,7 @@ import (
 // OrderPickLines implements [sellingv1connect.OrderServiceHandler].
 //
 // THE ORDERS' LINES FOR THE BULK PICK LIST (the-bulk-pick-list-prototype-is-accepted): the orders the crew ticked on the
-// Dikonfirmasi tab — up to 50, the list's largest page — each with what its parcel carries, the take its racks are read
+// Pengambilan tab — up to 50, the list's largest page — each with what its parcel carries, the take its racks are read
 // by (the-placement-page-reads-racks-by-transaction-id) and its lines. OrderList answers a summary with no lines and
 // OrderDetail one order, so without this the page would ask OrderDetail once per ticked order.
 //

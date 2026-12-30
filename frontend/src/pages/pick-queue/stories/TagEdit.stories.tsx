@@ -132,6 +132,9 @@ export const AddFromTheRow: Story = {
       "pick-queue-tags-102",
       "pick-queue-row-menu-102-group-rule",
       "pick-queue-move-102-confirm",
+      "pick-queue-open-102",
+      "pick-queue-pick-pack-102",
+      "pick-queue-force-102",
     ]);
     await expect(within(menu).getByTestId("pick-queue-tags-102")).toHaveTextContent("Edit Tags");
     await pickRowMenuItem(menu, "pick-queue-tags-102");

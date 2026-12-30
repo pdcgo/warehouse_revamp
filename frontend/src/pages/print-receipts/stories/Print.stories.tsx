@@ -15,7 +15,7 @@ import { AtNothingPrintable, AtReprint, PRINT_META, confirmDialog, drawn, page, 
 // true size (the-labels-print-through-the-browser); OrderLabels records the print first. What happened is a TOAST — no
 // alert over the page (the-print-is-answered-in-toasts). With Konfirmasi setelah dicetak on and a To confirm order among
 // what prints, KONFIRMASI PESANAN asks BEFORE anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves
-// them to Packing with the print, the one step it moves (the-confirm-is-asked-before-printing; acceptance
+// them to Picking with the print, the one step it moves (the-confirm-is-asked-before-printing; acceptance
 // inventory/order.md:133–142). What the stories share is ./kit.tsx.
 
 const meta = {
@@ -35,7 +35,7 @@ const sent = () =>
 // ASKED, THEN PRINTED AND CONFIRMED — Print first ASKS, and nothing has printed or moved yet (owner: *"Pindahkan ke
 // Dikonfirmasi muncul sebelum melakukan print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*): Konfirmasi
 // Pesanan, its sentence with the two statuses as their badges, the two To confirm among what prints (110, 101) as a LIST —
-// each its resi and Order ID, copyable, and its courier, never their #id — and Batal, Hanya Cetak, Ubah Status. 103 is in Packing already — a reprint, never asked about.
+// each its resi and Order ID, copyable, and its courier, never their #id — and Batal, Hanya Cetak, Ubah Status. 103 is in Picking already — a reprint, never asked about.
 // UBAH STATUS: ONE OrderLabels for the three ticked labels, recording the print, and those three go to the browser's print,
 // each on its own 100 × 150 mm paper, and are remembered on the device. A toast says so and names 102, left out for want
 // of a label (acceptance: *message names order without label*); ONE OrderStatusChange moves 110 and 101, and a toast says so.
@@ -55,10 +55,10 @@ export const PrintThenConfirm: Story = {
     const asked = screen.getByRole("alertdialog");
     await expect(asked).toHaveTextContent("Confirm Orders");
     const message = within(dialog).getByTestId("print-receipts-confirm-message");
-    await expect(message).toHaveTextContent("2 orders at To confirm will be changed to Packing together with the print.");
+    await expect(message).toHaveTextContent("2 orders at To confirm will be changed to Picking together with the print.");
     // The statuses it names are their badges (owner: *"status <> di text atas pakai badge"*).
     await expect(message.querySelector("[data-status-badge='from']")).toHaveTextContent("To confirm");
-    await expect(message.querySelector("[data-status-badge='to']")).toHaveTextContent("Packing");
+    await expect(message.querySelector("[data-status-badge='to']")).toHaveTextContent("Picking");
     await expect(within(dialog).getByTestId("print-receipts-confirm-only").querySelector("[data-status-badge='from']")).toHaveTextContent(
       "To confirm",
     );
@@ -105,7 +105,7 @@ export const PrintThenConfirm: Story = {
     // Moved with the print — the two it asked about, in one call.
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 11n, orderIds: [110n, 101n], to: OrderStatus.PROCESSED });
-    await toastSays("2 orders moved to Packing");
+    await toastSays("2 orders moved to Picking");
 
     // Again — nothing is waiting to be confirmed any more: no question, the labels print at once. The first question has
     // left by then (zag's presence, in a frame after the answer — its frame first while it is up, then the clock): read
@@ -154,7 +154,7 @@ export const PrintOnlyNothingMoves: Story = {
     await toastSays("3 labels sent to the printer");
     await waitFor(() => expect(screen.queryByTestId("print-receipts-confirm-dialog")).toBeNull());
     await expect(statusChangeScenario.calls).toHaveLength(0);
-    await expect(screen.queryByText(/moved to Packing/)).toBeNull();
+    await expect(screen.queryByText(/moved to Picking/)).toBeNull();
   },
 };
 
@@ -182,7 +182,7 @@ export const ConfirmAfterPrintingOff: Story = {
   },
 };
 
-/** A REPRINT (acceptance order.md:141–142) — one Packing order: its label prints, no dialog, its step does not move. */
+/** A REPRINT (acceptance order.md:141–142) — one Picking order: its label prints, no dialog, its step does not move. */
 export const AReprintKeepsItsStep: Story = {
   name: "A reprint keeps its step",
   render: () => <AtReprint />,
