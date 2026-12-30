@@ -93,14 +93,16 @@ export function teamsByIdsQuery(ids: bigint[]) {
 // ONE READ PER TEAM TYPE, A–Z by name (the-workspace-is-a-window-in-the-middle): the window draws a group per type with
 // its count in the heading and on its chip, so each type needs the server's own total — one page of every type at once
 // counts nothing per type. The admin team asks only the warehouse and selling types, so the server narrows its list
-// (it was narrowed in the browser, a page of 20 showing fewer). `pages` grows one type a page at a time
-// (*Tampilkan Lebih Banyak*), each page its own cache entry. While a new search loads, each type keeps the rows it
-// showed (the cache's previous answer is per page, and a new term is a new key — so it is held here).
-export const TEAM_SEARCH_PAGE = 15;
-
+// (it was narrowed in the browser, a page of 20 showing fewer). EACH TYPE IS READ ON ITS OWN PAGE (follow-up 2 — each
+// type group pages on its own, ‹ [n] › on its heading): `pages` holds the page per type, `pageSize` the switcher's 12,
+// and ONE page of a type is read at a time — a step of its pager is one read of that type, each page its own cache
+// entry. While a new page or a new search loads, each type keeps the rows it showed (the cache's previous answer is per
+// key, and a new page or term is a new key — so it is held here).
 export interface TeamTypeRead {
   type: TeamType;
-  /** The pages read so far, A–Z. */
+  /** The page these rows are. */
+  page: number;
+  /** That page's teams, A–Z. */
   teams: Team[];
   /** Every team of the type the search matches — the server's count. */
   total: number;
@@ -114,21 +116,21 @@ export function useTeamSearch({
   q,
   types,
   pages = {},
+  pageSize,
   enabled = true,
 }: {
   q: string;
   types: TeamType[];
-  /** How many pages of each type to read — 1 when absent. */
+  /** The page each type is on — 1 when absent. */
   pages?: Partial<Record<TeamType, number>>;
+  pageSize: number;
   enabled?: boolean;
 }): TeamTypeRead[] {
-  const reads = types.flatMap((type) =>
-    Array.from({ length: Math.max(1, pages[type] ?? 1) }, (_, i) => ({ type, page: i + 1 })),
-  );
+  const reads = types.map((type) => ({ type, page: Math.max(1, pages[type] ?? 1) }));
 
   const found = useQueries({
     queries: reads.map(({ type, page }) => ({
-      queryKey: key.teams(undefined, { search: q, teamType: type, sort: "name", page, pageSize: TEAM_SEARCH_PAGE }),
+      queryKey: key.teams(undefined, { search: q, teamType: type, sort: "name", page, pageSize }),
       ...referenceQuery,
       enabled,
       queryFn: async () => {
@@ -136,32 +138,23 @@ export function useTeamSearch({
           filter: { q, teamType: type },
           sort: { sortType: CommonSortType.ASC, s: { case: "team", value: TeamRowSort.NAME } },
           dataRequest: teamListRowData(),
-          page: { page, limit: TEAM_SEARCH_PAGE },
+          page: { page, limit: pageSize },
         });
 
         return { teams: teamsFromList(res.items, res.ids), total: Number(res.pageInfo?.totalItems ?? 0n) };
       },
     })),
     combine: (results) =>
-      types.map((type): TeamTypeRead => {
-        const own = results.filter((_, i) => reads[i]!.type === type);
-        const seen = new Set<string>();
-        const teams = own
-          .flatMap((r) => r.data?.teams ?? [])
-          .filter((team) => {
-            const id = team.id.toString();
-            const fresh = !seen.has(id);
-            seen.add(id);
-
-            return fresh;
-          });
+      reads.map(({ type, page }, i): TeamTypeRead => {
+        const r = results[i]!;
 
         return {
           type,
-          teams,
-          total: own[0]?.data?.total ?? 0,
-          pending: own[0]?.data === undefined,
-          fetching: own.some((r) => r.isFetching),
+          page,
+          teams: r.data?.teams ?? [],
+          total: r.data?.total ?? 0,
+          pending: r.data === undefined,
+          fetching: r.isFetching,
         };
       }),
   });

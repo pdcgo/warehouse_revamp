@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
   Avatar,
   Box,
-  Button,
   CloseButton,
   Dialog,
   Drawer,
@@ -24,6 +23,7 @@ import {
 import { Check, ChevronsUpDown, Search, SearchX, Users, X } from "lucide-react";
 import { teamTypeAvatar, teamTypeKey, teamTypeLabel } from "../components/badges/TeamTypeBadge";
 import { FilterChips } from "../components/chrome/FilterChips";
+import { GrowingPager } from "../components/chrome/GrowingPager";
 import { TeamItem } from "../components/entity/TeamItem";
 import { EmptyHint } from "../components/feedback/EmptyHint";
 import { useAuth } from "../features/auth/AuthContext";
@@ -41,8 +41,11 @@ import {
   recentKey,
   recentToShow,
   serializeRecent,
+  TEAMS_PER_PAGE,
   withPick,
   type Chip,
+  type Group,
+  type Pages,
   type Reach,
   type SwitchTeam,
 } from "./teamSwitcherModel";
@@ -67,14 +70,15 @@ import {
 //   │ (Semua 24) (Warehouse 5) (Selling 19)                    │   a chip per type the tab holds
 //   │ Terakhir dipakai                                         │   the last 4 picks — not while searching or a chip is on
 //   │  TM Toko Melati ✓   GP Gudang Pusat    TK Toko Kamboja    │
-//   │ Warehouse · 5                                            │   a group per type, A–Z, three to a row
-//   │  GB Gudang Blitar   GC Gudang Cabang   GM Gudang Malang   │
+//   │ Warehouse · 5                                    ‹ [1] › │   a group per type, A–Z, three to a row, 12 a page,
+//   │  GB Gudang Blitar   GC Gudang Cabang   GM Gudang Malang   │   its own pager on its heading
 //   └──────────────────────────────────────────────────────────┘
 //
 // Root and the Administrator reach every team, and the admin team READS every warehouse and selling team
 // (the-switcher-offers-every-team, the-admin-team-monitors-read-only): they get two tabs, *Tim saya* and *Semua tim* —
-// every team they are not in, searched on the SERVER, one read per type, grown by *Tampilkan Lebih Banyak*. The search,
-// the chips and the groups work on the open tab. Picking a team from *Semua tim* acts there under a strip
+// every team they are not in, searched on the SERVER, one read per type. The search, the chips and the groups work on
+// the open tab, and EACH TYPE GROUP PAGES ON ITS OWN, 12 teams a page, ‹ [n] › at its heading's end (follow-up 2):
+// *Tim saya* in the browser, *Semua tim* a server page per step. Picking a team from *Semua tim* acts there under a strip
 // (a-non-member-root-acts-under-a-strip) — or reads it, for the admin team. No "not a member" badge: the tab says it
 // (the-workspace-searches-one-section's badge row). Everyone else sees their own teams, searched in the browser.
 //
@@ -101,8 +105,9 @@ export function TeamSwitcher({
   const [tab, setTab] = useState<Tab>("mine");
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<Chip>("all");
-  // How many pages of each type *Semua tim* has read — *Tampilkan Lebih Banyak* adds one to each type still short.
-  const [pages, setPages] = useState<Partial<Record<TeamType, number>>>({});
+  // The page each type group is on (follow-up 2: each type group pages on its own) — on either tab; a search, a chip or a
+  // tab change takes every group back to page 1 (⚠ my spec).
+  const [pages, setPages] = useState<Pages>({});
   // The row ↑ ↓ light, in reading order; -1 is none.
   const [active, setActive] = useState(-1);
   const [recent, setRecent] = useState<SwitchTeam[]>([]);
@@ -124,11 +129,17 @@ export function TeamSwitcher({
   }));
 
   // *Semua tim* — `whole` unsearched, for its tab's count and its chips (read on opening, so the tab says its count
-  // before it is opened); `found` what the box narrows it to, only while its tab is open. Unsearched, the two are the
-  // same reads, shared in the cache.
+  // before it is opened); `found` what the box narrows it to, each type on its own page, only while its tab is open.
+  // Unsearched on page 1, the two are the same reads, shared in the cache.
   const term = useDebounced(tab === "all" ? query.trim() : "");
-  const whole = useTeamSearch({ q: "", types: everyType, enabled: open && reach !== "none" });
-  const found = useTeamSearch({ q: term, types: everyType, pages, enabled: open && reach !== "none" && tab === "all" });
+  const whole = useTeamSearch({ q: "", types: everyType, pageSize: TEAMS_PER_PAGE, enabled: open && reach !== "none" });
+  const found = useTeamSearch({
+    q: term,
+    types: everyType,
+    pages,
+    pageSize: TEAMS_PER_PAGE,
+    enabled: open && reach !== "none" && tab === "all",
+  });
 
   const recentKeyName = recentKey(identity?.identityId);
 
@@ -193,8 +204,8 @@ export function TeamSwitcher({
   const hasTabs = reach !== "none";
   const onAll = hasTabs && tab === "all";
 
-  const mine = mineView(members, query, chip);
-  const every = allView(found, whole, members, term, chip);
+  const mine = mineView(members, query, chip, pages);
+  const every = allView(found, whole, members, term, chip, pages);
   const view = onAll ? every : mine;
   const everyCount = hasTabs ? allCount(whole, members) : undefined;
 
@@ -236,6 +247,12 @@ export function TeamSwitcher({
     if (asWindow) {
       inputRef.current?.focus();
     }
+  };
+
+  // A step of one group's pager moves that group alone; ↑ ↓ walk the rows on screen, so the light starts over.
+  const onPage = (type: TeamType, next: number) => {
+    setPages((p) => ({ ...p, [type]: next }));
+    relit(query);
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -463,6 +480,25 @@ export function TeamSwitcher({
     </Text>
   );
 
+  // A TYPE GROUP'S HEADING CARRIES ITS PAGER at the line's right end — ‹ [n] ›, 12 teams a page, on screen on one page
+  // too, ‹ [1] › with both arrows off (follow-up 2; a-dialog-pager-is-one-number). A step of it moves that group alone.
+  const groupHeading = (group: Group) => (
+    <Flex align="center" justify="space-between" gap="3" pe="1">
+      {heading(`${teamTypeLabel(group.type)} · ${group.count}`)}
+      <Box flexShrink={0}>
+        <GrowingPager
+          compact
+          page={group.page}
+          onPageChange={(next) => onPage(group.type, next)}
+          hasNext={group.hasNext}
+          resetKey={`${tab}:${query}:${chip}`}
+          pageSize={TEAMS_PER_PAGE}
+          testId={`team-pager-${teamTypeKey(group.type)}`}
+        />
+      </Box>
+    </Flex>
+  );
+
   const loading = onAll && every.pending && every.groups.length === 0;
 
   // THE LIST — the only scroller, its bar on the panel's edge (`scrollList`, pulled out through the body's padding).
@@ -477,7 +513,7 @@ export function TeamSwitcher({
 
       {view.groups.map((group) => (
         <Box key={group.type} data-testid={`team-group-${teamTypeKey(group.type)}`}>
-          {heading(`${teamTypeLabel(group.type)} · ${group.count}`)}
+          {groupHeading(group)}
           {rows(group.teams)}
         </Box>
       ))}
@@ -488,29 +524,6 @@ export function TeamSwitcher({
         <Box pt="2">
           <EmptyHint size="sm" icon={query.trim() !== "" ? SearchX : Users} title={t("shell.noTeams")} />
         </Box>
-      )}
-
-      {onAll && every.more.length > 0 && (
-        <Flex justify="center" pt="3" pb="1">
-          <Button
-            variant="outline"
-            size="sm"
-            data-testid="team-more"
-            loading={found.some((r) => every.more.includes(r.type) && r.fetching)}
-            onClick={() =>
-              setPages((p) => {
-                const next = { ...p };
-                for (const type of every.more) {
-                  next[type] = (p[type] ?? 1) + 1;
-                }
-
-                return next;
-              })
-            }
-          >
-            {t("shell.moreTeams")}
-          </Button>
-        </Flex>
       )}
     </Box>
   );

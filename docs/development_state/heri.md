@@ -12,6 +12,7 @@ Users & Role System, Documents, region, shipping, expense.
 | What shipped | What it means for a person |
 | --- | --- |
 | **The team switcher becomes a *Ganti Tim* window in the middle — a search on top, type chips, the teams used last, every team by type A–Z; Root's *Semua tim* a second tab (Tested) (#567)** | Somebody in many teams opens *Ganti Tim* from the team card — or with Ctrl K anywhere: the cursor is already in the search, a chip narrows to Warehouse or Selling, the four teams picked last sit on top, and every team is grouped by type, A–Z, three to a row, instead of one long list in the order they were joined. Root, the Administrator and the admin team get two tabs, *Tim saya* and *Semua tim*; *Semua tim* is searched on the server and grows by *Tampilkan Lebih Banyak*. On a phone the same content opens in the bottom drawer, one team per row. Picking a team works as before. |
+| **The Ganti Tim window pages each type group on its own — ‹ [n] › on its heading, 12 teams a page; Tampilkan Lebih Banyak goes (built, Tested) (#572)** | Someone in many teams, or Root looking through every team, steps through one type at a time: the Selling group shows its first 12 with a small ‹ 1 › on its heading line, and › shows the next 12 while the Warehouse group stays where it was. A short group keeps the same small pager, both arrows off. Typing, a type chip or switching tab starts every group again at page 1. |
 
 ## 2026-12-29 · a selling Owner creates a batch — the server
 

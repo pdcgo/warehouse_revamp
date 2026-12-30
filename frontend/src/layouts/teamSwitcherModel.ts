@@ -41,12 +41,37 @@ export function matches(team: SwitchTeam, q: string): boolean {
   return term === "" || team.name.toLowerCase().includes(term);
 }
 
+/**
+ * EACH TYPE GROUP PAGES ON ITS OWN, 12 teams a page — four rows of three (owner, follow-up 2 of
+ * the-workspace-is-a-window-in-the-middle: *"it should paginated"*, then *"B"*). The group's heading carries its
+ * pager, ‹ [n] › (a-dialog-pager-is-one-number).
+ */
+export const TEAMS_PER_PAGE = 12;
+
+/** The page a group is on, per type — 1 when absent. A search, a chip or a tab change empties it (⚠ my spec). */
+export type Pages = Partial<Record<TeamType, number>>;
+
 export interface Group {
   type: TeamType;
-  /** The heading's count — every team of the type the search leaves, read or not yet read. */
+  /** The heading's count — every team of the type the search leaves, on this page or another. */
   count: number;
-  /** The rows, A–Z. */
+  /** The rows of the page the group is on, A–Z. */
   teams: SwitchTeam[];
+  /** The page the group is on, 1-based. */
+  page: number;
+  /** Whether a page after it exists — undefined while that page's read is on its way (the pager waits). */
+  hasNext: boolean | undefined;
+}
+
+/** One page of a list held whole in the browser — a page past the end is the last one. */
+export function pageOf(
+  teams: SwitchTeam[],
+  page: number | undefined,
+): { page: number; teams: SwitchTeam[]; hasNext: boolean } {
+  const last = Math.max(1, Math.ceil(teams.length / TEAMS_PER_PAGE));
+  const at = Math.min(Math.max(1, page ?? 1), last);
+
+  return { page: at, teams: teams.slice((at - 1) * TEAMS_PER_PAGE, at * TEAMS_PER_PAGE), hasNext: at < last };
 }
 
 /** One tab of the window, searched and narrowed. */
@@ -66,8 +91,8 @@ function typesOf(teams: SwitchTeam[]): TeamType[] {
   return Array.from(new Set(teams.map((t) => t.type))).sort((a, b) => rank(a) - rank(b));
 }
 
-/** *Tim saya* — the person's own teams, searched and grouped in the browser (the whole set is in hand). */
-export function mineView(teams: SwitchTeam[], q: string, chip: Chip): TabView {
+/** *Tim saya* — the person's own teams, searched, grouped and paged in the browser (the whole set is in hand). */
+export function mineView(teams: SwitchTeam[], q: string, chip: Chip, pages: Pages = {}): TabView {
   const present = typesOf(teams);
   const found = teams.filter((t) => matches(t, q));
   const countOf = new Map(present.map((type) => [type, found.filter((t) => t.type === type).length] as const));
@@ -78,45 +103,60 @@ export function mineView(teams: SwitchTeam[], q: string, chip: Chip): TabView {
     total: found.length,
     groups: present
       .filter((type) => chip === "all" || chip === type)
-      .map((type) => ({ type, count: countOf.get(type) ?? 0, teams: found.filter((t) => t.type === type).sort(byName) }))
-      .filter((g) => g.teams.length > 0),
+      .map((type) => ({
+        type,
+        count: countOf.get(type) ?? 0,
+        ...pageOf(found.filter((t) => t.type === type).sort(byName), pages[type]),
+      }))
+      .filter((g) => g.count > 0),
   };
 }
 
-/** What the server answered for one team type: the pages read so far (A–Z) and its count — the person's own teams
- *  INCLUDED in both, since TeamList knows nothing of who asks. */
+/** What the server answered for one team type: ONE page of it (A–Z) and its count — the person's own teams INCLUDED in
+ *  both, since TeamList knows nothing of who asks. */
 export interface TypeRead {
   type: TeamType;
+  /** The page these rows are — 1 when absent. */
+  page?: number;
   teams: SwitchTeam[];
   total: number;
   pending: boolean;
+  /** A page is on its way — the rows are the last ones shown until it lands. */
+  fetching?: boolean;
 }
 
 /**
  * How many of a type are NOT the person's own — *Semua tim* is every team they are not in
- * (the-switcher-offers-every-team), and the server's count holds both. Exact once every team of the type is read; before
- * that, the person's own teams the search matches by NAME are taken off the server's count (the server also matches a
- * team code, so a membership matched only by its code is counted once too many — never fewer than the rows in hand).
+ * (the-switcher-offers-every-team), and the server's count holds both. Exact when the first page holds every team of the
+ * type; otherwise the person's own teams the search matches by NAME are taken off the server's count (the server also
+ * matches a team code, so a membership matched only by its code is counted once too many — never fewer than the rows in
+ * hand).
  */
 export function othersCount(read: TypeRead, members: SwitchTeam[], q: string): number {
   const own = new Set(members.map((m) => m.id.toString()));
   const others = read.teams.filter((t) => !own.has(t.id.toString())).length;
 
-  if (read.teams.length >= read.total) {
+  if ((read.page ?? 1) === 1 && read.teams.length >= read.total) {
     return others;
   }
 
   return Math.max(others, read.total - members.filter((m) => m.type === read.type && matches(m, q)).length);
 }
 
-/** *Semua tim* — searched on the server, one read per type; `whole` is the same reads unsearched (the chips' set). */
+/**
+ * *Semua tim* — searched and paged on the SERVER, one read per type, each type on its own page (`pages`); `whole` is the
+ * same reads unsearched, on their first page (the chips' set). A page is the server's page of TEAMS_PER_PAGE less the
+ * person's own teams on it (⚠ my spec: TeamList cannot leave them out), so it may hold fewer — the pages stay the
+ * server's, and the pager follows the server's count.
+ */
 export function allView(
   found: TypeRead[],
   whole: TypeRead[],
   members: SwitchTeam[],
   q: string,
   chip: Chip,
-): TabView & { more: TeamType[]; pending: boolean } {
+  pages: Pages = {},
+): TabView & { pending: boolean } {
   const own = new Set(members.map((m) => m.id.toString()));
   const present = whole.filter((r) => othersCount(r, members, "") > 0).map((r) => r.type);
   const countOf = new Map(found.map((r) => [r.type, othersCount(r, members, q)] as const));
@@ -127,10 +167,19 @@ export function allView(
     countOf,
     total: Array.from(countOf.values()).reduce((a, b) => a + b, 0),
     groups: shown
-      .map((r) => ({ type: r.type, count: countOf.get(r.type) ?? 0, teams: r.teams.filter((t) => !own.has(t.id.toString())) }))
-      .filter((g) => g.teams.length > 0),
-    // The types a *Tampilkan Lebih Banyak* grows — those in sight with teams not read yet.
-    more: shown.filter((r) => !r.pending && r.teams.length < r.total).map((r) => r.type),
+      .map((r): Group => {
+        const page = Math.max(1, pages[r.type] ?? 1);
+
+        return {
+          type: r.type,
+          count: countOf.get(r.type) ?? 0,
+          teams: r.teams.filter((t) => !own.has(t.id.toString())),
+          page,
+          hasNext: r.fetching ? undefined : page * TEAMS_PER_PAGE < r.total,
+        };
+      })
+      // A page past the first stays drawn even when it holds only the person's own teams — its pager is the way back.
+      .filter((g) => g.teams.length > 0 || g.page > 1),
     pending: shown.some((r) => r.pending),
   };
 }

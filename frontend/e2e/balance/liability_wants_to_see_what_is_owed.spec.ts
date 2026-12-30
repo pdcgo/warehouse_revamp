@@ -259,8 +259,10 @@ test("Liability: the warehouse sees the same debt as money owed TO it (#185)", a
 
   // Root holds a role in every team, so the switcher is how the other side is reached. Selected by
   // TESTID, not by text: the switcher shows the current team AND the option list, so the name is on
-  // screen twice.
+  // screen twice. The name is typed first: each type group pages on its own, 12 a page (#572), and in a
+  // full run root owns far more than 12 warehouses — unsearched, this one can sit on a later page.
   await page.getByTestId("team-switcher").click();
+  await page.getByTestId("team-search").fill(`E2E Settle WH ${SUFFIX}`);
   await page.getByTestId(`team-option-${warehouseId}`).click();
 
   await page.goto("/liability");

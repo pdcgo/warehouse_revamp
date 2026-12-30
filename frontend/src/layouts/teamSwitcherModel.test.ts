@@ -7,11 +7,13 @@ import {
   byName,
   mineView,
   othersCount,
+  pageOf,
   parseRecent,
   RECENT_MAX,
   recentKey,
   recentToShow,
   serializeRecent,
+  TEAMS_PER_PAGE,
   withPick,
   type SwitchTeam,
   type TypeRead,
@@ -66,6 +68,32 @@ describe("Tim saya — the person's own teams", () => {
   it("searches any part of the name, case aside", () => {
     expect(mineView(mine, "LAT", "all").groups.flatMap((g) => g.teams)).toEqual([MELATI]);
   });
+
+  // Follow-up 2 — each type group pages on its own, 12 a page, in the browser.
+  const nineteen = Array.from({ length: 19 }, (_, i) =>
+    team(100 + i, `Toko ${String(i).padStart(2, "0")}`, TeamType.SELLING),
+  );
+
+  it("pages each group on its own, 12 a page — the count is the group's whole", () => {
+    const first = mineView([PUSAT, BLITAR, ...nineteen], "", "all");
+    const selling = first.groups[1]!;
+
+    expect(TEAMS_PER_PAGE).toBe(12);
+    expect([selling.count, selling.page, selling.hasNext, selling.teams.length]).toEqual([19, 1, true, 12]);
+    expect(selling.teams.map((t) => t.name)).toEqual(nineteen.slice(0, 12).map((t) => t.name));
+    // The warehouse group fits one page — ‹ [1] ›, nothing after it.
+    expect([first.groups[0]!.page, first.groups[0]!.hasNext]).toEqual([1, false]);
+
+    const second = mineView([PUSAT, BLITAR, ...nineteen], "", "all", { [TeamType.SELLING]: 2 }).groups[1]!;
+    expect([second.count, second.page, second.hasNext]).toEqual([19, 2, false]);
+    expect(second.teams.map((t) => t.name)).toEqual(nineteen.slice(12).map((t) => t.name));
+  });
+
+  it("reads a page past the end as the last one", () => {
+    expect(pageOf(nineteen, 9)).toMatchObject({ page: 2, hasNext: false });
+    expect(pageOf(nineteen, 0)).toMatchObject({ page: 1, hasNext: true });
+    expect(pageOf([], undefined)).toEqual({ page: 1, teams: [], hasNext: false });
+  });
 });
 
 describe("Semua tim — every team the person is not in", () => {
@@ -83,16 +111,21 @@ describe("Semua tim — every team the person is not in", () => {
     expect(v.chipTypes).toEqual([TeamType.WAREHOUSE, TeamType.SELLING]);
     expect(v.total).toBe(4);
     expect(allCount(whole, [ROOT, PUSAT])).toBe(4);
-    expect(v.more).toEqual([]);
+    // One page each — ‹ [1] ›, nothing after it.
+    expect(v.groups.map((g) => [g.page, g.hasNext])).toEqual([
+      [1, false],
+      [1, false],
+    ]);
   });
 
-  it("counts a type from the server's total while not every team of it is read, and offers more", () => {
-    // 119 selling teams, 2 read; the person is in Toko Melati, which the server counts too.
+  it("counts a type from the server's total while not every team of it is on the page, and pages on", () => {
+    // 119 selling teams, a page of them read; the person is in Toko Melati, which the server counts too.
     const selling = read(TeamType.SELLING, [ANGGREK, ASOKA], 119);
     const v = allView([selling], [selling], [MELATI], "", "all");
 
     expect(v.countOf.get(TeamType.SELLING)).toBe(118);
-    expect(v.more).toEqual([TeamType.SELLING]);
+    expect(v.groups[0]!.page).toBe(1);
+    expect(v.groups[0]!.hasNext).toBe(true);
   });
 
   it("takes off only the own teams the search matches", () => {
@@ -110,11 +143,50 @@ describe("Semua tim — every team the person is not in", () => {
     expect(allCount([{ type: TeamType.SELLING, teams: [], total: 0, pending: true }], [])).toBeUndefined();
   });
 
-  it("offers more only for the chip's type", () => {
-    const reads = [read(TeamType.WAREHOUSE, [BLITAR], 9), read(TeamType.SELLING, [ANGGREK], 9)];
+  it("pages each type on its own: the page asked of it, a next page while the server's count runs past it", () => {
+    const reads = [
+      read(TeamType.WAREHOUSE, [BLITAR], 9),
+      { ...read(TeamType.SELLING, [ANGGREK], 30), page: 3 },
+    ];
+    const v = allView(reads, reads, [], "", "all", { [TeamType.SELLING]: 3 });
 
-    expect(allView(reads, reads, [], "", TeamType.SELLING).more).toEqual([TeamType.SELLING]);
-    expect(allView(reads, reads, [], "", TeamType.SELLING).groups.map((g) => g.type)).toEqual([TeamType.SELLING]);
+    // Warehouse alone on its first page; selling on its third, the last of 30 at 12 a page.
+    expect(v.groups.map((g) => [g.type, g.page, g.hasNext])).toEqual([
+      [TeamType.WAREHOUSE, 1, false],
+      [TeamType.SELLING, 3, false],
+    ]);
+    expect(allView(reads, reads, [], "", "all", { [TeamType.SELLING]: 2 }).groups[1]!.hasNext).toBe(true);
+  });
+
+  it("holds the pager's next while the page asked is on its way", () => {
+    const selling = { ...read(TeamType.SELLING, [ANGGREK, ASOKA], 119), fetching: true };
+
+    expect(allView([selling], [selling], [], "", "all", { [TeamType.SELLING]: 2 }).groups[0]!.hasNext).toBeUndefined();
+  });
+
+  it("keeps a page past the first drawn when it holds only the person's own teams — its pager is the way back", () => {
+    const selling = { ...read(TeamType.SELLING, [MELATI], 13), page: 2 };
+    const v = allView([selling], [selling], [MELATI], "", "all", { [TeamType.SELLING]: 2 });
+
+    expect(v.groups.map((g) => [g.type, g.page, g.teams.length])).toEqual([[TeamType.SELLING, 2, 0]]);
+    // …while a FIRST page holding only their own teams draws no group, as before.
+    const first = read(TeamType.SELLING, [MELATI], 1);
+    expect(allView([first], [first], [MELATI], "", "all").groups).toEqual([]);
+  });
+
+  it("counts from the server on a page past the first, even when that page holds the whole remainder", () => {
+    // Page 2 of 13: one team on it — the count is still the server's, less the person's own teams.
+    const selling = { ...read(TeamType.SELLING, [ASOKA], 13), page: 2 };
+
+    expect(othersCount(selling, [MELATI], "")).toBe(12);
+  });
+
+  it("draws only the chip's type, paged", () => {
+    const reads = [read(TeamType.WAREHOUSE, [BLITAR], 19), read(TeamType.SELLING, [ANGGREK], 19)];
+
+    expect(allView(reads, reads, [], "", TeamType.SELLING).groups.map((g) => [g.type, g.hasNext])).toEqual([
+      [TeamType.SELLING, true],
+    ]);
   });
 });
 

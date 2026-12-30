@@ -178,6 +178,21 @@ export const TheWorkspaceWindowWithManyTeams: Story = {
 
     await expect(within(window).getByTestId("team-recent")).toBeVisible();
     await expect(within(window).getByTestId("team-group-selling")).toHaveTextContent("Selling · 19");
+    await expect(within(window).getByTestId("team-pager-selling-page-1")).toBeVisible();
+  },
+};
+
+// …each type group paging on its own (follow-up 2): Selling on its second page, the 7 left of its 19, ‹ [2] › on its
+// heading; the warehouse group on its one page, ‹ [1] ›.
+export const TheWorkspaceWindowOnAGroupsSecondPage: Story = {
+  beforeEach: inManyTeams,
+  render: () => <AtTheSupplierList />,
+  play: async ({ canvasElement }) => {
+    const window = await openTheWorkspace(canvasElement);
+
+    await userEvent.click(within(window).getByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(within(window).getByTestId("team-pager-selling-page-2")).toBeVisible());
+    await expect(within(window).getByTestId("team-pager-warehouse-page-1")).toBeVisible();
   },
 };
 
@@ -194,7 +209,8 @@ export const TheWorkspaceWindowSearched: Story = {
   },
 };
 
-// …and Root, over a hundred and more teams, on its *All teams* tab: a group per type, a page of each, *Show More*.
+// …and Root, over a hundred and more teams, on its *All teams* tab: a group per type, each on its own server page of
+// 12 with its pager — Warehouse ‹ [1] › with both arrows off, Selling ‹ [1] › of 119.
 export const RootsWorkspaceWindowOnAllTeams: Story = {
   beforeEach: () => {
     asTeam(WAREHOUSE.id)();
@@ -205,7 +221,8 @@ export const RootsWorkspaceWindowOnAllTeams: Story = {
     const window = await openTheWorkspace(canvasElement, "at-home");
 
     await userEvent.click(within(window).getByTestId("team-tab-all"));
-    await waitFor(() => expect(within(window).getByTestId("team-more")).toBeVisible(), { timeout: 4000 });
+    await waitFor(() => expect(within(window).getByTestId("team-pager-selling")).toBeVisible(), { timeout: 4000 });
+    await expect(within(window).queryByTestId("team-more")).toBeNull();
   },
 };
 

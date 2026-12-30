@@ -383,6 +383,9 @@ export const TheWorkspaceDrawerWithManyTeams: Story = {
     await expect(within(drawer).getByTestId("team-recent")).toBeVisible();
     await expect(within(drawer).getByTestId("team-chip-selling")).toBeVisible();
     await expect(within(drawer).getByTestId("team-group-warehouse")).toHaveTextContent("Warehouse · 5");
+    // Each type group pages on its own on the phone too, ‹ [n] › on its heading (follow-up 2).
+    await expect(within(drawer).getByTestId("team-pager-warehouse-page-1")).toBeVisible();
+    await expect(within(drawer).getAllByTestId(/^team-option-\d+$/)).toHaveLength(5 + 12);
   },
 };
 

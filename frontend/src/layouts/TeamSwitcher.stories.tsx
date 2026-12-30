@@ -12,18 +12,19 @@ import {
   withTeamName,
 } from "../../.storybook/sessionScenario";
 import { layerHears } from "../components/chrome/layerStory";
-import { TEAM_SEARCH_PAGE } from "../features/teams/queries";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../lib/userEventStory";
 import { TeamSwitcher } from "./TeamSwitcher";
+import { TEAMS_PER_PAGE } from "./teamSwitcherModel";
 import { A_HUNDRED_MORE_TEAMS, more, NINETEEN_MORE_TEAMS, pickedLast } from "./teamSwitcherStory";
 
 // THE TEAM SWITCHER — the current team is the scope of the whole app, and this is where it is chosen.
 //
 // On the desktop the card opens *Ganti Tim*, a window in the middle (owner, the-workspace-is-a-window-in-the-middle):
 // a search box on top with the cursor in it, a chip per team type with its count, the teams used last, then every team
-// by type, A–Z, three to a row. Ctrl K opens it from anywhere. The phone opens the same content in its bottom drawer,
-// one team to a row (Layouts/Mobile/AppShell pins its size).
+// by type, A–Z, three to a row — each type group paging on its own, 12 a page, ‹ [n] › at its heading's end (follow-up
+// 2). Ctrl K opens it from anywhere. The phone opens the same content in its bottom drawer, one team to a row
+// (Layouts/Mobile/AppShell pins its size).
 //
 // Root and the System Administrator also get a second tab, *All teams* — every team they are not in, searched on the
 // server (the-switcher-offers-every-team); picking one acts there under a strip (a-non-member-root-acts-under-a-strip —
@@ -94,14 +95,34 @@ const manyTeams = () => {
 export const AMember: Story = {};
 
 // A MEMBER OF 24 TEAMS — 5 warehouse, 19 selling, the four picked last first — the case the window is for (owner:
-// *"when there many team, its chaos, hard to find team"*).
+// *"when there many team, its chaos, hard to find team"*). Selling's first page of 12 is drawn, ‹ [1] › on its heading.
 export const AMemberIn24Teams: Story = {
   beforeEach: manyTeams,
   play: async ({ canvasElement }) => {
     const window = await openWindow(canvasElement);
 
-    await waitFor(() => expect(idsIn(window)).toHaveLength(24));
+    await waitFor(() => expect(idsIn(window)).toHaveLength(5 + TEAMS_PER_PAGE));
     await expect(recentIdsIn(window)).toHaveLength(4);
+  },
+};
+
+// …on Selling's second page — the 7 left of its 19, ‹ [2] ›; the warehouse group stays on its one page.
+export const AMemberOnSellingsSecondPage: Story = {
+  beforeEach: manyTeams,
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+  },
+};
+
+// …a group of ONE page keeps its pager — ‹ [1] ›, both arrows off (the-pager-is-always-on-screen): every fixture team.
+export const AOnePageGroup: Story = {
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    await waitFor(() => expect(screen.getByTestId("team-pager-warehouse-page-1")).toBeVisible());
   },
 };
 
@@ -120,7 +141,7 @@ export const Root: Story = {
   beforeEach: asPlatformOnly(Role.ROOT, [WAREHOUSE.id]),
 };
 
-// ROOT OVER A HUNDRED AND MORE TEAMS, on *All teams*: every type a group, a page of each, *Show More* under them.
+// ROOT OVER A HUNDRED AND MORE TEAMS, on *All teams*: every type a group, each on its own page of 12, a pager on each.
 export const RootOnAllTeams: Story = {
   beforeEach: () => {
     asPlatformOnly(Role.ROOT, [WAREHOUSE.id])();
@@ -130,7 +151,23 @@ export const RootOnAllTeams: Story = {
     await openWindow(canvasElement);
 
     await userEvent.click(screen.getByTestId("team-tab-all"));
-    await waitFor(() => expect(screen.getByTestId("team-more")).toBeVisible(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling")).toBeVisible(), { timeout: 4000 });
+  },
+};
+
+// …on Selling's second page, read from the server — the next 12 of its 119, A–Z.
+export const RootOnAllTeamsSecondPage: Story = {
+  beforeEach: () => {
+    asPlatformOnly(Role.ROOT, [WAREHOUSE.id])();
+    withExtraTeams(A_HUNDRED_MORE_TEAMS)();
+  },
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    await userEvent.click(screen.getByTestId("team-tab-all"));
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next", {}, { timeout: 4000 }));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+    await waitFor(() => expect(idsIn(screen.getByTestId("team-group-selling"))).toHaveLength(TEAMS_PER_PAGE));
   },
 };
 
@@ -200,9 +237,11 @@ export const TheTeamsUsedLastComeFirst: Story = {
     const recent = await screen.findByTestId("team-recent");
     await expect(recent).toHaveTextContent("Recently used");
     await expect(recentIdsIn(recent)).toEqual([SELLING.id, WAREHOUSE.id, more("Toko Kamboja").id, more("Toko Sakura").id].map(String));
-    // The team's own row stays ONE `team-option-<id>` — its group's — so a test clicking it never finds two.
-    await expect(screen.getAllByTestId(`team-option-${SELLING.id}`)).toHaveLength(1);
-    await expect(within(recent).queryByTestId(`team-option-${SELLING.id}`)).toBeNull();
+    // The team's own row stays ONE `team-option-<id>` — its group's — so a test clicking it never finds two. Gudang
+    // Pusat: its group is one page; Toko Melati sits on Selling's second page of 12 (A–Z), not drawn on the first.
+    await expect(screen.getAllByTestId(`team-option-${WAREHOUSE.id}`)).toHaveLength(1);
+    await expect(within(recent).queryByTestId(`team-option-${WAREHOUSE.id}`)).toBeNull();
+    await expect(screen.queryByTestId(`team-option-${SELLING.id}`)).toBeNull();
     await expect(within(recent).getByTestId(`team-recent-option-${SELLING.id}`).querySelector(".lucide-check")).not.toBeNull();
     await expect(recent.compareDocumentPosition(screen.getByTestId("team-group-warehouse")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
@@ -349,7 +388,7 @@ export const TheWindowKeepsItsHeightWhileSearched: Story = {
   play: async ({ canvasElement }) => {
     const window = await openWindow(canvasElement);
 
-    await waitFor(() => expect(idsIn(window)).toHaveLength(24));
+    await waitFor(() => expect(idsIn(window)).toHaveLength(5 + TEAMS_PER_PAGE));
     const before = Math.round(window.getBoundingClientRect().height);
     await userEvent.type(screen.getByTestId("team-search"), "zzz", { delay: 30 });
     await waitFor(() => expect(screen.getByText("No teams found.")).toBeVisible());
@@ -404,8 +443,9 @@ export const RootSearchesAllTeams: Story = {
   },
 };
 
-// …AND GROWS BY *SHOW MORE* — a page of each type at a time, A–Z, its count the server's.
-export const AllTeamsGrowsByShowMore: Story = {
+// …AND EACH TYPE PAGES ON ITS OWN, a server page of 12 per step, A–Z, its count the server's (follow-up 2) — the
+// built *Show More* is gone.
+export const AllTeamsPagesEachTypeOnItsOwn: Story = {
   beforeEach: () => {
     asPlatformOnly(Role.ROOT, [WAREHOUSE.id])();
     withExtraTeams(A_HUNDRED_MORE_TEAMS)();
@@ -418,19 +458,169 @@ export const AllTeamsGrowsByShowMore: Story = {
     await userEvent.click(screen.getByTestId("team-tab-all"));
     const selling = await screen.findByTestId("team-group-selling", {}, { timeout: 4000 });
     await expect(selling).toHaveTextContent("Selling · 119");
-    await waitFor(() => expect(idsIn(selling)).toHaveLength(TEAM_SEARCH_PAGE));
+    await waitFor(() => expect(idsIn(selling)).toHaveLength(TEAMS_PER_PAGE));
     const first = namesIn(selling);
     await expect(first).toEqual([...first].sort((a, b) => a.localeCompare(b)));
-
-    await userEvent.click(screen.getByTestId("team-more"));
-    await waitFor(() => expect(idsIn(selling)).toHaveLength(2 * TEAM_SEARCH_PAGE), { timeout: 4000 });
-    // The warehouse group was read whole on its first page — nothing more of it.
-    await expect(idsIn(screen.getByTestId("team-group-warehouse"))).toHaveLength(4);
-
-    // A chip narrows the tab to one type, counted.
-    await userEvent.click(screen.getByTestId("team-chip-warehouse"));
-    await waitFor(() => expect(screen.queryByTestId("team-group-selling")).toBeNull());
     await expect(screen.queryByTestId("team-more")).toBeNull();
+    await expect(screen.queryByText("Show More")).toBeNull();
+
+    // The pager on the group's heading line, at its right end: ‹ [1] ›, › on.
+    const pager = screen.getByTestId("team-pager-selling");
+    await expect(selling.contains(pager)).toBe(true);
+    await expect(screen.getByTestId("team-pager-selling-page-1")).toHaveAttribute("aria-current", "page");
+    await expect(screen.getByTestId("team-pager-selling-prev")).toBeDisabled();
+    await expect(screen.getByTestId("team-pager-selling-next")).toBeEnabled();
+    const heading = within(selling).getByText("Selling · 119").getBoundingClientRect();
+    const next = screen.getByTestId("team-pager-selling-next").getBoundingClientRect();
+    await expect(next.top).toBeLessThan(heading.bottom);
+    await expect(next.bottom).toBeGreaterThan(heading.top);
+    await expect(next.right).toBeGreaterThan(selling.getBoundingClientRect().right - 64);
+
+    // › reads the type's next page of 12 — the next names A–Z, none of the first page's.
+    await userEvent.click(screen.getByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+    await waitFor(() => expect(namesIn(selling)).not.toEqual(first), { timeout: 4000 });
+    const second = namesIn(selling);
+    await expect(second).toHaveLength(TEAMS_PER_PAGE);
+    await expect(second.some((name) => first.includes(name))).toBe(false);
+    await expect(first.at(-1)!.localeCompare(second[0]!)).toBeLessThan(0);
+    await expect(screen.getByTestId("team-pager-selling-prev")).toBeEnabled();
+    // The warehouse group was read whole on its first page — ‹ [1] ›, both arrows off, untouched by selling's step.
+    const warehouses = screen.getByTestId("team-group-warehouse");
+    await expect(idsIn(warehouses)).toHaveLength(4);
+    await expect(screen.getByTestId("team-pager-warehouse-page-1")).toBeVisible();
+    await expect(screen.getByTestId("team-pager-warehouse-prev")).toBeDisabled();
+    await expect(screen.getByTestId("team-pager-warehouse-next")).toBeDisabled();
+
+    // ‹ goes back to the first page.
+    await userEvent.click(screen.getByTestId("team-pager-selling-prev"));
+    await waitFor(() => expect(namesIn(selling)).toEqual(first));
+
+    // A chip narrows the tab to one type, counted, back on its page 1.
+    await userEvent.click(screen.getByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+    await userEvent.click(screen.getByTestId("team-chip-selling"));
+    await waitFor(() => expect(screen.queryByTestId("team-group-warehouse")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-1")).toBeVisible());
+    await waitFor(() => expect(namesIn(screen.getByTestId("team-group-selling"))).toEqual(first));
+  },
+};
+
+// ── Each type group pages on its own (follow-up 2 of the-workspace-is-a-window-in-the-middle) ──────────────────────
+
+/** The names of a group's page, by its type key. */
+const pageNames = (type: string) => namesIn(screen.getByTestId(`team-group-${type}`));
+
+// *MY TEAMS* PAGES IN THE BROWSER, 12 a page — four rows of three; the heading's count is the group's whole, and the
+// last page holds what is left.
+export const MyTeamsPageEachGroupInTheBrowser: Story = {
+  beforeEach: manyTeams,
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    const selling = await screen.findByTestId("team-group-selling");
+    await expect(selling).toHaveTextContent("Selling · 19");
+    await waitFor(() => expect(idsIn(selling)).toHaveLength(TEAMS_PER_PAGE));
+    const first = pageNames("selling");
+    // Four rows of three: the 1st and 10th share a left edge, the 10th sits under the 7th.
+    const rows = within(selling).getAllByTestId(/^team-option-\d+$/).map((el) => el.getBoundingClientRect());
+    await expect(Math.round(rows[9]!.left)).toBe(Math.round(rows[0]!.left));
+    await expect(rows[9]!.top).toBeGreaterThan(rows[6]!.top);
+    await expect(Math.round(rows[11]!.top)).toBe(Math.round(rows[9]!.top));
+
+    await expect(screen.getByTestId("team-pager-selling-prev")).toBeDisabled();
+    await userEvent.click(screen.getByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(idsIn(selling)).toHaveLength(19 - TEAMS_PER_PAGE));
+    await expect(screen.getByTestId("team-pager-selling-page-2")).toHaveAttribute("aria-current", "page");
+    await expect(screen.getByTestId("team-pager-selling-next")).toBeDisabled();
+    await expect(selling).toHaveTextContent("Selling · 19");
+    const second = pageNames("selling");
+    // A–Z runs on from the first page into the second.
+    const all = [...first, ...second];
+    await expect(all).toEqual([...all].sort((a, b) => a.localeCompare(b, "id", { sensitivity: "base" })));
+    // The warehouse group did not move.
+    await expect(idsIn(screen.getByTestId("team-group-warehouse"))).toHaveLength(5);
+
+    await userEvent.click(screen.getByTestId("team-pager-selling-prev"));
+    await waitFor(() => expect(pageNames("selling")).toEqual(first));
+  },
+};
+
+// A GROUP OF ONE PAGE KEEPS ITS PAGER — ‹ [1] ›, both arrows off (a-dialog-pager-is-one-number,
+// the-pager-is-always-on-screen) — and *Recently used* is not paged.
+export const AOnePageGroupKeepsItsPager: Story = {
+  beforeEach: manyTeams,
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    await waitFor(() => expect(screen.getByTestId("team-pager-warehouse-page-1")).toBeVisible());
+    await expect(screen.getByTestId("team-pager-warehouse-prev")).toBeDisabled();
+    await expect(screen.getByTestId("team-pager-warehouse-next")).toBeDisabled();
+    // One number, never a trail.
+    await expect(within(screen.getByTestId("team-pager-warehouse")).queryAllByTestId(/-page-\d+$/)).toHaveLength(1);
+    await expect(within(screen.getByTestId("team-recent")).queryByTestId(/^team-pager-/)).toBeNull();
+  },
+};
+
+// A SEARCH, A CHIP OR A TAB CHANGE TAKES EVERY GROUP BACK TO PAGE 1 (⚠ my spec).
+export const ASearchOrAChipTakesEveryGroupBackToPage1: Story = {
+  beforeEach: manyTeams,
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    const toPage2 = async () => {
+      await userEvent.click(await screen.findByTestId("team-pager-selling-next"));
+      await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+    };
+
+    await toPage2();
+    await userEvent.type(screen.getByTestId("team-search"), "toko", { delay: 30 });
+    // "toko": the 19 selling teams — page 1 of them again.
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-1")).toBeVisible());
+    await expect(idsIn(screen.getByTestId("team-group-selling"))).toHaveLength(TEAMS_PER_PAGE);
+
+    await toPage2();
+    await userEvent.click(screen.getByTestId("team-chip-selling"));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-1")).toBeVisible());
+  },
+};
+
+// …and the tab change, for Root.
+export const ATabChangeTakesEveryGroupBackToPage1: Story = {
+  beforeEach: () => {
+    asPlatformOnly(Role.ROOT, [WAREHOUSE.id])();
+    withExtraTeams(A_HUNDRED_MORE_TEAMS)();
+  },
+  play: async ({ canvasElement }) => {
+    await openWindow(canvasElement);
+
+    await userEvent.click(screen.getByTestId("team-tab-all"));
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next", {}, { timeout: 4000 }));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-2")).toBeVisible());
+
+    await userEvent.click(screen.getByTestId("team-tab-mine"));
+    await userEvent.click(screen.getByTestId("team-tab-all"));
+    await waitFor(() => expect(screen.getByTestId("team-pager-selling-page-1")).toBeVisible(), { timeout: 4000 });
+  },
+};
+
+// ↑ ↓ WALK THE ROWS ON SCREEN — on Selling's second page, past the teams used last and the warehouse group, the light
+// lands on that page's first row.
+export const TheArrowsWalkTheRowsOnScreen: Story = {
+  beforeEach: manyTeams,
+  play: async ({ canvasElement }) => {
+    const window = await openWindow(canvasElement);
+
+    await userEvent.click(await screen.findByTestId("team-pager-selling-next"));
+    await waitFor(() => expect(idsIn(screen.getByTestId("team-group-selling"))).toHaveLength(19 - TEAMS_PER_PAGE));
+    const firstOnPage2 = idsIn(screen.getByTestId("team-group-selling"))[0]!;
+
+    await userEvent.click(screen.getByTestId("team-search"));
+    // 4 teams used last + 5 warehouse teams, then the page's first row.
+    await userEvent.keyboard("{ArrowDown}".repeat(4 + 5 + 1));
+    await waitFor(() =>
+      expect(window.querySelector<HTMLElement>("[data-active]")?.dataset.testid).toBe(`team-option-${firstOnPage2}`),
+    );
   },
 };
 
