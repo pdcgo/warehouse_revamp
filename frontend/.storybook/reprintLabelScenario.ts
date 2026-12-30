@@ -26,8 +26,8 @@ export const reprintLabelScenario = {
   viewed: [] as bigint[][],
 };
 
-/** The steps the mark can show on — where Edit Resi is offered (pending, processed, packed). */
-const CARRIES = new Set<OrderStatus>([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PACKED]);
+/** The steps the mark can show on — where Edit Resi is offered (pending, processed, picked, packed). */
+const CARRIES = new Set<OrderStatus>([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PICKED, OrderStatus.PACKED]);
 
 /** The server's rule: printed, changed after the print, and still in the building. */
 export function reprintLabelOf(orderId: bigint, status: OrderStatus): boolean {
@@ -80,11 +80,11 @@ export function withLabelEvents(events: Record<string, { printed?: number; chang
 
 /** The orders the reprint stories lean on — all Gudang Pusat (11)'s. */
 export const REPRINT = {
-  /** Dikonfirmasi (processed), Toko Melati — printed 3 h ago, its resi AND label replaced 1 h ago → marked. */
+  /** Pengambilan (processed), Toko Melati — printed 3 h ago, its resi AND label replaced 1 h ago → marked. */
   confirmed: 103n,
-  /** Dikemas (packed), Toko Melati — printed 5 h ago, its label file replaced 40 min ago → marked. */
+  /** Selesai dikemas (packed), Toko Melati — printed 5 h ago, its label file replaced 40 min ago → marked. */
   packed: 105n,
-  /** Dikonfirmasi — its label replaced 6 h ago, printed 4 h ago: the print took the new label → nothing. */
+  /** Pengambilan — its label replaced 6 h ago, printed 4 h ago: the print took the new label → nothing. */
   changedBeforeThePrint: 104n,
   /** Perlu konfirmasi — its resi replaced 2 h ago, never printed → nothing (the first print takes the new label). */
   neverPrinted: 101n,

@@ -5,7 +5,7 @@ import { escapeFrom } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — Barang: what goes in the parcel, and every rack each line was taken from. The page's
+// THE WAREHOUSE'S ORDER PAGE — Produk: what goes in the parcel, and every rack each line was taken from. The page's
 // stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they
 // share is ./kit.tsx.
 
@@ -68,21 +68,28 @@ export const UnplacedAndUnrecordedAreSaid: Story = {
   },
 };
 
-// WHAT IT HOLDS, UNDER ITS TITLE — the units in the parcel, counted (a-long-section-title-is-one-word-and-a-line). And no
-// price, no line total: the building does not read another team's cost.
+// WHAT IT HOLDS, IN THREE CARDS OVER THE LINES (the-order-page-has-the-parcel-pages-shape) — how many products, their units,
+// and the racks walked to: 101's lines came off A-01-1 and A-01-2, and the unplaced pile is no rack. And no price, no line
+// total: the building does not read another team's cost.
 export const TheSectionSaysWhatItHolds: Story = {
-  name: "Units under the title",
+  name: "Three cards over the lines",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const panel = canvas.getByTestId("warehouse-order-items-panel");
 
-    await expect(panel).toHaveTextContent("4 units go in this parcel");
+    for (const [card, value] of [
+      ["products", "3"],
+      ["units", "4pcs"],
+      ["racks", "2"],
+    ] as const) {
+      await waitFor(() => expect(canvas.getByTestId(`warehouse-order-stat-${card}`)).toHaveTextContent(new RegExp(`${value}$`)));
+    }
     await expect(panel).not.toHaveTextContent("Rp");
     await expect(within(panel).queryByText(/cost|price|total/i)).toBeNull();
   },
 };
 
-// NO LINE UNDER THE LAST LINE (owner: *"barang paling bawah tidak perlu border bottom"*, a-table-with-no-pager-ends-bare) —
+// NO LINE UNDER THE LAST LINE (a-table-with-no-pager-ends-bare) —
 // every line is listed, no pager under them, so the rows between keep their rule and the last one ends bare.
 export const TheLastLineEndsBare: Story = {
   name: "Last line ends bare",
@@ -109,8 +116,7 @@ export const TheProductCodeCopies: Story = {
   },
 };
 
-// A LINE SHOWS ITS PRODUCT'S PICTURE (owner: *"kenapa gambar produk tidak ada di sini dan di detail, harusnya ada"*,
-// a-product-line-shows-its-picture) — 106's Beras, the fixture product with one, read in one ProductByIds; a click opens
+// A LINE SHOWS ITS PRODUCT'S PICTURE (a-product-line-shows-its-picture) — 106's Beras, the fixture product with one, read in one ProductByIds; a click opens
 // it big (a-small-picture-opens-its-preview). A product with no picture keeps the placeholder.
 export const ALineShowsItsPicture: Story = {
   name: "Picture",

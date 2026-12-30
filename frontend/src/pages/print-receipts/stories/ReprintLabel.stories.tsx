@@ -18,7 +18,7 @@ import { clearSettings, confirmDialog, drawn, on110AsJnt, printedHere, withLabel
 // RECORDS the print (OrderLabels `record_print`) for every order the PDF includes, so the badge clears everywhere;
 // nothing else about the page changes (a reprint keeps its step).
 //
-// The orders, Gudang Pusat (11)'s: 110 (To confirm, printed, never changed), 103 (Dikemas — printed, then its resi
+// The orders, Gudang Pusat (11)'s: 110 (To confirm, printed, never changed), 103 (Pengambilan — printed, then its resi
 // and label replaced), 105 (Selesai dikemas — printed, then its label replaced), 101 (To confirm — its resi replaced, never
 // printed: nothing).
 //
@@ -83,9 +83,7 @@ const marked = (canvasElement: HTMLElement) =>
     .sort();
 
 // THE ORDERS PRINTED AGAIN ARE SAID SO — on their nav rows, as an ICON, no badge under the row, and their resi
-// highlighted yellow (owner: *"yang cetak ulang resi tidak perlu badge di bawah, kasih icon saja dan kasih highlight kuning
-// di awbnya"*); the summary counts them in yellow (*"di summary atas setelah atau sebelum tidak valid kasih cetak ulang yang
-// angkanya kuning"*).
+// highlighted yellow; the summary counts them in yellow.
 export const Default: Story = {
   name: "The reprints are marked",
   play: async ({ canvasElement }) => {
@@ -143,7 +141,7 @@ export const PrintClearsTheMarks: Story = {
     await waitFor(() => expect(marked(canvasElement)).toEqual([]));
     await expect(canvas.getByTestId("print-receipts-summary-reprint")).toHaveTextContent("0");
     await expect(canvas.getByTestId(`print-receipts-printed-${REPRINT.packed}`)).toBeInTheDocument();
-    await toastSays("2 orders moved to Packing");
+    await toastSays("2 orders moved to Picking");
     // ONE record, for every order that printed — the reprints and the first prints alike.
     await expect(reprintLabelScenario.recorded.map((ids) => ids.map(String).sort())).toEqual([IDS.map(String).sort()]);
   },
@@ -170,7 +168,7 @@ export const AChangedLabelIsTicked: Story = {
   },
 };
 
-// THE CETAK ULANG TICK (owner: *"di atas checkbox tidak valid ada checkbox cetak ulang"*) — over Tidak valid, counting the
+// THE CETAK ULANG TICK — over Tidak valid, counting the
 // two whose label changed after its print; ticked as the page opens (they are not printed yet); unticked, both go and
 // nothing else does; ticked, both come back.
 export const TheReprintTick: Story = {

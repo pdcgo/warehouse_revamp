@@ -6,10 +6,10 @@ import type { OrderStageId } from "./stages";
 // WHAT YOU CAN DO TO AN ORDER, BY THE STATUS IT IS IN (owner) — the whole table in one place, so the
 // row's menu and its one button are a rendering of a rule rather than a pile of conditions.
 //
-// The owner gave it in the OLD system's status names, and it lands on the eleven like this:
+// The owner gave it in the OLD system's status names, and it lands on ours like this:
 //
 //   created           → pending            Batalkan Order, Edit Resi
-//   process           → processed, packed  Edit Resi
+//   process           → processed, picked, packed  Edit Resi
 //   shipped           → shipping           Jadikan Dikirim, Retur Barang — handed over, not yet moving
 //   courrier_shipped  → shipped            Retur Barang, Selesaikan Order — moving; + Tandai Bermasalah (#11),
 //                                          + Jadikan Lost (every-allowed-move-has-a-button)
@@ -39,8 +39,7 @@ import type { OrderStageId } from "./stages";
 //   - `completed` has no Edit Withdrawal: nobody types a withdrawal figure onto an order — settlement's
 //     payout row is the record (no-withdrawal-is-typed-on-an-order).
 //
-// EVERY PLAIN MOVE ASKS FIRST (owner: *"change status dikirim and complete in order need popup confirmation"*, then
-// *"yes"* to Tandai Bermasalah and Selesaikan Sengketa too — jadikan-dikirim-and-selesaikan-order-confirm-first):
+// EVERY PLAIN MOVE ASKS FIRST (jadikan-dikirim-and-selesaikan-order-confirm-first):
 // Jadikan Dikirim, Selesaikan Order, Tandai Bermasalah and Selesaikan Sengketa open a confirm in the main tone, naming
 // the order and its statuses from → to — `confirms`. The destructive acts keep their own red confirm.
 //
@@ -137,6 +136,7 @@ const RESOLVE_DISPUTE: RowAction = {
 const BY_STAGE: Record<OrderStageId, RowAction[]> = {
   pending: [CANCEL, EDIT_RECEIPT],
   processed: [EDIT_RECEIPT],
+  picked: [EDIT_RECEIPT],
   packed: [EDIT_RECEIPT],
   shipping: [SHIP, RETURN_GOODS],
   shipped: [RETURN_GOODS, COMPLETE, MARK_PROBLEM, MARK_LOST],

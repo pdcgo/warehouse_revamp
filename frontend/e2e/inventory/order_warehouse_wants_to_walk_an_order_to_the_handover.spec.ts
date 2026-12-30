@@ -38,7 +38,8 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
 
   await switchToWarehouse(page, g);
 
-  // The list at 1440 wide: a row's step button shows only from there (a-rows-button-shows-only-from-1440).
+  // The list at 1440 wide — where a row's step button once showed (a-rows-button-shows-only-from-1440). Since
+  // a-rows-acts-are-all-in-its-menu-by-status no width has one: every act is in the row's ⋯, even here.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/warehouse-orders");
 
@@ -46,9 +47,9 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${placedId}`);
   await expect(row).toBeVisible();
-  // The row's "created by" cell — the first after its tick box — opens the order's own page
-  // (the-warehouse-order-has-its-own-page: a list row opens /warehouse-orders/:id/detail).
-  await row.locator("td").nth(1).click();
+  // The row's #id opens the order's own page (the-warehouse-order-has-its-own-page: /warehouse-orders/:id/detail) —
+  // a-click-on-a-row-ticks-it-and-its-id-opens-it: a click elsewhere on the row ticks it (was: its "created by" cell).
+  await page.getByTestId(`pick-queue-open-detail-${placedId}`).click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${placedId}/detail$`));
 
   // THE POINT OF THE SCREEN: the line names the rack the take drew from — the seed's, the only one holding it.
@@ -60,53 +61,69 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
 
   // Forward, one move at a time. THREE moves: this building accepting the job, Mark Packed — the item scan's, never a
-  // plain button (the-item-scans-live-on-the-page) — and the handover. A row's one button is its step's MAIN action
-  // (the-rows-button-is-its-steps-main-action): on Perlu konfirmasi Print Label — none here, the order has no label file,
-  // so the move to Packing is its ⋯'s *Move to Packing*; on Dikemas Pick (the pick page with it); on Selesai dikemas Hand
-  // Over. Each move asks first (3fd4427b) — its yes is the move.
+  // plain button (the-item-scans-live-on-the-page) — and the handover. Every act is in the row's ⋯, in Ubah status's
+  // words (a-rows-acts-are-all-in-its-menu-by-status — was: a row's one button for its step's main act): on Perlu
+  // konfirmasi *Move forward to Picking*; on Pengambilan *Pick List* (pick-is-one-act); on Selesai dikemas *Move forward
+  // to Handed over*. Each move asks first (3fd4427b) — its yes is the move.
   await expect(row).toBeVisible();
   await expect(page.getByTestId(`pick-queue-actions-${placedId}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${placedId}`)).toHaveCount(0);
   await page.getByTestId(`pick-queue-actions-${placedId}`).click();
-  await expect(page.getByTestId(`pick-queue-move-${placedId}-confirm`)).toHaveText("Move to Packing");
+  await expect(page.getByTestId(`pick-queue-move-${placedId}-confirm`)).toHaveText("Move forward to Picking");
   await page.getByTestId(`pick-queue-move-${placedId}-confirm`).click();
-  await yesToTheMove(page, "Move to Packing");
+  await yesToTheMove(page, "Move forward to Picking");
   await expect(row).toHaveCount(0);
 
-  // Dikemas — the row's button is Pick (Mark Packed is the scan's): it opens the pick page with this order.
-  // The tab is in the address before the button is pressed: the pick page's way back is the list as it was opened
-  // (a-form-returns-where-it-was-opened), read off the address at that moment.
+  // Pengambilan (`processed`, picked-stands-between-confirmed-and-packed) — the row's ⋯ › Pick List opens the pick with
+  // this order OVER the list (ambil-pesanan-is-a-dialog-and-its-page-stays — was: the pick page /warehouse-orders/pick?
+  // ids=…): the address stays the list's, the tab it was opened on.
   await page.getByTestId("pick-tab-confirm").click();
   await expect(page).toHaveURL(/[?&]step=confirm/);
   await expect(row).toBeVisible();
-  const step = page.getByTestId(`pick-queue-step-${placedId}`);
-  await expect(step).toHaveText("Pick");
-  await step.click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${placedId}$`));
+  await expect(page.getByTestId(`pick-queue-step-${placedId}`)).toHaveCount(0);
+  await page.getByTestId(`pick-queue-actions-${placedId}`).click();
+  const pickItem = page.getByTestId(`pick-queue-open-${placedId}`);
+  await expect(pickItem).toHaveText("Pick List");
+  await pickItem.click();
+  const pick = page.getByTestId("order-pick-dialog");
+  await expect(pick).toBeVisible();
+  await expect(page).toHaveURL(/\/warehouse-orders\?(.*&)?step=confirm(&|$)/);
+  // With this one order.
+  await expect(pick.locator('[data-testid^="pick-order-row-"]')).toHaveCount(1);
+  await expect(pick.getByTestId(`pick-order-row-${placedId}`)).toBeVisible();
 
-  // The pick page's card names the same rack to walk to.
-  const pickList = page.getByTestId("pick-list-table");
+  // The pick's card names the same rack to walk to.
+  const pickList = pick.getByTestId("pick-list-table");
   await expect(pickList).toBeVisible();
   await expect(pickList).toContainText(g.productName);
   await expect(pickList).toContainText("e2e-seed");
 
   await pickByScan(page, g, placedId);
 
-  // Back to the list as it was opened (Dikemas), then Selesai dikemas: the row's button is Hand Over (*Serahkan*).
-  await page.getByTestId("pick-order-back").click();
+  // Closed, the pick leaves the list as it was opened (Pengambilan); then Selesai dikemas: the row's ⋯ › Move forward
+  // to Handed over (*Maju ke Sudah diserahkan*).
+  await page.getByTestId("order-pick-dialog-close").click();
+  await expect(pick).toBeHidden();
   await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId("pick-tab-packed").click();
   await expect(row).toBeVisible();
-  await expect(step).toHaveText("Hand Over");
-  await step.click();
-  await yesToTheMove(page, "Move to Handed over");
+  await page.getByTestId(`pick-queue-actions-${placedId}`).click();
+  await expect(page.getByTestId(`pick-queue-move-${placedId}-handover`)).toHaveText("Move forward to Handed over");
+  await page.getByTestId(`pick-queue-move-${placedId}-handover`).click();
+  await yesToTheMove(page, "Move forward to Handed over");
   await expect(row).toHaveCount(0);
 
-  // THE HANDOVER is the end of the warehouse's work: the goods have left the building, so there is no
-  // next step to offer and the button goes away entirely.
+  // THE HANDOVER is the end of the warehouse's work: the goods have left the building, so there is no next step to
+  // offer — no button, and no move left in the row's ⋯, only what changes nothing, Find Parcel among it
+  // (a-rows-acts-are-all-in-its-menu-by-status).
   await page.getByTestId("pick-tab-handover").click();
   await expect(row).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${placedId}`)).toHaveCount(0);
+  await page.getByTestId(`pick-queue-actions-${placedId}`).click();
+  await expect(page.getByTestId(`pick-queue-find-${placedId}`)).toBeVisible();
+  await expect(page.locator(`[data-testid^="pick-queue-move-${placedId}-"]`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`pick-queue-find-${placedId}`)).toBeHidden();
 
   // THE HISTORY THE PLACEMENT AND THOSE THREE CLICKS WROTE (00011). This is the only place the whole sequence can be
   // checked end to end: each step is recorded by the transition that performed it, so nothing short of

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Box, Flex, Stack, Table, Text } from "@chakra-ui/react";
-import { Ban, Copy, Tag, Wallet } from "lucide-react";
+import { ArrowRight, Ban, Copy, Tag, Wallet } from "lucide-react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { userEvent } from "../../lib/userEventStory";
@@ -11,15 +11,16 @@ import { ConfirmDialog } from "../feedback/ConfirmDialog";
 import { dialogGivesTheFocusBack, layerTakesTheFocus, menuHearsOutside, rightClickOpensNothing } from "./rowMenuStory";
 
 // A ROW'S NOT-CRUCIAL ACTIONS — a ⋯ at a desktop row's right end opening a dropdown under it, and a ⋯ + a bottom sheet on a
-// phone's block (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *"three dot in
-// right is better than right click"*, then *"B"*: a right-click opens nothing of ours). The demo: three parcels; 801
-// offers Ubah Tag alone, 802 the whole set (Batalkan handed FIRST, to show the menu puts it last) and a disabled item,
-// 803 nothing, 804 a greyed Batalkan that says why, muted, after its label (`hint` — as Akun Keuangan's *Arsipkan* ·
-// *hanya saat nol*). `onOpen` is the row's own click (opening the record); `onPick` records which item fired.
+// phone's block (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click: a right-click opens nothing of
+// ours). The demo's parcels: 801 offers Ubah Tag alone, 802 the whole set (Batalkan handed FIRST, to show the menu puts it
+// last) and a disabled item, 803 nothing, 804 a greyed Batalkan that says why, muted, after its label (`hint` — as Akun
+// Keuangan's *Arsipkan* · *hanya saat nol*), 805 two groups: what changes its status after what does not (`startsGroup`), a
+// risky one among them (`keepsGroup`). `onOpen` is the row's own click (opening the record); `onPick` records which item fired.
 
 interface DemoArgs {
   onOpen: (id: string) => void;
   onPick: (testId: string) => void;
+  onMenu: (id: string, open: boolean) => void;
 }
 
 type Template = Omit<RowMenuItem, "testId" | "onSelect">;
@@ -29,18 +30,21 @@ const cost: Template = { id: "cost", label: "Ubah Ongkir", icon: Wallet };
 const copy: Template = { id: "copy", label: "Salin Resi", icon: Copy, disabled: true };
 const cancel: Template = { id: "cancel", label: "Batalkan", icon: Ban, danger: true };
 const cancelTooLate: Template = { ...cancel, disabled: true, hint: "sudah diserahkan ke kurir" };
+const forward: Template = { id: "forward", label: "Maju ke Dikemas", icon: ArrowRight, startsGroup: true };
+const back: Template = { id: "back", label: "Mundur ke Perlu Konfirmasi", icon: Ban, danger: true, keepsGroup: true };
 
 const ROWS: { id: string; who: string; items: Template[] }[] = [
   { id: "801", who: "Bu Rina Kusuma", items: [tag] },
   { id: "802", who: "Pak Hendra — Komunitas Baking", items: [cancel, tag, cost, copy] },
   { id: "803", who: "CV Cahaya Abadi", items: [] },
   { id: "804", who: "Bu Sari — Toko Kue Sari", items: [tag, cancelTooLate] },
+  { id: "805", who: "Pak Agus", items: [tag, forward, back] },
 ];
 
 const itemsOf = (row: (typeof ROWS)[number], onPick: (testId: string) => void): RowMenuItem[] =>
   row.items.map((item) => ({ ...item, testId: `${item.id}-${row.id}`, onSelect: () => onPick(`${item.id}-${row.id}`) }));
 
-function DemoTable({ onOpen, onPick }: DemoArgs) {
+function DemoTable({ onOpen, onPick, onMenu }: DemoArgs) {
   return (
     <Box w="40rem">
       {/* The colour a risky item must carry, read off the token. */}
@@ -58,7 +62,13 @@ function DemoTable({ onOpen, onPick }: DemoArgs) {
       <Table.Root size="sm">
         <Table.Body>
           {ROWS.map((row) => (
-            <RowMenu key={row.id} title={`Paket #${row.id}`} items={itemsOf(row, onPick)} testId={`row-menu-${row.id}`}>
+            <RowMenu
+              key={row.id}
+              title={`Paket #${row.id}`}
+              items={itemsOf(row, onPick)}
+              testId={`row-menu-${row.id}`}
+              onOpenChange={(open) => onMenu(row.id, open)}
+            >
               <Table.Row data-testid={`row-${row.id}`} cursor="pointer" onClick={() => onOpen(row.id)}>
                 <Table.Cell>#{row.id}</Table.Cell>
                 <Table.Cell data-testid={`who-${row.id}`}>{row.who}</Table.Cell>
@@ -101,7 +111,7 @@ const meta = {
   title: "Components/Chrome/RowMenu",
   component: DemoTable,
   parameters: { docs: { description: { component: description } } },
-  args: { onOpen: fn(), onPick: fn() },
+  args: { onOpen: fn(), onPick: fn(), onMenu: fn() },
 } satisfies Meta<typeof DemoTable>;
 
 export default meta;
@@ -144,7 +154,43 @@ export const TheDotsOpenTheMenuUnderThem: Story = {
   },
 };
 
-/** A RIGHT-CLICK OPENS NOTHING OF OURS (owner "B") — the browser's own menu: the event is not taken, no menu, no record. */
+/** THE LIST IS TOLD as the menu opens and as it closes (`onOpenChange`) — for one that marks the row last acted on. */
+export const TheListIsToldItOpened: Story = {
+  name: "Opens and closes — the list is told",
+  play: async ({ args }) => {
+    const menu = await openFromDots("801");
+    await expect(args.onMenu).toHaveBeenLastCalledWith("801", true);
+    await userEvent.click(within(menu).getByTestId("tag-801"));
+    await waitFor(() => expect(args.onMenu).toHaveBeenLastCalledWith("801", false));
+    await expect(args.onMenu).toHaveBeenCalledTimes(2);
+  },
+};
+
+/** TWO GROUPS — a rule over the item that starts the second; the risky one that is part of it stays in it, red, with no rule of its own. */
+export const AnItemMayStartAGroup: Story = {
+  name: "Two groups — a rule between them",
+  play: async ({ canvasElement }) => {
+    const menu = await openFromDots("805");
+    await expect(itemOrder(menu)).toEqual(["row-menu-805-title", "tag-805", "row-menu-805-group-rule", "forward-805", "back-805"]);
+    const red = getComputedStyle(within(canvasElement).getByTestId("error-probe")).color;
+    await expect(getComputedStyle(within(menu).getByTestId("back-805")).color).toBe(red);
+    await expect(getComputedStyle(within(menu).getByTestId("forward-805")).color).not.toBe(red);
+  },
+};
+
+/** ON A PHONE THE SAME — the sheet's rule between the two groups. */
+export const PhoneAnItemMayStartAGroup: Story = {
+  name: "Phone — two groups",
+  render: (args) => <DemoBlocks {...args} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId("row-dots-805"));
+    const sheet = await screen.findByTestId("row-menu-805", {}, { timeout: 3000 });
+    await waitFor(() => expect(sheet).toBeVisible(), { timeout: 5000 });
+    await expect(itemOrder(sheet)).toEqual(["row-menu-805-title", "tag-805", "row-menu-805-group-rule", "forward-805", "back-805"]);
+  },
+};
+
+/** A RIGHT-CLICK OPENS NOTHING OF OURS — the browser's own menu: the event is not taken, no menu, no record. */
 export const ARightClickOpensNothing: Story = {
   name: "Right-click — nothing of ours",
   play: async ({ canvasElement, args }) => {
@@ -344,7 +390,7 @@ function DialogDemo() {
 
   return (
     <>
-      <DemoTable onOpen={noop} onPick={onPick} />
+      <DemoTable onOpen={noop} onPick={onPick} onMenu={noop} />
       <ConfirmDialog open={open} onOpenChange={setOpen} destructive={false} title="Ubah Ongkir · #802" onConfirm={async () => undefined} />
     </>
   );
@@ -374,7 +420,7 @@ function PhoneDialogDemo() {
 
   return (
     <>
-      <DemoBlocks onOpen={noop} onPick={onPick} />
+      <DemoBlocks onOpen={noop} onPick={onPick} onMenu={noop} />
       <ConfirmDialog open={open} onOpenChange={setOpen} destructive={false} title="Ubah Ongkir · #802" onConfirm={async () => undefined} />
     </>
   );

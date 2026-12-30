@@ -25,9 +25,8 @@ import shopee from "../../assets/brands/marketplace/shopee.png";
 import tiktok from "../../assets/brands/marketplace/tiktok.svg";
 import tokopedia from "../../assets/brands/marketplace/tokopedia.png";
 
-// A MARKETPLACE AND A COURIER CARRY THEIR LOGO (owner: *"jnt pakai logo tulisan jnt, yang tulisan ncs warna biru,
-// lainnya oke"*, a-marketplace-and-a-courier-carry-their-logo). The logo sits BEFORE the name and never replaces it —
-// the name is what a person reads and what a test finds; the logo is how the eye finds it in a column of twenty.
+// A MARKETPLACE AND A COURIER CARRY THEIR LOGO (a-marketplace-and-a-courier-carry-their-logo). The logo sits BEFORE the
+// name and never replaces it — the name is what a person reads and what a test finds; the logo is how the eye finds it in a column of twenty.
 //
 //   [🟧 Shopee]   [JNE JNE]   [J&T J&T]        square: an app icon or a symbol, 16 × 16
 //                  ^^^ ^^^                     wide: a brand that IS a wordmark (JNE, J&T, J&T Cargo, TIKI, NCS, Grab, LEX), 32 × 12
@@ -91,10 +90,11 @@ export const description =
   "A marketplace's or a courier's logo, drawn before its name — a square app icon or symbol (16 × 16), or a wordmark (32 × 12) for a brand that is one (JNE, J&T, J&T Cargo, TIKI, NCS, Grab, LEX). Decorative: never an <img>, never read aloud, the name beside it says what it is; on a small white plate in dark mode. Draws nothing for a marketplace or a code with no logo (Other, a new courier).";
 
 // The logo is as tall as the LINE it sits on: `sm` beside 12px text (a badge's own size), `md` beside 14px text (a
-// picker's option, where the name is read at the field's size).
+// picker's option, where the name is read at the field's size), `lg` alone in a card's picture.
 const SIZES = {
   sm: { square: "4", wideW: "8", wideH: "3" },
   md: { square: "5", wideW: "10", wideH: "3.5" },
+  lg: { square: "8", wideW: "12", wideH: "5" },
 } as const;
 
 export interface BrandLogoProps {
@@ -102,7 +102,7 @@ export interface BrandLogoProps {
   marketplace?: Marketplace;
   /** A courier's logo, by its code (`jne`, `jnt`, …). */
   courier?: string;
-  /** `sm` (16 × 16, a wordmark 32 × 12) beside 12px text — the default; `md` (20 × 20, 40 × 14) beside 14px text. */
+  /** `sm` (16 × 16, a wordmark 32 × 12) beside 12px text — the default; `md` (20 × 20, 40 × 14) beside 14px text; `lg` (32 × 32, 48 × 20) in a picture. */
   size?: keyof typeof SIZES;
 }
 

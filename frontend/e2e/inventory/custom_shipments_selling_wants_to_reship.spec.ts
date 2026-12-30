@@ -183,12 +183,15 @@ async function openDetail(page: Page, id: string) {
 // A burst a slow machine broke is scanned again (one past the need counts nothing).
 async function scanUnits(page: Page, code: string, productId: string, units: number) {
   const line = page.getByTestId(`pick-scan-line-${productId}`);
+  // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7): the count is two figures, Asked and Scanned — read from the
+  // line's data-need / data-have (was its text `n / units`).
+  await expect(line).toHaveAttribute("data-need", String(units));
   for (let n = 1; n <= units; n += 1) {
     await expect(async () => {
-      if ((await line.innerText()).trim() === `${n} / ${units}`) return;
+      if ((await line.getAttribute("data-have")) === String(n)) return;
       await page.keyboard.type(code);
       await page.keyboard.press("Enter");
-      await expect(line).toHaveText(`${n} / ${units}`, { timeout: 2_000 });
+      await expect(line).toHaveAttribute("data-have", String(n), { timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
   }
   await expect(line).toHaveAttribute("data-exact", "true");

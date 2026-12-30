@@ -4,7 +4,7 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
+  CloseButton,
   Field,
   Icon,
   Portal,
@@ -16,12 +16,14 @@ import {
 import { PackageSearch, Send } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
+import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
+import { useSheetFrame } from "../../components/chrome/sheetFrame";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { RackSelect } from "../../components/pickers/RackSelect";
 import { ProductListItem } from "../../components/products/ProductListItem";
-import { useIsMobile } from "../../layouts/shell";
+import { OrderIdentityCard } from "../orders/OrderIdentityCard";
 import { useReportFound } from "./foundRequests";
 
 export const description =
@@ -43,20 +45,20 @@ export interface LostOrderLine {
 // asked. Same one door (FoundRequestCreate), same approval.
 export function ReportFoundFromOrderDialog({
   warehouseId,
-  orderId,
+  order,
   lines,
   open,
   onOpenChange,
 }: {
   warehouseId: bigint;
-  orderId: bigint;
+  order: Pick<Order, "id" | "receiptCode" | "shipmentChannelId" | "status">;
   lines: LostOrderLine[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  // FULL SCREEN ONLY ON A PHONE — by the JS breakpoint, never a responsive `size` (ReportFoundDialog says why).
-  const isMobile = useIsMobile();
+  // A drawer from the bottom on a phone (a-phones-dialog-is-a-drawer).
+  const { Frame, sheet, content, footer } = useSheetFrame();
   const report = useReportFound();
 
   const single = lines.length === 1 ? lines[0]! : undefined;
@@ -94,7 +96,7 @@ export function ReportFoundFromOrderDialog({
     if (!line || !ready) return;
     setError("");
     report.mutate(
-      { teamId: warehouseId, productId: line.productId, rackId: BigInt(rack), quantity: BigInt(amountNum), note, orderId },
+      { teamId: warehouseId, productId: line.productId, rackId: BigInt(rack), quantity: BigInt(amountNum), note, orderId: order.id },
       {
         onSuccess: () => {
           toaster.create({
@@ -111,16 +113,23 @@ export function ReportFoundFromOrderDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => close(e.open)} size={isMobile ? "full" : "md"}>
+    <Frame.Root
+      open={open}
+      onOpenChange={(e) => close(e.open)}
+      placement={sheet ? "bottom" : undefined}
+      size={sheet ? undefined : "md"}
+    >
       <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="report-found-order-dialog">
-            <Dialog.Header>
-              <Dialog.Title>{t("inventory.foundFromOrder.title", { id: orderId.toString() })}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
+        <Frame.Backdrop />
+        <Frame.Positioner>
+          <Frame.Content data-testid="report-found-order-dialog" {...content}>
+            <Frame.Header>
+              <Frame.Title>{t("inventory.foundFromOrder.title", { id: order.id.toString() })}</Frame.Title>
+            </Frame.Header>
+            <Frame.Body>
               <Stack gap="card">
+                {/* WHICH ORDER (an-act-names-its-record-and-its-status-move) — its status is not moved. */}
+                <OrderIdentityCard order={order} testId="report-found-order-card" />
                 {/* ONE LINE, as the rack's Report Found (a-found-waits-in-one-line): the order stays lost, its timeline
                     names this report, and somebody else approves it. */}
                 <Alert.Root status="info" data-testid="report-found-order-info">
@@ -209,7 +218,7 @@ export function ReportFoundFromOrderDialog({
                   <QuantityInput
                     min={1}
                     max={line?.quantity}
-                    width={isMobile ? "full" : "40"}
+                    width={sheet ? "full" : "40"}
                     size="sm"
                     value={amount}
                     testId="report-found-order-amount"
@@ -244,13 +253,13 @@ export function ReportFoundFromOrderDialog({
                   </Alert.Root>
                 )}
               </Stack>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Dialog.ActionTrigger asChild>
+            </Frame.Body>
+            <Frame.Footer {...footer}>
+              <Frame.ActionTrigger asChild>
                 <Button variant="outline" data-testid="report-found-order-cancel">
                   {t("inventory.cancel")}
                 </Button>
-              </Dialog.ActionTrigger>
+              </Frame.ActionTrigger>
               <Button
                 colorPalette="brand"
                 disabled={!ready}
@@ -258,13 +267,17 @@ export function ReportFoundFromOrderDialog({
                 onClick={submit}
                 data-testid="report-found-order-submit"
               >
-                <Icon as={Send} boxSize="4" />
+                {/* The words alone on a phone: two buttons share the drawer's width. */}
+                {!sheet && <Icon as={Send} boxSize="4" />}
                 {t("inventory.adjustFoundSend")}
               </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
+            </Frame.Footer>
+            <Frame.CloseTrigger asChild>
+              <CloseButton size="sm" />
+            </Frame.CloseTrigger>
+          </Frame.Content>
+        </Frame.Positioner>
       </Portal>
-    </Dialog.Root>
+    </Frame.Root>
   );
 }

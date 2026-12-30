@@ -20,17 +20,20 @@ import { CENTRED, LAST_GAP, StepLines } from "../restock/RestockTimeline";
 import { useCanWrite } from "../team/TeamContext";
 import { useActors } from "../users/queries";
 
-// THE RETURN'S NOTES — the order's own (a-note-is-a-timeline-row), drawn as a restock's (RestockNoteTimeline): each headed
+// AN ORDER'S NOTES AT THE WAREHOUSE, its page's and its return's (a-note-is-a-timeline-row) — drawn as a restock's (RestockNoteTimeline): each headed
 // by its date and its writer, its words in a grey card with the side's badge under them, the box to add one below them. On a
 // phone the notes are in a card and Tambah Catatan is held at the foot of the screen, opening a bottom sheet.
 //
 // WHO ADDS ONE: the order's two ends — the selling team and the warehouse that shipped it (noteWriter). A warehouse that
 // only takes the return in reads them; a monitor reads them.
-export function ReturnNotes({
+export function OrderNotes({
   order,
   warehouseId,
   dateOrder,
   phone,
+  hint,
+  placeholder,
+  people,
   readOnly = false,
 }: {
   order: Order;
@@ -38,6 +41,12 @@ export function ReturnNotes({
   dateOrder: DateOrder;
   /** The phone's Catatan tab. */
   phone: boolean;
+  /** Under "no notes yet" — what is worth writing here. */
+  hint: string;
+  /** The box's example. */
+  placeholder: string;
+  /** The notes' writers, when the page has read them already; without it they are read here. */
+  people?: ReadonlyMap<string, PublicUser>;
   /** Terima Retur reads them and adds none, as Terima Kiriman its restock's. */
   readOnly?: boolean;
 }) {
@@ -47,7 +56,8 @@ export function ReturnNotes({
   const [measure, wide] = useWideTimeline<HTMLDivElement>();
   // Newest first, as orderNotes gives them.
   const notes = orderNotes(order.timelineLogs);
-  const actors = useActors(notes.map((log) => log.actorId));
+  const own = useActors(people ? [] : notes.map((log) => log.actorId));
+  const actors = people ?? own.data;
   const shown = dateOrder === "oldest" ? [...notes].reverse() : notes;
   const canAdd = writer !== undefined && canWrite && !readOnly;
 
@@ -56,7 +66,7 @@ export function ReturnNotes({
       <EmptyHint
         icon={MessageSquareText}
         title={t("restock.notes.empty")}
-        description={canAdd ? t("returnDetail.notesHint") : undefined}
+        description={canAdd ? hint : undefined}
         size="sm"
         testId="notes-empty"
       />
@@ -66,7 +76,7 @@ export function ReturnNotes({
           <NoteStep
             key={log.id > 0n ? log.id.toString() : `i${i}`}
             log={log}
-            actor={actors.data?.get(log.actorId.toString())}
+            actor={actors?.get(log.actorId.toString())}
             first={i === 0}
             last={i === shown.length - 1}
             wide={wide}
@@ -84,7 +94,7 @@ export function ReturnNotes({
       ) : (
         list
       )}
-      {canAdd && <NoteAdd teamId={writer} orderId={order.id} phone={phone} />}
+      {canAdd && <NoteAdd teamId={writer} orderId={order.id} phone={phone} placeholder={placeholder} />}
     </Stack>
   );
 }
@@ -144,7 +154,17 @@ function NoteStep({
   );
 }
 
-function NoteAdd({ teamId, orderId, phone }: { teamId: bigint; orderId: bigint; phone: boolean }) {
+function NoteAdd({
+  teamId,
+  orderId,
+  phone,
+  placeholder,
+}: {
+  teamId: bigint;
+  orderId: bigint;
+  phone: boolean;
+  placeholder: string;
+}) {
   const { t } = useTranslation();
   const add = useCreateOrderNote();
   const [draft, setDraft] = useState("");
@@ -177,7 +197,7 @@ function NoteAdd({ teamId, orderId, phone }: { teamId: bigint; orderId: bigint; 
         maxLength={NOTE_MAX}
         rows={phone ? 5 : 3}
         autoresize
-        placeholder={t("returnDetail.notePlaceholder")}
+        placeholder={placeholder}
         aria-label={t("orderDetail.notes.label")}
         data-testid="notes-input"
         onChange={(e) => setDraft(e.target.value)}

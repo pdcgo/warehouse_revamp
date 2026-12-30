@@ -25,9 +25,7 @@ export const SeveralParcels: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    for (const id of ["801", "807", "803"]) await expect(canvas.getByTestId(`pick-order-row-${id}`)).toBeInTheDocument();
-    await expect(canvas.getByTestId("pick-order-count-801")).toHaveTextContent(/^0 \/ 3$/);
-    await expect(canvas.getByTestId("pick-order-count-803")).toHaveTextContent(/^0 \/ 4$/);
+    for (const id of ["801", "807", "803"]) await expect(canvas.getByTestId(`pick-order-state-${id}`)).toHaveAttribute("data-state", "waiting");
     await expect(canvas.getByTestId("pick-order-set-packed")).toBeDisabled();
     await expect(customShipmentWrites()).toEqual([]);
   },
@@ -53,10 +51,10 @@ export const AReship: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("pick-order-count-803")).toHaveTextContent(/^0 \/ 4$/);
+    await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^0 \/ 4 /);
     await expect(canvas.getByTestId("pick-line-76")).toBeInTheDocument();
     await userEvent.click(canvas.getByTestId("pick-line-fill-76"));
-    await waitFor(() => expect(canvas.getByTestId("pick-order-count-803")).toHaveTextContent(/^4 \/ 4$/));
+    await waitFor(() => expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^4 \/ 4 /));
   },
 };
 

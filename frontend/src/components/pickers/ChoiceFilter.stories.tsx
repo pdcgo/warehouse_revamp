@@ -15,6 +15,8 @@ import { ChoiceFilter, description } from "./ChoiceFilter";
 //   | NothingPickedReadsAsAny      | the placeholder is the "any" answer, and no × while nothing is picked      |
 //   | APickNarrowsAndItsXClears    | a pick emits its value; its × sets it back to "any", emitting `undefined` |
 //   | ItIsChakrasSelectNotANative  | the trigger is a button over a listbox — never a native `<select>`       |
+//   | AnIconAndChoicesDrawnAsBadges | an icon at the start; a choice drawn as its badge, listed and picked       |
+//   | APickReadsAfterItsName       | given `name`, a pick reads after it; the placeholder does not              |
 
 const OPTIONS = [
   { value: "1", label: "Warehouse team" },
@@ -137,5 +139,40 @@ export const AnIconAndChoicesDrawnAsBadges: Story = {
     await userEvent.click(option);
 
     await waitFor(() => expect(within(trigger).getByTestId("badge-b")).toBeVisible());
+  },
+};
+
+// A PICK MAY READ AFTER WHAT IT FILTERS — given `name`, for choices that do not say it alone ("Today" — of what?). Nothing
+// picked, the placeholder stands as it is.
+function Named() {
+  const [value, setValue] = useState<string | undefined>("today");
+
+  return (
+    <Box w="56">
+      <ChoiceFilter
+        name="Ship-by deadline"
+        value={value}
+        onChange={setValue}
+        options={[
+          { value: "today", label: "Today" },
+          { value: "later", label: "Tomorrow & later" },
+        ]}
+        placeholder="All ship-by deadlines"
+        testId="deadline"
+      />
+    </Box>
+  );
+}
+
+export const APickReadsAfterItsName: Story = {
+  name: "A pick reads after its name",
+  render: () => <Named />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByTestId("deadline");
+
+    await expect(trigger).toHaveTextContent("Ship-by deadline · Today");
+    await userEvent.click(canvas.getByTestId("deadline-clear"));
+    await waitFor(() => expect(trigger).toHaveTextContent(/^All ship-by deadlines$/));
   },
 };

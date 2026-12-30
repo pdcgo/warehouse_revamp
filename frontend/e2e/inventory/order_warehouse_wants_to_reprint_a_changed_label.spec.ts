@@ -27,6 +27,11 @@ import { API_URL } from "../env";
 //   now on its list row, the pick page having none — 🔄 688b32d2: its ⋯ *Pindah ke Sudah diserahkan* / Move to Handed
 //   over (`pick-queue-move-<id>-handover`); the row's button *Serahkan* / Hand Over (was *Serah Kurir*,
 //   `pick-queue-step-<id>`) shows only from 1440 wide (a-rows-button-shows-only-from-1440).
+//   🔄 hfrada's 61b116a7: no width has the row's button (a-rows-acts-are-all-in-its-menu-by-status), the ⋯'s line reads
+//   *Move forward to Handed over*, and the order's own page has it too (the-order-pages-acts-are-the-lists). The scan's
+//   row is *Not valid* (a-scanned-code-is-a-row-with-its-answer: a label to reprint is one of Tidak valid's) with the
+//   check-error sound (each-scan-answers-with-its-own-sound: *a reprint waiting*) — the row's own *Reprint the label
+//   first* is gone.
 // - the-reprint-label-prototype-is-accepted (docs/technical/frontend/warehouse_order_list_decision.md), as drawn: the
 //   badge beside the status on the list, a *Perlu cetak ulang* ("Needs reprint") filter (server-side, `?reprint=1`, the
 //   tab counts follow it), the badge on Daftar Ambil's order blocks, the pick page's line with Cetak Resi opening the
@@ -147,16 +152,18 @@ async function sellerSignIn(page: Page) {
 
 // The crew, on a page of its own (a fresh context: the form sign-in), working in the warehouse. window.open is recorded
 // instead of opened (headless loads no popup), the browser's print dialog is counted instead of opened (the print page's
-// Print calls window.print() once its labels are sent), and the scanner's tones are heard instead of played (lib/beep.ts
-// makes them with an AudioContext oscillator — order_warehouse_wants_to_hand_over.spec.ts's ear).
-type Tone = { type: string; hz: number; seconds: number };
+// Print calls window.print() once its labels are sent), and the scanner's sounds are heard instead of played — lib/beep.ts
+// plays the warehouse's own files since 61b116a7 (each-scan-answers-with-its-own-sound: `new Audio(<file>).play()`, the
+// oscillator tones gone), so play() is wrapped to record the file's name before the browser is asked (a refusal
+// swallowed) — order_warehouse_wants_to_hand_over.spec.ts's ear.
+const SOUNDS = ["correct", "fulfilled", "wrong", "check-error", "belum-selesai-packing", "on-the-way", "order-return"];
 async function crewPage(browser: Browser): Promise<Page> {
   const wh = await browser.newPage();
   await wh.addInitScript(() => {
     const w = window as unknown as {
       __opened: string[];
       __printed: number;
-      __heard: unknown[];
+      __heard: string[];
       open: (url?: string | URL) => Window | null;
       print: () => void;
     };
@@ -169,31 +176,17 @@ async function crewPage(browser: Browser): Promise<Page> {
     w.print = () => {
       w.__printed += 1;
     };
-    const heard: { type: string; hz: number; seconds: number }[] = [];
+    const heard: string[] = [];
     w.__heard = heard;
-    class Ear {
-      currentTime = 0;
-      destination = {};
-      createGain() {
-        return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      heard.push(decodeURIComponent((this.src.split(/[?#]/)[0] ?? "").split("/").pop() ?? ""));
+      try {
+        return play.call(this).catch(() => undefined);
+      } catch {
+        return Promise.resolve();
       }
-      createOscillator() {
-        const osc = {
-          type: "sine",
-          frequency: { value: 0 },
-          at: 0,
-          connect() {},
-          start(at: number) {
-            osc.at = at;
-          },
-          stop(at: number) {
-            heard.push({ type: osc.type, hz: osc.frequency.value, seconds: at - osc.at });
-          },
-        };
-        return osc;
-      }
-    }
-    Object.defineProperty(window, "AudioContext", { value: Ear, configurable: true, writable: true });
+    };
   });
   await signIn(wh, CREW_USER, PASSWORD);
   await useTeam(wh, ground.warehouse);
@@ -201,8 +194,10 @@ async function crewPage(browser: Browser): Promise<Page> {
   return wh;
 }
 
-async function heard(page: Page): Promise<Tone[]> {
-  return page.evaluate(() => (window as unknown as { __heard?: Tone[] }).__heard ?? []);
+// The sounds heard so far, each by its file's name (a build adds a hash after it).
+async function heard(page: Page): Promise<string[]> {
+  const files = await page.evaluate(() => (window as unknown as { __heard?: string[] }).__heard ?? []);
+  return files.map((file) => SOUNDS.find((sound) => file.startsWith(sound)) ?? file);
 }
 
 type OrderRecord = {
@@ -312,20 +307,27 @@ async function openOrderPage(wh: Page, slot: string, step = 5) {
   await expect(wh.getByTestId(`order-status-${step}`).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// ONE order's hand over, as the crew does it now: its row's ⋯ on the Selesai dikemas tab › *Move to Handed over*
-// (`pick-queue-move-<id>-handover`) — at the default 1280 the row has its ⋯ alone (688b32d2,
-// a-rows-button-shows-only-from-1440; from 1440 its one button *Hand Over* does the same,
-// the-rows-button-is-its-steps-main-action) — then, since 3fd4427b (a-move-confirms-first-and-a-bulk-one-lists-its-orders),
-// its confirm, naming the order, answered yes; one OrderStatusChange; its result.
+// ONE order's hand over from its row: its ⋯ on the Selesai dikemas tab › *Move forward to Handed over*
+// (`pick-queue-move-<id>-handover` — a-rows-acts-are-all-in-its-menu-by-status: no width has a row's button any more; the
+// words picked-stands-between-confirmed-and-packed's) — then its confirm, naming the order by its resi (one order alone
+// keeps the small dialog, its identity card — a-bulk-dialog-lists-its-orders-with-a-box-each), answered yes; one
+// OrderStatusChange; its result.
 async function handOverFromRow(wh: Page, slot: string) {
   await openTab(wh, "packed", refOf(slot));
   await expect(wh.getByTestId(`pick-queue-row-${idOf(slot)}`)).toBeVisible({ timeout: 15_000 });
   await wh.getByTestId(`pick-queue-actions-${idOf(slot)}`).click();
   const step = wh.getByTestId(`pick-queue-move-${idOf(slot)}-handover`);
-  await expect(step).toHaveText("Move to Handed over");
+  await expect(step).toHaveText("Move forward to Handed over");
   await step.click();
-  const ask = wh.getByRole("alertdialog", { name: "Move to Handed over" });
-  await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf(slot));
+  return yesToTheHandover(wh, slot);
+}
+
+// The handover's confirm for one order — from its row's ⋯ or its own page's act, the list's one dialog (MoveConfirm): it
+// names the order by its resi (the one it was placed with — HOLD's number is kept, only its file was replaced); yes sends
+// one OrderStatusChange; the order's result.
+async function yesToTheHandover(wh: Page, slot: string) {
+  const ask = wh.getByRole("alertdialog", { name: "Move forward to Handed over" });
+  await expect(ask.getByTestId("pick-queue-move-confirm-order-receipt")).toHaveText(resiOf(slot));
   const [answer] = await Promise.all([
     wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
     ask.getByTestId("confirm-action").click(),
@@ -596,16 +598,21 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
         await wh.getByTestId(`pick-queue-select-${id}`).click();
       }
       await expect(wh.getByTestId("pick-queue-bulk-count")).toContainText("2 selected");
-      // The bar's Hand Over is Change Status's *Move to Handed over* since 3fd4427b (hand-over-is-a-line-of-ubah-status),
-      // and it confirms first, listing the two (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — nothing is sent
-      // until its yes.
+      // The bar's Hand Over is Change Status's *Move forward to Handed over* (hand-over-is-a-line-of-ubah-status; the words
+      // picked-stands-between-confirmed-and-packed's), and it confirms first, listing the two — nothing is sent until its
+      // yes. a-bulk-dialog-lists-its-orders-with-a-box-each: the confirm is a table with a box per order, all ticked, and
+      // says how many it takes on one line (`pick-queue-move-confirm-count`, *2 selected of 2 orders* — was the sentence
+      // *2 orders at …*).
       const moves = sent.length;
       await wh.getByTestId("pick-queue-bulk-move").click();
       await wh.getByTestId("pick-queue-bulk-move-handover").click();
-      const ask = wh.getByRole("alertdialog");
-      await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText("2 orders at");
+      const ask = wh.getByRole("alertdialog", { name: "Move forward to Handed over" });
+      await expect(ask.getByTestId("pick-queue-move-confirm-count")).toHaveText(/^2 selected\s*of 2 orders$/);
       await expect.soft(ask.getByTestId(`pick-queue-move-confirm-order-${hold}`)).toBeVisible();
       await expect.soft(ask.getByTestId(`pick-queue-move-confirm-order-${plain}`)).toBeVisible();
+      for (const id of [hold, plain]) {
+        await expect.soft(ask.getByTestId(`pick-queue-move-confirm-take-${id}`).locator('input[type="checkbox"]')).toBeChecked();
+      }
       expect.soft(sent.length, "no move before the confirm's yes").toBe(moves);
       const [answer] = await Promise.all([
         wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
@@ -623,15 +630,19 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
     });
 
     await test.step("the handover scan refuses the marked parcel — Reprint the label first, the wrong sound, nothing sent", async () => {
+      // Scan to Hand Over hears the scanner with no field since 61b116a7 (a-scanned-code-is-a-row-with-its-answer): a
+      // code is a burst of keys and Enter from the whole window — sent in one go from the page, so a busy runner cannot
+      // split it — and becomes a row of the dialog's table with its answer. The sound it made is returned.
       await wh.goto("/warehouse-orders");
       await wh.getByTestId("warehouse-orders-handover").click();
       await expect(wh.getByTestId("handover-dialog")).toBeVisible();
-      const field = wh.getByTestId("handover-scan");
-      await expect(field).toBeVisible();
-      const scan = async (code: string): Promise<Tone> => {
+      await expect(wh.getByTestId("handover-scan-hint")).toBeVisible();
+      const scan = async (code: string): Promise<string> => {
         const n = (await heard(wh)).length;
-        await field.fill(code);
-        await field.press("Enter");
+        await wh.evaluate((c) => {
+          const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+          for (const key of [...c, "Enter"]) target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        }, code);
         await expect.poll(async () => (await heard(wh)).length, { timeout: 15_000 }).toBe(n + 1);
         return (await heard(wh))[n]!;
       };
@@ -639,40 +650,52 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
       const moves = sent.length;
       const code = resiOf("HOLD");
       const wrong = await scan(code);
-      const entry = wh.getByTestId(`handover-entry-${code}`);
-      await expect.soft(entry).toHaveAttribute("data-state", "reprint");
-      await expect.soft(entry).toContainText("Reprint the label first");
-      await expect.soft(wh.getByTestId(`handover-reprint-${code}`)).toContainText(`Order #${hold}`);
+      // The marked parcel's row is Not valid — a label to reprint is one of Tidak valid's (a-scanned-code-is-a-row-with-
+      // its-answer), its order at Packed, the step the handover takes, so the mark is what keeps it back; the row names the
+      // order (#id). The row's own *Reprint the label first* is gone with that decision (its text left en.json): the
+      // answer is Not valid and its sound check-error (each-scan-answers-with-its-own-sound: *a reprint waiting*).
+      const entry = wh.getByTestId(`handover-row-${code}`);
+      await expect.soft(entry).toHaveAttribute("data-valid", "invalid");
+      await expect.soft(wh.getByTestId(`handover-valid-${code}`)).toHaveText("Not valid");
+      await expect.soft(entry).toContainText(`#${hold}`);
+      await expect.soft(entry).toContainText("Packed");
+      await expect.soft(wh.getByTestId("handover-submit"), "nothing to hand over").toBeDisabled();
       expect.soft(sent.length, "no move asked for the marked parcel").toBe(moves);
       expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(PACKED);
 
-      // The unmarked parcel scanned after it is Ready — the scan is always a mass since 3fd4427b
-      // (the-handover-scan-is-always-a-mass): one Hand Over n sends the ready ones, the marked parcel not among them —
-      // and its good tone tells the two apart.
+      // The unmarked parcel scanned after it is Valid — the scan is always a mass since 3fd4427b
+      // (the-handover-scan-is-always-a-mass): one Hand Over n sends the valid ones, the marked parcel not among them —
+      // and its good sound tells the two apart.
       const goodCode = newResiOf("EARLY");
       const good = await scan(goodCode);
-      await expect.soft(wh.getByTestId(`handover-entry-${goodCode}`)).toHaveAttribute("data-state", "ready");
+      await expect.soft(wh.getByTestId(`handover-row-${goodCode}`)).toHaveAttribute("data-valid", "valid");
       expect.soft(sent.length, "a scan alone moves nothing").toBe(moves);
       const submit = wh.getByTestId("handover-submit");
       await expect(submit).toHaveText("Hand Over 1");
       const [handed] = await Promise.all([wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)), submit.click()]);
       expect.soft(handed.status()).toBe(200);
-      expect.soft(sent[sent.length - 1], "the one move carries the ready parcel only").toEqual([early]);
-      await expect.soft(wh.getByTestId(`handover-entry-${goodCode}`)).toHaveAttribute("data-state", "handedOver");
-      await expect.soft(entry).toHaveAttribute("data-state", "reprint");
+      expect.soft(sent[sent.length - 1], "the one move carries the valid parcel only").toEqual([early]);
+      // Handed over, its row stays valid at its new status (was `handedOver`); the marked one stays Not valid.
+      await expect.soft(wh.getByTestId(`handover-row-${goodCode}`)).toContainText("Handed over");
+      await expect.soft(entry).toHaveAttribute("data-valid", "invalid");
       expect.soft((await orderOf(wh, early, ground.warehouse)).status).toBe(SHIPPING);
       expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(PACKED);
-      expect.soft(wrong.hz, "the wrong sound is lower than the good one").toBeLessThan(good.hz);
-      expect.soft(wrong.seconds, "the wrong sound is longer than the good one").toBeGreaterThan(good.seconds);
+      // each-scan-answers-with-its-own-sound — was a lower, longer oscillator tone: the marked parcel's sound is
+      // check-error, the valid one's correct.
+      expect.soft(wrong, "the marked parcel's sound: a reprint waiting").toBe("check-error");
+      expect.soft(good, "the valid parcel's sound").toBe("correct");
     });
 
     await test.step("the pick page's Mark Handed Over is refused by the server, in its words", async () => {
-      // Re-pointed (#238): the one pick page and the order's page have no hand over (the-pick-page-takes-any-number-of-
-      // orders: "the order's page and the list hold them") — one order's own hand over is its row's (the ⋯'s Move to
-      // Handed over at 1280; Hand Over, was Serah Kurir, the row's button from 1440 — 688b32d2).
+      // Re-pointed (#238): the one pick page has no hand over; since 61b116a7 the order's own page — where the reprint
+      // line is — has the list's acts (the-order-pages-acts-are-the-lists): on Selesai dikemas its *Move forward to Handed
+      // over*, asking first in the list's own confirm.
       await openOrderPage(wh, "HOLD");
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toBeVisible();
-      const result = await handOverFromRow(wh, "HOLD");
+      const act = wh.getByTestId("warehouse-order-move-handover");
+      await expect(act).toHaveText("Move forward to Handed over");
+      await act.click();
+      const result = await yesToTheHandover(wh, "HOLD");
       expect.soft(result?.moved ?? false).toBe(false);
       expect.soft(result?.refusedReason).toBe(REFUSAL);
       await expect.soft(wh.getByText("1 order not moved")).toBeVisible();
@@ -716,13 +739,16 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
     expect((await orderOf(wh, marked, ground.warehouse)).reprintLabel).toBe(true);
     expect((await orderOf(wh, plain, ground.warehouse)).reprintLabel ?? false).toBe(false);
 
+    // the-warehouse-list-is-laid-out-as-the-restock-list (#574, hfrada 61b116a7): the tabs carry no numbers any more —
+    // "the tab count follows" is read as the tab's own rows, narrowed to this test's two orders by `q`.
+    const rows = wh.getByTestId(/^pick-queue-row-\d+$/);
     await test.step("on Confirmed, the badge beside the marked order's status only", async () => {
       await openTab(wh, "confirm", q);
       await expect(wh.getByTestId(`pick-queue-row-${marked}`)).toBeVisible();
       await expect(wh.getByTestId(`pick-queue-row-${plain}`)).toBeVisible();
       await expect.soft(wh.getByTestId(`order-reprint-label-${marked}`)).toHaveText("Reprint label");
       await expect.soft(wh.getByTestId(`order-reprint-label-${plain}`)).toHaveCount(0);
-      await expect.soft(wh.getByTestId("pick-tab-count-confirm")).toHaveText("2");
+      await expect.soft(rows).toHaveCount(2);
     });
 
     await test.step("Needs reprint narrows the list on the server, in the address, and the count follows", async () => {
@@ -736,7 +762,7 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
       await expect.soft(wh.getByTestId(`${bar}-applied-reprint`)).toContainText("Needs reprint");
       await expect.soft(wh.getByTestId(`pick-queue-row-${plain}`)).toHaveCount(0, { timeout: 10_000 });
       await expect.soft(wh.getByTestId(`pick-queue-row-${marked}`)).toBeVisible();
-      await expect.soft(wh.getByTestId("pick-tab-count-confirm")).toHaveText("1");
+      await expect.soft(rows).toHaveCount(1);
 
       // The address alone opens it the same way.
       await openTab(wh, "confirm", q, "&reprint=1");
@@ -746,7 +772,7 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
       // Its chip's × takes it off at once (active-filters-are-a-line-of-chips-under-the-strip).
       await wh.getByTestId(`${bar}-applied-reprint-remove`).click();
       await expect.soft(wh.getByTestId(`pick-queue-row-${plain}`)).toBeVisible({ timeout: 10_000 });
-      await expect.soft(wh.getByTestId("pick-tab-count-confirm")).toHaveText("2");
+      await expect.soft(rows).toHaveCount(2);
     });
 
     await test.step("Daftar Ambil, per order: the marked order's block carries the badge, the other none", async () => {
@@ -759,8 +785,12 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
         await wh.getByTestId(`pick-queue-select-${id}`).click();
       }
       await expect(wh.getByTestId("pick-queue-bulk-count")).toContainText("2 selected");
-      await wh.getByTestId("pick-queue-bulk-pick-list").click();
-      await expect(wh).toHaveURL(/\/warehouse-orders\/pick\?/);
+      // ubah-status-is-boxes-with-their-counts + pick-is-one-act (#574): the bulk card's own Pick List is gone — Ubah
+      // Status opens the boxes, Daftar Ambil (`pick-queue-bulk-pick`) is one, and the pick opens OVER the list
+      // (ambil-pesanan-is-a-dialog-and-its-page-stays).
+      await wh.getByTestId("pick-queue-bulk-move").click();
+      await wh.getByTestId("pick-queue-bulk-popup").getByTestId("pick-queue-bulk-pick").click();
+      await expect(wh.getByTestId("order-pick-dialog")).toBeVisible();
       await expect(wh.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
       await wh.getByTestId("pick-view-awb").click();
       await expect(wh.getByTestId("pick-view-awb")).toHaveAttribute("data-state", "checked");

@@ -438,7 +438,7 @@ function BatchCreateRoute() {
   return <ByTeamType warehouse={<Navigate to="/inventories/batches" replace />} other={<BatchCreatePage />} />;
 }
 
-// …and one of its batches (owner: *"sesuaikan juga detailnya"*): the team's page of it; in a warehouse, the warehouse's.
+// …and one of its batches: the team's page of it; in a warehouse, the warehouse's.
 function SellingBatchDetailRoute() {
   const { batchId } = useParams();
   return (
@@ -572,7 +572,7 @@ export const router = createBrowserRouter([
       { path: "warehouse-orders", element: <PickQueuePage /> },
       // THE PICK PAGE, ONE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): their products in one walk,
       // the progress of the scan, what has to be taken, and the orders it is for; Set Picked moves them all at once. Opened
-      // by the list's and a row's Ambil Pesanan and the order's page with `?ids=…` — every warehouse role
+      // by the list's and a row's Daftar Ambil and the order's page with `?ids=…` — every warehouse role
       // reaches it, and only a writer scans. A static segment, so it ranks above `:orderId`.
       { path: "warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
       // Where the bulk pick list lived, before it and the one order's pick page became one page — the same orders land.
@@ -678,7 +678,7 @@ export const router = createBrowserRouter([
       { path: "inventories/restock/:requestId/reshipping", element: write(<RestockReshippingFormPage />) },
       // The warehouse ACCEPTS a delivery here (#157) — a page, not a dialog.
       { path: "inventories/restock/:requestId/accept", element: write(<RestockAcceptPage />) },
-      // THE LABELS HAVE ONE ADDRESS (owner: *"pakai 1 alamat saja"*, the-labels-have-one-address) — one restock or
+      // THE LABELS HAVE ONE ADDRESS (the-labels-have-one-address) — one restock or
       // several, `?ids=503` or `?ids=503,502` (labels-print-several-restocks). `labels` is static, so it ranks above
       // :requestId whatever the order here.
       { path: "inventories/restock/labels", element: <RestockLabelsPage /> },
@@ -688,7 +688,7 @@ export const router = createBrowserRouter([
         path: "inventories/restock/:requestId/labels",
         loader: ({ params }) => redirect(labelsPath([params.requestId ?? ""])),
       },
-      // THERE IS NO STRUK (owner: *"struk tidak dibutuhkan ternyata"*, there-is-no-struk) — the goods-received receipt
+      // THERE IS NO STRUK (there-is-no-struk) — the goods-received receipt
       // (#219) was built without a decision and is gone. Where it lived lands on the restock itself, by a loader redirect
       // like the moved picking and draft addresses.
       {

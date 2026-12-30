@@ -400,21 +400,25 @@ export async function switchToWarehouse(page: Page, g: OrderGround) {
   await expect(page.getByTestId("team-switcher")).toContainText(g.whName);
 }
 
-// MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page): on a Dikemas (processed) order's pick page every product
+// MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page): on a Pengambilan (processed) order's pick page every product
 // card is counted exact by the scanner — heard from the whole window, no field (a-product-is-fulfilled-by-scan-or-by-hand):
 // the product's code typed in a burst, then Enter, once per unit — and only then is the order's box tickable and Mark
 // Packed presses (checked-orders-are-marked-picked). Every order these specs place is one line of the ground's product.
 export async function pickByScan(page: Page, g: OrderGround, orderId: string) {
   await expect(page.getByTestId("pick-order-page")).toBeVisible();
-  // The walk is drawn for a Dikemas order: the progress a writer's scan fills.
+  // The walk is drawn for a Pengambilan (processed) order: the progress a writer's scan fills.
   await expect(page.getByTestId("pick-progress")).toBeVisible();
-  // No plain advance button for it (once Mark Picked, now Mark Packed — #183): Mark Packed stays off until the order's
+  // No plain advance button for it (once Mark Picked, now Mark Packed — #183): the marks stay off until the order's
   // box is ticked, and the box until every unit is counted.
-  // The button says its act and counts in a circle (a-button-says-its-act-and-counts-in-a-circle, #489): *Packed*, and
-  // no circle while nothing is ticked.
+  // pick-is-one-act (hfrada 61b116a7): the pick's foot has two marks — *Picked* (pick-order-set-picked, to Pengemasan)
+  // first and solid, *Packed* (pick-order-set-packed, to Selesai dikemas) under it. This branch's server has no status
+  // `picked` yet (pages/pick-queue/pending.ts: *Sudah Diambil* is refused), so the walk marks the order Packed.
+  // Each button says its act and counts in a circle (a-button-says-its-act-and-counts-in-a-circle, #489): *Packed*'s
+  // circle is `pick-order-set-packed-count` (`pick-order-set-count` is the first button's), none while nothing is ticked.
   const setPacked = page.getByTestId("pick-order-set-packed");
+  await expect(page.getByTestId("pick-order-set-picked")).toHaveText("Picked");
   await expect(setPacked).toHaveText("Packed");
-  await expect(page.getByTestId("pick-order-set-count")).toHaveCount(0);
+  await expect(page.getByTestId("pick-order-set-packed-count")).toHaveCount(0);
   await expect(setPacked).toBeDisabled();
   const box = page.getByTestId(`pick-order-check-${orderId}`);
   await expect(box.locator("input")).toBeDisabled();
@@ -425,35 +429,42 @@ export async function pickByScan(page: Page, g: OrderGround, orderId: string) {
     const line = lines.nth(i);
     const productId = ((await line.getAttribute("data-testid")) ?? "").replace("pick-scan-line-", "");
     const quantity = Number(await page.getByTestId(`pick-line-${productId}`).getAttribute("data-total"));
+    // a-pick-card-shows-asked-and-scanned: the count is two figures, *Asked* and *Scanned* — read from the line's
+    // data-need / data-have (was the text `n / quantity`).
+    await expect(line).toHaveAttribute("data-need", String(quantity));
 
     for (let n = 1; n <= quantity; n += 1) {
       // A scan is a burst under 100 ms a key: a slow machine can break one, so a unit the count did not take is
       // scanned again (one past the need is refused and counts nothing).
       await expect(async () => {
-        if ((await line.innerText()).trim() === `${n} / ${quantity}`) return;
+        if ((await line.getAttribute("data-have")) === String(n)) return;
         await page.keyboard.type(g.code);
         await page.keyboard.press("Enter");
-        await expect(line).toHaveText(`${n} / ${quantity}`, { timeout: 2_000 });
+        await expect(line).toHaveAttribute("data-have", String(n), { timeout: 2_000 });
       }).toPass({ timeout: 20_000 });
     }
     await expect(line).toHaveAttribute("data-exact", "true");
   }
   await expect(page.getByTestId("pick-scan-complete")).toBeVisible();
 
-  // #183: the ORDER's pick page marks it Packed (pick-order-set-packed, the ticked orders — *Selesai dikemas*, #239);
-  // "Set Picked" is the custom shipment's own.
+  // #183: the ORDER's pick marks it Packed (pick-order-set-packed, the ticked orders — *Selesai dikemas*, #239).
   await expect(box.locator("input")).toBeEnabled();
   await box.locator('[data-part="control"]').click();
   await expect(setPacked).toContainText("Packed");
-  await expect(page.getByTestId("pick-order-set-count")).toHaveText("1");
+  await expect(page.getByTestId("pick-order-set-packed-count")).toHaveText("1");
   await setPacked.click();
-  // Moved: the re-read lists it on, out of the walk — it is no longer Dikemas.
-  await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();
+  // Moved: the re-read lists it on, out of the walk — it is no longer Pengambilan. Marked from this very pick, its line
+  // says its new status alone, *Packed*, with no box and no *left out* line (PickSourceList's `marked` — hfrada 61b116a7,
+  // checked-orders-are-marked-picked 🔄 2026-12-30; was: `pick-order-left-out-<id>` under its status).
+  await expect(page.getByTestId(`pick-order-row-${orderId}`).getByTestId("order-status-5")).toHaveText("Packed");
+  await expect(box).toHaveCount(0);
+  await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
 }
 
 // EVERY MOVE ON THE WAREHOUSE LIST CONFIRMS FIRST (warehouse_order_list_decision.md
-// a-move-confirms-first-and-a-bulk-one-lists-its-orders): a row's step button opens the alertdialog titled with the act
-// (*Move to Packing*, *Move to Handed over*), and only its yes — the act's own words — moves the order.
+// a-move-confirms-first-and-a-bulk-one-lists-its-orders): a row's move opens the alertdialog titled with the act
+// (*Move forward to Picking*, *Move forward to Handed over* — ubah-status-is-boxes-with-their-counts' words), and only its
+// yes — the act's own words — moves the order.
 export async function yesToTheMove(page: Page, act: string) {
   const ask = page.getByRole("alertdialog", { name: act });
   await expect(ask).toBeVisible();
@@ -462,10 +473,9 @@ export async function yesToTheMove(page: Page, act: string) {
   await expect(ask).toBeHidden();
 }
 
-// A ROW'S MOVE FROM ITS ⋯ (hfrada 688b32d2, warehouse_order_list_decision.md the-rows-button-is-its-steps-main-action +
-// a-rows-button-shows-only-from-1440): the row's one button is its step's MAIN action (Cetak Resi · Ambil · Serahkan)
-// and shows only from 1440 wide — Playwright opens at 1280, and Confirm is no row button any more. Every move stays in
-// the row's ⋯ (`pick-queue-actions-<id>` → `pick-queue-move-<id>-<to>`) at any width, so these walks go through it.
+// A ROW'S MOVE FROM ITS ⋯ (a-rows-acts-are-all-in-its-menu-by-status, hfrada 61b116a7): a row has no button of its own at
+// any width — every act its status has is in the row's ⋯ (`pick-queue-actions-<id>` → `pick-queue-move-<id>-<to>`), in
+// Ubah status's words, so these walks go through it.
 async function moveFromTheRowMenu(page: Page, orderId: string, to: "confirm" | "handover", act: string) {
   await page.getByTestId(`pick-queue-actions-${orderId}`).click();
   const item = page.getByTestId(`pick-queue-move-${orderId}-${to}`);
@@ -474,38 +484,44 @@ async function moveFromTheRowMenu(page: Page, orderId: string, to: "confirm" | "
   await yesToTheMove(page, act);
 }
 
-// CONFIRM FROM THE LIST: on Perlu konfirmasi the row's ⋯ › Move to Packing, its confirm's yes — one OrderStatusChange —
-// moves the order to Dikemas and the row leaves the tab.
+// CONFIRM FROM THE LIST: on Perlu konfirmasi the row's ⋯ › Move forward to Picking, its confirm's yes — one
+// OrderStatusChange — moves the order to Pengambilan (`processed`) and the row leaves the tab.
 async function confirmFromTheRow(page: Page, orderId: string) {
   await page.goto("/warehouse-orders");
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
 
-  await moveFromTheRowMenu(page, orderId, "confirm", "Move to Packing");
+  await moveFromTheRowMenu(page, orderId, "confirm", "Move forward to Picking");
   await expect(row).toHaveCount(0);
 }
 
-// THE HANDOVER FROM THE LIST on Selesai dikemas — the row's ⋯ › Move to Handed over, then its confirm's yes, moves it
-// to Sudah diserahkan, the end of the warehouse's work: there its row has no move forward left in its ⋯.
+// THE HANDOVER FROM THE LIST on Selesai dikemas — the row's ⋯ › Move forward to Handed over, then its confirm's yes,
+// moves it to Sudah diserahkan, the end of the warehouse's work: there its row's ⋯ has no move left, only Cari Paket
+// among what changes nothing (a-rows-acts-are-all-in-its-menu-by-status — was: no step button on the row).
 async function handOverFromTheRow(page: Page, orderId: string) {
   await page.goto("/warehouse-orders?step=packed");
   await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
 
-  await moveFromTheRowMenu(page, orderId, "handover", "Move to Handed over");
+  await moveFromTheRowMenu(page, orderId, "handover", "Move forward to Handed over");
   await expect(row).toHaveCount(0);
 
   await page.getByTestId("pick-tab-handover").click();
   await expect(page.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
   await expect(row).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-step-${orderId}`)).toHaveCount(0);
+  await page.getByTestId(`pick-queue-actions-${orderId}`).click();
+  await expect(page.getByTestId(`pick-queue-find-${orderId}`)).toBeVisible();
+  await expect(page.locator(`[data-testid^="pick-queue-move-${orderId}-"]`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`pick-queue-find-${orderId}`)).toBeHidden();
 }
 
 // The warehouse walks an order to the courier — its three moves where they live now (the-old-warehouse-list-is-retired):
-// Move to Packing in the row's ⋯, Mark Packed on the order's pick page (/warehouse-orders/:id) after the item scan, Move
-// to Handed over in the row's ⋯. The page must already work in the ground's warehouse (`switchToWarehouse`).
+// Move forward to Picking in the row's ⋯, Mark Packed on the order's pick page (/warehouse-orders/:id) after the item
+// scan, Move forward to Handed over in the row's ⋯. The page must already work in the ground's warehouse
+// (`switchToWarehouse`).
 export async function walkToHandover(page: Page, g: OrderGround, orderId: string) {
   await confirmFromTheRow(page, orderId);
   await page.goto(`/warehouse-orders/${orderId}`);

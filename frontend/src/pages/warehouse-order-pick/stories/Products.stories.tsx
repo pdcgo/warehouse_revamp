@@ -1,16 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
+import { orders } from "../../../../.storybook/fixtures";
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam, inTabTitleFrame, tabTitleIs } from "../../../../.storybook/pageStory";
 import { withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { inventoryClient, orderClient, productClient, shopClient } from "../../../api/clients";
 import { escapeFrom } from "../../../components/chrome/layerStory";
+import { countIs } from "../../../features/picking/pickCountStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { At106, PICK_META, loaded } from "./kit";
 
-// THE PICK PAGE — the product cards: one per product, or each order's under its AWB. The page's stories are grouped by the
+// THE PICK PAGE — the product cards: one per product, or each order's under its resi. The page's stories are grouped by the
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -21,8 +23,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ONE CARD PER PRODUCT, IN WALK ORDER — Kaos Polos Hitam is wanted by all three orders: ONE card, its count over its state
-// at the right and no bar, and every rack side by side with its units summed over the orders (B-02-1: 2, from 103 and 104),
+// ONE CARD PER PRODUCT, IN WALK ORDER — Kaos Polos Hitam is wanted by all three orders: ONE card, its state
+// at the right over how many are asked and scanned, no bar, and every rack side by side with its units summed over the orders (B-02-1: 2, from 103 and 104),
 // never one chosen for the picker. Cards go by their first rack (A-01-1 before the unplaced pile, a product with no rack
 // last). Under the title, what the list is.
 export const OneCardPerProduct: Story = {
@@ -40,11 +42,12 @@ export const OneCardPerProduct: Story = {
     const kaos = canvas.getByTestId("pick-line-301");
     const count = canvas.getByTestId("pick-scan-line-301");
     const state = canvas.getByTestId("pick-line-state-301");
-    await expect(count).toHaveTextContent(/^0 \/ 4$/);
+    await countIs(count, 0, 4);
+    await expect(count).toHaveTextContent(/^Asked4Scanned0$/);
     await expect(state).toHaveTextContent("Waiting");
     await expect(state).toHaveAttribute("data-state", "waiting");
-    // The count OVER its state, at the card's right; no bar in the card.
-    await expect(state.getBoundingClientRect().top).toBeGreaterThan(count.getBoundingClientRect().bottom - 1);
+    // The two figures UNDER the state, at the card's right (a-pick-card-shows-asked-and-scanned); no bar in the card.
+    await expect(count.getBoundingClientRect().top).toBeGreaterThan(state.getBoundingClientRect().bottom - 1);
     await expect(Math.abs(state.getBoundingClientRect().right - count.getBoundingClientRect().right)).toBeLessThan(2);
     await expect(kaos.querySelector("[data-part='track']")).toBeNull();
     await expect(canvas.getByTestId("pick-products-line")).toHaveTextContent("The products to pick in this session");
@@ -76,11 +79,11 @@ export const ARackIsAPill: Story = {
   },
 };
 
-// PER AWB — the same count read under each order's AWB: ONE CARD per Dikonfirmasi order (owner: *"untuk produk per awb buat
-// card awbnya, dan yang sekarang terlalu panjang ke bawah"*), its products as rows in it — not a card each — with that
-// order's own racks; the order's count and state head it, each row's count stands over its state.
-export const ByAwb: Story = {
-  name: "By AWB",
+// PER RESI & ID — the same count read under each order's resi: ONE CARD per order to pick, headed on gray by its resi and
+// its Order ID — both to copy — then n / total and its state; its products are rows in it, not a card each, with that
+// order's own racks. An order with no resi says so, with nothing to copy.
+export const ByResi: Story = {
+  name: "By resi",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -91,16 +94,21 @@ export const ByAwb: Story = {
       .map((el) => el.dataset.testid)
       .filter((id) => /^pick-awb-\d+$/.test(id ?? ""));
     await expect(groups).toEqual(["pick-awb-101", "pick-awb-103", "pick-awb-104"]);
-    await expect(canvas.getByTestId("pick-awb-101")).toHaveTextContent("AWB");
-    await expect(canvas.getByTestId("pick-awb-line-count-101-301")).toHaveTextContent(/^0 \/ 2$/);
+    const resi = orders.find((o) => o.id === 101n)!.receiptCode;
+    await expect(canvas.getByTestId("pick-awb-resi-101-copy")).toHaveTextContent(resi);
+    await expect(canvas.getByTestId("pick-awb-order-101-copy")).toHaveTextContent("SP-2409-8841");
+    // Both on the head's one line while they fit.
+    const lineOf = (id: string) => Math.round(canvas.getByTestId(id).getBoundingClientRect().top);
+    await expect(Math.abs(lineOf("pick-awb-resi-101") - lineOf("pick-awb-order-101"))).toBeLessThan(6);
+    await countIs(canvas.getByTestId("pick-awb-line-count-101-301"), 0, 2);
     await expect(canvas.getByTestId("pick-awb-line-state-101-301")).toHaveTextContent("Waiting");
-    await expect(canvas.getByTestId("pick-awb-line-count-103-301")).toHaveTextContent(/^0 \/ 1$/);
+    await countIs(canvas.getByTestId("pick-awb-line-count-103-301"), 0, 1);
     await expect(canvas.getByTestId("pick-awb-shelf-103-301-43")).toHaveTextContent("B-02-1");
     await expect(canvas.getByTestId("pick-products-line")).toHaveTextContent("under its AWB");
     // 101's three products are three ROWS of one card, not three cards.
     const card = canvas.getByTestId("pick-awb-101");
     await expect(card.querySelectorAll('[data-testid^="pick-awb-line-101-"][data-total]')).toHaveLength(3);
-    await expect(canvas.getByTestId("pick-awb-count-101")).toHaveTextContent(/^0 \/ 4$/);
+    await expect(canvas.getByTestId("pick-awb-count-101")).toHaveTextContent(/^0 \/ 4 items$/);
     await expect(canvas.getByTestId("pick-awb-state-101")).toHaveTextContent("Waiting");
 
     // A row counted by hand says so in its own state, and the order's head follows.
@@ -110,8 +118,28 @@ export const ByAwb: Story = {
   },
 };
 
-// A PRODUCT SHOWS ITS PICTURE (owner: *"kenapa gambar produk tidak ada di sini dan di detail, harusnya ada"*,
-// a-product-line-shows-its-picture) — Beras, the fixture product with one; a click opens it big
+// ON A PHONE (a-pick-card-shows-asked-and-scanned) — a product is one block the whole width in both views: its two
+// figures side by side, its − + and Penuhi a thumb high under them; an order's head is its resi and its Order ID alone.
+export const OnAPhone: Story = {
+  name: "On a phone",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const [asked, scanned] = [...canvas.getByTestId("pick-scan-line-301").children] as HTMLElement[];
+    await expect(Math.abs(asked!.getBoundingClientRect().width - scanned!.getBoundingClientRect().width)).toBeLessThan(2);
+    await expect(canvas.getByTestId("pick-line-fill-301").getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
+
+    await userEvent.click(canvas.getByTestId("pick-view-awb"));
+    await waitFor(() => expect(canvas.getByTestId("pick-awb-resi-101")).toBeVisible());
+    await expect(canvas.queryByTestId("pick-awb-count-101")).toBeNull();
+    await expect(canvas.queryByTestId("pick-awb-state-101")).toBeNull();
+    await userEvent.click(canvas.getByTestId("pick-awb-inc-101-301"));
+    await countIs(canvas.getByTestId("pick-awb-line-count-101-301"), 1, 2);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  },
+};
+
+// A PRODUCT SHOWS ITS PICTURE (a-product-line-shows-its-picture) — Beras, the fixture product with one; a click opens it big
 // (a-small-picture-opens-its-preview). The lines carry no picture: the page reads them in one ProductByIds. At the order's
 // own address the browser tab names it by its number (the-browser-tab-names-the-page-and-its-record).
 export const AProductShowsItsPicture: Story = {
@@ -170,7 +198,7 @@ export const PicturesAskedWithTheRacks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Held: the racks. Asked all the same — the pictures of the Dikonfirmasi orders' products (101, 103, 104).
+    // Held: the racks. Asked all the same — the pictures of the Pengambilan orders' products (101, 103, 104).
     await waitFor(
       () => {
         expect(callsOf(inventoryClient.stockPickLocations).length).toBeGreaterThan(0);

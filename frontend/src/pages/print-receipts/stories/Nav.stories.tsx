@@ -58,7 +58,7 @@ export const EachOrderByItsAwb: Story = {
   },
 };
 
-// A ROW IS ITS STATUS AND ITS LABEL (owner: *"id ganti jadi status"*) — no id: the status the list's step column shows,
+// A ROW IS ITS STATUS AND ITS LABEL — no id: the status the list's step column shows,
 // the label in a line, red when it is invalid; a green check only once printed.
 export const AStatusAndALabelARow: Story = {
   name: "Status and label a row",
@@ -67,7 +67,7 @@ export const AStatusAndALabelARow: Story = {
     await drawn(canvasElement);
 
     await expect(canvas.getByTestId("print-receipts-step-110")).toHaveTextContent("To confirm");
-    await expect(canvas.getByTestId("print-receipts-step-103")).toHaveTextContent("Packing");
+    await expect(canvas.getByTestId("print-receipts-step-103")).toHaveTextContent("Picking");
     for (const id of [110n, 103n, 101n]) {
       await expect(groupOf(canvasElement, id)).toBe("notPrinted");
       await expect(canvas.getByTestId(`print-receipts-label-${id}`)).toHaveAccessibleName("Label");

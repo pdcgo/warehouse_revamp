@@ -6,7 +6,7 @@ import type { OrderStatusId } from "../../components/badges/OrderStatusBadge";
 //
 // This file used to be a bridge: the owner's eight decided statuses folded onto a contract that still
 // carried the old six, with a colour table of its own because the badge could not key on statuses the
-// enum lacked. The enum now carries the eleven (00015), so a stage IS a status: its name and colour are
+// enum lacked. The enum now carries them all (00015, 00066), so a stage IS a status: its name and colour are
 // `OrderStatusBadge`'s, and nothing here can disagree with the badge in the row.
 
 export type OrderStageId = OrderStatusId;

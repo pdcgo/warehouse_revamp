@@ -8,7 +8,7 @@ each old heading there now points here.
 
 | decision | what it settles |
 | --- | --- |
-| [status-colours-are-carried-over-verbatim](#status-colours-are-carried-over-verbatim) | every status keeps the hue it had, collisions included |
+| [status-colours-are-carried-over-verbatim](#status-colours-are-carried-over-verbatim) | every status keeps the hue it had, collisions included — 🔄 2026-12-30: The adjacent pale blues of the building are gone: packed is indigo and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) |
 | [the-row-shows-total-beli-and-total-mp](#the-row-shows-total-beli-and-total-mp) | two totals: what it cost us, and what the platform paid — it REPLACES an-order-total-is-goods-plus-fulfilment |
 | [the-margin-is-mp-minus-total-beli](#the-margin-is-mp-minus-total-beli) | margin and its percentage are both measured against the MARKETPLACE price |
 | [every-date-gets-its-own-column](#every-date-gets-its-own-column) | three dates, three columns — it REPLACES two-dates-and-two-totals-with-ours-leading |
@@ -21,7 +21,8 @@ each old heading there now points here.
 | [root-reads-every-teams-orders](#root-reads-every-teams-orders) | a request scoped to the root team reads every team's orders: the list, its counts and order detail |
 | [finish-order-on-a-return-waits-for-the-withdrawal](#finish-order-on-a-return-waits-for-the-withdrawal) | a `return` order's menu drops *Selesaikan Order* until settlement can show the withdrawal |
 | [one-tab-per-status](#one-tab-per-status) | one tab per decided status plus All, in the status diagram's order; `return_completed` has its own |
-| [shipping-is-cyan-and-picked-is-sky](#shipping-is-cyan-and-picked-is-sky) | picked joins processed in sky; shipping, the handover, gets its own cyan |
+| [shipping-is-cyan-and-picked-is-sky](#shipping-is-cyan-and-picked-is-sky) | picked joins processed in sky; shipping, the handover, gets its own cyan — 🔄 2026-12-30: Shipping is teal, packed (the *picked* of this section) indigo, and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) |
+| [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) | the building's four steps are told apart by colour: processed sky, picked orange, packed indigo, shipping teal |
 | [pink-follows-retur-diterima-to-return-completed](#pink-follows-retur-diterima-to-return-completed) | return completed is pink, *Retur Diterima*'s colour; return is red |
 | [the-order-import-moves-statuses-only](#the-order-import-moves-statuses-only) | the order list's Import moves statuses only; payouts and withdrawals come from Settlement Imports |
 | [the-seller-edits-the-resi-until-handover](#the-seller-edits-the-resi-until-handover) | Edit Resi is the seller's, on pending, processed and picked; it changes the number, the label file, or both; frozen from shipping |
@@ -89,6 +90,8 @@ flowchart LR
   A --> S["order status"]
   W --> T["alerts, fields, toasts"]
 ```
+
+🔄 *(2026-12-30)* The adjacent pale blues of the building are gone: packed is indigo and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue).
 
 ---
 
@@ -547,6 +550,38 @@ flowchart LR
 | the order of hues | sky → cyan → blue runs in journey order: in the building, handed over, on the road |
 | where | the one map `ORDER_STATUSES` in [OrderStatusBadge.tsx](../../../frontend/src/components/badges/OrderStatusBadge.tsx). The tabs, the stepper and the timeline all read it |
 | ✅ built *(2026-10-21)* | shipping moved from sky to cyan. Storybook: *Components/Badges/OrderStatusBadge → All Statuses* |
+
+🔄 *(2026-12-30)* Shipping is teal, packed (the *picked* of this section) indigo, and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue).
+
+---
+
+## each-warehouse-step-has-its-own-hue
+
+> Owner, 2026-12-30 — as understood: most of the status colours looked the same, so they are to be told apart.
+
+```mermaid
+flowchart LR
+  P["pending - amber"] --> A["processed - sky"] --> K["picked - orange"] --> S["packed - indigo"] --> H["shipping - teal"] --> D["shipped - blue"] --> C["completed - green"]
+```
+
+| status | hue | was |
+| --- | --- | --- |
+| `processed` | sky | sky |
+| `picked`, new | orange | — |
+| `packed` | indigo | sky, as `processed` |
+| `shipping` | teal | cyan, beside sky |
+
+| | |
+| --- | --- |
+| why these | in the warehouse's list all four stand in one column, and the badge's colour is what the crew reads first. No two steps in a row are near each other |
+| unchanged | pending amber, shipped blue, completed green, and the ways off: problem and lost purple, return red, return completed pink, cancel rose |
+| the hues' own pair | orange is beside pending's amber on the wheel; processed stands between them |
+| where | the one map `ORDER_STATUSES` in [OrderStatusBadge.tsx](../../../frontend/src/components/badges/OrderStatusBadge.tsx), read by the tabs, the cards, the pills, the stepper and the timeline |
+| built | Storybook: *Components/Badges/OrderStatusBadge → All Statuses*, which also checks the seven differ |
+
+**What it replaces.** The hues of picked and shipping in
+[shipping-is-cyan-and-picked-is-sky](#shipping-is-cyan-and-picked-is-sky). The status itself is
+[picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
 
 ---
 

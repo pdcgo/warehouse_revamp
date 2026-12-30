@@ -11,6 +11,7 @@ import {
   PackageX,
   Navigation,
   RotateCcw,
+  ShoppingBasket,
   ShoppingCart,
   Truck,
   Undo2,
@@ -45,6 +46,7 @@ export interface TimelinePanelProps {
 const LOOK: Partial<Record<OrderStatus, { icon: LucideIcon; palette?: string }>> = {
   [OrderStatus.PENDING]: { icon: ShoppingCart },
   [OrderStatus.PROCESSED]: { icon: CheckCircle2 },
+  [OrderStatus.PICKED]: { icon: ShoppingBasket },
   [OrderStatus.PACKED]: { icon: PackageCheck },
   [OrderStatus.SHIPPING]: { icon: Truck },
   [OrderStatus.SHIPPED]: { icon: Navigation },
@@ -78,6 +80,7 @@ export function timelineIcon(log: OrderTimelineLog, index: number): LucideIcon {
 const AWAITING_KEY: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "orders.timeline.awaitingConfirm",
   [OrderStatus.PROCESSED]: "orders.timeline.awaitingPick",
+  [OrderStatus.PICKED]: "orders.timeline.awaitingPack",
   [OrderStatus.PACKED]: "orders.timeline.awaitingShip",
   [OrderStatus.SHIPPING]: "orders.timeline.awaitingShipped",
   [OrderStatus.SHIPPED]: "orders.timeline.awaitingDelivery",

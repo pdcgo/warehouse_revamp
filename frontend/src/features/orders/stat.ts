@@ -15,7 +15,7 @@ export interface OrderStatSummary {
   count: (status: OrderStatus) => number;
   /** Placed — nobody on the selling side has accepted these yet. */
   toConfirm: number;
-  /** Confirmed, picking or packed — handed over, not yet gone. */
+  /** Confirmed, picked or packed — with the warehouse, not yet gone. */
   inWarehouse: number;
   /** Shipped — out of the building. */
   shipped: number;
@@ -25,9 +25,9 @@ export interface OrderStatSummary {
   avgOrder: number;
 }
 
-// The statuses that mean "the warehouse has this": confirmed and being picked, or packed and waiting for
-// the handover. Both are sitting with the crew, which is the answer to "who is this sitting with".
-const IN_WAREHOUSE = [OrderStatus.PROCESSED, OrderStatus.PACKED];
+// The statuses that mean "the warehouse has this": confirmed and waiting to be picked, picked and waiting to be packed, or
+// packed and waiting for the handover. All are sitting with the crew, which is the answer to "who is this sitting with".
+const IN_WAREHOUSE = [OrderStatus.PROCESSED, OrderStatus.PICKED, OrderStatus.PACKED];
 
 // The statuses that mean "it has left the building": handed to the courier, or seen moving on the platform.
 const LEFT_THE_BUILDING = [OrderStatus.SHIPPING, OrderStatus.SHIPPED];

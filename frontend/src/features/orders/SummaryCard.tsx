@@ -1,6 +1,7 @@
 import { Children, isValidElement } from "react";
 import type { ElementType, ReactNode } from "react";
 import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
+import type { OrderStatusHue } from "../../components/badges/OrderStatusBadge";
 
 // ONE SUMMARY CARD, AND ONE STRIP OF THEM — shared by the order list's summary and the drafts page's, so
 // every tab of the screen draws the same card (owner).
@@ -192,9 +193,10 @@ export function SummaryCard({
   /**
    * THE FIGURE ALONE IN A STATUS TONE — the card keeps its grey ground, line and icon (owner, on a restock's five box
    * cards,
-   * a-box-cards-figure-is-coloured-when-there-is-one). `tone` colours the whole card; this, only the number.
+   * a-box-cards-figure-is-coloured-when-there-is-one). `tone` colours the whole card; this, only the number. A card that
+   * counts one order status takes that status's own hue, its badge's.
    */
-  valueTone?: "success" | "warning" | "info" | "error";
+  valueTone?: "success" | "warning" | "info" | "error" | OrderStatusHue;
   /**
    * A SMALL ICON IN THE CARD'S TOP-RIGHT CORNER — what the figure is about, at a glance (owner, on the warehouse's restock
    * list, the-warehouse-restock-cards-carry-an-icon-and-a-large-figure). A

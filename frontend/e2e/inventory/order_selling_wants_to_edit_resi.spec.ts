@@ -30,9 +30,11 @@ import { API_URL } from "../env";
 //   status) naming the old and the new — "Resi: OLD → NEW · Label: old.pdf → new.pdf". From shipping on it is gone and
 //   the server refuses it (FailedPrecondition).
 // - a-label-scan-reads-the-ref-or-the-receipt (docs/business/inventory/order_decision.md): a scan of the label finds the
-//   order by its marketplace ref OR its tracking number — for the crew (a writer) in Orders › Kemas Pesanan, the pick
-//   station that took Scan Label's place in #182 (the-pick-station-design-is-accepted, amending
-//   scan-label-opens-the-pick-page: an order not Dikonfirmasi is shown with its status and *Buka*, its pick page).
+//   order by its marketplace ref OR its tracking number — for the crew (a writer) in Orders › Pindai untuk Ambil (en
+//   *Scan to Pick*, the header ⋯'s first line on a desktop), the pick station that took Scan Label's place in #182
+//   (the-pick-station-design-is-accepted; since hfrada 61b116a7 a-scanned-code-is-a-row-with-its-answer: every code a
+//   row with its answer, and picked-stands-between-confirmed-and-packed: an order still to pick — Perlu konfirmasi too —
+//   is valid, and *Pick List* opens its pick over the list).
 // - a-warehouse-prints-the-labels-of-orders-it-ships (docs/technical/frontend/warehouse_order_list_decision.md), as the
 //   print page does it since #238b (the-print-page-previews-each-label, the-labels-print-through-the-browser): the page
 //   reads the order's label with ONE OrderLabels of that order, recording nothing, and draws it (pdf.js); Print is the
@@ -54,9 +56,10 @@ import { API_URL } from "../env";
 // - `warehouse sees new resi` — the crew's Orders, narrowed by the order's ref, draws the order's row with the NEW
 //   tracking number; the order read as the warehouse carries it too; and since #103 the crew's own order page (its
 //   Info tab, `order-detail-resi`) shows the NEW number, not the old one.
-// - `receipt scan finds order by new resi` — Orders › Kemas Pesanan (the crew's door since #182): the OLD number finds
-//   nothing any more ("none"), the NEW one finds the order — pending, so the station shows it with its status and Buka —
-//   and Buka opens the order's own page (/warehouse-orders/<id>).
+// - `receipt scan finds order by new resi` — Orders › Pindai untuk Ambil (the crew's door since #182), each label
+//   scanned with no field: the OLD number finds nothing any more (its row *Not found*), the NEW one finds the order —
+//   its row valid (pending is still to pick), with its #id, its ref and its status — and the station's *Pick List* opens
+//   the pick of that order over the list (was: *Buka* opened /warehouse-orders/<id>, the same pick on its own page).
 // - `warehouse prints new label` — the crew's print page for the order: its preview draws ONE paper (the new 1-page
 //   Shopee label, not the old 2-page Lazada one); Print: ONE recording OrderLabels, the order included, ONE browser print
 //   of one paper and no PDF opened — and the file that print recorded is the NEW label: its page count is the new file's.
@@ -299,6 +302,19 @@ async function uploadLabel(page: Page, teamId: string, sample: string, filename:
   return String((await ok(page, "document.v1.DocumentService/ConfirmUpload", { uploadToken: up.uploadToken })).document.id);
 }
 
+// One label scanned into the open pick station (Pindai untuk Ambil) — with no field, as the crew's scanner does: the code
+// typed in a burst, then Enter, heard from the whole window (a-scanned-code-is-a-row-with-its-answer). The code is a row
+// at once, asked about; a burst a slow machine broke left no row of it, so it is scanned again.
+async function scanIntoStation(page: Page, code: string) {
+  const row = page.getByTestId(`pick-station-row-${code}`);
+  await expect(async () => {
+    if ((await row.count()) > 0) return;
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 // ── the ground ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function seed(browser: Browser) {
@@ -466,29 +482,37 @@ test.describe("selling:owner wants to fix an order's resi (status: pending · ne
       });
 
       await test.step("then: receipt scan finds order by new resi", async () => {
-        // The crew writes, so its door is Kemas Pesanan — the pick station (#182), in Scan Label's place.
+        // The crew writes, so its door is the pick station (#182), in Scan Label's place — *Pindai untuk Ambil* now, on a
+        // desktop the header ⋯'s first line (picked-stands-between-confirmed-and-packed: *the header*). It hears the
+        // scanner alone and lists every code as a row with its answer (a-scanned-code-is-a-row-with-its-answer).
         await wh.goto("/warehouse-orders");
         await expect(wh.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
+        await wh.getByTestId("warehouse-orders-actions").click();
         await wh.getByTestId("warehouse-orders-pick-station").click();
-        const label = wh.getByTestId("pick-station-label");
-        await expect(label).toBeVisible();
+        await expect(wh.getByTestId("pick-station")).toBeVisible();
 
-        // The old number is no label of this order any more.
-        await label.fill(was);
-        await label.press("Enter");
-        await expect.soft(wh.getByTestId("pick-station-result")).toHaveAttribute("data-state", "none");
+        // The old number is no label of this order any more: its row reads Not found.
+        await scanIntoStation(wh, was);
+        await expect.soft(wh.getByTestId(`pick-station-row-${was}`)).toHaveAttribute("data-valid", "notFound", { timeout: 15_000 });
         await expect.soft(wh).toHaveURL(/\/warehouse-orders$/);
 
-        // The new one finds it: pending, so the station shows it with its status — and its Buka opens the order.
-        await label.fill(now);
-        await label.press("Enter");
-        const found = wh.getByTestId("pick-station-elsewhere");
-        await expect(found).toBeVisible({ timeout: 15_000 });
+        // The new one finds it: pending — Perlu konfirmasi is picked too now (picked-stands-between-confirmed-and-packed:
+        // *Pindai untuk Ambil … valid: any still to pick*), so its row is valid, with its ref and its status — and the
+        // station's Pick List opens the pick with it, over the list (ambil-pesanan-is-a-dialog-and-its-page-stays; was:
+        // the station's *Buka* opened /warehouse-orders/<id>).
+        await scanIntoStation(wh, now);
+        const found = wh.getByTestId(`pick-station-row-${now}`);
+        await expect(found).toHaveAttribute("data-valid", "valid", { timeout: 15_000 });
+        await expect.soft(found).toContainText(`#${orderId}`);
         await expect.soft(found).toContainText(refOf(slot));
         await expect.soft(found.getByTestId("order-status-1")).toBeVisible();
-        await wh.getByTestId("pick-station-elsewhere-open").click();
-        await expect(wh).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`), { timeout: 15_000 });
-        await expect.soft(wh.getByTestId("order-status-1").first()).toBeVisible();
+        await expect(wh.getByTestId("pick-station-pick")).toHaveText("Pick List 1");
+        await wh.getByTestId("pick-station-pick").click();
+        const pick = wh.getByTestId("order-pick-dialog");
+        await expect(pick).toBeVisible({ timeout: 15_000 });
+        await expect.soft(wh).toHaveURL(/\/warehouse-orders$/);
+        await expect.soft(pick.getByTestId(`pick-order-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
+        await expect.soft(pick.getByTestId(`pick-order-awb-${orderId}`)).toContainText(now);
       });
     } finally {
       await wh.close();

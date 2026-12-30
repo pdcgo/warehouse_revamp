@@ -32,12 +32,12 @@ import { API_URL } from "../env";
 //   order back; the move is the warehouse's, with a note in order_timeline_logs.
 // - the warehouse's list makes the move (the pick page says "a move back to pending is the list's"): a row's menu ›
 //   back to Perlu konfirmasi opens a dialog that asks for the reason, and the reason travels with the move.
-// - the steps' words (#239, the-steps-read-dikemas-then-selesai-dikemas): processed reads Dikemas (Packing), packed
-//   Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/warehouse-orders/<id>/detail` reads it; a
-//   step move — Confirm too — is the list's (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
-//   hfrada's 688b32d2 (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440): a row's one button
-//   is its step's MAIN action (Perlu konfirmasi: Print Label, only with a label file) and shows only from 1440 wide;
-//   Confirm is no row button any more — a pending row's move forward is its ⋯ › *Move to Packing*.
+// - the steps' words (picked-stands-between-confirmed-and-packed, hfrada 61b116a7): processed reads Pengambilan (Picking),
+//   packed Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/warehouse-orders/<id>/detail` reads it.
+//   a-rows-acts-are-all-in-its-menu-by-status: a row has no button of its own at any width — every act of its status is
+//   in its ⋯, in Ubah status's words (ubah-status-is-boxes-with-their-counts): a pending row's move forward is its ⋯ ›
+//   *Move forward to Picking*, a Picking row's way back *Move back to To confirm*, which opens the one step-back dialog
+//   (StepBackDialog) asking the reason.
 //
 // The selling team's thens are read by its owner (selling:owner) on a second page.
 //
@@ -238,19 +238,22 @@ async function expectBackToPending(page: Page, answer: Response, step: string, s
   await openStep(page, "toConfirm", slot);
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect.soft(row).toBeVisible({ timeout: 15_000 });
-  // Pending again — Confirm is its first job once more: the row's ⋯ offers Move to Packing, and no move back (a pending
-  // order is already back). Since 688b32d2 Confirm is no row button (the-rows-button-is-its-steps-main-action: a pending
-  // row's one button is Print Label, shown only from 1440 wide — a-rows-button-shows-only-from-1440); the move is the ⋯'s.
+  // Pending again — Confirm is its first job once more: the row's ⋯ offers Move forward to Picking, and no move back (a
+  // pending order is already back). Every act of a row is in its ⋯ (a-rows-acts-are-all-in-its-menu-by-status), in Ubah
+  // status's words (ubah-status-is-boxes-with-their-counts; processed reads Picking — picked-stands-between-confirmed-and-packed).
   if ((await row.count()) > 0) {
     await page.getByTestId(`pick-queue-actions-${orderId}`).click();
-    await expect.soft(page.getByTestId(`pick-queue-move-${orderId}-confirm`)).toHaveText("Move to Packing");
+    await expect.soft(page.getByTestId(`pick-queue-move-${orderId}-confirm`)).toHaveText("Move forward to Picking");
     await expect.soft(page.getByTestId(`pick-queue-move-${orderId}-toConfirm`)).toHaveCount(0);
     await page.keyboard.press("Escape");
   }
 
-  // The order's own page reads it pending.
+  // The order's own page reads it pending — its heading's badge (the-trail-and-the-notes-are-one-drawing: the page's
+  // trail draws each move's badges too).
   await page.goto(`/warehouse-orders/${orderId}/detail`);
-  await expect.soft(page.getByTestId("order-status-1")).toBeVisible({ timeout: 15_000 });
+  await expect
+    .soft(page.getByTestId("warehouse-order-enter-heading").getByTestId("order-status-1"))
+    .toBeVisible({ timeout: 15_000 });
 }
 
 // then: note shown in order timeline — the warehouse's detail › Timeline, and the record.

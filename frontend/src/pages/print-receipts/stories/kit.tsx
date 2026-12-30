@@ -17,7 +17,7 @@ import { LEGACY_UNBOXING_KEY, RESI_SETTINGS_KEY } from "../settings";
 // and spreads the rest from here. The fixture knobs return their restore, so a story leaves the fixtures as it found
 // them; the handover's Per kurir stories (Pages/Warehouse Order/List) borrow `on110AsJnt`.
 //
-// The orders, Gudang Pusat (11)'s: 110 (Kenanga, To confirm, J&T), 103 (Melati, Packing — a reprint), 102 (Melati,
+// The orders, Gudang Pusat (11)'s: 110 (Kenanga, To confirm, J&T), 103 (Melati, Picking — a reprint), 102 (Melati,
 // To confirm, NO label), 101 (Melati, To confirm), and 105 (Melati, Packed — a label of TWO pages). Each label is a
 // synthetic file (.storybook/labelFiles — invented names only), drawn by the page as the real ones are.
 

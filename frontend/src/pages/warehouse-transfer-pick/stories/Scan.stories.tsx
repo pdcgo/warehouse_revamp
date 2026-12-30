@@ -20,9 +20,9 @@ export const AScanCounts: Story = {
     const canvas = await loaded(canvasElement);
 
     await scan("SKU-GULA-1K");
-    await waitFor(() => expect(canvas.getByTestId("pick-order-count-609")).toHaveTextContent(/^1 \/ 8$/));
-    await expect(canvas.getByTestId("pick-order-state-609")).toHaveTextContent("Partial");
-    await expect(canvas.getByTestId("pick-order-count-601")).toHaveTextContent(/^0 \/ 16$/);
+    await waitFor(() => expect(canvas.getByTestId("pick-order-state-609")).toHaveTextContent("Partial"));
+    await expect(canvas.getByTestId("pick-progress-value")).toHaveTextContent(/^1 \/ /);
+    await expect(canvas.getByTestId("pick-order-state-601")).toHaveAttribute("data-state", "waiting");
   },
 };
 

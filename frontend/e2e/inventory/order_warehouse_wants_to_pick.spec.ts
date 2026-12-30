@@ -44,10 +44,16 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   amends scan-label-opens-the-pick-page, and since hfrada's 688b32d2 #the-pick-scan-lists-orders-for-the-pick-page:
 //   the label puts its Dikemas order INTO THE STATION'S LIST, and *Ambil Pesanan n* / Pick Orders n opens the pick page
 //   `/warehouse-orders/pick?ids=…` with the listed orders — the goods are scanned and the order marked there);
+//   🔄 hfrada 61b116a7: the station is *Pindai untuk Ambil* / Scan to Pick (picked-stands-between-confirmed-and-packed),
+//   a line of the header's ⋯ on a desktop; it has no field — the scanner is heard from the window — and every code is a
+//   row of its table with its answer, Valid / Not valid / Not found (a-scanned-code-is-a-row-with-its-answer); its
+//   *Daftar Ambil n* / Pick List n (pick-is-one-act) opens the pick OVER the list as a dialog
+//   (ambil-pesanan-is-a-dialog-and-its-page-stays — `/warehouse-orders/pick?ids=…` still draws the same body as a page);
 //   the-pick-page-opens-first-by-the-label — the racks first, EVERY rack the take drew from with its
 //   own quantity (#135/#151); the-item-scans-live-on-the-page — a scan counts its line up to the ordered quantity, an item
 //   not on the order or one too many is refused with the wrong sound, Set Picked is on only once every line is exact;
-//   two people on one order each count on their own page, and the second Set Picked changes nothing.
+//   two people on one order each count on their own page, and the second Set Picked changes nothing. 🔄 61b116a7: one
+//   too many now *sounds as already full, not as an error* (a-pick-card-shows-asked-and-scanned) — still refused.
 // - two-orders-on-one-label-are-shown-not-chosen (docs/business/inventory/order_decision.md) — a `cancel` order is
 //   skipped, so a label whose only order is cancelled finds nothing to open: the wrong sound and a sentence.
 //
@@ -61,9 +67,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // team's side.
 //
 // The WHEN — warehouse:owner validates the order's package:
-//   (… opened by receipt scan …) / (… receipt of cancelled order scanned) — Orders › Pindai untuk Kemas (the pick
-//                                  station, a writer's door since #182), the label's tracking number scanned (the
-//                                  pick page then from the station's Pick Orders 1, since 688b32d2).
+//   (… opened by receipt scan …) / (… receipt of cancelled order scanned) — Orders › ⋯ › Pindai untuk Ambil (the pick
+//                                  station, a writer's door since #182; Pindai untuk Kemas until 61b116a7), the label's
+//                                  tracking number scanned (the pick then from the station's Pick List 1 — over the
+//                                  list since 61b116a7).
 //   every other given            — the order's pick page opened directly (/warehouse-orders/<id>).
 //
 // The pick page since #238 is hfrada's ONE pick page for any number of orders (warehouse_order_pick_decision.md ›
@@ -75,44 +82,55 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // (checked-orders-are-marked-picked). A processed order draws no status badge there; one that is not is listed with its
 // badge and *not in Packing* (`pick-order-left-out-<id>`). The page holds no order step: the hand-over is the row's one
 // button on Orders (`pick-queue-step-<id>`).
+// 🔄 hfrada 61b116a7: a card's count is two figures, Asked and Scanned (`pick-scan-line-<product>`'s data-need /
+// data-have, a-pick-card-shows-asked-and-scanned); the foot has two marks (pick-is-one-act) — *Picked*
+// (`pick-order-set-picked`, to the new Pengemasan) first, *Packed* (`pick-order-set-packed`) second; this branch's server
+// has no status `picked` (pages/pick-queue/pending.ts), so *Picked* is never pressed here and *Packed* is the mark; the
+// hand-over is a line of the row's ⋯ (`pick-queue-move-<id>-handover`, a-rows-acts-are-all-in-its-menu-by-status — no
+// row has a button of its own any more).
 //
 // #183 renamed the status picked → packed (the-picked-status-is-renamed-packed-inside-too): the rows still say
 // "picked" (the owner's words, never edited here), each then reads the status as packed / Packed / ORDER_STATUS_PACKED.
 //
 // How each then is read:
-// - `pick page opens from receipt scan` — the scan puts the order into the station's list (`pick-station-order-<id>`,
-//   its AWB and Order ID), and *Pick Orders 1* (`pick-station-pick`) answers with the pick page of that one order
-//   (`/warehouse-orders/pick?ids=<id>`, its line).
+// - `pick page opens from receipt scan` — the scan puts the order into the station's list (since 61b116a7 a row per
+//   scanned code, `pick-station-row-<code>`: Valid, the order's #id, its AWB and Order ID), and *Pick List 1*
+//   (`pick-station-pick`) answers with the pick of that one order — over the list (`order-pick-dialog`, its line; was
+//   the page `/warehouse-orders/pick?ids=<id>` — ambil-pesanan-is-a-dialog-and-its-page-stays).
 // - `pick page shows 1 rack for 1 product` — the pick list's line for the product names exactly the rack the take drew
 //   from, with its quantity (in the pill's units circle `…-count`, no longer ×n — a-rack-is-a-pill-with-the-rack-icon).
-// - `every scanned item correct` — each scan is taken (the scanner's good sound, no problem said), the line reads n / n
-//   and the page says all items are scanned.
-// - `status changed from processed to picked` — the order's box ticked, Mark Packed pressed: the page lists the order
-//   as Packed, the order's own record says ORDER_STATUS_PACKED, and on Orders it has left Confirmed and stands on Packed.
+// - `every scanned item correct` — each scan is taken (the scanner's good sound, `correct`, no problem said), the line's
+//   two figures read n of n (data-have / data-need, a-pick-card-shows-asked-and-scanned) and the page says all items
+//   are scanned.
+// - `status changed from processed to picked` — the order's box ticked, Mark Packed (the foot's *Packed*) pressed: the
+//   page lists the order as Packed, the order's own record says ORDER_STATUS_PACKED, and on Orders it has left Confirmed
+//   and stands on Packed.
 // - `pick recorded in order timeline` — the warehouse's order detail › Timeline: ONE Packed step, by the owner's user.
 // - `selling team sees order picked` — the seller (selling:owner) opens the order: its stepper stands on packed and its
 //   timeline shows the Packed step.
-// - `order can be handed over` — the order's next step is Hand Over (since #238 its row's one button on Orders › Packed;
-//   the pick page holds no order step; since 688b32d2 the button is the step's MAIN action, *Serahkan* / Hand Over on
-//   Selesai dikemas — the-rows-button-is-its-steps-main-action — drawn only on a window at least 1440 wide,
-//   a-rows-button-shows-only-from-1440, so the list is opened at 1440 × 900 for it), and pressing it — and the confirm
-//   every move on the list asks first since 3fd4427b (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — moves the
-//   order to shipping.
-// - `scan refused with wrong sound` — the scanner's WRONG sound (the browser's oscillator, recorded: lower and longer
-//   than the good one — lib/beep.ts, "two tones that cannot be mistaken"), the page says why, the line does not count it.
-// - `cannot set picked` — the order's box and Mark Packed stay off; pressed anyway, no status change is sent and the
-//   order stays processed.
+// - `order can be handed over` — the order's next step is the handover (since #238 not the pick page's: it holds no order
+//   step; since 61b116a7 a line of its row's ⋯ on Orders › Packed, *Move forward to Handed over* — a-rows-acts-are-all-
+//   in-its-menu-by-status, which retired the row's 1440 button *Hand Over*), and choosing it — and the confirm every move
+//   on the list asks first since 3fd4427b (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — moves the order to
+//   shipping.
+// - `scan refused with wrong sound` — the scanner's WRONG sound: since 61b116a7 the warehouse's own `wrong` file
+//   (each-scan-answers-with-its-own-sound — no longer the browser's oscillator), recorded by which file the page plays and
+//   told apart from the good scan's `correct`; one scan too many sounds `fulfilled` (a-pick-card-shows-asked-and-scanned:
+//   *a scan past the need sounds as already full, not as an error*). The page says why, the line does not count it.
+// - `cannot set picked` — the order's box and both marks of the foot (*Picked*, *Packed*) stay off; *Packed* pressed
+//   anyway, no status change is sent and the order stays processed.
 //   Read for (item not on order scanned) as the crew's slip it is: one unit of the order's product scanned and the other
 //   product scanned in place of the second — the wrong item does not make up the order.
-// - `item count stays at ordered quantity` — after one scan too many the line still reads 2 / 2.
-// - `no pick page opened` — a beat later the page is still Orders with the station open, no order in its list (the
-//   scanner's icon back, *Pick Orders* off — the-scan-icon-shows-only-before-a-list), no pick page and no item scan
-//   anywhere, and the orders are where they were.
-// - `scan marked with wrong sound` — the cancelled order's label: the scan's answer is marked as an error (the order is
-//   cancelled, or no order is found — both say nothing opens), no order is offered to open, and the tone is the wrong
-//   one, told apart from the good tone the same station made for the parcel scanned just before it (a live, confirmed
-//   order's label, which put that order into the station's list; its ✕ — *Lepas dari Meja* until 688b32d2, Lewati
-//   until 3fd4427b — took it out again, unmoved).
+// - `item count stays at ordered quantity` — after one scan too many the line still reads 2 of 2.
+// - `no pick page opened` — a beat later the page is still Orders with the station open, nothing in its list to pick
+//   (no Valid row, *Pick List* off), no pick — neither its dialog nor its page — and no item scan anywhere, and the
+//   orders are where they were. (Since 61b116a7 the refused label stays as a row of the list — every code is a row,
+//   a-scanned-code-is-a-row-with-its-answer — so the scanner's icon gives way to it.)
+// - `scan marked with wrong sound` — the cancelled order's label: the scan's answer is marked as an error (its row Not
+//   valid — the order is cancelled — or Not found — no order is found; both say nothing is taken), no order is offered
+//   to pick, and the sound is the wrong one, told apart from the good one the same station made for the parcel scanned
+//   just before it (a live, confirmed order's label, which put that order into the station's list; its ✕ — *Lepas dari
+//   Meja* until 688b32d2, Lewati until 3fd4427b, *Take off the list* now — took it out again, unmoved).
 // - `set picked refused` — the owner's page counted every unit while the order was processed; another person of the
 //   warehouse (its admin) moves it to packed first; the owner's Mark Packed is answered "not moved, already packed",
 //   the order stays packed, and its timeline still has ONE Packed step — the other person's.
@@ -130,6 +148,13 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   const COND_SCAN = "status: processed · Product 1 · Rack 1 · opened by receipt scan · all items scanned";
   const COND_NOT_ON_ORDER = "status: processed · item not on order scanned";
   const COND_TOO_MANY = "status: processed · more items than ordered scanned";
+  // ⚠ CONFLICT (#574, the merge of hfrada 61b116a7): given 69's then *scan refused with wrong sound* (order.md, hfrada
+  // 2026-11-14) against a-pick-card-shows-asked-and-scanned (warehouse_order_pick_decision.md, owner 2026-12-29 — later):
+  // *a scan past the need sounds as already full, not as an error* (each-scan-answers-with-its-own-sound: `fulfilled`).
+  // The role test proves what is built as a regression step (still refused, the already-full sound); the conflict test
+  // after it keeps the row's literal then and is expected to fail on the sound. The rewording is the owner's pick.
+  const CONFLICT_OVER_SOUND =
+    "conflict: a-pick-card-shows-asked-and-scanned — a scan past the need sounds as already full (the fulfilled file), not as an error; the then asks for the wrong sound";
   const COND_CANCELLED = "status: cancel · receipt of cancelled order scanned";
   const COND_ALREADY = "status: picked · set picked by another person";
 
@@ -177,71 +202,51 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), team);
   }
 
-  // THE SCANNER'S EAR. lib/beep.ts makes its two sounds with the browser's AudioContext (an oscillator, no audio file);
-  // headless has no speaker, so the page gets a stand-in that hears each tone — its pitch and how long it plays — and
-  // makes no sound. Installed before the app loads, so the app's lazy context is this one. A full page load starts a
-  // new ear; the app's own (client-side) navigation keeps it.
-  type Tone = { type: string; hz: number; seconds: number };
+  // THE SCANNER'S EAR. Since hfrada's 61b116a7 lib/beep.ts plays the warehouse's own sound files on an audio element —
+  // `correct`, `fulfilled`, `wrong`, `check-error`, … (each-scan-answers-with-its-own-sound) — in place of the two tones
+  // the browser's oscillator made. The page gets a stand-in for the element's play() that writes down WHICH FILE was asked
+  // for, then lets the browser try (headless may refuse to play: its refusal is swallowed — beep.ts fails silent too).
+  // Installed before the app loads; a full page load starts a new ear, the app's own (client-side) navigation keeps it.
+  type Sound = string;
+  const SOUNDS = ["belum-selesai-packing", "check-error", "correct", "fulfilled", "on-the-way", "order-return", "wrong"];
   async function installEar(page: Page) {
-    await page.addInitScript(() => {
-      const heard: { type: string; hz: number; seconds: number }[] = [];
-      (window as unknown as { __heard: typeof heard }).__heard = heard;
-      class Ear {
-        currentTime = 0;
-        destination = {};
-        createGain() {
-          return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+    await page.addInitScript((names: string[]) => {
+      const heard: string[] = [];
+      (window as unknown as { __heard: string[] }).__heard = heard;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        // The file's name, as served (`correct.mp3`) or as built (`correct-<hash>.mp3`).
+        const file = decodeURIComponent((this.src.split("?")[0] ?? "").split("/").pop() ?? "");
+        heard.push(names.find((name) => file.startsWith(`${name}.`) || file.startsWith(`${name}-`)) ?? file);
+        try {
+          const played = play.call(this);
+          played.catch(() => undefined);
+          return played;
+        } catch {
+          return Promise.resolve();
         }
-        createOscillator() {
-          const osc: {
-            type: string;
-            frequency: { value: number };
-            at: number;
-            connect(): void;
-            start(at: number): void;
-            stop(at: number): void;
-          } = {
-            type: "sine",
-            frequency: { value: 0 },
-            at: 0,
-            connect() {},
-            start(at: number) {
-              osc.at = at;
-            },
-            stop(at: number) {
-              heard.push({ type: osc.type, hz: osc.frequency.value, seconds: at - osc.at });
-            },
-          };
-          return osc;
-        }
-      }
-      Object.defineProperty(window, "AudioContext", { value: Ear, configurable: true, writable: true });
-    });
+      };
+    }, SOUNDS);
   }
-  async function heard(page: Page): Promise<Tone[]> {
-    return page.evaluate(() => (window as unknown as { __heard?: Tone[] }).__heard ?? []);
+  async function heard(page: Page): Promise<Sound[]> {
+    return page.evaluate(() => (window as unknown as { __heard?: string[] }).__heard ?? []);
   }
-  // One scan, and the ONE tone it made: into a scan field (Kemas Pesanan's label field), or — no field given — on the
-  // pick page, as a handheld scanner types it: a burst of keys and Enter, heard from the whole window
-  // (a-product-is-fulfilled-by-scan-or-by-hand). Nothing is left focused first: keys typed into a field are that field's.
-  async function scanAndHear(page: Page, code: string, field?: string): Promise<Tone> {
+  // One scan on the pick, and the ONE sound it made — as a handheld scanner types it: a burst of keys and Enter, heard
+  // from the whole window (a-product-is-fulfilled-by-scan-or-by-hand). Nothing is left focused first: keys typed into a
+  // field are that field's.
+  async function scanAndHear(page: Page, code: string): Promise<Sound> {
     const before = (await heard(page)).length;
-    if (field) {
-      const input = page.getByTestId(field);
-      await input.fill(code);
-      await input.press("Enter");
-    } else {
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      await page.keyboard.type(code);
-      await page.keyboard.press("Enter");
-    }
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
     await expect.poll(async () => (await heard(page)).length).toBe(before + 1);
     return (await heard(page))[before]!;
   }
-  // The wrong sound: the low, longer buzz — told apart from the good scan's tone the same page made.
-  function expectWrongSound(tone: Tone, good: Tone) {
-    expect.soft(tone.hz, "the wrong sound is lower than the good one").toBeLessThan(good.hz);
-    expect.soft(tone.seconds, "the wrong sound is longer than the good one").toBeGreaterThan(good.seconds);
+  // The wrong sound: the `wrong` file (each-scan-answers-with-its-own-sound: *not found, or not this one*) — told apart
+  // from the good scan's `correct` the same page made (was: a lower, longer oscillator tone).
+  function expectWrongSound(sound: Sound, good: Sound) {
+    expect.soft(good, "the good scan's sound").toBe("correct");
+    expect.soft(sound, "the wrong sound").toBe("wrong");
   }
 
   // Watch the page for a status change being sent.
@@ -446,41 +451,62 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await expect.soft(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
   }
 
-  // Orders › Pindai untuk Kemas — the pick station (#182: a writer's door, in Scan Label's place), open and waiting for a
-  // label. A monitoring team keeps Scan Label; every role here writes. The station hands the focus to its field 0, 250
-  // and 600 ms after it opens (PickStation.tsx), so the opening is let settle before anything in it is clicked.
+  // Orders › ⋯ › Pindai untuk Ambil — the pick station (#182: a writer's door, in Scan Label's place; *Pindai untuk Kemas*
+  // until hfrada's 61b116a7 — picked-stands-between-confirmed-and-packed: *the header — a desktop keeps Kemas and
+  // Diserahkan as buttons, Ambil is the ⋯'s first line*), open and listening. A monitoring team keeps Scan Label; every
+  // role here writes. a-scanned-code-is-a-row-with-its-answer: the station has no field any more — the scanner is heard
+  // from the window, under its big listening icon (was: a label field that took the focus).
   async function openStation(page: Page) {
     await expect(page.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
-    await page.getByTestId("warehouse-orders-pick-station").click();
+    await page.getByTestId("warehouse-orders-actions").click();
+    const door = page.getByTestId("warehouse-orders-pick-station");
+    await expect(door).toContainText("Scan to Pick");
+    await door.click();
     await expect(page.getByTestId("pick-station")).toBeVisible();
-    await expect(page.getByTestId("pick-station-label")).toBeVisible();
-    await page.waitForTimeout(700);
+    await expect(page.getByTestId("pick-station-scan-hint")).toBeVisible();
   }
 
-  // A label scanned in the station — a Dikemas order it is goes INTO THE LIST (`pick-station-order-<id>`,
-  // the-pick-scan-lists-orders-for-the-pick-page).
-  async function scanInStation(page: Page, code: string) {
-    const label = page.getByTestId("pick-station-label");
-    await label.fill(code);
-    await label.press("Enter");
+  // A scanned code's row in the station's list (a-scanned-code-is-a-row-with-its-answer: every code is a row, keyed by
+  // the code — was `pick-station-order-<id>`, a row per order taken in).
+  const stationRow = (page: Page, code: string) => page.getByTestId(`pick-station-row-${code}`);
+
+  // A label scanned in the station as the crew's handheld scanner does — a burst of keys and Enter, no field — and the
+  // ONE sound its answer made. Its row is on the list AT ONCE, before the answer (scanRows.tsx): a burst a slow machine
+  // broke lists nothing and is scanned again (the same code twice would be one row, sounding `fulfilled`).
+  async function scanInStation(page: Page, code: string): Promise<Sound> {
+    const before = (await heard(page)).length;
+    const row = stationRow(page, code);
+    await expect(async () => {
+      if ((await row.count()) > 0) return;
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.type(code);
+      await page.keyboard.press("Enter");
+      await expect(row).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(row).not.toHaveAttribute("data-valid", "asking");
+    await expect.poll(async () => (await heard(page)).length).toBe(before + 1);
+    return (await heard(page))[before]!;
   }
 
-  // An order's row in the station's list.
-  const inList = (page: Page, orderId: string) => page.getByTestId(`pick-station-order-${orderId}`);
-
-  // The order in the station's list — alone — then *Pick Orders 1* (`pick-station-pick`): the pick page of that order,
-  // `/warehouse-orders/pick?ids=<id>` (pickPath; the goods are scanned there).
-  async function pickFromStation(page: Page, orderId: string) {
-    await expect(inList(page, orderId)).toBeVisible();
-    await expect.soft(page.getByTestId(/^pick-station-order-\d+$/)).toHaveCount(1);
+  // The label's row in the station's list — alone, Valid — then *Pick List 1* (`pick-station-pick`, Daftar Ambil —
+  // pick-is-one-act; was *Pick Orders 1*): the pick of that order, opened OVER the list as a dialog
+  // (ambil-pesanan-is-a-dialog-and-its-page-stays — was the page `/warehouse-orders/pick?ids=<id>`); the station closes.
+  async function pickFromStation(page: Page, code: string) {
+    await expect(stationRow(page, code)).toHaveAttribute("data-valid", "valid");
+    await expect.soft(page.getByTestId(/^pick-station-row-/)).toHaveCount(1);
     const pick = page.getByTestId("pick-station-pick");
     await expect(pick).toBeEnabled();
-    await expect.soft(pick).toHaveText("Pick Orders 1");
+    await expect.soft(pick).toHaveText("Pick List 1");
     await pick.click();
+    await expect(page.getByTestId("order-pick-dialog")).toBeVisible();
+    await expect.soft(page.getByTestId("pick-station")).toHaveCount(0);
   }
 
   // Mark Packed (pick-order-set-packed since #183), and the server's answer to it. On the one pick page (#238) the order's
   // box is ticked first — tickable once every product of it is counted (checked-orders-are-marked-picked).
+  // pick-is-one-act (61b116a7): the foot's marks are *Picked* (pick-order-set-picked, to the new Pengemasan) first and
+  // *Packed* second; this branch's server has no status `picked` (pages/pick-queue/pending.ts), so *Packed* — what Mark
+  // Packed was — is pressed, never *Picked*.
   async function setPicked(page: Page, orderId: string) {
     const box = page.getByTestId(`pick-order-check-${orderId}`);
     await box.click();
@@ -494,10 +520,13 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     return answer;
   }
 
-  // The order's box and Mark Packed are off; pressed anyway, nothing is sent and the order stays processed.
+  // The order's box and both marks of the pick's foot are off (pick-is-one-act: *Picked* first, *Packed* second); *Packed*
+  // pressed anyway, nothing is sent and the order stays processed. (*Picked* is never pressed: this branch's server
+  // refuses the status `picked` — pages/pick-queue/pending.ts.)
   async function expectCannotSetPicked(page: Page, orderId: string, sent: { n: number }) {
     const button = page.getByTestId("pick-order-set-packed");
     await expect.soft(button).toBeDisabled();
+    await expect.soft(page.getByTestId("pick-order-set-picked")).toBeDisabled();
     await expect.soft(page.getByTestId(`pick-order-check-${orderId}`).locator("input")).toBeDisabled();
     await expect.soft(page.getByTestId("pick-scan-complete")).toHaveCount(0);
     const before = sent.n;
@@ -508,16 +537,20 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
   }
 
-  // No pick page opened: a beat later the page is still Orders, the station still open with no order in its list — the
-  // scanner's icon back, Pick Orders off (the-scan-icon-shows-only-before-a-list) — no item scan anywhere.
-  async function expectNoPickPage(page: Page) {
+  // No pick opened: a beat later the page is still Orders, the station still open over it with nothing in its list to
+  // pick — no Valid row, Pick List off — and no pick anywhere, neither its dialog nor its page; no item scan anywhere.
+  // a-scanned-code-is-a-row-with-its-answer (61b116a7): the refused label stays on the list as its one row — every code
+  // is a row, none turned away — so the list is drawn and the scanner's icon gives way to it (was: no list, the icon back
+  // — the-scan-icon-shows-only-before-a-list).
+  async function expectNoPickPage(page: Page, code: string) {
     await page.waitForTimeout(800);
     await expect.soft(page).toHaveURL(/\/warehouse-orders$/);
     await expect.soft(page.getByTestId("pick-station")).toBeVisible();
-    await expect.soft(page.getByTestId(/^pick-station-order-\d+$/)).toHaveCount(0);
-    await expect.soft(page.getByTestId("pick-station-list")).toHaveCount(0);
-    await expect.soft(page.getByTestId("pick-station-scan-hint")).toBeVisible();
+    await expect.soft(page.locator("[data-testid^='pick-station-row-'][data-valid='valid']")).toHaveCount(0);
+    await expect.soft(page.getByTestId(/^pick-station-row-/)).toHaveCount(1);
+    await expect.soft(stationRow(page, code)).toBeVisible();
     await expect.soft(page.getByTestId("pick-station-pick")).toBeDisabled();
+    await expect.soft(page.getByTestId("order-pick-dialog")).toHaveCount(0);
     await expect.soft(page.getByTestId("pick-order-page")).toHaveCount(0);
     await expect.soft(page.getByTestId("pick-list-table")).toHaveCount(0);
   }
@@ -536,17 +569,24 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     const orderId = ground.orders.scan;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
 
-    // WHEN — Orders › Pindai untuk Kemas, the parcel's tracking number scanned.
+    // WHEN — Orders › ⋯ › Pindai untuk Ambil, the parcel's tracking number scanned.
     await page.goto("/warehouse-orders");
     await openStation(page);
     await scanInStation(page, RECEIPT);
 
     await test.step("then: pick page opens from receipt scan", async () => {
-      // The order goes into the station's list — its AWB, its Order ID; Pick Orders 1 is the pick page with it.
-      await expect.soft(page.getByTestId(`pick-station-awb-${orderId}`)).toContainText(RECEIPT);
-      await expect.soft(page.getByTestId(`pick-station-ref-${orderId}`)).toContainText(`ZOP${SUFFIX}SCAN`);
-      await pickFromStation(page, orderId);
-      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${orderId}(&|$)`));
+      // The order goes into the station's list — a-scanned-code-is-a-row-with-its-answer: the label's row, Valid, with
+      // the order's #id, its AWB, its Order ID (was `pick-station-awb-<id>` / `-ref-<id>`); Pick List 1 is the pick with
+      // it, over the list (ambil-pesanan-is-a-dialog-and-its-page-stays: was the page `/warehouse-orders/pick?ids=<id>`).
+      const row = stationRow(page, RECEIPT);
+      await expect.soft(row).toContainText(`#${orderId}`);
+      await expect.soft(row).toContainText(RECEIPT);
+      await expect.soft(row).toContainText(`ZOP${SUFFIX}SCAN`);
+      await expect.soft(page.getByTestId(`pick-station-valid-${RECEIPT}`)).toHaveText("Valid");
+      await pickFromStation(page, RECEIPT);
+      await expect(page).toHaveURL(/\/warehouse-orders$/);
+      // The pick of that one order, no other.
+      await expect.soft(page.getByTestId(/^pick-order-row-\d+$/)).toHaveCount(1);
       await expect.soft(page.getByTestId("pick-list-table")).toContainText(SKU_ONE);
       await expectToPick(page, orderId);
       await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
@@ -567,15 +607,19 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       await expect.soft(card).toHaveAttribute("data-total", String(QTY));
       await expect(scanLine(page)).toHaveCount(1);
       const line = page.getByTestId(`pick-scan-line-${ground.one}`);
-      await expect.soft(line).toContainText(`0 / ${QTY}`);
-      const tones: Tone[] = [];
+      // a-pick-card-shows-asked-and-scanned: the count is two figures, Asked and Scanned — the line's data-need /
+      // data-have (was its text `n / QTY`).
+      await expect.soft(line).toHaveAttribute("data-need", String(QTY));
+      await expect.soft(line).toHaveAttribute("data-have", "0");
+      const sounds: Sound[] = [];
       for (let n = 0; n < QTY; n += 1) {
-        tones.push(await scanAndHear(page, SKU_ONE));
+        sounds.push(await scanAndHear(page, SKU_ONE));
         await expect.soft(page.getByTestId("pick-scan-problem")).toHaveCount(0);
-        await expect.soft(line).toContainText(`${n + 1} / ${QTY}`);
+        await expect.soft(line).toHaveAttribute("data-have", String(n + 1));
       }
-      // Every scan the same good tone.
-      for (const tone of tones) expect.soft(tone).toEqual(tones[0]);
+      // Every scan the good sound — each-scan-answers-with-its-own-sound: *an item counted* is `correct` (was: the same
+      // good oscillator tone each time).
+      for (const sound of sounds) expect.soft(sound).toBe("correct");
       await expect(line).toHaveAttribute("data-exact", "true");
       await expect.soft(page.getByTestId("pick-scan-complete")).toBeVisible();
     });
@@ -613,10 +657,10 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await test.step("then: order can be handed over", async () => {
       // The pick page holds no order step since #238 (warehouse_order_pick_decision.md ›
       // the-pick-page-takes-any-number-of-orders: *no … order actions (confirm, hand over, …) — the order's page and the
-      // list hold them*): the order's next step is its row's one button on Orders › Packed — Selesai dikemas's main
-      // action, *Serahkan* / Hand Over (the-rows-button-is-its-steps-main-action), drawn only on a window at least 1440
-      // wide (a-rows-button-shows-only-from-1440): the page is widened to 1440 first.
-      await page.setViewportSize({ width: 1440, height: 900 });
+      // list hold them*). a-rows-acts-are-all-in-its-menu-by-status (hfrada 61b116a7 — it replaces
+      // the-rows-button-is-its-steps-main-action and a-rows-button-shows-only-from-1440: no width has the row's button):
+      // the order's next step is the first move of its row's ⋯ on Orders › Packed, *Move forward to Handed over*
+      // (ubah-status-is-boxes-with-their-counts' words; was the 1440 row button *Hand Over*).
       await page.goto("/warehouse-orders");
       await expect(page.getByTestId("pick-queue-table")).toBeVisible();
       await page.getByTestId("pick-tab-packed").click();
@@ -624,14 +668,20 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       const row = page.getByTestId(`pick-queue-row-${orderId}`);
       await expect(row).toBeVisible();
       await expect.soft(row.getByTestId("order-status-5")).toBeVisible();
-      const advance = page.getByTestId(`pick-queue-step-${orderId}`);
-      await expect(advance).toContainText("Hand Over");
+      await page.getByTestId(`pick-queue-actions-${orderId}`).click();
+      const advance = page.getByTestId(`pick-queue-move-${orderId}-handover`);
+      await expect(advance).toContainText("Move forward to Handed over");
       // The move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — the order named, Packed → Handed
-      // over as badges — and runs on its yes.
+      // over as badges — and runs on its yes. a-bulk-dialog-lists-its-orders-with-a-box-each: *one order alone keeps the
+      // small dialog, its identity card and Status berubah* — the card names the order by its resi (was the message
+      // naming its Order ID).
       await advance.click();
-      const confirm = page.getByRole("alertdialog", { name: "Move to Handed over" });
+      const confirm = page.getByRole("alertdialog", { name: "Move forward to Handed over" });
       await expect(confirm).toBeVisible();
-      await expect.soft(confirm.getByTestId("pick-queue-move-confirm-message")).toContainText(`ZOP${SUFFIX}SCAN`);
+      await expect.soft(confirm.getByTestId("pick-queue-move-confirm-order")).toContainText(RECEIPT);
+      const change = confirm.getByTestId("pick-queue-move-confirm-status");
+      await expect.soft(change.getByTestId("pick-queue-move-confirm-status-from").getByTestId("order-status-5")).toBeVisible();
+      await expect.soft(change.getByTestId("pick-queue-move-confirm-status-to").getByTestId("order-status-6")).toBeVisible();
       const [answer] = await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
         confirm.getByTestId("confirm-action").click(),
@@ -656,13 +706,16 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await openPickPage(page, orderId);
     const line = scanLine(page);
     const good = await scanAndHear(page, SKU_ONE);
-    await expect(line).toContainText(`1 / ${QTY}`);
+    // a-pick-card-shows-asked-and-scanned: the count's two figures (data-have / data-need — was the text `1 / 2`).
+    await expect(line).toHaveAttribute("data-have", "1");
+    await expect(line).toHaveAttribute("data-need", String(QTY));
     const wrong = await scanAndHear(page, SKU_TWO);
 
     await test.step("then: scan refused with wrong sound", async () => {
       expectWrongSound(wrong, good);
       await expect.soft(page.getByTestId("pick-scan-problem")).toContainText("Not on this order");
-      await expect.soft(line).toContainText(`1 / ${QTY}`);
+      await expect.soft(line).toHaveAttribute("data-have", "1");
+      await expect.soft(line).toHaveAttribute("data-need", String(QTY));
       await expect.soft(line).not.toHaveAttribute("data-exact", "true");
     });
 
@@ -679,20 +732,47 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     // WHEN — on the pick page, every unit scanned, then one more.
     await openPickPage(page, orderId);
     const line = scanLine(page);
-    let good: Tone | undefined;
+    let good: Sound | undefined;
     for (let n = 0; n < QTY; n += 1) good = await scanAndHear(page, SKU_ONE);
     await expect(line).toHaveAttribute("data-exact", "true");
-    const wrong = await scanAndHear(page, SKU_ONE);
+    const over = await scanAndHear(page, SKU_ONE);
 
-    await test.step("then: scan refused with wrong sound", async () => {
-      expectWrongSound(wrong, good!);
+    await test.step("regression: scan past the need refused with the already-full sound", async () => {
+      // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7): *a scan past the need sounds as already full, not as an
+      // error* — the `fulfilled` file (each-scan-answers-with-its-own-sound: *already there — a product already full*),
+      // told apart from the good scans' `correct` (was: the wrong tone, lower and longer). Still refused: the page says
+      // why, and the count does not take it (the next then). The row's *wrong sound* is the conflict test below.
+      expect.soft(good, "the good scan's sound").toBe("correct");
+      expect.soft(over, "one past the need sounds as already full").toBe("fulfilled");
       await expect.soft(page.getByTestId("pick-scan-problem")).toContainText("more than ordered");
     });
 
     await test.step("then: item count stays at ordered quantity", async () => {
-      await expect.soft(line).toContainText(`${QTY} / ${QTY}`);
+      // a-pick-card-shows-asked-and-scanned: the two figures, 2 scanned of 2 asked (was the text `2 / 2`).
+      await expect.soft(line).toHaveAttribute("data-have", String(QTY));
+      await expect.soft(line).toHaveAttribute("data-need", String(QTY));
       await expect.soft(line).toHaveAttribute("data-exact", "true");
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
+    });
+  });
+
+  // The row's literal then (CONFLICT_OVER_SOUND): the same order — a pick's count lives on the page, nothing is written —
+  // scanned full and once more, and the wrong sound asked for.
+  test(`${OWNER.given} validate package order (${COND_TOO_MANY}) · conflict: scan refused with wrong sound`, async ({ page }) => {
+    await installEar(page);
+    await signIn(page, username(OWNER.key), ground.warehouse);
+    const orderId = ground.orders.tooMany;
+
+    // WHEN — on the pick page, every unit scanned, then one more.
+    await openPickPage(page, orderId);
+    const line = scanLine(page);
+    for (let n = 0; n < QTY; n += 1) await scanAndHear(page, SKU_ONE);
+    await expect(line).toHaveAttribute("data-exact", "true");
+    const over = await scanAndHear(page, SKU_ONE);
+    test.fail(true, CONFLICT_OVER_SOUND);
+
+    await test.step("then: scan refused with wrong sound", async () => {
+      expect(over, "one past the need makes the wrong sound").toBe("wrong");
     });
   });
 
@@ -703,32 +783,39 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     const before = ground.orders.before;
     expect(await statusOf(page, ground.warehouse, cancelled)).toBe("ORDER_STATUS_CANCEL");
 
-    // The parcel before it: a live, confirmed order's label, scanned — the good tone, and the order goes into the
-    // station's list; its ✕ (Lepas dari Meja until 688b32d2, Lewati until 3fd4427b) takes it out again — nothing moves.
+    // The parcel before it: a live, confirmed order's label, scanned — the good sound, and the order goes into the
+    // station's list (its label's row, Valid); its ✕ (*Take off the list*; Lepas dari Meja until 688b32d2, Lewati until
+    // 3fd4427b) takes it out again — nothing moves.
     await page.goto("/warehouse-orders");
     await openStation(page);
-    const good = await scanAndHear(page, BEFORE_RECEIPT, "pick-station-label");
-    await expect(inList(page, before)).toBeVisible();
-    await page.getByTestId(`pick-station-remove-${before}`).click();
-    await expect(inList(page, before)).toHaveCount(0);
-    await expect(page.getByTestId("pick-station-label")).toBeVisible();
+    const good = await scanInStation(page, BEFORE_RECEIPT);
+    await expect(stationRow(page, BEFORE_RECEIPT)).toHaveAttribute("data-valid", "valid");
+    await expect(stationRow(page, BEFORE_RECEIPT)).toContainText(`#${before}`);
+    await page.getByTestId(`pick-station-remove-${BEFORE_RECEIPT}`).click();
+    await expect(stationRow(page, BEFORE_RECEIPT)).toHaveCount(0);
+    await expect(page.getByTestId("pick-station-scan-hint")).toBeVisible();
 
-    // WHEN — Pindai untuk Kemas, the cancelled order's label scanned.
-    const tone = await scanAndHear(page, CANCELLED_RECEIPT, "pick-station-label");
+    // WHEN — Pindai untuk Ambil, the cancelled order's label scanned.
+    const sound = await scanInStation(page, CANCELLED_RECEIPT);
 
     await test.step("then: scan marked with wrong sound", async () => {
-      expectWrongSound(tone, good);
-      const result = page.getByTestId("pick-station-result");
-      await expect.soft(result).toHaveAttribute("data-state", /^(cancelled|none)$/);
-      await expect.soft(result).toContainText(CANCELLED_RECEIPT);
-      await expect.soft(page.locator("[data-testid^='pick-station-match-open-']")).toHaveCount(0);
-      await expect.soft(page.getByTestId("pick-station-elsewhere-open")).toHaveCount(0);
-      // Not put into the list either.
-      await expect.soft(inList(page, cancelled)).toHaveCount(0);
+      expectWrongSound(sound, good);
+      // a-scanned-code-is-a-row-with-its-answer (61b116a7): every code is a row and none is turned away — the label's row
+      // says it is not taken: Not valid (found, cancelled) or Not found (no order found), as the station's answer said
+      // cancelled / none before (was `pick-station-result`'s data-state).
+      const row = stationRow(page, CANCELLED_RECEIPT);
+      await expect.soft(row).toHaveAttribute("data-valid", /^(invalid|notFound)$/);
+      await expect.soft(row).toContainText(CANCELLED_RECEIPT);
+      await expect.soft(page.getByTestId(`pick-station-valid-${CANCELLED_RECEIPT}`)).toHaveText(/^(Not valid|Not found)$/);
+      // No order offered to pick (was: no open button on the answer): nothing on the list is Valid, Pick List counts
+      // none and is off — the cancelled order is not taken in (was: not put into the list).
+      await expect.soft(page.locator("[data-testid^='pick-station-row-'][data-valid='valid']")).toHaveCount(0);
+      await expect.soft(page.getByTestId("pick-station-pick")).toHaveText("Pick List 0");
+      await expect.soft(page.getByTestId("pick-station-pick")).toBeDisabled();
     });
 
     await test.step("then: no pick page opened", async () => {
-      await expectNoPickPage(page);
+      await expectNoPickPage(page, CANCELLED_RECEIPT);
       expect.soft(await statusOf(page, ground.warehouse, cancelled)).toBe("ORDER_STATUS_CANCEL");
       expect.soft(await statusOf(page, ground.warehouse, before), "its ✕ in the list moved nothing").toBe("ORDER_STATUS_PROCESSED");
     });
@@ -774,7 +861,14 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     });
 
     await test.step("then: message says already packed", async () => {
-      await expect(page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "already packed" })).toBeVisible();
+      // picked-stands-between-confirmed-and-packed (hfrada 61b116a7) — *two people, one order: a move says the status its
+      // screen read the order at; an order somebody moved since is refused, and the screen says where it is now*: the
+      // toast names the order and says it is Packed now, changed since the page was opened (features/orders/seenStatus.ts
+      // `refusalOf`, `orders.movedSince`) — the screen's words for *already packed* (was the server's reason, shown as is;
+      // the server still answers "already packed", the then above).
+      const toast = page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "Could not record that step" });
+      await expect(toast).toBeVisible();
+      await expect(toast).toContainText(`ZOP${SUFFIX}ALREADY: now Packed — it changed since you opened it`);
     });
 
     await otherPage.close();

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button } from "@chakra-ui/react";
+import { Box, Button, HStack } from "@chakra-ui/react";
+import { Check } from "lucide-react";
 import { expect, within } from "storybook/test";
 
-import { ScanHint, description } from "./ScanHint";
+import { ScanHint, ScanMark, description } from "./ScanHint";
 
 // THE SCANNER IS LISTENING — shared by the pick page, Pindai untuk Kemas and Pindai untuk Diserahkan
 // (both-scans-listen-with-a-pulse-under-the-manual-field):
@@ -11,6 +12,7 @@ import { ScanHint, description } from "./ScanHint";
 //   | StageWithAnAction   | `stage` with a button under its words (Pindai Paket, nothing scanned yet) |
 //   | InAToolbar          | `small`: the icon and a short line, no box |
 //   | Busy                | a scan is being looked up: the icon turns |
+//   | TheMarkAlone        | `ScanMark`: the icon and its ring in the colour round it — a check and no ring once it is over |
 const meta = {
   title: "Features/Picking/ScanHint",
   component: ScanHint,
@@ -65,6 +67,29 @@ export const InAToolbar: Story = {
     await expect(hint).toHaveAttribute("data-size", "small");
     await expect(getComputedStyle(hint).borderTopWidth).toBe("0px");
     await expect(hint.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+  },
+};
+
+/** THE MARK ALONE — in the `colorPalette` of whoever draws it (Cari Paket): listening with its ring, over with a check and none. */
+export const TheMarkAlone: Story = {
+  args: { text: "", testId: "story-scan-hint" },
+  render: () => (
+    <HStack gap="8" p="6">
+      <Box colorPalette="info">
+        <ScanMark stage testId="listening" />
+      </Box>
+      <Box colorPalette="success" data-testid="over">
+        <ScanMark stage icon={Check} pulse={false} testId="over-mark" />
+      </Box>
+    </HStack>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("listening-pulse")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("over-mark-pulse")).toBeNull();
+    await expect(canvas.getByTestId("over").querySelector("svg.lucide-check")).not.toBeNull();
+    const ground = (el: Element) => getComputedStyle(el.querySelector("svg")!.parentElement!).backgroundColor;
+    await expect(ground(canvas.getByTestId("over"))).not.toBe(ground(canvas.getByTestId("listening-pulse").parentElement!));
   },
 };
 

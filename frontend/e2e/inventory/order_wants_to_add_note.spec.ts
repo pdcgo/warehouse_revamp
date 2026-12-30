@@ -343,10 +343,13 @@ test.describe("selling:owner wants to leave a note on an order (status: pending 
 
       // The warehouse's own order page (/warehouse-orders/<id>/detail — what its list's row opens): Catatan has it. Since
       // #238 the pick page at /warehouse-orders/<id> lists no notes (the-pick-page-takes-any-number-of-orders).
+      // the-trail-and-the-notes-are-one-drawing: a note there is a grey card with the side's badge under its words — the
+      // seller's mark is that badge (`order-side-selling`), no longer a `data-from` on the row.
       await wh.goto(`/warehouse-orders/${orderId}/detail`);
       const ownPage = wh.getByTestId("warehouse-order-notes-panel");
       await expect.soft(ownPage.getByTestId("order-note-text").filter({ hasText: note })).toHaveCount(1, { timeout: 15_000 });
-      await expect.soft(noteRow(ownPage, note)).toHaveAttribute("data-from", "selling");
+      await expect.soft(noteRow(ownPage, note).getByTestId("order-side-selling")).toBeVisible();
+      await expect.soft(noteRow(ownPage, note).getByTestId("order-side-warehouse")).toHaveCount(0);
 
       // …and the order read as the warehouse carries it.
       const asWarehouse = await orderOf(wh, orderId, ground.warehouse);

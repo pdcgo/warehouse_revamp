@@ -18,7 +18,8 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { acceptsReturnHere, useOpenReturnAccept } from "../../features/orders/returnAccept";
 import { type ReturnElsewhere, ReturnGoesTo, ReturnStateBadge } from "../../features/orders/ReturnBadges";
 import { acceptedLog } from "../../features/orders/returnDates";
-import { ReturnNotes } from "../../features/orders/ReturnNotes";
+import { OrderNotes } from "../../features/orders/OrderNotes";
+import { OrderTrail } from "../../features/orders/OrderTrail";
 import { tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import { useOrderTags } from "../../features/orders/tags/tagQueries";
@@ -36,7 +37,6 @@ import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { ReturnFacts } from "./components/ReturnFacts";
 import { ReturnLines } from "./components/ReturnLines";
-import { ReturnTimeline } from "./components/ReturnTimeline";
 import { ReturnTitleRow } from "./components/ReturnTitleRow";
 import { RETURN_DETAIL_PENDING } from "./pending";
 
@@ -209,8 +209,18 @@ export function ReturnDetailPage() {
     delivery: facts(isMobile ? "all" : "parcel"),
     info: facts("info"),
     tags: <OrderTagsBox orderId={order.id} tags={tagsOfOrder(order)} api={tagsApi} fill={isMobile} />,
-    note: <ReturnNotes key={order.id.toString()} order={order} warehouseId={warehouseId} dateOrder={noteOrder} phone={isMobile} />,
-    timeline: <ReturnTimeline order={order} dateOrder={trailOrder} />,
+    note: (
+      <OrderNotes
+        key={order.id.toString()}
+        order={order}
+        warehouseId={warehouseId}
+        dateOrder={noteOrder}
+        phone={isMobile}
+        hint={t("returnDetail.notesHint")}
+        placeholder={t("returnDetail.notePlaceholder")}
+      />
+    ),
+    timeline: <OrderTrail order={order} dateOrder={trailOrder} />,
   };
   const sorts: Partial<Record<SectionKey, ReactNode>> = {
     note: <DateSortToggle order={noteOrder} onChange={setNoteOrder} testId="return-detail-note-sort" />,

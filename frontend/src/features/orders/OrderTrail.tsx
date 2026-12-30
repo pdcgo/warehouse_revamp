@@ -11,32 +11,34 @@ import {
   PackageCheck,
   PackageX,
   RotateCcw,
+  ShoppingBasket,
   TriangleAlert,
   Truck,
   Undo2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import type { Order, OrderTimelineLog } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
-import type { PublicUser } from "../../../gen/warehouse/user/v1/user_pb";
-import { orderStatusMeta } from "../../../components/badges/OrderStatusBadge";
-import type { DateOrder } from "../../../components/chrome/DateSortToggle";
-import { SectionEmpty } from "../../../components/chrome/DetailSection";
-import { TimelineHead, useWideTimeline } from "../../../components/chrome/TimelineHead";
-import { OrderSideBadge } from "../../../features/orders/OrderSideBadge";
-import { statusLogs, timelineSlug, timelineTitleKey } from "../../../features/orders/timelineLogs";
-import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
-import { AwaitingStep, CENTRED, LAST_GAP, StepLines, type TrailEntry, TrailSteps } from "../../../features/restock/RestockTimeline";
-import { useActors } from "../../../features/users/queries";
+import type { Order, OrderTimelineLog } from "../../gen/warehouse/selling/v1/order_pb";
+import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
+import { orderStatusMeta } from "../../components/badges/OrderStatusBadge";
+import type { DateOrder } from "../../components/chrome/DateSortToggle";
+import { SectionEmpty } from "../../components/chrome/DetailSection";
+import { TimelineHead, useWideTimeline } from "../../components/chrome/TimelineHead";
+import { OrderSideBadge } from "./OrderSideBadge";
+import { statusLogs, timelineSlug, timelineTitleKey } from "./timelineLogs";
+import { WarehouseStatusBadge } from "../picking/WarehouseStatusBadge";
+import { AwaitingStep, CENTRED, LAST_GAP, StepLines, type TrailEntry, TrailSteps } from "../restock/RestockTimeline";
+import { useActors } from "../users/queries";
 
-// THE TRAIL — every status the order went through, the return's own steps the last of them, drawn as the restock's
-// (every-history-is-drawn-as-the-restocks): when, who and for which side, then what was done and the move itself, then
-// why, small. While the parcel is still coming the step not taken yet ends the trail, muted.
+// AN ORDER'S TRAIL AT THE WAREHOUSE — every status it went through, a return's own steps the last of them, drawn as the
+// restock's (every-history-is-drawn-as-the-restocks): when, who and for which side, then what was done and the move itself,
+// then why, small. The step the building still waits for ends it, muted — none once the parcel is the courier's.
 
 const ICON: Partial<Record<OrderStatus, LucideIcon>> = {
   [OrderStatus.PENDING]: FilePlus2,
   [OrderStatus.PROCESSED]: ClipboardCheck,
+  [OrderStatus.PICKED]: ShoppingBasket,
   [OrderStatus.PACKED]: Package,
   [OrderStatus.SHIPPING]: Truck,
   [OrderStatus.SHIPPED]: Truck,
@@ -48,12 +50,31 @@ const ICON: Partial<Record<OrderStatus, LucideIcon>> = {
   [OrderStatus.CANCEL]: Ban,
 };
 
-export function ReturnTimeline({ order, dateOrder }: { order: Order; dateOrder: DateOrder }) {
+/** What is awaited at each status the warehouse has work in — its own steps, and a return on its way back. */
+const AWAITED: Partial<Record<OrderStatus, string>> = {
+  [OrderStatus.PENDING]: "orders.timeline.awaitingConfirm",
+  [OrderStatus.PROCESSED]: "orders.timeline.awaitingPick",
+  [OrderStatus.PICKED]: "orders.timeline.awaitingPack",
+  [OrderStatus.PACKED]: "orders.timeline.awaitingShip",
+  [OrderStatus.RETURN]: "orders.timeline.awaitingReturn",
+};
+
+export function OrderTrail({
+  order,
+  dateOrder,
+  people,
+}: {
+  order: Order;
+  dateOrder: DateOrder;
+  /** The people on the trail, when the page has read them already; without it they are read here. */
+  people?: ReadonlyMap<string, PublicUser>;
+}) {
   const { t } = useTranslation();
   const steps = statusLogs(order.timelineLogs);
-  const actors = useActors(steps.map((log) => log.actorId));
+  const own = useActors(people ? [] : steps.map((log) => log.actorId));
+  const actors = people ?? own.data;
   const [measure, wide] = useWideTimeline<HTMLDivElement>();
-  const awaiting = order.status === OrderStatus.RETURN;
+  const awaited = AWAITED[order.status];
 
   if (steps.length === 0) {
     return <SectionEmpty>{t("orderDetail.timeline.empty")}</SectionEmpty>;
@@ -69,7 +90,7 @@ export function ReturnTimeline({ order, dateOrder }: { order: Order; dateOrder: 
             log={log}
             index={i}
             before={steps[i - 1]?.status}
-            actor={actors.data?.get(log.actorId.toString())}
+            actor={actors?.get(log.actorId.toString())}
             first={first}
             last={last}
             wide={wide}
@@ -77,7 +98,7 @@ export function ReturnTimeline({ order, dateOrder }: { order: Order; dateOrder: 
         ),
       }),
     ),
-    ...(awaiting
+    ...(awaited
       ? [
           {
             key: "awaiting",
@@ -85,7 +106,7 @@ export function ReturnTimeline({ order, dateOrder }: { order: Order; dateOrder: 
               <AwaitingStep
                 first={first}
                 last={last}
-                title={t("orders.timeline.awaitingReturn")}
+                title={t(awaited)}
                 testId="warehouse-order-timeline-awaiting"
               />
             ),

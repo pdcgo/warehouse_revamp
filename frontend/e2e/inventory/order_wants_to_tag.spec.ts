@@ -572,10 +572,13 @@ test.describe("order tags", () => {
     const { fa, fb } = ground;
 
     await as(page, STAFF, PASSWORD, ground.warehouse);
-    // Unfiltered, the building holds more than the two (every order of S and O ships from it).
+    // Unfiltered, the building holds more than the two (every order of S and O ships from it). The tabs carry no numbers
+    // any more (the-warehouse-list-is-laid-out-as-the-restock-list: *its tabs carry no numbers any more*; the cards follow
+    // the Team filter alone), so the rows Semua draws are counted instead.
+    const rows = page.locator('[data-testid^="pick-queue-row-"]');
     await page.goto("/warehouse-orders?step=all");
     await expect(page.getByTestId(`pick-queue-row-${ground.o.f3}`)).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => Number(await page.getByTestId("pick-tab-count-all").innerText())).toBeGreaterThan(2);
+    await expect.poll(async () => rows.count()).toBeGreaterThan(2);
 
     // On a desktop the Tag filter is a group of chips in the Filter panel (hfrada's 642c852c,
     // the-warehouse-filters-fold-behind-one-button): FA and FB picked there are a draft — the list and the address stay —
@@ -598,7 +601,6 @@ test.describe("order tags", () => {
     await expect(page.getByTestId(`${bar}-applied-tag-${fa}`)).toContainText(FA_NAME);
     await expect(page.getByTestId(`${bar}-applied-tag-${fb}`)).toContainText(FB_NAME);
     await expect(page.getByTestId(`${bar}-count`)).toHaveText("1");
-    const rows = page.locator('[data-testid^="pick-queue-row-"]');
     await expect(rows).toHaveCount(2, { timeout: 15_000 });
     await expect(page.getByTestId(`pick-queue-row-${f1}`)).toBeVisible();
     await expect(page.getByTestId(`pick-queue-row-${f2}`)).toBeVisible();
@@ -606,10 +608,8 @@ test.describe("order tags", () => {
     await expect(page.getByTestId(`order-tags-${f1}-${fa}`)).toHaveText(FA_NAME);
     await expect(page.getByTestId(`order-tags-${f1}-more`)).toHaveCount(0);
     await expect(page.getByTestId(`order-tags-${f2}-${fb}`)).toHaveText(FB_NAME);
-    await expect(page.getByTestId("pick-tab-count-all")).toHaveText("2");
-    await expect(page.getByTestId("pick-tab-count-toConfirm")).toHaveText("1");
-    await expect(page.getByTestId("pick-tab-count-confirm")).toHaveText("1");
-    await expect(page.getByTestId("pick-tab-count-packed")).toHaveText("0");
+    // The tab counts (Semua 2, To confirm 1, Picking 1, Packed 0) are gone with the tabs' numbers
+    // (the-warehouse-list-is-laid-out-as-the-restock-list): the same figures are read below as each tab's rows.
 
     // Ekspor, nothing ticked — every row the filters show, the Tags column right after Status. A writer's desktop header
     // holds four actions, so Ekspor is behind its ⋯ (export-is-a-header-action, a-desktop-header-shows-three-actions).
@@ -627,10 +627,18 @@ test.describe("order tags", () => {
     const tagsOf = Object.fromEntries(file.body.map((r) => [r[file.col("Order ID")] ?? "", r[tagCol] ?? ""]));
     expect(tagsOf).toEqual({ [f1]: FA_NAME, [f2]: FB_NAME });
 
-    // A tab narrows within it: To Confirm is f1 alone.
+    // A tab narrows within it: To Confirm is f1 alone, Picking f2 alone, Packed none (the old tab counts 1 · 1 · 0).
     await page.getByTestId("pick-tab-toConfirm").click();
     await expect(rows).toHaveCount(1);
     await expect(page.getByTestId(`pick-queue-row-${f1}`)).toBeVisible();
+    await page.getByTestId("pick-tab-confirm").click();
+    await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId(`pick-queue-row-${f2}`)).toBeVisible();
+    await page.getByTestId("pick-tab-packed").click();
+    await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pick-queue-empty")).toBeVisible();
+    await expect(rows).toHaveCount(0);
   });
 
   test("root makes a system tag and puts it on; a selling owner cannot put it on or take it off — locked, Admin only, refused", async ({
@@ -817,17 +825,17 @@ test.describe("order tags", () => {
 
   // #231 (the same decision, 🔄 2026-12-02 "Order Gudang too"; the-order-tags-prototype-is-accepted): Order Gudang's Tag
   // column is narrow as Pesanan's — a row's FIRST chip and a +N on one line, the +N's hover naming the rest — and the
-  // row's step button and its ⋯ never wrap: on one line at 1440 beside the sidebar, in Indonesian. The row's button is
-  // its step's main action (hfrada 688b32d2, the-rows-button-is-its-steps-main-action): a Perlu konfirmasi order with no
-  // label file has none, so the order is first moved to Dikemas, whose button is *Ambil* (the pick page with it).
-  test("Order Gudang at 1440: a row with three tags shows one chip and +2 whose hover names the other two, and its step and ⋯ on one line", async ({
+  // row's end never wraps: on one line at 1440 beside the sidebar, in Indonesian. Since hfrada 61b116a7 the row has no
+  // step button at any width (a-rows-acts-are-all-in-its-menu-by-status): its end is the ⋯ alone, and the order, moved to
+  // Pengambilan, has its *Daftar Ambil* there (pick-is-one-act).
+  test("Order Gudang at 1440: a row with three tags shows one chip and +2 whose hover names the other two, and its ⋯ alone on one line", async ({
     browser,
   }) => {
     const names = ["A", "B", "C"].map((k) => `E2E Ord Gudang Tiga ${k} ${SUFFIX}`);
     const id = ground.o.gudang!;
 
     // The shipping warehouse's staff tags the pending order three times (the warehouse tags in every status), then
-    // moves it to Dikemas (processed) — a row with a step button.
+    // moves it to Pengambilan (processed) — its ⋯ then holds Daftar Ambil.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await as(page, STAFF, PASSWORD, ground.warehouse);
     for (const name of names) {
@@ -859,16 +867,21 @@ test.describe("order tags", () => {
     expect(Math.abs(chipBox!.y + chipBox!.height / 2 - (moreBox!.y + moreBox!.height / 2)), "chip and +2 on one line").toBeLessThan(4);
     expect(moreBox!.x, "the +2 after the chip").toBeGreaterThan(chipBox!.x);
 
-    // The row's step button (Ambil — a Dikemas order's main action, a writer) and its ⋯ on ONE line, the ⋯ after it.
-    const step = row.getByTestId(`pick-queue-step-${id}`);
-    await expect(step).toBeVisible();
-    await expect(step).toHaveText("Ambil");
+    // a-rows-acts-are-all-in-its-menu-by-status REPLACES the row's step button (the-rows-button-is-its-steps-main-action,
+    // a-rows-button-shows-only-from-1440 — no width has it): at 1440 the row ends with its ⋯ ALONE, on the row's one line,
+    // and a Pengambilan order's main act — *Daftar Ambil* (pick-is-one-act; was the button *Ambil*) — is a line of that ⋯.
+    await expect(row.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
     const dots = row.getByTestId(`pick-queue-actions-${id}`);
     await expect(dots).toBeVisible();
-    const [stepBox, dotsBox] = [await step.boundingBox(), await dots.boundingBox()];
-    expect(stepBox && dotsBox, "step and ⋯ drawn").toBeTruthy();
-    expect(Math.abs(stepBox!.y + stepBox!.height / 2 - (dotsBox!.y + dotsBox!.height / 2)), "step and ⋯ on one line").toBeLessThan(4);
-    expect(dotsBox!.x, "the ⋯ after the step").toBeGreaterThan(stepBox!.x + stepBox!.width - 1);
+    await expect(row.locator("td").last().locator("button, a"), "only the ⋯ at the row's end").toHaveCount(1);
+    const [rowBox, dotsBox] = [await row.boundingBox(), await dots.boundingBox()];
+    expect(rowBox && dotsBox, "row and ⋯ drawn").toBeTruthy();
+    expect(dotsBox!.y, "the ⋯ inside its row").toBeGreaterThanOrEqual(rowBox!.y - 1);
+    expect(dotsBox!.y + dotsBox!.height, "the ⋯ inside its row").toBeLessThanOrEqual(rowBox!.y + rowBox!.height + 1);
+    await dots.click();
+    await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Daftar Ambil");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId(`pick-queue-row-menu-${id}`)).toHaveCount(0);
     await page.close();
   });
 

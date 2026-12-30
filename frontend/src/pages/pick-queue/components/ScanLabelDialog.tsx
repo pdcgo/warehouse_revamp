@@ -1,21 +1,20 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Alert, Box, Button, CloseButton, Flex, Icon, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ArrowRight, PackageX, SearchX } from "lucide-react";
 
+import { useSheetFrame } from "../../../components/chrome/sheetFrame";
 import { rpcError } from "../../../api/clients";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { lookupLabel } from "../../../features/picking/labelLookup";
 import { ScanInput } from "../../../features/picking/ScanInput";
 import { useShopsByIds } from "../../../features/shops/queries";
-import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 export const description =
-  "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick page; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";
+  "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";
 
 type Answer =
   | { state: "searching"; code: string }
@@ -24,10 +23,10 @@ type Answer =
   | { state: "several"; code: string; live: Order[] }
   | { state: "failed"; code: string; error: string };
 
-// SCAN LABEL OPENS THE PICK PAGE (scan-label-opens-the-pick-page) — the crew's way into an order, from the list's header:
+// SCAN LABEL OPENS THE PICK (scan-label-opens-the-pick-page) — a monitoring team's way into an order, from the list's header:
 //
 //   scan ──▶ lookupLabel (this warehouse's orders: tracking number · marketplace ref · id, cancelled skipped)
-//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Mark Packed
+//              ├ one live order       → its pick opens over the list
 //              ├ several              → all listed, NONE opened — the crew asks the selling team or the warehouse
 //              │                        admin (two-orders-on-one-label-are-shown-not-chosen), then opens the one to work
 //              └ none / only cancelled → the wrong sound and a sentence; nothing opens
@@ -37,14 +36,16 @@ export function ScanLabelDialog({
   open,
   warehouseId,
   onClose,
+  onPick,
 }: {
   open: boolean;
   warehouseId: bigint | undefined;
   onClose: () => void;
+  /** Opens the pick for this order. */
+  onPick: (ids: bigint[]) => void;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const isMobile = useIsMobile();
+  const { Frame, sheet, content } = useSheetFrame();
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The newest scan wins: an answer to an earlier one that lands late is dropped.
   const latest = useRef(0);
@@ -61,7 +62,7 @@ export function ScanLabelDialog({
 
   function openOrder(order: Order) {
     close();
-    navigate(`/warehouse-orders/${order.id}`);
+    onPick([order.id]);
   }
 
   async function scan(code: string) {
@@ -75,7 +76,7 @@ export function ScanLabelDialog({
       if (ask !== latest.current) return;
 
       if (live.length === 1) {
-        beep("fulfilled");
+        beep("correct");
         openOrder(live[0]!);
         return;
       }
@@ -94,25 +95,28 @@ export function ScanLabelDialog({
 
   return (
     // The scan field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
-    <Dialog.Root
+    <Frame.Root
       open={open}
       onOpenChange={(e) => !e.open && close()}
-      size={isMobile ? "full" : "lg"}
-      placement="center"
+      // Only its own button closes it, as the other scan dialogs.
+      closeOnInteractOutside={false}
+      closeOnEscape={false}
+      size={sheet ? undefined : "lg"}
+      placement={sheet ? "bottom" : "center"}
       initialFocusEl={() => scanRef.current}
     >
       <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="scan-label-dialog">
-            <Dialog.Header>
-              <Dialog.Title>{t("warehouseOrders.scanLabel.title")}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.CloseTrigger asChild>
+        <Frame.Backdrop />
+        <Frame.Positioner>
+          <Frame.Content data-testid="scan-label-dialog" {...content}>
+            <Frame.Header>
+              <Frame.Title>{t("warehouseOrders.scanLabel.title")}</Frame.Title>
+            </Frame.Header>
+            <Frame.CloseTrigger asChild>
               <CloseButton size="sm" />
-            </Dialog.CloseTrigger>
+            </Frame.CloseTrigger>
 
-            <Dialog.Body>
+            <Frame.Body>
               <Stack gap="field">
                 <Text fontSize="sm" color="fg.muted">
                   {t("warehouseOrders.scanLabel.help")}
@@ -211,10 +215,10 @@ export function ScanLabelDialog({
                   </Box>
                 )}
               </Stack>
-            </Dialog.Body>
-          </Dialog.Content>
-        </Dialog.Positioner>
+            </Frame.Body>
+          </Frame.Content>
+        </Frame.Positioner>
       </Portal>
-    </Dialog.Root>
+    </Frame.Root>
   );
 }

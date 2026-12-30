@@ -14,7 +14,7 @@ import { TheOneMove } from "./OrderMarks";
 //   Ditambahkan ke Resi ◉ Cetak SKU                                 the-sku-list-prints-under-the-label
 //                       ◉ Peringatan unboxing  ◉ Balik warna        the-warning-box-prints-at-the-labels-foot
 //   Setelah Dicetak     ◉ Konfirmasi setelah dicetak                not remembered — on whenever the page opens
-//                         [Perlu konfirmasi] → [Dikemas]             the one step it moves, asked before the print (the-confirm-is-asked-before-printing)
+//                         [Perlu konfirmasi] → [Pengambilan]         the one step it moves, asked before the print (the-confirm-is-asked-before-printing)
 //   [🖨 Cetak 3 Resi]                                               the page's Print, at the foot
 //
 // The first two groups are remembered on this device (settings.ts); *Default* puts them back.
@@ -116,8 +116,8 @@ export function ResiSettingsCard({
 
         <Separator my="1.5" />
 
-        {/* SETELAH DICETAK — the owner's flow: the print and the move to Dikemas together — asked in Konfirmasi Pesanan BEFORE the
-            print (the-confirm-is-asked-before-printing), and only that one step: Perlu konfirmasi → Dikemas. On whenever
+        {/* SETELAH DICETAK — the owner's flow: the print and the move to Pengambilan together — asked in Konfirmasi Pesanan BEFORE the
+            print (the-confirm-is-asked-before-printing), and only that one step: Perlu konfirmasi → Pengambilan. On whenever
             the page opens; a monitor's is off and locked. */}
         <Group title={k("after")}>
           <Toggle
@@ -131,11 +131,9 @@ export function ResiSettingsCard({
           {statusChange && <TheOneMove testId="print-receipts-the-one-move" />}
         </Group>
 
-        {/* CETAK, AT THE FOOT OF THE SETTINGS (owner: *"cetak di setting paling bawah"*), a line over it (*"tombol cetak ada
-            line di atasnya"*) — after everything it prints by; how many labels it sends, on the button. */}
+        {/* CETAK, AT THE FOOT OF THE SETTINGS, a line over it — after everything it prints by; how many labels it sends, on the button. */}
         <Separator my="1.5" data-testid="print-receipts-print-rule" />
-        {/* What this device keeps, said right over Print (owner: *"Kertas dan yang ditambahkan ke resi diingat di perangkat
-            ini. -> taruh di atas button cetak"*). */}
+        {/* What this device keeps, said right over Print. */}
         <Text fontSize="xs" color="fg.muted" data-testid="print-receipts-remembered">
           {k("remembered")}
         </Text>

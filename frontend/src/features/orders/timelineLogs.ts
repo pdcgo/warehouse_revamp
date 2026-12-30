@@ -43,6 +43,7 @@ export function statusLogs(logs: OrderTimelineLog[]): OrderTimelineLog[] {
 export const TIMELINE_TITLE: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "orders.timeline.placed",
   [OrderStatus.PROCESSED]: "orders.timeline.confirmed",
+  [OrderStatus.PICKED]: "orders.timeline.picked",
   [OrderStatus.PACKED]: "orders.timeline.packed",
   [OrderStatus.SHIPPING]: "orders.timeline.shipping",
   [OrderStatus.SHIPPED]: "orders.timeline.shipped",
@@ -74,6 +75,7 @@ export function timelineTitleKey(log: OrderTimelineLog, index: number): string {
 const SLUG: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "pending",
   [OrderStatus.PROCESSED]: "processed",
+  [OrderStatus.PICKED]: "picked",
   [OrderStatus.PACKED]: "packed",
   [OrderStatus.SHIPPING]: "shipping",
   [OrderStatus.SHIPPED]: "shipped",

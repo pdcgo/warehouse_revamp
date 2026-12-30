@@ -39,7 +39,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //     opens unticked, is never sent, and the toast names it (the-print-is-answered-in-toasts — no result alert);
 //   · the-confirm-is-asked-before-printing — with the switch on and To confirm orders among what prints, Konfirmasi
 //     Pesanan asks BEFORE anything prints; Ubah Status prints, then ONE OrderStatusChange moves the asked orders to
-//     Packing (Dikemas — the-steps-read-dikemas-then-selesai-dikemas, #239);
+//     Picking (Pengambilan — picked-stands-between-confirmed-and-packed, 61b116a7: `processed` reads Picking, was
+//     Packing / Dikemas);
 //   · the-warning-box-prints-at-the-labels-foot — the unboxing switch puts the owner's box (WARNING !!! …) at the foot of
 //     EVERY label page, drawn by the page (OrderLabels' `unboxing_warning` is no longer asked); remembered on the device
 //     (`print-receipts.settings.v1`).
@@ -73,8 +74,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   labelled orders, both in — and the toast names it: "Not printed: #<id> no label".
 // - `status of every order changed from pending to processed` — Konfirmasi Pesanan asked BEFORE the print (nothing
 //   printed or recorded while it stood), naming exactly the chosen orders; then ONE OrderStatusChange carried them to
-//   processed and each came back moved; the toast says they moved to Packing and each AWB row's step reads it; each
-//   order's own record says ORDER_STATUS_PROCESSED; on Orders they left To Confirm and stand on Dikemas (`confirm`).
+//   processed and each came back moved; the toast says they moved to Picking and each AWB row's step reads it; each
+//   order's own record says ORDER_STATUS_PROCESSED; on Orders they left To Confirm and stand on Pengambilan (`confirm`).
 
 const RPC = "/warehouse.selling.v1.OrderService";
 const PASSWORD = "e2e-acceptance-pass-1";
@@ -467,8 +468,9 @@ test.describe(`warehouse:owner wants to print receipts (${GIVENS.on.cond})`, () 
     await setSwitch(page, "print-receipts-unboxing", "Unboxing warning", true);
     await expect(page.getByTestId("print-receipts-unboxing-hint")).toHaveText("The warning box prints at the foot of every label page.");
     const printed = await print(page, sent, chosen.length, "confirm-action");
-    // Ubah Status moves them once the labels are sent — its toast, while it stands.
-    const movedSaid = await toast(page, `${chosen.length} orders moved to Packing`)
+    // Ubah Status moves them once the labels are sent — its toast, while it stands. picked-stands-between-confirmed-and-
+    // packed: `processed` reads Picking (was Packing).
+    const movedSaid = await toast(page, `${chosen.length} orders moved to Picking`)
       .waitFor({ state: "visible", timeout: 15_000 })
       .then(
         () => true,
@@ -502,7 +504,8 @@ test.describe(`warehouse:owner wants to print receipts (${GIVENS.on.cond})`, () 
       // Asked BEFORE the print — Konfirmasi Pesanan named exactly the chosen orders while nothing had printed.
       expect.soft(printed.question, "Konfirmasi Pesanan asked").not.toBeNull();
       if (printed.question) {
-        expect.soft(printed.question.message).toContain(`${chosen.length} orders at To confirm will be changed to Packing together with the print.`);
+        // picked-stands-between-confirmed-and-packed: `processed` reads Picking (was Packing).
+        expect.soft(printed.question.message).toContain(`${chosen.length} orders at To confirm will be changed to Picking together with the print.`);
         expect.soft(printed.question.orders, "the orders it names").toEqual(chosen);
         expect.soft(printed.question.printedBefore, "browser prints before the answer").toBe(0);
         expect.soft(printed.question.recordedBefore, "recording OrderLabels before the answer").toBe(0);
@@ -517,7 +520,7 @@ test.describe(`warehouse:owner wants to print receipts (${GIVENS.on.cond})`, () 
         const results = ((await (await move.response())?.json()) as { results?: { orderId: string; moved?: boolean }[] })?.results ?? [];
         for (const id of chosen) expect.soft(results.find((x) => x.orderId === id)?.moved, `#${id} moved`).toBe(true);
       }
-      expect.soft(movedSaid, `the toast "${chosen.length} orders moved to Packing"`).toBe(true);
+      expect.soft(movedSaid, `the toast "${chosen.length} orders moved to Picking"`).toBe(true);
       for (const id of chosen) {
         await expect.soft(page.getByTestId(`print-receipts-step-${id}`)).toHaveAttribute("data-status", STEP[PROCESSED]);
         expect.soft(await statusOf(page, id)).toBe(PROCESSED);
@@ -572,7 +575,8 @@ test.describe(`warehouse:owner wants to print receipts (${GIVENS.noLabel.cond})`
     // step").
     expect.soft((await printedPapers(page)).map((p) => p.id)).toEqual(labelled.map((id) => `${id}-1`));
     expect.soft(printed.question?.orders, "Konfirmasi Pesanan names the two").toEqual(labelled);
-    await expect.soft(toast(page, `${labelled.length} orders moved to Packing`)).toBeVisible({ timeout: 15_000 });
+    // picked-stands-between-confirmed-and-packed: `processed` reads Picking (was Packing).
+    await expect.soft(toast(page, `${labelled.length} orders moved to Picking`)).toBeVisible({ timeout: 15_000 });
     const move = sent.moves[0];
     expect.soft([...((JSON.parse(move?.postData() ?? "{}") as { orderIds?: string[] }).orderIds ?? [])].sort()).toEqual([...labelled].sort());
     expect.soft(await statusOf(page, bare)).toBe(PENDING);

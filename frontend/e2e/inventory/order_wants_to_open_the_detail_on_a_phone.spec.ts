@@ -32,7 +32,9 @@ const NARROW = { width: 320, height: 640 };
 const MID = { width: 360, height: 740 };
 const WIDE = { width: 1280, height: 800 };
 const CREW = `e2eopwh${SUFFIX}`;
-const JOURNEY = ["pending", "processed", "packed", "shipping", "shipped", "completed"] as const;
+// picked-stands-between-confirmed-and-packed (row *the seller*): the journey has seven steps — `picked` (*Packing*)
+// between `processed` and `packed` — and on a phone their names take turns on two rows.
+const JOURNEY = ["pending", "processed", "picked", "packed", "shipping", "shipped", "completed"] as const;
 
 let g: Ground;
 let orderId = "";
@@ -210,7 +212,7 @@ test("warehouse:staff — on a phone the order detail's tabs run across the top,
 
 // ── #106: the seller's journey labels ───────────────────────────────────────────────────────────────────────────────────
 
-test("selling:owner — on a phone the journey's six labels wrap under their dots and none runs into the next", async ({
+test("selling:owner — on a phone the journey's seven labels take turns on two rows under their dots and none runs into the next", async ({
   browser,
 }) => {
   const page = await browser.newPage({ viewport: WIDE });
@@ -231,6 +233,8 @@ test("selling:owner — on a phone the journey's six labels wrap under their dot
               text: el.textContent ?? "",
               x: r.x,
               right: r.right,
+              top: r.top,
+              bottom: r.bottom,
               height: r.height,
               fontSize: parseFloat(cs.fontSize),
               lineHeight: parseFloat(cs.lineHeight),
@@ -259,9 +263,17 @@ test("selling:owner — on a phone the journey's six labels wrap under their dot
           const l = all[i]!;
           expect.soft(Math.round(l.height / l.lineHeight), `${at}: "${l.text}" in at most two lines`).toBeLessThanOrEqual(2);
           expect.soft(l.clipped, `${at}: "${l.text}" is not cut`).toBe(false);
-          if (i + 1 < all.length) {
-            const next = all[i + 1]!;
+          // picked-stands-between-confirmed-and-packed: on a phone the seven names take turns on two rows, so the label it
+          // must not run into is the next one ON ITS OWN ROW (two steps on); its neighbour on the other row stays apart too
+          // — side by side, or one under the other.
+          if (i + 2 < all.length) {
+            const next = all[i + 2]!;
             expect.soft(l.right, `${at}: "${l.text}" ends before "${next.text}" starts`).toBeLessThanOrEqual(next.x + 0.5);
+          }
+          if (i + 1 < all.length) {
+            const n = all[i + 1]!;
+            const apart = l.right <= n.x + 0.5 || l.bottom <= n.top + 0.5 || n.bottom <= l.top + 0.5;
+            expect.soft(apart, `${at}: "${l.text}" and "${n.text}" stay apart`).toBe(true);
           }
           const dot = await box(page.getByTestId(`stage-step-${JOURNEY[i]}`));
           expect.soft(Math.abs((l.x + l.right) / 2 - middleX(dot)), `${at}: "${l.text}" centred under its dot`).toBeLessThan(2);

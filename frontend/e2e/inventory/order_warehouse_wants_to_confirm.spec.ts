@@ -303,42 +303,50 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     const orderId = ground.orders[0]!;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PENDING");
 
-    // WHEN — the order opened from To Confirm: its own page (#238, a row opens /warehouse-orders/<id>/detail) reads it
-    // pending, with its goods.
+    // WHEN — the order opened from To Confirm: its own page (#238, /warehouse-orders/<id>/detail) reads it pending, with
+    // its goods. a-click-on-a-row-ticks-it-and-its-id-opens-it: a click on the row ticks it — its #id opens the order.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
-    await page.getByTestId(`pick-queue-row-${orderId}`).locator("td").nth(1).click();
+    await page.getByTestId(`pick-queue-open-detail-${orderId}`).click();
     await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
     await expect(page.getByTestId("warehouse-order-items")).toContainText(SKU);
-    await expect(page.getByTestId("order-status-1")).toBeVisible();
-    // Pending: nothing to pick yet — the pick page lists it left out, with no count and no scan (a Packing order's).
+    // the-trail-and-the-notes-are-one-drawing: the page's trail draws each move's badges too, so the order's own status is
+    // the one in its heading.
+    await expect(page.getByTestId("warehouse-order-enter-heading").getByTestId("order-status-1")).toBeVisible();
+    // picked-stands-between-confirmed-and-packed (pickable.ts): a Perlu konfirmasi order is no longer left out of the pick
+    // — a pick from there confirms it on the way — so the pick page walks it already: in the walk, not left out, its
+    // product's count at 0 of 2. (Was: left out, no count, no scan.)
     await page.goto(`/warehouse-orders/${orderId}`);
-    await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();
-    const scanBefore =
-      (await page.getByTestId("pick-scan-hint").count()) + (await page.locator("[data-testid^='pick-scan-line-']").count());
-    // Back on the list, the row's ⋯ › Move to Packing — the order's page carries no step move since #238, and Confirm is
-    // no row button since 688b32d2 (the row's one button is its step's main action, shown only from 1440 wide —
-    // the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440; the move stays in the ⋯) — then yes
-    // to its confirm (3fd4427b) — the sentence names the order, from To confirm to Packing.
+    await expect(page.getByTestId(`pick-scan-line-${ground.product}`)).toHaveAttribute("data-need", String(QTY));
+    await expect(page.getByTestId(`pick-scan-line-${ground.product}`)).toHaveAttribute("data-have", "0");
+    await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
+    // Back on the list, the row's ⋯ › Move forward to Picking — every act of a row is in its ⋯
+    // (a-rows-acts-are-all-in-its-menu-by-status), in Ubah status's words (ubah-status-is-boxes-with-their-counts; processed
+    // reads Picking — picked-stands-between-confirmed-and-packed) — then yes to its confirm (3fd4427b). One order alone
+    // keeps the small dialog (a-bulk-dialog-lists-its-orders-with-a-box-each): its identity card and *Status changes*,
+    // from To confirm to Picking.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible();
     await page.getByTestId(`pick-queue-actions-${orderId}`).click();
     const advance = page.getByTestId(`pick-queue-move-${orderId}-confirm`);
-    await expect(advance).toHaveText("Move to Packing");
+    await expect(advance).toHaveText("Move forward to Picking");
     const sent = watchMoves(page);
     await advance.click();
-    await expect
-      .soft(page.getByRole("alertdialog").getByTestId("pick-queue-move-confirm-message"))
-      .toContainText(new RegExp(`Order OCF${SUFFIX}${OWNER.key.toUpperCase()}1 at\\s*To confirm\\s*will be changed to\\s*Packing`));
-    const answer = await yesToTheMove(page, "Move to Packing", sent);
+    const asked = page.getByRole("alertdialog");
+    await expect.soft(asked.getByTestId("pick-queue-move-confirm-order")).toBeVisible();
+    await expect.soft(asked.getByTestId("pick-queue-move-confirm-order").getByTestId("order-status-1")).toHaveText("To confirm");
+    await expect.soft(asked.getByTestId("pick-queue-move-confirm-status-from")).toHaveText("To confirm");
+    await expect.soft(asked.getByTestId("pick-queue-move-confirm-status-to")).toHaveText("Picking");
+    const answer = await yesToTheMove(page, "Move forward to Picking", sent);
 
     await test.step("then: status changed from pending to processed", async () => {
       expect.soft(answer.status()).toBe(200);
       await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
       await page.goto(`/warehouse-orders/${orderId}/detail`);
-      await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
+      // the-trail-and-the-notes-are-one-drawing: the heading's badge (the trail draws the confirm's badges too).
+      await expect.soft(page.getByTestId("warehouse-order-enter-heading").getByTestId("order-status-2")).toBeVisible();
       await expectOnConfirmedTab(page, [orderId]);
     });
 
@@ -354,7 +362,8 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     });
 
     await test.step("then: package can be validated", async () => {
-      expect.soft(scanBefore, "a pending order is on no walk — no count, no scan").toBe(0);
+      // (The check that a pending order was on no walk before the confirm is gone: picked-stands-between-confirmed-and-packed
+      // walks it too now — read above, before the WHEN.)
       await page.goto(`/warehouse-orders/${orderId}`);
       await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
       const cards = page.locator("[data-testid^='pick-line-'][data-total]");
@@ -387,8 +396,10 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     expect(orderIds).toHaveLength(2);
     for (const id of orderIds) expect(await statusOf(page, ground.warehouse, id)).toBe("ORDER_STATUS_PENDING");
 
-    // WHEN — both ticked on To Confirm and moved with the bulk bar's Change Status › Move to Packing (Dikemas, #239),
-    // then yes to the confirm, which LISTS both orders (3fd4427b) and leaves none out.
+    // WHEN — both ticked on To Confirm and moved with the bulk card's Change Status › Move forward to Picking, then yes to
+    // the confirm, which LISTS both orders and leaves none out. ubah-status-is-boxes-with-their-counts: Change Status opens
+    // the boxes, each with how many of the ticked orders it takes; a-bulk-dialog-lists-its-orders-with-a-box-each: the
+    // confirm is a table of them, each with its box, all ticked — the count reads *2 selected of 2 orders*.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     for (const id of orderIds) {
@@ -397,18 +408,29 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     }
     await expect(page.getByTestId("pick-queue-bulk-count")).toContainText("2");
     await page.getByTestId("pick-queue-bulk-move").click();
-    // Change Status over two pending orders: Move to Packing — and no Force Packed (offered for Packing orders only).
+    // Change Status over two pending orders: Move forward to Picking, taking both. pick-is-one-act: Perlu konfirmasi's acts
+    // are Maju ke Pengambilan · Daftar Ambil · Paksa Selesai Dikemas, so Force Packed IS offered for them now (was: for
+    // Packing orders only).
     await expect(page.getByTestId("pick-queue-bulk-move-confirm")).toBeVisible();
-    await expect.soft(page.getByTestId("pick-queue-bulk-force")).toHaveCount(0);
+    await expect.soft(page.getByTestId("pick-queue-bulk-move-confirm")).toContainText("Move forward to Picking");
+    await expect.soft(page.getByTestId("pick-queue-bulk-move-confirm-count")).toHaveText("2");
+    await expect.soft(page.getByTestId("pick-queue-bulk-force")).toContainText("Force Packed");
     const sent = watchMoves(page);
     await page.getByTestId("pick-queue-bulk-move-confirm").click();
-    const dialog = page.getByRole("alertdialog", { name: "Move to Packing" });
+    const dialog = page.getByRole("alertdialog", { name: "Move forward to Picking" });
     await expect(dialog).toBeVisible();
-    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-message")).toContainText(/2 orders at\s*To confirm\s*will be changed to\s*Packing/);
-    for (const id of orderIds) await expect.soft(dialog.getByTestId(`pick-queue-move-confirm-order-${id}`)).toBeVisible();
+    // The count reads *2 selected of 2 orders* (its badge and its words side by side); the pill of the orders' status, To
+    // confirm (1), counts the two.
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-count")).toHaveText(/^2 selected\s*of 2 orders$/);
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-from-1")).toHaveText("2");
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-to")).toContainText("Picking");
+    for (const id of orderIds) {
+      await expect.soft(dialog.getByTestId(`pick-queue-move-confirm-order-${id}`)).toBeVisible();
+      await expect.soft(dialog.getByTestId(`pick-queue-move-confirm-take-${id}`)).toHaveAttribute("data-state", "checked");
+    }
     await expect.soft(dialog.locator("[data-testid^='pick-queue-move-confirm-order-']")).toHaveCount(orderIds.length);
     await expect.soft(dialog.getByTestId("pick-queue-move-confirm-skipped")).toHaveCount(0);
-    const answer = await yesToTheMove(page, "Move to Packing", sent);
+    const answer = await yesToTheMove(page, "Move forward to Picking", sent);
 
     await test.step("then: status of every order changed from pending to processed", async () => {
       expect.soft(answer.status()).toBe(200);

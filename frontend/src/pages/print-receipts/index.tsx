@@ -74,7 +74,7 @@ import { printableOf, validityOf } from "./validity";
 //
 // PRINT IS THE BROWSER'S PRINT OF THE TICKED LABELS (the-labels-print-through-the-browser) — OrderLabels records the print
 // of them first. With Konfirmasi setelah dicetak on and a To confirm order among them, KONFIRMASI PESANAN asks BEFORE
-// anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves them to Packing (Dikemas) with the print, the one step
+// anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves them to Pengambilan with the print, the one step
 // it moves (the-confirm-is-asked-before-printing). What happened is said in toasts, not an alert over the page
 // (the-print-is-answered-in-toasts). A monitoring team prints and moves nothing.
 //
@@ -239,8 +239,7 @@ export function PrintReceiptsPage() {
       return next;
     });
   const checkGroup = (group: PrintGroup, on: boolean) => checkWhere((_, i) => groups[i] === group, on);
-  // Cetak ulang — every order whose label changed after its print (owner: *"di atas checkbox tidak valid ada checkbox
-  // cetak ulang"*); not a group of its own: they are among *Belum dicetak*.
+  // Cetak ulang — every order whose label changed after its print; not a group of its own: they are among *Belum dicetak*.
   const checkReprint = (on: boolean) => checkWhere((c) => Boolean(c.order?.reprintLabel), on);
   const checkAll = (on: boolean) => setTicks(() => new Map(chosen.map((c) => [c.id.toString(), on])));
 
@@ -272,8 +271,8 @@ export function PrintReceiptsPage() {
   const fit = previewWidth > 0 ? Math.min(1, Math.max(0.25, (previewWidth - 64) / paperPx)) : 1;
   const scale = zoom === "fit" ? fit : zoom;
 
-  // THE LABEL IN VIEW — the one under the screen's reading line, 40% down: its row's ring and its own follow it (owner:
-  // *"yang fokus dilihat pada monitor"*); a row's click jumps there and blinks (useScrollSpy).
+  // THE LABEL IN VIEW — the one under the screen's reading line, 40% down: its row's ring and its own follow it;
+  // a row's click jumps there and blinks (useScrollSpy).
   const keys = useMemo(() => ids.map((id) => id.toString()), [ids]);
   const readingLine = useRef<HTMLDivElement | null>(null);
   const spy = useScrollSpy(keys.length > 0 && chosen.some((c) => c.order), readingLine, keys, resiDomId);
@@ -284,8 +283,7 @@ export function PrintReceiptsPage() {
   const count = (group: PrintGroup) => groups.filter((g) => g === group).length;
 
   // PRINT, ASKED FIRST (the-confirm-is-asked-before-printing) — with the switch on and a To confirm order among what
-  // prints, Konfirmasi Pesanan asks before anything prints (owner: *"Pindahkan ke Dikonfirmasi muncul sebelum melakukan
-  // print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*); with none, it prints straight away.
+  // prints, Konfirmasi Pesanan asks before anything prints; with none, it prints straight away.
   function requestPrint() {
     if (teamId === undefined || toSend.length === 0 || drawing || busy || asking) return;
 
@@ -517,7 +515,7 @@ export function PrintReceiptsPage() {
           <ZoomControl zoom={zoom} fit={fit} onZoom={setZoom} />
         </Flex>
 
-        {/* WHAT IT IS, UNDER ITS TITLE (owner: *"sub judul pratinjau 'gambaran AWB yang akan dicetak nantinya'"*), and the
+        {/* WHAT IT IS, UNDER ITS TITLE, and the
             paper it is drawn on. */}
         <Text fontSize="xs" color="fg.muted" mt="-2" data-testid="print-receipts-paper-line">
           {t("printReceipts.preview.subtitle")} · {t("printReceipts.preview.paper", { width: settings.paperWidth, height: settings.paperHeight })}
@@ -576,7 +574,7 @@ export function PrintReceiptsPage() {
       {/* The reading line the label in view is chosen by — 40% down the screen. */}
       <Box ref={readingLine} position="fixed" top="40vh" h="0" w="0" pointerEvents="none" aria-hidden />
 
-      {/* THE TITLE'S ROW — back and the title alone (owner: *"jangan lupa hilangkan n order di header"*): the summary counts
+      {/* THE TITLE'S ROW — back and the title alone: the summary counts
           the orders. Print is at the foot of the settings. */}
       <Flex align="center" gap="2" data-testid="print-receipts-header">
         {back}

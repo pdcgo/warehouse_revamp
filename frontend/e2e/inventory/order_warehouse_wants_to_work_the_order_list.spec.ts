@@ -8,29 +8,32 @@ import { API_URL } from "../env";
 // #the-warehouse-order-list-is-accepted), END TO END on the real server:
 //
 //   · a plain Move to Packed is offered nowhere on the list — not in a row's menu, not as a plain move in the bulk Change
-//     Step, not in a row's status popup (the-item-scans-live-on-the-page); Change Step offers only *Paksa Selesai Dikemas*
-//     (#182, a-warehouse-may-force-an-order-to-picked-without-scanning — the forced move, one confirm);
-//   · Kemas Pesanan (the pick station, a writer's door in Scan Label's place since #182; *Pindai untuk Kemas* / Scan to Pack
-//     since 3fd4427b) finds the order on the server by its tracking number and puts it INTO ITS LIST — since hfrada's
-//     688b32d2 a list for the pick page, nothing packed in the station (the-pick-scan-lists-orders-for-the-pick-page);
-//     *Pick Orders 1* opens the pick page with it — the racks for the walk, then the count (a
-//     scanner heard without a field since #238): a wrong item refused, too many refused, every line exact, the order's
-//     box ticked, Mark 1 Order Packed (the-pick-station-design-is-accepted, which amends scan-label-opens-the-pick-page;
-//     the-pick-page-opens-first-by-the-label; a-product-is-fulfilled-by-scan-or-by-hand, checked-orders-are-marked-picked);
-//   · a row's one button beside its ⋯ is its step's main action — Dikemas *Pick*, Selesai dikemas *Hand Over* — and is
-//     drawn only on a window at least 1440 wide; at Playwright's 1280 the row has its ⋯ alone
-//     (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440); the row's cells: the #id right of the
-//     box, *Items* for the units, the shop's logo and name (no marketplace name), no tag a dash (the-order-id-is-right-of-
-//     the-box, the-quantity-column-is-barang, a-shop-cell-is-its-logo-and-its-name, no-tag-is-a-dash);
+//     Status, not in a row's status popup (the-item-scans-live-on-the-page); a Pengambilan order reaches Packed by a scan —
+//     Pick List or Validate — or *Force Packed* (#182, a-warehouse-may-force-an-order-to-picked-without-scanning — the
+//     forced move, one confirm; pick-is-one-act, validasi-scans-one-orders-products);
+//   · *Scan to Pick* (Pindai untuk Ambil — the pick station, a writer's door in Scan Label's place since #182, the first
+//     line of the header's ⋯ since hfrada 61b116a7, picked-stands-between-confirmed-and-packed) finds the order on the
+//     server by its tracking number and puts it INTO ITS LIST as a row with its answer (a-scanned-code-is-a-row-with-its-answer);
+//     *Pick List 1* opens the pick with it OVER the list (ambil-pesanan-is-a-dialog-and-its-page-stays) — the racks for
+//     the walk, then the count (a scanner heard without a field since #238): a wrong item refused, too many refused,
+//     every line exact, the order's box ticked, *Packed* (the pick's second mark; pick-is-one-act;
+//     a-product-is-fulfilled-by-scan-or-by-hand, checked-orders-are-marked-picked);
+//   · a row has no button of its own at any width — every act of its status is in its ⋯
+//     (a-rows-acts-are-all-in-its-menu-by-status, which replaces the-rows-button-is-its-steps-main-action and
+//     a-rows-button-shows-only-from-1440); the row's cells: the #id right of the box, *Items* for the units (*1 pcs*), the
+//     shop's logo and name (no marketplace name), no tag a round + (the-warehouse-list-is-laid-out-as-the-restock-list,
+//     the-order-id-is-right-of-the-box, the-quantity-column-is-barang, a-shop-cell-is-its-logo-and-its-name);
 //   · no Retur tab and no Receive a Return — every return is Retur's (returns-are-handled-by-retur-not-the-order-list,
 //     hfrada's 3a8d1755, which narrowed the-warehouse-list-has-a-returns-tab); a return is still found under Semua;
 //   · a monitoring team reads the list, the order's page and the pick page and is offered no write — it keeps Scan Label,
 //     its status badge stays plain (the-admin-team-monitors-read-only, the-pick-station-prototype-is-accepted).
 //
-// #183: the status picked is packed now (ORDER_STATUS_PACKED, step key `packed`); #239 its words: processed reads
-// Dikemas / Packing, packed Selesai dikemas / Packed (the-steps-read-dikemas-then-selesai-dikemas).
-// #238 (hfrada's pages): a row opens the order's own page `/warehouse-orders/<id>/detail`; the row's ⋯ *Ambil Pesanan*
-// (Pick Order, `pick-queue-open-<id>`) and the page's own open the pick page (ambil-pesanan-opens-the-pick-page).
+// #183: the status picked is packed now (ORDER_STATUS_PACKED, step key `packed`); hfrada 61b116a7 its words: processed
+// reads Pengambilan / Picking, packed Selesai dikemas / Packed (picked-stands-between-confirmed-and-packed — the server
+// on this branch has no `picked`, so the pick's *Packed* mark is pressed, never *Picked*).
+// #238 (hfrada's pages): the order's own page `/warehouse-orders/<id>/detail` opens from a row's #id (a row's click ticks
+// it — a-click-on-a-row-ticks-it-and-its-id-opens-it); the row's ⋯ *Pick List* (`pick-queue-open-<id>`) and the page's
+// own open the pick over the screen (pick-is-one-act, ambil-pesanan-is-a-dialog-and-its-page-stays).
 //
 // Printing from the bulk bar by clicking is order_warehouse_wants_to_print_receipts_together.spec.ts's (it carries real label files).
 //
@@ -48,6 +51,7 @@ const RACK = `wl-a-${SUFFIX}`;
 const state = {
   seller: "",
   warehouse: "",
+  productId: "",
   productCode: "",
   // Processed, two units — scanned and Mark Packed.
   pickMe: "",
@@ -160,6 +164,7 @@ test("setup: a seller, its warehouse with stock, the crew, a monitor, three orde
       categoryId: category,
     })
   ).product;
+  state.productId = String(product.id);
   state.productCode = product.productCode;
   const account = (
     await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -254,43 +259,51 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   const row = page.getByTestId(`pick-queue-row-${id}`);
   await expect(row).toBeVisible();
 
-  // The row's cells (hfrada's 688b32d2): the #id right of the box (the-order-id-is-right-of-the-box), the units under
-  // *Items* — not *Qty* (the-quantity-column-is-barang), the shop as its logo and its name, the marketplace named only on
-  // the logo's hover (a-shop-cell-is-its-logo-and-its-name), and no tag a dash (no-tag-is-a-dash).
+  // The row's cells (the-warehouse-list-is-laid-out-as-the-restock-list, hfrada 61b116a7): the #id right of the box
+  // (the-order-id-is-right-of-the-box), the units under *Items* — not *Qty* (the-quantity-column-is-barang) — read as
+  // *1 pcs* now, the shop as its logo and its name, the marketplace named only on the logo's hover
+  // (a-shop-cell-is-its-logo-and-its-name), and no tag a round grey + (was a dash — no-tag-is-a-dash, replaced:
+  // a-tag-cell-offers-a-plus-and-opens-its-editor).
   const table = page.getByTestId("pick-queue-table");
   await expect(row.locator("td").nth(1)).toHaveAttribute("data-testid", `pick-queue-id-${id}`);
   await expect(page.getByTestId(`pick-queue-id-${id}`)).toHaveText(`#${id}`);
   await expect(table.getByRole("columnheader", { name: "Items", exact: true })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Qty", exact: true })).toHaveCount(0);
-  await expect(page.getByTestId(`pick-queue-qty-${id}`)).toHaveText("1");
+  await expect(page.getByTestId(`pick-queue-qty-${id}`)).toHaveText("1 pcs");
   const shopCell = row.locator("td").filter({ has: page.getByTestId("order-shop-name") });
   await expect(shopCell.getByTestId("order-shop-name")).toHaveText(`E2E List Shop ${SUFFIX}`);
   await expect(shopCell).not.toContainText("Shopee");
   await expect(shopCell.locator('[title="Shopee"]')).toHaveCount(1);
-  await expect(page.getByTestId(`order-tags-${id}-none`)).toHaveText("—");
+  await expect(page.getByTestId(`order-tags-add-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`order-tags-${id}-none`)).toHaveCount(0);
 
-  // The row's one button is its step's main action (the-rows-button-is-its-steps-main-action) — on Dikemas *Pick*, the
-  // pick page, never a move to Packed (*Konfirmasi* is no row button any more) — drawn only from 1440 wide
-  // (a-rows-button-shows-only-from-1440): at Playwright's 1280 the row has its ⋯ alone; widened to 1440 the button shows.
+  // A row has no button of its own at ANY width — every act its status has is in its ⋯
+  // (a-rows-acts-are-all-in-its-menu-by-status, which replaces the-rows-button-is-its-steps-main-action and
+  // a-rows-button-shows-only-from-1440): at 1280 the row has its ⋯ alone, and widened to 1440 still.
   await expect(page.getByTestId(`pick-queue-actions-${id}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveText("Pick");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByTestId(`pick-queue-actions-${id}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
-  // The row's menu: back to the queue — no packed. Ambil Pesanan (Pick Order) is in it since hfrada's pages (#238,
-  // ambil-pesanan-opens-the-pick-page): the row's own click opens the order's page, this item the pick page.
+  // The row's menu: back to the queue — no packed. The pick is in it, *Pick List* (pick-is-one-act: Ambil Pesanan /
+  // Pick Order is Daftar Ambil / Pick List): a Pengambilan order's acts are Pick List · Validate · Force Packed · Move
+  // back — never a plain move to Packed.
   await page.getByTestId(`pick-queue-actions-${id}`).click();
   await expect(page.getByTestId(`pick-queue-move-${id}-toConfirm`)).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Pick Order");
+  await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Pick List");
+  await expect(page.getByTestId(`pick-queue-validate-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-force-${id}`)).toHaveText("Force Packed");
   await expect(page.getByTestId(`pick-queue-move-${id}-packed`)).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // The row's status popup (#182): Packed only two ways — with the scan, or forced — never a plain move to it.
+  // The row's status popup (#182; ubah-status-is-boxes-with-their-counts): Packed only by a scan — Pick List or Validate
+  // (validasi-scans-one-orders-products; was *Pack with scan*) — or forced, never a plain move to it.
   await page.getByTestId(`pick-queue-status-${id}`).click();
   await expect(page.getByTestId(`pick-queue-status-popup-${id}`)).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-status-scan-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-status-pick-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-status-validate-${id}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-status-force-${id}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-status-move-${id}-toConfirm`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-status-move-${id}-packed`)).toHaveCount(0);
@@ -298,15 +311,17 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   await expect(page.getByTestId(`pick-queue-status-popup-${id}`)).toHaveCount(0);
 
   // The bulk card above the table (hfrada's 642c852c): nothing ticked, an instruction and no buttons
-  // (the-bulk-bar-instructs-until-a-tick).
+  // (the-bulk-bar-instructs-until-a-tick) — the instruction names the Shift range now (a-press-of-shift-ticks-a-range:
+  // *said where — the bulk card's own line, Shift drawn as a key*).
   const card = page.getByTestId("pick-queue-bulk-bar");
-  await expect(card.getByTestId("pick-queue-bulk-hint")).toHaveText("Tick the orders to process together.");
+  await expect(card.getByTestId("pick-queue-bulk-hint")).toHaveText(
+    "Tick the orders to process together, or press Shift on a row, pull to another row, then click.",
+  );
   await expect(card.getByRole("button")).toHaveCount(0);
 
-  // The bulk Change Step — *Change Status* since 642c852c — over the ticked order: no plain packed — only Force Packed
-  // (one confirm, the forced move; the pick station spec presses it). With a tick the card counts it of the tab's two
-  // Dikemas orders, and offers what takes it, uncounted when it takes every ticked order
-  // (a-bulk-action-counts-the-orders-it-takes).
+  // The bulk Change Status over the ticked order: no plain packed — only Force Packed (one confirm, the forced move; the
+  // pick station spec presses it). With a tick the card counts it of the tab's two Pengambilan orders, and offers what
+  // takes it, uncounted when it takes every ticked order (a-bulk-action-counts-the-orders-it-takes).
   await page.getByTestId(`pick-queue-select-${id}`).click();
   await expect(page.getByTestId("pick-queue-bulk-count")).toHaveText("1 selected");
   await expect(card.getByTestId("pick-queue-bulk-of")).toHaveText("of 2 orders");
@@ -314,11 +329,14 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   // a-lists-ticked-rows-act-from-the-bulk-card (2026-12-24): on a desktop the card has no Clear Selection — ticks are let
   // go by their boxes; the phone's foot bar keeps it.
   await expect(card.getByTestId("pick-queue-bulk-clear")).toHaveCount(0);
-  await expect(card.getByTestId("pick-queue-bulk-pick-list")).toHaveText("Pick Orders");
+  // ubah-status-is-boxes-with-their-counts: the card has *Change Status* and *Print Labels* only — the pick is a box of
+  // Change Status (pick-is-one-act: `pick-queue-bulk-pick`), no Pick Orders button of its own.
+  await expect(card.getByTestId("pick-queue-bulk-pick-list")).toHaveCount(0);
   await expect(card.getByTestId("pick-queue-bulk-print")).toHaveText("Print Labels");
   await expect(card.getByTestId("pick-queue-bulk-move")).toHaveText("Change Status");
   await page.getByTestId("pick-queue-bulk-move").click();
   await expect(page.getByTestId("pick-queue-bulk-move-toConfirm")).toBeVisible();
+  await expect(page.getByTestId("pick-queue-bulk-pick")).toContainText("Pick List");
   await expect(page.getByTestId("pick-queue-bulk-move-packed")).toHaveCount(0);
   await expect(page.getByTestId("pick-queue-bulk-force")).toContainText("Force Packed");
 });
@@ -329,41 +347,54 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await login(page, STAFF, PASSWORD);
   await page.goto("/warehouse-orders");
 
-  // A writer's door is Pack Orders (the pick station), in Scan Label's place — *Scan to Pack* since 3fd4427b
-  // (both-scans-listen-with-a-pulse-under-the-manual-field). Nothing listed yet: the scanner's icon, Pick Orders off
-  // (the-scan-icon-shows-only-before-a-list).
+  // A writer's door is the pick station, in Scan Label's place — *Scan to Pick* now (picked-stands-between-confirmed-and-packed:
+  // Pindai untuk Ambil is the scan that gathers orders for one pick; *Pindai untuk Kemas* is another scan), the first line
+  // of the desktop header's ⋯ (the header keeps Kemas and Diserahkan as buttons). Nothing listed yet: the scanner's icon,
+  // Pick List off (the-scan-icon-shows-only-before-a-list).
   await expect(page.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
-  await expect(page.getByTestId("warehouse-orders-pick-station")).toHaveText("Scan to Pack");
+  await page.getByTestId("warehouse-orders-actions").click();
+  await expect(page.getByTestId("warehouse-orders-pick-station")).toHaveText("Scan to Pick");
   await page.getByTestId("warehouse-orders-pick-station").click();
   await expect(page.getByTestId("pick-station")).toBeVisible();
   await expect(page.getByTestId("pick-station-scan-hint")).toBeVisible();
   const pick = page.getByTestId("pick-station-pick");
   await expect(pick).toBeDisabled();
 
-  // A label of no order here: the station says so and lists nothing.
-  await scan(page, "pick-station-label", `NO-SUCH-${SUFFIX}`);
-  await expect(page.getByTestId("pick-station-result")).toHaveAttribute("data-state", "none");
-  await expect(page.getByTestId("pick-station-list")).toHaveCount(0);
+  // A label of no order here: the station says so — a row of its own now, *Not found* (a-scanned-code-is-a-row-with-its-answer:
+  // every code is a row, none turned away; was: listed nothing) — and Pick List stays off. The scanner is heard with no
+  // field (find-parcel-listens-to-the-scanner-alone's rule for every scan dialog).
+  const nowhere = `NO-SUCH-${SUFFIX}`;
+  await scanItem(page, nowhere);
+  await expect(page.getByTestId(`pick-station-row-${nowhere}`)).toHaveAttribute("data-valid", "notFound");
+  await expect(page.getByTestId(`pick-station-valid-${nowhere}`)).toHaveText("Not found");
   await expect(pick).toBeDisabled();
   await expect(page).toHaveURL(/\/warehouse-orders$/);
 
-  // The parcel's tracking number, asked of the server: its one Dikemas order goes into the station's list — its AWB, its
-  // Order ID — the icon gone, and Pick Orders 1 opens the pick page with it (hfrada's 688b32d2,
-  // the-pick-scan-lists-orders-for-the-pick-page: the goods are scanned there, not in the station).
-  await scan(page, "pick-station-label", state.pickMeResi);
-  await expect(page.getByTestId(`pick-station-order-${state.pickMe}`)).toBeVisible();
-  await expect(page.getByTestId(`pick-station-awb-${state.pickMe}`)).toContainText(state.pickMeResi);
-  await expect(page.getByTestId(`pick-station-ref-${state.pickMe}`)).toContainText(`WLREFpickMe${SUFFIX}`);
+  // The parcel's tracking number, asked of the server: its one Pengambilan order goes into the station's list — its #id,
+  // its AWB, its Order ID, valid — the icon gone, and Pick List 1 opens the pick with it, OVER the list
+  // (ambil-pesanan-is-a-dialog-and-its-page-stays; the goods are scanned there, not in the station).
+  await scanItem(page, state.pickMeResi);
+  const listed = page.getByTestId(`pick-station-row-${state.pickMeResi}`);
+  await expect(listed).toHaveAttribute("data-valid", "valid");
+  await expect(listed).toContainText(`#${state.pickMe}`);
+  await expect(listed).toContainText(state.pickMeResi);
+  await expect(listed).toContainText(`WLREFpickMe${SUFFIX}`);
+  await expect(page.getByTestId(`pick-station-valid-${state.pickMeResi}`)).toHaveText("Valid");
   await expect(page.getByTestId("pick-station-scan-hint")).toHaveCount(0);
   await expect(pick).toBeEnabled();
-  await expect(pick).toHaveText("Pick Orders 1");
+  await expect(pick).toHaveText("Pick List 1");
   await pick.click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${state.pickMe}(&|$)`));
+  const walk = page.getByTestId("order-pick-dialog");
+  await expect(walk).toBeVisible();
+  await expect(walk.getByTestId(`pick-order-row-${state.pickMe}`)).toBeVisible();
+  await expect(page.getByTestId("pick-station")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/warehouse-orders$/);
 
   // THE RACKS FIRST — the walk reads the shelf the take drew from.
-  await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
+  await expect(walk.getByTestId("pick-list-table")).toContainText(RACK);
   // No Mark Packed before the count: the button under the orders waits for a fulfilled order, ticked; the order's box
-  // waits for every product of it counted (checked-orders-are-marked-picked).
+  // waits for every product of it counted (checked-orders-are-marked-picked). The pick's foot marks *Packed* with
+  // `pick-order-set-packed` (pick-is-one-act: *Picked* — the server's `picked`, which this branch lacks — is first).
   const setPicked = page.getByTestId("pick-order-set-packed");
   await expect(setPicked).toBeDisabled();
   const box = page.getByTestId(`pick-order-check-${state.pickMe}`);
@@ -374,9 +405,13 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(page.getByTestId("pick-scan-problem")).toContainText("Not on this order");
   await expect(setPicked).toBeDisabled();
 
-  // Both units, exact — then a third is one too many.
+  // Both units, exact — then a third is one too many. a-pick-card-shows-asked-and-scanned: the count is the product
+  // card's *Asked* and *Scanned* (`data-need`, `data-have`; was the order's `pick-order-count-<id>` text *1 / 2* — the
+  // order's one product is its whole count).
+  const count = page.getByTestId(`pick-scan-line-${state.productId}`);
   await scanItem(page, state.productCode);
-  await expect(page.getByTestId(`pick-order-count-${state.pickMe}`)).toHaveText("1 / 2");
+  await expect(count).toHaveAttribute("data-have", "1");
+  await expect(count).toHaveAttribute("data-need", "2");
   await expect(box.locator("input")).toBeDisabled();
   await scanItem(page, state.productCode);
   await expect(page.getByTestId("pick-scan-complete")).toBeVisible();
@@ -387,14 +422,15 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(box.locator("input")).toBeEnabled();
   await box.click();
   await expect(setPicked).toBeEnabled();
-  // *Packed* and the count in a circle (a-button-says-its-act-and-counts-in-a-circle, #489).
+  // *Packed* and the count in a circle (a-button-says-its-act-and-counts-in-a-circle, #489) — the second button's circle
+  // is `pick-order-set-packed-count` (pick-is-one-act; `pick-order-set-count` is the first's, *Picked*).
   await expect(setPicked).toContainText("Packed");
-  await expect(page.getByTestId("pick-order-set-count")).toHaveText("1");
+  await expect(page.getByTestId("pick-order-set-packed-count")).toHaveText("1");
   await setPicked.click();
 
   // Packed: the order leaves the walk (listed under its new step, no count), and the server says so too; on the list
-  // its next step is the handover — the row's one button on Packed, *Hand Over* (the-rows-button-is-its-steps-main-action),
-  // drawn only from 1440 wide (a-rows-button-shows-only-from-1440): at 1280 the row has its ⋯ alone.
+  // its next step is the handover — a line of the row's ⋯ at any width (a-rows-acts-are-all-in-its-menu-by-status: no
+  // width has the row's button, *Hand Over* was it): *Move forward to Handed over*.
   await expect(page.getByTestId(`pick-order-row-${state.pickMe}`).getByTestId("order-status-5")).toBeVisible();
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
   const detail = await ok(page, "selling.v1.OrderService/OrderDetail", { teamId: state.warehouse, orderId: state.pickMe });
@@ -404,7 +440,10 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(page.getByTestId(`pick-queue-actions-${state.pickMe}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveText("Hand Over");
+  await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveCount(0);
+  await page.getByTestId(`pick-queue-actions-${state.pickMe}`).click();
+  await expect(page.getByTestId(`pick-queue-move-${state.pickMe}-handover`)).toHaveText("Move forward to Handed over");
+  await page.keyboard.press("Escape");
 });
 
 test("No Retur here: no Retur tab and no Receive a Return — an old ?step=return opens the first tab, the return is found under Semua", async ({
@@ -426,13 +465,20 @@ test("No Retur here: no Retur tab and no Receive a Return — an old ?step=retur
   await expect(page.getByTestId(`pick-queue-row-${state.returned}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-row-${state.returned}`).getByTestId("order-status-11")).toBeVisible();
 
-  // The header keeps the two scans as buttons; behind its ⋯ Export and Cari di Tumpukan — no Receive a Return
-  // (a-desktop-header-shows-three-actions, the-two-scans-stay-on-the-desktop-header; Terima Retur is Retur's now).
-  await expect(page.getByTestId("warehouse-orders-pick-station")).toBeVisible();
+  // The header keeps two scans as buttons — *Scan to Pack* and *Scan to Hand Over* now; behind its ⋯ *Scan to Pick*
+  // first, then Export and Cari di Tumpukan — no Receive a Return (picked-stands-between-confirmed-and-packed: *a desktop
+  // keeps Kemas and Diserahkan as buttons, Ambil is the ⋯'s first line*; a-desktop-header-shows-three-actions; Terima
+  // Retur is Retur's now).
+  await expect(page.getByTestId("warehouse-orders-pack-scan")).toBeVisible();
   await expect(page.getByTestId("warehouse-orders-handover")).toBeVisible();
   await page.getByTestId("warehouse-orders-actions").click();
-  await expect(page.getByTestId("pick-queue-bulk-export")).toBeVisible();
-  await expect(page.getByTestId("warehouse-orders-pile")).toBeVisible();
+  const menu = page.getByRole("menu").filter({ has: page.getByTestId("warehouse-orders-pick-station") });
+  await expect(menu.getByRole("menuitem")).toHaveCount(3);
+  expect(await menu.getByRole("menuitem").evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")))).toEqual([
+    "warehouse-orders-pick-station",
+    "pick-queue-bulk-export",
+    "warehouse-orders-pile",
+  ]);
   await expect(page.getByTestId("pick-queue-receive")).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
@@ -444,10 +490,12 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
 
   await expect(page.getByTestId(`pick-queue-row-${state.stillConfirmed}`)).toBeVisible();
 
-  // What reads stays: Scan Label (a monitor keeps it — Pack Orders is a writer's door, #182), Export — the monitor's
+  // What reads stays: Scan Label (a monitor keeps it — the pick station is a writer's door, #182), Export — the monitor's
   // header holds the two as buttons, no ⋯ (the-two-scans-stay-on-the-desktop-header); and, once a row is ticked, Print
-  // Labels and Pick Orders on the bulk card — nothing ticked, the card is its instruction and no button
-  // (hfrada's 642c852c, the-bulk-bar-instructs-until-a-tick).
+  // Labels on the bulk card — nothing ticked, the card is its instruction and no button (hfrada's 642c852c,
+  // the-bulk-bar-instructs-until-a-tick). ubah-status-is-boxes-with-their-counts: the card's acts are *Change Status* and
+  // *Print Labels* only, and a monitor gets the one that reads — no Pick Orders on the card any more (a monitor reads a
+  // pick from its row's ⋯, below).
   await expect(page.getByTestId("warehouse-orders-scan-label")).toBeVisible();
   await expect(page.getByTestId("warehouse-orders-pick-station")).toHaveCount(0);
   await expect(page.getByTestId("pick-queue-bulk-export")).toBeVisible();
@@ -458,11 +506,13 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await page.getByTestId(`pick-queue-select-${state.stillConfirmed}`).click();
   await expect(page.getByTestId("pick-queue-bulk-count")).toHaveText("1 selected");
   await expect(card.getByTestId("pick-queue-bulk-print")).toBeVisible();
-  await expect(card.getByTestId("pick-queue-bulk-pick-list")).toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(card.getByTestId("pick-queue-bulk-pick-list")).toHaveCount(0);
 
   // What writes is not there at all — not on the card with a tick either; the row's status badge stays a plain badge (no
   // status popup).
   await expect(page.getByTestId("warehouse-orders-handover")).toHaveCount(0);
+  await expect(page.getByTestId("warehouse-orders-pack-scan")).toHaveCount(0);
   await expect(page.getByTestId("pick-queue-receive")).toHaveCount(0);
   await expect(page.getByTestId("pick-queue-bulk-move")).toHaveCount(0);
   await expect(page.getByTestId("pick-queue-bulk-handover")).toHaveCount(0);
@@ -472,37 +522,45 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await page.getByTestId(`pick-queue-select-${state.stillConfirmed}`).click();
   await expect(card.getByTestId("pick-queue-bulk-hint")).toBeVisible();
 
-  // The row's ⋯ offers only what reads — the label, and Ambil Pesanan (Pick Order: the pick page, to read; #238
-  // ambil-pesanan-opens-the-pick-page) — no move and no Edit Tags (#233: every role but a monitor may tag,
-  // ubah-tag-is-in-every-tagged-lists-row-menu); the row's own click opens the order's page.
+  // The row's ⋯ offers only what reads — the label, and the pick (Pick List: to read; a-rows-acts-are-all-in-its-menu-by-status
+  // *a monitor — the first group, without Ubah Tag; at Dikemas also Ambil Pesanan, to read it*, pick-is-one-act) — no move
+  // and no Edit Tags (#233: every role but a monitor may tag, ubah-tag-is-in-every-tagged-lists-row-menu).
   await page.getByTestId(`pick-queue-actions-${state.stillConfirmed}`).click();
   await expect(page.getByTestId(`pick-queue-print-${state.stillConfirmed}`)).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-open-${state.stillConfirmed}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-open-${state.stillConfirmed}`)).toHaveText("Pick List");
   await expect(page.locator(`[data-testid^="pick-queue-move-${state.stillConfirmed}-"]`)).toHaveCount(0);
   await expect(page.getByTestId(`pick-queue-tags-${state.stillConfirmed}`)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId(`pick-queue-row-menu-${state.stillConfirmed}`)).toHaveCount(0);
-  // The #id right of the box opens the order, as the row (the-order-id-is-right-of-the-box).
-  await page.getByTestId(`pick-queue-id-${state.stillConfirmed}`).click();
+  // The #id right of the box opens the order (the-order-id-is-right-of-the-box; a-click-on-a-row-ticks-it-and-its-id-opens-it:
+  // the row's own click ticks it, its #id opens it).
+  await page.getByTestId(`pick-queue-open-detail-${state.stillConfirmed}`).click();
 
   // The order's page: its goods and racks, to read.
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}/detail$`));
   await expect(page.getByTestId("warehouse-order-items")).toContainText(RACK);
 
-  // Its Ambil Pesanan opens the pick page — the racks, and no count, no box, no Mark Packed (a monitor reads the walk).
+  // Its Pick List opens the pick OVER the page (ambil-pesanan-is-a-dialog-and-its-page-stays) — the racks, and no count,
+  // no box, no Mark Packed (a monitor reads the walk).
   await page.getByTestId("warehouse-order-open-pick").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${state.stillConfirmed}(&|$)`));
-  await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
+  const read = page.getByTestId("order-pick-dialog");
+  await expect(read).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}/detail$`));
+  await expect(read.getByTestId("pick-list-table")).toContainText(RACK);
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
   await expect(page.getByTestId("pick-progress")).toHaveCount(0);
   await expect(page.locator("[data-testid^='pick-order-check-']")).toHaveCount(0);
   await expect(page.getByTestId("pick-order-set-packed")).toHaveCount(0);
 
-  // The monitor's Scan Label reads a label the old way: the order's tracking number opens its pick page, to read.
+  // The monitor's Scan Label reads a label the old way: the order's tracking number opens its pick — over the list now
+  // (ambil-pesanan-is-a-dialog-and-its-page-stays: *the bar's, a row's, a scanned label's and the station's*), to read.
   await page.goto("/warehouse-orders");
   await page.getByTestId("warehouse-orders-scan-label").click();
   await scan(page, "scan-label-input", `WLRESIB${SUFFIX}`);
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}$`));
-  await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
+  const scanned = page.getByTestId("order-pick-dialog");
+  await expect(scanned).toBeVisible();
+  await expect(page).toHaveURL(/\/warehouse-orders$/);
+  await expect(scanned.getByTestId(`pick-order-row-${state.stillConfirmed}`)).toBeVisible();
+  await expect(scanned.getByTestId("pick-list-table")).toContainText(RACK);
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
 });

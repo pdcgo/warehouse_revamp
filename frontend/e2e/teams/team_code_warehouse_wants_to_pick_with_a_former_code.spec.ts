@@ -83,47 +83,26 @@ async function pageAs(browser: Browser, user: string, password: string, team: st
   return page;
 }
 
-// THE SCANNER'S EAR (order_warehouse_wants_to_pick.spec.ts's): lib/beep.ts makes its two sounds with the browser's
-// AudioContext; headless has no speaker, so the page gets a stand-in that hears each tone (pitch, length) and makes none.
-type Tone = { type: string; hz: number; seconds: number };
+// THE SCANNER'S EAR (each-scan-answers-with-its-own-sound): lib/beep.ts plays the warehouse's own sound files on an audio
+// element (`new Audio(<file>).play()`) — the browser's oscillator tones are gone. Headless has no speaker, so the
+// element's play is a stand-in that writes down WHICH FILE was asked for and plays nothing, the sound over at once.
+type Tone = string;
+const SOUNDS = ["belum-selesai-packing", "check-error", "correct", "fulfilled", "on-the-way", "order-return", "wrong"];
 async function installEar(page: Page) {
   await page.addInitScript(() => {
-    const heard: { type: string; hz: number; seconds: number }[] = [];
-    (window as unknown as { __heard: typeof heard }).__heard = heard;
-    class Ear {
-      currentTime = 0;
-      destination = {};
-      createGain() {
-        return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
-      }
-      createOscillator() {
-        const osc: {
-          type: string;
-          frequency: { value: number };
-          at: number;
-          connect(): void;
-          start(at: number): void;
-          stop(at: number): void;
-        } = {
-          type: "sine",
-          frequency: { value: 0 },
-          at: 0,
-          connect() {},
-          start(at: number) {
-            osc.at = at;
-          },
-          stop(at: number) {
-            heard.push({ type: osc.type, hz: osc.frequency.value, seconds: at - osc.at });
-          },
-        };
-        return osc;
-      }
-    }
-    Object.defineProperty(window, "AudioContext", { value: Ear, configurable: true, writable: true });
+    const heard: string[] = [];
+    (window as unknown as { __heard: string[] }).__heard = heard;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      heard.push(decodeURIComponent((this.currentSrc || this.src).split(/[?#]/)[0]!.split("/").pop() ?? ""));
+      setTimeout(() => this.dispatchEvent(new Event("ended")), 0);
+      return Promise.resolve();
+    };
   });
 }
+// A played file's sound, by its name — `wrong.wav` in dev, `wrong-<hash>.wav` once built.
+const soundOf = (file: string): Tone => SOUNDS.find((name) => new RegExp(`^${name}(-[\\w-]+)?\\.\\w+$`).test(file)) ?? `unknown: ${file}`;
 async function heard(page: Page): Promise<Tone[]> {
-  return page.evaluate(() => (window as unknown as { __heard?: Tone[] }).__heard ?? []);
+  return (await page.evaluate(() => (window as unknown as { __heard?: string[] }).__heard ?? [])).map(soundOf);
 }
 // One scan, and the ONE tone it made — as a handheld scanner types it with no field (since #238 the order pick page, and
 // since #489 the custom-shipment pick list too — warehouse_order_pick_decision.md ›
@@ -140,15 +119,23 @@ async function scanAndHear(page: Page, code: string): Promise<Tone> {
 
 const scanLine = (page: Page) => page.locator("[data-testid^='pick-scan-line-']");
 
-// Scan every unit of a one-line pick with the given codes: each a good tone, no problem said, the line counting up.
+// A pick card's count (a-pick-card-shows-asked-and-scanned): two figures of its own, *Asked* and *Scanned* — read from the
+// line's data-need / data-have (was the text `n / quantity`).
+async function expectCount(line: Locator, have: number) {
+  await expect(line).toHaveAttribute("data-need", String(QTY));
+  await expect(line).toHaveAttribute("data-have", String(have));
+}
+
+// Scan every unit of a one-line pick with the given codes: each a good sound (each-scan-answers-with-its-own-sound: an
+// item counted is `correct`), no problem said, the line counting up.
 async function scanCounts(page: Page, line: Locator, codes: string[]): Promise<Tone[]> {
   const tones: Tone[] = [];
   for (const [n, code] of codes.entries()) {
     tones.push(await scanAndHear(page, code));
     await expect(page.getByTestId("pick-scan-problem")).toHaveCount(0);
-    await expect(line).toContainText(`${n + 1} / ${QTY}`);
+    await expectCount(line, n + 1);
   }
-  for (const tone of tones) expect(tone).toEqual(tones[0]);
+  for (const tone of tones) expect(tone).toEqual("correct");
   await expect(line).toHaveAttribute("data-exact", "true");
   await expect(page.getByTestId("pick-scan-complete")).toBeVisible();
   return tones;
@@ -404,7 +391,7 @@ test.describe("a product's former codes still find it", () => {
       await expect(scanLine(page)).toHaveCount(1);
       await expect(page.getByTestId(`pick-line-${ground.p}`)).toContainText(OLD_P);
       expect(codes.items?.[ground.p]).toEqual({ productCode: NEW_P, formerCodes: [OLD_P] });
-      await expect(line).toContainText(`0 / ${QTY}`);
+      await expectCount(line, 0);
     });
 
     await test.step("regression: the NEW code scanned (spaces around it, then in lower case) counts every unit", async () => {
@@ -430,14 +417,14 @@ test.describe("a product's former codes still find it", () => {
       await expect(scanLine(page)).toHaveCount(1);
       await expect(page.getByTestId(`pick-line-${ground.p}`)).toContainText(NEW_P);
       expect(codes.items?.[ground.p]).toEqual({ productCode: NEW_P, formerCodes: [OLD_P] });
-      await expect(line).toContainText(`0 / ${QTY}`);
+      await expectCount(line, 0);
     });
 
     const partial = OLD_P.slice(0, -1);
     const wrong = await test.step("regression: PART of the old code is refused — Not on this order, the wrong sound, nothing counted", async () => {
       const tone = await scanAndHear(page, partial);
       await expect(page.getByTestId("pick-scan-problem")).toContainText(`Not on this order: ${partial}`);
-      await expect(line).toContainText(`0 / ${QTY}`);
+      await expectCount(line, 0);
       await expect(line).not.toHaveAttribute("data-exact", "true");
       await expect(page.getByTestId("pick-order-set-packed")).toBeDisabled();
       return tone;
@@ -445,9 +432,10 @@ test.describe("a product's former codes still find it", () => {
 
     await test.step("regression: the OLD code scanned (lower case with spaces, then as printed) counts every unit", async () => {
       const [good] = await scanCounts(page, line, [`  ${OLD_P.toLowerCase()} `, OLD_P]);
-      // The partial scan's tone was the wrong one: lower and longer than the good scan's.
-      expect(wrong.hz, "the wrong sound is lower than the good one").toBeLessThan(good!.hz);
-      expect(wrong.seconds, "the wrong sound is longer than the good one").toBeGreaterThan(good!.seconds);
+      // The partial scan's sound was the wrong one (each-scan-answers-with-its-own-sound: `wrong`, was a lower, longer
+      // tone) — not the good scan's `correct`.
+      expect(good, "a good scan sounds correct").toBe("correct");
+      expect(wrong, "the wrong sound").toBe("wrong");
     });
 
     await test.step("regression: Mark Packed moves the order to packed", async () => {

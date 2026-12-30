@@ -6,7 +6,7 @@ import { inventoryClient, orderClient, productClient, shopClient, teamClient, us
 import { userEvent } from "../../../lib/userEventStory";
 import { At103, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — one page of sections under a nav, Info last, the side column, Pengiriman, how it arrives.
+// THE WAREHOUSE'S ORDER PAGE — one page of sections under a nav, the side column, Kiriman, Info, how it arrives.
 // The page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);
 // what they share is ./kit.tsx.
 
@@ -18,10 +18,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — none behind a tab; Info — whose order it is, and its record — right under
-// Barang (owner: *"info order di atas tag"*, info-carries-the-subject-above-tag); Catatan above Tag (owner: *"catatan di
-// atas tags"*, notes-sit-above-tags); Pengiriman above Timeline (owner: *"pengiriman di atas timeline"*,
-// shipping-sits-above-the-timeline). A nav click jumps there and lights it.
+// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — the warehouse's other parcel pages' (the-order-page-has-the-parcel-pages-shape):
+// what goes in the parcel, where it goes, whose it is, what was written, its tags, what happened. None behind a tab; Catatan
+// above Tag (notes-sit-above-tags). A nav click jumps there and lights it.
 export const OnePageOfSections: Story = {
   name: "One page of sections",
   play: async ({ canvasElement }) => {
@@ -30,14 +29,14 @@ export const OnePageOfSections: Story = {
 
     await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
       "items",
+      "shipping",
       "info",
       "notes",
       "tags",
-      "shipping",
       "timeline",
     ]);
     await expect(canvas.queryByRole("tablist")).toBeNull();
-    for (const panel of ["items", "info", "notes", "tags", "shipping", "timeline"]) {
+    for (const panel of ["items", "shipping", "info", "notes", "tags", "timeline"]) {
       await expect(canvas.getByTestId(`warehouse-order-${panel}-panel`)).toBeInTheDocument();
     }
     await expect(canvas.getByTestId("warehouse-order-shipping-panel").getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -55,41 +54,38 @@ export const OnePageOfSections: Story = {
   },
 };
 
-// WHERE THERE IS ROOM, THE SHORT CARDS STAND BESIDE THE REST — Barang, Pengiriman and Timeline down the main column;
-// Info, Catatan and Tag beside them — Info on top (info-carries-the-subject-above-tag), Catatan under it and Tag under
-// that (notes-sit-above-tags). The page
-// arrives block by block (every-page-arrives-in-order); the run asks for reduced motion, so the delay is read, not seen.
+// WHERE THERE IS ROOM, THE SHORT CARDS STAND BESIDE THE REST — Produk, Catatan and Riwayat down the main column; Kiriman, Info
+// and Tag beside them. The page arrives block by block (every-page-arrives-in-order), the two columns together; the run asks
+// for reduced motion, so the delay is read, not seen.
 export const TheSideColumn: Story = {
   name: "Side column",
   globals: { viewport: { value: "desktop1600" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const items = canvas.getByTestId("warehouse-order-items-panel").getBoundingClientRect();
-    const tags = canvas.getByTestId("warehouse-order-tags-panel").getBoundingClientRect();
-    const notes = canvas.getByTestId("warehouse-order-notes-panel").getBoundingClientRect();
-    const info = canvas.getByTestId("warehouse-order-info-panel").getBoundingClientRect();
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-301-41")).toBeInTheDocument());
+    const box = (key: string) => canvas.getByTestId(`warehouse-order-${key}-panel`).getBoundingClientRect();
+    const main = ["items", "notes", "timeline"].map(box);
+    const side = ["shipping", "info", "tags"].map(box);
 
-    await expect(info.left).toBeGreaterThan(items.right - 1);
-    await expect(Math.round(info.top)).toBe(Math.round(items.top));
-    await expect(notes.left).toBe(info.left);
-    await expect(notes.top).toBeGreaterThan(info.bottom - 1);
-    await expect(tags.left).toBe(notes.left);
-    await expect(tags.top).toBeGreaterThan(notes.bottom - 1);
+    for (const column of [main, side]) {
+      for (let i = 1; i < column.length; i += 1) {
+        await expect(column[i]!.left).toBe(column[0]!.left);
+        await expect(column[i]!.top).toBeGreaterThan(column[i - 1]!.bottom - 1);
+      }
+    }
+    await expect(side[0]!.left).toBeGreaterThan(main[0]!.right - 1);
+    await expect(Math.round(side[0]!.top)).toBe(Math.round(main[0]!.top));
 
     const delay = (part: string) => getComputedStyle(canvas.getByTestId(`warehouse-order-enter-${part}`)).animationDelay;
-    await expect(["heading", "items", "shipping", "timeline"].map(delay)).toEqual(["0s", "0.05s", "0.1s", "0.15s"]);
-    const shipping = canvas.getByTestId("warehouse-order-shipping-panel").getBoundingClientRect();
-    const timeline = canvas.getByTestId("warehouse-order-timeline-panel").getBoundingClientRect();
-    await expect(shipping.left).toBe(items.left);
-    await expect(shipping.top).toBeGreaterThan(items.bottom - 1);
-    await expect(timeline.top).toBeGreaterThan(shipping.bottom - 1);
+    await expect(["heading", "items", "notes", "timeline"].map(delay)).toEqual(["0s", "0.05s", "0.1s", "0.15s"]);
+    await expect(["shipping", "info", "tags"].map(delay)).toEqual(["0.05s", "0.1s", "0.15s"]);
     await expect(getComputedStyle(canvas.getByTestId("warehouse-order-enter-heading")).animationFillMode).toBe("backwards");
   },
 };
 
-// PENGIRIMAN — what the crew writes on the parcel and hands over: the courier, the tracking number (copies), the label
-// file (opens it), the ship-by, who it goes to, the phone (copies) and the whole address, street to kode pos. Label over
-// value (a-detail-info-is-label-over-value).
+// KIRIMAN — what the crew writes on the parcel and hands over: the ship-by, the courier, the label file (opens it), who it
+// goes to, the phone (copies) and the whole address, street to kode pos. Label over value
+// (a-detail-info-is-label-over-value). The resi is a pill under the title.
 export const WhereItIsGoing: Story = {
   name: "Shipping",
   play: async ({ canvasElement }) => {
@@ -98,8 +94,7 @@ export const WhereItIsGoing: Story = {
 
     await waitFor(() => expect(shipping).toHaveTextContent("JNE"));
     await expect(within(shipping).getByTestId("order-detail-receipt")).toHaveTextContent("resi-101.pdf");
-    // The file's name IS the link that opens it — no Open button beside it (owner: *"resi tidak perlu open, buat jadi link
-    // saja"*, the-label-file-is-a-link).
+    // The file's name IS the link that opens it — no Open button beside it (the-label-file-is-a-link).
     await expect(within(shipping).getByTestId("order-receipt-open")).toHaveTextContent("resi-101.pdf");
     await expect(within(shipping).queryByRole("button", { name: /^Open$/ })).toBeNull();
     await expect(within(shipping).getByRole("button", { name: /0812-3456-0001/ })).toBeInTheDocument();
@@ -123,29 +118,28 @@ export const AnAbsentFactIsADash: Story = {
   },
 };
 
-// INFO FOLDS UNDER CREATED BY (owner: *"shop di bawah created by, lalu info bisa collapse, yang dicollapse yang di bawah
-// created by"*, info-folds-under-created-by) — the Order ID, the team and the person who typed it in are always there;
-// the shop, when it was written down, when the buyer ordered and the buyer's username fold under them, shut on arrival.
+// INFO FOLDS UNDER CREATED BY (info-folds-under-created-by) — the team and the person who typed it in are always there; the
+// shop, when it was written down, when the buyer ordered and the buyer's username fold under them, shut on arrival.
 // *Show More* opens them, the shop first; *Show Less* folds them again.
 export const InfoFolds: Story = {
   name: "Info folds",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const head = canvas.getByTestId("warehouse-order-info-head");
+    const info = canvas.getByTestId("warehouse-order-info");
     const more = canvas.getByTestId("warehouse-order-info-more");
     const toggle = canvas.getByTestId("warehouse-order-info-toggle");
-    const labels = (el: HTMLElement) =>
-      [...el.children].map((fact) => fact.firstElementChild?.textContent).filter(Boolean);
+    // The facts' labels, in order — the grid's own children, label first.
+    const labels = (grid: Element) => [...grid.children].map((fact) => fact.firstElementChild?.textContent);
 
-    await waitFor(() => expect(head).toHaveTextContent("Eko Prasetyo"));
-    await expect(labels(head)).toEqual(["Order ID", "Team", "Created by"]);
+    await waitFor(() => expect(info).toHaveTextContent("Eko Prasetyo"));
+    await expect(labels(info.firstElementChild!)).toEqual(["Team", "Created by"]);
     await expect(more).not.toBeVisible();
     await expect(toggle).toHaveTextContent("Show More");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     await userEvent.click(toggle);
     await waitFor(() => expect(more).toBeVisible());
-    await expect(labels(more)).toEqual(["Shop", "Written down", "Ordered on the marketplace", "Buyer username"]);
+    await expect(labels(more.firstElementChild!)).toEqual(["Shop", "Written down", "Ordered on the marketplace", "Buyer username"]);
     await expect(more).toHaveTextContent("ani.melati88");
     // The shop right under Created by.
     await expect(canvas.getByTestId("warehouse-order-shop").getBoundingClientRect().top).toBeGreaterThan(
@@ -212,7 +206,7 @@ export const NamesAskedWithTheShelves: Story = {
   },
 };
 
-// NO SCAN CODES ASKED (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the page draws a Dikonfirmasi
+// NO SCAN CODES ASKED (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the page draws a Pengambilan
 // order's lines and their racks and scans nothing (its goods are scanned on the pick page, which reads the codes itself),
 // so ProductCodesByIds is not asked: it was, beside the shelves, for a field nothing read. The page draws only once its
 // shelves are in, so by then a read beside them would already have gone out.
@@ -229,7 +223,7 @@ export const NoScanCodesAsked: Story = {
   play: async ({ canvasElement }) => {
     const page = await loaded(canvasElement);
 
-    // 103, Dikonfirmasi (the fixture's PROCESSED): its one line drawn with the rack it came off.
+    // 103, Pengambilan (the fixture's PROCESSED): its one line drawn with the rack it came off.
     await expect(await page.findByTestId("warehouse-order-rack-301-43")).toHaveTextContent("B-02-1");
     await expect(callsOf(inventoryClient.stockPickLocations).length).toBe(1);
     await expect(callsOf(productClient.productCodesByIds).length).toBe(0);

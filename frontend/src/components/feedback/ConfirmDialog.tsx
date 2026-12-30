@@ -29,6 +29,8 @@ interface ConfirmDialogProps {
    */
   extraAction?: { label: string; onAction: () => Promise<void>; testId?: string };
   destructive?: boolean;
+  /** The dialog's width, for a body that is a table — Chakra's `md` when left out. Not on a sheet. */
+  maxW?: string;
   onConfirm: () => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -56,6 +58,7 @@ export function ConfirmDialog({
   confirmDisabled = false,
   extraAction,
   destructive = true,
+  maxW,
   onConfirm,
   open: openProp,
   onOpenChange,
@@ -171,7 +174,7 @@ export function ConfirmDialog({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content>
+          <Dialog.Content maxW={maxW}>
             <Dialog.Header>
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>

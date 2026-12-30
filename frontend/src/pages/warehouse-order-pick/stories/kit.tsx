@@ -14,12 +14,12 @@ import { WarehouseOrderPickPage } from "../index";
 // file per part. Each file keeps its own `title` literal — Storybook reads it statically — and spreads the rest from here.
 //
 // GUDANG PUSAT (11), read by its crew. The orders (.storybook/fixtures.ts, bulkPickStub.ts):
-//   101  read Dikonfirmasi here (WITH_101_CONFIRMED) — Kaos Polos Hitam ×2 off A-01-1 and A-01-2, Kaos Polos Putih ×1
+//   101  read Pengambilan here (WITH_101_CONFIRMED) — Kaos Polos Hitam ×2 off A-01-1 and A-01-2, Kaos Polos Putih ×1
 //        unplaced, Topi Rajut ×1 with no recorded rack
-//   102  Perlu konfirmasi — not to pick
-//   103  Dikonfirmasi — Kaos Polos Hitam ×1 off B-02-1
-//   104  Dikonfirmasi — Kaos Polos Hitam ×1 off B-02-1
-//   106  Sudah diserahkan — Beras Pandan Wangi, the one product with a picture (read Dikonfirmasi where a story needs it)
+//   102  Perlu konfirmasi — picked like the rest, and confirmed on the way (picked-stands-between-confirmed-and-packed)
+//   103  Pengambilan — Kaos Polos Hitam ×1 off B-02-1
+//   104  Pengambilan — Kaos Polos Hitam ×1 off B-02-1
+//   106  Sudah diserahkan — Beras Pandan Wangi, the one product with a picture (read Pengambilan where a story needs it)
 //   107  Gudang Cabang's (14) — not this building's
 // So 101 + 103 + 104 is one walk: Kaos Polos Hitam 4 (A-01-1 ×1, A-01-2 ×1, B-02-1 ×2), Kaos Polos Putih 1 (unplaced),
 // Topi Rajut 1 (no rack) — 6 items, 3 products, 3 orders, 3 racks, 2 items with no rack.
@@ -53,7 +53,7 @@ export const AtPendingOnly = routedPage(routes(), "/warehouse-orders/pick?ids=10
 export const AtElsewhere = routedPage(routes(), "/warehouse-orders/pick?ids=107");
 export const AtNone = routedPage(routes(), "/warehouse-orders/pick");
 
-/** 101 read Dikonfirmasi, so it is picked with 103 and 104. */
+/** 101 read Pengambilan, so it is picked with 103 and 104. */
 export const WITH_101_CONFIRMED = withOrderStatus(101n, OrderStatus.PROCESSED);
 
 /** Everything in a file's meta but its title. */

@@ -233,12 +233,15 @@ async function scanStillWorks(wh: Page, id: string, need: number) {
   await expect(wh.getByTestId(`pick-order-left-out-${id}`)).toHaveCount(0);
   await expect(wh.getByTestId("pick-scan-hint")).toBeVisible();
   const line = wh.getByTestId(`pick-scan-line-${g.p}`);
-  await expect(line).toHaveText(`0 / ${need}`);
+  // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7): the count is two figures, Asked and Scanned — read from the
+  // line's data-need / data-have (was its text `n / need`).
+  await expect(line).toHaveAttribute("data-need", String(need));
+  await expect(line).toHaveAttribute("data-have", "0");
   await expect(async () => {
-    if ((await line.innerText()).trim() === `1 / ${need}`) return;
+    if ((await line.getAttribute("data-have")) === "1") return;
     await wh.keyboard.type(g.pCode);
     await wh.keyboard.press("Enter");
-    await expect(line).toHaveText(`1 / ${need}`, { timeout: 2_000 });
+    await expect(line).toHaveAttribute("data-have", "1", { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 }
 

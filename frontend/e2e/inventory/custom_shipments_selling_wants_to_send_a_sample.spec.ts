@@ -464,12 +464,15 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     const mark = wh.getByTestId("pick-order-set-packed");
     await expect(mark).toBeDisabled();
     const line = wh.getByTestId(`pick-scan-line-${g.product}`);
-    await expect(line).toContainText(`0 / ${SENT}`);
+    // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7): the count is two figures, Asked and Scanned — read from the
+    // line's data-need / data-have (was its text `n / SENT`).
+    await expect(line).toHaveAttribute("data-need", String(SENT));
+    await expect(line).toHaveAttribute("data-have", "0");
     for (let n = 0; n < SENT; n += 1) {
       await wh.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await wh.keyboard.type(g.productCode);
       await wh.keyboard.press("Enter");
-      await expect(line).toContainText(`${n + 1} / ${SENT}`);
+      await expect(line).toHaveAttribute("data-have", String(n + 1));
     }
     await expect(line).toHaveAttribute("data-exact", "true");
     await expect(pickRow).toHaveAttribute("data-fulfilled", "true");

@@ -74,6 +74,13 @@ export function orderStatusChange(req: OrderStatusChangeRequest) {
         return { orderId, moved: false, refusedReason: "not one of this team's orders" };
       }
 
+      // MOVED SINCE THE SCREEN READ IT (`seen_statuses`) — refused with the status it is at, in the server's words.
+      const now = scenarioStatus(found).status;
+      const seen = req.seenStatuses[orderId.toString()];
+      if (seen !== undefined && now !== seen && now !== req.to) {
+        return { orderId, moved: false, status: now, refusedReason: `it is ${OrderStatus[now]} now, not ${OrderStatus[seen]} as when it was opened` };
+      }
+
       // A PARCEL MARKED CETAK ULANG LABEL IS NOT HANDED OVER (a-parcel-marked-for-reprint-is-not-handed-over), in the
       // server's words — from every door, each order with its own result.
       if (req.to === OrderStatus.SHIPPING && reprintLabelOf(orderId, scenarioStatus(found).status)) {

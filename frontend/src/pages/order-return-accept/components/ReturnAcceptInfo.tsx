@@ -10,7 +10,7 @@ import { Section } from "../../../components/chrome/DetailSection";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
 import { waitingSince } from "../../../features/orders/returnDates";
-import { ReturnNotes } from "../../../features/orders/ReturnNotes";
+import { OrderNotes } from "../../../features/orders/OrderNotes";
 import { InfoField, InfoLabel } from "../../../features/receiving/InfoField";
 import { useShopsByIds } from "../../../features/shops/queries";
 // In the app's language and Jakarta time (a-date-speaks-the-apps-language) — "—" for a date that never happened.
@@ -115,7 +115,15 @@ export function ReturnAcceptInfo({
       {/* The order's notes, read here and added to on the return's own page. */}
       <Box gridColumn={narrow ? undefined : { lg: "1 / -1" }} minW="0">
         <Section icon={NotebookText} title={t("restock.accept.summary.notes")} testId="return-accept-info-notes">
-          <ReturnNotes order={order} warehouseId={warehouseId} dateOrder="newest" phone={false} readOnly />
+          <OrderNotes
+            order={order}
+            warehouseId={warehouseId}
+            dateOrder="newest"
+            phone={false}
+            hint={t("returnDetail.notesHint")}
+            placeholder={t("returnDetail.notePlaceholder")}
+            readOnly
+          />
         </Section>
       </Box>
     </SimpleGrid>

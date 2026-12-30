@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
-import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
+import { DESKTOP, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { orderClient } from "../../../api/clients";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { openRowMenu, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
@@ -14,12 +14,13 @@ import { PickQueuePage } from "../index";
 
 // THE WAREHOUSE'S ORDER LIST — AN ORDER'S TAGS EDITED FROM ITS ROW (backlog #233, ubah-tag-is-in-every-tagged-lists-row-
 // menu). The warehouse that ships an order tags it as the selling team does (orders-have-their-own-tag-list): for every
-// role but a monitor, on every step, the row's ⋯ carries *Edit Tags* (`pick-queue-tags-<id>`, before Ambil Pesanan, after
-// Print Label). It opens the shared row-tag shell (RowTagsPopup, the custom-shipment lists' and Pesanan's): a dialog as
-// the menu's other edits open, titled *Tags · #<id>* (the row's name as its menu's title says it), × and *Done* — a bottom
-// sheet on a phone's block — holding the order pages' Tag box (OrderTagsBox `compact`). The answer is set into the list's
-// cached page, so the row's chip changes in place before the list re-reads (held here to prove it), and into the pick
-// page's cache when it was opened before. Mounted by the page beside the rows, it gives the focus back to the row's ⋯.
+// role but a monitor, on every step, the row's Tag cell (a-tag-cell-offers-a-plus-and-opens-its-editor) and its ⋯ › *Edit
+// Tags* (`pick-queue-tags-<id>`) open the shared row-tag shell (RowTagsPopup, the custom-shipment lists' and Pesanan's): a
+// dialog as the menu's other edits open, titled *Tags · #<id>* (the row's name as its menu's title says it), × and *Done*,
+// holding the order pages' Tag box (OrderTagsBox `compact`). The answer is set into the list's cached page, so the row's
+// chip changes in place before the list re-reads (held here to prove it), and into the order page's cache when it was opened
+// before. Mounted by the page beside the rows, it gives the focus back to the row's ⋯. A phone's card has no ⋯: its tags
+// are edited on the order's own page.
 //
 // The scene: Gudang Pusat (11) ships Toko Melati's 101 (Kemasan Ulang — its own — + Kirim Pagi + VIP), 102 (none), 104
 // (VIP), 105 (Kemasan Ulang) and Toko Kenanga's 110 (Bonus Stiker).
@@ -34,7 +35,7 @@ const routes = [
       </>
     ),
   },
-  // A row opens the order's own page (the-warehouse-order-has-its-own-page).
+  // A row's #id opens the order's own page (the-warehouse-order-has-its-own-page).
   { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
 ];
 
@@ -54,10 +55,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 type Canvas = ReturnType<typeof within>;
 
-/** The page once the order's row is drawn — a table row on a desktop, a block on a phone. */
+/** The page once the order's row is drawn. */
 async function loaded(canvasElement: HTMLElement, id = "101") {
   const canvas = within(canvasElement);
-  await waitFor(() => canvas.queryByTestId(`pick-queue-row-${id}`) ?? canvas.getByTestId(`pick-queue-block-${id}`), { timeout: 4000 });
+  await canvas.findByTestId(`pick-queue-row-${id}`, {}, { timeout: 4000 });
   return canvas;
 }
 
@@ -74,20 +75,18 @@ function rowTags(canvas: Canvas, id: string): string[] {
 const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]")].map((chip) => chip.textContent);
 
 const shownIds = (canvasElement: HTMLElement) =>
-  [...canvasElement.querySelectorAll("[data-testid^='pick-queue-row-'], [data-testid^='pick-queue-block-']")]
-    .map((el) => el.getAttribute("data-testid")!.replace(/^pick-queue-(row|block)-/, ""))
+  [...canvasElement.querySelectorAll<HTMLElement>("tr[data-row-id]")]
+    .map((row) => row.dataset.rowId!)
     .sort();
 
-/**
- * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
- * a click outside (layerHears).
- */
+/** The row's ⋯ → *Edit Tags* — the dialog, once it is live: in, holding the focus and hearing Esc and a click outside. */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
-  const menu =
-    window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(`pick-queue-actions-${id}`), `pick-queue-row-menu-${id}`)
-      : (await openRowMenu(canvas.getByTestId(`pick-queue-row-${id}`), `pick-queue-row-menu-${id}`)).menu;
+  const { menu } = await openRowMenu(canvas.getByTestId(`pick-queue-row-${id}`), `pick-queue-row-menu-${id}`);
   await pickRowMenuItem(menu, `pick-queue-tags-${id}`);
+  return tagDialog(id);
+}
+
+async function tagDialog(id: string): Promise<HTMLElement> {
   const popup = await screen.findByTestId(`order-list-tag-popup-${id}`, {}, { timeout: 3000 });
   await layerHears(popup);
   return popup;
@@ -116,23 +115,25 @@ async function withTheListReReadHeld(act: (held: { reReads: () => number }) => P
 }
 
 /**
- * ADD FROM THE ROW — 102 carries no tag. Its ⋯ (*Order #102*) ends its plain items with *Edit Tags*; it opens a dialog
- * titled *Tags · #102* holding the order pages' box (no hint, no Manage); VIP goes on (OrderTagAdd) and the row's chip
+ * ADD FROM THE ROW — 102 carries no tag, its cell a ⊕. Its ⋯ (*Order #102*) carries *Edit Tags*; it opens a dialog titled *Tags · #102* holding the order pages' box (no hint, no Manage); VIP goes on (OrderTagAdd) and the row's chip
  * shows while the list's re-read is still out. *Done* closes it, the focus back on the row's ⋯; the order never opened.
  */
 export const AddFromTheRow: Story = {
   name: "Desktop — ⋯ → Edit Tags → add, the chip shows in place",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "102");
-    await expect(canvas.getByTestId("order-tags-102-none")).toHaveTextContent(/^—$/);
+    await expect(canvas.getByTestId("order-tags-add-102")).toBeVisible();
 
     const { menu } = await openRowMenu(canvas.getByTestId("pick-queue-row-102"), "pick-queue-row-menu-102");
     await expect(rowMenuOrder(menu)).toEqual([
       "pick-queue-row-menu-102-title",
-      "pick-queue-move-102-confirm",
+      "pick-queue-detail-102",
       "pick-queue-print-102",
       "pick-queue-tags-102",
+      "pick-queue-row-menu-102-group-rule",
+      "pick-queue-move-102-confirm",
       "pick-queue-open-102",
+      "pick-queue-force-102",
     ]);
     await expect(within(menu).getByTestId("pick-queue-tags-102")).toHaveTextContent("Edit Tags");
     await pickRowMenuItem(menu, "pick-queue-tags-102");
@@ -160,6 +161,26 @@ export const AddFromTheRow: Story = {
   },
 };
 
+/**
+ * THE TAG CELL OPENS IT TOO (a-tag-cell-offers-a-plus-and-opens-its-editor) — 102's ⊕, and 101's cell beside its chips; the
+ * row is not ticked by either.
+ */
+export const TheCellOpensIt: Story = {
+  name: "Desktop — the Tag cell opens it",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "102");
+    await userEvent.click(canvas.getByTestId("order-tags-add-102"));
+    const dialog = await tagDialog("102");
+    await userEvent.click(within(dialog).getByTestId("order-list-tag-done-102"));
+    await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-102")).toBeNull());
+
+    await waitFor(() => expect(canvas.getByTestId("order-tags-cell-101")).toHaveStyle({ pointerEvents: "auto" }));
+    await userEvent.click(canvas.getByTestId("order-tags-cell-101"));
+    await tagDialog("101");
+    await expect(canvas.queryByTestId("pick-queue-bulk-count")).toBeNull();
+  },
+};
+
 /** × IN THE DIALOG — the warehouse's own Kemasan Ulang comes off 101: the row's first chip is Kirim Pagi, its `+1` VIP. */
 export const RemoveFromTheRow: Story = {
   name: "Desktop — × in the dialog takes a tag off",
@@ -176,7 +197,7 @@ export const RemoveFromTheRow: Story = {
   },
 };
 
-/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: 105's menu holds Find Parcel, Print Label and Ambil Pesanan. */
+/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: no Edit Tags in 105's menu, no cell that opens, and an empty one where there is none. */
 export const AMonitorHasNoEditTags: Story = {
   name: "Monitor — the chips, no Edit Tags",
   beforeEach: () => {
@@ -189,24 +210,25 @@ export const AMonitorHasNoEditTags: Story = {
     const { menu } = await openRowMenu(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105");
     await expect(rowMenuOrder(menu)).toEqual([
       "pick-queue-row-menu-105-title",
-      "pick-queue-find-105",
+      "pick-queue-detail-105",
       "pick-queue-print-105",
-      "pick-queue-open-105",
     ]);
     await expect(screen.queryAllByTestId(/^pick-queue-tags-/)).toHaveLength(0);
+    await expect(canvasElement.querySelectorAll('[data-opens="tags"]')).toHaveLength(0);
+    await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
   },
 };
 
 /**
- * THE ORDER'S PAGE OPENS WITH THE ROW'S NEW TAG — 102's page (/warehouse-orders/:id/detail, which reads the pick page's
- * query) was opened before (its answer cached); back on the list, VIP goes on from the row; opened again, the page's Tag
- * section shows it while the page's own re-read is still out.
+ * THE ORDER'S PAGE OPENS WITH THE ROW'S NEW TAG — 102's page (/warehouse-orders/:id/detail) was opened before (its answer
+ * cached); back on the list, VIP goes on from the row; opened again, the page's Tag section shows it while the page's own
+ * re-read is still out.
  */
-export const ThePickPageFollows: Story = {
+export const TheOrdersPageFollows: Story = {
   name: "Desktop — the order's page opens with the row's new tag",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "102");
-    await userEvent.click(canvas.getByTestId("pick-queue-row-102"));
+    await userEvent.click(canvas.getByTestId("pick-queue-open-detail-102"));
     await canvas.findByTestId("warehouse-order-tags-panel", {}, { timeout: 4000 });
     await userEvent.click(canvas.getAllByTestId("warehouse-order-back")[0]!);
     await loaded(canvasElement, "102");
@@ -220,7 +242,7 @@ export const ThePickPageFollows: Story = {
     const held = holdRpc(orderClient, "orderDetail");
     try {
       await waitFor(() => expect(canvas.getByTestId("pick-queue-row-102")).toHaveStyle({ pointerEvents: "auto" }));
-      await userEvent.click(canvas.getByTestId("pick-queue-row-102"));
+      await userEvent.click(canvas.getByTestId("pick-queue-open-detail-102"));
       const card = await canvas.findByTestId("warehouse-order-tags-panel", {}, { timeout: 4000 });
       await waitFor(() => expect(chipNames(card)).toEqual(["VIP"]));
     } finally {
@@ -244,33 +266,5 @@ export const AFilteredListDropsTheRow: Story = {
     await userEvent.click(within(dialog).getByTestId(`order-tag-${TAG.vip}-remove`));
     await waitFor(() => expect(shownIds(canvasElement)).toEqual(["101"]), { timeout: 4000 });
     await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-104")).toBeNull());
-  },
-};
-
-/**
- * ON A PHONE — 102's block: its ⋯ sheet ends with *Edit Tags*, which opens a bottom sheet holding the same box (the menu's
- * sheet gone); VIP goes on and the block's chip line shows it; *Done* closes the sheet; the order never opened.
- */
-export const PhoneSheet: Story = {
-  name: "Phone — the block's ⋯ then Edit Tags opens a sheet",
-  globals: PHONE,
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement, "102");
-    await expect(window.innerWidth).toBe(390);
-    await expect(canvas.queryByTestId("order-tags-102")).toBeNull();
-
-    const sheet = await openRowTags(canvas, "102");
-    await waitFor(() => expect(screen.queryByTestId("pick-queue-row-menu-102")).toBeNull());
-    await expect(within(sheet).getByText("Tags · #102")).toBeVisible();
-    await expect(sheet.getBoundingClientRect().width).toBeGreaterThanOrEqual(window.innerWidth - 1);
-
-    await withTheListReReadHeld(async () => {
-      await pickTag(sheet, TAG.vip);
-      await waitFor(() => expect(rowTags(canvas, "102")).toEqual(["VIP"]));
-    });
-
-    await userEvent.click(within(sheet).getByTestId("order-list-tag-done-102"));
-    await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-102")).toBeNull());
-    await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
   },
 };

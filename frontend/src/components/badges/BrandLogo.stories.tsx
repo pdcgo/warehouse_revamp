@@ -108,6 +108,29 @@ export const EveryCourier: Story = {
   },
 };
 
+/** THREE SIZES — `sm` beside 12px text, `md` beside 14px text, `lg` alone in a card's picture; a wordmark wider than it is tall. */
+export const ThreeSizes: Story = {
+  render: () => (
+    <Stack gap="3">
+      {(["sm", "md", "lg"] as const).map((s) => (
+        <HStack key={s} gap="3" data-testid={`size-${s}`}>
+          <BrandLogo courier="sicepat" size={s} />
+          <BrandLogo courier="jne" size={s} />
+        </HStack>
+      ))}
+    </Stack>
+  ),
+  play: async ({ canvasElement }) => {
+    const sizesOf = (s: string) => {
+      const line = within(within(canvasElement).getByTestId(`size-${s}`));
+      return [size(line.getByTestId("brand-logo-courier-sicepat")), size(line.getByTestId("brand-logo-courier-jne"))];
+    };
+    await expect(sizesOf("sm")).toEqual([[16, 16], [32, 12]]);
+    await expect(sizesOf("md")).toEqual([[20, 20], [40, 14]]);
+    await expect(sizesOf("lg")).toEqual([[32, 32], [48, 20]]);
+  },
+};
+
 /** A courier added after the map was written has no logo yet — nothing is drawn, the badge shows its name alone. */
 export const ANewCourierDrawsNothing: Story = {
   args: { marketplace: undefined, courier: "kurir-baru" },

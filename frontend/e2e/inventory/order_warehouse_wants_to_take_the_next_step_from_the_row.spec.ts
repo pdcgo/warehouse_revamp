@@ -4,23 +4,24 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { SUFFIX, login, api } from "../shared/restock_helpers";
 
-// ORDER GUDANG'S ROW: ONE BUTTON — ITS STEP'S MAIN ACTION — + THE ⋯ (#208 — docs/technical/frontend/context_decision.md
-// #a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; hfrada 688b32d2, warehouse_order_list_decision.md
-// #the-rows-button-is-its-steps-main-action and #a-rows-button-shows-only-from-1440):
+// ORDER GUDANG'S ROW: ONLY ITS ⋯ — EVERY ACT OF ITS STATUS IN IT (hfrada 61b116a7, warehouse_order_list_decision.md
+// #a-rows-acts-are-all-in-its-menu-by-status, which REPLACES #the-rows-button-is-its-steps-main-action and
+// #a-rows-button-shows-only-from-1440 — no width has the row's button; the general rule is context_decision.md
+// #a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, this list its exception):
 //
-//   step (status)                       the row's end at >= 1440       does
-//   To confirm (pending), a label file  [Print Label] [⋯]              the print page with this order
-//   To confirm, no label file           [⋯]                            — its main action cannot run; the ⋯'s greyed
-//                                                                        *No Receipt File* says why
-//   Packing (processed)                 [Pick] [⋯]                     the pick page with this order
-//   Packed                              [Hand Over] [⋯]                asks, then moves it to Handed over (shipping)
-//   Handed over (shipping)              [⋯]                            —
+//   step (status)                 the ⋯: what changes nothing · after a line, Ubah status's acts (pick-is-one-act)
+//   To confirm (pending)          View Detail · Print Label (greyed *No Receipt File* without a label file) · Edit Tags
+//                                 · Move forward to Picking · Pick List · Force Packed
+//   Picking (processed)           View Detail · Print Label · Edit Tags · Pick List · Validate · Force Packed · Move back
+//                                 to To confirm (red, last)
+//   Packed                        View Detail · Print Label · Edit Tags · Move forward to Handed over · Move back to …
+//   Handed over (shipping)        View Detail · Find Parcel · Edit Tags — no move left
 //
-// *Confirm* is no row button any more: the move to Packing stays in the ⋯ (*Move to Packing*), asks first
-// (a-move-confirms-first-and-a-bulk-one-lists-its-orders) and moves the order with one OrderStatusChange, never opening
-// it. The button shows ONLY when the WINDOW is at least 1440 wide (`useIsWide`): at Playwright's default 1280 every row
-// has its ⋯ alone. The ⋯ ends with the risky *Back to …*, after a rule; a right-click on the row opens nothing of ours
-// (owner "B").
+// A move forward asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders; one order keeps the small dialog with
+// its identity card — a-bulk-dialog-lists-its-orders-with-a-box-each) and moves the order with one OrderStatusChange,
+// never opening it; Pick List opens the pick OVER the list (ambil-pesanan-is-a-dialog-and-its-page-stays); Print Label the
+// print page. A right-click on the row opens nothing of ours (owner "B"). The two test titles read the rule above (reworded
+// with it, #574 — neither is an acceptance given).
 //
 // One role (warehouse:owner), six orders on its warehouse — seeded as order_warehouse_wants_to_confirm.spec.ts does
 // (root: a seller + a warehouse, the seller's product restocked onto the warehouse's rack, a shop, the orders), one of
@@ -45,6 +46,10 @@ type Key = (typeof KEYS)[number];
 
 const ground = { warehouse: "", o: {} as Record<Key, string> };
 const refOf = (key: Key) => `NXREF${SUFFIX}${key}`;
+// The resi of the two orders a confirm is read for — a single move's confirm names its order by its identity card, the
+// resi (a-bulk-dialog-lists-its-orders-with-a-box-each: one order alone keeps its identity card), no longer by a sentence
+// with its Order ID. A resi alone is no label file: their ⋯'s label item stays the greyed *No Receipt File*.
+const resiOf = (key: Key) => `NXR${key.toUpperCase()}${SUFFIX}`;
 const onTheList = /\/warehouse-orders(\?[^/]*)?$/;
 
 async function statusOf(page: Page, orderId: string): Promise<string> {
@@ -181,7 +186,9 @@ test.beforeAll(async ({ browser }) => {
       items: [{ productId: product, productCode: SKU, name: `E2E ${SKU}`, quantity: 1 }],
       ...(key === "printable"
         ? { receiptCode: `NXRESI${SUFFIX}`, receipt: { documentId: label, filename: LABEL, mimeType: "application/pdf" } }
-        : {}),
+        : key === "confirmMe" || key === "packed"
+          ? { receiptCode: resiOf(key) }
+          : {}),
     });
     ground.o[key] = String(made.order.id);
   }
@@ -204,10 +211,10 @@ test.beforeAll(async ({ browser }) => {
   await page.close();
 });
 
-test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm row's ⋯ Move to Packing asks, then moves it without opening it; its ⋯ ends with Back to …; a right-click opens no menu of ours", async ({
+test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm row's ⋯ Move forward to Picking asks, then moves it without opening it; its ⋯ ends with Move back to …; a right-click opens no menu of ours", async ({
   page,
 }) => {
-  // Playwright's default desktop — under 1440 (a-rows-button-shows-only-from-1440).
+  // Playwright's default desktop, 1280 — no width has the row's button now (a-rows-acts-are-all-in-its-menu-by-status).
   expect(page.viewportSize()?.width).toBe(1280);
   await asOwner(page);
   const moves = countMoves(page);
@@ -236,16 +243,27 @@ test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm r
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page).toHaveURL(onTheList);
 
-  // The move to Packing stays in the ⋯ (the-rows-button-is-its-steps-main-action), first — pressed, it asks first
-  // (hfrada's 3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders: *Move to Packing*, nothing sent before the
-  // yes); yes — one OrderStatusChange, and the page stays on the list.
+  // The move forward stays in the ⋯ — every act a row's status has is there, after a line, in Ubah status's words
+  // (a-rows-acts-are-all-in-its-menu-by-status, ubah-status-is-boxes-with-their-counts; pick-is-one-act: Perlu konfirmasi's
+  // are Move forward to Picking · Pick List · Force Packed), after View Detail, the label item and Edit Tags. Pressed, it
+  // asks first (hfrada's 3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders: *Move forward to Picking*, the
+  // order named by its identity card — a-bulk-dialog-lists-its-orders-with-a-box-each — nothing sent before the yes);
+  // yes — one OrderStatusChange, and the page stays on the list.
   await page.getByTestId(`pick-queue-actions-${id}`).click();
-  await expectMenu(page, id, [`pick-queue-move-${id}-confirm`, `pick-queue-print-${id}`, `pick-queue-tags-${id}`, `pick-queue-open-${id}`]);
-  await expect(page.getByTestId(`pick-queue-move-${id}-confirm`)).toHaveText("Move to Packing");
+  await expectMenu(page, id, [
+    `pick-queue-detail-${id}`,
+    `pick-queue-print-${id}`,
+    `pick-queue-tags-${id}`,
+    `pick-queue-move-${id}-confirm`,
+    `pick-queue-open-${id}`,
+    `pick-queue-force-${id}`,
+  ]);
+  await expect(page.getByTestId(`pick-queue-row-menu-${id}-group-rule`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-move-${id}-confirm`)).toHaveText("Move forward to Picking");
   await page.getByTestId(`pick-queue-move-${id}-confirm`).click();
-  const ask = page.getByRole("alertdialog", { name: "Move to Packing" });
+  const ask = page.getByRole("alertdialog", { name: "Move forward to Picking" });
   await expect(ask).toBeVisible();
-  await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf("confirmMe"));
+  await expect(ask.getByTestId("pick-queue-move-confirm-order")).toContainText(resiOf("confirmMe"));
   await expect(page).toHaveURL(onTheList);
   expect(moves.sent, "nothing is sent before the confirm's yes").toBe(0);
   const answer = page.waitForResponse((res) => res.url().includes("OrderService/OrderStatusChange"));
@@ -258,101 +276,144 @@ test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm r
   await expect(page.getByTestId("pick-list-table")).toHaveCount(0);
   expect(await statusOf(page, id)).toBe("ORDER_STATUS_PROCESSED");
 
-  // On Packing (Dikemas, #239): the row says so; at 1280 it has no step button (its *Pick* shows from 1440); its ⋯ lists
-  // the label item, then Edit Tags (#233, ubah-tag-is-in-every-tagged-lists-row-menu: after Cetak Resi, on every step, for
-  // whoever may tag — the owner of the warehouse that ships it), then Pick Order (Ambil Pesanan — the pick page with this
-  // order, #238 ambil-pesanan-opens-the-pick-page: every menu ends its plain items with it), then — after a rule — Back to
-  // To confirm, red, last.
+  // On Picking (Pengambilan — picked-stands-between-confirmed-and-packed: processed reads Picking): the row says so; no
+  // step button at any width; its ⋯ lists View Detail, the label item, Edit Tags (#233,
+  // ubah-tag-is-in-every-tagged-lists-row-menu: for whoever may tag — the owner of the warehouse that ships it), then —
+  // after a line — Ubah status's acts: Pick List (pick-is-one-act: *Ambil Pesanan* is *Pick List*), Validate, Force
+  // Packed and, red, last, Move back to To confirm.
   await page.getByTestId("pick-tab-confirm").click();
   await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
   await expect(row).toBeVisible();
-  await expect(row.getByTestId("order-status-2")).toHaveText("Packing");
+  await expect(row.getByTestId("order-status-2")).toHaveText("Picking");
   await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
 
   await page.getByTestId(`pick-queue-actions-${id}`).click();
   const menu = page.getByTestId(`pick-queue-row-menu-${id}`);
-  await expectMenu(page, id, [`pick-queue-print-${id}`, `pick-queue-tags-${id}`, `pick-queue-open-${id}`, `pick-queue-move-${id}-toConfirm`]);
+  await expectMenu(page, id, [
+    `pick-queue-detail-${id}`,
+    `pick-queue-print-${id}`,
+    `pick-queue-tags-${id}`,
+    `pick-queue-open-${id}`,
+    `pick-queue-validate-${id}`,
+    `pick-queue-force-${id}`,
+    `pick-queue-move-${id}-toConfirm`,
+  ]);
   await expect(page.getByTestId(`pick-queue-tags-${id}`)).toHaveText("Edit Tags");
-  await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Pick Order");
-  await expect(menu.getByTestId(`pick-queue-row-menu-${id}-rule`)).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-move-${id}-toConfirm`)).toHaveText("Back to To confirm");
+  await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Pick List");
+  await expect(menu.getByTestId(`pick-queue-row-menu-${id}-group-rule`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-move-${id}-toConfirm`)).toHaveText("Move back to To confirm");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL(onTheList);
   expect(moves.sent).toBe(1);
 });
 
-test("warehouse:owner: at 1440 a row's one button is its step's main action — To Confirm with a label Print Label (the print page with it), none without one; Packing Pick (the pick page with it); Packed Hand Over (asks, then Handed over); Handed over none, only the ⋯", async ({
+test("warehouse:owner: at 1440 too a row has only its ⋯, each step's main act a line of it — To Confirm with a label Print Label (the print page with it), none without one; Picking Pick List (the pick over the list); Packed Move forward to Handed over (asks, then Handed over); Handed over no move", async ({
   page,
 }) => {
-  // From 1440 wide the row has its step button beside its ⋯ (a-rows-button-shows-only-from-1440).
+  // a-rows-acts-are-all-in-its-menu-by-status (hfrada 61b116a7) REPLACES the-rows-button-is-its-steps-main-action and
+  // a-rows-button-shows-only-from-1440: no width has the button — at 1440 too every row ends with its ⋯ alone, and each
+  // step's main action is a line of that ⋯ (the same acts: Print Label, Pick List, Move forward to Handed over). (The title
+  // was the removed rule's — reworded with it, #574.)
   await page.setViewportSize({ width: 1440, height: 900 });
   await asOwner(page);
   const moves = countMoves(page);
   const o = ground.o;
-  const step = (key: Key) => page.getByTestId(`pick-queue-step-${o[key]}`);
+  const dots = (key: Key) => page.getByTestId(`pick-queue-actions-${o[key]}`);
   const onAll = async () => {
     await page.goto("/warehouse-orders?step=all");
     await expect(page.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
     for (const key of KEYS) await expect(page.getByTestId(`pick-queue-row-${o[key]}`)).toBeVisible();
   };
 
-  // Each step's row on Semua: its one button — the step's main action — and every row's ⋯.
+  // Each step's row on Semua at 1440: no step button, and the row's last cell holds its ⋯ and nothing else.
   await onAll();
-  await expect(step("printable")).toHaveText("Print Label");
-  await expect(step("packing")).toHaveText("Pick");
-  await expect(step("packed")).toHaveText("Hand Over");
-  for (const key of KEYS) await expect(page.getByTestId(`pick-queue-actions-${o[key]}`)).toBeVisible();
-  // To confirm with no label file: no button — its main action cannot run.
-  await expect(step("bare")).toHaveCount(0);
-  // Handed over: nothing but the ⋯.
-  await expect(step("handed")).toHaveCount(0);
-  // The button stands before its ⋯.
-  for (const key of ["printable", "packing", "packed"] as const) {
-    const [stepBox, dotsBox] = [await step(key).boundingBox(), await page.getByTestId(`pick-queue-actions-${o[key]}`).boundingBox()];
-    expect(stepBox && dotsBox, `${key}: step and ⋯ drawn`).toBeTruthy();
-    expect(dotsBox!.x, `${key}: the ⋯ after the step`).toBeGreaterThan(stepBox!.x + stepBox!.width - 1);
+  await expect(page.locator('[data-testid^="pick-queue-step-"]')).toHaveCount(0);
+  for (const key of KEYS) {
+    const last = page.getByTestId(`pick-queue-row-${o[key]}`).locator("td").last();
+    await expect(last.getByTestId(`pick-queue-actions-${o[key]}`)).toBeVisible();
+    await expect(last.locator("button, a"), `${key}: only the ⋯ at the row's end`).toHaveCount(1);
   }
 
-  // The bare To Confirm row's ⋯: its move to Packing first (the move stays in the ⋯), the label item greyed — No Receipt
-  // File says why the row has no button.
-  await page.getByTestId(`pick-queue-actions-${o.bare}`).click();
+  // To Confirm with a label file: its ⋯ — View Detail, Print Label (live), Edit Tags; after a line Ubah status's acts.
+  await dots("printable").click();
+  await expectMenu(page, o.printable, [
+    `pick-queue-detail-${o.printable}`,
+    `pick-queue-print-${o.printable}`,
+    `pick-queue-tags-${o.printable}`,
+    `pick-queue-move-${o.printable}-confirm`,
+    `pick-queue-open-${o.printable}`,
+    `pick-queue-force-${o.printable}`,
+  ]);
+  await expect(page.getByTestId(`pick-queue-print-${o.printable}`)).toHaveText("Print Label");
+  await expect(page.getByTestId(`pick-queue-print-${o.printable}`)).not.toHaveAttribute("data-disabled");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`pick-queue-row-menu-${o.printable}`)).toHaveCount(0);
+
+  // The bare To Confirm row's ⋯: the same lines, the label item greyed — No Receipt File (a-rows-acts-are-all-in-its-menu-by-status:
+  // *no label file — Tidak Ada File Resi, off*); its move forward reads Move forward to Picking.
+  await dots("bare").click();
   await expectMenu(page, o.bare, [
-    `pick-queue-move-${o.bare}-confirm`,
+    `pick-queue-detail-${o.bare}`,
     `pick-queue-print-${o.bare}`,
     `pick-queue-tags-${o.bare}`,
+    `pick-queue-move-${o.bare}-confirm`,
     `pick-queue-open-${o.bare}`,
+    `pick-queue-force-${o.bare}`,
   ]);
-  await expect(page.getByTestId(`pick-queue-move-${o.bare}-confirm`)).toHaveText("Move to Packing");
+  await expect(page.getByTestId(`pick-queue-move-${o.bare}-confirm`)).toHaveText("Move forward to Picking");
   await expect(page.getByTestId(`pick-queue-print-${o.bare}`)).toHaveText("No Receipt File");
   await expect(page.getByTestId(`pick-queue-print-${o.bare}`)).toHaveAttribute("data-disabled");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId(`pick-queue-row-menu-${o.bare}`)).toHaveCount(0);
 
-  // The Handed over row's ⋯ holds no move — Find Parcel, the label item, Edit Tags, Pick Order.
-  await page.getByTestId(`pick-queue-actions-${o.handed}`).click();
-  await expectMenu(page, o.handed, [
-    `pick-queue-find-${o.handed}`,
-    `pick-queue-print-${o.handed}`,
-    `pick-queue-tags-${o.handed}`,
-    `pick-queue-open-${o.handed}`,
-  ]);
+  // The Handed over row's ⋯ holds no move and no label — View Detail, Find Parcel, Edit Tags (Cari Paket only once handed
+  // over; Sudah diserahkan has no Cetak Resi and no Daftar Ambil).
+  await dots("handed").click();
+  await expectMenu(page, o.handed, [`pick-queue-detail-${o.handed}`, `pick-queue-find-${o.handed}`, `pick-queue-tags-${o.handed}`]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId(`pick-queue-row-menu-${o.handed}`)).toHaveCount(0);
 
-  // Pick — the pick page with that one order (the ⋯'s Pick Order).
-  await step("packing").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${o.packing}$`));
-  await expect(page.getByTestId("pick-list-table")).toBeVisible();
-  expect(moves.sent, "opening the pick page moves nothing").toBe(0);
+  // Picking: the ⋯'s Pick List — the pick with that one order, opened OVER the list (ambil-pesanan-is-a-dialog-and-its-page-stays,
+  // pick-is-one-act); opening it moves nothing.
+  await dots("packing").click();
+  await expectMenu(page, o.packing, [
+    `pick-queue-detail-${o.packing}`,
+    `pick-queue-print-${o.packing}`,
+    `pick-queue-tags-${o.packing}`,
+    `pick-queue-open-${o.packing}`,
+    `pick-queue-validate-${o.packing}`,
+    `pick-queue-force-${o.packing}`,
+    `pick-queue-move-${o.packing}-toConfirm`,
+  ]);
+  await expect(page.getByTestId(`pick-queue-open-${o.packing}`)).toHaveText("Pick List");
+  await page.getByTestId(`pick-queue-open-${o.packing}`).click();
+  const pick = page.getByTestId("order-pick-dialog");
+  await expect(pick).toBeVisible();
+  await expect(pick.getByTestId(`pick-order-row-${o.packing}`)).toBeVisible();
+  await expect(pick.getByTestId("pick-list-table")).toBeVisible();
+  await expect(page).toHaveURL(onTheList);
+  expect(moves.sent, "opening the pick moves nothing").toBe(0);
+  await pick.getByTestId("order-pick-dialog-close").click();
+  await expect(pick).toHaveCount(0);
 
-  // Hand Over — asks first (*Move to Handed over*, the order named, nothing sent before the yes); yes — one
-  // OrderStatusChange, the page stays on the list, the order is not opened, and the row (Handed over now) has no button.
+  // Packed: the ⋯'s Move forward to Handed over — asks first (the order named by its identity card, nothing sent before the
+  // yes); yes — one OrderStatusChange, the page stays on the list, the order is not opened, and the row (Handed over now)
+  // has no move left in its ⋯.
   await onAll();
-  await step("packed").click();
-  const ask = page.getByRole("alertdialog", { name: "Move to Handed over" });
+  await dots("packed").click();
+  await expectMenu(page, o.packed, [
+    `pick-queue-detail-${o.packed}`,
+    `pick-queue-print-${o.packed}`,
+    `pick-queue-tags-${o.packed}`,
+    `pick-queue-move-${o.packed}-handover`,
+    `pick-queue-move-${o.packed}-toConfirm`,
+  ]);
+  await expect(page.getByTestId(`pick-queue-move-${o.packed}-handover`)).toHaveText("Move forward to Handed over");
+  await page.getByTestId(`pick-queue-move-${o.packed}-handover`).click();
+  const ask = page.getByRole("alertdialog", { name: "Move forward to Handed over" });
   await expect(ask).toBeVisible();
-  await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf("packed"));
+  await expect(ask.getByTestId("pick-queue-move-confirm-order")).toContainText(resiOf("packed"));
   await expect(page).toHaveURL(onTheList);
   expect(moves.sent, "nothing is sent before the confirm's yes").toBe(0);
   const answer = page.waitForResponse((res) => res.url().includes("OrderService/OrderStatusChange"));
@@ -363,13 +424,17 @@ test("warehouse:owner: at 1440 a row's one button is its step's main action — 
   await expect(page).toHaveURL(onTheList);
   await expect(page.getByTestId("pick-list-table")).toHaveCount(0);
   expect(await statusOf(page, o.packed)).toBe("ORDER_STATUS_SHIPPING");
-  await expect(step("packed")).toHaveCount(0);
-  await expect(page.getByTestId(`pick-queue-actions-${o.packed}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-row-${o.packed}`).getByTestId("order-status-6")).toBeVisible();
+  await dots("packed").click();
+  await expectMenu(page, o.packed, [`pick-queue-detail-${o.packed}`, `pick-queue-find-${o.packed}`, `pick-queue-tags-${o.packed}`]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(`pick-queue-row-menu-${o.packed}`)).toHaveCount(0);
 
   // Print Label — the print page with that one order (a-rows-print-label-opens-the-print-page); opening it moves nothing.
   // Last: the print page is the one that loads pdf.js, and a fresh e2e dev server re-bundles its deps when it first
   // meets it — a page opened right after can mix the two bundles (React's useContext of null): the runner's, not the app's.
-  await step("printable").click();
+  await dots("printable").click();
+  await page.getByTestId(`pick-queue-print-${o.printable}`).click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${o.printable}$`));
   await expect(page.getByTestId(`print-receipts-row-${o.printable}`)).toBeVisible({ timeout: 15_000 });
   expect(moves.sent, "opening the print page moves nothing more").toBe(1);

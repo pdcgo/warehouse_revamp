@@ -1110,14 +1110,15 @@ const ENTERED_STATUS: Partial<Record<OrderDateField, OrderStatus>> = {
 // How far along the line each status is — an order further along went through every earlier step.
 const LINE_RANK: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 1,
-  [OrderStatus.PACKED]: 2,
-  [OrderStatus.SHIPPING]: 3,
-  [OrderStatus.SHIPPED]: 4,
-  [OrderStatus.PROBLEM]: 5,
-  [OrderStatus.LOST]: 5,
-  [OrderStatus.COMPLETED]: 6,
-  [OrderStatus.RETURN]: 7,
-  [OrderStatus.RETURN_COMPLETED]: 8,
+  [OrderStatus.PICKED]: 2,
+  [OrderStatus.PACKED]: 3,
+  [OrderStatus.SHIPPING]: 4,
+  [OrderStatus.SHIPPED]: 5,
+  [OrderStatus.PROBLEM]: 6,
+  [OrderStatus.LOST]: 6,
+  [OrderStatus.COMPLETED]: 7,
+  [OrderStatus.RETURN]: 8,
+  [OrderStatus.RETURN_COMPLETED]: 9,
 };
 
 // WHEN THE ORDER FIRST ENTERED `status` — the server reads its first timeline row into it. A fixture's timeline is its
@@ -2253,6 +2254,7 @@ export const transport = createRouterTransport(({ service }) => {
         // Paksa Dikemas — recorded only when sent, so a plain move's record is as it always was.
         ...(req.forced ? { forced: true as const } : {}),
       });
+      const wasPending = new Set(req.orderIds.filter((id) => scenarioStatus(orderDetailFor(id) ?? { id, teamId: 0n, status: OrderStatus.UNSPECIFIED }).status === OrderStatus.PENDING));
       const answer = orderStatusChange(req);
 
       // A story that follows its moved rows (statusChangeScenario.keep): each move stands — the order reads in its new
@@ -2262,19 +2264,21 @@ export const transport = createRouterTransport(({ service }) => {
           if (!result.moved) continue;
 
           const id = result.orderId.toString();
+          // Past the confirm, the confirm's own row first — as the server writes it.
+          const confirms = wasPending.has(result.orderId) && (req.to === OrderStatus.PICKED || req.to === OrderStatus.PACKED);
           returnAcceptScenario.statusOf = { ...returnAcceptScenario.statusOf, [id]: req.to };
           statusChangeScenario.logs = {
             ...statusChangeScenario.logs,
             [id]: [
               ...(statusChangeScenario.logs[id] ?? []),
-              {
-                id: 900n + BigInt(statusChangeScenario.calls.length),
-                status: req.to,
+              ...(confirms ? [OrderStatus.PROCESSED, req.to] : [req.to]).map((status, i) => ({
+                id: 900n + BigInt(2 * statusChangeScenario.calls.length + i),
+                status,
                 from: 1,
                 actorId: 61n,
                 createdAtUnix: BigInt(Math.floor(Date.now() / 1000)),
-                forced: req.forced,
-              },
+                forced: req.forced && status === req.to,
+              })),
             ],
           };
         }

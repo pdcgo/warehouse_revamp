@@ -1,50 +1,75 @@
-// THE SCANNER'S TWO SOUNDS — "fulfilled" and "wrong" — made by the browser, with no audio file.
+import notPackedUrl from "../assets/sounds/belum-selesai-packing.m4a";
+import checkErrorUrl from "../assets/sounds/check-error.mp3";
+import correctUrl from "../assets/sounds/correct.mp3";
+import fulfilledUrl from "../assets/sounds/fulfilled.wav";
+import onTheWayUrl from "../assets/sounds/on-the-way.mp3";
+import returnedUrl from "../assets/sounds/order-return.mp3";
+import wrongUrl from "../assets/sounds/wrong.wav";
+
+// THE SCANNER'S SOUNDS — the warehouse's own audio files (assets/sounds), the ones the crew already knows by ear.
 //
 // A crew scanning a pile of parcels is looking at the parcels, not the screen; the sound is the answer.
-// Two tones that cannot be mistaken for each other: a short high beep for a scan that did what was
-// asked (or one that was already done — a duplicate is not a mistake), and a low, longer buzz for one
-// that did not.
 //
-// ⚠ IT FAILS SILENT. No AudioContext (an old browser, a test runner without audio, a page that has not
-// been interacted with yet) means no sound — never an error in the middle of a scan.
+//   correct      a scan that did what was asked
+//   fulfilled    already there — the same label again, or a product already counted in full; neither is a mistake
+//   wrong        not found, or not this one
+//   checkError   found, but the act does not take it (another step, several orders on one label, a label to reprint)
+//   notPacked    the spoken "belum selesai packing" — a parcel brought to the courier before it was packed
+//   onTheWay     already with the courier
+//   returned     an order coming back or back
+//
+// ⚠ IT FAILS SILENT. No audio (a test runner, a page that has not been interacted with yet, a muted tablet) means no
+// sound — never an error in the middle of a scan.
 
-export type BeepKind = "fulfilled" | "wrong";
+export type BeepKind = "correct" | "fulfilled" | "wrong" | "checkError" | "notPacked" | "onTheWay" | "returned";
 
-let context: AudioContext | null = null;
+/** Each sound's file. */
+export const BEEP_URLS: Record<BeepKind, string> = {
+  correct: correctUrl,
+  fulfilled: fulfilledUrl,
+  wrong: wrongUrl,
+  checkError: checkErrorUrl,
+  notPacked: notPackedUrl,
+  onTheWay: onTheWayUrl,
+  returned: returnedUrl,
+};
 
-function audio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
+// One element per sound, rewound before each play — two scans in quick succession both sound.
+const players = new Map<BeepKind, HTMLAudioElement>();
 
-  try {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    context = context ?? new Ctor();
-    return context;
-  } catch {
-    return null;
-  }
-}
+// Which call is sounding: a newer one drops what an older one still had to play.
+let turn = 0;
 
 export function beep(kind: BeepKind): void {
-  const ctx = audio();
-  if (!ctx) return;
+  turn += 1;
+  play(kind);
+}
+
+/** Several answers at once, one AFTER the other — played together they are one noise. */
+export function beepInTurn(kinds: BeepKind[]): void {
+  turn += 1;
+  const mine = turn;
+  const next = (at: number) => {
+    const kind = kinds[at];
+    if (kind !== undefined && turn === mine) play(kind, () => next(at + 1));
+  };
+  next(0);
+}
+
+function play(kind: BeepKind, then?: () => void): void {
+  if (typeof Audio === "undefined") return;
 
   try {
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    const length = kind === "fulfilled" ? 0.12 : 0.32;
-
-    oscillator.type = kind === "fulfilled" ? "sine" : "square";
-    oscillator.frequency.value = kind === "fulfilled" ? 1046 : 196;
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + length);
-
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
-    oscillator.start(now);
-    oscillator.stop(now + length);
-  } catch {
+    let player = players.get(kind);
+    if (!player) {
+      player = new Audio(BEEP_URLS[kind]);
+      players.set(kind, player);
+    }
+    player.onended = then ?? null;
+    player.currentTime = 0;
     // Sound is a courtesy; a scan never fails because the speaker did.
+    void player.play().catch(() => undefined);
+  } catch {
+    // The same.
   }
 }

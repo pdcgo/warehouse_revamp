@@ -18,8 +18,8 @@ export interface ScanItem {
 // through ItemScan). Kept on the page only; nothing is saved per scan, and a reload starts again (the goods are in the
 // basket).
 //
-//   a scan     counts its item up to its quantity — a code of no item here, or one too many, is refused with the wrong
-//              sound, and the sentence says which
+//   a scan     counts its item up to its quantity — a code of no item here is refused with the wrong sound, one
+//              too many with the fulfilled one, and the sentence says which
 //   complete   every item exact — what turns Set Picked on
 //
 // A PRODUCT'S FORMER CODES STILL FIND IT (backlog #152 — a-team-code-change-recomposes-its-product-codes): a scan
@@ -74,12 +74,12 @@ export function useItemScan(items: readonly ScanItem[], codes?: ScanCodes) {
     const item = matches.find((candidate) => (counts.get(String(candidate.id)) ?? 0) < candidate.quantity);
 
     if (!item) {
-      beep("wrong");
+      beep("fulfilled");
       setProblem(t("picking.scan.over", { name: matches[0]!.name }));
       return;
     }
 
-    beep("fulfilled");
+    beep("correct");
     setProblem("");
     setCounts((prev) => new Map(prev).set(String(item.id), (prev.get(String(item.id)) ?? 0) + 1));
   }

@@ -9,17 +9,22 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 
 | decision | what it settles |
 | --- | --- |
-| [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page) | the warehouse gets an order page of its own to READ an order — lines and racks, notes, timeline, shipping, tags, info; no money; the pick page stays the crew's work page |
-| [shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline) | Pengiriman comes before Timeline — in the nav, down the main column and in the one column; the rest keeps its place |
-| [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag) | no subject card over the page: the shop, its Order ID and the seller are Info's first facts, and Info sits right under Barang, above Tag |
-| [notes-sit-above-tags](#notes-sit-above-tags) | Catatan comes before Tag on this page — in the nav, the side column and the one column |
-| [info-folds-under-created-by](#info-folds-under-created-by) | Info shows the Order ID, the team and who typed it in; the shop and the record fold under them, shut on arrival |
+| [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page) | the warehouse gets an order page of its own to READ an order — lines and racks, notes, timeline, shipping, tags, info; no money; the pick page stays the crew's work page — 🔄 2026-12-30: it moves the order too now — [the-order-pages-acts-are-the-lists](#the-order-pages-acts-are-the-lists); its sections are the parcel pages' — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) |
+| [shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline) | Pengiriman comes before Timeline — in the nav, down the main column and in the one column; the rest keeps its place — 🔄 2026-12-30: *Kiriman* is second, at the top of the side column — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) |
+| [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag) | no subject card over the page: the shop, its Order ID and the seller are Info's first facts, and Info sits right under Barang, above Tag — 🔄 2026-12-30: the Order ID and the resi are pills under the title; Info keeps the team and who typed it in, and is after Kiriman — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) |
+| [notes-sit-above-tags](#notes-sit-above-tags) | Catatan comes before Tag on this page — in the nav, the side column and the one column — 🔄 2026-12-30: still so in the nav; where there is room Catatan is in the main column and Tag beside it — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) |
+| [info-folds-under-created-by](#info-folds-under-created-by) | Info shows the Order ID, the team and who typed it in; the shop and the record fold under them, shut on arrival — 🔄 2026-12-30: the fold stays, without the Order ID; a phone folds nothing — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) |
 | [the-label-file-is-a-link](#the-label-file-is-a-link) | the label file's name is the link that opens it — no Open button; the shared row, so every order page that shows the file |
-| [notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right) | a line over every note, none under the last, none down the left; the day alone, at the header's right |
-| [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour |
+| [notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right) | a line over every note, none under the last, none down the left; the day alone, at the header's right — 🔄 2026-12-30: on the warehouse's pages a note is a grey card headed by its date and its writer — [the-trail-and-the-notes-are-one-drawing](#the-trail-and-the-notes-are-one-drawing) |
+| [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour — 🔄 2026-12-30: still a badge; it stands under a note's words now — [the-trail-and-the-notes-are-one-drawing](#the-trail-and-the-notes-are-one-drawing) |
 | [the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline) | the bar that sticks carries the order's step and its deadline under the number, not the shop |
-| [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike |
+| [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike — 🔄 2026-12-29: it opens the pick as a dialog over this page — [ambil-pesanan-is-a-dialog-and-its-page-stays](warehouse_order_pick_decision.md#ambil-pesanan-is-a-dialog-and-its-page-stays) — 🔄 2026-12-30: it reads *Daftar Ambil* — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act) |
 | [the-warehouse-order-page-has-a-retur-section](#the-warehouse-order-page-has-a-retur-section) | a return's order page has a **Retur** section under Barang (and in the nav) — the five cards of Terima Retur and a restock's page (`BoxStatCards`), then *Menunggu sejak* or *Diterima* · *Diterima oleh*; an accepted return's figures read "—" *belum terbaca*, marked ⚠ (`missing`) |
+| [a-handed-over-order-offers-cari-paket](#a-handed-over-order-offers-cari-paket) | at *Sudah diserahkan* the page's header has *Cari Paket*, a phone's way to it — 🔄 2026-12-30: on a phone it is at the foot of Produk — [a-phones-order-page-is-tabs-with-its-acts-at-the-foot](#a-phones-order-page-is-tabs-with-its-acts-at-the-foot) |
+| [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape) | the page is laid out as the return's and the restock's: Produk · (Retur) · Kiriman · Info · Catatan · Tag · Riwayat, the two references as pills under the title |
+| [the-order-pages-acts-are-the-lists](#the-order-pages-acts-are-the-lists) | the page moves the order: the acts of its status, through the list's own dialogs, the normal next one leading |
+| [a-phones-order-page-is-tabs-with-its-acts-at-the-foot](#a-phones-order-page-is-tabs-with-its-acts-at-the-foot) | on a phone the sections are tabs, Info part of Kiriman, and the acts are at the foot of Produk |
+| [the-trail-and-the-notes-are-one-drawing](#the-trail-and-the-notes-are-one-drawing) | Riwayat, Catatan and the order's facts are one component each, shared with the return's page and Terima Retur |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -117,6 +122,8 @@ alone ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pil
 
 🔄 *(2026-12-11, #361)* **Terima Retur only for the return warehouse** — the *the acts* row's *writers only* reads *writers of the order's return warehouse* now, the same test Retur's row asks ([only-the-return-warehouse-accepts-a-return](../../business/order/context_decision.md#only-the-return-warehouse-accepts-a-return), `acceptsReturnHere`): the warehouse that shipped a return bound elsewhere reads it with no Terima Retur.
 
+🔄 *(2026-12-30)* The page is no longer for reading alone: it moves the order as the list does — [the-order-pages-acts-are-the-lists](#the-order-pages-acts-are-the-lists). Its sections: [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape).
+
 ## shipping-sits-above-the-timeline
 
 > Owner, in chat (2026-12-01): *"sekarang ke detail order, pengiriman di atas timeline"*.
@@ -146,6 +153,8 @@ settle*: the sections' order).
 
 🔄 *(2026-12-01)* Info moved the same day — the nav is now *Barang · Info · Tag · Catatan · Pengiriman · Timeline*, the
 side column *Info · Tag · Catatan* ([info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag)).
+
+🔄 *(2026-12-30)* *Pengiriman* reads *Kiriman* and *Timeline* reads *Riwayat*; Kiriman leads the side column — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape).
 
 ## info-carries-the-subject-above-tag
 
@@ -187,6 +196,8 @@ and [info-is-the-last-section](context_decision.md#info-is-the-last-section). Se
 🔄 *(2026-12-01)* The shop moved under *Dibuat oleh* and folds with the record; Catatan now sits between Info and Tag —
 [info-folds-under-created-by](#info-folds-under-created-by), [notes-sit-above-tags](#notes-sit-above-tags).
 
+🔄 *(2026-12-30)* The Order ID left Info for a pill under the title, beside the resi's — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape). There is still no subject card.
+
 ## notes-sit-above-tags
 
 > Owner, in chat (2026-12-01): *"catatan di atas tags"*.
@@ -213,6 +224,8 @@ Info where there is room, and in the one column on a narrow screen.
 [the-order-page-drew-catatan-before-tag](#the-order-page-drew-catatan-before-tag), made to follow
 [the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted). See the Contradiction
 below.
+
+🔄 *(2026-12-30)* Kept in the nav, in one column and on a phone. Where there is room Catatan is in the main column, under Produk, and Tag in the side one — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape).
 
 ## info-folds-under-created-by
 
@@ -247,6 +260,8 @@ shut                              open
 
 **What it replaces.** The shop as Info's first fact and the record always open —
 [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag), the same day.
+
+🔄 *(2026-12-30)* What always shows is the team and *Dibuat oleh*; the fold is unchanged. A phone shows it all — [a-phones-order-page-is-tabs-with-its-acts-at-the-foot](#a-phones-order-page-is-tabs-with-its-acts-at-the-foot).
 
 ## the-label-file-is-a-link
 
@@ -296,6 +311,8 @@ before                                         now
 | test ids | `order-note-meta` holds the side's badge (the tester's specs read the side there, as before); `order-note-date` the day |
 | built | the story *Note lines, badge, day* |
 
+🔄 *(2026-12-30)* The warehouse's order page and its return's page draw a note as the restock's — [the-trail-and-the-notes-are-one-drawing](#the-trail-and-the-notes-are-one-drawing). The seller's page keeps these rows.
+
 ## the-side-is-a-badge
 
 > Owner, in chat (2026-12-01): *"gudang dan penjual badge"*, then *"di timeline gudang dan penjual juga"*.
@@ -309,6 +326,8 @@ colour**, in Catatan and on the Timeline: `time · [Gudang] Budi Santoso` on a r
 | where | both order pages' Catatan (the shared NotesSection) and both order pages' Timeline rows. The old tabbed warehouse detail (`/orders/:id`) keeps its words |
 | test ids | `order-side-warehouse` / `order-side-selling` |
 | built | *Timeline newest first* reads the badges; `Components/Badges/TeamTypeBadge` *With its own words* |
+
+🔄 *(2026-12-30)* On the warehouse's pages the badge is under a note's words — [the-trail-and-the-notes-are-one-drawing](#the-trail-and-the-notes-are-one-drawing).
 
 ## the-sticky-bar-says-the-step-and-the-deadline
 
@@ -356,6 +375,10 @@ The older drawings — in [the-warehouse-order-has-its-own-page](#the-warehouse-
 ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) —
 show the old words. So does the list's row menu in English, *Open Pick List*
 ([scanning-is-the-crews-hands](warehouse_order_list_decision.md#scanning-is-the-crews-hands)).
+
+🔄 *(2026-12-29)* It opens the pick as a dialog over this page — [ambil-pesanan-is-a-dialog-and-its-page-stays](warehouse_order_pick_decision.md#ambil-pesanan-is-a-dialog-and-its-page-stays).
+
+🔄 *(2026-12-30)* It reads *Daftar Ambil*, en *Pick List*, as everywhere — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act).
 
 ## the-warehouse-order-page-has-a-retur-section
 
@@ -407,7 +430,194 @@ flowchart TD
 ([a-return-page-folds-what-the-door-does-not-read](returns_decision.md#a-return-page-folds-what-the-door-does-not-read)), so
 `as="return"` is gone. This section stays here, for a return opened from the orders.
 
+## a-handed-over-order-offers-cari-paket
+
+> Owner, 2026-12-29 — as understood: a phone's list has no ⋯, so the order's own page offers *Cari Paket* too.
+
+```
+←  Pesanan #110  [Sudah diserahkan]                                   [Cari Paket]      on a phone its icon
+```
+
+| | |
+| --- | --- |
+| when | *Sudah diserahkan* only: before that the parcel is still on the packing table |
+| who | anyone who reads the page; it changes nothing |
+| what it opens | the list's own dialog ([find-parcel-listens-to-the-scanner-alone](warehouse_order_list_decision.md#find-parcel-listens-to-the-scanner-alone)) |
+| test id | `warehouse-order-find` |
+
+```mermaid
+flowchart LR
+  D["a desktop row's ⋯"] --> F["Cari Paket"]
+  H["a phone's card, tapped on Sudah diserahkan, held on Semua"] --> P["the order's page"]
+  P -->|"its header"| F
+```
+
+🔄 *(2026-12-30)* On a phone it is the button at the foot of Produk, outlined, since it is not the order's next step — [a-phones-order-page-is-tabs-with-its-acts-at-the-foot](#a-phones-order-page-is-tabs-with-its-acts-at-the-foot).
+
+## the-order-page-has-the-parcel-pages-shape
+
+> Owner, 2026-12-30 — as understood: the order's page is reworked to look and work as the warehouse's other parcel pages do,
+> after the return's and the restock's.
+
+```
+┌ Produk     ┐  ←  Pesanan #1234 ⧉ [Pengambilan] [⏱ 1j lagi]             [🖨 Cetak Resi] [▤ Daftar Ambil] [⋯]
+│ Kiriman    │     (🧾 SP-2409-8841 ⧉) (▥ AJ0876206209 ⧉)
+│ Info       │  ┌ Produk ─────────────────────────────────┐  ┌ Kiriman ──────────────────────┐
+│ Catatan    │  │ [Produk 3] [Jumlah 4 pcs] [Rak diambil 2]│  │ batas kirim · kurir · file     │
+│ Tag        │  │ produk │ jumlah │ rak                    │  │ resi · penerima · alamat       │
+└ Riwayat    ┘  ┌ Catatan ────────────────────────────────┐  ┌ Info ─────────────────────────┐
+                ┌ Riwayat ────────────────────────────────┐  │ tim · dibuat oleh  ⌄ selengkap │
+                                                             ┌ Tag ───────────────────────────┐
+```
+
+| | |
+| --- | --- |
+| the nav, one column | Produk · Retur (a return only) · Kiriman · Info · Catatan · Tag · Riwayat |
+| where there is room | the main column Produk · Retur · Catatan · Riwayat, beside it Kiriman · Info · Tag |
+| the two references | the marketplace's Order ID and the resi, pills under the title that copy (`ReferencePills`); not in Info and not in Kiriman |
+| Produk | three figures over the lines: products, pieces, racks walked to. A return shows its own cards in Retur instead |
+| Kiriman | the deadline while the parcel is in the building, the courier, the label file, the recipient, the address; nothing folded, because it is what the crew writes on the parcel |
+| Info | the team and who typed it in; folded: the shop, when it was recorded, when it was ordered, the buyer's username |
+| no money | as before: no price, no total, no settlement |
+| built | `sections.ts`, `OrderFacts.tsx`, `PickLines.tsx`; *Pages/Warehouse Order/Detail* |
+
+**What it replaces.** The order of the sections in [shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline) and
+[info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag), and Order ID as Info's first fact in
+[info-folds-under-created-by](#info-folds-under-created-by).
+
+```mermaid
+flowchart LR
+  O["the order's page"] --> S["one shape"]
+  R["the return's page"] --> S
+  K["the restock's page"] --> S
+  S --> M["main column — what is in it, what was written, what happened"]
+  S --> D["side column — where it goes, whose it is, its tags"]
+```
+
+## the-order-pages-acts-are-the-lists
+
+> Owner, 2026-12-30 — as understood: with the page reworked, what can be done to the order from the list can be done from
+> its own page as well.
+
+| status | beside the title, the normal next one solid | in the ⋯ |
+| --- | --- | --- |
+| Perlu konfirmasi | Cetak Resi · **Maju ke Pengambilan** | Daftar Ambil · Paksa Selesai Dikemas |
+| Pengambilan | Cetak Resi · **Daftar Ambil** | Validasi · Paksa Selesai Dikemas · Mundur ke Perlu konfirmasi |
+| Pengemasan | Cetak Resi · **Maju ke Selesai dikemas** | Validasi · Daftar Ambil · Mundur ke Perlu konfirmasi |
+| Selesai dikemas | Cetak Resi · **Maju ke Sudah diserahkan** · Mundur ke Perlu konfirmasi | — |
+| Sudah diserahkan | Cari Paket | — |
+
+| | |
+| --- | --- |
+| how many | three at most beside the title, the ⋯ counted; with fewer acts none is folded ([a-desktop-header-shows-three-actions](context_decision.md#a-desktop-header-shows-three-actions)) |
+| no label file | no *Cetak Resi* |
+| the dialogs | the list's own, for this one order: the pick, Validasi, the forced move's confirm, a move's confirm, the reason of one going back |
+| a monitor | what only reads: Cetak Resi, Daftar Ambil, Cari Paket |
+| a return, a lost parcel | as before: *Terima Retur*, the forced return, *Laporkan Temuan* — on a phone a drawer headed by the order's card |
+| the acts themselves | one table for the list and this page ([pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act)) |
+| built | `components/OrderMoves.tsx`; the dialogs moved to `features/picking/` |
+
+**What it replaces.** The page as one to read only, and Validasi missing from it
+([validasi-scans-one-orders-products](warehouse_order_list_decision.md#validasi-scans-one-orders-products)). A resi scanned on
+this page still opens nothing.
+
+```mermaid
+flowchart LR
+  T["steps.ts — the acts per status"] --> L["the list — ⋯, Status popup, bulk"]
+  T --> P["the order's page — title, ⋯, a phone's foot"]
+  L --> D["the same dialogs"]
+  P --> D
+```
+
+## a-phones-order-page-is-tabs-with-its-acts-at-the-foot
+
+> Owner, 2026-12-30 — as understood: on a phone the page follows the other detail pages: tabs, no cards around the sections,
+> and the acts at the foot of the screen.
+
+```
+←  Pesanan #1234 ⧉   [Pengambilan] [⏱ 1j lagi]
+(🧾 SP-2409-8841 ⧉) (▥ AJ0876206209 ⧉)
+( Produk ) ( Kiriman ) ( Catatan ) ( Tag ) ( Riwayat )
+[Produk 3] [Jumlah 4 pcs] [Rak diambil 2]
+┌─────────────────────────────────────────┐
+│ [img] Kaos Polos Hitam — M              │
+│ (Jumlah ②) (R-A1 ②)                     │
+└─────────────────────────────────────────┘
+[ ⋯ ] [        ▤ Daftar Ambil             ]
+```
+
+| | |
+| --- | --- |
+| the tabs | Produk · Retur (a return only) · Kiriman · Catatan · Tag · Riwayat |
+| Kiriman | holds Info too, nothing folded |
+| the foot | on Produk only: the normal next act as the big button, the rest in the ⋯'s drawer. A move forward names the status alone there, with no *Maju ke* |
+| not the next step | the big button is outlined, as *Cari Paket* is once the parcel is handed over |
+| Catatan | its own button at the foot, *Tambah Catatan*, opens a drawer |
+| a rack | its code alone in the pill; a desktop's says its name too |
+
+The rules it follows: [a-phone-pages-main-act-is-the-big-button-at-the-foot](context_decision.md#a-phone-pages-main-act-is-the-big-button-at-the-foot),
+[a-phone-detail-page-has-no-tab-bar](context_decision.md#a-phone-detail-page-has-no-tab-bar),
+[a-phone-detail-pages-sections-are-not-cards](context_decision.md#a-phone-detail-pages-sections-are-not-cards),
+[a-phones-dialog-is-a-drawer](context_decision.md#a-phones-dialog-is-a-drawer).
+
+```mermaid
+flowchart LR
+  P["Produk"] -->|"its foot"| A["the next act, the rest in the ⋯"]
+  N["Catatan"] -->|"its foot"| T["Tambah Catatan"]
+  K["Kiriman, Tag, Riwayat"] --> X["nothing at the foot"]
+```
+
+## the-trail-and-the-notes-are-one-drawing
+
+> Owner, 2026-12-30 — as understood: the history, the notes and the facts of an order look the same on its own page and on
+> its return's.
+
+```
+Riwayat                                        [↓ Terbaru]     Catatan                           [↓ Terbaru]
+● 30 Des 2026 11:11 · Budi Santoso [Gudang]                    ● 30 Des 2026 09:40 · Ani Rahayu
+│ Dikonfirmasi  [Perlu konfirmasi] → [Pengambilan]             │ ┌ Titip bubble wrap tambahan … ┐
+○ Menunggu diambil                              (muted)        │ └ [Penjual] ───────────────────┘
+```
+
+| | |
+| --- | --- |
+| a step | its date and who did it ([a-timeline-step-is-headed-by-its-date-and-person](context_decision.md#a-timeline-step-is-headed-by-its-date-and-person)), then what was done with the move in badges, then why |
+| what is awaited | the last step, muted, while the building has work left on it: the confirm, the pick, the packing, the handover, or a return on its way |
+| a note | the same head, its words in a grey card, the side's badge under them |
+| the order | newest first; a toggle turns each over |
+| who reads what | the order's page, the return's page and Terima Retur take the same components; Terima Retur reads the notes and adds none |
+| built | `features/orders/OrderTrail.tsx`, `OrderNotes.tsx`, `orderFacts.tsx`; `ReturnNotes.tsx` is gone |
+
+**What it replaces.** On the warehouse's pages, the note rows of
+[notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right). The seller's order page keeps its own.
+
+```mermaid
+flowchart LR
+  T["OrderTrail, OrderNotes, orderFacts"] --> O["the order's page"]
+  T --> R["the return's page"]
+  T --> A["Terima Retur"]
+```
+
 # Contradiction
+
+## the-order-page-read-only-and-in-another-order
+
+**The example.** [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page) calls it a page to READ an
+order, and four later sections draw its sections in an order each — Info second, Catatan and Tag beside Barang, Pengiriman
+under it. The rework of 2026-12-30 moves the order from this page and gives it the parcel pages' shape. **One cause, five
+sites**, each with a 🔄 now.
+
+**→ Recommend:** the later word holds — [the-order-page-has-the-parcel-pages-shape](#the-order-page-has-the-parcel-pages-shape)
+is the one drawing to read for the order of the sections, and a section that moves later changes that table alone.
+
+```mermaid
+flowchart LR
+  N["the-order-page-has-the-parcel-pages-shape"] -.->|"🔄"| A["shipping-sits-above-the-timeline"]
+  N -.->|"🔄"| B["info-carries-the-subject-above-tag"]
+  N -.->|"🔄"| C["info-folds-under-created-by"]
+  N -.->|"🔄"| E["notes-sit-above-tags"]
+  M["the-order-pages-acts-are-the-lists"] -.->|"🔄"| F["the-warehouse-order-has-its-own-page"]
+```
 
 ## the-order-page-puts-catatan-before-tag-again
 
