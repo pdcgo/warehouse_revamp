@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { At102, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — Catatan and Timeline: what was written about the order, what has happened to it, who did
-// it, from which side, and why. The page's stories are grouped by the part of the screen they are about
+// THE WAREHOUSE'S ORDER PAGE — Catatan and Riwayat: what was written about the order, what has happened to it, who did it,
+// from which side, and why — the drawing a return's page and Terima Retur share (the-trail-and-the-notes-are-one-drawing). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -16,53 +18,64 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// EVERY STATUS, NEWEST FIRST — what happened, when, from which side and who, on the seller's rail with its row names, so
-// the two ends name an event alike. A note is not a step: it is in Catatan (a-note-is-a-timeline-row).
+/** The steps the rail draws, top to bottom — the parts inside a step are left out. */
+const stepsOf = (rail: HTMLElement) =>
+  [...rail.querySelectorAll<HTMLElement>("[data-testid]")].filter((el) =>
+    /^(order-timeline-(processed|pending)|warehouse-order-timeline-awaiting)$/.test(el.dataset.testid!),
+  );
+
+// EVERY STATUS, NEWEST FIRST — headed by when, who and for which side, then what was done and the move itself; the step the
+// building still waits for leads, muted. A note is not a step: it is in Catatan (a-note-is-a-timeline-row). The toggle turns
+// the order over.
 export const TheTimelineIsNewestFirst: Story = {
-  name: "Timeline newest first",
+  name: "Timeline newest first, and turned over",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const rail = canvas.getByTestId("warehouse-order-timeline");
+    const names = () => stepsOf(rail).map((step) => step.dataset.testid);
 
-    const rows = [...rail.querySelectorAll<HTMLElement>('[data-testid^="order-timeline-"]')];
-    await expect(rows.map((row) => row.dataset.testid)).toEqual(["order-timeline-processed", "order-timeline-pending"]);
-    await expect(rows[0]).toHaveTextContent("Order confirmed");
-    await expect(rows[0]).toHaveTextContent("Warehouse");
-    await waitFor(() => expect(rows[0]).toHaveTextContent("Budi Santoso"));
-    await expect(rows[1]).toHaveTextContent("Order placed");
-    await expect(rows[1]).toHaveTextContent("Seller");
+    await expect(names()).toEqual(["warehouse-order-timeline-awaiting", "order-timeline-processed", "order-timeline-pending"]);
+    const [, confirmed, placed] = stepsOf(rail);
+    await expect(confirmed).toHaveTextContent("Order confirmed");
+    await waitFor(() => expect(within(confirmed!).getByTestId("order-timeline-processed-by")).toHaveTextContent("Budi Santoso"));
+    await expect(within(confirmed!).getByTestId("order-timeline-processed-move")).toHaveTextContent(/To confirm.*Picking/);
+    await expect(placed).toHaveTextContent("Order placed");
     await expect(rail).not.toHaveTextContent("bubble wrap");
-    // Which side, as its badge (owner: *"di timeline gudang dan penjual juga"*).
-    await expect(within(rows[0]!).getByTestId("order-side-warehouse")).toHaveTextContent("Warehouse");
-    await expect(within(rows[1]!).getByTestId("order-side-selling")).toHaveTextContent("Seller");
+    // Which side, as its badge.
+    await expect(within(confirmed!).getByTestId("order-side-warehouse")).toHaveTextContent("Warehouse");
+    await expect(within(placed!).getByTestId("order-side-selling")).toHaveTextContent("Seller");
+
+    await userEvent.click(canvas.getByTestId("warehouse-order-timeline-sort"));
+    await waitFor(() =>
+      expect(names()).toEqual(["order-timeline-pending", "order-timeline-processed", "warehouse-order-timeline-awaiting"]),
+    );
   },
 };
 
-// A NOTE UNDER A LINE OF ITS OWN, ITS SIDE A BADGE, ITS DAY ON THE RIGHT (owner: *"catatan tidak perlu border left, pakai saja
-// border per note, paling atas ada border atas, paling bawah tanpa border bawah"*, *"tanggalnya tidak perlu waktu"*,
-// *"gudang dan penjual badge"*, *"tgl right"*) — a line over every note, the first included, none under the last, none down
-// the left; Gudang / Penjual as badges; the day alone, at the header's right.
-export const ANoteSitsUnderALine: Story = {
-  name: "Note lines, badge, day",
+// A NOTE IS A STEP OF ITS OWN TRAIL — headed by its date and its writer, its words in a grey card with the side's badge under
+// them.
+export const ANoteIsHeadedByItsDateAndWriter: Story = {
+  name: "A note's date, writer, words and side",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const panel = canvas.getByTestId("warehouse-order-notes-panel");
     const notes = within(panel).getAllByTestId("order-note");
 
-    for (const note of notes) {
-      await expect(getComputedStyle(note).borderTopWidth).toBe("1px");
-      await expect(getComputedStyle(note).borderLeftWidth).toBe("0px");
+    for (const [i, side] of [
+      [0, "warehouse"],
+      [1, "selling"],
+    ] as const) {
+      const note = within(notes[i]!);
+      const words = note.getByTestId("order-note-text");
+      await expect(note.getByTestId(/^order-note-\d+-at$/)).toHaveTextContent(/2026/);
+      await waitFor(() => expect(note.getByTestId(/^order-note-\d+-by$/)).toHaveTextContent(/\S/));
+      await expect(note.getByTestId(/^order-note-\d+-head$/).getBoundingClientRect().bottom).toBeLessThan(
+        words.getBoundingClientRect().top,
+      );
+      await expect(note.getByTestId(`order-side-${side}`).getBoundingClientRect().top).toBeGreaterThan(
+        words.getBoundingClientRect().bottom - 1,
+      );
     }
-    await expect(getComputedStyle(notes[notes.length - 1]!).borderBottomWidth).toBe("0px");
-
-    await expect(within(notes[0]!).getByTestId("order-side-warehouse")).toHaveTextContent("Warehouse");
-    await expect(within(notes[1]!).getByTestId("order-side-selling")).toHaveTextContent("Seller");
-
-    const day = within(notes[0]!).getByTestId("order-note-date");
-    await expect(day).toHaveTextContent(/\d{4}/);
-    await expect(day).not.toHaveTextContent(/\d{1,2}[:.]\d{2}/);
-    // On the right of the header.
-    await expect(Math.round(day.getBoundingClientRect().right)).toBe(Math.round(notes[0]!.getBoundingClientRect().right));
   },
 };
 
@@ -74,7 +87,8 @@ export const AHandBackNamesItsReason: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const rail = canvas.getByTestId("warehouse-order-timeline");
-    const latest = rail.querySelectorAll<HTMLElement>('[data-testid^="order-timeline-"]')[0]!;
+    // The latest that happened — under the step still awaited.
+    const latest = stepsOf(rail)[1]!;
 
     await expect(latest).toHaveTextContent("Handed back");
     await expect(latest).toHaveTextContent("Stok Topi Rajut habis di Rak A — menunggu restock.");
@@ -94,9 +108,29 @@ export const TheWarehouseWritesANote: Story = {
       "Titip bubble wrap tambahan, barang pecah belah.",
     ]);
 
-    await userEvent.type(within(panel).getByTestId("notes-input"), "Dikemas dobel kardus", { delay: 10 });
+    await fillIn(within(panel).getByTestId("notes-input"), "Dikemas dobel kardus");
     await userEvent.click(within(panel).getByTestId("notes-add"));
     await waitFor(() => expect(notes()[0]).toBe("Dikemas dobel kardus"));
-    await expect(within(panel).getAllByTestId("order-note-meta")[0]).toHaveTextContent("Warehouse");
+    await expect(within(within(panel).getAllByTestId("order-note")[0]!).getByTestId("order-side-warehouse")).toBeInTheDocument();
+  },
+};
+
+// …ON A PHONE Tambah Catatan is held at the foot of the Notes tab and opens a sheet from the bottom.
+export const AddANoteOnAPhone: Story = {
+  name: "Phone — add a note from the foot",
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("warehouse-order-tab-notes"));
+    await userEvent.click(await canvas.findByTestId("notes-add-open"));
+
+    const sheet = await screen.findByTestId("notes-add-sheet");
+    await layerHears(sheet);
+    await waitFor(() => expect(Math.round(sheet.getBoundingClientRect().bottom)).toBe(window.innerHeight));
+    await expect(within(sheet).getByTestId("notes-add")).toBeDisabled();
+    await fillIn(within(sheet).getByTestId("notes-input"), "Dikemas dobel kardus");
+    await userEvent.click(within(sheet).getByTestId("notes-add"));
+    await waitFor(() => expect(screen.queryByTestId("notes-add-sheet")).toBeNull());
+    await waitFor(() => expect(canvas.getAllByTestId("order-note-text")[0]).toHaveTextContent("Dikemas dobel kardus"));
   },
 };

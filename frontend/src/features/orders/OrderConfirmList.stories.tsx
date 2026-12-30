@@ -8,8 +8,8 @@ import type { ConfirmableOrder } from "./OrderConfirmList";
 // THE ORDERS A CONFIRM IS ABOUT — shared by the print page's Konfirmasi Pesanan and the warehouse list's move confirms
 // (a-move-confirms-first-and-a-bulk-one-lists-its-orders):
 //   | ARowPerOrder        | the AWB and the Order ID copyable, the courier's badge; an order with neither shows #id and — |
-//   | TheColumnsLineUp    | every Order ID starts on one line, whatever its courier's badge (owner: *"tidak lurus order idnya"*) |
-//   | AShortListStaysTall | one order still leaves the list a few rows high (owner: *"sedikit lebih tinggi kalau itemnya dikit"*) |
+//   | TheColumnsLineUp    | every Order ID starts on one line, whatever its courier's badge |
+//   | AShortListStaysTall | one order still leaves the list a few rows high |
 //   | StatusesAreBadges   | `[[from]]` and `[[to]]` in a sentence become the statuses' badges                              |
 const meta = {
   title: "Features/Orders/OrderConfirmList",
@@ -85,7 +85,7 @@ export const StatusesAreBadges: Story = {
   play: async ({ canvasElement }) => {
     const sentence = within(canvasElement).getByTestId("story-sentence");
     await expect(sentence.querySelector('[data-status-badge="from"]')).toHaveTextContent("To confirm");
-    await expect(sentence.querySelector('[data-status-badge="to"]')).toHaveTextContent("Packing");
+    await expect(sentence.querySelector('[data-status-badge="to"]')).toHaveTextContent("Picking");
     await expect(sentence).not.toHaveTextContent("[[");
   },
 };

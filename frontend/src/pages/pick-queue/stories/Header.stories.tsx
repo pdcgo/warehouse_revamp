@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
-import { buttonDialogGivesTheFocusBack, escapeFromItsField, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
+import { buttonDialogGivesTheFocusBack, menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, rowOf } from "./kit";
 import { testsAt } from "../../../../.storybook/testViewport";
@@ -19,9 +19,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * FOUR ACTIONS, SO TWO STAY AND A ⋯ (a-desktop-header-shows-three-actions) — the two scans the crew makes all day,
- * Scan Label and Scan Handover, keep their labelled buttons (the-two-scans-stay-on-the-desktop-header); Export and
- * Find in the Pile are lines of the ⋯, each with its name. Receive a Return is not there — it is Retur's
+ * FIVE ACTIONS, SO TWO STAY AND A ⋯ (a-desktop-header-shows-three-actions) — the two scans the crew makes at the packing
+ * table and at the van, Scan to Pack and Scan to Hand Over, keep their labelled buttons
+ * (the-two-scans-stay-on-the-desktop-header); Scan to Pick, Export and Find in the Pile are lines of the ⋯, each with its
+ * name (picked-stands-between-confirmed-and-packed). Receive a Return is not there — it is Retur's
  * (returns-are-handled-by-retur-not-the-order-list). (A monitor has two — Scan Label and Export — so no ⋯: Access.)
  */
 export const TwoScansStayTheRestFold: Story = {
@@ -31,9 +32,7 @@ export const TwoScansStayTheRestFold: Story = {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     const header = canvas.getByTestId("warehouse-orders-header");
 
-    // A writer's first scan is Pindai untuk Kemas, in Scan Label's place (the-pick-station-design-is-accepted;
-    // both-scans-listen-with-a-pulse-under-the-manual-field named the two).
-    const scan = canvas.getByTestId("warehouse-orders-pick-station");
+    const scan = canvas.getByTestId("warehouse-orders-pack-scan");
     // The runner's canvas decides the shell: a phone draws icons (the Mobile story) — this is the desktop's rule.
     if (scan.hasAttribute("aria-label")) return;
 
@@ -50,6 +49,7 @@ export const TwoScansStayTheRestFold: Story = {
 
     await userEvent.click(menu);
     for (const [id, name] of [
+      ["warehouse-orders-pick-station", "Scan to Pick"],
       ["pick-queue-bulk-export", "Export All"],
       ["warehouse-orders-pile", "Find in the Pile"],
     ] as const) {
@@ -73,27 +73,39 @@ async function header(canvasElement: HTMLElement) {
   return within(canvasElement);
 }
 
+/** Closes an open scan dialog by its × — the only way out beside its own buttons (one may read *Close* too): Esc is not heard. */
+const byItsCross = (dialog: HTMLElement) => userEvent.click(dialog.querySelector<HTMLElement>('[data-part="close-trigger"]')!);
+
 /**
- * SCAN TO HAND OVER GIVES THE FOCUS BACK TO ITS BUTTON — every time (#246): the header's *Scan to Hand Over*, its manual
- * field holding the focus while the dialog is open, then Esc, three times over; the focus is back on the button each time,
- * never on the page. (The field's own `autoFocus` took the focus before the dialog recorded where it was opened from.)
+ * SCAN TO HAND OVER GIVES THE FOCUS BACK TO ITS BUTTON — every time (#246): the header's *Scan to Hand Over*, closed by its
+ * ×, three times over; the focus is back on the button each time, never on the page.
  */
 export const HandoverGivesTheFocusBack: Story = {
   name: "Desktop — Scan to Hand Over gives the focus back to its button",
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
-    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-handover"), { close: escapeFromItsField("handover-scan") });
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-handover"), { close: byItsCross });
   },
 };
 
-/** SCAN TO PACK THE SAME (#246): the pick station's door, its label field focused, Esc — the focus back on the door. */
-export const PickStationGivesTheFocusBack: Story = {
+/** SCAN TO PACK THE SAME (#246): closed by its × — the focus back on its button. */
+export const PackScanGivesTheFocusBack: Story = {
   name: "Desktop — Scan to Pack gives the focus back to its button",
   globals: DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
-    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-pick-station"), { close: escapeFromItsField("pick-station-label") });
+    await buttonDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-pack-scan"), { close: byItsCross });
+  },
+};
+
+/** SCAN TO PICK, FROM THE ⋯ (#246): closed by its × — the focus back on the ⋯. */
+export const PickStationGivesTheFocusBack: Story = {
+  name: "Desktop — Scan to Pick gives the focus back to the ⋯",
+  globals: DESKTOP,
+  play: async ({ canvasElement }) => {
+    const canvas = await header(canvasElement);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-actions"), "warehouse-orders-pick-station", { close: byItsCross });
   },
 };
 
@@ -108,7 +120,10 @@ export const PileSearchGivesTheFocusBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await header(canvasElement);
     await menuDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-actions"), "warehouse-orders-pile", {
-      close: escapeFromItsField("pile-search-text"),
+      close: async (dialog) => {
+        await waitFor(() => expect(within(dialog).getByTestId("pile-search-text")).toHaveFocus(), { timeout: 3000 });
+        await byItsCross(dialog);
+      },
     });
   },
 };

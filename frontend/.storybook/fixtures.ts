@@ -273,7 +273,7 @@ export const products: FixtureProduct[] = [
   // ticks product 74 on the "Other" tab would otherwise have to page to find it.
   ...anggrek,
   // MORE OF TEAM 12'S OWN CATALOGUE — with Beras alone, a restock's picker offered one product and a restock of several
-  // could not be built in a story (owner: *"di halaman ini aku tidak bisa multi produk … maksudku di storynya"*).
+  // could not be built in a story.
   // After Anggrek, so every row above keeps its place.
   //
   // ⚠ THE WHOLE LIST IS 50 NOW, and the discover page's `FiftyPerPageHoldsTheCatalogue` holds it on one page of 50. A
@@ -525,6 +525,7 @@ const CARRIERS = ["JP", "SPX", "AJ"];
 
 export const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 3 * 3600,
+  [OrderStatus.PICKED]: 4 * 3600,
   [OrderStatus.PACKED]: 5 * 3600,
   [OrderStatus.SHIPPING]: 20 * 3600,
   [OrderStatus.SHIPPED]: 26 * 3600,

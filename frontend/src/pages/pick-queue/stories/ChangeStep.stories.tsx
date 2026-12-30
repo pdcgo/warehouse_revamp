@@ -5,8 +5,8 @@ import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, NEW_HERE, openMenuOf, PROCESSED_HERE, pickUntilShown, rowOf, tick } from "./kit";
 import { confirmMove } from "./moveConfirmStory";
 
-// THE WAREHOUSE'S ORDER LIST — the moves a row's menu and the bar's Change Step offer — never picked — and the way
-// back, which asks a reason.
+// THE WAREHOUSE'S ORDER LIST — the moves a row's menu and the bar's Change Status offer — never a plain Packed — and the
+// way back, which asks a reason.
 // The list's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen,
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
@@ -20,10 +20,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * THE MENU NEVER OFFERS DIKEMAS (the-item-scans-live-on-the-page): a Dikonfirmasi order only goes back to the
- * queue from here — it is packed on its pick page, after every line is scanned exact, which the menu's Ambil Pesanan
- * opens (the-pick-page-takes-any-number-of-orders; the row's own click opens the order's page). No skip to the handover
- * either, and no scan of its own on the list any more.
+ * THE MENU NEVER OFFERS SELESAI DIKEMAS AS A PLAIN MOVE to an order whose goods are not taken yet
+ * (the-item-scans-live-on-the-page): a Pengambilan order is packed in its pick, which the menu's Pick List opens, by
+ * Validate, or forced — or goes back to the queue. No skip to the handover either.
  */
 export const TheMenuNeverOffersPacked: Story = {
   play: async ({ canvasElement }) => {
@@ -40,13 +39,13 @@ export const TheMenuNeverOffersPacked: Story = {
     await expect(screen.getByTestId(`pick-queue-open-${id}`)).toBeVisible();
     await expect(screen.queryByTestId(`pick-queue-move-${id}-packed`)).toBeNull();
     await expect(screen.queryByTestId(`pick-queue-move-${id}-handover`)).toBeNull();
-    await expect(screen.queryByTestId(`pick-queue-validate-${id}`)).toBeNull();
+    await expect(screen.getByTestId(`pick-queue-validate-${id}`)).toBeVisible();
   },
 };
 
 /**
- * …and the bulk Change Step offers Dikemas only as PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-
- * scanning): a ticked Dikonfirmasi order goes back, or is forced — never the plain move, which is the scan's.
+ * …and so does the bulk Change Status (a-warehouse-may-force-an-order-to-picked-without-scanning): a ticked Pengambilan
+ * order is picked, forced or goes back — never the plain move, which is the scan's.
  */
 export const ChangeStepOffersPackedOnlyForced: Story = {
   play: async ({ canvasElement }) => {
@@ -93,7 +92,7 @@ export const GoingBackAsksForAReason: Story = {
   },
 };
 
-/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Dikemas. */
+/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Pengambilan. */
 export const AForwardStepRunsForReal: Story = {
   play: async ({ canvasElement }) => {
     const order = NEW_HERE[0]!;
@@ -106,6 +105,6 @@ export const AForwardStepRunsForReal: Story = {
     // Not yet — the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
     await confirmMove();
 
-    await toastSays(/Moved to Packing/);
+    await toastSays(/Moved to Picking/);
   },
 };

@@ -30,7 +30,7 @@ import type { OrderPick as OrderPickRow, OrderStatus } from "../../gen/warehouse
 /** One ticked order, as the page holds it after its reads. */
 export interface BulkPickOrder {
   id: bigint;
-  /** Where it is — only a Dikonfirmasi (processed) order is picked; any other is listed and left out of the walk. */
+  /** Where it is — an order past Pengemasan, or cancelled, is not picked (isPickable): listed, and left out of the walk. */
   status: OrderStatus;
   /** The take's inventory transaction — what the racks are read by (the-placement-page-reads-racks-by-transaction-id). */
   transactionId: bigint;
@@ -150,8 +150,10 @@ export interface OrderPick {
  */
 export interface PickSource {
   id: bigint;
-  /** Picked here — a Dikonfirmasi order, a transfer not processed yet. Any other is listed and left out of the walk. */
+  /** Picked here — an order still to pick (isPickable), a transfer not processed yet. Any other is listed and left out of the walk. */
   pickable: boolean;
+  /** Marked from this very pick — out of the walk as one not picked here, without its *left out* line. */
+  marked?: boolean;
   lines: OrderPickLine[];
   units: number;
 }

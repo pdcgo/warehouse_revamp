@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
 import { userEvent } from "../../../lib/userEventStory";
+import { withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { AtElsewhere, AtNone, AtPendingOnly, AtWithPending, PICK_META, loaded, scan } from "./kit";
 
 // THE PICK PAGE — the summary, the details beside it, and the pages with nothing to pick. The page's stories are grouped
@@ -15,8 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// TOTAL, PICKED, REMAINING, UNPLACED — and nothing else (owner: *"summary isinya cuma total, picked hijau, remaining,
-// unplaced warna merah atau kuning atau orange"*). Picked is green and follows the count; Unplaced — items with no rack to
+// TOTAL, PICKED, REMAINING, UNPLACED — and nothing else. Picked is green and follows the count; Unplaced — items with no rack to
 // walk to, the unplaced pile and those no take recorded a rack for — is in the warning tone.
 export const TheFourFigures: Story = {
   name: "Total, picked, remaining, unplaced",
@@ -47,9 +48,7 @@ export const TheFourFigures: Story = {
   },
 };
 
-// THE DETAILS, SMALL, BESIDE (owner: *"di kanan ada card kecil untuk detail lain, misal jumlah order, jumlah produk dan
-// jumlah rak"*) — over the orders on the pick; the orders under it. Under a title of its own (owner: *"untuk count pesanan,
-// produk, rak kasih judul"*).
+// THE DETAILS, SMALL, BESIDE — over the orders on the pick; the orders under it. Under a title of its own.
 export const TheDetailsBeside: Story = {
   name: "Details beside",
   globals: { viewport: { value: "desktop1600" } },
@@ -68,10 +67,25 @@ export const TheDetailsBeside: Story = {
   },
 };
 
-// AN ORDER NOT DIKONFIRMASI IS LISTED, AND LEFT OUT — 102 still waits on the warehouse: it is under the orders, saying so,
-// with no box, and counts in no figure; 103 alone is picked.
-export const AnOrderNotConfirmedIsLeftOut: Story = {
-  name: "Not confirmed: left out",
+// AN ORDER NOT CONFIRMED YET IS PICKED TOO — 102 still waits on the warehouse: its goods are on the walk and it has a box;
+// marked, the server confirms it on the way (picked-stands-between-confirmed-and-packed).
+export const AnOrderNotConfirmedIsPickedToo: Story = {
+  name: "Not confirmed yet: picked too",
+  render: () => <AtWithPending />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("pick-details-orders")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("pick-order-check-102")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("pick-order-left-out-102")).toBeNull();
+  },
+};
+
+// AN ORDER PAST THE PICK IS LISTED, AND LEFT OUT — 102, read Selesai dikemas: it is under the orders, saying so, with no
+// box, and counts in no figure; 103 alone is picked.
+export const AnOrderPackedAlreadyIsLeftOut: Story = {
+  name: "Packed already: left out",
+  beforeEach: withOrderStatus(102n, OrderStatus.PACKED),
   render: () => <AtWithPending />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -84,9 +98,10 @@ export const AnOrderNotConfirmedIsLeftOut: Story = {
   },
 };
 
-// NOTHING DIKONFIRMASI — the orders are listed; the walk says there is nothing to pick, and there is no progress.
+// NONE OF THEM STILL TO PICK — the orders are listed; the walk says there is nothing to pick, and there is no progress.
 export const NothingToPick: Story = {
   name: "Nothing to pick",
+  beforeEach: withOrderStatus(102n, OrderStatus.PACKED),
   render: () => <AtPendingOnly />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

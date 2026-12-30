@@ -9,14 +9,13 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 
 export type { ConfirmableOrder };
 
-// Konfirmasi Pesanan changes To confirm into Dikemas — the two statuses its sentence names.
+// Konfirmasi Pesanan changes To confirm into Pengambilan — the two statuses its sentence names.
 const STATUSES = { from: OrderStatus.PENDING, to: OrderStatus.PROCESSED };
 
-// KONFIRMASI PESANAN — ASKED BEFORE ANYTHING PRINTS (the-confirm-is-asked-before-printing; owner: *"Pindahkan ke
-// Dikonfirmasi muncul sebelum melakukan print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*):
+// KONFIRMASI PESANAN — ASKED BEFORE ANYTHING PRINTS (the-confirm-is-asked-before-printing):
 //
 //   Konfirmasi Pesanan
-//   2 order yang statusnya [Perlu konfirmasi] akan sekaligus diubah menjadi [Dikonfirmasi] bersama dengan proses print.
+//   2 order yang statusnya [Perlu konfirmasi] akan sekaligus diubah menjadi [Pengambilan] bersama dengan proses print.
 //   ┌ AWB            Order ID        Kurir ┐                          ← a list, not #ids: the resi and the Order ID
 //   │ AJ0954283990 ⧉ SP-2410-1002 ⧉  [J&T] │                            copyable, the courier — at least a few rows
 //   └──────────────────────────────────────┘                            high, so a short list keeps the dialog tall
@@ -24,8 +23,7 @@ const STATUSES = { from: OrderStatus.PENDING, to: OrderStatus.PROCESSED };
 //                                                      [Batal] [Hanya Cetak] [Ubah Status]
 //
 // Batal prints nothing; Hanya Cetak prints and moves nothing; Ubah Status prints and moves them. A status the sentence
-// names is its BADGE (owner: *"status <> di text atas pakai badge"*); the orders a LIST (*"buat pill awbnya jadi list saja,
-// ada awb dan order id bisa copyable, dan kurir"*), never short (*"sedikit lebih tinggi kalau itemnya dikit"*).
+// names is its BADGE; the orders a LIST, never short.
 export function ConfirmOrdersDialog({
   orders,
   onCancel,
@@ -59,7 +57,7 @@ export function ConfirmOrdersDialog({
         <Text lineHeight="tall" data-testid="print-receipts-confirm-message">
           {withStatusBadges(t("printReceipts.move.message", { count: shown.length }), STATUSES)}
         </Text>
-        {/* THE ORDERS, A LIST — room above and below it (owner: *"kasih gap atas bawah"*); the shared list
+        {/* THE ORDERS, A LIST — room above and below it; the shared list
             (features/orders/OrderConfirmList), its test ids `print-receipts-confirm-…` as before. */}
         <OrderConfirmList orders={shown} testId="print-receipts-confirm" />
         <Text fontSize="xs" color="fg.muted" lineHeight="tall" data-testid="print-receipts-confirm-only">

@@ -11,8 +11,8 @@ import { useItemScan } from "./useItemScan";
 // its quantity, and Set Picked once every line is exact. The count is `useItemScan`'s — the rules every pick page scans
 // by:
 //
-//   a scan     counts its line up to the ordered quantity — an item not on the order, or one too many, is refused
-//              with the wrong sound
+//   a scan     counts its line up to the ordered quantity — an item not on the order is refused with the wrong
+//              sound, one too many with the fulfilled one
 //   saved      nothing, per scan: the count is this page's, and a reload starts it again (the goods are in the basket)
 //   the button on only once every line is exact — ONE write: an order processed → packed (*Mark Packed*), a custom
 //              shipment requested → its own picked (*Set Picked*) — `step` says which (the-picked-status-is-renamed-
@@ -41,7 +41,7 @@ export function ItemScan({
   setting: boolean;
   /**
    * What the one write moves the thing INTO, which names the button: an ORDER's pick page (and the pick station) moves
-   * the order to `packed` — *Tandai Dikemas* / *Mark Packed*, `pick-order-set-packed`; the custom shipment's page keeps
+   * the order to `packed` — *Selesai Dikemas* / *Packed*, `pick-order-set-packed`; the custom shipment's page keeps
    * its own `picked` — *Tandai Sudah Diambil* / *Set Picked*, `pick-order-set-picked` (the default, as it was).
    */
   step?: "picked" | "packed";

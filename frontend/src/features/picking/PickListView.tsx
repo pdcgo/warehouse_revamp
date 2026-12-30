@@ -8,18 +8,16 @@ import {
   Grid,
   Heading,
   Icon,
-  Progress,
   SimpleGrid,
   Span,
   Stack,
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, ClipboardList } from "lucide-react";
+import { ArrowLeft, Boxes, CircleCheck, ClipboardList, Hourglass, MapPinOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { EmptyHint } from "../../components/feedback/EmptyHint";
-import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import type { Product } from "../../gen/warehouse/product/v1/product_pb";
 import { useIsMobile } from "../../layouts/shell";
@@ -32,17 +30,26 @@ import { ProductStickyStrip } from "../products/ProductTitleRow";
 import { useRacks } from "../racks/queries";
 import { PickDetails } from "./PickDetails";
 import { type GroupHead, PickGroupCard } from "./PickGroupCard";
-import { PickProductCard } from "./PickProductCard";
-import { PickSourceList, type PickSourceEntry, type PickSourceWords } from "./PickSourceList";
+import { PickProductCard, pickCardTestIds } from "./PickProductCard";
+import { PickProgress } from "./PickProgress";
+import { type PickFinish, PickSourceList, type PickSourceEntry, type PickSourceWords } from "./PickSourceList";
 import { type PickView, PickViewSwitch } from "./PickViewSwitch";
 import { ScanHint } from "./ScanHint";
 import { type PickSource, productsOf } from "./bulkPick";
-import { PickStateBadge, pickStateOf } from "./pickParts";
 import type { ScanCodes } from "./scanCodes";
+import { usePickCovers } from "./usePickCovers";
 import { type PickPair, usePickCounts } from "./usePickCounts";
 import { useScannerEvents } from "./useScannerEvents";
 
 const VIEW_CODEC = oneOfCodec<PickView>(["product", "awb"]);
+
+/** A way to mark the ticked ones, for a pick with more than one (PickSourceList draws each as a button). */
+export interface PickEnd extends Pick<PickFinish, "label" | "icon" | "testId" | "loading"> {
+  /** Marks these. Resolves to whether the ticks are let go — false when the whole call failed. */
+  onSet: (ids: bigint[]) => Promise<boolean>;
+  /** Which of the ticked ones it takes — every one when left out. */
+  takes?: (id: bigint) => boolean;
+}
 
 /** What the page says, in the words of what is picked — orders, or transfers. */
 export interface PickWords {
@@ -69,10 +76,10 @@ export interface PickWords {
 //
 //   ←  Daftar Ambil
 //   Proses ambil                       2 / 6 item [Sebagian]        ┌ ⓘ Detail Sesi                       ┐
-//   (▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░)                                 │ Pesanan 3 · Produk 3 · Rak 3         │
+//   (▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░)                                │ Pesanan 3 · Produk 3 · Rak 3         │
 //   [Total 6] [Sudah diambil 2] [Sisa 4] [Tanpa rak 2]               ┌ Pesanan                              ┐
-//   Produk                               (Produk | Per AWB)         │ ☑ #101  AWB …           4 / 4 Diambil │
-//   Daftar produk yang harus diambil pada sesi kali ini              │ [ Tandai 1 Pesanan Sudah Diambil ]   │
+//   Produk                      (Per Produk | Per Resi & ID)        │ ☑ SP-2409-8841  Resi …       Diambil │
+//   Daftar produk yang harus diambil pada sesi kali ini             │ [ Sudah Diambil ① ]                  │
 //   ┌ ((▣)) Scan QR code pada produk untuk mengisi otomatis, … ┐     the scan's hint, its icon pulsing
 //   ┌ [img] Kaos Polos Hitam — M              1 / 4 [Sebagian] ┐
 //   │ (▦ A-01-1 ①) (▦ A-01-2 ①) (▦ B-02-1 ②)     [−][+][Penuhi] │
@@ -95,8 +102,10 @@ export function PickListView({
   headOf,
   rowOf,
   marks,
+  modal = false,
   setting,
   onSet,
+  ends,
   onOpen,
   onBack,
 }: {
@@ -120,16 +129,23 @@ export function PickListView({
   rowOf: (id: bigint) => Pick<PickSourceEntry, "title" | "sub" | "status">;
   /** The page's unfinished parts, under the title (features/pending). */
   marks?: ReactNode;
+  /** Inside a dialog: the dialog names it and closes it, so no title row and no bar that sticks; the view is the dialog's own, never the address's. */
+  modal?: boolean;
   setting: boolean;
   /** Marks these. Resolves to whether the ticks are let go — false when the whole call failed. */
   onSet: (ids: bigint[]) => Promise<boolean>;
+  /** The ways to mark them when there is more than `onSet`'s one, the first the one the pick was opened for. */
+  ends?: PickEnd[];
   onOpen: (id: bigint) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const [view, setView] = useUrlState<PickView>("view", "product", VIEW_CODEC);
-  const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const [urlView, setUrlView] = useUrlState<PickView>("view", "product", VIEW_CODEC);
+  const [ownView, setOwnView] = useState<PickView>("product");
+  const view = modal ? ownView : urlView;
+  const setView = modal ? setOwnView : setUrlView;
+  const { coverOf, preview } = usePickCovers(covers);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   // The racks' NAMES beside their codes — the warehouse's RackList, one cache entry every screen naming a rack shares.
   const racks = useRacks({ warehouseId });
@@ -162,14 +178,15 @@ export function PickListView({
 
   // The page's shape while they load (motion-is-small-quick-and-shared).
   if (loading && asked) {
-    return <ListSkeleton heading rows={3} testId="pick-order-loading" />;
+    return <ListSkeleton heading={!modal} rows={3} testId="pick-order-loading" />;
   }
 
   const progressLine = t("warehousePick.progress.value", { done: counts.picked, total: counts.total });
 
   // THE TITLE ROW — back and the page's name, nothing else. The bar that sticks
   // carries the progress under the name.
-  const titleRow = (stuck: boolean) => (
+  const titleRow = (stuck: boolean) =>
+    modal ? null : (
     <OrderTitleRow
       prefix="pick-order"
       stuck={stuck}
@@ -224,30 +241,13 @@ export function PickListView({
     0,
   );
   const remaining = counts.total - counts.picked;
-  const pct = counts.total > 0 ? Math.round((counts.picked / counts.total) * 100) : 0;
-
-  const coverOf = (productId: bigint, name: string, productCode: string) => {
-    const product = covers?.get(productId.toString());
-    const src = product?.defaultImageUrl || product?.defaultImageThumbnailUrl || "";
-
-    return {
-      product: {
-        id: productId,
-        name,
-        productCode,
-        defaultImageUrl: product?.defaultImageUrl,
-        defaultImageThumbnailUrl: product?.defaultImageThumbnailUrl,
-      },
-      // The picture opens big — only when there is one (a-small-picture-opens-its-preview).
-      onImageClick: src ? () => setPreview({ src, title: name, caption: productCode }) : undefined,
-    };
-  };
 
   // ── THE LIST — fulfilled per transaction; the box is tickable once it is, the button marks the ticked ones. ──
   const entries: PickSourceEntry[] = picks.map((pick) => ({
     ...rowOf(pick.id),
     id: pick.id,
     pickable: pick.pickable,
+    marked: pick.marked,
     have: counts.orderHave(pick.id),
     need: pick.units,
     done: pick.pickable && counts.orderDone(pick.id),
@@ -268,74 +268,54 @@ export function PickListView({
     setChecked((prev) => (ready.every((id) => prev.has(id)) ? new Set() : new Set(ready)));
   };
 
-  async function setPicked() {
-    if (ticked.length === 0) return;
-    if (await onSet(ticked.map((entry) => entry.id))) setChecked(new Set());
+  // The ticked ones an end takes — marked, and let go of; the rest keep their tick.
+  const takenBy = (takes: PickEnd["takes"]) => ticked.map((entry) => entry.id).filter((id) => takes?.(id) ?? true);
+
+  async function setPicked(mark = onSet, takes?: PickEnd["takes"]) {
+    const ids = takenBy(takes);
+    if (ids.length === 0 || !(await mark(ids))) return;
+
+    setChecked((prev) => new Set([...prev].filter((key) => !ids.some((id) => id.toString() === key))));
   }
 
-  // ── PROGRESS — above the summary, no card and no action: the work's name on the left, n / total on the right with its
-  // state beside it — the same three a card says, and no sentence when it is all taken. ──
+  // ── PROGRESS — above the summary (PickProgress). ──
   const progress = (
-    <Stack gap="2" data-testid="pick-progress" data-done={counts.picked} data-total={counts.total}>
-      <Flex align="center" justify="space-between" gap="3">
-        <Text fontWeight="bold">{t("warehousePick.progress.label")}</Text>
-        <Flex align="center" gap="2">
-          <Text fontWeight="bold" data-testid="pick-progress-value">
-            {progressLine}
-          </Text>
-          {/* All of it taken keeps the id the line it replaced had (`pick-scan-complete`) — the tester's specs read it. */}
-          <Span display="inline-flex" data-testid={counts.complete ? "pick-scan-complete" : undefined}>
-            <PickStateBadge state={pickStateOf(counts.picked, counts.total)} testId="pick-progress-state" />
-          </Span>
-        </Flex>
-      </Flex>
-      <Progress.Root value={pct} size="sm" shape="full" colorPalette={counts.complete ? "success" : "brand"}>
-        <Progress.Track>
-          <Progress.Range />
-        </Progress.Track>
-      </Progress.Root>
-      {counts.problem && (
-        <Text color="error.fg" fontSize="sm" fontWeight="bold" data-testid="pick-scan-problem">
-          {counts.problem}
-        </Text>
-      )}
-    </Stack>
+    <PickProgress label={t("warehousePick.progress.label")} done={counts.picked} total={counts.total} problem={counts.problem} />
   );
 
-  // ── SUMMARY — total, picked in green, remaining, and the units with no rack in the warning tone. ──
+  // ── SUMMARY — total, picked, remaining, and the units with no rack: each its colour and icon, one size of figure. ──
   const summary = (
     <SummaryStrip testId="pick-summary">
       <SummaryCard
         emphasis
+        large
+        icon={Boxes}
         label={t("warehousePick.summary.total")}
         value={<Span data-testid="pick-summary-total">{counts.total}</Span>}
-        note={t("warehousePick.summary.totalNote")}
         testId="pick-summary-total-card"
       />
       <SummaryCard
+        tone="success"
+        large
+        icon={CircleCheck}
         label={t("warehousePick.summary.picked")}
-        value={
-          <Span color="success.fg" data-testid="pick-summary-picked">
-            {counts.picked}
-          </Span>
-        }
-        note={t("warehousePick.summary.pickedNote")}
+        value={<Span data-testid="pick-summary-picked">{counts.picked}</Span>}
         testId="pick-summary-picked-card"
       />
       <SummaryCard
+        tone="warning"
+        large
+        icon={Hourglass}
         label={t("warehousePick.summary.remaining")}
         value={<Span data-testid="pick-summary-remaining">{remaining}</Span>}
-        note={t("warehousePick.summary.remainingNote")}
         testId="pick-summary-remaining-card"
       />
       <SummaryCard
+        tone="error"
+        large
+        icon={MapPinOff}
         label={t("warehousePick.summary.unplaced")}
-        value={
-          <Span color={unplaced > 0 ? "warning.fg" : undefined} data-testid="pick-summary-unplaced">
-            {unplaced}
-          </Span>
-        }
-        note={t("warehousePick.summary.unplacedNote")}
+        value={<Span data-testid="pick-summary-unplaced">{unplaced}</Span>}
         testId="pick-summary-unplaced-card"
       />
     </SummaryStrip>
@@ -365,16 +345,7 @@ export function PickListView({
               writer={scanning}
               onStep={(delta) => counts.step(pid, delta)}
               onFill={() => counts.fill(pid)}
-              testIds={{
-                card: `pick-line-${pid}`,
-                count: `pick-scan-line-${pid}`,
-                state: `pick-line-state-${pid}`,
-                inc: `pick-line-inc-${pid}`,
-                dec: `pick-line-dec-${pid}`,
-                fill: `pick-line-fill-${pid}`,
-                rack: (rackId) => `pick-shelf-${pid}-${rackId}`,
-                noRack: `pick-line-noshelf-${pid}`,
-              }}
+              testIds={pickCardTestIds(pid)}
             />
           );
         })}
@@ -440,6 +411,7 @@ export function PickListView({
       onToggle={toggle}
       onToggleAll={toggleAll}
       onSetPicked={() => void setPicked()}
+      finishes={ends?.map(({ onSet: mark, takes, ...end }) => ({ ...end, count: takenBy(takes).length, onSet: () => void setPicked(mark, takes) }))}
       onOpen={onOpen}
     />
   );
@@ -451,16 +423,18 @@ export function PickListView({
     </Box>
   );
 
-  const heading = <Box ref={stick.title}>{titleRow(false)}</Box>;
+  const heading = modal ? null : <Box ref={stick.title}>{titleRow(false)}</Box>;
 
   return (
     <Box data-testid="pick-order-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>
-      <ProductStickyStrip prefix="pick-order" stripRef={stick.strip} barRef={stick.bar} shown={stick.past} isMobile={isMobile}>
-        {titleRow(true)}
-      </ProductStickyStrip>
+      {!modal && (
+        <ProductStickyStrip prefix="pick-order" stripRef={stick.strip} barRef={stick.bar} shown={stick.past} isMobile={isMobile}>
+          {titleRow(true)}
+        </ProductStickyStrip>
+      )}
 
       <Stack gap="section" minW="0">
-        {arrives(0, heading, "pick-order-enter-heading")}
+        {heading && arrives(0, heading, "pick-order-enter-heading")}
         {marks}
 
         {/* THE WORK ON THE LEFT, WHAT IT IS FOR ON THE RIGHT where there is room — the details and the list stick beside
@@ -490,7 +464,7 @@ export function PickListView({
         )}
       </Stack>
 
-      <ImagePreview target={preview} onClose={() => setPreview(null)} />
+      {preview}
     </Box>
   );
 }

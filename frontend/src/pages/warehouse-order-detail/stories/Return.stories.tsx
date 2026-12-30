@@ -26,7 +26,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A WAITING RETURN — Retur under Barang, in the nav too; the five cards with Produk and the pieces ordered, the rest "—"
+ * A WAITING RETURN — Retur under Produk, in the nav too; the five cards with Produk and the pieces ordered, the rest "—"
  * until Terima Retur counts them; since when it has waited. No button in the section: Terima Retur is the header's.
  */
 export const AWaitingReturn: Story = {
@@ -44,10 +44,10 @@ export const AWaitingReturn: Story = {
     await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
       "items",
       "return",
+      "shipping",
       "info",
       "notes",
       "tags",
-      "shipping",
       "timeline",
     ]);
 

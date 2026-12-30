@@ -2,7 +2,7 @@ import { screen, waitFor, within, expect } from "storybook/test";
 
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
-import { keepStatusMoves } from "../../../../.storybook/sessionScenario";
+import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../../features/orders/deadline";
 import { userEvent } from "../../../lib/userEventStory";
@@ -11,7 +11,8 @@ import { PrintReceiptsPage } from "../../print-receipts/index";
 import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
-import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
+import { layerHears } from "../../../components/chrome/layerStory";
+import { openRowMenu } from "../../../components/chrome/rowMenuStory";
 
 // WHAT EVERY STORY FILE OF THE WAREHOUSE'S ORDER LIST SHARES — the list's stories are split by the part of the screen
 // they are about (stories-are-grouped-by-the-part-of-the-screen): `../index.stories.tsx` is what the list leads with,
@@ -39,8 +40,8 @@ const Routed = routedPage(
     // Cetak Resi and a row's Print Label open the print page (Pages/Warehouse Order/Print Labels) — mounted for real,
     // so a story shows the way in lands.
     { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
-    // A row opens the order's page; the bar's Ambil Pesanan and a row's the one pick page; Scan Label the pick of
-    // the order it found, at its own address (the-pick-page-takes-any-number-of-orders).
+    // A row's #id and its ⋯ open the order's page. The pick opens as a dialog over the list — its page's markers show that
+    // nothing lands there (the-pick-page-takes-any-number-of-orders).
     marker("/warehouse-orders/:orderId/detail", "at-order-page"),
     markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
     marker("/warehouse-orders/:orderId", "at-pick-order"),
@@ -70,7 +71,11 @@ const LiveRouted = routedPage(
 
 /** A live story's own part — spread on the story, over LIST_META (the-list-story-is-live). */
 export const LIVE = {
-  beforeEach: keepStatusMoves,
+  // 105 is read Pengemasan, so every step of the list has an order in it.
+  beforeEach: () => {
+    keepStatusMoves();
+    withOrderStatus(105n, OrderStatus.PICKED)();
+  },
   render: () => <LiveRouted />,
 };
 
@@ -115,16 +120,11 @@ export async function noRowOf(canvasElement: HTMLElement, id: bigint) {
 }
 
 /**
- * A ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) — the ⋯ at the desktop row's end (a
- * right-click opens nothing of ours), or a phone block's ⋯ (the same items as a bottom sheet). Returns the open menu.
+ * A ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) — the ⋯ at the desktop row's end; a
+ * right-click opens nothing of ours, and a phone's card has no menu. Returns the open menu.
  */
 export async function openMenuOf(canvasElement: HTMLElement, id: bigint): Promise<HTMLElement> {
-  const row = await rowOf(canvasElement, id);
-  if (row.dataset.testid === `pick-queue-block-${id}`) {
-    return openRowSheet(within(row).getByTestId(`pick-queue-actions-${id}`), `pick-queue-row-menu-${id}`);
-  }
-
-  return (await openRowMenu(row, `pick-queue-row-menu-${id}`)).menu;
+  return (await openRowMenu(await rowOf(canvasElement, id), `pick-queue-row-menu-${id}`)).menu;
 }
 
 /**
@@ -144,9 +144,8 @@ export async function pickUntilShown(
 ): Promise<HTMLElement> {
   const menuTestId = `pick-queue-row-menu-${id}`;
   const shown = () => screen.queryByTestId(shownTestId);
-  // A dialog the pick did not open. A phone's menu is a bottom sheet — a dialog itself — so it is never one of them.
-  const otherDialog = () =>
-    [...screen.queryAllByRole("alertdialog"), ...screen.queryAllByRole("dialog")].some((d) => d.dataset.testid !== menuTestId);
+  // A dialog the pick did not open.
+  const otherDialog = () => [...screen.queryAllByRole("alertdialog"), ...screen.queryAllByRole("dialog")].length > 0;
   const showsWithin = (timeout: number) => waitFor(() => expect(shown()).not.toBeNull(), { timeout }).catch(() => undefined);
   const until = Date.now() + 9000;
 
@@ -189,6 +188,25 @@ export async function headerAction(canvasElement: HTMLElement, testId: string) {
   const item = await screen.findByTestId(testId);
   await waitFor(() => expect(item).toBeVisible());
   await userEvent.click(item);
+}
+
+/** Opens Pindai untuk Diserahkan from the header; what is in it, once it hears the scanner. */
+export async function openHandover(canvasElement: HTMLElement, drawn: bigint = NEW_HERE[0]!.id) {
+  await rowOf(canvasElement, drawn);
+  await headerAction(canvasElement, "warehouse-orders-handover");
+  const dialog = await screen.findByTestId("handover-dialog");
+  await layerHears(dialog);
+
+  return within(dialog);
+}
+
+/** Opens Pindai untuk Kemas from the header; what is in it, once it hears the scanner. */
+export async function openPackScan(canvasElement: HTMLElement) {
+  await headerAction(canvasElement, "warehouse-orders-pack-scan");
+  const dialog = await screen.findByTestId("pack-scan-dialog");
+  await layerHears(dialog);
+
+  return within(dialog);
 }
 
 export async function tick(canvasElement: HTMLElement, id: bigint) {

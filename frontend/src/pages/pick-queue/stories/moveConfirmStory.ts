@@ -29,6 +29,25 @@ export async function moveConfirmDialog(): Promise<HTMLElement> {
   return dialog;
 }
 
+/**
+ * THE ORDERS A BULK DIALOG LISTS (MoveTable), by the prefix of its test ids — `pick-queue-move-confirm`, `pick-queue-force`,
+ * `step-back`.
+ */
+export function moveTableIn(dialog: HTMLElement, testId: string) {
+  const at = (part: string) => within(dialog).getByTestId(`${testId}-${part}`);
+  const boxOf = (part: string) => within(at(part)).getByRole("checkbox", { hidden: true });
+
+  return {
+    at,
+    boxOf,
+    /** The orders, top to bottom. */
+    orders: () => within(at("orders")).getAllByTestId(new RegExp(`^${testId}-order-`)).map((row) => BigInt(row.dataset.testid!.replace(`${testId}-order-`, ""))),
+    /** *n selected of m orders*. */
+    says: (taken: number, all: number) =>
+      waitFor(() => expect(at("count")).toHaveTextContent(new RegExp(`^${taken} selected\\s*of ${all} orders$`))),
+  };
+}
+
 /** Says yes to the move's confirm, and returns the dialog it was. */
 export async function confirmMove(): Promise<HTMLElement> {
   const dialog = await moveConfirmDialog();

@@ -18,7 +18,7 @@ import { FOUR, PRINT_META, drawn, groupOf, listed, page } from "./stories/kit";
 //   States        back; nothing chosen; a selling team
 //   ReprintLabel  Cetak ulang label marked, and cleared by a print
 //
-// The orders, Gudang Pusat (11)'s: 110 (J&T, To confirm), 103 (Packing — a reprint), 102 (To confirm, NO label),
+// The orders, Gudang Pusat (11)'s: 110 (J&T, To confirm), 103 (Picking — a reprint), 102 (To confirm, NO label),
 // 101 (To confirm). Their labels are synthetic files (.storybook/labelFiles), drawn by the page as the real ones are.
 
 const meta = {
@@ -40,10 +40,10 @@ export const Default: Story = {
     const canvas = await page(canvasElement);
     await drawn(canvasElement);
 
-    // The title alone — the summary counts the orders (owner: *"jangan lupa hilangkan n order di header"*).
+    // The title alone — the summary counts the orders.
     await expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent(/^Print Labels$/);
     await expect(listed(canvasElement)).toEqual(FOUR.map(String));
-    // No count line over the preview — the summary and the AWB list count (owner: *"4 order 2 dll, itu tidak perlu"*).
+    // No count line over the preview — the summary and the AWB list count.
     await expect(canvas.queryByTestId("print-receipts-list-line")).toBeNull();
 
     // The summary across the top, over the three columns.
@@ -55,7 +55,7 @@ export const Default: Story = {
     await expect(summary.bottom).toBeLessThanOrEqual(nav.top);
     await expect(nav.right).toBeLessThanOrEqual(preview.left);
     await expect(settings.left).toBeGreaterThanOrEqual(preview.right);
-    // Total, the AWB list's three groups and Cetak ulang — no *Akan dicetak* (owner: *"akan dicetak di atas tidak perlu"*).
+    // Total, the AWB list's three groups and Cetak ulang — no *Akan dicetak*.
     await expect(canvas.queryByTestId("print-receipts-summary-to-print")).toBeNull();
     for (const [id, n] of [["total", "4"], ["not-printed", "3"], ["printed", "0"], ["reprint", "0"], ["invalid", "1"]] as const) {
       await expect(canvas.getByTestId(`print-receipts-summary-${id}`)).toHaveTextContent(n);
@@ -66,14 +66,14 @@ export const Default: Story = {
     await expect(canvas.getByTestId("print-receipts-settings")).toContainElement(print);
     await expect(print).toHaveTextContent("Print 3 Labels");
     await expect(canvas.getByTestId("print-receipts-header")).not.toContainElement(print);
-    // The move's line flush with the switch, not set in (owner: *"yang perubahan status di gambar tidak perlu gap atau tab"*).
+    // The move's line flush with the switch, not set in.
     await expect(
       Math.abs(
         canvas.getByTestId("print-receipts-the-one-move").getBoundingClientRect().left -
           canvas.getByTestId("print-receipts-status-change").getBoundingClientRect().left,
       ),
     ).toBeLessThan(1);
-    // A line over it (owner: *"tombol cetak ada line di atasnya"*).
+    // A line over it.
     await expect(canvas.getByTestId("print-receipts-print-rule").getBoundingClientRect().bottom).toBeLessThanOrEqual(
       print.getBoundingClientRect().top,
     );
@@ -89,11 +89,11 @@ export const Default: Story = {
     await expect(corner.left - card.left).toBeLessThan(24);
     await expect(corner.top - card.top).toBeLessThan(24);
     await expect(canvas.getByTestId("print-receipts-awb-110")).toHaveTextContent("AJ0954283990");
-    // The resi a pill over its label (owner: *"awb di previewnya buat lebih kelihatan, jadikan pill mungkin?"*).
+    // The resi a pill over its label.
     const pill = canvas.getByTestId("print-receipts-awb-pill-110");
     await expect(pill).toHaveTextContent("AJ0954283990");
     await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
-    // The status, not the order's id (owner: *"id ganti jadi status, di preview ada status"*).
+    // The status, not the order's id.
     await expect(canvas.getByTestId("print-receipts-paper-step-110")).toHaveTextContent("To confirm");
     await expect(canvas.getByTestId("print-receipts-awb-110")).not.toHaveTextContent("#110");
 
@@ -113,8 +113,7 @@ export const Default: Story = {
     for (const [n, id] of FOUR.entries()) {
       await expect(canvas.getByTestId(`print-receipts-nav-number-${id}`)).toHaveTextContent(`${n + 1}.`);
     }
-    // The number before the resi, muted, a dot and no ground (owner: *"angkanya taruh sebelum resi awb, warnanya muted
-    // cuma angka saja pakai dot tanpa bg"*).
+    // The number before the resi, muted, a dot and no ground.
     const number = canvas.getByTestId("print-receipts-nav-number-110");
     const resi = canvas.getByTestId("print-receipts-nav-jump-110").getBoundingClientRect();
     await expect(number.getBoundingClientRect().left).toBeGreaterThanOrEqual(resi.left);
@@ -132,7 +131,7 @@ export const Default: Story = {
     await expect(canvas.getByTestId("print-receipts-label-102")).toHaveAttribute("data-label", "noLabel");
     await expect(canvas.getByTestId("print-receipts-paper-label-102")).toHaveTextContent("No label");
     await expect(tick("print-receipts-check-102")).not.toBeChecked();
-    // What Print sends, as a badge (owner: *"n dari n dicentang ganti jadi badge n akan dicetak"*).
+    // What Print sends, as a badge.
     await expect(canvas.getByTestId("print-receipts-nav-count")).toHaveTextContent("3 to print");
 
     // Nothing is printed, recorded or moved by opening the page; each label was read as the viewer reads it, alone.

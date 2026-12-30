@@ -1,10 +1,10 @@
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useRef, useState } from "react";
 import type { ElementType, MouseEvent, ReactElement, ReactNode, Ref, RefObject } from "react";
 import { Button, CloseButton, Drawer, Icon, IconButton, Menu, Portal, Separator, Stack, chakra } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
 export const description =
-  "A list row's NOT-crucial actions (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *\"three dot in right is better than right click\"*, then *\"B\"* — a right-click opens nothing of ours). On a desktop a ⋯ at the row's right end (`RowMenuDots`, in the row's last cell) opens the menu as a dropdown under it — its first line names the row, each item carries its icon, a risky one comes last, red, after a rule; a greyed one may say why, muted, after its label (`hint`). A right-click on the row is the browser's own. On a phone, a ⋯ on the block opens the same items as a bottom sheet. A row with no item draws no ⋯. The row's own click still opens the record; the ⋯ or a menu item never does.";
+  "A list row's NOT-crucial actions (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). On a desktop a ⋯ at the row's right end (`RowMenuDots`, in the row's last cell) opens the menu as a dropdown under it — its first line names the row, each item carries its icon, a risky one comes last, red, after a rule; an item may start a group of its own, a rule over it (`startsGroup`), and a risky one that is part of it stays in it, red (`keepsGroup`); a greyed one may say why, muted, after its label (`hint`). A right-click on the row is the browser's own. On a phone, a ⋯ on the block opens the same items as a bottom sheet. A row with no item draws no ⋯. The row's own click still opens the record; the ⋯ or a menu item never does.";
 
 export interface RowMenuItem {
   /** Stable key — the menu item's value. */
@@ -17,6 +17,10 @@ export interface RowMenuItem {
   testId: string;
   /** Risky (Batalkan): red, after the others and a rule. */
   danger?: boolean;
+  /** Risky, but one of its group's acts: red where it stands, with no rule of its own. */
+  keepsGroup?: boolean;
+  /** The first of another kind of act (what changes the status, after what does not): a rule over it. */
+  startsGroup?: boolean;
   /** Drawn, but does nothing when picked. */
   disabled?: boolean;
   /**
@@ -46,11 +50,13 @@ function ItemLabel({ item }: { item: RowMenuItem }) {
 
 type MaybeItem = RowMenuItem | false | null | undefined;
 
-/** The items in the menu's order — the plain ones as given, then the risky ones (after a rule). */
+/** The items in the menu's order — the plain ones as given (a risky one that keeps its group among them), then the risky ones (after a rule). */
 export function rowMenuParts(items: MaybeItem[]): { plain: RowMenuItem[]; risky: RowMenuItem[] } {
   const shown = items.filter((item): item is RowMenuItem => Boolean(item));
 
-  return { plain: shown.filter((item) => !item.danger), risky: shown.filter((item) => item.danger) };
+  const last = (item: RowMenuItem) => Boolean(item.danger && !item.keepsGroup);
+
+  return { plain: shown.filter((item) => !last(item)), risky: shown.filter(last) };
 }
 
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -127,6 +133,7 @@ export function RowMenu({
   title,
   items,
   testId,
+  onOpenChange,
   children,
 }: {
   /** The menu's first line, naming the row — *Paket #802*. */
@@ -135,6 +142,8 @@ export function RowMenu({
   items: MaybeItem[];
   /** The menu's test id; its first line is `<testId>-title`. */
   testId: string;
+  /** Told as the menu opens and closes — for a list that marks the row last acted on. */
+  onOpenChange?: (open: boolean) => void;
   /** The row — drawn as it is; its last cell holds a `RowMenuDots`. */
   children: ReactElement;
 }) {
@@ -166,7 +175,10 @@ export function RowMenu({
       // Acted through the menu's own select: a disabled item's DOM click still fires, its select never does.
       onSelect={(e) => all.find((item) => item.id === e.value)?.onSelect()}
       // Closing, it lets go of the focus — a dialog an item opens gives it back to the ⋯ (#240).
-      onOpenChange={letGo.onOpenChange}
+      onOpenChange={(e) => {
+        letGo.onOpenChange(e);
+        onOpenChange?.(e.open);
+      }}
     >
       <RowMenuDotsContext.Provider value>{children}</RowMenuDotsContext.Provider>
       <Portal>
@@ -176,7 +188,12 @@ export function RowMenu({
               <Menu.ItemGroupLabel fontSize="xs" color="fg.muted" data-testid={`${testId}-title`}>
                 {title}
               </Menu.ItemGroupLabel>
-              {plain.map(itemOf)}
+              {plain.map((item, i) => (
+                <Fragment key={item.id}>
+                  {item.startsGroup && i > 0 && <Menu.Separator data-testid={`${testId}-group-rule`} />}
+                  {itemOf(item)}
+                </Fragment>
+              ))}
             </Menu.ItemGroup>
             {risky.length > 0 && plain.length > 0 && <Menu.Separator data-testid={`${testId}-rule`} />}
             {risky.map(itemOf)}
@@ -329,7 +346,12 @@ export function RowMenuSheet({
               </Drawer.CloseTrigger>
               <Drawer.Body pt="0">
                 <Stack gap="0">
-                  {plain.map(itemOf)}
+                  {plain.map((item, i) => (
+                    <Fragment key={item.id}>
+                      {item.startsGroup && i > 0 && <Separator my="2" data-testid={`${menuTestId}-group-rule`} />}
+                      {itemOf(item)}
+                    </Fragment>
+                  ))}
                   {risky.length > 0 && plain.length > 0 && <Separator my="2" data-testid={`${menuTestId}-rule`} />}
                   {risky.map(itemOf)}
                 </Stack>

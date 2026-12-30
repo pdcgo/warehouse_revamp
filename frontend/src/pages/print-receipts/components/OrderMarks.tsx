@@ -10,10 +10,8 @@ import { formatUnixDateTime } from "../../../lib/datetime";
 import type { LabelState } from "../types";
 import type { Validity } from "../validity";
 
-// WHAT THE PRINT PAGE SAYS OF ONE ORDER'S LABEL (an-awb-row-is-its-resi-status-and-label) — its number, its status
-// (owner: *"id ganti jadi status, di preview ada status"*), the label in a line (*Label*, *Label · 2 halaman*, or why it is
-// invalid), and, printed on this device in the last day, a GREEN CHECK (owner: *"sudah dicetak di list awb jadikan centang
-// bg hijau saja"*).
+// WHAT THE PRINT PAGE SAYS OF ONE ORDER'S LABEL (an-awb-row-is-its-resi-status-and-label) — its number, its status,
+// the label in a line (*Label*, *Label · 2 halaman*, or why it is invalid), and, printed on this device in the last day, a GREEN CHECK.
 
 /** One order's print group — what its group's tick at the top of the AWB list ticks. */
 export type PrintGroup = "notPrinted" | "printed" | "invalid";
@@ -30,8 +28,7 @@ export function printGroupOf(validity: Validity, printedAt: number | undefined, 
 
 /**
  * The order's place on the print — "1.", "2.", "3." — before its resi, the same on its row and on its label: muted, the
- * number and a dot, no ground (owner: *"angkanya taruh sebelum resi awb, warnanya muted cuma angka saja pakai dot tanpa
- * bg"*). Which label is in view is said by the ring, not by the number.
+ * number and a dot, no ground. Which label is in view is said by the ring, not by the number.
  */
 export function IndexBadge({ n, active, testId }: { n: number; active: boolean; testId?: string }) {
   return (
@@ -84,8 +81,8 @@ export function labelLineOf(t: (key: string, options?: Record<string, unknown>) 
 }
 
 /**
- * THE LABEL AS AN ICON — the AWB list's (owner: *"di awb jadikan icon saja"*); its words, on hover (Chakra's tooltip — *"tooltip
- * icon pakai chakra"*) and to a screen reader, are the preview's line. A label: a file with a tick, muted. None: a file crossed out, in the warning tone. Not a PDF or a
+ * THE LABEL AS AN ICON — the AWB list's; its words, on hover (Chakra's tooltip) and to a screen reader, are the
+ * preview's line. A label: a file with a tick, muted. None: a file crossed out, in the warning tone. Not a PDF or a
  * picture: a file with a "!", red. A resi outside the pattern, or another building's order: the warning sign, red.
  */
 export function LabelIcon({ validity, label, testId }: { validity: Validity; label: LabelState; testId?: string }) {
@@ -128,8 +125,7 @@ export function StatusBadge({ status, testId }: { status: OrderStatus; testId?: 
 }
 
 /**
- * A RESI AS A PILL, in the main tone — what a label is found by, over each label on the preview (owner: *"awb di previewnya
- * buat lebih kelihatan, jadikan pill mungkin?"*, *"pill awb pratinjau kasih warna"*).
+ * A RESI AS A PILL, in the main tone — what a label is found by, over each label on the preview.
  */
 export function ResiPill({ children, size = "md", testId }: { children: ReactNode; size?: "sm" | "md"; testId?: string }) {
   return (
@@ -153,7 +149,7 @@ export function ResiPill({ children, size = "md", testId }: { children: ReactNod
   );
 }
 
-/** The one move the switch makes, drawn: Perlu konfirmasi → Dikemas (the-steps-read-dikemas-then-selesai-dikemas). */
+/** The one move the switch makes, drawn: Perlu konfirmasi → Pengambilan (picked-stands-between-confirmed-and-packed). */
 export function TheOneMove({ testId }: { testId?: string }) {
   return (
     <Flex align="center" gap="1.5" wrap="wrap" data-testid={testId}>

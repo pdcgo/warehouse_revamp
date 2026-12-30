@@ -489,7 +489,7 @@ export const OrderAlreadyCancelledErrorSchema: GenMessage<OrderAlreadyCancelledE
 
 /**
  * FailedPrecondition — a cancel of an order past pending (who-may-cancel-a-pending-order): the warehouse hands a
- * processed or packed order back to pending first.
+ * processed, picked or packed order back to pending first.
  *
  * @generated from message warehouse.selling.v1.OrderOnlyPendingCancelsError
  */

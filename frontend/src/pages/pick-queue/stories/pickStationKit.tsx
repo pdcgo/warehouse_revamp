@@ -5,29 +5,31 @@ import { orders } from "../../../../.storybook/fixtures";
 import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../i18n/config";
+import { layerHears } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
+import { headerAction } from "./kit";
 
 // WHAT THE PICK STATION'S STORIES SHARE (backlog #182 — ./PickStation.stories.tsx, ./StatusPopup.stories.tsx,
 // ./BulkForce.stories.tsx, ./AcceptanceOrder.stories.tsx).
 //
-// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikemas here — the fixture
+// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Pengambilan here — the fixture
 // written out in full: three lines (KPH-M ×2 from A-01-1 and A-01-2 · KPP-L ×1 unplaced · TOP-01 ×1 with no recorded
-// rack), a note from each side, three tags. 103 and 104 are Dikemas with one line (KPH-M ×1, B-02-1); 102 and 110 wait
+// rack), a note from each side, three tags. 103 and 104 are Pengambilan with one line (KPH-M ×1, B-02-1); 102 and 110 wait
 // for a confirm; 105 and 111 are Selesai dikemas; 106 and 108 handed over. The stub KEEPS every move these stories make
 // (`keepStatusMoves`): a moved order reads in its new status — the list re-reads it, as live — and its history row joins
 // its timeline, with the forced mark.
 //
-// Pindai untuk Kemas's *Ambil Pesanan* lands on the REAL pick page (the-pick-scan-lists-orders-for-the-pick-page), so a
-// story may carry on there — its goods scanned, as the crew does.
+// Pindai untuk Ambil's *Daftar Ambil* opens the REAL pick over the list (the-pick-scan-lists-orders-for-the-pick-page), so
+// a story may carry on there — its goods scanned, as the crew does.
 //
-// TO SCAN BY HAND in Storybook (type it into the field, then Enter — that is what the gun does): an order's resi
-// (101 → its fixture resi, below), its marketplace ref (SP-2409-8841) or its id puts it in the list; on the pick page, a
-// product by its code (KPH-M, KPP-L, TOP-01).
+// TO TRY IT BY HAND in Storybook, with no scanner: *Input Manual* in the station — an order's resi (101 → its fixture resi,
+// below), its marketplace ref (SP-2409-8841) or its id, one a line.
 
 export const WAREHOUSE = 11n;
-/** The full order, read Dikemas for these stories. */
+/** The full order, read Pengambilan for these stories. */
 export const FULL = 101n;
 export const FULL_REF = "SP-2409-8841";
 
@@ -57,6 +59,7 @@ const routes = [
     ),
   },
   marker("/warehouse-orders/:orderId", "at-pick-order"),
+  marker("/warehouse-orders/:orderId/detail", "at-order-page"),
 ];
 
 /** The list as it opens (Perlu konfirmasi). */
@@ -64,7 +67,7 @@ export const AtList = routedPage(routes, "/warehouse-orders");
 /** Semua — every order of the building on one page, so a row's popup is there whatever its step. */
 export const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 
-/** The meta's `beforeEach`: Gudang Pusat, 101 read Dikemas, the moves kept. */
+/** The meta's `beforeEach`: Gudang Pusat, 101 read Pengambilan, the moves kept. */
 export function setUp() {
   asTeam(WAREHOUSE)();
   withOrderStatus(FULL, OrderStatus.PROCESSED)();
@@ -85,38 +88,64 @@ export async function tick(canvasElement: HTMLElement, id: bigint) {
   await userEvent.click(within(within(canvasElement).getByTestId(`pick-queue-select-${id}`)).getByRole("checkbox", { hidden: true }));
 }
 
-/** Opens the station from the header (a labelled button on a desktop, the pinned icon on a phone); its label field. */
+/** Opens the station from the header (a line of its ⋯ on a desktop, the pinned icon on a phone); its dialog, listening. */
 export async function openStation(canvasElement: HTMLElement) {
-  const door = await within(canvasElement).findByTestId("warehouse-orders-pick-station", {}, { timeout: 5000 });
-  await userEvent.click(door);
+  await headerAction(canvasElement, "warehouse-orders-pick-station");
 
-  const input = await screen.findByTestId("pick-station-label");
-  await waitFor(() => expect(input).toBeVisible());
-  await waitFor(() => expect(input).toHaveFocus());
+  const dialog = await screen.findByTestId("pick-station");
+  await layerHears(dialog);
 
-  return input;
+  return dialog;
 }
 
-/**
- * What a handheld scanner does: types the whole code in ONE BURST, then presses Enter. `delay: null` — no timer between
- * keys: a timer per key waits behind the run's other story files on the test browser's one thread, which pushed a
- * story of scans past the 15 s story limit (#399, #402).
- */
-export async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: null });
+/** What a row of a scan dialog's list answers (scanRows). */
+export type Outcome = "valid" | "invalid" | "notFound";
+
+/** A scan dialog — by the prefix of its test ids. */
+export type ScanList = "pick-station" | "pack-scan" | "handover";
+
+/** A code's row, once it has its answer. It is on screen only while the picked tab holds it. */
+export async function answered(code: string, outcome: Outcome = "valid", list: ScanList = "pick-station") {
+  const row = await screen.findByTestId(`${list}-row-${code}`, {}, { timeout: 5000 });
+  await waitFor(() => expect(row).toHaveAttribute("data-valid", outcome), { timeout: 5000 });
+
+  return row;
 }
 
-/** Scans a label in the station and waits for its order in the list (the-pick-scan-lists-orders-for-the-pick-page). */
-export async function scanIntoList(label: HTMLElement, code: string, id: bigint) {
-  await scan(label, code);
-  await waitFor(() => expect(screen.getByTestId(`pick-station-order-${id}`)).toBeInTheDocument(), { timeout: 5000 });
+/** Scans a label with no field, as the crew does, and waits for its answer on the list. Returns its row. */
+export async function scanIntoList(code: string, outcome: Outcome = "valid", list: ScanList = "pick-station") {
+  await scanOnThePage(code);
+  return answered(code, outcome, list);
 }
 
-/** The station's list, top to bottom — the newest scan first. */
-export const listedIds = () =>
-  [...screen.getByTestId("pick-station-orders").querySelectorAll('[data-testid^="pick-station-order-"]')].map((row) =>
-    row.getAttribute("data-testid")!.replace("pick-station-order-", ""),
-  );
+/** The rows on screen, top to bottom — the newest scan first. */
+export const listedCodes = (list: ScanList = "pick-station") =>
+  screen.queryAllByTestId(new RegExp(`^${list}-row-`)).map((row) => row.dataset.testid!.replace(`${list}-row-`, ""));
+
+/** The four cards over the list: total, valid, not valid, not found. */
+export const summaryOf = (list: ScanList = "pick-station") =>
+  ["total", "valid", "invalid", "notFound"].map((part) => Number(screen.getByTestId(`${list}-summary-${part}-value`).textContent?.trim()));
+
+/** Picks a tab of the list. */
+export async function pickListTab(tab: "all" | Outcome, list: ScanList = "pick-station") {
+  await userEvent.click(screen.getByTestId(`${list}-tab-${tab}`));
+}
+
+/** INPUT MANUAL — opens it from its button; its text field, focused. */
+export async function openManual(list: ScanList = "pick-station") {
+  await userEvent.click(screen.getByTestId(`${list}-manual`));
+  const manual = await screen.findByTestId(`${list}-manual-dialog`);
+  await layerHears(manual);
+
+  return screen.getByTestId(`${list}-manual-dialog-text`);
+}
+
+/** Types lines into Input Manual, all at once, and adds them; it closes by itself. */
+export async function typeIntoList(lines: string[], list: ScanList = "pick-station") {
+  await fillIn(await openManual(list), lines.join("\n"));
+  await userEvent.click(screen.getByTestId(`${list}-manual-dialog-add`));
+  await waitFor(() => expect(screen.queryByTestId(`${list}-manual-dialog`)).toBeNull(), { timeout: 5000 });
+}
 
 /**
  * Scans a code as a handheld scanner does on a page with no field — a burst of keys and Enter, nothing focused.

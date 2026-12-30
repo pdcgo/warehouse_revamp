@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 import { fillIn } from "../../../components/inputs/fillInStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { orderClient } from "../../../api/clients";
+import { callsOf } from "../../../../.storybook/holdRpc";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
+import { testsAt } from "../../../../.storybook/testViewport";
 import { teams } from "../../../../.storybook/fixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { OrderDateField } from "../../../gen/warehouse/selling/v1/order_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
@@ -44,11 +47,9 @@ export const TheFiltersAreTheCrews: Story = {
 };
 
 /**
- * THE SEARCH, THE DATE AND THE TEAM STAY; THE REST ARE A PANEL OF CHIPS (owner: *"filter penting adalah search dan
- * tanggal, sisanya dijadikan 1 pada 1 trigger"*, then *"tim keluar dari filter, yang lainnya jadi bukan select, tapi
- * tinggal klik di filter, lalu tidak otomatis terapkan, ada button di panel filter, ada terapkan dan reset"* —
- * the-warehouse-filters-fold-behind-one-button). On a desktop the strip is the search, the date, the team and Filter;
- * the panel is Marketplace, Jasa kirim, Tag and Cetak ulang as chips. A click is a draft — the list does not move;
+ * THE SEARCH, THE TEAM AND THE DATE STAY; THE REST ARE A PANEL OF CHIPS
+ * (the-warehouse-filters-fold-behind-one-button). On a desktop the strip is the search, the team, the date and Filter;
+ * the panel is Batas Kirim, Marketplace, Jasa kirim, Tag and Cetak ulang as chips. A click is a draft — the list does not move;
  * Terapkan applies it and closes the panel, Reset empties the panel and applies nothing.
  */
 const AtTheList = routedPage(
@@ -66,7 +67,7 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
     // The runner's canvas decides the shell: on a phone the date is in the sheet too (the Mobile story).
     if (!within(strip).queryByTestId("warehouse-orders-date")) return;
 
-    // The strip: search, date, team, Filter — and none of the folded ones.
+    // The strip: search, team, date, Filter — and none of the folded ones.
     await expect(within(strip).getByTestId("warehouse-orders-search")).toBeVisible();
     await expect(within(strip).getByTestId("warehouse-orders-team-filter")).toBeVisible();
     const open = within(strip).getByTestId("warehouse-orders-filters-open");
@@ -75,12 +76,13 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
       await expect(within(strip).queryByTestId(`warehouse-orders-${id}-filter`)).toBeNull();
     }
 
-    // The panel: four groups of chips, each starting at All.
+    // The panel: five groups of chips, each starting at All.
     await userEvent.click(open);
     const panel = await screen.findByTestId("warehouse-orders-filters-sheet");
     await waitFor(() => expect(panel).toBeVisible());
     const groups = [...panel.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
     await expect(groups).toEqual([
+      "warehouse-orders-deadline-filter",
       "warehouse-orders-marketplace-filter",
       "warehouse-orders-courier-filter",
       "warehouse-orders-tag-filter",
@@ -88,7 +90,7 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
     ]);
     await expect(within(panel).queryByRole("combobox")).toBeNull();
     // Each All chip is named by what "no narrowing" is held as — 0 for the marketplace and the courier.
-    for (const all of ["marketplace-chip-0", "courier-chip-0", "tag-chip-all", "reprint-chip-all"]) {
+    for (const all of ["deadline-chip-all", "marketplace-chip-0", "courier-chip-0", "tag-chip-all", "reprint-chip-all"]) {
       await expect(within(panel).getByTestId(`warehouse-orders-${all}`)).toHaveAttribute("aria-pressed", "true");
     }
     // A marketplace's chip and a courier's carry the logo their badge carries; All carries none
@@ -126,9 +128,7 @@ export const TheSearchTheDateAndTheTeamStay: Story = {
 };
 
 /**
- * WHAT THE PANEL IS NARROWING, NAMED (owner: *"ada petunjuk filter apa saja yang aktif, ditaruh mana?"*, then *"filter
- * aktif terlalu besar, filternya cuma yang masuk ke panel filter saja, reset semua jangan di filter aktif"*,
- * active-filters-are-a-line-of-chips-under-the-strip) — applied, the panel's picks are small chips under the strip in its
+ * WHAT THE PANEL IS NARROWING, NAMED (active-filters-are-a-line-of-chips-under-the-strip) — applied, the panel's picks are small chips under the strip in its
  * order, a logo where there is one, each with an × that sets it back at once. The search is not one of them — it fills the
  * strip (the-search-fills-the-strip). Reset is in the strip, after Filter, there from the start and off until something
  * narrows. The panel's foot has Reset and Terapkan both on the right, Terapkan at the end
@@ -144,13 +144,15 @@ export const TheActiveFiltersAreNamed: Story = {
     // The runner's canvas decides the shell: a phone keeps Reset in its sheet (the Mobile story) — the desktop's rule.
     if (!within(strip).queryByTestId("warehouse-orders-date")) return;
     await expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull();
-    // Reset is there from the start, off; the search takes the room between the strip's start and the date.
+    // Reset is there from the start, off; the search takes the room the team, the date and Filter leave, in that order.
     const resetButton = within(strip).getByTestId("warehouse-orders-filters-clear");
     await expect(resetButton).toBeDisabled();
     await expect(resetButton).toHaveTextContent(/^Reset$/);
     const search = within(strip).getByTestId("warehouse-orders-search").parentElement!.getBoundingClientRect();
+    const team = within(strip).getByTestId("warehouse-orders-team-filter").getBoundingClientRect();
     const date = within(strip).getByTestId("warehouse-orders-date").getBoundingClientRect();
-    await expect(date.left - search.right).toBeLessThan(24);
+    await expect(team.left - search.right).toBeLessThan(24);
+    await expect(date.left).toBeGreaterThanOrEqual(team.right);
     await expect(strip.getBoundingClientRect().right - resetButton.getBoundingClientRect().right).toBeLessThan(2);
 
     // The search narrows the list: Reset comes on, but no line — the field already shows what it holds.
@@ -182,7 +184,7 @@ export const TheActiveFiltersAreNamed: Story = {
     await expect(jne).toHaveTextContent("Courier: JNE");
     await expect(within(jne).getByTestId("brand-logo-courier-jne")).toBeVisible();
     await expect(line).not.toHaveTextContent("INV");
-    // Small, but not tight (owner: *"terlalu mepet"*): a 24px chip, its logo clear of the round end, a gap between chips.
+    // Small, but not tight: a 24px chip, its logo clear of the round end, a gap between chips.
     const shopee = within(line).getByTestId("warehouse-orders-filters-applied-marketplace").getBoundingClientRect();
     await expect(Math.round(shopee.height)).toBe(24);
     await expect(within(jne).getByTestId("brand-logo-courier-jne").getBoundingClientRect().left - jne.getBoundingClientRect().left).toBeGreaterThanOrEqual(8);
@@ -205,6 +207,109 @@ export const TheActiveFiltersAreNamed: Story = {
     await waitFor(() => expect(resetButton).toBeDisabled());
     await expect(within(strip).getByTestId("warehouse-orders-search")).toHaveValue("");
     await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("marketplace"));
+  },
+};
+
+/**
+ * BATAS KIRIM IN THE PANEL (the-warehouse-list-filters-by-ship-by-deadline) — All, Overdue, Today, Tomorrow & later as chips,
+ * the group marked: the server cannot narrow by it yet. Applied it is in the address and a chip under the strip, whose ×
+ * sets it back.
+ */
+export const TheDeadlineIsChips: Story = {
+  name: "Desktop — ship by, as chips",
+  globals: testsAt("desktop1440"),
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const panel = await filterControls(canvasElement);
+    const group = panel.getByTestId("warehouse-orders-deadline-filter");
+    await expect(within(group).getByTestId("not-implemented-deadline")).toBeInTheDocument();
+    const chips = within(group).getAllByTestId(/^warehouse-orders-deadline-chip-/);
+    await expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Overdue", "Today", "Tomorrow & later"]);
+
+    await userEvent.click(panel.getByTestId("warehouse-orders-deadline-chip-today"));
+    await userEvent.click(panel.getByTestId("warehouse-orders-filters-apply"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("deadline=today"));
+    await expect(await canvas.findByTestId("warehouse-orders-filters-applied-deadline")).toHaveTextContent("Ship-by deadline: Today");
+    await userEvent.click(canvas.getByTestId("warehouse-orders-filters-applied-deadline-remove"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("deadline"));
+  },
+};
+
+/** …AND ON A PHONE it is a select like the sheet's others, first of them, a pick reading after its name. */
+export const OnAPhoneTheDeadlineIsASelect: Story = {
+  name: "Phone — ship by, as a select",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const sheet = await filterControls(canvasElement);
+    const select = sheet.getByTestId("warehouse-orders-deadline");
+    await expect(select).toHaveTextContent("All ship-by deadlines");
+    await expect(sheet.queryByTestId("warehouse-orders-deadline-chip-all")).toBeNull();
+
+    await userEvent.click(select);
+    const overdue = await sheet.findByTestId("warehouse-orders-deadline-option-overdue");
+    await waitFor(() => expect(overdue).toBeVisible());
+    await userEvent.click(overdue);
+    await waitFor(() => expect(select).toHaveTextContent("Ship-by deadline · Overdue"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("deadline=overdue"));
+  },
+};
+
+/**
+ * THE DATE HAS A TYPE PER STATUS (the-warehouse-lists-date-has-a-type-per-status) — created, then the day an order entered
+ * each status, named as its tab. Packing and Cancelled are marked: with one picked the window is not sent, so the list is
+ * not narrowed by another date instead.
+ */
+export const TheDateHasATypePerStatus: Story = {
+  name: "Desktop — a date type per status",
+  globals: testsAt("desktop1440"),
+  beforeEach: () => {
+    const spy = spyOn(orderClient, "orderList");
+    return () => spy.mockRestore();
+  },
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const type = (id: string) => screen.getByTestId(`warehouse-orders-date-field-${id}`);
+    /** The window's start and the date it reads, as the last list read asked for them. */
+    const asked = () => {
+      const [{ filter }] = callsOf(orderClient.orderList).at(-1)! as [{ filter: { createdFromUnix: bigint; dateField: OrderDateField } }];
+      return { windowed: filter.createdFromUnix > 0n, by: filter.dateField };
+    };
+
+    await userEvent.click(canvas.getByTestId("warehouse-orders-date"));
+    const pills = await screen.findByTestId("warehouse-orders-date-field");
+    await waitFor(() => expect(pills).toBeVisible());
+    const types = [...pills.querySelectorAll("[data-testid^='warehouse-orders-date-field-']")];
+    await expect(types.map((el) => el.getAttribute("data-testid")!.replace("warehouse-orders-date-field-", ""))).toEqual([
+      "created",
+      "confirm",
+      "picked",
+      "packed",
+      "handover",
+      "cancelled",
+    ]);
+    const marked = types.filter((el) => el.querySelector('[data-testid="not-implemented-dateType"]'));
+    await expect(marked).toEqual([type("picked"), type("cancelled")]);
+
+    // Packed is read by the server: the window goes with it.
+    await userEvent.click(type("packed"));
+    await userEvent.click(screen.getByTestId("warehouse-orders-date-quick-1m"));
+    await waitFor(() => expect(canvas.getByTestId("warehouse-orders-date")).toHaveTextContent("Packed · Last 1 month"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("date=packed"));
+    await waitFor(() => expect(asked()).toEqual({ windowed: true, by: OrderDateField.ENTERED_PACKED }));
+
+    // Packing is not: no window is sent.
+    await userEvent.click(canvas.getByTestId("warehouse-orders-date"));
+    await waitFor(() => expect(type("picked")).toBeVisible());
+    await userEvent.click(type("picked"));
+    await waitFor(() => expect(canvas.getByTestId("warehouse-orders-date")).toHaveTextContent("Packing · Last 1 month"));
+    await waitFor(() => expect(asked()).toEqual({ windowed: false, by: OrderDateField.UNSPECIFIED }));
   },
 };
 
@@ -321,7 +426,7 @@ export const NothingMatchesSaysSoAndClears: Story = {
 // A TYPED WORD IS ONE READ, AND ITS KEYS DRAW THE SEARCH BOX ALONE (#500,
 // the-list-searches-settle-in-their-box-warehouse-first): the box holds the word while it is typed (SettledSearch) and
 // hands the list the word once typing pauses — no key draws the strip, so none draws the page or a row, and no prefix
-// of the word is ever asked.
+// of the word is ever asked. The cards' figures follow the Team filter alone, so the word is the list's one read.
 export const ATypedWordIsOneRead: Story = {
   name: "A typed word is one read",
   play: async ({ canvasElement }) => {
@@ -329,7 +434,7 @@ export const ATypedWordIsOneRead: Story = {
       search: "warehouse-orders-search",
       strip: "warehouse-orders-filters",
       word: "raha",
-      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+      reads: [[orderClient, "orderList"]],
     });
   },
 };

@@ -205,7 +205,7 @@ export function ScanTab({
       if (found.length === 0) refuse(t("warehouseTransfer.scanTab.none", { code }));
       else if (rows.length + fresh.length > BULK_PICK_MAX) refuse(t("warehouseTransfer.scanTab.full", { max: BULK_PICK_MAX }));
       else {
-        beep("fulfilled");
+        beep(fresh.length > 0 ? "correct" : "fulfilled");
         add(fresh);
         if (fresh.length === 0) {
           toaster.create({ type: "info", title: t("warehouseTransfer.scanTab.already", { ids: found.map((row) => `#${row.id}`).join(", ") }) });

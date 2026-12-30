@@ -4,7 +4,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // (the-shipment-deadline-is-the-platforms-and-optional). Nothing here computes it: the platform promised it, the app
 // pushed it or the CS read it off the storefront. It is optional, so an order may simply have none.
 //
-// Why it shouts rather than sits in a column (owner: *"jika order punya deadline aku ingin dia mencolok"*): missing a
+// Why it shouts rather than sits in a column: missing a
 // marketplace's window costs the shop its rating — see a-deadline-is-loud-or-it-is-nothing.
 
 /** How far from now, in hours. Negative is past due. */
@@ -49,6 +49,7 @@ export function orderDeadline(order: { status: OrderStatus; platformShipmentDead
   const live =
     order.status === OrderStatus.PENDING ||
     order.status === OrderStatus.PROCESSED ||
+    order.status === OrderStatus.PICKED ||
     order.status === OrderStatus.PACKED;
 
   return live && order.platformShipmentDeadlineUnix > 0n ? order.platformShipmentDeadlineUnix : undefined;

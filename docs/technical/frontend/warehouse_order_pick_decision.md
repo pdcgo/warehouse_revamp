@@ -13,11 +13,13 @@ opens it is [warehouse_order_list_decision.md](warehouse_order_list_decision.md)
 
 | decision | what it settles |
 | --- | --- |
-| [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page |
-| [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows |
-| [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call |
+| [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page — 🔄 2026-12-29: the list opens it as a dialog, the page stays at its address, and a click on a row ticks it — [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays), [a-click-on-a-row-ticks-it-and-its-id-opens-it](warehouse_order_list_decision.md#a-click-on-a-row-ticks-it-and-its-id-opens-it) — 🔄 2026-12-30: It takes orders at Perlu konfirmasi, Pengambilan and Pengemasan; one packed already is left out — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) |
+| [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows — 🔄 2026-12-29: a card shows two figures, Diminta and Dipindai, under its state, and AWB reads Resi in Indonesian — [a-pick-card-shows-asked-and-scanned](#a-pick-card-shows-asked-and-scanned) |
+| [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call — 🔄 2026-12-30: Two buttons under the list, *Sudah Diambil* and *Selesai Dikemas*, the act the pick was opened for first; an order somebody else moved meanwhile is refused and said — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) — 🔄 2026-12-30: *Sudah Diambil* always leads, *Selesai Dikemas* stands alone when every order is Pengemasan already — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act) |
 | [the-scan-matches-the-sku](#the-scan-matches-the-sku) | a scan is matched against the SKU — what a sticker's QR carries — so the scan carries no ⚠ *Barcode* mark, here or on the custom shipment's pick |
 | [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) | the scan's hint leaves the progress for a box of its own under the products' line, its icon on a round ground whose ring pulses — 🔄 2026-12-03: the component is `features/picking/ScanHint` now, shared with the list's two scans ([both-scans-listen-with-a-pulse-under-the-manual-field](warehouse_order_list_decision.md#both-scans-listen-with-a-pulse-under-the-manual-field)) |
+| [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays) | the pick opens over the list or the order's page, nearly the whole screen; the page keeps its addresses — 🔄 2026-12-30: Opened by *Ambil*, *Ambil & Kemas* and *Pindai untuk Ambil* — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed) — 🔄 2026-12-30: the act that opens it is *Daftar Ambil* everywhere — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act) |
+| [a-pick-card-shows-asked-and-scanned](#a-pick-card-shows-asked-and-scanned) | *Diminta* and *Dipindai* as two boxes under the state; by order, a gray head with the resi, the order ID and *n / total item*; on a phone a block per product |
 
 ## the-pick-page-takes-any-number-of-orders
 
@@ -84,6 +86,10 @@ Daftar produk yang harus diambil pada sesi kali ini                  │        
 | built on | `useBulkPick` (OrderPickLines + StockPickLocations for every take + ProductCodesByIds), `groupByProduct` / `groupByOrder` (`features/picking/bulkPick.ts`, the order's status added), `usePickCounts`, `useScannerEvents`, `RackStack` (shared with the order's page) |
 | kept test ids | `pick-list-table`, `pick-line-<product>`, `pick-shelf-<product>-<rack>`, `pick-line-noshelf-<product>`, `pick-scan-line-<product>`, `pick-scan-problem`, `pick-scan-complete` (now the progress's state, once all of it is taken), `pick-order-set-picked`, `pick-order-back`, `pick-order-error`, `pick-order-row-<id>`, `order-status-<n>` (an order left out) |
 
+🔄 *(2026-12-29)* The list opens it as a dialog, the page stays at its address, and a click on a row ticks it — [ambil-pesanan-is-a-dialog-and-its-page-stays](#ambil-pesanan-is-a-dialog-and-its-page-stays), [a-click-on-a-row-ticks-it-and-its-id-opens-it](warehouse_order_list_decision.md#a-click-on-a-row-ticks-it-and-its-id-opens-it).
+
+🔄 *(2026-12-30)* It takes orders at Perlu konfirmasi, Pengambilan and Pengemasan; one packed already is left out — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
+
 ## a-product-is-fulfilled-by-scan-or-by-hand
 
 > Owner, in chat (2026-12-01): *"untuk scan tidak perlu input, dia check lewat event scan otomatis, untuk productsnya bagi
@@ -117,6 +123,8 @@ flowchart LR
 | the states | **Menunggu** (nothing taken, gray) · **Sebagian** (some, the warning tone) · **Diambil** (all, green) — one badge, the same on a product card, an AWB card and its rows, an order of the list and the progress |
 | fulfilled | quietly: *Diambil* in green and the card's border with it — no green ground and no extra line, so a card keeps its height; + and Penuhi switch off |
 | two views | **Produk** — one card per product over every Dikonfirmasi order, in walk order; **Per AWB** — **one card per order**, headed by its AWB (`AWB <resi>`, *Tanpa AWB* when none), its number and its count with its state beside it, its products as **rows** in it (product, its own rack pills, the count over its state, the buttons — wrapping where narrow), so an order of three products is three lines, not three cards. A segmented choice, kept in the address (`view=awb`) |
+
+🔄 *(2026-12-29)* A card shows two figures, Diminta and Dipindai, under its state, and AWB reads Resi in Indonesian — [a-pick-card-shows-asked-and-scanned](#a-pick-card-shows-asked-and-scanned).
 
 ## checked-orders-are-marked-picked
 
@@ -154,6 +162,10 @@ drew the many-order list with *no status move*: orders now move from it, each on
 is what the business record's verification page asks of one order.
 
 🔄 *(2026-12-02, merge of hfrada's push — #238)* With [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too) the ticked orders move to `packed` (*Selesai dikemas*, [the-steps-read-dikemas-then-selesai-dikemas](warehouse_order_list_decision.md#the-steps-read-dikemas-then-selesai-dikemas)), and the button reads *Tandai N Pesanan Selesai Dikemas* / *Mark N Orders Packed* (`pick-order-set-packed`). The section keeps its name so its links hold.
+
+🔄 *(2026-12-30)* Two buttons under the list, *Sudah Diambil* and *Selesai Dikemas*, the act the pick was opened for first; an order somebody else moved meanwhile is refused and said — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
+
+🔄 *(2026-12-30)* The pick no longer knows which act opened it: *Sudah Diambil* is first and solid, *Selesai Dikemas* under it, and it alone when every order there is Pengemasan already — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act).
 
 ## the-scan-matches-the-sku
 
@@ -213,6 +225,72 @@ Daftar produk yang harus diambil pada sesi kali ini
 
 **What it replaces.** The hint as a muted line under the progress bar —
 [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders)'s *the progress* row, 🔄 there.
+
+## ambil-pesanan-is-a-dialog-and-its-page-stays
+
+> Owner, 2026-12-29 — as understood: the pick opens over the list instead of leaving it; the page is not removed, a way to
+> it may be wanted later.
+
+```mermaid
+flowchart LR
+  A["Ambil & Kemas — a row's ⋯, its status popup, the bulk Ubah Status"] --> D["Daftar Ambil, a dialog over the screen"]
+  B["Pindai untuk Kemas — Ambil Pesanan n"] --> D
+  C["Pindai Resi — a monitor's scan"] --> D
+  O["the order's page — Ambil Pesanan"] --> D
+  L["an address — /warehouse-orders/pick?ids=…, /warehouse-orders/:id"] --> P["the same body as a page"]
+```
+
+| | |
+| --- | --- |
+| the size | nearly the whole screen, a phone's whole; only its body scrolls |
+| closing | ✕ or Esc. A click outside does nothing, because the count lives in the dialog |
+| the view | *Per Produk* or *Per Resi & ID* is the dialog's own; the page still keeps it in its address |
+| an order's number | closes the dialog and opens the order's page |
+| the page | both addresses work as before; no button of the list leads there |
+| built | `features/picking/OrderPick.tsx` (the body of both), `OrderPickDialog.tsx` |
+
+**What it narrows.** The ways in of [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders).
+
+🔄 *(2026-12-30)* Opened by *Ambil*, *Ambil & Kemas* and *Pindai untuk Ambil* — [picked-stands-between-confirmed-and-packed](warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed).
+
+🔄 *(2026-12-30)* *Ambil* and *Ambil & Kemas* are one act, *Daftar Ambil*, on the list, its status popup, the bulk *Ubah Status* and the order's page alike — [pick-is-one-act](warehouse_order_list_decision.md#pick-is-one-act).
+
+## a-pick-card-shows-asked-and-scanned
+
+> Owner, 2026-12-29 — as understood: a product says how many are asked and how many are scanned as two figures of its own;
+> by order, the head names the resi and the order ID and how much of the order is counted; on a phone each product is a
+> block.
+
+```
+Per Produk                                            Per Resi & ID
+┌ [img] Kaos Polos Hitam — M        [Sebagian] ┐      ┌░▥ AJ0876206209 ⧉   🧾 2512ABC ⧉ ░░ 3 / 4 item [Sebagian] ┐
+│ untuk 3 pesanan     [Diminta 4][Dipindai 1]  │      │ [img] Kaos …  (▦ A-01-1 ①)  [Diminta 2][Dipindai 1] …    │
+│ (▦ A-01-1 ①) (▦ B-02-1 ②)   [−][+][✓✓ Penuhi]│      │───────────────────────────────────────────────────────────│
+└──────────────────────────────────────────────┘      │ [img] Topi …  (▦ C-03-1 ①)  [Diminta 2][Dipindai 2] …    │
+                                                      └───────────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the two figures | a gray box each: *Diminta* amber, *Dipindai* green, under the state's badge |
+| a rack's pill | its quantity is a circle in it |
+| by order | the head on gray, the resi first and bold, both copied by a click; a line between the products, edge to edge |
+| the summary | Total, Sudah diambil, Sisa, Tanpa rak: coloured, each with its icon, no note under them |
+| a phone | a block per product, the figures across it, bigger buttons. The head is the resi and the order ID alone, on one line when both fit |
+| the words | *Per Resi & ID*; no *AWB* in Indonesian |
+| a scan past the need | sounds as already full, not as an error ([each-scan-answers-with-its-own-sound](warehouse_order_list_decision.md#each-scan-answers-with-its-own-sound)) |
+| shared | the stock transfer's pick draws the same cards |
+| built | `PickProductCard.tsx`, `PickGroupCard.tsx`, `pickParts.tsx` (`PickQty`, `PickPhoneBlock`) |
+
+**What it replaces.** The count over its state, *1 / 4* and *Sebagian*, on the cards of
+[a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand); how it is counted is unchanged.
+
+```mermaid
+flowchart LR
+  C["the count per order × product"] --> P["a product's two figures and its state"]
+  C --> H["an order's head — n / total item and its state"]
+  C --> S["the four summary cards"]
+```
 
 # Contradiction
 

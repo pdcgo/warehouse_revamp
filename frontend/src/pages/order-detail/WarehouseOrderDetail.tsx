@@ -315,7 +315,7 @@ export function WarehouseOrderDetailPage() {
         <ReportFoundFromOrderDialog
           key={order.id.toString()}
           warehouseId={current.teamId}
-          orderId={order.id}
+          order={order}
           lines={order.items.map((i) => ({
             productId: i.productId,
             productCode: i.productCode,

@@ -1096,13 +1096,15 @@
     "actions": "Aksi",
     "viewDetail": "Lihat Detail",
     "step": {
-      "confirm": "Dikemas",
+      "confirm": "Pengambilan",
+      "picked": "Pengemasan",
       "packed": "Selesai dikemas",
       "handover": "Sudah diserahkan"
     },
     "stage": {
       "pending": "Menunggu",
       "processed": "Diproses",
+      "picked": "Pengemasan",
       "packed": "Selesai dikemas",
       "shipping": "Sudah diserahkan",
       "shipped": "Dikirim",
@@ -1314,6 +1316,7 @@
     "timeline": {
       "placed": "Pesanan dibuat",
       "confirmed": "Pesanan dikonfirmasi",
+      "picked": "Sudah diambil",
       "packed": "Selesai dikemas",
       "shipping": "Diserahkan ke kurir",
       "shipped": "Sedang dikirim",
@@ -1332,6 +1335,7 @@
       "userRef": "Pengguna #{{id}}",
       "awaitingConfirm": "Menunggu konfirmasi",
       "awaitingPick": "Menunggu diambil",
+      "awaitingPack": "Menunggu dikemas",
       "awaitingShip": "Menunggu kurir",
       "awaitingShipped": "Menunggu terlihat jalan di platform",
       "awaitingDelivery": "Dalam perjalanan ke pembeli",
@@ -1420,8 +1424,6 @@
       "badgeHint": "Penjual mengganti nomor resi atau file resi setelah dicetak — cetak lagi.",
       "pickHint": "Penjual mengganti nomor resi atau file resi pesanan ini setelah dicetak. Cetak resi baru sebelum dikemas.",
       "filter": "Perlu cetak ulang",
-      "handover": "Cetak ulang resi dulu",
-      "handoverHint": "Pesanan #{{id}}: resinya diganti setelah dicetak — cetak yang baru lalu tempel.",
       "sellerHint": "Gudang sudah mencetak resi ini. Perubahan yang disimpan meminta gudang mencetak ulang resi."
     },
     "tags": {
@@ -1471,7 +1473,7 @@
       "importSubtitle": "Pilih tim penjual yang pesanannya diperbarui file ini"
     },
     "confirmList": {
-      "awb": "AWB",
+      "awb": "Resi",
       "orderId": "Order ID",
       "courier": "Kurir"
     },
@@ -1481,7 +1483,8 @@
     "receiptDropTitle": "Upload resi",
     "receiptDropHint": "Unggah file resi",
     "receiptDropRelease": "Lepaskan untuk mengunggah",
-    "receiptWrongType": "Hanya foto atau PDF."
+    "receiptWrongType": "Hanya foto atau PDF.",
+    "movedSince": "sekarang {{status}} — sudah berubah sejak dibuka. Cek dulu barangnya."
   },
   "orderDetail": {
     "nav": {
@@ -1507,6 +1510,7 @@
       "count": "{{used}} / {{max}}",
       "add": "Tambah Catatan",
       "failed": "Catatan tidak bisa ditambahkan",
+      "emptyHint": "Tulis yang perlu diketahui tentang pesanan ini. Tim penjual dan gudang sama-sama membacanya.",
       "empty": "Belum ada catatan untuk pesanan ini."
     },
     "items": {
@@ -4696,23 +4700,59 @@
     "loading": "Membaca jejak pengiriman"
   },
   "warehouseOrders": {
+    "subtitle": "Memproses pesanan yang masuk ke gudang, scan resi yang masih dalam proses pengambilan atau pengemasan akan membuka validasi.",
+    "subtitleShort": "Proses pesanan, scan resi untuk validasi.",
+    "pending": {
+      "picked": {
+        "label": "Status Pengemasan",
+        "reason": "Server belum mengenal status ini dan masih perlu disesuaikan. Yang masih ditolak: Sudah Diambil di Daftar Ambil (pindah ke Pengemasan), tab Pengemasan, serta Selesai Dikemas dan Paksa Selesai Dikemas langsung dari Perlu konfirmasi."
+      },
+      "dateType": {
+        "label": "Tanggal Pengemasan dan Dibatalkan",
+        "reason": "Server belum bisa menyaring order dari tanggal masuk kedua status ini, jadi memilihnya belum menyempitkan daftar."
+      },
+      "deadline": {
+        "label": "Filter batas kirim",
+        "reason": "Server belum punya filter ini, jadi memilihnya belum menyempitkan daftar."
+      }
+    },
+    "stat": {
+      "open": "Perlu diproses",
+      "openNote": "belum diserahkan ke kurir",
+      "toConfirmNote": "baru masuk, belum dikerjakan",
+      "toPickNote": "menunggu diambil",
+      "toPackNote": "menunggu dikemas",
+      "toHandOverNote": "menunggu diserahkan ke kurir",
+      "unit": "pesanan",
+      "caption": "Filter tim mempengaruhi statistik."
+    },
     "col": {
+      "seller": "Penjual",
+      "mpShort": "MP",
       "id": "ID",
       "createdBy": "Dibuat oleh",
       "shop": "Toko MP",
-      "awb": "AWB",
-      "created": "Tanggal",
+      "awb": "Resi",
       "mpDate": "Tanggal MP",
       "items": "Barang"
     },
     "tab": {
+      "nav": "Tahap pesanan",
       "toConfirm": "Perlu konfirmasi",
+      "cancelled": "Dibatalkan",
       "all": "Semua"
     },
     "filter": {
+      "deadline": {
+        "all": "Semua batas kirim",
+        "overdue": "Terlewat",
+        "today": "Hari ini",
+        "later": "Besok & seterusnya"
+      },
       "team": "Semua tim",
       "courier": "Semua jasa kirim",
       "group": {
+        "deadline": "Batas kirim",
         "marketplace": "Marketplace",
         "courier": "Jasa kirim",
         "tag": "Tag",
@@ -4748,31 +4788,30 @@
       "changeStep": "Ubah Status",
       "print": "Cetak Resi",
       "title": "Pilih order untuk aksi massal",
-      "hint": "Centang order yang ingin diproses secara bersamaan.",
+      "none": "Tidak ada aksi untuk order yang dipilih",
+      "hint": "Centang order yang ingin diproses secara bersamaan, juga bisa dengan tekan <kbd>Shift</kbd> pada baris, tarik ke baris lain, lalu klik.",
       "ofTotal_other": "dari {{count}} order",
       "exportAll": "Ekspor Semua"
     },
     "moveConfirm": {
-      "one": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]].",
-      "many_other": "{{count}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
-      "skipped_other": "{{count}} order lain yang dicentang tidak ikut — statusnya bukan [[from]]."
+      "toShort": "menjadi",
+      "skipped_other": "{{count}} order lain yang dicentang tidak ikut — statusnya bukan {{status}}.",
+      "takeAll": "Centang semua pesanan",
+      "to": "Status diubah menjadi",
+      "courier": "Pengiriman"
     },
     "row": {
       "actions": "Aksi order",
-      "moveTo": "Pindah ke {{step}}",
-      "backTo": "Kembalikan ke {{step}}",
       "findParcel": "Cari Paket",
       "printLabel": "Cetak Resi",
-      "open": "Ambil Pesanan",
       "noReceipt": "Tidak Ada File Resi",
       "select": "Pilih order {{id}}",
       "selectAll": "Pilih semua order di halaman ini",
-      "detail": "Detail Pesanan",
-      "pickShort": "Ambil",
-      "handoverShort": "Serahkan",
+      "detail": "Lihat Detail",
       "menuTitle": "Order #{{id}}"
     },
     "back": {
+      "confirmShort": "Kembalikan",
       "title": "Kembalikan ke Perlu Konfirmasi",
       "warning": "Order kembali ke antrean dan progresnya dibatalkan. Stok di rak tidak berubah — barang sudah dihitung keluar saat order dibuat.",
       "reason": "Alasan",
@@ -4781,38 +4820,56 @@
     },
     "scan": {
       "placeholder": "Scan, atau ketik lalu tekan Enter",
-      "manual": "Input manual",
-      "manualPlaceholder": "Ketik nomor resi lalu tekan Enter"
+      "manualTitle": "Input Manual",
+      "manualLabel": "Resi atau order ID",
+      "manualHint": "Satu resi atau order ID per baris. Shift + Enter untuk langsung menambahkan.",
+      "manualHintShort": "Satu resi atau order ID per baris.",
+      "manualAdd": "Tambahkan",
+      "colOrderId": "Order ID",
+      "total": "Total",
+      "tabAll": "Semua",
+      "tabEmpty": "Tidak ada pesanan di tab ini",
+      "validWhen": "Valid jika status pesanannya",
+      "colValid": "Valid",
+      "reload": "Muat ulang",
+      "remove": "Keluarkan dari daftar",
+      "validYes": "Valid",
+      "validNo": "Tidak valid",
+      "validNone": "Tidak ditemukan"
     },
     "handover": {
       "title": "Pindai untuk Diserahkan",
       "scanHint": "Scan resi — paketnya terdeteksi otomatis, tanpa perlu klik apa pun.",
-      "ready": "Siap",
-      "wrongStep": "Belum selesai dikemas — {{step}}",
-      "notFound": "Tidak ditemukan",
-      "handedOver": "Sudah diserahkan",
-      "failed": "Gagal",
       "submit": "Serahkan {{count}} Paket",
       "done_one": "{{count}} paket diserahkan",
       "done_other": "{{count}} paket diserahkan",
-      "several": "Beberapa order — tidak ada yang diserahkan",
-      "severalHint": "{{orders}} memakai resi ini. Tanyakan ke tim seller atau admin gudang mana yang dikirim.",
-      "perCourier": "Per kurir",
-      "parcels_one": "{{count}} paket",
-      "parcels_other": "{{count}} paket"
+      "file": {
+        "name": "serah-kurir",
+        "resi": "Resi",
+        "orderId": "Order ID",
+        "codes": "Kode produk",
+        "names": "Nama produk",
+        "kinds": "Jenis produk",
+        "units": "Total stok",
+        "orderStatus": "Status order",
+        "scanStatus": "Status scan"
+      },
+      "perCourier": "Per kurir"
     },
     "find": {
       "title": "Cari Paket Ini",
-      "lookingFor": "Mencari",
-      "help": "Scan resi di tumpukan sampai ada yang berbunyi cocok.",
-      "match": "Cocok — ini paketnya",
-      "noMatch": "Bukan paket ini"
+      "looking": "Mencari paket ini",
+      "help": "Scan resi di tumpukan sampai paketnya ketemu.",
+      "match": "Paket ketemu",
+      "matchHint": "Teks yang dipindai cocok dengan paket ini.",
+      "noMatch": "Bukan paket ini",
+      "noMatchHint": "Teks yang dipindai tidak sesuai dengan paket ini."
     },
     "moved": "Dipindah ke {{step}}",
     "notMoved": "{{count}} pesanan tidak dipindah",
     "scanLabel": {
       "title": "Pindai Resi",
-      "help": "Scan resi paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka halaman ambilnya.",
+      "help": "Scan resi paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka daftar ambilnya.",
       "searching": "Mencari {{code}}…",
       "none": "Tidak ada order gudang ini dengan resi {{code}}.",
       "cancelledOnly": "Resi {{code}} hanya milik order yang sudah batal ({{orders}}) — tidak ada yang perlu diambil.",
@@ -4824,31 +4881,35 @@
     },
     "emptyReturns": "Tidak ada retur ke gudang ini.",
     "pickStation": {
-      "door": "Pindai untuk Kemas",
-      "title": "Pindai untuk Kemas",
-      "labelHelp": "Hanya pesanan Dikemas gudang ini yang masuk daftar. Pesanan lain ditampilkan dengan statusnya.",
-      "scanHint": "Scan resi — pesanannya masuk daftar. Lalu Ambil Pesanan membuka daftar ambil untuk semuanya.",
-      "list_other": "Pesanan dipindai ({{count}})",
-      "remove": "Hapus dari daftar",
-      "pick_other": "Ambil Pesanan {{count}}",
+      "forceConfirmShort": "Paksa",
+      "door": "Pindai untuk Ambil",
+      "title": "Pindai untuk Ambil",
+      "scanHint": "Scan resi — pesanannya masuk daftar. Lalu Daftar Ambil membuka semuanya sekaligus.",
+      "pick_other": "Daftar Ambil {{count}}",
       "force": "Paksa Selesai Dikemas",
       "forceTitle": "Paksa Selesai Dikemas tanpa scan?",
       "forceBody": "{{ref}} jadi Selesai dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
       "forceConfirm": "Ya, Paksa Selesai Dikemas",
-      "notConfirmed": "Tidak masuk daftar: hanya pesanan Dikemas yang diambil.",
       "refused": "Tidak dipindah: {{reason}}",
       "moveFailed": "Pesanan tidak bisa dipindah.",
       "statusPopup": {
         "title": "Ubah status",
+        "titleMany_other": "Status {{count}} order",
         "open": "Ubah status {{ref}}",
-        "now": "Sekarang",
-        "moveTo": "Pindah ke {{step}}",
-        "scan": "Kemas dengan scan",
-        "scanHint": "Membuka Pindai untuk Kemas dengan pesanan ini di daftarnya",
-        "forceHint": "Selesai dikemas tanpa memindai barangnya",
-        "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan."
-      },
-      "forceBodyMany": "{{count}} pesanan jadi Selesai dikemas tanpa barangnya dipindai. Riwayat tiap pesanan mencatat dipaksa, tanpa scan oleh {{who}}."
+        "now": "dari",
+        "forwardTo": "Maju ke {{step}}",
+        "backTo": "Mundur ke {{step}}",
+        "pick": "Daftar Ambil",
+        "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan.",
+        "validate": "Validasi"
+      }
+    },
+    "packScan": {
+      "title": "Pindai untuk Kemas",
+      "scanHint": "Scan resi paket yang sudah dikemas — barangnya sudah discan waktu diambil.",
+      "submit": "Kemas {{count}} Paket",
+      "done_one": "{{count}} paket selesai dikemas",
+      "done_other": "{{count}} paket selesai dikemas"
     }
   },
   "settlementImports": {
@@ -6495,7 +6556,7 @@
         "mp_total": "Total MP dibatalkan"
       },
       "ordersMoves": {
-        "confirmed_count": "Dikemas",
+        "confirmed_count": "Dikonfirmasi",
         "back_to_pending_count": "Kembali menunggu",
         "packed_count": "Selesai dikemas",
         "handed_over_count": "Sudah diserahkan",
@@ -7040,7 +7101,7 @@
     "selling": {
       "orderNotFound": "Pesanan ini tidak ditemukan.",
       "orderAlreadyCancelled": "Pesanan ini sudah dibatalkan.",
-      "orderOnlyPendingCancels": "Hanya pesanan pending yang bisa dibatalkan — gudang mengembalikan pesanan yang sudah diproses atau dikemas ke pending dulu.",
+      "orderOnlyPendingCancels": "Hanya pesanan pending yang bisa dibatalkan — gudang mengembalikan pesanan yang sudah diproses, diambil, atau dikemas ke pending dulu.",
       "orderStockCounted": "Stok opname #{{id}} sedang menghitung stok pesanan ini di {{rack}} — batalkan setelah opname difinalisasi atau dibatalkan.",
       "orderKeyMissing": "Pesanan ini terkirim tanpa kunci kirimnya — muat ulang halaman lalu kirim lagi.",
       "orderKeyReserved": "Kunci kirim pesanan ini bukan buatan form — muat ulang halaman lalu kirim lagi.",
@@ -7708,7 +7769,6 @@
   },
   "bulkPick": {
     "title": "Daftar Ambil",
-    "bar": "Ambil Pesanan",
     "summary_other": "{{count}} pesanan · {{units}} barang",
     "view": {
       "product": "Per Produk",
@@ -7726,10 +7786,8 @@
     "openLabel": "Buka pesanan {{ref}} untuk di-scan",
     "empty": {
       "title": "Belum ada pesanan dipilih",
-      "hint": "Centang pesanan Dikemas di daftar, lalu Daftar Ambil."
-    },
-    "skipped": "{{count}} bukan Dikemas — dilewati",
-    "noneConfirmed": "Tidak ada pesanan Dikemas yang dicentang"
+      "hint": "Centang pesanan di tab Pengambilan, lalu Ambil."
+    }
   },
   "printReceipts": {
     "title": "Cetak Resi",
@@ -7741,7 +7799,7 @@
     "settings": {
       "title": "Pengaturan Cetak",
       "statusChange": "Konfirmasi setelah dicetak",
-      "statusChangeOn": "Order yang statusnya Perlu konfirmasi ketika dicetak, sekaligus diubah statusnya menjadi Dikemas.",
+      "statusChangeOn": "Order yang statusnya Perlu konfirmasi ketika dicetak, sekaligus diubah statusnya menjadi Pengambilan.",
       "statusChangeOff": "Resi dicetak dan setiap order tetap di langkahnya.",
       "monitorHint": "Tim pemantau hanya mencetak — tidak ada order yang dipindah.",
       "unboxing": "Peringatan unboxing",
@@ -7779,7 +7837,7 @@
       "onlyThis": "Yang diubah hanya status yang [[from]], di luar ini statusnya tidak berubah.",
       "printOnly": "Hanya Cetak",
       "confirm": "Ubah Status",
-      "awb": "AWB",
+      "awb": "Resi",
       "courier": "Kurir"
     },
     "preview": {
@@ -7790,11 +7848,11 @@
       "invalid": {
         "notHere": "Bukan order gudang ini.",
         "noLabel": "Tanpa resi — minta penjual melampirkannya.",
-        "awb": "AWB ini tidak valid — hanya huruf, angka, - dan |.",
+        "awb": "Nomor resi ini tidak valid — hanya huruf, angka, - dan |.",
         "notFile": "File ini bukan PDF atau gambar."
       },
       "orderId": "Order ID",
-      "subtitle": "Gambaran AWB yang akan dicetak nantinya"
+      "subtitle": "Gambaran resi yang akan dicetak nantinya"
     },
     "zoom": {
       "in": "Perbesar",
@@ -7802,8 +7860,8 @@
       "fit": "Pas lebar pratinjau"
     },
     "nav": {
-      "title": "AWB",
-      "noAwb": "Tanpa AWB",
+      "title": "Resi",
+      "noAwb": "Tanpa nomor resi",
       "checkOne": "Cetak resi order #{{id}}",
       "selectAll": "Pilih semua",
       "group": "{{name}} ({{count}})",
@@ -7830,11 +7888,11 @@
       "printed": "Sudah dicetak",
       "printedNote": "sudah dicetak dalam jangka waktu {{hours}} jam",
       "notPrinted": "Belum dicetak",
-      "notPrintedNote": "AWB valid dan belum dicetak",
+      "notPrintedNote": "nomor resi valid dan belum dicetak",
       "reprint": "Cetak ulang",
       "reprintNote": "resi diganti setelah dicetak",
       "invalid": "Tidak valid",
-      "invalidNote": "tanpa resi, bukan file, atau AWB salah"
+      "invalidNote": "tanpa resi, bukan file, atau nomor resi salah"
     },
     "printCount_one": "Cetak {{count}} Resi",
     "printCount_other": "Cetak {{count}} Resi",
@@ -7847,15 +7905,15 @@
     "invalid": {
       "notHere": "Bukan dari gudang ini",
       "noLabel": "Tanpa resi",
-      "awb": "AWB tidak valid",
+      "awb": "Nomor resi tidak valid",
       "notFile": "Bukan PDF atau gambar"
     },
     "toast": {
       "printed_one": "{{count}} resi dikirim ke printer",
       "printed_other": "{{count}} resi dikirim ke printer",
       "notPrinted": "Tidak dicetak: {{list}}",
-      "moved_one": "{{count}} order dipindah ke Dikemas",
-      "moved_other": "{{count}} order dipindah ke Dikemas",
+      "moved_one": "{{count}} order dipindah ke Pengambilan",
+      "moved_other": "{{count}} order dipindah ke Pengambilan",
       "notMoved_one": "{{count}} order tidak dipindah",
       "notMoved_other": "{{count}} order tidak dipindah"
     }
@@ -8469,13 +8527,9 @@
   },
   "warehouseOrderDetail": {
     "section": {
-      "items": "Barang",
       "info": "Info",
       "return": "Retur"
     },
-    "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
-    "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
-    "orderRef": "Order ID",
     "team": "Tim",
     "shopRef": "Toko #{{id}}",
     "courier": "Kurir",
@@ -8502,33 +8556,33 @@
     },
     "summary": {
       "total": "Total",
-      "totalNote": "Item yang harus diambil",
       "picked": "Sudah diambil",
-      "pickedNote": "Di-scan atau dihitung manual",
       "remaining": "Sisa",
-      "remainingNote": "Belum diambil",
-      "unplaced": "Tanpa rak",
-      "unplacedNote": "Item tanpa rak untuk didatangi"
+      "unplaced": "Tanpa rak"
     },
     "products": {
       "title": "Produk",
       "line": "Daftar produk yang harus diambil pada sesi kali ini",
-      "lineAwb": "Barang tiap pesanan, dikelompokkan per AWB",
+      "lineAwb": "Barang tiap pesanan, dikelompokkan per resi",
       "scan": "Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah."
     },
     "view": {
       "label": "Tampilkan produk",
-      "product": "Produk",
-      "awb": "Per AWB"
+      "product": "Per Produk",
+      "awb": "Per Resi & ID"
     },
     "card": {
       "inc": "Tambah satu",
       "dec": "Kurangi satu",
       "fill": "Penuhi"
     },
+    "qty": {
+      "asked": "Diminta",
+      "scanned": "Dipindai"
+    },
     "awb": {
-      "title": "AWB {{awb}}",
-      "none": "Tanpa AWB"
+      "orderId": "Order ID",
+      "none": "Tanpa resi"
     },
     "details": {
       "title": "Detail Sesi",
@@ -8538,22 +8592,24 @@
     },
     "orders": {
       "title": "Pesanan",
-      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai selesai dikemas",
-      "awb": "AWB",
-      "leftOut": "Tidak ikut diambil — bukan Dikemas",
+      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai sudah diambil atau selesai dikemas",
+      "awb": "Resi",
+      "leftOut": "Tidak ikut diambil",
       "checkAll": "Centang semua yang terpenuhi",
       "check": "Centang pesanan {{id}}",
       "open": "Buka pesanan {{id}}"
     },
     "nothing": {
       "title": "Tidak ada yang perlu diambil",
-      "hint": "Tidak ada pesanan Dikemas di sini — tidak ada yang menunggu diambil."
+      "hint": "Semua pesanan di sini sudah ditandai, atau statusnya sudah tidak perlu diambil."
     },
     "notFound": {
       "title": "Tidak ada pesanan untuk diambil",
       "hint": "Tidak ada pesanan ini yang dikirim dari gudang ini."
     },
     "toast": {
+      "picked_one": "{{count}} pesanan sudah diambil, lanjut ke Pengemasan",
+      "picked_other": "{{count}} pesanan sudah diambil, lanjut ke Pengemasan",
       "packed_one": "{{count}} pesanan ditandai selesai dikemas",
       "packed_other": "{{count}} pesanan ditandai selesai dikemas"
     },
@@ -8561,6 +8617,21 @@
       "waiting": "Menunggu",
       "partial": "Sebagian",
       "picked": "Diambil"
+    },
+    "validate": {
+      "title": "Validasi {{ref}}",
+      "note": "Setelah semua produk tervalidasi, status pesanan ini otomatis berubah dari <from/> menjadi <to/>.",
+      "progress": "Proses validasi",
+      "counted": "Tervalidasi",
+      "scan": "Scan QR code pada setiap produk sampai jumlahnya sesuai.",
+      "saving": "Semua produk tervalidasi, mengubah status pesanan…",
+      "done": "{{ref}} tervalidasi, status menjadi {{status}}",
+      "refused": "{{ref}} belum bisa ditandai selesai dikemas",
+      "again": "Coba Lagi",
+      "notNow": {
+        "title": "{{ref}} tidak bisa divalidasi",
+        "hint": "Statusnya sekarang {{status}}. Validasi hanya untuk pesanan {{from}}."
+      }
     }
   },
   "markdown": {

@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
-import { teams } from "../../../../.storybook/fixtures";
+import { orders, teams } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { REPRINT, withReprintedOrders } from "../../../../.storybook/reprintLabelScenario";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { At103, AtElsewhere, FromTheList, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
-// THE WAREHOUSE'S ORDER PAGE — the heading: the title that sticks, the shop and the seller (in Info now), the way back, an
-// order that is not this building's. The page's stories are grouped by the part of the screen they are about
+// THE WAREHOUSE'S ORDER PAGE — the heading: the title that sticks, the two references under it, the shop and the seller (in
+// Info), the way back, an order that is not this building's. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -21,9 +21,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE HEADING STICKS ONCE IT HAS SCROLLED AWAY (the-title-row-is-the-sticky-bar) — hidden while it is on screen; after a
-// jump down the page, the number in small with its STEP AND ITS DEADLINE under it, not the shop (owner: *"di heading
-// sticky, di bawah pesanan ganti status dan deadline jika ada"*, the-sticky-bar-says-the-step-and-the-deadline), back, and
-// the acts as icons.
+// jump down the page, the number in small with its STEP AND ITS DEADLINE under it, not the shop
+// (the-sticky-bar-says-the-step-and-the-deadline), back, and the order's next step still a button.
 export const TheTitleSticks: Story = {
   name: "Title sticks",
   play: async ({ canvasElement }) => {
@@ -44,25 +43,27 @@ export const TheTitleSticks: Story = {
     );
     await expect(bar).not.toHaveTextContent("Melati Official");
     await expect(within(bar).getByTestId("warehouse-order-sticky-back")).toBeVisible();
-    await expect(within(bar).getByTestId("warehouse-order-open-pick-sticky")).toBeVisible();
+    await expect(within(bar).getByTestId("warehouse-order-move-confirm-sticky")).toBeVisible();
   },
 };
 
-// WHOSE PARCEL IT IS, IN INFO (owner: *"order id dan info di atas taruh saja di info order, info order di atas tag"*,
-// info-carries-the-subject-above-tag) — no card over the page: Info leads with the marketplace's Order ID, which copies,
-// and the selling team as *Team* (owner: *"ganti aja jadi tim"*), no type badge (a-team-of-a-known-type-shows-no-badge);
-// the shop and its marketplace are folded under *Created by* (owner: *"shop di bawah created by"*,
-// info-folds-under-created-by). The order's number copies too: it is what people quote.
+// WHOSE PARCEL IT IS (the-order-page-has-the-parcel-pages-shape) — the marketplace's Order ID and the resi are pills under
+// the title, each of them copies, as the number itself does. Info leads with the selling team as *Team*, no type badge
+// (a-team-of-a-known-type-shows-no-badge); the shop and its marketplace are folded under *Created by*
+// (info-folds-under-created-by).
 export const TheShopAndTheSeller: Story = {
-  name: "Shop and seller in Info",
+  name: "References under the title, whose it is in Info",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const info = canvas.getByTestId("warehouse-order-info");
 
-    await expect(canvas.queryByTestId("warehouse-order-subject")).toBeNull();
-    await expect(
-      within(within(info).getByTestId("warehouse-order-ref")).getByRole("button", { name: /SP-2409-8841/ }),
-    ).toBeInTheDocument();
+    for (const [pill, value] of [
+      ["warehouse-order-ref", "SP-2409-8841"],
+      ["warehouse-order-resi", orders.find((o) => o.id === 101n)!.receiptCode],
+    ] as const) {
+      await expect(canvas.getByTestId(pill)).toHaveTextContent(value);
+      await expect(info).not.toHaveTextContent(value);
+    }
     const seller = within(info).getByTestId("warehouse-order-seller");
     await waitFor(() => expect(seller).toHaveTextContent("Toko Melati"));
     await expect(seller).not.toHaveTextContent("Selling");
@@ -76,7 +77,7 @@ export const TheShopAndTheSeller: Story = {
   },
 };
 
-// THE TEAM'S PICTURE, WHEN IT HAS ONE (owner: *"apa tim punya gambar?"*) — a team manager sets it in Pengaturan; Info's
+// THE TEAM'S PICTURE, WHEN IT HAS ONE — a team manager sets it in Pengaturan; Info's
 // *Team* shows it, and a click opens it big (a-small-picture-opens-its-preview). Toko Melati is given one for this story
 // alone; with none, its initials show and open nothing.
 export const TheTeamsPictureOpensBig: Story = {
@@ -104,8 +105,8 @@ export const TheTeamsPictureOpensBig: Story = {
   },
 };
 
-// THE TEAM AND THE PERSON WHO TYPED IT IN, EACH WITH THEIR PICTURE, SMALL AND ROUND (owner: *"created by juga punya gambar,
-// gambar keduanya buat lebih kecil dan circle"*) — the shared TeamItem and UserItem at `xs`, the team's drawn as a circle.
+// THE TEAM AND THE PERSON WHO TYPED IT IN, EACH WITH THEIR PICTURE, SMALL AND ROUND — the shared TeamItem and UserItem at
+// `xs`, the team's drawn as a circle.
 export const TheTwoPicturesAreSmallAndRound: Story = {
   name: "Team and typist pictures",
   play: async ({ canvasElement }) => {
