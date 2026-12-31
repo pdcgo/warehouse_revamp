@@ -62,8 +62,12 @@ func (s *Service) OrderExport(
 	out := &exportStream{stream: stream}
 	logger := slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{ReplaceAttr: dropTime}))
 
+	// ONE "now" for the whole file — the count and every batch judge the ship-by deadline against the same moment, so
+	// an order crossing into Terlewat mid-export is neither counted and dropped nor written twice.
+	now := orderClock()
+
 	base := func() *gorm.DB {
-		query := scopedOrders(s.db.WithContext(ctx).Model(&selling_service_models.Order{}), teamID, filter)
+		query := scopedOrders(s.db.WithContext(ctx).Model(&selling_service_models.Order{}), teamID, filter, now)
 
 		// The tab — one status or several (statusFilter, as the list reads it).
 		query = statusFilter(query, filter)

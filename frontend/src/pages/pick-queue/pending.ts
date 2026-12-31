@@ -3,21 +3,23 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 // WHAT THE WAREHOUSE'S ORDER LIST CANNOT DO YET — in ONE list (features/pending). The number on a badge is the position
 // in this array.
 
-/** One unwired part of the screen. The id is also its i18n key (`warehouseOrders.pending.<id>`). */
-export type PendingId = "dateType" | "deadline";
+/**
+ * One unwired part of the screen. The id is also its i18n key (`warehouseOrders.pending.<id>`). `never` while the list is
+ * empty: no control can mark itself against an id nobody declared.
+ */
+export type PendingId = never;
 
-// The status `picked` (Pengemasan) is on the server since #575 (selling 00066, frada's a114e8ed adapted): → picked,
-// pending → packed confirmed on the way, and `seen_statuses` are served — no mark left for it here.
+// ⚠ THE LIST IS EMPTY (2026-12-31, #576). `NotImplementedSummary` renders nothing for an empty list; the file and the
+// summary mount stay so the next part built ahead of the system is one entry here (restock-selling's list is the
+// precedent).
 const PARTS: PendingPart<PendingId>[] = [
-  // ⚠ TWO OF THE DATE FILTER'S TYPES (dateTypes.ts) HAVE NO `OrderDateField`: the day an order entered Pengemasan, and the
-  // day it was cancelled. TO ASK FOR: `ENTERED_PICKED` and `ENTERED_CANCEL`, read from the timeline as the five there are.
-  // Until then a window on one of them is not sent, so the list is not narrowed by another date instead.
-  { id: "dateType", kind: "dropped" },
-
-  // ⚠ NO DEADLINE FILTER IN `OrderListFilter`. TO ASK FOR: one of three, on `platform_shipment_deadline` of the orders whose
-  // clock still runs (features/orders/deadline.ts, `orderDeadline`) — past now · the rest of today, Asia/Jakarta · from
-  // tomorrow on. An order with no deadline is under none of them. The list, its count and the export read it alike.
-  { id: "deadline", kind: "dropped" },
+  // (The status `picked` (Pengemasan) carried a mark until it was on the server — #575, selling 00066, frada's a114e8ed
+  // adapted: → picked, pending → packed confirmed on the way, and `seen_statuses` served.)
+  // (Two of the date filter's types, Pengemasan and Dibatalkan, carried a `dropped` mark, `dateType`, until
+  // `OrderDateField` gained `ENTERED_PICKED` and `ENTERED_CANCEL`, read off the timeline as the other five — #576,
+  // the-warehouse-lists-date-has-a-type-per-status.)
+  // (The ship-by deadline filter carried a `dropped` mark, `deadline`, until `OrderListFilter.shipment_deadline` narrowed
+  // the list, its count and Ekspor alike — #576, the-warehouse-list-filters-by-ship-by-deadline.)
 ];
 
 /** What the badges and the summary on this screen read. */

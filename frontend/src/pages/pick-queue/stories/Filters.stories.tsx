@@ -9,7 +9,7 @@ import { testsAt } from "../../../../.storybook/testViewport";
 import { teams } from "../../../../.storybook/fixtures";
 import { escapeFrom } from "../../../components/chrome/layerStory";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { OrderDateField } from "../../../gen/warehouse/selling/v1/order_pb";
+import { OrderDateField, OrderDeadlineWindow } from "../../../gen/warehouse/selling/v1/order_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { PickQueuePage } from "../index";
 import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
@@ -27,6 +27,10 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** The ship-by window the last list read asked for — read off the `orderList` spy a story's `beforeEach` sets. */
+const deadlineAsked = () =>
+  (callsOf(orderClient.orderList).at(-1)! as [{ filter: { shipmentDeadline: OrderDeadlineWindow } }])[0].filter.shipmentDeadline;
 
 /** The crew's filters — search, date, team, marketplace, courier. No "filter type", no second status. */
 export const TheFiltersAreTheCrews: Story = {
@@ -212,35 +216,47 @@ export const TheActiveFiltersAreNamed: Story = {
 
 /**
  * BATAS KIRIM IN THE PANEL (the-warehouse-list-filters-by-ship-by-deadline) — All, Overdue, Today, Tomorrow & later as chips,
- * the group marked: the server cannot narrow by it yet. Applied it is in the address and a chip under the strip, whose ×
- * sets it back.
+ * unmarked: the server narrows by it (`shipment_deadline`, #576). Applied it is in the address, a chip under the strip
+ * whose × sets it back — and the list read asks for that window.
  */
 export const TheDeadlineIsChips: Story = {
   name: "Desktop — ship by, as chips",
   globals: testsAt("desktop1440"),
+  beforeEach: () => {
+    const spy = spyOn(orderClient, "orderList");
+    return () => spy.mockRestore();
+  },
   render: () => <AtTheList />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
+    await expect(deadlineAsked()).toBe(OrderDeadlineWindow.UNSPECIFIED);
+
     const panel = await filterControls(canvasElement);
     const group = panel.getByTestId("warehouse-orders-deadline-filter");
-    await expect(within(group).getByTestId("not-implemented-deadline")).toBeInTheDocument();
+    await expect(within(group).queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
     const chips = within(group).getAllByTestId(/^warehouse-orders-deadline-chip-/);
     await expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Overdue", "Today", "Tomorrow & later"]);
 
     await userEvent.click(panel.getByTestId("warehouse-orders-deadline-chip-today"));
     await userEvent.click(panel.getByTestId("warehouse-orders-filters-apply"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("deadline=today"));
+    await waitFor(() => expect(deadlineAsked()).toBe(OrderDeadlineWindow.TODAY));
     await expect(await canvas.findByTestId("warehouse-orders-filters-applied-deadline")).toHaveTextContent("Ship-by deadline: Today");
     await userEvent.click(canvas.getByTestId("warehouse-orders-filters-applied-deadline-remove"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("deadline"));
+    await waitFor(() => expect(deadlineAsked()).toBe(OrderDeadlineWindow.UNSPECIFIED));
   },
 };
 
-/** …AND ON A PHONE it is a select like the sheet's others, first of them, a pick reading after its name. */
+/** …AND ON A PHONE it is a select like the sheet's others, first of them, a pick reading after its name — and sent. */
 export const OnAPhoneTheDeadlineIsASelect: Story = {
   name: "Phone — ship by, as a select",
   globals: { viewport: { value: "mobile2" } },
+  beforeEach: () => {
+    const spy = spyOn(orderClient, "orderList");
+    return () => spy.mockRestore();
+  },
   render: () => <AtTheList />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -249,6 +265,7 @@ export const OnAPhoneTheDeadlineIsASelect: Story = {
     const select = sheet.getByTestId("warehouse-orders-deadline");
     await expect(select).toHaveTextContent("All ship-by deadlines");
     await expect(sheet.queryByTestId("warehouse-orders-deadline-chip-all")).toBeNull();
+    await expect(within(sheet.getByTestId("warehouse-orders-deadline-filter")).queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
 
     await userEvent.click(select);
     const overdue = await sheet.findByTestId("warehouse-orders-deadline-option-overdue");
@@ -256,13 +273,14 @@ export const OnAPhoneTheDeadlineIsASelect: Story = {
     await userEvent.click(overdue);
     await waitFor(() => expect(select).toHaveTextContent("Ship-by deadline · Overdue"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("deadline=overdue"));
+    await waitFor(() => expect(deadlineAsked()).toBe(OrderDeadlineWindow.OVERDUE));
   },
 };
 
 /**
  * THE DATE HAS A TYPE PER STATUS (the-warehouse-lists-date-has-a-type-per-status) — created, then the day an order entered
- * each status, named as its tab. Packing and Cancelled are marked: with one picked the window is not sent, so the list is
- * not narrowed by another date instead.
+ * each status, named as its tab. Every one is read by the server now (Packing and Cancelled since #576): none is marked,
+ * and each sends its window with its own date.
  */
 export const TheDateHasATypePerStatus: Story = {
   name: "Desktop — a date type per status",
@@ -294,22 +312,27 @@ export const TheDateHasATypePerStatus: Story = {
       "handover",
       "cancelled",
     ]);
-    const marked = types.filter((el) => el.querySelector('[data-testid="not-implemented-dateType"]'));
-    await expect(marked).toEqual([type("picked"), type("cancelled")]);
+    await expect(pills.querySelectorAll('[data-testid^="not-implemented-"]')).toHaveLength(0);
 
-    // Packed is read by the server: the window goes with it.
+    // Packed: the window goes with it.
     await userEvent.click(type("packed"));
     await userEvent.click(screen.getByTestId("warehouse-orders-date-quick-1m"));
     await waitFor(() => expect(canvas.getByTestId("warehouse-orders-date")).toHaveTextContent("Packed · Last 1 month"));
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("date=packed"));
     await waitFor(() => expect(asked()).toEqual({ windowed: true, by: OrderDateField.ENTERED_PACKED }));
 
-    // Packing is not: no window is sent.
+    // Packing too — the day it entered Pengemasan.
     await userEvent.click(canvas.getByTestId("warehouse-orders-date"));
     await waitFor(() => expect(type("picked")).toBeVisible());
     await userEvent.click(type("picked"));
     await waitFor(() => expect(canvas.getByTestId("warehouse-orders-date")).toHaveTextContent("Packing · Last 1 month"));
-    await waitFor(() => expect(asked()).toEqual({ windowed: false, by: OrderDateField.UNSPECIFIED }));
+    await waitFor(() => expect(asked()).toEqual({ windowed: true, by: OrderDateField.ENTERED_PICKED }));
+
+    // …and Cancelled — the day it was called off. A type does not close the panel: Cancelled is picked in it at once.
+    await waitFor(() => expect(type("cancelled")).toBeVisible());
+    await userEvent.click(type("cancelled"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("date=cancelled"));
+    await waitFor(() => expect(asked()).toEqual({ windowed: true, by: OrderDateField.ENTERED_CANCEL }));
   },
 };
 

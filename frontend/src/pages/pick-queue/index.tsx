@@ -45,7 +45,7 @@ import { BulkBar as SharedBulkBar } from "../../components/chrome/BulkBar";
 
 import { rpcError } from "../../api/clients";
 import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { OrderDeadlineWindow, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { HeaderActions } from "../../components/chrome/HeaderActions";
@@ -92,7 +92,6 @@ import { actsOf, isBack, printsLabel, stepOfStatus } from "../../features/pickin
 import { WAREHOUSE_TABS } from "./tabs";
 import { WAREHOUSE_DATE_TYPES } from "./dateTypes";
 import { WAREHOUSE_ORDERS_PENDING } from "./pending";
-import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useActiveRow } from "./useActiveRow";
 import { useShiftRange } from "./useShiftRange";
@@ -136,11 +135,20 @@ const TAB_CODEC = oneOfCodec(WAREHOUSE_TABS.map((item) => item.id));
 const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 const DATE_TYPE_CODEC = oneOfCodec(WAREHOUSE_DATE_TYPES.map((type) => type.id));
 
-/** The Filter panel's ship-by deadline — not on the server yet (pending.ts). */
+/**
+ * The Filter panel's ship-by deadline (the-warehouse-list-filters-by-ship-by-deadline) — each pick is the server's window
+ * (`OrderListFilter.shipment_deadline`), so the rows, their count and Ekspor narrow alike.
+ */
 const DEADLINES = ["overdue", "today", "later"] as const;
 type DeadlineChoice = (typeof DEADLINES)[number];
 type DeadlinePick = "all" | DeadlineChoice;
 const DEADLINE_CODEC = oneOfCodec<DeadlinePick>(["all", ...DEADLINES]);
+const DEADLINE_WINDOW: Record<DeadlinePick, OrderDeadlineWindow> = {
+  all: OrderDeadlineWindow.UNSPECIFIED,
+  overdue: OrderDeadlineWindow.OVERDUE,
+  today: OrderDeadlineWindow.TODAY,
+  later: OrderDeadlineWindow.LATER,
+};
 
 /** Each step's icon — its card's and its pill's on a phone. */
 const TAB_ICON: Record<string, LucideIcon> = {
@@ -310,8 +318,9 @@ export function PickQueuePage() {
       shipmentChannelId: courier,
       reprintLabel: reprint,
       tagIds,
+      shipmentDeadline: DEADLINE_WINDOW[deadline],
     };
-  }, [settledSearch, dateType, range, sellerId, marketplace, courier, reprint, tagIds]);
+  }, [settledSearch, dateType, range, sellerId, marketplace, courier, reprint, tagIds, deadline]);
   const filterCount = [
     search.trim() !== "",
     !isAllDates(range),
@@ -797,11 +806,7 @@ export function PickQueuePage() {
           <DateRangePicker
             value={range}
             onChange={(r) => refilter(() => setRange(r))}
-            fields={WAREHOUSE_DATE_TYPES.map((type) => ({
-              value: type.id,
-              label: t(type.labelKey),
-              mark: type.field === undefined ? <NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="dateType" /> : undefined,
-            }))}
+            fields={WAREHOUSE_DATE_TYPES.map((type) => ({ value: type.id, label: t(type.labelKey) }))}
             field={dateType}
             onFieldChange={(type) => refilter(() => setDateType(type))}
             sheetOnPhone
@@ -1279,11 +1284,7 @@ function DeadlineFilter({ value, onChange }: { value: DeadlinePick; onChange: (p
   const { t } = useTranslation();
 
   return (
-    <FilterGroup
-      label={t("warehouseOrders.filter.group.deadline")}
-      mark={<NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="deadline" />}
-      testId="warehouse-orders-deadline-filter"
-    >
+    <FilterGroup label={t("warehouseOrders.filter.group.deadline")} testId="warehouse-orders-deadline-filter">
       <FilterChips<DeadlinePick>
         value={value}
         all="all"
@@ -1297,7 +1298,7 @@ function DeadlineFilter({ value, onChange }: { value: DeadlinePick; onChange: (p
   );
 }
 
-/** The same on a phone — a select like its sheet's other filters, its mark beside it. */
+/** The same on a phone — a select like its sheet's other filters. */
 function DeadlineSelect({ value, onChange }: { value: DeadlinePick; onChange: (pick: DeadlinePick) => void }) {
   const { t } = useTranslation();
 
@@ -1314,7 +1315,6 @@ function DeadlineSelect({ value, onChange }: { value: DeadlinePick; onChange: (p
           testId="warehouse-orders-deadline"
         />
       </Box>
-      <NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="deadline" />
     </HStack>
   );
 }

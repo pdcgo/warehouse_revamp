@@ -194,27 +194,18 @@ export const APhonesCard: Story = {
 };
 
 /**
- * WHAT THE SERVER CANNOT DO YET IS MARKED (../pending.ts) — the strip at the top lists two parts, both on their filters
- * (./Filters). The Pengemasan card carries none since the status is on the server (#575); nor do the rows, the tabs and
- * the handover.
+ * NOTHING IS MARKED NOT IMPLEMENTED (../pending.ts is empty since #576) — no strip at the top, no mark on the filters
+ * (./Filters), the Pengemasan card (#575), the rows, the tabs or the handover.
  */
-export const WhatIsMarked: Story = {
-  name: "What is marked not implemented yet",
+export const NothingIsMarked: Story = {
+  name: "Nothing is marked not implemented",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
-    // The closed panels keep theirs in the page, unseen.
-    const seen = screen.queryAllByTestId(/^not-implemented-/).filter((el) => el.checkVisibility({ visibilityProperty: true }));
-    await expect(seen.map((el) => el.getAttribute("data-testid"))).toEqual(["not-implemented-summary", "not-implemented-toggle"]);
-    await expect(
-      within(canvas.getByTestId("warehouse-orders-stat-to-pack")).queryAllByTestId(/^not-implemented-/),
-    ).toHaveLength(0);
-
-    await userEvent.click(canvas.getByTestId("not-implemented-toggle"));
-    for (const part of ["dateType", "deadline"]) {
-      await waitFor(() => expect(canvas.getByTestId(`pending-row-${part}`)).toBeVisible());
-    }
-    await expect(canvas.queryByTestId("pending-row-picked")).toBeNull();
+    // Neither seen nor in a closed panel.
+    await expect(screen.queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
+    await expect(canvas.queryByTestId("pending-row-dateType")).toBeNull();
+    await expect(canvas.queryByTestId("pending-row-deadline")).toBeNull();
 
     // …and the handover dialog carries none of its own.
     await headerAction(canvasElement, "warehouse-orders-handover");

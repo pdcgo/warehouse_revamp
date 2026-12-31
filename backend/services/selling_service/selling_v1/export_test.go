@@ -1,9 +1,25 @@
 package selling_v1
 
+import "time"
+
 // SetOrderCommitResult installs the test seam over the order transaction's result (backlog #10c): `f` is handed what the
 // transaction returned and its answer is what placeOrder sees — a test returns an error after a commit that landed.
 func SetOrderCommitResult(s *Service, f func(error) error) {
 	s.orderCommitResult = f
+}
+
+// SetOrderClock pins the order reads' "now" (orderClock) until the test ends — the ship-by deadline's windows are judged
+// against it, so a test can stand at 23:59 or 00:00 Jakarta without waiting for the clock.
+func SetOrderClock(t interface{ Cleanup(func()) }, now time.Time) {
+	was := orderClock
+
+	orderClock = func() time.Time {
+		return now
+	}
+
+	t.Cleanup(func() {
+		orderClock = was
+	})
 }
 
 // SetOrderSearchMatch swaps the order search's condition (orderSearchMatch) until the test ends — the old-vs-new test

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { inventoryClient, orderClient, productClient, teamReturnConfigurationClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
-import { OrderDateField } from "../../gen/warehouse/selling/v1/order_pb";
+import { OrderDateField, OrderDeadlineWindow } from "../../gen/warehouse/selling/v1/order_pb";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { useInvalidateStock } from "../inventory/queries";
 import { productByIdsRowData, productsFromByIds } from "../products/adapt";
@@ -58,6 +58,12 @@ export interface OrderFilters {
    * lists' Tag filter. Absent or empty = any tag or none.
    */
   tagIds?: bigint[];
+  /**
+   * BATAS KIRIM — only the orders whose ship-by deadline falls in this window (`OrderListFilter.shipment_deadline`,
+   * the-warehouse-list-filters-by-ship-by-deadline): past now, the rest of today or from tomorrow on, Asia/Jakarta, among
+   * the orders whose clock still runs. The warehouse list's filter. Absent or UNSPECIFIED = no filter.
+   */
+  shipmentDeadline?: OrderDeadlineWindow;
 }
 
 export const NO_ORDER_FILTERS: OrderFilters = {
@@ -83,6 +89,7 @@ const filterKey = (f: OrderFilters) => ({
   settlementNotOpened: f.settlementNotOpened ?? false,
   reprintLabel: f.reprintLabel ?? false,
   tagIds: (f.tagIds ?? []).join(","),
+  shipmentDeadline: f.shipmentDeadline ?? OrderDeadlineWindow.UNSPECIFIED,
 });
 
 const filterMsg = (f: OrderFilters) => orderListFilterMsg(f);
@@ -102,6 +109,7 @@ export const orderListFilterMsg = (f: OrderFilters) => ({
   settlementNotOpened: f.settlementNotOpened ?? false,
   reprintLabel: f.reprintLabel ?? false,
   tagIds: f.tagIds ?? [],
+  shipmentDeadline: f.shipmentDeadline ?? OrderDeadlineWindow.UNSPECIFIED,
 });
 
 export function useOrders(args: {

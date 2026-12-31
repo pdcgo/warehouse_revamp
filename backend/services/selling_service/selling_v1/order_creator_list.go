@@ -32,6 +32,7 @@ func (s *Service) OrderCreatorList(
 			s.db.WithContext(ctx).Model(&selling_service_models.Order{}),
 			req.Msg.GetTeamId(),
 			&sellingv1.OrderListFilter{},
+			orderClock(),
 		)
 
 		return query.Where("created_by_user_id <> 0")

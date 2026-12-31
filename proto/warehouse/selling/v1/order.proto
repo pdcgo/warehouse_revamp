@@ -690,13 +690,36 @@ enum OrderDateField {
   // THE FIRST TIME THE ORDER ENTERED A STATUS (the-order-list-filters-by-seven-dates), read from its timeline — an
   // order bounced back into Diproses keeps the day it was first processed. An order that never entered the status
   // matches no window. The five statuses a person asks "when" about: Diproses, Dikemas, Sudah diserahkan,
-  // Selesai, Retur. The rest are not offered, and are not here.
+  // Selesai, Retur — and the warehouse list's two more, Pengemasan and Dibatalkan (8, 9). The rest are not offered,
+  // and are not here.
   ORDER_DATE_FIELD_ENTERED_PROCESSED = 3;
-  // Entered `packed` (the-picked-status-is-renamed-packed-inside-too — was ENTERED_PICKED, same number).
+  // Entered `packed` (the-picked-status-is-renamed-packed-inside-too — was named ENTERED_PICKED, same number, before
+  // `picked` became a status of its own again; that name is 8 now).
   ORDER_DATE_FIELD_ENTERED_PACKED = 4;
   ORDER_DATE_FIELD_ENTERED_SHIPPING = 5;
   ORDER_DATE_FIELD_ENTERED_COMPLETED = 6;
   ORDER_DATE_FIELD_ENTERED_RETURN = 7;
+  // Entered `picked` — Pengemasan, every good off the racks (picked-stands-between-confirmed-and-packed). The
+  // warehouse list's date types (the-warehouse-lists-date-has-a-type-per-status).
+  ORDER_DATE_FIELD_ENTERED_PICKED = 8;
+  // Entered `cancel` — the day the order was called off. The warehouse list's Dibatalkan date, as above.
+  ORDER_DATE_FIELD_ENTERED_CANCEL = 9;
+}
+
+// WHERE AN ORDER'S SHIP-BY DEADLINE FALLS (the-warehouse-list-filters-by-ship-by-deadline) — the warehouse list's
+// *Batas kirim*, on `platform_shipment_deadline`. Only an order whose clock still RUNS is under one: pending,
+// processed, picked or packed — handed over or cancelled, the question no longer applies (the frontend's
+// `orderDeadline`). An order with no deadline is under none of them. "Now" is the server's, read once per request; the
+// day is Asia/Jakarta's (the-system-runs-on-jakarta-time).
+enum OrderDeadlineWindow {
+  // No filter.
+  ORDER_DEADLINE_WINDOW_UNSPECIFIED = 0;
+  // *Terlewat* — the deadline has passed (before now) and the parcel is still in the building.
+  ORDER_DEADLINE_WINDOW_OVERDUE = 1;
+  // *Hari ini* — the rest of today: from now to the end of today, Asia/Jakarta.
+  ORDER_DEADLINE_WINDOW_TODAY = 2;
+  // *Besok & seterusnya* — from tomorrow 00:00, Asia/Jakarta, on.
+  ORDER_DEADLINE_WINDOW_LATER = 3;
 }
 
 message OrderCreateRequest {
@@ -974,6 +997,12 @@ message OrderListFilter {
       uint64: {gt: 0}
     }
   }];
+
+  // BATAS KIRIM (the-warehouse-list-filters-by-ship-by-deadline): only the orders whose ship-by deadline falls in this
+  // window — see OrderDeadlineWindow (past now · the rest of today · from tomorrow on, Asia/Jakarta; only an order whose
+  // clock still runs, and never one with no deadline). UNSPECIFIED = no filter. Mirrored on OrderStatFilter and inside
+  // scopedOrders, so the rows, the list's count and Ekspor narrow alike.
+  OrderDeadlineWindow shipment_deadline = 18 [(buf.validate.field).enum.defined_only = true];
 }
 
 // OrderListDataType selects which slices the response carries per order.
@@ -1650,6 +1679,9 @@ message OrderStatFilter {
       uint64: {gt: 0}
     }
   }];
+
+  // Only the orders whose ship-by deadline falls in this window, as on OrderListFilter.
+  OrderDeadlineWindow shipment_deadline = 16 [(buf.validate.field).enum.defined_only = true];
 }
 
 message OrderStatRequest {

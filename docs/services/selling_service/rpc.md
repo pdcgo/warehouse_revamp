@@ -833,6 +833,15 @@ One `statusFilter` serves `OrderList` and `OrderExport`, so the tab's file holds
 every filter. `status IN (…)` stays on the status index — `TestPerf_OrderList_Statuses`: a warehouse's *Retur* over
 50 000 orders ≈ 4.9 ms, 3 queries, the same as one status.
 
+…and **`shipment_deadline`** *(2026-12-31, #576)* — the warehouse list's *Batas kirim*
+([the-warehouse-list-filters-by-ship-by-deadline](../../technical/frontend/warehouse_order_list_decision.md#the-warehouse-list-filters-by-ship-by-deadline)):
+an `OrderDeadlineWindow` — OVERDUE / TODAY / LATER on `platform_shipment_deadline`, only for orders in pending,
+processed, picked or packed; an order with no deadline is under none. Unlike `status` it lives in `scopedOrders`, so
+`OrderStat` (`OrderStatFilter.shipment_deadline`) and `OrderExport` narrow alike; "now" is `orderClock()`, read once
+per request, and the day is Asia/Jakarta's. No index — `TestPerf_OrderList_ShipByDeadline`: a warehouse shipping
+51 400 of 60 000 orders, list 13–16 ms, stat 18–23 ms (a partial index on the deadline measured slower). The same day
+`OrderDateField` gained `ENTERED_PICKED` (8) and `ENTERED_CANCEL` (9), read as the other status dates.
+
 ### Which order a scanned label is — `OrderList`'s `q`, narrowed on the screen
 
 *Scan Label* and the handover scan ask one lookup (`features/picking/labelLookup.ts`), per scan, as the warehouse

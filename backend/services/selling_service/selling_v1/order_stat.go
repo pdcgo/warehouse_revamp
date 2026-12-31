@@ -55,6 +55,7 @@ func (s *Service) OrderStat(
 		s.db.WithContext(ctx).Model(&selling_service_models.Order{}),
 		req.Msg.GetTeamId(),
 		req.Msg.GetFilter(),
+		orderClock(),
 	)
 
 	// THE MARGIN'S INPUTS cover the MEASURABLE orders only (the-margin-is-mp-minus-total-beli): a cost, a marketplace

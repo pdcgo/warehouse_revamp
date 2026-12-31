@@ -11,6 +11,7 @@ Users & Role System, Documents, region, shipping, expense.
 
 | What shipped | What it means for a person |
 | --- | --- |
+| **The warehouse list's *Batas kirim* filter and its *Pengemasan* / *Dibatalkan* dates narrow the list — on the server, so the count and Ekspor follow; their ⚠ marks are gone (built, Tested) (#576)** | Someone at the warehouse who picks *Terlewat* sees only the orders still in the building past their ship-by time — *Hari ini* the rest of today, *Besok & seterusnya* from tomorrow (Jakarta's day); an order with no deadline is under none. Picking *Pengemasan* or *Dibatalkan* as the date now narrows to the orders that entered that status in the window, as the other dates already did. |
 | **The Pengemasan status works on the server — Daftar Ambil's Sudah Diambil, the Pengemasan tab, and Selesai Dikemas or Paksa straight from Perlu konfirmasi go through; an order somebody moved meanwhile is refused (Tested) (#575)** | The crew can mark orders Sudah Diambil after the pick and find them under Pengemasan until they are packed. Packing an order nobody confirmed records the confirm first, under the same person's name, so who is in charge of it is never missing; and when two people work the same order, the second is told where it is now instead of doing the work twice. |
 
 ## 2026-12-30 · the team switcher becomes a Ganti Tim window

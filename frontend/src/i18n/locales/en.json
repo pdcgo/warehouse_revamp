@@ -4733,16 +4733,6 @@
   "warehouseOrders": {
     "subtitle": "Process the orders that come in to the warehouse. Scanning the AWB of one still being picked or packed opens its validation.",
     "subtitleShort": "Process orders, scan an AWB to validate.",
-    "pending": {
-      "dateType": {
-        "label": "The Packing and Cancelled dates",
-        "reason": "The server cannot filter by the day an order entered these two statuses yet, so picking one does not narrow the list."
-      },
-      "deadline": {
-        "label": "The ship-by deadline filter",
-        "reason": "The server has no such filter yet, so picking one does not narrow the list."
-      }
-    },
     "stat": {
       "open": "To process",
       "openNote": "not handed to the courier yet",

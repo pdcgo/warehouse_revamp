@@ -4,11 +4,17 @@ import { WAREHOUSE_TABS } from "./tabs";
 // THE DATES THE LIST'S WINDOW CAN MEAN — when the order was created, then the day it entered each of the warehouse's
 // statuses, in the tabs' order and words. Perlu konfirmasi has none of its own: an order enters it by being created.
 
-/** What each status's date asks the server to read — nothing where it has no such field yet (pending.ts, `dateType`). */
+/**
+ * What each status's date asks the server to read — the first entry into it, off the timeline. Every tab's status has one
+ * (Pengemasan and Dibatalkan since `ENTERED_PICKED` / `ENTERED_CANCEL`); a status added later without one would send no
+ * window, so the list is never narrowed by another date instead.
+ */
 const ENTERED: Partial<Record<OrderStatus, OrderDateField>> = {
   [OrderStatus.PROCESSED]: OrderDateField.ENTERED_PROCESSED,
+  [OrderStatus.PICKED]: OrderDateField.ENTERED_PICKED,
   [OrderStatus.PACKED]: OrderDateField.ENTERED_PACKED,
   [OrderStatus.SHIPPING]: OrderDateField.ENTERED_SHIPPING,
+  [OrderStatus.CANCEL]: OrderDateField.ENTERED_CANCEL,
 };
 
 export interface WarehouseDateType {

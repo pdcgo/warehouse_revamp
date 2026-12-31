@@ -44,7 +44,13 @@ type orderScopeFilter interface {
 	GetSettlementNotOpened() bool
 	GetReprintLabel() bool
 	GetTagIds() []uint64
+	GetShipmentDeadline() sellingv1.OrderDeadlineWindow
 }
+
+// orderClock is the server's "now" for the ship-by deadline's windows (shipmentDeadlineWindow) — read ONCE per request
+// and handed to scopedOrders, so a count and its pages (an export's batches too) judge every order against the same
+// moment. A var only so a test can pin it (export_test.go, SetOrderClock).
+var orderClock = time.Now
 
 // A literal `%`, `_` or `\` typed into the search box must match ITSELF, not act as a wildcard.
 // Without this, a lone "%" matches every order in the team — a search that silently returns everything
@@ -83,7 +89,9 @@ const orderReaders = `(team_id = @team OR warehouse_id = @team OR (status IN ('r
 // It is shared by OrderList and OrderStat rather than written twice, and that is what makes the stat
 // TRUE OF THE LIST: a scope or a filter that lived in only one of them would put a header above a
 // table describing a different set of orders, which is worse than no header at all.
-func scopedOrders(query *gorm.DB, teamID uint64, filter orderScopeFilter) *gorm.DB {
+//
+// `now` is the request's one reading of orderClock — what the ship-by deadline's windows are judged against.
+func scopedOrders(query *gorm.DB, teamID uint64, filter orderScopeFilter, now time.Time) *gorm.DB {
 	// BOTH SIDES (#151): the team that placed the order, or the warehouse shipping it. The latter is
 	// the pick queue. And the return warehouse, for a return only — orderReaders. The root team reads every team's orders
 	// and skips the clause.
@@ -199,17 +207,63 @@ func scopedOrders(query *gorm.DB, teamID uint64, filter orderScopeFilter) *gorm.
 		)
 	}
 
+	// BATAS KIRIM (the-warehouse-list-filters-by-ship-by-deadline) — shipmentDeadlineWindow.
+	query = shipmentDeadlineWindow(query, filter.GetShipmentDeadline(), now)
+
 	return query
 }
 
+// deadlineRunningStatuses are the statuses whose ship-by clock still RUNS — the parcel is still in the building. Handed
+// over (shipping) or past it, or cancelled, an order has no live deadline: the twin of the frontend's `orderDeadline`
+// (features/orders/deadline.ts), so the filter finds exactly the orders whose deadline cell shows.
+var deadlineRunningStatuses = []string{orderStatusPending, orderStatusProcessed, orderStatusPicked, orderStatusPacked}
+
+// shipmentDeadlineWindow narrows to the orders whose ship-by deadline (`platform_shipment_deadline`) falls in the
+// window, among those whose clock still runs (deadlineRunningStatuses):
+//
+//	OVERDUE   before now                                   Terlewat
+//	TODAY     from now to tomorrow 00:00, Asia/Jakarta     Hari ini — now itself is today, not overdue
+//	LATER     from tomorrow 00:00, Asia/Jakarta, on        Besok & seterusnya
+//
+// An order with no deadline (NULL) is under none of them — every comparison with NULL is false. UNSPECIFIED narrows
+// nothing. The day is Jakarta's (the-system-runs-on-jakarta-time): `wib`, as the export writes its dates.
+func shipmentDeadlineWindow(query *gorm.DB, window sellingv1.OrderDeadlineWindow, now time.Time) *gorm.DB {
+	if window == sellingv1.OrderDeadlineWindow_ORDER_DEADLINE_WINDOW_UNSPECIFIED {
+		return query
+	}
+
+	today := now.In(wib)
+	tomorrow := time.Date(today.Year(), today.Month(), today.Day()+1, 0, 0, 0, 0, wib)
+
+	query = query.Where("status IN ?", deadlineRunningStatuses)
+
+	switch window {
+	case sellingv1.OrderDeadlineWindow_ORDER_DEADLINE_WINDOW_OVERDUE:
+		return query.Where("platform_shipment_deadline < ?", now)
+	case sellingv1.OrderDeadlineWindow_ORDER_DEADLINE_WINDOW_TODAY:
+		return query.
+			Where("platform_shipment_deadline >= ?", now).
+			Where("platform_shipment_deadline < ?", tomorrow)
+	case sellingv1.OrderDeadlineWindow_ORDER_DEADLINE_WINDOW_LATER:
+		return query.Where("platform_shipment_deadline >= ?", tomorrow)
+	}
+
+	// A window this build does not know (the request's `defined_only` keeps one out) matches nothing rather than
+	// everything: a filter the server cannot read must not read as "no filter".
+	return query.Where("FALSE")
+}
+
 // dateFieldStatuses is each date the filter can read off the timeline, and the status it is the FIRST entry into
-// (the-order-list-filters-by-seven-dates).
+// (the-order-list-filters-by-seven-dates; the warehouse list's Pengemasan and Dibatalkan,
+// the-warehouse-lists-date-has-a-type-per-status).
 var dateFieldStatuses = map[sellingv1.OrderDateField]string{
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PROCESSED: orderStatusProcessed,
+	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PICKED:    orderStatusPicked,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PACKED:    orderStatusPacked,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_SHIPPING:  orderStatusShipping,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_COMPLETED: orderStatusCompleted,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_RETURN:    orderStatusReturn,
+	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_CANCEL:    orderStatusCancel,
 }
 
 // dateEnteredWindow narrows to the orders whose FIRST row into `status` falls in the window: a timeline row into it,
@@ -303,6 +357,7 @@ func (s *Service) OrderList(
 		s.db.WithContext(ctx).Model(&selling_service_models.Order{}),
 		teamID,
 		req.Msg.GetFilter(),
+		orderClock(),
 	)
 
 	// One status, several, or all of them — the ONE filter the stat above this list does not share, because it

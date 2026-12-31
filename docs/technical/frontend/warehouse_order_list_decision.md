@@ -3002,6 +3002,8 @@ flowchart LR
   Q -->|"Pengemasan, Dibatalkan"| W["no window sent, marked"]
 ```
 
+✅ **Built 2026-12-31 — #576** (*built, e2e pending*: the tester tests it next): **Pengemasan and Dibatalkan reach the server.** `OrderDateField` gains `ENTERED_PICKED = 8` and `ENTERED_CANCEL = 9` — the first time the order entered `picked` / `cancel`, read off the timeline as the other five (`dateFieldStatuses`, `dateEnteredWindow`): the row carries that date (`date_entered_at_unix`) and the stat counts the same set. `dateTypes.ts` maps both, so every type sends its window; the ⚠ (`dateType`) and its words are gone. (`ENTERED_PICKED` was number 4's name before [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too); 4 stays `ENTERED_PACKED`.) At volume — a warehouse shipping 51 400 of 60 000 orders, ~185 000 timeline rows, one week (`TestPerf_OrderList_DateEnteredPickedCancel`): list 73 / 62 ms, stat 47 / 31 ms (Pengemasan / Dibatalkan) — the plan the five already have, a seq scan of the timeline ([OrderList audit, finding 5](../../../audits/services/selling_service/performances/OrderList.md#5-a-status-date-window-seq-scans-the-timeline-)). Its `(status, created_at)` index would make them 5.8 / 9.1 ms and 5.8 / 1.1 ms; not added here — it is that finding's open question, for all seven dates.
+
 ## the-warehouse-list-filters-by-ship-by-deadline
 
 > Owner, 2026-12-30 — as understood: the filter panel has the ship-by deadline as pills: all, passed, today, tomorrow and
@@ -3037,6 +3039,8 @@ flowchart LR
 ```
 
 # Contradiction
+
+✅ **Built 2026-12-31 — #576** (*built, e2e pending*: the tester tests it next): **Batas kirim narrows on the server.** `OrderListFilter.shipment_deadline` (18) and its mirror `OrderStatFilter.shipment_deadline` (16), an `OrderDeadlineWindow`: OVERDUE (`platform_shipment_deadline` before now), TODAY (from now to tomorrow 00:00 WIB), LATER (from tomorrow 00:00 WIB on) — only among pending, processed, picked and packed orders, the twin of `orderDeadline`, and never an order with no deadline. It sits in `scopedOrders` (`shipmentDeadlineWindow`), so the rows, the list's count, the stat and Ekspor read it alike; "now" is read once per request (`orderClock`), so an export's count and every batch judge against the same moment. The page sends the applied pick (`DEADLINE_WINDOW` in `pages/pick-queue/index.tsx`); the ⚠ (`deadline`) on the panel's group and beside the phone's select is gone, and `pending.ts` is empty. ⚠ my spec: a deadline due at this very second is *Hari ini*, not *Terlewat*; midnight belongs to tomorrow. No index: as the warehouse shipping 51 400 of 60 000 orders (`TestPerf_OrderList_ShipByDeadline`), the list 13–16 ms and the stat 18–23 ms per window, against 16 ms for the same warehouse's Pengambilan tab with no window — one more filter on the rows the scope already reads; a partial `(platform_shipment_deadline) WHERE status IN (the four)` index measured slower (list 14–20 ms, stat 14–29 ms), so the plan does not need one.
 
 ## the-print-page-left-three-decisions-behind
 

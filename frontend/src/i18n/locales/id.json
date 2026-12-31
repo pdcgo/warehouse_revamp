@@ -4706,16 +4706,6 @@
   "warehouseOrders": {
     "subtitle": "Memproses pesanan yang masuk ke gudang, scan resi yang masih dalam proses pengambilan atau pengemasan akan membuka validasi.",
     "subtitleShort": "Proses pesanan, scan resi untuk validasi.",
-    "pending": {
-      "dateType": {
-        "label": "Tanggal Pengemasan dan Dibatalkan",
-        "reason": "Server belum bisa menyaring order dari tanggal masuk kedua status ini, jadi memilihnya belum menyempitkan daftar."
-      },
-      "deadline": {
-        "label": "Filter batas kirim",
-        "reason": "Server belum punya filter ini, jadi memilihnya belum menyempitkan daftar."
-      }
-    },
     "stat": {
       "open": "Perlu diproses",
       "openNote": "belum diserahkan ke kurir",
