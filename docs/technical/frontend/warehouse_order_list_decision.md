@@ -2824,6 +2824,10 @@ forces a confirmed order only, where one not confirmed may be forced too now.
 🔄 *(2026-12-30)* *Ambil* and *Ambil & Kemas* are one act, *Daftar Ambil*: the acts per status are the table of
 [pick-is-one-act](#pick-is-one-act).
 
+🔄 *(2026-12-31)* **The server part is this branch's now** — owner, revamp_dev Telegram, *"A"* (as recommended) to *the Pengemasan status's server part?*: after #574 a builder card brings frada's a114e8ed server part here, adapted to our rules, so the status works and the generated code matches again; the two filters ([the-warehouse-lists-date-has-a-type-per-status](#the-warehouse-lists-date-has-a-type-per-status), [the-warehouse-list-filters-by-ship-by-deadline](#the-warehouse-list-filters-by-ship-by-deadline)) follow as a card of their own. (B: leave them marked not ready and wait for hfrada · C: write it here from scratch.)
+
+✅ **Built 2026-12-31** (backlog #575). frada's a114e8ed `proto/`, `backend/` and the rows of [rpc.md](../../services/selling_service/rpc.md) and [database-schema.md](../../database-schema.md) taken whole: `ORDER_STATUS_PICKED = 13`; `OrderStatusChange` moves processed → picked → packed, confirms on the way a pending order sent to picked or packed (the confirm's own row and event first, by the same person), refuses an order whose status is no longer its `seen_statuses` entry while the rest of the batch goes through, and forces a pending or processed order into packed; selling `00066_order_status_picked` moves no stored order and recreates `orders_reprint_label_idx` with `picked` (its Down puts picked back to processed). Nothing needed adapting: the move's refusals stay per-order words (`refused_reason`), it raises no new error, and its tests open the database through `san_testdb` (TimeZone=Asia/Jakarta). `buf generate` reproduces `frontend/src/gen` byte for byte as hfrada's 61b116a7 drew it. The screen's `picked` mark (`pages/pick-queue/pending.ts`) and its words are gone.
+
 ## validasi-scans-one-orders-products
 
 > Owner, 2026-12-30 — as understood: Pengambilan and Pengemasan get one more act, for one order at a time: its products are
@@ -2971,6 +2975,8 @@ flowchart LR
   P -->|"Selesai Dikemas"| D["Selesai dikemas"]
   K -->|"Maju, Validasi or Daftar Ambil"| D
 ```
+
+🔄 *(2026-12-31)* The ⚠ above is settled: the server knows `picked` (backlog #575, [picked-stands-between-confirmed-and-packed](#picked-stands-between-confirmed-and-packed)) — *Sudah Diambil*, and *Selesai Dikemas* or *Paksa* straight from Perlu konfirmasi, go through; the strip no longer names it.
 
 ## the-warehouse-lists-date-has-a-type-per-status
 

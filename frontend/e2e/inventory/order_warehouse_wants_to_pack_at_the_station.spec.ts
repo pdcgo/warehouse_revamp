@@ -38,9 +38,19 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   box a pill counting the orders it is about; …#the-empty-bulk-bar-counts-nothing — nothing ticked: the instruction, no
 //   count, no buttons.
 // - docs/business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning (🔄 *Stored as a
-//   mark*): `OrderStatusChange.forced` is allowed ONLY for the order's warehouse moving `processed → packed`; any other
-//   move or side sent forced is refused for that order in words. The move's history line reads *Packed · forced, no
-//   scan · by <who>* (`order-timeline-packed-forced`) on the warehouse's AND the seller's order detail.
+//   mark*): `OrderStatusChange.forced` is allowed ONLY for the order's warehouse moving INTO `packed` from an order whose
+//   goods were not scanned yet — `pending` or `processed` since #575 (picked-stands-between-confirmed-and-packed: *one not
+//   confirmed may be forced too now*); any other move or side sent forced is refused for that order in words. The move's
+//   history line reads *Packed · forced, no scan · by <who>* (`order-timeline-packed-forced`) on the warehouse's AND the
+//   seller's order detail.
+// - #575, docs/technical/frontend/warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed — the server
+//   part: `picked` (ORDER_STATUS_PICKED = 13, the step *Pengemasan*, en *Packing*) stands between processed (*Picking*)
+//   and packed; from it packing is a PLAIN move (the goods were scanned already) and the way back asks a reason. *Past the
+//   confirm*: a pending order sent into picked or packed gets the confirm written on its history first, by the same
+//   person, not forced. *Two people, one order*: a move says the status its screen read each order at (`seen_statuses`);
+//   an order somebody moved since is refused (*it is <now> now, not <seen> as when it was opened*) and the screen says
+//   where it is now (features/orders/seenStatus.ts, *now <step> — it changed since you opened it*), the rest of the batch
+//   goes through.
 // - #183 (the-picked-status-is-renamed-packed-inside-too): the status is `packed` — Dikemas / Packed, ORDER_STATUS_PACKED.
 //
 // One warehouse WRITER (warehouse:owner) works every station / popup / bulk check — the doors are the same for owner,
@@ -80,7 +90,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
   const MOVE = "selling.v1.OrderService/OrderStatusChange";
   const MOVE_URL = `/warehouse.${MOVE}`;
 
-  type Walk = "pending" | "processed" | "packed" | "shipping";
+  type Walk = "pending" | "processed" | "picked" | "packed" | "shipping";
   // Each check's order: its lines (product ONE / TWO × quantity), the status it starts from, and its label.
   const ORDERS: Record<string, { one: number; two?: number; walk: Walk; label?: string }> = {
     listA: { one: 2, two: 1, walk: "processed" }, // scanned first into the station's list, then Pick Orders
@@ -102,6 +112,14 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     refuseS: { one: 1, walk: "processed" }, // the server: the selling side's forced processed → packed
     refuseH: { one: 1, walk: "shipping" }, // the server: the selling side's forced on its own move
     mon: { one: 1, walk: "processed" }, // the monitor reads it
+    // #575 — the Pengemasan status's server part.
+    pengOn: { one: 1, walk: "picked" }, // the Packing tab lists it; its popup moves it on to Packed, plain
+    pengBack: { one: 1, walk: "picked" }, // its popup's move back, with its note
+    pendForce: { one: 1, walk: "pending" }, // the popup's Force Packed on a To confirm order — confirmed on the way
+    seenRow: { one: 1, walk: "processed" }, // the popup's Force Packed on an order somebody moved since the list was read
+    apiForceP: { one: 1, walk: "pending" }, // the server: forced pending → packed lands, the confirm written first
+    seenA: { one: 1, walk: "processed" }, // the server: a batch whose one order was moved since — seenA goes through …
+    seenB: { one: 1, walk: "processed" }, // … seenB, moved to picked meanwhile, is refused, then moves once seen there
   };
   const ONE_STOCK = Object.values(ORDERS).reduce((n, o) => n + o.one, 0) + 4;
   const TWO_STOCK = 3;
@@ -116,12 +134,13 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     codeOne: "",
     codeTwo: "",
     orders: {} as Record<string, string>,
+    owner: "", // the warehouse:owner's user id — the actor on the history rows the owner's moves write
   };
 
-  type Log = { status?: string; forced?: boolean; note?: string };
+  type Log = { id?: string; status?: string; forced?: boolean; note?: string; actorId?: string };
   type OrderRecord = { status: string; timelineLogs?: Log[] };
-  type Sent = { orderIds?: string[]; to?: string; forced?: boolean; note?: string };
-  type Result = { orderId: string; moved?: boolean; refusedReason?: string };
+  type Sent = { orderIds?: string[]; to?: string; forced?: boolean; note?: string; seenStatuses?: Record<string, string> };
+  type Result = { orderId: string; moved?: boolean; refusedReason?: string; status?: string };
 
   async function signIn(page: Page, user: string, team: string) {
     await login(page, user, PASSWORD);
@@ -135,6 +154,21 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
   // The order's Packed history rows — `forced` as stored (proto3 JSON leaves a false out).
   const packedRows = (o: OrderRecord) => (o.timelineLogs ?? []).filter((l) => l.status === "ORDER_STATUS_PACKED");
   const forcedMarks = (o: OrderRecord) => packedRows(o).map((l) => l.forced ?? false);
+  // #575 *past the confirm*: a pending order sent on into `into` has ONE confirm on its history, written first, by the same
+  // person as the move and never forced — the move's own row after it, forced or not as sent.
+  function expectConfirmedOnTheWay(o: OrderRecord, into: string, forced: boolean) {
+    const logs = o.timelineLogs ?? [];
+    const confirm = logs.filter((l) => l.status === "ORDER_STATUS_PROCESSED");
+    const move = logs.filter((l) => l.status === into);
+    expect.soft(confirm, "one confirm on the history").toHaveLength(1);
+    expect.soft(move, `one ${into} row`).toHaveLength(1);
+    if (confirm.length !== 1 || move.length !== 1) return;
+    expect.soft(confirm[0]!.actorId, "the confirm is the mover's").toBe(ground.owner);
+    expect.soft(move[0]!.actorId, "the move is the owner's").toBe(ground.owner);
+    expect.soft(confirm[0]!.forced ?? false, "a confirm is never forced").toBe(false);
+    expect.soft(move[0]!.forced ?? false, `the ${into} row forced as sent`).toBe(forced);
+    expect.soft(Number(confirm[0]!.id), "the confirm is written first").toBeLessThan(Number(move[0]!.id));
+  }
 
   // Every status change the page sends, as it sent it.
   function watchMoves(page: Page): Sent[] {
@@ -272,13 +306,17 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
       warehouseId: ground.warehouse,
     });
 
-    await api(page, "user.v1.UserService/CreateUser", {
-      teamId: ground.warehouse,
-      username: OWNER,
-      password: PASSWORD,
-      name: OWNER_NAME,
-      role: "ROLE_WAREHOUSE_OWNER",
-    });
+    ground.owner = String(
+      (
+        await api(page, "user.v1.UserService/CreateUser", {
+          teamId: ground.warehouse,
+          username: OWNER,
+          password: PASSWORD,
+          name: OWNER_NAME,
+          role: "ROLE_WAREHOUSE_OWNER",
+        })
+      ).user.id,
+    );
     await api(page, "user.v1.UserService/CreateUser", {
       teamId: admin,
       username: MONITOR,
@@ -392,7 +430,9 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
       }
     };
     const keysPast = (walks: Walk[]) => Object.keys(ORDERS).filter((k) => walks.includes(ORDERS[k]!.walk));
-    await walkTo("ORDER_STATUS_PROCESSED", keysPast(["processed", "packed", "shipping"]));
+    await walkTo("ORDER_STATUS_PROCESSED", keysPast(["processed", "picked", "packed", "shipping"]));
+    // #575: Pengemasan (picked) is a status of its own now, between processed and packed.
+    await walkTo("ORDER_STATUS_PICKED", keysPast(["picked"]));
     await walkTo("ORDER_STATUS_PACKED", keysPast(["packed", "shipping"]));
     await walkTo("ORDER_STATUS_SHIPPING", keysPast(["shipping"]));
 
@@ -803,6 +843,175 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     });
   });
 
+  // ── Pengemasan (#575 — the status's server part, picked-stands-between-confirmed-and-packed) ─────────────────────────────
+
+  test("warehouse:owner moves a Packing (picked) order on to Packed from its popup — the Packing tab lists it, the move is plain (#575)", async ({
+    page,
+  }) => {
+    await signIn(page, OWNER, ground.warehouse);
+    const id = ground.orders.pengOn!;
+    const sent = watchMoves(page);
+    // The step *Pengemasan* (en Packing) is a tab of its own — `step=picked` (pages/pick-queue/tabs.ts).
+    const row = await rowOn(page, "picked", "pengOn");
+    await expect.soft(page.getByTestId("pick-tab-picked")).toHaveAttribute("aria-selected", "true");
+    const badge = page.getByTestId(`pick-queue-status-${id}`);
+    await expect(badge).toHaveAttribute("data-status", "13");
+    await expect.soft(row.getByTestId("order-status-13")).toHaveText("Packing");
+
+    await badge.click();
+    await expect(page.getByTestId(`pick-queue-status-popup-${id}`)).toBeVisible();
+
+    await test.step("a Packing order's popup: its move on to Packed, Validate, Pick List and the way back — no Force", async () => {
+      // pick-is-one-act's table: Pengemasan — Maju ke Selesai dikemas · Validasi · Daftar Ambil · Mundur ke Perlu konfirmasi.
+      // Its goods were scanned already, so packing is a plain move; Paksa is for goods not scanned yet.
+      await expect.soft(page.getByTestId(`pick-queue-status-move-${id}-packed`)).toContainText("Move forward to Packed");
+      await expect.soft(page.getByTestId(`pick-queue-status-validate-${id}`)).toContainText("Validate");
+      await expect.soft(page.getByTestId(`pick-queue-status-pick-${id}`)).toContainText("Pick List");
+      await expect.soft(page.getByTestId(`pick-queue-status-move-${id}-toConfirm`)).toContainText("Move back to To confirm");
+      await expect.soft(page.getByTestId(`pick-queue-status-force-${id}`)).toHaveCount(0);
+      await expect.soft(page.locator(`[data-testid^='pick-queue-status-move-${id}-']`)).toHaveCount(2);
+    });
+
+    await test.step("Move forward to Packed: one confirm from Packing to Packed, then one plain move saying it saw Packing", async () => {
+      await page.getByTestId(`pick-queue-status-move-${id}-packed`).click();
+      const confirm = page.getByRole("alertdialog", { name: "Move forward to Packed" });
+      await expect(confirm).toBeVisible();
+      await expect.soft(confirm.getByTestId("pick-queue-move-confirm-order")).toContainText(labelOf("pengOn"));
+      const change = confirm.getByTestId("pick-queue-move-confirm-status");
+      await expect.soft(change.getByTestId("pick-queue-move-confirm-status-from").getByTestId("order-status-13")).toBeVisible();
+      await expect.soft(change.getByTestId("pick-queue-move-confirm-status-to").getByTestId("order-status-5")).toBeVisible();
+      expect.soft(sent, "nothing sent before the confirm").toHaveLength(0);
+
+      const answer = answered(page);
+      await confirm.getByTestId("confirm-action").click();
+      expect.soft((await answer).status()).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect.soft(sent[0]).toMatchObject({ orderIds: [id], to: "ORDER_STATUS_PACKED", seenStatuses: { [id]: "ORDER_STATUS_PICKED" } });
+      expect.soft(sent[0]!.forced ?? false).toBe(false);
+
+      const record = await orderOf(page, id);
+      expect.soft(record.status).toBe("ORDER_STATUS_PACKED");
+      expect.soft(forcedMarks(record), "one Packed row, not forced").toEqual([false]);
+      expect
+        .soft((record.timelineLogs ?? []).filter((l) => l.status === "ORDER_STATUS_PICKED").length, "its Packing row stays on the history")
+        .toBe(1);
+      await expect.soft(page.getByTestId(`pick-queue-row-${id}`)).toHaveCount(0);
+    });
+  });
+
+  test("warehouse:owner moves a Packing (picked) order back to To confirm from its popup — with its note (#575)", async ({ page }) => {
+    await signIn(page, OWNER, ground.warehouse);
+    const id = ground.orders.pengBack!;
+    const sent = watchMoves(page);
+    await rowOn(page, "picked", "pengBack");
+
+    await page.getByTestId(`pick-queue-status-${id}`).click();
+    await page.getByTestId(`pick-queue-status-move-${id}-toConfirm`).click();
+    // The goods go back to the racks: ONE dialog asking a required reason (StepBackDialog), from Packing to To confirm.
+    const back = page.getByTestId("step-back-dialog");
+    await expect(back).toBeVisible();
+    await expect.soft(back.getByTestId("step-back-status-from").getByTestId("order-status-13")).toBeVisible();
+    await expect.soft(back.getByTestId("step-back-status-to").getByTestId("order-status-1")).toBeVisible();
+    const go = page.getByTestId("step-back-confirm");
+    await expect(go).toBeDisabled();
+    expect.soft(sent, "nothing sent before the reason and its yes").toHaveLength(0);
+    await page.getByTestId("step-back-reason").fill(REASON);
+    await expect(go).toBeEnabled();
+
+    const answer = answered(page);
+    await go.click();
+    expect.soft((await answer).status()).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect.soft(sent[0]).toMatchObject({ orderIds: [id], to: "ORDER_STATUS_PENDING", note: REASON });
+    const record = await orderOf(page, id);
+    expect.soft(record.status).toBe("ORDER_STATUS_PENDING");
+    expect
+      .soft((record.timelineLogs ?? []).filter((l) => l.status === "ORDER_STATUS_PENDING" && l.note === REASON).length, "the move back kept its note")
+      .toBe(1);
+    await expect.soft(page.getByTestId(`pick-queue-row-${id}`)).toHaveCount(0);
+  });
+
+  test("warehouse:owner forces a To confirm order to Packed from its popup — the confirm is written first on its history, by the same person (#575)", async ({
+    page,
+  }) => {
+    await signIn(page, OWNER, ground.warehouse);
+    const id = ground.orders.pendForce!;
+    const sent = watchMoves(page);
+    await rowOn(page, "toConfirm", "pendForce");
+
+    await page.getByTestId(`pick-queue-status-${id}`).click();
+    await expect(page.getByTestId(`pick-queue-status-popup-${id}`)).toBeVisible();
+    // pick-is-one-act's table: Perlu konfirmasi — Maju ke Pengambilan · Daftar Ambil · Paksa Selesai Dikemas.
+    await expect.soft(page.getByTestId(`pick-queue-status-move-${id}-confirm`)).toContainText("Move forward to Picking");
+    await expect.soft(page.getByTestId(`pick-queue-status-pick-${id}`)).toContainText("Pick List");
+    await page.getByTestId(`pick-queue-status-force-${id}`).click();
+    const confirm = forceConfirm(page);
+    await expect(confirm).toBeVisible();
+    expect.soft(sent, "nothing sent before the confirm").toHaveLength(0);
+
+    const answer = answered(page);
+    await confirm.getByTestId("confirm-action").click();
+    const res = await answer;
+    expect.soft(res.status()).toBe(200);
+    const result = ((await res.json()) as { results: Result[] }).results[0];
+    expect.soft(result?.moved, result?.refusedReason).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect.soft(sent[0]).toMatchObject({ orderIds: [id], to: "ORDER_STATUS_PACKED", forced: true, seenStatuses: { [id]: "ORDER_STATUS_PENDING" } });
+    await expect.soft(toast(page, `${refOf("pendForce")} packed — forced, no scan.`)).toBeVisible();
+
+    // Past the confirm: who confirmed an order is who is in charge of it, so that name is never missing.
+    const record = await orderOf(page, id);
+    expect.soft(record.status).toBe("ORDER_STATUS_PACKED");
+    expectConfirmedOnTheWay(record, "ORDER_STATUS_PACKED", true);
+    await expect.soft(page.getByTestId(`pick-queue-row-${id}`)).toHaveCount(0);
+  });
+
+  test("warehouse:owner forces an order somebody moved since the list was read — refused, the screen says where it is now, nothing stored (#575)", async ({
+    page,
+    browser,
+  }) => {
+    await signIn(page, OWNER, ground.warehouse);
+    const id = ground.orders.seenRow!;
+    const sent = watchMoves(page);
+    await rowOn(page, "confirm", "seenRow");
+    const badge = page.getByTestId(`pick-queue-status-${id}`);
+    await expect(badge).toHaveAttribute("data-status", "2");
+
+    // GIVEN another person of the warehouse picks it meanwhile (root, the warehouse's owner, on a page of its own): it is
+    // Packing now, while the owner's list still reads it at Picking — nothing re-reads the list on its own.
+    const other = await browser.newPage();
+    try {
+      await login(other, ROOT_USERNAME, ROOT_PASSWORD);
+      const first = ((await api(other, MOVE, { teamId: ground.warehouse, orderIds: [id], to: "ORDER_STATUS_PICKED" })).results as Result[])[0];
+      expect(first?.moved, `the other person's pick: ${first?.refusedReason}`).toBe(true);
+    } finally {
+      await other.close();
+    }
+    await expect(badge, "the owner's screen still reads Picking").toHaveAttribute("data-status", "2");
+
+    // WHEN the owner forces it to Packed from what the screen shows.
+    await badge.click();
+    await page.getByTestId(`pick-queue-status-force-${id}`).click();
+    const confirm = forceConfirm(page);
+    await expect(confirm).toBeVisible();
+    const answer = answered(page);
+    await confirm.getByTestId("confirm-action").click();
+    const res = await answer;
+    expect.soft(res.status()).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect.soft(sent[0]).toMatchObject({ orderIds: [id], to: "ORDER_STATUS_PACKED", forced: true, seenStatuses: { [id]: "ORDER_STATUS_PROCESSED" } });
+
+    const result = ((await res.json()) as { results: Result[] }).results[0];
+    expect.soft(result?.moved ?? false, "refused").toBe(false);
+    expect.soft(result?.status, "the answer says where it is now").toBe("ORDER_STATUS_PICKED");
+    expect.soft(result?.refusedReason ?? "").toContain("it is picked now, not processed as when it was opened");
+    // The screen says where it is now, in the warehouse's step words (features/orders/seenStatus.ts `refusalOf`).
+    await expect.soft(toast(page, "now Packing — it changed since you opened it")).toBeVisible();
+    const record = await orderOf(page, id);
+    expect.soft(record.status, "it stays where the other person left it").toBe("ORDER_STATUS_PICKED");
+    expect.soft(packedRows(record), "no Packed row, forced or not").toHaveLength(0);
+  });
+
   // ── Ubah Status (bulk; Ubah Langkah until 642c852c) ──────────────────────────────────────────────────────────────────
 
   test("warehouse:owner forces the ticked Confirmed orders to Packed with Change Step — one confirm, one call", async ({ page }) => {
@@ -826,8 +1035,8 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
       await expect(page.getByTestId("pick-queue-bulk-move-confirm")).toBeVisible();
       await expect.soft(page.getByTestId("pick-queue-bulk-move-confirm")).toContainText("Move forward to Picking");
       // picked-stands-between-confirmed-and-packed (+ pick-is-one-act's table): Perlu konfirmasi has *Paksa Selesai
-      // Dikemas* too now — an order not confirmed may be forced (was: never for a pending one). ⚠ This branch's server
-      // still refuses pending → packed (pages/pick-queue/pending.ts), so it is only read here, never pressed.
+      // Dikemas* too now — an order not confirmed may be forced (was: never for a pending one). The server takes it since
+      // #575 (confirmed on the way); pressed on a To confirm order's popup in its own test above, only read here.
       await expect.soft(page.getByTestId("pick-queue-bulk-force")).toBeVisible();
       await expect.soft(page.getByTestId("pick-queue-bulk-force-count")).toHaveText("1");
       await page.keyboard.press("Escape");
@@ -935,7 +1144,9 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
 
   // ── the server ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  test("the server takes forced only on a warehouse's processed → packed — any other move or side is refused in words", async ({
+  // #575 (picked-stands-between-confirmed-and-packed): forced is a move INTO packed from pending or processed — the goods not
+  // scanned yet; a pending one is confirmed on the way. And a move says what its screen saw (`seen_statuses`).
+  test("the server takes forced only on a warehouse's move into packed from pending or processed — any other move or side is refused in words; an order moved since its read is refused, the rest go through", async ({
     page,
     browser,
   }) => {
@@ -946,7 +1157,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await test.step("the warehouse: forced on pending → processed is refused; the same move unforced lands", async () => {
       const refused = await move(page, ground.warehouse, "refuseW", "ORDER_STATUS_PROCESSED", { forced: true });
       expect.soft(refused.moved ?? false).toBe(false);
-      expect.soft(refused.refusedReason ?? "").toContain("only a processed order moving to packed can be forced, not pending to processed");
+      expect.soft(refused.refusedReason ?? "").toContain("only a pending or processed order moving to packed can be forced, not pending to processed");
       expect.soft((await orderOf(page, ground.orders.refuseW!)).status).toBe("ORDER_STATUS_PENDING");
       // The flag alone was refused: the plain move is the warehouse's to make.
       const plain = await move(page, ground.warehouse, "refuseW", "ORDER_STATUS_PROCESSED");
@@ -956,10 +1167,47 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await test.step("the warehouse: forced on a move back (processed → pending, with its note) is refused", async () => {
       const refused = await move(page, ground.warehouse, "refuseW", "ORDER_STATUS_PENDING", { forced: true, note: REASON });
       expect.soft(refused.moved ?? false).toBe(false);
-      expect.soft(refused.refusedReason ?? "").toContain("only a processed order moving to packed can be forced, not processed to pending");
+      expect.soft(refused.refusedReason ?? "").toContain("only a pending or processed order moving to packed can be forced, not processed to pending");
       const record = await orderOf(page, ground.orders.refuseW!);
       expect.soft(record.status).toBe("ORDER_STATUS_PROCESSED");
       expect.soft((record.timelineLogs ?? []).filter((l) => l.forced).length, "no forced row stored").toBe(0);
+    });
+
+    await test.step("the warehouse: forced pending → packed lands — the confirm written first, by the same person, not forced (#575)", async () => {
+      const forced = await move(page, ground.warehouse, "apiForceP", "ORDER_STATUS_PACKED", { forced: true });
+      expect.soft(forced.moved, forced.refusedReason).toBe(true);
+      const record = await orderOf(page, ground.orders.apiForceP!);
+      expect.soft(record.status).toBe("ORDER_STATUS_PACKED");
+      expectConfirmedOnTheWay(record, "ORDER_STATUS_PACKED", true);
+    });
+
+    await test.step("a move says what it saw: the order moved since is refused with where it is now, the rest of the batch goes through (#575)", async () => {
+      const [a, b] = [ground.orders.seenA!, ground.orders.seenB!];
+      // Somebody else picks B first.
+      expect.soft((await move(page, ground.warehouse, "seenB", "ORDER_STATUS_PICKED")).moved).toBe(true);
+
+      // Both were read at Picking (processed); both sent on to Packed.
+      const res = await api(page, MOVE, {
+        teamId: ground.warehouse,
+        orderIds: [a, b],
+        to: "ORDER_STATUS_PACKED",
+        seenStatuses: { [a]: "ORDER_STATUS_PROCESSED", [b]: "ORDER_STATUS_PROCESSED" },
+      });
+      const results = res.results as Result[];
+      const of = (id: string) => results.find((r) => String(r.orderId) === id);
+      expect.soft(of(a)?.moved, `A goes through: ${of(a)?.refusedReason}`).toBe(true);
+      expect.soft(of(b)?.moved ?? false, "B, moved since, is refused").toBe(false);
+      expect.soft(of(b)?.status, "B's answer says where it is now").toBe("ORDER_STATUS_PICKED");
+      expect.soft(of(b)?.refusedReason ?? "").toContain("it is picked now, not processed as when it was opened");
+      expect.soft((await orderOf(page, a)).status).toBe("ORDER_STATUS_PACKED");
+      const bRecord = await orderOf(page, b);
+      expect.soft(bRecord.status, "B stays where the other person left it").toBe("ORDER_STATUS_PICKED");
+      expect.soft(packedRows(bRecord), "no Packed row for B").toHaveLength(0);
+
+      // Seen where it is now, the same move goes through (OrderPick: ticked and marked again, knowing that).
+      const again = await move(page, ground.warehouse, "seenB", "ORDER_STATUS_PACKED", { seenStatuses: { [b]: "ORDER_STATUS_PICKED" } });
+      expect.soft(again.moved, again.refusedReason).toBe(true);
+      expect.soft((await orderOf(page, b)).status).toBe("ORDER_STATUS_PACKED");
     });
 
     const seller = await browser.newPage();
@@ -975,7 +1223,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
       await test.step("the selling side: forced on its own move (shipping → shipped) is refused", async () => {
         const refused = await move(seller, ground.seller, "refuseH", "ORDER_STATUS_SHIPPED", { forced: true });
         expect.soft(refused.moved ?? false).toBe(false);
-        expect.soft(refused.refusedReason ?? "").toContain("only a processed order moving to packed can be forced, not shipping to shipped");
+        expect.soft(refused.refusedReason ?? "").toContain("only a pending or processed order moving to packed can be forced, not shipping to shipped");
         expect.soft((await orderOf(seller, ground.orders.refuseH!, ground.seller)).status).toBe("ORDER_STATUS_SHIPPING");
       });
     } finally {

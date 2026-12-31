@@ -4707,10 +4707,6 @@
     "subtitle": "Memproses pesanan yang masuk ke gudang, scan resi yang masih dalam proses pengambilan atau pengemasan akan membuka validasi.",
     "subtitleShort": "Proses pesanan, scan resi untuk validasi.",
     "pending": {
-      "picked": {
-        "label": "Status Pengemasan",
-        "reason": "Server belum mengenal status ini dan masih perlu disesuaikan. Yang masih ditolak: Sudah Diambil di Daftar Ambil (pindah ke Pengemasan), tab Pengemasan, serta Selesai Dikemas dan Paksa Selesai Dikemas langsung dari Perlu konfirmasi."
-      },
       "dateType": {
         "label": "Tanggal Pengemasan dan Dibatalkan",
         "reason": "Server belum bisa menyaring order dari tanggal masuk kedua status ini, jadi memilihnya belum menyempitkan daftar."

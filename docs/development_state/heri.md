@@ -7,6 +7,12 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-31 · hfrada's warehouse orders merged · the Pengemasan status's server
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **The Pengemasan status works on the server — Daftar Ambil's Sudah Diambil, the Pengemasan tab, and Selesai Dikemas or Paksa straight from Perlu konfirmasi go through; an order somebody moved meanwhile is refused (Tested) (#575)** | The crew can mark orders Sudah Diambil after the pick and find them under Pengemasan until they are packed. Packing an order nobody confirmed records the confirm first, under the same person's name, so who is in charge of it is never missing; and when two people work the same order, the second is told where it is now instead of doing the work twice. |
+
 ## 2026-12-30 · the team switcher becomes a Ganti Tim window
 
 | What shipped | What it means for a person |

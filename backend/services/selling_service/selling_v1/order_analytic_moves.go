@@ -54,15 +54,16 @@ type orderMoveCount struct {
 // orderMoveCounts is the eight, in the order an order moves — the proto's field order:
 //
 //	Confirmed        pending → processed
-//	Back to pending  processed or packed → pending (never the placement's own pending row — that is Order Created)
-//	Packed           processed → packed
+//	Back to pending  processed, picked or packed → pending (never the placement's own pending row — that is Order Created)
+//	Packed           processed or picked → packed
 //	Handed over      packed → shipping
 //	Shipped          shipping → shipped
 //	Problem          shipped → problem
 //	Completed        shipped → completed, and a resolve: problem → completed
 //	Disputes resolved  a resolve, problem → completed — ALSO a Completed (the accept's 2026-11-20 line)
 //
-// The moves into cancel, return, return_completed and lost are the five's own metrics, not counted here.
+// The moves into cancel, return, return_completed and lost are the five's own metrics, not counted here. A move into
+// picked has no count yet: each one is on the timeline, so a re-fold can count them all the day it gets one.
 var orderMoveCounts = []orderMoveCount{
 	{status: orderStatusProcessed, report: reportMovesConfirmed, field: "confirmed_count"},
 	{status: orderStatusPending, report: reportMovesBackToPending, field: "back_to_pending_count"},

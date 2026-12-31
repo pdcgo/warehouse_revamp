@@ -736,7 +736,6 @@ export function PickQueuePage() {
             icon={TAB_ICON.picked}
             valueTone={hueOf(OrderStatus.PICKED, toPack)}
             label={t("orders.step.picked")}
-            mark={<NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="picked" />}
             value={figure(toPack)}
             unit={t("warehouseOrders.stat.unit")}
             note={t("warehouseOrders.stat.toPackNote")}

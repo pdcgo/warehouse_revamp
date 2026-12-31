@@ -23,8 +23,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - 76's `hand over recorded in analytic metric` tests → A › _76_TheHandover.
 // A = backend/services/selling_service/selling_v1/order_acceptance_test.go (TestInventoryOrderAcceptance_<id>_…);
 // stories = frontend/src/pages/pick-queue/index.stories.tsx.
-// Regression tests kept (owner only): #183 (a move naming the old ORDER_STATUS_PICKED is refused) and the hand over from
-// the order's own page.
+// Regression tests kept (owner only): #183 → #575 (a move naming ORDER_STATUS_PICKED lands at Packing, never at packed)
+// and the hand over from the order's own page.
 //
 // Seed words: Warehouse 1 = the E2E "E2E Ohv Warehouse <SUFFIX>" team · Rack 1 = its `zhr-<SUFFIX>` rack · Selling 1 =
 // "E2E Ohv Seller <SUFFIX>" (its selling:cs reads the seller's side) · Shop 1 = "E2E Ohv Shop <SUFFIX>" · Product 1 =
@@ -750,25 +750,30 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     });
   });
 
-  // #183: the status is PACKED now and its old name is reserved — a move that still names ORDER_STATUS_PICKED is refused
-  // (an error, or a result that did not move), never taken as packed; the order stays where it was
-  // (docs/business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too). The owner's processed
-  // order, its own given already read above.
-  test("regression #183: a move naming the old ORDER_STATUS_PICKED is refused — the order stays processed", async ({ page }) => {
+  // #183 → #575: the status `picked` came back with ANOTHER meaning — Pengemasan (en Packing), between the confirm and packed,
+  // ORDER_STATUS_PICKED = 13 (docs/technical/frontend/warehouse_order_list_decision.md#picked-stands-between-confirmed-and-
+  // packed; the #183 premise, the name reserved, is withdrawn by it — the number 4 `picked` had until 00057 stays reserved).
+  // What #183 guarded still holds: a move naming ORDER_STATUS_PICKED is never taken as packed — the processed order lands at
+  // Packing, and the handover refuses it until it is packed. The owner's processed order, its own given already read above.
+  test("regression #183 → #575: a move naming ORDER_STATUS_PICKED lands the processed order at Packing (picked), never at packed", async ({
+    page,
+  }) => {
     await signIn(page, username("own"), ground.warehouse);
     const orderId = ground.orders.own!.processed;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
+    type Result = { moved?: boolean; refusedReason?: string };
+    const moveTo = async (to: string) =>
+      ((await api(page, "selling.v1.OrderService/OrderStatusChange", { teamId: ground.warehouse, orderIds: [orderId], to })).results as Result[])[0];
 
-    const sent = await api(page, "selling.v1.OrderService/OrderStatusChange", {
-      teamId: ground.warehouse,
-      orderIds: [orderId],
-      to: "ORDER_STATUS_PICKED",
-    }).then(
-      (res: { results?: { moved?: boolean; refusedReason?: string }[] }) => ({ answer: JSON.stringify(res), moved: (res.results ?? []).some((x) => x.moved) }),
-      (err: Error) => ({ answer: err.message, moved: false }),
-    );
-    expect.soft(sent.moved, `the old name moves nothing: ${sent.answer}`).toBe(false);
-    expect.soft(await statusOf(page, ground.warehouse, orderId), "the order stays processed").toBe("ORDER_STATUS_PROCESSED");
+    const picked = await moveTo("ORDER_STATUS_PICKED");
+    expect.soft(picked?.moved, `processed → picked moves: ${picked?.refusedReason}`).toBe(true);
+    expect.soft(await statusOf(page, ground.warehouse, orderId), "at Packing, not packed").toBe("ORDER_STATUS_PICKED");
+
+    // Not packed: the handover refuses it in words, and it stays at Packing.
+    const handover = await moveTo("ORDER_STATUS_SHIPPING");
+    expect.soft(handover?.moved ?? false, "a Packing order is not handed over").toBe(false);
+    expect.soft(handover?.refusedReason ?? "").toContain("picked cannot move to shipping");
+    expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PICKED");
   });
 
   // A regression of the order page's entry point — no longer an acceptance given (the file stopped splitting givens by

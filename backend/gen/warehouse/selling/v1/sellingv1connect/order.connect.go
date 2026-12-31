@@ -132,15 +132,17 @@ type OrderServiceClient interface {
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed, picked or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pick, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → packed → shipping → shipped → completed
+	//	pending → processed → picked → packed → shipping → shipped → completed
+	//	processed → packed (picked and packed in one go)
+	//	pending → picked, pending → packed (confirmed on the way: the confirm keeps its own row on the history)
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -166,7 +168,7 @@ type OrderServiceClient interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, picked, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
 	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
@@ -671,15 +673,17 @@ type OrderServiceHandler interface {
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed, picked or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pick, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → packed → shipping → shipped → completed
+	//	pending → processed → picked → packed → shipping → shipped → completed
+	//	processed → packed (picked and packed in one go)
+	//	pending → picked, pending → packed (confirmed on the way: the confirm keeps its own row on the history)
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -705,7 +709,7 @@ type OrderServiceHandler interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, picked, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
 	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under

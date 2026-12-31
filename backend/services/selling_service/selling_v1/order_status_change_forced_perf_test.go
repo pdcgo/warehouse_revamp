@@ -91,6 +91,59 @@ func TestPerf_OrderStatusChange_Forced(t *testing.T) {
 	}
 }
 
+// PAST THE CONFIRM: a batch of pending orders packed in one go against the same batch already confirmed — two statements
+// more (the confirm's UPDATE and its history rows), whatever the batch size.
+func TestPerf_OrderStatusChange_PastTheConfirm(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+	rows := seedOrders(t, db)
+
+	byStatus := map[string][]uint64{}
+
+	for _, r := range rows {
+		if r.WarehouseID == 900 {
+			byStatus[r.Status] = append(byStatus[r.Status], r.ID)
+		}
+	}
+
+	svc := newService(t, db)
+
+	move := func(from string, n int) {
+		ids := byStatus[from][:n]
+		byStatus[from] = byStatus[from][n:]
+
+		res, err := svc.OrderStatusChange(t.Context(), connect.NewRequest(&sellingv1.OrderStatusChangeRequest{
+			TeamId: 900, OrderIds: ids, To: sellingv1.OrderStatus_ORDER_STATUS_PACKED,
+		}))
+		if err != nil {
+			t.Fatalf("OrderStatusChange from %s: %v", from, err)
+		}
+
+		for _, r := range res.Msg.GetResults() {
+			if !r.GetMoved() {
+				t.Fatalf("order %d refused: %s", r.GetOrderId(), r.GetRefusedReason())
+			}
+		}
+	}
+
+	move("processed", 5) // warm-up
+	move("pending", 5)
+
+	for _, batch := range []int{20, 100} {
+		for _, from := range []string{"processed", "pending"} {
+			walls := make([]time.Duration, 0, 3)
+
+			for range 3 {
+				probe.Reset()
+
+				wall, _ := probe.Measure(func() { move(from, batch) })
+				walls = append(walls, wall)
+			}
+
+			t.Logf("batch=%d from %s: MEDIAN wall %v, queries %d", batch, from, san_perf.Median(walls), probe.Count())
+		}
+	}
+}
+
 // THE READ: the order's timeline as the order page reads it (OrderDetail — the order, its lines, its address, its
 // timeline rows by order_timeline_logs_order_idx), on 50 000 orders with ~5 timeline rows each. BEFORE is the table
 // without `forced` (the column dropped inside this test's transaction, rolled back with it); AFTER is with it.

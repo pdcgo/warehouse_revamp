@@ -167,7 +167,7 @@ func TestOrderReceiptUpdate_NothingNewWritesNothing(t *testing.T) {
 	wantRefusal(t, err, "receipt_nothing_asked")
 }
 
-// Processed and packed still edit; from shipping on, and on a cancelled order, it is refused and nothing changes.
+// Processed, picked and packed still edit; from shipping on, and on a cancelled order, it is refused and nothing changes.
 func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -179,6 +179,13 @@ func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 	_, err := editReceipt(svc, asUser(7), 2, orderID, str("JNE-PROCESSED"), nil)
 	if err != nil {
 		t.Fatalf("an edit while processed: %v", err)
+	}
+
+	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+
+	_, err = editReceipt(svc, asUser(7), 2, orderID, str("JNE-PICKED"), nil)
+	if err != nil {
+		t.Fatalf("an edit while picked: %v", err)
 	}
 
 	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")

@@ -411,8 +411,8 @@ export async function pickByScan(page: Page, g: OrderGround, orderId: string) {
   // No plain advance button for it (once Mark Picked, now Mark Packed — #183): the marks stay off until the order's
   // box is ticked, and the box until every unit is counted.
   // pick-is-one-act (hfrada 61b116a7): the pick's foot has two marks — *Picked* (pick-order-set-picked, to Pengemasan)
-  // first and solid, *Packed* (pick-order-set-packed, to Selesai dikemas) under it. This branch's server has no status
-  // `picked` yet (pages/pick-queue/pending.ts: *Sudah Diambil* is refused), so the walk marks the order Packed.
+  // first and solid, *Packed* (pick-order-set-packed, to Selesai dikemas) under it. The walk goes on to the handover, so it
+  // marks the order Packed in one go (the server takes *Picked*, to Pengemasan, too since #575 — the pick spec's regression).
   // Each button says its act and counts in a circle (a-button-says-its-act-and-counts-in-a-circle, #489): *Packed*'s
   // circle is `pick-order-set-packed-count` (`pick-order-set-count` is the first button's), none while nothing is ticked.
   const setPacked = page.getByTestId("pick-order-set-packed");

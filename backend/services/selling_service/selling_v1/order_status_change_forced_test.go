@@ -14,7 +14,8 @@ import (
 
 // PAKSA DIKEMAS — a warehouse moves a confirmed order to packed WITHOUT the item scan, and the move's history row says so
 // (a-warehouse-may-force-an-order-to-picked-without-scanning, its 🔄 *Stored as a mark*; the-pick-station-design-is-
-// accepted point 2). `forced` rides OrderStatusChange; it is allowed only on a warehouse's processed → packed, refused
+// accepted point 2). `forced` rides OrderStatusChange; it is allowed only on a warehouse's processed → packed or pending →
+// packed (which confirms on the way — order_status_change_skip_test.go), refused
 // per order in words anywhere else, and kept on that move's `order_timeline_logs` row, which OrderDetail reads back.
 
 // forceStatus is changeStatus with the forced mark.
@@ -50,10 +51,10 @@ func newestLog(t *testing.T, svc *selling_v1.Service, teamID, orderID uint64) *s
 	return logs[len(logs)-1]
 }
 
-// THE ALLOW / REFUSE TABLE: only the warehouse's processed → packed may be forced. Every other move sent forced — a
+// THE ALLOW / REFUSE TABLE: only the warehouse's move into packed of an order not yet picked may be forced. Every other move sent forced — a
 // confirm, a hand-back, the handover, the selling team's own moves, or the selling team trying the warehouse's — is
 // refused for THAT order, in words, and the order stays where it was with nothing written.
-func TestOrderStatusChange_OnlyAWarehousesProcessedToPackedMayBeForced(t *testing.T) {
+func TestOrderStatusChange_OnlyAWarehousesMoveIntoPackedMayBeForced(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
@@ -63,6 +64,12 @@ func TestOrderStatusChange_OnlyAWarehousesProcessedToPackedMayBeForced(t *testin
 	}
 	processed := func() uint64 {
 		return processedOrder(t, svc, shop)
+	}
+	picked := func() uint64 {
+		id := processedOrder(t, svc, shop)
+		moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+
+		return id
 	}
 	packed := func() uint64 {
 		id := processedOrder(t, svc, shop)
@@ -93,23 +100,32 @@ func TestOrderStatusChange_OnlyAWarehousesProcessedToPackedMayBeForced(t *testin
 		},
 		{
 			name: "a confirm sent forced", order: pending, team: testWarehouse,
-			to: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, reason: "only a processed order moving to packed can be forced",
+			to: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, reason: "only a pending or processed order moving to packed can be forced",
 			stays: sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 		},
 		{
 			name: "a hand-back sent forced, note and all", order: processed, team: testWarehouse,
 			to: sellingv1.OrderStatus_ORDER_STATUS_PENDING, note: "no goods on Rak A",
-			reason: "only a processed order moving to packed can be forced", stays: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
+			reason: "only a pending or processed order moving to packed can be forced", stays: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
+		},
+		{
+			name: "a picked order's packing sent forced — its goods were scanned at the racks", order: picked, team: testWarehouse,
+			to: sellingv1.OrderStatus_ORDER_STATUS_PACKED, reason: "only a pending or processed order moving to packed can be forced",
+			stays: sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		},
+		{
+			name: "a pick sent forced", order: processed, team: testWarehouse,
+			to: sellingv1.OrderStatus_ORDER_STATUS_PICKED, reason: "only a pending or processed order moving to packed can be forced",
+			stays: sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
 		},
 		{
 			name: "the handover sent forced", order: packed, team: testWarehouse,
-			to: sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, reason: "only a processed order moving to packed can be forced",
+			to: sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, reason: "only a pending or processed order moving to packed can be forced",
 			stays: sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		},
 		{
 			name: "a pending order forced straight to packed", order: pending, team: testWarehouse,
-			to: sellingv1.OrderStatus_ORDER_STATUS_PACKED, reason: "pending cannot move to packed",
-			stays: sellingv1.OrderStatus_ORDER_STATUS_PENDING,
+			to: sellingv1.OrderStatus_ORDER_STATUS_PACKED, moved: true, stays: sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		},
 		{
 			name: "the selling team forcing the warehouse's move", order: processed, team: 2,
@@ -118,7 +134,7 @@ func TestOrderStatusChange_OnlyAWarehousesProcessedToPackedMayBeForced(t *testin
 		},
 		{
 			name: "the selling team's own move sent forced", order: shipping, team: 2,
-			to: sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, reason: "only a processed order moving to packed can be forced",
+			to: sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, reason: "only a pending or processed order moving to packed can be forced",
 			stays: sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 		},
 		{
@@ -212,10 +228,11 @@ func TestOrderStatusChange_AForcedBatchMarksEveryOrderItMoves(t *testing.T) {
 
 	a := processedOrder(t, svc, shop)
 	b := processedOrder(t, svc, shop)
-	waiting := placeOrder(t, svc, 2, shop)
 	c := processedOrder(t, svc, shop)
+	picked := processedOrder(t, svc, shop)
+	moveOrder(t, svc, testWarehouse, picked, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
 
-	got := forceStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "", a, b, waiting, c)
+	got := forceStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "", a, b, picked, c)
 
 	for i, id := range []uint64{a, b, c} {
 		r := got[[]int{0, 1, 3}[i]]
@@ -228,10 +245,10 @@ func TestOrderStatusChange_AForcedBatchMarksEveryOrderItMoves(t *testing.T) {
 		}
 	}
 
-	if got[2].GetMoved() || !strings.Contains(got[2].GetRefusedReason(), "pending cannot move to packed") {
-		t.Fatalf("the pending order = moved %v, %q — want refused, pending cannot move to packed", got[2].GetMoved(), got[2].GetRefusedReason())
+	if got[2].GetMoved() || !strings.Contains(got[2].GetRefusedReason(), "only a pending or processed order moving to packed can be forced") {
+		t.Fatalf("the picked order = moved %v, %q — want refused, its goods were scanned", got[2].GetMoved(), got[2].GetRefusedReason())
 	}
-	if log := newestLog(t, svc, testWarehouse, waiting); log.GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PENDING {
-		t.Fatalf("the refused order's newest row is %v, want its placement", log.GetStatus())
+	if log := newestLog(t, svc, testWarehouse, picked); log.GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PICKED {
+		t.Fatalf("the refused order's newest row is %v, want its pick", log.GetStatus())
 	}
 }

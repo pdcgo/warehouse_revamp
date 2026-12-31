@@ -429,8 +429,8 @@ func TestReprintLabel_TheFilterAndTheRowAgree(t *testing.T) {
 		{"changed the same instant", "now() - interval '1 hour'", "now() - interval '1 hour'"},
 	}
 	statuses := []string{
-		"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "return", "return_completed",
-		"lost", "cancel",
+		"pending", "processed", "picked", "packed", "shipping", "shipped", "completed", "problem", "return",
+		"return_completed", "lost", "cancel",
 	}
 
 	type order struct {
@@ -460,7 +460,8 @@ func TestReprintLabel_TheFilterAndTheRowAgree(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			want := stamp.name == "changed after the print" && (status == "pending" || status == "processed" || status == "packed")
+			inTheBuilding := status == "pending" || status == "processed" || status == "picked" || status == "packed"
+			want := stamp.name == "changed after the print" && inTheBuilding
 			orders = append(orders, order{id: orderID, label: stamp.name + " / " + status, want: want})
 		}
 	}

@@ -464,12 +464,12 @@ func TestOrderTags_Policy(t *testing.T) {
 // ── Putting a tag on and taking it off ───────────────────────────────────────────────────────────────────────────
 
 var everyOrderStatus = []string{
-	"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed",
-	"cancel",
+	"pending", "processed", "picked", "packed", "shipping", "shipped", "completed", "problem", "lost", "return",
+	"return_completed", "cancel",
 }
 
 // BOTH SIDES, EVERY STATUS: the selling team and the warehouse that ships the order each put a custom tag on and take
-// it off, in each of the eleven statuses; the answer is the order's tags after, and both sides read the same set on
+// it off, in each of the twelve statuses; the answer is the order's tags after, and both sides read the same set on
 // their order page. Already on / not on is no change.
 func TestOrderTagAdd_BothSidesInEveryStatus(t *testing.T) {
 	db := san_testdb.DB(t)

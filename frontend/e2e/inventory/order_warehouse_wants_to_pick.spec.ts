@@ -84,8 +84,9 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // button on Orders (`pick-queue-step-<id>`).
 // 🔄 hfrada 61b116a7: a card's count is two figures, Asked and Scanned (`pick-scan-line-<product>`'s data-need /
 // data-have, a-pick-card-shows-asked-and-scanned); the foot has two marks (pick-is-one-act) — *Picked*
-// (`pick-order-set-picked`, to the new Pengemasan) first, *Packed* (`pick-order-set-packed`) second; this branch's server
-// has no status `picked` (pages/pick-queue/pending.ts), so *Picked* is never pressed here and *Packed* is the mark; the
+// (`pick-order-set-picked`, to the new Pengemasan) first, *Packed* (`pick-order-set-packed`) second; the givens' mark is
+// *Packed* (their `picked` is today's packed, #183) — *Picked* is pressed only by the #575 regression at the end (the
+// server takes `picked` since #575, picked-stands-between-confirmed-and-packed); the
 // hand-over is a line of the row's ⋯ (`pick-queue-move-<id>-handover`, a-rows-acts-are-all-in-its-menu-by-status — no
 // row has a button of its own any more).
 //
@@ -158,13 +159,14 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   const COND_CANCELLED = "status: cancel · receipt of cancelled order scanned";
   const COND_ALREADY = "status: picked · set picked by another person";
 
-  // Order kinds, in placing order — each takes product ONE, and stands processed once root confirms them.
-  const KINDS = ["scan", "notOnOrder", "tooMany", "before", "already"] as const;
+  // Order kinds, in placing order — each takes product ONE, and stands processed once root confirms them. `markPicked`
+  // (#575) is the pick's *Picked* mark's regression order.
+  const KINDS = ["scan", "notOnOrder", "tooMany", "before", "already", "markPicked"] as const;
   type Kind = (typeof KINDS)[number];
 
   const QTY = 2; // product ONE, per order
-  // Every ONE order, the cancelled one — and a few spare.
-  const ONE_STOCK = (KINDS.length + 1) * QTY + 4;
+  // Every ONE order, the cancelled one, the pending one (#575) — and a few spare.
+  const ONE_STOCK = (KINDS.length + 2) * QTY + 4;
   const UNIT_COST = 10_000;
   const PLATFORM_TOTAL = 100_000;
 
@@ -189,6 +191,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     one: "",
     orders: {} as Record<Kind, string>,
     cancelled: "",
+    pendPick: "", // #575: an order left pending — the pick's Picked mark confirms it on the way
+    users: {} as Record<string, string>, // user ids by key — the actor on the history rows
   };
 
   // The order's own record, read with the page's signed-in token — its status, as the server keeps it.
@@ -282,13 +286,17 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     // The warehouse's owner (every test's role) and its admin (the other person who sets picked first), and the
     // seller's owner who reads the selling team's side.
     for (const r of [OWNER, ANOTHER]) {
-      await api(page, "user.v1.UserService/CreateUser", {
-        teamId: ground.warehouse,
-        username: username(r.key),
-        password: PASSWORD,
-        name: `Opk ${r.given} ${SUFFIX}`,
-        role: r.role,
-      });
+      ground.users[r.key] = String(
+        (
+          await api(page, "user.v1.UserService/CreateUser", {
+            teamId: ground.warehouse,
+            username: username(r.key),
+            password: PASSWORD,
+            name: `Opk ${r.given} ${SUFFIX}`,
+            role: r.role,
+          })
+        ).user.id,
+      );
     }
     const sellerOwner = String(
       (
@@ -411,6 +419,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       receipt: CANCELLED_RECEIPT,
     });
     await api(page, "selling.v1.OrderService/OrderCancel", { teamId: ground.seller, orderId: ground.cancelled });
+    // #575 — placed and left pending: the pick's Picked mark confirms it on the way.
+    ground.pendPick = await place({ key: "pendPick", shopId: shop, productId: ground.one, code: SKU_ONE, quantity: QTY });
     const confirmed = await api(page, "selling.v1.OrderService/OrderStatusChange", {
       teamId: ground.warehouse,
       orderIds: placed,
@@ -505,8 +515,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   // Mark Packed (pick-order-set-packed since #183), and the server's answer to it. On the one pick page (#238) the order's
   // box is ticked first — tickable once every product of it is counted (checked-orders-are-marked-picked).
   // pick-is-one-act (61b116a7): the foot's marks are *Picked* (pick-order-set-picked, to the new Pengemasan) first and
-  // *Packed* second; this branch's server has no status `picked` (pages/pick-queue/pending.ts), so *Packed* — what Mark
-  // Packed was — is pressed, never *Picked*.
+  // *Packed* second; the givens' *set picked* is today's packed (#183), so *Packed* — what Mark Packed was — is pressed
+  // here (*Picked* is the #575 regression's, at the end).
   async function setPicked(page: Page, orderId: string) {
     const box = page.getByTestId(`pick-order-check-${orderId}`);
     await box.click();
@@ -521,8 +531,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   }
 
   // The order's box and both marks of the pick's foot are off (pick-is-one-act: *Picked* first, *Packed* second); *Packed*
-  // pressed anyway, nothing is sent and the order stays processed. (*Picked* is never pressed: this branch's server
-  // refuses the status `picked` — pages/pick-queue/pending.ts.)
+  // pressed anyway, nothing is sent and the order stays processed. (*Picked* is not pressed: it is off too, and the
+  // givens' mark is *Packed*.)
   async function expectCannotSetPicked(page: Page, orderId: string, sent: { n: number }) {
     const button = page.getByTestId("pick-order-set-packed");
     await expect.soft(button).toBeDisabled();
@@ -848,6 +858,12 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       expect.soft(answer.status()).toBe(200);
       const body = (await answer.json()) as { results?: { moved?: boolean; refusedReason?: string }[] };
       expect.soft(body.results?.[0]?.moved ?? false, "the owner's Mark Packed moved nothing").toBe(false);
+      // #575 (picked-stands-between-confirmed-and-packed, *two people, one order*): the pick says the status it read the
+      // order at (`seen_statuses`: processed). The same move made twice is told first, before that seen check
+      // (refuseMove: *already packed*); the screen's words come from the seen status (the next then).
+      expect.soft(answer.request().postDataJSON(), "the pick said what it saw").toMatchObject({
+        seenStatuses: { [orderId]: "ORDER_STATUS_PROCESSED" },
+      });
       expect.soft(body.results?.[0]?.refusedReason ?? "").toContain("already packed");
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PACKED");
       // Nothing written twice: the timeline still has ONE Packed step — the other person's.
@@ -864,13 +880,84 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       // picked-stands-between-confirmed-and-packed (hfrada 61b116a7) — *two people, one order: a move says the status its
       // screen read the order at; an order somebody moved since is refused, and the screen says where it is now*: the
       // toast names the order and says it is Packed now, changed since the page was opened (features/orders/seenStatus.ts
-      // `refusalOf`, `orders.movedSince`) — the screen's words for *already packed* (was the server's reason, shown as is;
-      // the server still answers "already packed", the then above).
+      // `refusalOf`, `orders.movedSince`) — the screen's words for *already packed* (the server's own reason, the then
+      // above, is never shown as is).
       const toast = page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "Could not record that step" });
       await expect(toast).toBeVisible();
       await expect(toast).toContainText(`ZOP${SUFFIX}ALREADY: now Packed — it changed since you opened it`);
     });
 
     await otherPage.close();
+  });
+
+  // #575 — the pick's *Picked* mark (pick-is-one-act: *Picked* first, to Pengemasan; *Packed* second). Not an acceptance
+  // given (order.md's `picked` rows mean today's packed, #183): a REGRESSION of the server part,
+  // docs/technical/frontend/warehouse_order_list_decision.md#picked-stands-between-confirmed-and-packed — a processed order
+  // lands at Packing (ORDER_STATUS_PICKED, the Packing tab); a pending one goes too, its confirm written on the history
+  // first, by the same person (*who confirmed an order is who is in charge of it, so that name is never missing*).
+  test("regression #575: the pick's Picked mark moves the order to Packing — a pending one confirmed on the way, by the same person", async ({
+    page,
+  }) => {
+    await installEar(page);
+    await signIn(page, username(OWNER.key), ground.warehouse);
+    type Log = { id?: string; status?: string; actorId?: string; forced?: boolean };
+
+    // Every unit counted on the order's own pick, its box ticked, then *Picked* — and the server's answer.
+    async function markPicked(orderId: string, seen: string) {
+      await openPickPage(page, orderId);
+      for (let n = 0; n < QTY; n += 1) await scanAndHear(page, SKU_ONE);
+      await expect(scanLine(page)).toHaveAttribute("data-exact", "true");
+      const box = page.getByTestId(`pick-order-check-${orderId}`);
+      await box.click();
+      await expect(box).toHaveAttribute("data-state", "checked");
+      const mark = page.getByTestId("pick-order-set-picked");
+      await expect.soft(mark).toContainText("Picked");
+      await expect(mark).toBeEnabled();
+      const [answer] = await Promise.all([
+        page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
+        mark.click(),
+      ]);
+      expect.soft(answer.status()).toBe(200);
+      expect.soft(answer.request().postDataJSON(), "to Packing, saying what it saw").toMatchObject({
+        orderIds: [orderId],
+        to: "ORDER_STATUS_PICKED",
+        seenStatuses: { [orderId]: seen },
+      });
+      const result = ((await answer.json()) as { results?: { moved?: boolean; refusedReason?: string }[] }).results?.[0];
+      expect.soft(result?.moved, result?.refusedReason).toBe(true);
+    }
+    const logsOf = async (orderId: string) =>
+      ((await api(page, "selling.v1.OrderService/OrderDetail", { teamId: ground.warehouse, orderId })).order.timelineLogs ?? []) as Log[];
+
+    await test.step("a processed order: Picked lands it at Packing — the Packing tab lists it, not Packed", async () => {
+      const orderId = ground.orders.markPicked;
+      await markPicked(orderId, "ORDER_STATUS_PROCESSED");
+      expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PICKED");
+      const logs = await logsOf(orderId);
+      expect.soft(logs.filter((l) => l.status === "ORDER_STATUS_PICKED").map((l) => l.actorId), "one Packing row, the owner's").toEqual([
+        ground.users[OWNER.key],
+      ]);
+      expect.soft(logs.filter((l) => l.status === "ORDER_STATUS_PACKED"), "no Packed row").toHaveLength(0);
+
+      await page.goto(`/warehouse-orders?step=picked&q=ZOP${SUFFIX}MARKPICKED`);
+      await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
+      await expect.soft(page.getByTestId(`pick-queue-status-${orderId}`)).toHaveAttribute("data-status", "13");
+    });
+
+    await test.step("a pending order: Picked lands it at Packing too — its confirm written first, by the same person, never forced", async () => {
+      const orderId = ground.pendPick;
+      expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PENDING");
+      await markPicked(orderId, "ORDER_STATUS_PENDING");
+      expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PICKED");
+      const logs = await logsOf(orderId);
+      const confirm = logs.filter((l) => l.status === "ORDER_STATUS_PROCESSED");
+      const picked = logs.filter((l) => l.status === "ORDER_STATUS_PICKED");
+      expect.soft(confirm.map((l) => l.actorId), "one confirm, the owner's").toEqual([ground.users[OWNER.key]]);
+      expect.soft(picked.map((l) => l.actorId), "one Packing row, the owner's").toEqual([ground.users[OWNER.key]]);
+      expect.soft(confirm.map((l) => l.forced ?? false), "a confirm is never forced").toEqual([false]);
+      if (confirm.length === 1 && picked.length === 1) {
+        expect.soft(Number(confirm[0]!.id), "the confirm is written first").toBeLessThan(Number(picked[0]!.id));
+      }
+    });
   });
 });

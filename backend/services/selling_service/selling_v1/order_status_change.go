@@ -33,10 +33,11 @@ func (s *Service) OrderStatusChange(
 	orderIDs := req.Msg.GetOrderIds()
 	to := orderStatusToText(req.Msg.GetTo())
 	note := strings.TrimSpace(req.Msg.GetNote())
-	// Paksa Dikemas — the move without the item scan; refused per order on any move but a warehouse's processed → packed.
+	// Paksa Dikemas — the move without the item scan; refused per order on any move but a warehouse's into packed.
 	forced := req.Msg.GetForced()
+	seen := req.Msg.GetSeenStatuses()
 
-	results, moved, err := s.moveOrders(ctx, teamID, orderIDs, to, note, forced)
+	results, moved, err := s.moveOrders(ctx, teamID, orderIDs, to, note, forced, seen)
 	if err != nil {
 		// The DATABASE failed, not a rule: the whole batch rolled back, so nothing moved, and every order says
 		// so. The crew scans again — a whole-batch retry is the natural one for a scan.
@@ -64,8 +65,8 @@ func (s *Service) OrderStatusChange(
 }
 
 // moveOrders moves the batch in ONE transaction (a-batch-move-saves-in-one-transaction): lock, decide, write.
-// Four statements whatever the batch size — the per-order transactions it replaced cost four round trips per
-// order, a quarter of a second for 200.
+// Four statements whatever the batch size, six when some of it is confirmed on the way — the per-order transactions it
+// replaced cost four round trips per order, a quarter of a second for 200.
 //
 // ⚠ FOR UPDATE IN ID ORDER, then the checks, then the writes. Two crew scanning the same parcels in the same
 // second is the normal case here: the second waits on the first's locks, then reads the statuses the first
@@ -79,13 +80,20 @@ func (s *Service) OrderStatusChange(
 // events published once the batch commits.
 //
 // `forced` (Paksa Dikemas, a-warehouse-may-force-an-order-to-picked-without-scanning) marks every timeline row the batch
-// writes; refuseMove has already refused it on any order whose move is not a warehouse's processed → packed.
+// writes; refuseMove has already refused it on any order whose move is not a warehouse's into packed.
+//
+// CONFIRMED ON THE WAY (orderMoveRule.confirms): an order leaving pending past the confirm is moved into processed first —
+// its own timeline row, by the same person, and its own event — so who is in charge of it and how many were confirmed read
+// the same whichever way it went. A forced move marks only its own row: a confirm is never forced.
+//
+// `seen` is the status the caller read each order at; an order no longer there is refused (refuseMove).
 func (s *Service) moveOrders(
 	ctx context.Context,
 	teamID uint64,
 	orderIDs []uint64,
 	to, note string,
 	forced bool,
+	seen map[uint64]sellingv1.OrderStatus,
 ) ([]*sellingv1.OrderStatusChangeResult, []statusMove, error) {
 	var (
 		results []*sellingv1.OrderStatusChangeResult
@@ -113,6 +121,7 @@ func (s *Service) moveOrders(
 		results = make([]*sellingv1.OrderStatusChangeResult, 0, len(orderIDs))
 		moving := make([]timelineMove, 0, len(orders))
 		left := make([]string, 0, len(orders))
+		confirming := make([]timelineMove, 0, len(orders))
 
 		for _, orderID := range orderIDs {
 			result := &sellingv1.OrderStatusChangeResult{OrderId: orderID}
@@ -126,7 +135,7 @@ func (s *Service) moveOrders(
 				continue
 			}
 
-			refusal := refuseMove(order, teamID, to, note, forced)
+			refusal := refuseMove(order, teamID, to, note, forced, seen[orderID])
 			if refusal != "" {
 				result.Status = orderStatusFromText(order.Status)
 				result.RefusedReason = string(refusal)
@@ -136,7 +145,13 @@ func (s *Service) moveOrders(
 
 			// The side is read before the status changes in memory: it depends on the move, from → to.
 			from := moveFrom(order, teamID, to)
-			left = append(left, order.Status)
+
+			if orderMoves[orderMove{from: order.Status, to: to}].confirms {
+				confirming = append(confirming, timelineMove{order: order, from: from})
+				left = append(left, orderStatusProcessed)
+			} else {
+				left = append(left, order.Status)
+			}
 
 			// Moved in memory now, so an id sent twice reads "already <to>" the second time rather than being
 			// written twice. The proto refuses duplicates; a direct caller gets the same answer.
@@ -146,12 +161,22 @@ func (s *Service) moveOrders(
 			moving = append(moving, timelineMove{order: order, from: from, forced: forced})
 		}
 
+		confirms, err := setOrdersStatus(tx, confirming, orderStatusProcessed, eventActor(ctx), eventOverride(ctx), "")
+		if err != nil {
+			return err
+		}
+
+		// Copied while each still reads processed: its event names the status it moved into then, not the one after it.
+		moved = make([]statusMove, 0, len(confirms)+len(moving))
+		for i := range confirms {
+			moved = append(moved, statusMove{order: *confirming[i].order, from: orderStatusPending, log: confirms[i]})
+		}
+
 		logs, err := setOrdersStatus(tx, moving, to, eventActor(ctx), eventOverride(ctx), note)
 		if err != nil {
 			return err
 		}
 
-		moved = make([]statusMove, 0, len(logs))
 		for i := range logs {
 			moved = append(moved, statusMove{order: *moving[i].order, from: left[i], log: logs[i]})
 		}
@@ -165,8 +190,15 @@ func (s *Service) moveOrders(
 	return results, moved, nil
 }
 
-// refuseMove is why this caller may not move this order to `to`, or "" when it may.
-func refuseMove(order *selling_service_models.Order, teamID uint64, to, note string, forced bool) moveRefusal {
+// refuseMove is why this caller may not move this order to `to`, or "" when it may. `seen` is the status the caller read it
+// at, UNSPECIFIED when they did not say.
+func refuseMove(
+	order *selling_service_models.Order,
+	teamID uint64,
+	to, note string,
+	forced bool,
+	seen sellingv1.OrderStatus,
+) moveRefusal {
 	from := order.Status
 
 	switch {
@@ -176,6 +208,12 @@ func refuseMove(order *selling_service_models.Order, teamID uint64, to, note str
 		return "a cancel is its own action: Cancel Order, by the selling team"
 	case to == orderStatusReturnCompleted:
 		return "a return is completed by the warehouse's accept"
+	}
+
+	// SOMEBODY ELSE MOVED IT SINCE — read from the LOCKED row, so of two crew picking one order the second is told, instead
+	// of packing it from where the first left it with the goods taken off the racks twice.
+	if seen != sellingv1.OrderStatus_ORDER_STATUS_UNSPECIFIED && orderStatusFromText(from) != seen {
+		return moveRefusal("it is " + from + " now, not " + orderStatusToText(seen) + " as when it was opened")
 	}
 
 	rule, ok := orderMoves[orderMove{from: from, to: to}]
@@ -191,12 +229,13 @@ func refuseMove(order *selling_service_models.Order, teamID uint64, to, note str
 		return moveRefusal("only the selling team moves " + from + " to " + to)
 	}
 
-	// PAKSA DIKEMAS IS ONE MOVE ONLY (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): a
-	// confirmed order to packed without the item scan — the warehouse's, which the edge's rule above already requires.
+	// PAKSA DIKEMAS IS A MOVE INTO PACKED ONLY (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a
+	// mark*): an order whose goods were not scanned yet, pending or processed, to packed without the item scan — the
+	// warehouse's, which the edge's rule above already requires.
 	// Any other move sent as forced is refused, so the history's *dipaksa, tanpa scan* never lands on a row it does not
 	// describe.
-	if forced && (from != orderStatusProcessed || to != orderStatusPacked) {
-		return moveRefusal("only a processed order moving to packed can be forced, not " + from + " to " + to)
+	if forced && (to != orderStatusPacked || (from != orderStatusPending && from != orderStatusProcessed)) {
+		return moveRefusal("only a pending or processed order moving to packed can be forced, not " + from + " to " + to)
 	}
 
 	if rule.needsNote && note == "" {

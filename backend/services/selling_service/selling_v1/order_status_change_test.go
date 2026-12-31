@@ -80,6 +80,7 @@ func TestOrderStatusChange_TheWarehouseWalksTheOrderToTheCourier(t *testing.T) {
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
 	id := processedOrder(t, svc, shop)
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 
@@ -97,6 +98,7 @@ func TestOrderStatusChange_TheWarehouseWalksTheOrderToTheCourier(t *testing.T) {
 	want := []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
+		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
 		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 	}
@@ -110,6 +112,54 @@ func TestOrderStatusChange_TheWarehouseWalksTheOrderToTheCourier(t *testing.T) {
 		if events[i].GetStatus() != kind {
 			t.Fatalf("history row %d = %v, want %v", i, events[i].GetStatus(), kind)
 		}
+	}
+}
+
+// PICKED STANDS BETWEEN CONFIRMED AND PACKED (picked-stands-between-confirmed-and-packed): the goods are off the racks and
+// nothing is packed yet, so a picked order goes on to packed or back to pending with a note — never straight to the
+// courier, never back to confirmed, and only by its warehouse. Picking and packing in one go stays processed → packed.
+func TestOrderStatusChange_PickedStandsBetweenConfirmedAndPacked(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
+
+	id := processedOrder(t, svc, shop)
+
+	refused := []struct {
+		team uint64
+		to   sellingv1.OrderStatus
+		want string
+	}{
+		{2, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "only the warehouse moves picked to packed"},
+		{testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "picked cannot move to shipping"},
+		{testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "picked cannot move to processed"},
+		{testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PENDING, "a note is required"},
+	}
+
+	got := changeStatus(t, svc, 2, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "", id)
+	if got[0].GetMoved() || got[0].GetRefusedReason() != "only the warehouse moves processed to picked" {
+		t.Fatalf("the selling team picking = moved %v, %q — want refused, only the warehouse",
+			got[0].GetMoved(), got[0].GetRefusedReason())
+	}
+
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+
+	for _, c := range refused {
+		got := changeStatus(t, svc, c.team, c.to, "", id)
+		if got[0].GetMoved() || !strings.Contains(got[0].GetRefusedReason(), c.want) {
+			t.Fatalf("picked, by team %d to %v = moved %v, %q — want refused, %q",
+				c.team, c.to, got[0].GetMoved(), got[0].GetRefusedReason(), c.want)
+		}
+	}
+
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PENDING, "the goods go back to Rak A")
+
+	// Picked and packed in one go: no picked row on its history.
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
+
+	if last := newestLog(t, svc, testWarehouse, id); last.GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PACKED {
+		t.Fatalf("the last history row = %v, want PACKED", last.GetStatus())
 	}
 }
 

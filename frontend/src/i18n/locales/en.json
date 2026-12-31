@@ -4734,10 +4734,6 @@
     "subtitle": "Process the orders that come in to the warehouse. Scanning the AWB of one still being picked or packed opens its validation.",
     "subtitleShort": "Process orders, scan an AWB to validate.",
     "pending": {
-      "picked": {
-        "label": "The Packing status",
-        "reason": "The server does not know this status yet and still has to be adapted. Still refused: the Pick List's Picked (to Packing), the Packing tab, and its Packed or Force Packed straight from To confirm."
-      },
       "dateType": {
         "label": "The Packing and Cancelled dates",
         "reason": "The server cannot filter by the day an order entered these two statuses yet, so picking one does not narrow the list."

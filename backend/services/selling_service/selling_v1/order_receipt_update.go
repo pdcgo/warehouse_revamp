@@ -26,6 +26,7 @@ var (
 var receiptEditable = map[string]bool{
 	orderStatusPending:   true,
 	orderStatusProcessed: true,
+	orderStatusPicked:    true,
 	orderStatusPacked:    true,
 }
 

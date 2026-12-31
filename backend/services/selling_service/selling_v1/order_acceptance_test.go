@@ -1844,7 +1844,8 @@ const (
 )
 
 // ioaMoveTable is the owner's §Status Move (docs/business/order/context.md, picked = packed) RESTATED edge by edge — who
-// makes it, and whether it needs a note — never read from the code's orderMoves, so a changed edge fails here. The two
+// makes it, and whether it needs a note — never read from the code's orderMoves, so a changed edge fails here. Pending →
+// packed was added since (picked-stands-between-confirmed-and-packed): it confirms on the way. The two
 // edges with their own actions are not in it: pending → cancel (OrderCancel) and return → return_completed
 // (OrderReturnAccept).
 var ioaMoveTable = map[[2]sellingv1.OrderStatus]struct {
@@ -1852,6 +1853,7 @@ var ioaMoveTable = map[[2]sellingv1.OrderStatus]struct {
 	note bool
 }{
 	{sellingv1.OrderStatus_ORDER_STATUS_PENDING, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED}: {by: ioaByWarehouse},
+	{sellingv1.OrderStatus_ORDER_STATUS_PENDING, sellingv1.OrderStatus_ORDER_STATUS_PACKED}:    {by: ioaByWarehouse},
 	{sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, sellingv1.OrderStatus_ORDER_STATUS_PENDING}: {by: ioaByWarehouse, note: true},
 	{sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, sellingv1.OrderStatus_ORDER_STATUS_PACKED}:  {by: ioaByWarehouse},
 	{sellingv1.OrderStatus_ORDER_STATUS_PACKED, sellingv1.OrderStatus_ORDER_STATUS_PENDING}:    {by: ioaByWarehouse, note: true},
